@@ -137,6 +137,14 @@ in the record, is dropped as a correction, never refreshed. In doubt, it is a pr
 ruling made inside a slice's triage, planning or run (the slice's doc phase lands it), one on an
 item of `understanding.md` §5, one taken in a session of its own.
 
+**A second use of a subsystem gets its own seam.** When new work needs what an existing subsystem
+does, but for data of its own (the sync for a second tree, the engine for other tables), the
+subsystem is refactored so that each use plugs into it as a module of its own. That refactoring is
+always preferred. The new work is never lodged inside the first use's code, tables or folders just
+so the subsystem stays untouched, and never reaches the subsystem through a shim such as a symlink,
+a folder inside the first use's tree or a special case for one path. A design that weighs the two
+prices the refactoring and recommends it.
+
 ## The dev pipeline
 
 Code changes go through the `dev` plugin's slice workflow. A slice is filed by `/dev:triage`, the
