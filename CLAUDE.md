@@ -143,7 +143,8 @@ subsystem is refactored so that each use plugs into it as a module of its own. T
 always preferred. The new work is never lodged inside the first use's code, tables or folders just
 so the subsystem stays untouched, and never reaches the subsystem through a shim such as a symlink,
 a folder inside the first use's tree or a special case for one path. A design that weighs the two
-prices the refactoring and recommends it.
+prices the refactoring, recommends it and puts the choice to the operator as an ask. It never
+settles the choice among its own choices.
 
 ## The dev pipeline
 
