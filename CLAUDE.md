@@ -144,7 +144,9 @@ always preferred. The new work is never lodged inside the first use's code, tabl
 so the subsystem stays untouched, and never reaches the subsystem through a shim such as a symlink,
 a folder inside the first use's tree or a special case for one path. A design that weighs the two
 prices the refactoring, recommends it and puts the choice to the operator as an ask. It never
-settles the choice among its own choices.
+settles the choice among its own choices. The rule outranks precedent. A precedent cited for a
+shortcut must match it in kind, not only in mechanism. Even one that matches does not justify it:
+a shortcut already in the code is bad design, not a precedent, and is itself something to refactor.
 
 ## The dev pipeline
 
