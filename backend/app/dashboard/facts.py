@@ -134,7 +134,11 @@ def read_event_key(written: str) -> tuple[str, int] | None:
 
 
 # A Call's own columns as every fact that reaches one carries them, over
-# `c`, a Call, and `l`, its Launch.
+# `c`, a Call, and `l`, its Launch, each expression of the type it declares.
+# The stand-ins' half of the Call fact's union takes the same types:
+# PostgreSQL merges a union into the statement around it, and computes only
+# the columns that statement reads, only where each column's type is one
+# across the union's halves.
 _OF_A_CALL: tuple[tuple[str, str, TypeEngine[Any]], ...] = (
     ("call_id", "c.id", BigInteger()),
     ("transcript_id", "c.transcript_id", Uuid()),
@@ -152,14 +156,14 @@ _OF_A_CALL: tuple[tuple[str, str, TypeEngine[Any]], ...] = (
     ("cache_miss", "coalesce(c.cache_miss, false)", Boolean()),
     ("past_ttl", "coalesce(c.past_ttl, false)", Boolean()),
     ("waited_seconds", "c.waited_seconds", Double()),
-    ("input_tokens", "c.input_tokens", BigInteger()),
+    ("input_tokens", "CAST(c.input_tokens AS bigint)", BigInteger()),
     (
         "cache_write_tokens",
-        "c.cache_write_5m_tokens + c.cache_write_1h_tokens",
+        "CAST(c.cache_write_5m_tokens + c.cache_write_1h_tokens AS bigint)",
         BigInteger(),
     ),
-    ("cache_read_tokens", "c.cache_read_tokens", BigInteger()),
-    ("output_tokens", "c.output_tokens", BigInteger()),
+    ("cache_read_tokens", "CAST(c.cache_read_tokens AS bigint)", BigInteger()),
+    ("output_tokens", "CAST(c.output_tokens AS bigint)", BigInteger()),
     ("context_tokens", "c.context_tokens", Integer()),
     ("cost", "c.cost", Numeric()),
     ("position", "c.position", Integer()),
@@ -182,24 +186,31 @@ _UNCOLLECTED = """NOT EXISTS (
 )"""
 """Whether the conversation of `s`, a Session, has no Transcript."""
 
+# A stand-in reads its own Turn's token counts through the Turn: a join to
+# every Turn's totals, grouped, is read again for each stand-in where the
+# plan loops over them.
 _CALL = f"""
 SELECT calls.*, calls.completed_at AS at, false AS estimate FROM ({_CALLS}) AS calls
 UNION ALL
 SELECT NULL, NULL, NULL, t.session_id, t.seq, coalesce(t.ended_at, t.started_at),
     NULL, NULL, NULL, NULL, NULL, NULL, false, false, false, NULL,
-    coalesce(k.input_tokens, 0), coalesce(k.cache_write_tokens, 0),
-    coalesce(k.cache_read_tokens, 0), coalesce(k.output_tokens, 0), NULL, t.cost, NULL,
+    CAST(coalesce(k.input_tokens, 0) AS bigint),
+    CAST(coalesce(k.cache_write_tokens, 0) AS bigint),
+    CAST(coalesce(k.cache_read_tokens, 0) AS bigint),
+    CAST(coalesce(k.output_tokens, 0) AS bigint), NULL, t.cost, NULL,
     NULL, NULL, NULL, NULL, NULL, coalesce(t.ended_at, t.started_at), true
 FROM turns AS t
 JOIN sessions AS s ON s.id = t.session_id
-LEFT JOIN (
-    SELECT turn_id,
-        sum(tokens) FILTER (WHERE token_kind_code = 'input') AS input_tokens,
-        sum(tokens) FILTER (WHERE token_kind_code = 'cache_write') AS cache_write_tokens,
-        sum(tokens) FILTER (WHERE token_kind_code = 'cache_read') AS cache_read_tokens,
-        sum(tokens) FILTER (WHERE token_kind_code = 'output') AS output_tokens
-    FROM token_counts GROUP BY turn_id
-) AS k ON k.turn_id = t.id
+LEFT JOIN LATERAL (
+    SELECT
+        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'input') AS input_tokens,
+        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'cache_write')
+            AS cache_write_tokens,
+        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'cache_read') AS cache_read_tokens,
+        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'output') AS output_tokens
+    FROM token_counts AS n
+    WHERE n.turn_id = t.id
+) AS k ON true
 WHERE {_UNCOLLECTED}
 """
 

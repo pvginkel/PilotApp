@@ -1,10 +1,13 @@
 """The facts Pilot's code declares, read from the record at the query
 (F154.3; DB decision 79.42), and the joins their rows reach it through."""
 
-from datetime import timedelta
+from collections.abc import Generator, Iterator
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import pytest
+from flask import Flask
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -23,6 +26,10 @@ from app.dashboard.facts import (
     read_event_key,
     unit_join,
 )
+from app.dashboard.planner import plan
+from app.dashboard.reading import read as reading
+from app.dashboard.statements import statements
+from app.extensions import db
 from app.models import Project, QuotaWeek, User
 from app.models.call import RECORDED_ELSEWHERE
 from tests.support import transcripts
@@ -199,6 +206,79 @@ class TestCall:
         ).one()
 
         assert tuple(flags) == (False, False, False)
+
+
+class TestCallPlan:
+    """The Call fact in a statement's plan, on a database of its own: the
+    planner's pick of a join reads the tables' sizes, which the rows a test
+    before rolled back on the worker's database leave grown."""
+
+    @pytest.fixture
+    def session(self, committed_app: Flask) -> Generator[DbSession]:
+        """The test's session, on a clone of the run's template, rolled back
+        at teardown."""
+        with committed_app.app_context():
+            engine = db.engine
+        with DbSession(engine, expire_on_commit=False) as fresh:
+            yield fresh
+
+    def test_a_statement_carries_only_the_columns_it_reads(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """Both halves of the union take one type per column, so that the
+        union merges into the statement around it: rows by project hand on a
+        Call's or a stand-in's Session, thread and cost, not the fact whole."""
+        explained = _explained(session, "t=all&by=project&m=cost.sum")
+
+        assert CALL.source.name not in {node.get("Alias") for node in _nodes(explained)}
+        (union,) = [node for node in _nodes(explained) if node["Node Type"] == "Append"]
+        assert [len(half["Output"]) for half in union["Plans"]] == [3, 3]
+
+    def test_a_stand_in_reads_its_own_turns_token_counts(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """Through its Turn, never grouped from every Turn's, which a plan
+        that loops over the stand-ins reads again for each."""
+        explained = _explained(session, "t=all&by=project&m=tokens.sum")
+
+        reads = [
+            node
+            for node in _nodes(explained)
+            if node.get("Relation Name") == "token_counts"
+        ]
+        assert reads
+        for node in reads:
+            bounds = [
+                node.get(key, "") for key in ("Index Cond", "Recheck Cond", "Filter")
+            ]
+            assert any("t.id" in bound for bound in bounds), node
+
+
+def _explained(session: DbSession, written: str) -> dict[str, Any]:
+    """The plan of the one statement of a view's rows, as written."""
+    held = catalogue(session)
+    found = plan(
+        reading(written, held, ()).state, held, (), datetime(2026, 11, 20, tzinfo=UTC)
+    )
+    (statement,) = statements(found, held)
+    compiled = statement.select.compile(
+        session.connection(), compile_kwargs={"render_postcompile": True}
+    )
+    explained: dict[str, Any] = (
+        session.connection()
+        .exec_driver_sql(
+            f"EXPLAIN (VERBOSE, FORMAT JSON) {compiled.string}", compiled.params
+        )
+        .scalar_one()[0]["Plan"]
+    )
+    return explained
+
+
+def _nodes(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """`node` of a plan and every node under it."""
+    yield node
+    for child in node.get("Plans", ()):
+        yield from _nodes(child)
 
 
 class TestTurn:
