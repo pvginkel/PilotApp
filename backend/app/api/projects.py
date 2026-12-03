@@ -647,7 +647,11 @@ def add_transition(
     leaves auto pilot off. A resume lets the project's held starts go on.
     Auto pilot turned on with `answer_confirmations` answers Yes, as the
     caller's through `autopilot`, every open confirmation it would have
-    taken, each answer doing what a person's does.
+    taken, each answer doing what a person's does. The take-over switches
+    the unattended flag off and changes nothing else; Create project,
+    Finish and Reopen of an unattended project switch it off with them, so
+    that Create pauses the project as any and Finish puts the archive
+    question.
 
     Returns:
         201: The project's head, with its new standing

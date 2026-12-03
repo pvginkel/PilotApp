@@ -631,7 +631,10 @@ class ProjectService:
         (F141.3), and once a resume commits the gate opens for its held
         starts (F141.5). Archive and Bring back raise the `manifest`
         event once committed: the project's folder leaves the store's tree or
-        comes back to it (F128.4).
+        comes back to it (F128.4). The take-over, `unattended_off`, switches
+        the unattended flag off and changes nothing else (F151.1); the
+        caller's Create, Finish or Reopen of an unattended project writes one
+        with it (`_taken_over`).
 
         Raises:
             RecordNotFoundException: no project has the id.
@@ -757,6 +760,8 @@ class ProjectService:
             self.record_service.close_unanswered(project, person, at)
             if asks_archive:
                 self.document_service.bear_archive_question(project)
+        if kind in (TransitionKind.FINISHED, TransitionKind.REOPENED):
+            self._taken_over(project, person, at)
         if handing is not None:
             hand_over(self.db, handing, at)
         if kind is TransitionKind.AUTOPILOT_ON and autopilot_yes:
@@ -766,8 +771,13 @@ class ProjectService:
         if kind is TransitionKind.BROUGHT_BACK:
             # Its Sessions owed their nudge may be held again (`at_rest`).
             after_commit(self.session_start_service.release_held)
-        if kind in (TransitionKind.PAUSED, TransitionKind.RESUMED):
-            # The pause is not in the store's tree: its timeline is unmoved.
+        if kind in (
+            TransitionKind.PAUSED,
+            TransitionKind.RESUMED,
+            TransitionKind.UNATTENDED_OFF,
+        ):
+            # Neither the pause nor the flag is in the store's tree: its
+            # timeline is unmoved.
             self.engine_bus.emit(ProjectChanged(project.id))
         else:
             self.view_service.timeline_moved(project)
@@ -788,7 +798,9 @@ class ProjectService:
         after it, Pilot's first background job (F49), whose session is
         created once the project's new folder is on disk; and the definition
         chat closed, `created` (F48.2, F130.2), so that the next message
-        starts the project's chat. Once committed the `manifest` event moves
+        starts the project's chat. A person's Create of an unattended draft
+        switches the flag off with it (`_taken_over`), its project paused as
+        any. Once committed the `manifest` event moves
         the project's folder from `draft-<number>` to `<slug>`.
 
         Refused while Pilot writes, while nothing is drafted or while the
@@ -811,6 +823,9 @@ class ProjectService:
         project.slug = creation.slug
         self.db.flush()
         self._write(project, self._pilot(), at, TransitionKind.PAUSED)
+        # After the pause: the ready box is found by Pilot's pause standing
+        # right after `opened` (`TimelineService._ready_after`).
+        self._taken_over(project, person, at)
         self.document_service.bear_handbook(project)
         self.document_service.bear_journal(project)
         opening = self.document_service.bear_opening(
@@ -825,6 +840,14 @@ class ProjectService:
         self.chat_close_service.close_open(self.db, project, CloseCause.CREATED, at)
         self.view_service.timeline_moved(project)
         self.engine_bus.emit(ManifestChanged())
+
+    def _taken_over(self, project: Project, person: User, at: datetime) -> None:
+        """`unattended_off` by `person` at `at`, the last transition of its
+        instant, where `person` is a person whose Create, Finish or Reopen
+        meets the unattended flag on (DB 340): their lifecycle from then, as
+        the menu's take-over makes it. Pilot's own leave the flag on."""
+        if project.unattended and person.kind_code is UserKind.PERSON:
+            self._write(project, person, at, TransitionKind.UNATTENDED_OFF)
 
     def _pilot(self) -> User:
         return self.db.scalars(
@@ -1123,7 +1146,8 @@ def _refusal(project: Project, kind: TransitionKind) -> str | None:
     follows an adopted project's birth, Bring back included, and `adopted`
     follows nothing, nor does `unattended_on`, a call's at its draft's birth
     alone (DB 340), an archived
-    project takes Bring back alone (D012), and auto pilot is an open project's
+    project takes Bring back alone (D012), `unattended_off` follows the flag
+    on in any state (DB 340), and auto pilot is an open project's
     (F2.6, F4.1), as the pause is (F141.2); Create project opens a draft
     alone, what its draft allows aside (`ProjectService._creation`)."""
     if project.state_code is ProjectState.ADOPTED:
@@ -1136,6 +1160,8 @@ def _refusal(project: Project, kind: TransitionKind) -> str | None:
         return None if project.archived else "it is not archived"
     if project.archived:
         return ARCHIVED_REFUSAL
+    if kind is TransitionKind.UNATTENDED_OFF and not project.unattended:
+        return "it is not unattended"
     state = project.state_code
     if kind is TransitionKind.OPENED and state is not ProjectState.DRAFT:
         return "it is no draft"

@@ -341,16 +341,19 @@ class TransitionRequestSchema(BaseModel):
         "autopilot_off",
         "paused",
         "resumed",
+        "unattended_off",
     ] = Field(
         description=(
             "Which change: Create project, Finish, Reopen, Archive, Bring back, "
-            "auto pilot switched on or off, or the project paused or resumed. "
+            "auto pilot switched on or off, the project paused or resumed, or "
+            "the project taken over, its unattended flag switched off. "
             "It must follow from the project's standing: Create project from a "
             "draft its head's `create_refusal` does not refuse, Finish from "
             "open, Reopen from finished, Archive from unarchived, Bring back "
             "from archived, auto pilot on from off on an open project, off from "
             "on, the pause from not paused on an open project, the resume from "
-            "paused; an archived project takes Bring back alone"
+            "paused, the take-over from `unattended`; an archived project takes "
+            "Bring back alone"
         ),
         examples=["finished"],
     )

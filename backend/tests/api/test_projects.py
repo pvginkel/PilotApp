@@ -2047,6 +2047,58 @@ class TestAddTransition:
         body = response.get_json()
         assert (body["state"], body["archived"], body["autopilot"]) == standing
 
+    def test_the_take_over_switches_the_unattended_flag_off_and_nothing_else(
+        self, client: FlaskClient, container: ServiceContainer
+    ) -> None:
+        """F151.1; DB 340."""
+        recipes = _make(container, name="Recipe box", autopilot=True, unattended=True)
+        _sign_in(client)
+
+        response = client.post(
+            f"{PROJECTS}/{recipes}/transitions", json={"kind": "unattended_off"}
+        )
+
+        assert response.status_code == 201
+        body = response.get_json()
+        assert (
+            body["state"],
+            body["archived"],
+            body["autopilot"],
+            body["unattended"],
+        ) == ("open", False, True, False)
+
+    @pytest.mark.parametrize(
+        ("spec", "cause"),
+        [
+            ({}, "it is not unattended"),
+            (
+                {"unattended": True, "archived": True},
+                "it is archived, and an archived project takes Bring back alone",
+            ),
+        ],
+        ids=["attended", "archived"],
+    )
+    def test_a_take_over_its_standing_does_not_allow_is_a_conflict(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        spec: dict[str, Any],
+        cause: str,
+    ) -> None:
+        recipes = _make(container, name="Recipe box", **spec)
+        _sign_in(client)
+
+        response = client.post(
+            f"{PROJECTS}/{recipes}/transitions", json={"kind": "unattended_off"}
+        )
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            f"Cannot take over Recipe box because {cause}"
+        )
+        head = client.get(f"{PROJECTS}/{recipes}").get_json()
+        assert head["unattended"] is spec.get("unattended", False)
+
     @pytest.mark.parametrize(
         "kind", ["brought_back", "archived", "finished", "reopened", "autopilot_on"]
     )

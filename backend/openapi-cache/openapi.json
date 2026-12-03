@@ -27378,7 +27378,7 @@
             "type": "boolean"
           },
           "kind": {
-            "description": "Which change: Create project, Finish, Reopen, Archive, Bring back, auto pilot switched on or off, or the project paused or resumed. It must follow from the project's standing: Create project from a draft its head's `create_refusal` does not refuse, Finish from open, Reopen from finished, Archive from unarchived, Bring back from archived, auto pilot on from off on an open project, off from on, the pause from not paused on an open project, the resume from paused; an archived project takes Bring back alone",
+            "description": "Which change: Create project, Finish, Reopen, Archive, Bring back, auto pilot switched on or off, the project paused or resumed, or the project taken over, its unattended flag switched off. It must follow from the project's standing: Create project from a draft its head's `create_refusal` does not refuse, Finish from open, Reopen from finished, Archive from unarchived, Bring back from archived, auto pilot on from off on an open project, off from on, the pause from not paused on an open project, the resume from paused, the take-over from `unattended`; an archived project takes Bring back alone",
             "enum": [
               "opened",
               "finished",
@@ -27388,7 +27388,8 @@
               "autopilot_on",
               "autopilot_off",
               "paused",
-              "resumed"
+              "resumed",
+              "unattended_off"
             ],
             "examples": [
               "finished"
@@ -37048,7 +37049,7 @@
     },
     "/api/projects/{project_id}/transitions": {
       "post": {
-        "description": "Create project opens a draft: its slug the draft's, its handbook born empty, its opening first on the timeline with the draft's copy and the material Pilot attached, its definition chat closed, its folder moved once committed. Finish also turns auto pilot off, resumes a paused project, stops the project's sessions and closes its open items unanswered; Archive stops the sessions too, and nothing of the project starts after either. Reopen leaves auto pilot off. A resume lets the project's held starts go on. Auto pilot turned on with `answer_confirmations` answers Yes, as the caller's through `autopilot`, every open confirmation it would have taken, each answer doing what a person's does.\n\nReturns:     201: The project's head, with its new standing     400: The kind is not one a person makes, or `answer_confirmations`         goes with a kind other than `autopilot_on`     401: No one is signed in     403: The caller lacks the editor role     404: No project has the id     409: The caller has not chosen a handle, or the project's standing         does not allow the change, or Create project's draft does not,         or an answer's job finds no controller configured",
+        "description": "Create project opens a draft: its slug the draft's, its handbook born empty, its opening first on the timeline with the draft's copy and the material Pilot attached, its definition chat closed, its folder moved once committed. Finish also turns auto pilot off, resumes a paused project, stops the project's sessions and closes its open items unanswered; Archive stops the sessions too, and nothing of the project starts after either. Reopen leaves auto pilot off. A resume lets the project's held starts go on. Auto pilot turned on with `answer_confirmations` answers Yes, as the caller's through `autopilot`, every open confirmation it would have taken, each answer doing what a person's does. The take-over switches the unattended flag off and changes nothing else; Create project, Finish and Reopen of an unattended project switch it off with them, so that Create pauses the project as any and Finish puts the archive question.\n\nReturns:     201: The project's head, with its new standing     400: The kind is not one a person makes, or `answer_confirmations`         goes with a kind other than `autopilot_on`     401: No one is signed in     403: The caller lacks the editor role     404: No project has the id     409: The caller has not chosen a handle, or the project's standing         does not allow the change, or Create project's draft does not,         or an answer's job finds no controller configured",
         "operationId": "post__api_projects_{project_id}_transitions",
         "parameters": [
           {

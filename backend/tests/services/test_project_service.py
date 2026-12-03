@@ -1707,6 +1707,19 @@ def _drafted(
     return draft
 
 
+def _drafted_by_call(
+    container: ServiceContainer, db: DbSession, service_user: User
+) -> Project:
+    """An unattended draft a call started for ADA, its definition chat
+    holding the brief by `service_user`, `DRAFTED` its draft."""
+    draft = container.project_service().create_by_call(
+        service_user, None, "ada", unattended=True
+    )
+    _definition_chat(db, draft, service_user, FIRST_WORDS)
+    container.document_service().publish(_draft_document(db, draft), DRAFTED)
+    return draft
+
+
 def _create(container: ServiceContainer, project_id: uuid.UUID) -> None:
     container.project_service().transition(ADA, project_id, TransitionKind.OPENED)
 
@@ -2121,6 +2134,31 @@ class TestCreateProjectPaused:
         assert opened == (TransitionKind.OPENED, opened[1], person.id)
         assert paused == (TransitionKind.PAUSED, opened[1], _pilot(session).id)
         assert (draft.state_code, draft.paused) == (ProjectState.OPEN, True)
+
+    def test_a_persons_create_of_an_unattended_draft_takes_it_over_after_pilots_pause(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        service_user: User,
+        starts: SessionStartService,
+    ) -> None:
+        """DB 340: their Create is any Create, paused, its ready box shown
+        once the setup's turn ends (F48.3)."""
+        draft = _drafted_by_call(container, session, service_user)
+        before = _transitions(session, draft)
+
+        _create(container, draft.id)
+
+        opened, paused, taken_over = _transitions(session, draft)[len(before) :]
+        assert opened == (TransitionKind.OPENED, opened[1], person.id)
+        assert paused == (TransitionKind.PAUSED, opened[1], _pilot(session).id)
+        assert taken_over == (TransitionKind.UNATTENDED_OFF, opened[1], person.id)
+        assert (draft.paused, draft.unattended) == (True, False)
+        setup = _setup(session, draft)
+        _setup_running(session, draft)
+        _turn_ended(container, session, setup)
+        assert _ready_after(container, draft) == setup.id
 
     def test_the_setup_runs_its_work_items_held_and_the_line_shows_once_its_turn_ends_gone_at_the_resume(
         self,
@@ -3283,6 +3321,12 @@ class TestTransition:
                 TransitionKind.RESUMED,
                 ARCHIVED_REFUSAL,
             ),
+            ({"state": "open"}, TransitionKind.UNATTENDED_OFF, "it is not unattended"),
+            (
+                {"state": "draft", "unattended": True, "archived": True},
+                TransitionKind.UNATTENDED_OFF,
+                ARCHIVED_REFUSAL,
+            ),
         ],
     )
     def test_a_transition_its_standing_does_not_allow_is_refused(
@@ -3399,6 +3443,11 @@ class TestTransition:
                 None,
                 TransitionKind.FINISHED,
                 "Cannot finish the untitled project because it is a draft",
+            ),
+            (
+                "Camp",
+                TransitionKind.UNATTENDED_OFF,
+                "Cannot take over Camp because it is not unattended",
             ),
         ],
     )
@@ -3779,6 +3828,147 @@ class TestTransition:
 
         assert engine_events == []
         assert container.project_service().head(ADA, made.id).project.archived is False
+
+
+@pytest.mark.usefixtures("person")
+class TestTakeOver:
+    """The unattended flag switched off by a person, from the menu or with
+    their Create, Finish or Reopen; Pilot's own leave it on (F151.1; DB
+    340)."""
+
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            {"state": "draft"},
+            {"state": "open", "autopilot": True, "paused": True},
+            {"state": "finished"},
+        ],
+        ids=["draft", "open", "finished"],
+    )
+    def test_the_take_over_switches_the_flag_off_and_nothing_else(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        spec: dict[str, Any],
+    ) -> None:
+        made = _make(container, name="Camp", unattended=True, **spec)
+        before = _transitions(session, made)
+        kept = (_standing(made), made.paused, _members(session, made))
+        started = datetime.now(UTC)
+
+        container.project_service().transition(
+            ADA, made.id, TransitionKind.UNATTENDED_OFF
+        )
+
+        ((written, at, by),) = _transitions(session, made)[len(before) :]
+        assert (written, by) == (TransitionKind.UNATTENDED_OFF, person.id)
+        assert started <= at <= datetime.now(UTC)
+        assert made.unattended is False
+        assert (_standing(made), made.paused, _members(session, made)) == kept
+
+    def test_the_take_over_moves_the_head_and_not_the_timeline(
+        self, container: ServiceContainer, engine_events: list[EngineEvent]
+    ) -> None:
+        """The flag is not in the store's tree."""
+        made = _make(container, name="Camp", unattended=True)
+        with scoped_session(container):
+            pass
+        engine_events.clear()
+
+        with scoped_session(container):
+            container.project_service().transition(
+                ADA, made.id, TransitionKind.UNATTENDED_OFF
+            )
+
+        assert engine_events == [ProjectChanged(made.id)]
+
+    def test_a_persons_finish_takes_it_over_last_at_its_instant_and_asks_to_archive(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        made = _make(
+            container, name="Camp", unattended=True, autopilot=True, paused=True
+        )
+        before = _transitions(session, made)
+
+        container.project_service().transition(ADA, made.id, TransitionKind.FINISHED)
+
+        written = _transitions(session, made)[len(before) :]
+        assert written == [
+            (kind, written[0][1], person.id)
+            for kind in (
+                TransitionKind.FINISHED,
+                TransitionKind.AUTOPILOT_OFF,
+                TransitionKind.RESUMED,
+                TransitionKind.UNATTENDED_OFF,
+            )
+        ]
+        assert (made.state_code, made.unattended) == (ProjectState.FINISHED, False)
+        assert len(_questions(session, made)) == 1
+
+    def test_a_persons_reopen_takes_it_over_at_its_instant(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        made = _make(container, name="Camp", state="finished", unattended=True)
+        before = _transitions(session, made)
+
+        container.project_service().transition(ADA, made.id, TransitionKind.REOPENED)
+
+        written = _transitions(session, made)[len(before) :]
+        assert written == [
+            (TransitionKind.REOPENED, written[0][1], person.id),
+            (TransitionKind.UNATTENDED_OFF, written[0][1], person.id),
+        ]
+        assert (made.state_code, made.unattended) == (ProjectState.OPEN, False)
+
+    @pytest.mark.parametrize(
+        ("spec", "kind"),
+        [
+            ({"state": "open"}, TransitionKind.ARCHIVED),
+            ({"state": "open", "archived": True}, TransitionKind.BROUGHT_BACK),
+            ({"state": "open"}, TransitionKind.AUTOPILOT_ON),
+            ({"state": "open"}, TransitionKind.PAUSED),
+        ],
+    )
+    def test_no_other_transition_of_a_person_takes_it_over(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        spec: dict[str, Any],
+        kind: TransitionKind,
+    ) -> None:
+        made = _make(container, name="Camp", unattended=True, **spec)
+        before = _transitions(session, made)
+
+        container.project_service().transition(ADA, made.id, kind)
+
+        assert [kind for kind, _, _ in _transitions(session, made)[len(before) :]] == [
+            kind
+        ]
+        assert made.unattended is True
+
+    @pytest.mark.parametrize("archive", [False, True], ids=["finish", "and-archive"])
+    def test_pilots_finish_leaves_it_on(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        archive: bool,
+    ) -> None:
+        made = _make(container, name="Camp", unattended=True)
+        pilot = _pilot(session)
+        before = _transitions(session, made)
+
+        if archive:
+            container.project_service().finish_and_archive(pilot, person, made.id)
+        else:
+            container.project_service().transition_as(
+                pilot, made.id, TransitionKind.FINISHED
+            )
+
+        written = [kind for kind, _, _ in _transitions(session, made)[len(before) :]]
+        assert TransitionKind.UNATTENDED_OFF not in written
+        assert (made.state_code, made.unattended) == (ProjectState.FINISHED, True)
 
 
 @pytest.mark.usefixtures("person")
