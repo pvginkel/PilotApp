@@ -35,6 +35,7 @@ from app.models import (
     PlanTask,
     Project,
     ProjectMember,
+    ProjectTransition,
     SendAlert,
     Turn,
     UsageReading,
@@ -52,6 +53,7 @@ from app.models.reference import (
     ProjectState,
     SessionState,
     TaskStatus,
+    TransitionKind,
     TurnCause,
     UsageWindow,
     WorkTrigger,
@@ -2697,6 +2699,7 @@ class TestGetProject:
             "archived": False,
             "status": "running",
             "autopilot": True,
+            "unattended": False,
             "members": ["ben", "ada"],
             "progress": {"done": 1, "total": 2, "in_progress": ["Build the card page"]},
             "running_work": [
@@ -2748,6 +2751,20 @@ class TestGetProject:
         assert result.structuredContent["folder"] == recipes.slug
         [(request, _)] = gated_routes.calls
         assert str(request.url) == f"{API_URL}/api/projects/head?address={recipes.id}"
+
+    async def test_the_head_says_whether_the_project_is_unattended(
+        self, projects_app: Starlette, container: ServiceContainer
+    ) -> None:
+        """F150.7, F151.1: the flag beside auto pilot."""
+        draft = _make(container, state="draft", unattended=True)
+
+        result = await _ask(projects_app, "get_project", {"project": str(draft.id)})
+
+        assert not result.isError, result
+        assert (
+            result.structuredContent["unattended"],
+            result.structuredContent["autopilot"],
+        ) == (True, False)
 
     async def test_a_draft_is_named_by_its_folder(
         self,
@@ -3729,6 +3746,64 @@ class TestStartProject:
             ["---", "title: Sort the inbox", "---"]
         )
 
+    async def test_its_switches_are_sent_and_written_at_the_drafts_birth(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        session: DbSession,
+        service_user: User,
+    ) -> None:
+        """F150.9, F151; DB 340."""
+        result = await _ask(
+            projects_app,
+            "start_project",
+            {"brief": BRIEF, "for": "ada", "autopilot": True, "unattended": True},
+        )
+
+        assert not result.isError, result
+        [(request, _)] = gated_routes.calls
+        assert json.loads(request.content) == {
+            "words": BRIEF,
+            "for": "ada",
+            "autopilot": True,
+            "unattended": True,
+        }
+        draft = session.scalars(select(Project)).one()
+        assert (draft.autopilot, draft.unattended) == (True, True)
+        assert [
+            (transition.kind_code, transition.at, transition.by_user_id)
+            for transition in session.scalars(
+                select(ProjectTransition).order_by(ProjectTransition.id)
+            )
+        ] == [
+            (TransitionKind.AUTOPILOT_ON, draft.created_at, service_user.id),
+            (TransitionKind.UNATTENDED_ON, draft.created_at, service_user.id),
+        ]
+
+    async def test_unattended_with_nobody_to_reach_is_the_routes_refusal(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        session: DbSession,
+        container: ServiceContainer,
+        person: User,
+    ) -> None:
+        """F151.6; DB 341: reported as a `for` that names no person is."""
+        container.people_service().switch_join_calls(person, False)
+
+        result = await _ask(
+            projects_app, "start_project", {"brief": BRIEF, "unattended": True}
+        )
+
+        assert error_text(result) == (
+            "Error executing tool start_project: Cannot start an unattended"
+            " project because it has nobody to reach: name a person for it, or"
+            " start it attended"
+        )
+        [(_, answer)] = gated_routes.calls
+        assert answer.status_code == 409
+        assert session.scalars(select(Project)).all() == []
+
     async def test_a_for_that_names_no_person_is_the_routes_refusal(
         self, projects_app: Starlette, gated_routes: ApiRoutes, session: DbSession
     ) -> None:
@@ -3751,6 +3826,8 @@ class TestStartProject:
             {"brief": BRIEF, "title": " "},
             {"brief": BRIEF, "title": "Sort\nthe inbox"},
             {"brief": BRIEF, "for": ""},
+            {"brief": BRIEF, "autopilot": "sometimes"},
+            {"brief": BRIEF, "unattended": None},
         ],
     )
     async def test_no_brief_or_a_title_or_for_that_is_none_is_refused_before_any_call(

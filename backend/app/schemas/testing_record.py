@@ -120,6 +120,13 @@ class InventedProjectCreateSchema(BaseModel):
     paused: bool = Field(
         default=False, description="Paused; only an open project is (F141.2)"
     )
+    unattended: bool = Field(
+        default=False,
+        description=(
+            "Unattended (F151), in any state: its `unattended_on` written before "
+            "every other transition"
+        ),
+    )
     members: list[str] = Field(
         min_length=1,
         description=(

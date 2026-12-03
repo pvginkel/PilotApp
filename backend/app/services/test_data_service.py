@@ -743,6 +743,7 @@ class TestDataService:
             archived=spec.archived,
             autopilot=spec.autopilot,
             paused=spec.paused,
+            unattended=spec.unattended,
             created_by_user_id=people[0].id,
             created_at=now,
         )
@@ -757,6 +758,7 @@ class TestDataService:
         kinds = [
             kind
             for kind, written in (
+                (TransitionKind.UNATTENDED_ON, spec.unattended),
                 (TransitionKind.OPENED, not draft),
                 (TransitionKind.FINISHED, spec.state is ProjectState.FINISHED),
                 (TransitionKind.AUTOPILOT_ON, spec.autopilot),

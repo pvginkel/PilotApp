@@ -52,6 +52,8 @@ class TransitionKind(StrEnum):
     PAUSED = "paused"
     RESUMED = "resumed"
     ADOPTED = "adopted"
+    UNATTENDED_ON = "unattended_on"
+    UNATTENDED_OFF = "unattended_off"
 
 
 class DocumentRole(StrEnum):

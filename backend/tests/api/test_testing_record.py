@@ -486,11 +486,35 @@ class TestCreateProject:
         response = client.post(PROJECTS, json={"members": ["ada"]})
 
         project = session.get_one(Project, uuid.UUID(response.get_json()["id"]))
-        assert (project.name, project.state_code.value, project.autopilot) == (
-            None,
-            "open",
-            False,
+        assert (
+            project.name,
+            project.state_code.value,
+            project.autopilot,
+            project.unattended,
+        ) == (None, "open", False, False)
+
+    @pytest.mark.parametrize("state", ["draft", "open", "finished"])
+    def test_an_unattended_project_in_any_state_its_flag_written_first(
+        self, client: FlaskClient, session: Session, state: str
+    ) -> None:
+        """F151.1, for the specs of a state the UI cannot make (TEST-6)."""
+        project_id = _make(client, state=state, archived=True, unattended=True)
+
+        project = session.get_one(Project, uuid.UUID(project_id))
+        kinds = [
+            transition.kind_code.value
+            for transition in session.scalars(
+                select(ProjectTransition)
+                .where(ProjectTransition.project_id == project.id)
+                .order_by(ProjectTransition.id)
+            )
+        ]
+        assert (project.unattended, project.state_code.value, kinds[0]) == (
+            True,
+            state,
+            "unattended_on",
         )
+        assert kinds.count("unattended_on") == 1
 
     @pytest.mark.parametrize(
         "spec",

@@ -5415,6 +5415,12 @@
               "RB-12"
             ],
             "title": "Ticket"
+          },
+          "unattended": {
+            "default": false,
+            "description": "Unattended (F151), in any state: its `unattended_on` written before every other transition",
+            "title": "Unattended",
+            "type": "boolean"
           }
         },
         "required": [
@@ -13397,6 +13403,12 @@
       "ProjectCreateRequestSchema.e86ccd6": {
         "description": "A new project's first message: a person's, from the plus (F46.1), or\nthe brief of a call made as a service user, with what a call alone names\n(F150.9).",
         "properties": {
+          "autopilot": {
+            "default": false,
+            "description": "A call's alone: auto pilot on from the draft's start (F4)",
+            "title": "Autopilot",
+            "type": "boolean"
+          },
           "for": {
             "anyOf": [
               {
@@ -13429,6 +13441,12 @@
               "Sort the inbox"
             ],
             "title": "Title"
+          },
+          "unattended": {
+            "default": false,
+            "description": "A call's alone: the project started unattended, Pilot creating, finishing and archiving it itself (F151); refused where it would have no member, `for` naming nobody and no person joining the projects started on their behalf",
+            "title": "Unattended",
+            "type": "boolean"
           },
           "words": {
             "description": "The person's words, sent verbatim, a quote travelling inside them as a tag: `<quoted_item id=\"<item id>\">…</quoted_item id=\"…\">`, `<quoted_block id=\"<item id>/<local id>\">…</quoted_block id=\"…\">` or `<quoted_path path=\"<path>\">…</quoted_path path=\"…\">`, the path the handbook's, `handbook.md`, the project document's, `project.md`, the journal's, `journal.md`, or an attachment's, `attachments/<batch>/<filename>`, in the project's folder; the title between the tags (F38.3)",
@@ -14780,6 +14798,11 @@
             ],
             "title": "Ticket"
           },
+          "unattended": {
+            "description": "Whether the project is unattended: Pilot creates, finishes and archives it itself, set by the call that started it alone (F151.1)",
+            "title": "Unattended",
+            "type": "boolean"
+          },
           "url": {
             "description": "The project's page in the app",
             "examples": [
@@ -14798,6 +14821,7 @@
           "state",
           "archived",
           "autopilot",
+          "unattended",
           "status",
           "member",
           "members",
@@ -35269,7 +35293,7 @@
         "x-required-role": "editor"
       },
       "post": {
-        "description": "Called as a service user, it is a call's draft (F150.9): the service user its creator and no member, its members the person `for` names and every person who joins the projects started on their behalf, `title` its name until Pilot writes its own, and the words the call's brief, the service user's message, under a brief that names the environment the call came from, the request's `X-Pilot-Environment`, and `for`.\n\nReturns:     201: The draft's head     400: The message has no words; the title is no one line of words; or         a person names a title or `for`     401: No one is signed in     403: The caller lacks the editor role     404: A call's `for` is no person's handle     409: The caller has not chosen a handle; Pilot is updating its store;         or no controller or store environment is configured",
+        "description": "Called as a service user, it is a call's draft (F150.9): the service user its creator and no member, its members the person `for` names and every person who joins the projects started on their behalf, `title` its name until Pilot writes its own, and the words the call's brief, the service user's message, under a brief that names the environment the call came from, the request's `X-Pilot-Environment`, and `for`. `autopilot` turns auto pilot on at the draft's birth and `unattended` starts it unattended (F4, F151; DB 340).\n\nReturns:     201: The draft's head     400: The message has no words; the title is no one line of words; or         a person names a title or `for`, or turns `autopilot` or         `unattended` on     401: No one is signed in     403: The caller lacks the editor role     404: A call's `for` is no person's handle     409: The caller has not chosen a handle; Pilot is updating its store;         no controller or store environment is configured; or a call         unattended would have no member",
         "operationId": "post__api_projects",
         "parameters": [],
         "requestBody": {

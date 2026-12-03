@@ -747,6 +747,11 @@ class ProjectHead(BaseModel):
     )
     status: ProjectStatus | None = Field(description=_STATUS)
     autopilot: bool = Field(description="Whether auto pilot is on")
+    unattended: bool = Field(
+        description=(
+            "Whether it is unattended: Pilot creates, finishes and archives it itself"
+        )
+    )
     members: list[str] = Field(
         description="Its members' handles, in the order they joined"
     )
@@ -1466,6 +1471,7 @@ class PilotProjectsApi:
             archived=head["archived"],
             status=head["status"],
             autopilot=head["autopilot"],
+            unattended=head["unattended"],
             members=[member["handle"] for member in head["members"]],
             progress=PlanProgress.model_validate(head["progress"]),
             running_work=[
@@ -1481,9 +1487,22 @@ class PilotProjectsApi:
         )
 
     async def start_project(
-        self, caller: Caller, brief: str, title: str | None, person: str | None
+        self,
+        caller: Caller,
+        brief: str,
+        title: str | None,
+        person: str | None,
+        *,
+        autopilot: bool,
+        unattended: bool,
     ) -> StartedProject:
-        body = {"words": brief} | _given(title=title, **{"for": person})
+        body: dict[str, str | bool] = {"words": brief}
+        body |= _given(title=title, **{"for": person})
+        body |= {
+            name: True
+            for name, on in (("autopilot", autopilot), ("unattended", unattended))
+            if on
+        }
         draft = await self._send("POST", "/api/projects", caller, body=body)
         return StartedProject(id=draft["id"], folder=draft["address"], url=draft["url"])
 

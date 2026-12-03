@@ -32,8 +32,8 @@ class Project(db.Model):  # type: ignore[name-defined]
     """A piece of multi-step work Pilot manages front to end.
 
     `name` is a cache of the draft's title, rebuilt on every publish of the
-    draft. `state_code`, `archived`, `autopilot` and `paused` are caches of the
-    Project Transitions, rebuilt with each (DB §7.4).
+    draft. `state_code`, `archived`, `autopilot`, `paused` and `unattended` are
+    caches of the Project Transitions, rebuilt with each (DB §7.4).
 
     An adopted Project stands for a group of slices run before Pilot, whose
     key is its `adopted_group`: born archived by its one `adopted` Project
@@ -78,6 +78,9 @@ class Project(db.Model):  # type: ignore[name-defined]
         Boolean, default=False, server_default=false()
     )
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    unattended: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     ticket: Mapped[str | None] = mapped_column(Text)
     repo: Mapped[str | None] = mapped_column(Text)
     adopted_group: Mapped[str | None] = mapped_column(Text, unique=True)
@@ -120,7 +123,8 @@ class ProjectMember(db.Model):  # type: ignore[name-defined]
 
 
 class ProjectTransition(db.Model):  # type: ignore[name-defined]
-    """A change of a Project's state, archived flag or auto pilot switch."""
+    """A change of a Project's state, its archived flag, its auto pilot
+    switch, its pause or its being unattended."""
 
     __tablename__ = "project_transitions"
     __table_args__ = (Index("ix_project_transitions_project_at", "project_id", "at"),)

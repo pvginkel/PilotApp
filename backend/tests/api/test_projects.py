@@ -500,6 +500,7 @@ class TestGetProject:
             "state": "open",
             "archived": False,
             "autopilot": True,
+            "unattended": False,
             "status": "idle",
             "member": True,
             "members": [
@@ -547,6 +548,25 @@ class TestGetProject:
             "create_refusal": "it is no draft",
             "url": f"{BASE_URL}/projects/{session.get_one(Project, recipes).slug}",
         }
+
+    @pytest.mark.parametrize("state", ["draft", "open", "finished"])
+    def test_the_head_says_whether_the_project_is_unattended(
+        self, client: FlaskClient, container: ServiceContainer, state: str
+    ) -> None:
+        """F151.1: the flag beside auto pilot, in any state."""
+        unattended = _make(
+            container, name="Sort the inbox", state=state, unattended=True
+        )
+        attended = _make(container, name="Recipe box", state=state)
+        _sign_in(client)
+
+        heads = [client.get(f"{PROJECTS}/{made}") for made in (unattended, attended)]
+
+        assert [head.status_code for head in heads] == [200, 200]
+        assert [
+            (head.get_json()["unattended"], head.get_json()["autopilot"])
+            for head in heads
+        ] == [(True, False), (False, False)]
 
     def test_the_running_work_is_named_for_the_finish_dialog(
         self,
@@ -2412,6 +2432,7 @@ class TestCreateProject:
             "state": "draft",
             "archived": False,
             "autopilot": False,
+            "unattended": False,
             "status": None,
             "member": True,
             "members": [
@@ -2610,6 +2631,7 @@ class TestCreateProjectByCall:
             "state": "draft",
             "archived": False,
             "autopilot": False,
+            "unattended": False,
             "status": None,
             "member": False,
             "members": [
@@ -2709,6 +2731,100 @@ class TestCreateProjectByCall:
             "The message, from ada (member):\n"
             "Go on."
         )
+
+    @pytest.mark.parametrize(
+        ("switches", "kinds"),
+        [
+            ({"autopilot": True}, [TransitionKind.AUTOPILOT_ON]),
+            ({"unattended": True}, [TransitionKind.UNATTENDED_ON]),
+            (
+                {"autopilot": True, "unattended": True},
+                [TransitionKind.AUTOPILOT_ON, TransitionKind.UNATTENDED_ON],
+            ),
+            ({"autopilot": False, "unattended": False}, []),
+        ],
+        ids=["autopilot", "unattended", "both", "both-off"],
+    )
+    def test_its_switches_are_written_at_its_birth_by_the_service_user(
+        self,
+        client: FlaskClient,
+        session: Session,
+        service_user: User,
+        switches: dict[str, bool],
+        kinds: list[TransitionKind],
+    ) -> None:
+        """F4, F151, F150.9; DB 340: a call's `autopilot` is today's
+        `autopilot_on` and its `unattended` an `unattended_on`, each at the
+        draft's `created_at` by the service user."""
+        response = _call(client, {"words": BRIEF, "for": "ada"} | switches)
+
+        assert response.status_code == 201, response.get_json()
+        body = response.get_json()
+        draft = session.get_one(Project, uuid.UUID(body["id"]))
+        assert (body["state"], body["autopilot"], body["unattended"]) == (
+            "draft",
+            TransitionKind.AUTOPILOT_ON in kinds,
+            TransitionKind.UNATTENDED_ON in kinds,
+        )
+        assert [
+            (transition.kind_code, transition.at, transition.by_user_id)
+            for transition in session.scalars(
+                select(ProjectTransition).order_by(ProjectTransition.id)
+            )
+        ] == [(kind, draft.created_at, service_user.id) for kind in kinds]
+        assert session.scalars(select(Turn.words)).one() == BRIEF
+
+    def test_unattended_with_nobody_to_reach_is_a_conflict_and_writes_nothing(
+        self,
+        client: FlaskClient,
+        session: Session,
+        container: ServiceContainer,
+        person: User,
+    ) -> None:
+        """F151.6; DB 341: no `for`, and no person's switch on."""
+        container.people_service().switch_join_calls(person, False)
+
+        response = _call(
+            client, {"words": BRIEF, "autopilot": True, "unattended": True}
+        )
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot start an unattended project because it has nobody to reach:"
+            " name a person for it, or start it attended"
+        )
+        assert session.scalars(select(Project)).all() == []
+        assert session.scalars(select(ProjectTransition)).all() == []
+        assert session.scalars(select(Chat)).all() == []
+        assert session.scalars(select(Turn)).all() == []
+
+    @pytest.mark.parametrize(
+        ("join_calls", "payload", "members"),
+        [
+            (False, {"for": "ada", "unattended": True}, ["ada"]),
+            (True, {"unattended": True}, ["ada"]),
+            (False, {}, []),
+        ],
+        ids=["for", "switch-on", "attended"],
+    )
+    def test_a_call_with_someone_to_reach_or_attended_starts_its_draft(
+        self,
+        client: FlaskClient,
+        session: Session,
+        container: ServiceContainer,
+        person: User,
+        join_calls: bool,
+        payload: dict[str, Any],
+        members: list[str],
+    ) -> None:
+        container.people_service().switch_join_calls(person, join_calls)
+
+        response = _call(client, {"words": BRIEF} | payload)
+
+        assert response.status_code == 201, response.get_json()
+        body = response.get_json()
+        assert [member["handle"] for member in body["members"]] == members
+        assert body["unattended"] is payload.get("unattended", False)
 
     def test_its_members_are_the_person_for_names_and_everyone_whose_switch_is_on(
         self, client: FlaskClient, session: Session, container: ServiceContainer
@@ -2812,6 +2928,8 @@ class TestCreateProjectByCall:
             {"words": BRIEF, "title": "  "},
             {"words": BRIEF, "title": "Sort\nthe inbox"},
             {"words": BRIEF, "for": ""},
+            {"words": BRIEF, "autopilot": "sometimes"},
+            {"words": BRIEF, "unattended": None},
         ],
     )
     def test_a_call_without_a_brief_or_with_a_title_or_for_that_is_none_is_400(
@@ -2837,21 +2955,50 @@ class TestCreateProjectByCall:
         assert session.scalars(select(Chat)).all() == []
 
     @pytest.mark.parametrize(
-        "named", [{"title": "Sort the inbox"}, {"for": "ada"}], ids=["title", "for"]
+        "named",
+        [
+            {"title": "Sort the inbox"},
+            {"for": "ada"},
+            {"autopilot": True},
+            {"unattended": True},
+        ],
+        ids=["title", "for", "autopilot", "unattended"],
     )
-    def test_a_person_names_no_title_and_no_for(
-        self, client: FlaskClient, session: Session, named: dict[str, str]
+    def test_a_person_names_no_title_no_for_and_no_switch(
+        self, client: FlaskClient, session: Session, named: dict[str, Any]
     ) -> None:
+        """F151.1: nothing in the app sets either switch."""
         _sign_in(client)
 
         response = client.post(PROJECTS, json={"words": "Hi"} | named)
 
         assert response.status_code == 400
         assert response.get_json()["error"] == (
-            "Cannot start a new project with a title or for a person because a"
-            " call alone names them"
+            "Cannot start a new project with a title, for a person, with auto"
+            " pilot or unattended because a call alone names them"
         )
         assert session.scalars(select(Project)).all() == []
+        assert session.scalars(select(ProjectTransition)).all() == []
+
+    def test_a_persons_switches_off_are_as_none_named(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        _sign_in(client)
+
+        response = client.post(
+            PROJECTS,
+            json={"words": "Hi", "autopilot": False, "unattended": False},
+        )
+
+        assert response.status_code == 201, response.get_json()
+        assert (
+            response.get_json()["autopilot"],
+            response.get_json()["unattended"],
+        ) == (
+            False,
+            False,
+        )
+        assert session.scalars(select(ProjectTransition)).all() == []
 
     @pytest.mark.parametrize(
         "named", [{"title": "Sort the inbox"}, {"for": "ada"}], ids=["title", "for"]

@@ -76,6 +76,19 @@ class ProjectCreateRequestSchema(ChatMessageRequestSchema):
         ),
         examples=["ada"],
     )
+    autopilot: bool = Field(
+        default=False,
+        description="A call's alone: auto pilot on from the draft's start (F4)",
+    )
+    unattended: bool = Field(
+        default=False,
+        description=(
+            "A call's alone: the project started unattended, Pilot creating, "
+            "finishing and archiving it itself (F151); refused where it would "
+            "have no member, `for` naming nobody and no person joining the "
+            "projects started on their behalf"
+        ),
+    )
 
     @field_validator("title")
     @classmethod
@@ -255,6 +268,12 @@ class ProjectHeadSchema(BaseModel):
     state: ProjectState = Field(description="The project's state")
     archived: bool = Field(description="Whether the project is archived")
     autopilot: bool = Field(description="Whether auto pilot is on")
+    unattended: bool = Field(
+        description=(
+            "Whether the project is unattended: Pilot creates, finishes and "
+            "archives it itself, set by the call that started it alone (F151.1)"
+        )
+    )
     status: ProjectStatus | None = Field(description=STATUS_DESCRIPTION)
     member: bool = Field(
         description="Whether the signed-in person is a member of the project"

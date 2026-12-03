@@ -115,6 +115,7 @@ def _head(head: ProjectHead) -> dict[str, Any]:
         state=project.state_code,
         archived=project.archived,
         autopilot=project.autopilot,
+        unattended=project.unattended,
         status=head.status,
         member=head.member,
         members=[_member(person) for person in head.members],
@@ -220,17 +221,21 @@ def create_project(
     person who joins the projects started on their behalf, `title` its name
     until Pilot writes its own, and the words the call's brief, the service
     user's message, under a brief that names the environment the call came
-    from, the request's `X-Pilot-Environment`, and `for`.
+    from, the request's `X-Pilot-Environment`, and `for`. `autopilot` turns
+    auto pilot on at the draft's birth and `unattended` starts it unattended
+    (F4, F151; DB 340).
 
     Returns:
         201: The draft's head
         400: The message has no words; the title is no one line of words; or
-            a person names a title or `for`
+            a person names a title or `for`, or turns `autopilot` or
+            `unattended` on
         401: No one is signed in
         403: The caller lacks the editor role
         404: A call's `for` is no person's handle
         409: The caller has not chosen a handle; Pilot is updating its store;
-            or no controller or store environment is configured
+            no controller or store environment is configured; or a call
+            unattended would have no member
     """
     body = ProjectCreateRequestSchema.model_validate(request.get_json())
     auth = caller()
@@ -243,13 +248,24 @@ def create_project(
             ),
             for_handle=body.for_,
         )
-        project = project_service.create_by_call(author, body.title, body.for_)
+        project = project_service.create_by_call(
+            author,
+            body.title,
+            body.for_,
+            autopilot=body.autopilot,
+            unattended=body.unattended,
+        )
     else:
         author = people_service.require_person(auth, "start a new project")
-        if body.title is not None or body.for_ is not None:
+        if (
+            body.title is not None
+            or body.for_ is not None
+            or body.autopilot
+            or body.unattended
+        ):
             raise ValidationException(
-                "Cannot start a new project with a title or for a person because"
-                " a call alone names them"
+                "Cannot start a new project with a title, for a person, with auto"
+                " pilot or unattended because a call alone names them"
             )
         call = None
         project = project_service.create(auth)

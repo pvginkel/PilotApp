@@ -243,18 +243,36 @@ class TestPilotProjectsApi:
         assert request.headers["authorization"] == "Bearer a-token"
 
     @pytest.mark.parametrize(
-        ("title", "person", "sent"),
+        ("title", "person", "switches", "sent"),
         [
-            (None, None, {"words": "Sort the inbox."}),
+            (None, None, (False, False), {"words": "Sort the inbox."}),
             (
                 "Sort the inbox",
                 "ada",
+                (False, False),
                 {"words": "Sort the inbox.", "title": "Sort the inbox", "for": "ada"},
             ),
+            (
+                None,
+                None,
+                (True, False),
+                {"words": "Sort the inbox.", "autopilot": True},
+            ),
+            (
+                None,
+                "ada",
+                (False, True),
+                {"words": "Sort the inbox.", "for": "ada", "unattended": True},
+            ),
         ],
+        ids=["brief", "title-and-for", "autopilot", "unattended"],
     )
     async def test_start_project_posts_the_brief_as_the_pluss_words(
-        self, title: str | None, person: str | None, sent: dict[str, str]
+        self,
+        title: str | None,
+        person: str | None,
+        switches: tuple[bool, bool],
+        sent: dict[str, str | bool],
     ) -> None:
         asked: list[httpx.Request] = []
         draft = uuid.uuid4()
@@ -275,7 +293,15 @@ class TestPilotProjectsApi:
             API_URL, credential(_held_token()), transport=httpx.MockTransport(answer)
         )
 
-        started = await api.start_project(_CALLER, "Sort the inbox.", title, person)
+        autopilot, unattended = switches
+        started = await api.start_project(
+            _CALLER,
+            "Sort the inbox.",
+            title,
+            person,
+            autopilot=autopilot,
+            unattended=unattended,
+        )
         await api.aclose()
 
         [request] = asked

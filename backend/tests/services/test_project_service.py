@@ -1371,8 +1371,18 @@ class TestCreateByCall:
             draft.archived,
             draft.autopilot,
             draft.paused,
+            draft.unattended,
             draft.created_by_user_id,
-        ) == (ProjectState.DRAFT, None, None, False, False, False, service_user.id)
+        ) == (
+            ProjectState.DRAFT,
+            None,
+            None,
+            False,
+            False,
+            False,
+            False,
+            service_user.id,
+        )
         assert _members(session, draft) == []
         assert _transitions(session, draft) == []
         assert _draft_document(session, draft).published_text == ""
@@ -1458,6 +1468,94 @@ class TestCreateByCall:
 
         assert raised.value.message == f"Person {handle} was not found"
         assert session.scalars(select(Project)).all() == []
+
+    @pytest.mark.parametrize(
+        ("autopilot", "unattended", "kinds"),
+        [
+            (True, False, [TransitionKind.AUTOPILOT_ON]),
+            (False, True, [TransitionKind.UNATTENDED_ON]),
+            (True, True, [TransitionKind.AUTOPILOT_ON, TransitionKind.UNATTENDED_ON]),
+        ],
+        ids=["autopilot", "unattended", "both"],
+    )
+    def test_its_switches_are_written_at_its_birth_by_the_service_user(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        service_user: User,
+        person: User,
+        autopilot: bool,
+        unattended: bool,
+        kinds: list[TransitionKind],
+    ) -> None:
+        """F4, F151; DB 340: `autopilot_on` and `unattended_on` at the draft's
+        `created_at`, by the service user, the draft's caches with them."""
+        draft = container.project_service().create_by_call(
+            service_user, None, "ada", autopilot=autopilot, unattended=unattended
+        )
+
+        assert _transitions(session, draft) == [
+            (kind, draft.created_at, service_user.id) for kind in kinds
+        ]
+        assert (
+            draft.state_code,
+            draft.autopilot,
+            draft.unattended,
+            draft.paused,
+        ) == (ProjectState.DRAFT, autopilot, unattended, False)
+
+    def test_unattended_with_nobody_to_reach_is_refused_and_nothing_written(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        service_user: User,
+        person: User,
+    ) -> None:
+        """F151.6; DB 341."""
+        container.people_service().switch_join_calls(person, False)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            container.project_service().create_by_call(
+                service_user, None, None, autopilot=True, unattended=True
+            )
+
+        assert refused.value.message == (
+            "Cannot start an unattended project because it has nobody to reach:"
+            " name a person for it, or start it attended"
+        )
+        assert session.scalars(select(Project)).all() == []
+        assert session.scalars(select(ProjectTransition)).all() == []
+
+    @pytest.mark.parametrize(
+        ("join_calls", "for_handle"),
+        [(False, "ada"), (True, None)],
+        ids=["for", "switch"],
+    )
+    def test_unattended_with_someone_to_reach_starts_its_draft(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        service_user: User,
+        person: User,
+        join_calls: bool,
+        for_handle: str | None,
+    ) -> None:
+        container.people_service().switch_join_calls(person, join_calls)
+
+        draft = container.project_service().create_by_call(
+            service_user, None, for_handle, unattended=True
+        )
+
+        assert _members(session, draft) == [("ada", None)]
+        assert draft.unattended is True
+
+    def test_a_persons_draft_is_born_attended_with_auto_pilot_off(
+        self, session: DbSession, container: ServiceContainer, person: User
+    ) -> None:
+        draft = container.project_service().create(ADA)
+
+        assert (draft.autopilot, draft.unattended) == (False, False)
+        assert _transitions(session, draft) == []
 
     def test_a_title_names_the_draft_in_its_front_matter(
         self, session: DbSession, container: ServiceContainer, service_user: User
@@ -3257,6 +3355,37 @@ class TestTransition:
             "Cannot adopt Camp because a project is adopted at its birth alone"
         )
         assert (_transitions(session, made), _standing(made)) == before
+
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            {"state": "draft"},
+            {"state": "open"},
+            {"state": "finished"},
+            {"archived": True},
+            {"state": "draft", "unattended": True},
+        ],
+    )
+    def test_no_person_turns_the_unattended_flag_on(
+        self, container: ServiceContainer, session: DbSession, spec: dict[str, Any]
+    ) -> None:
+        """F151.1; DB 340: a call's `unattended_on`, at its draft's birth
+        alone."""
+        made = _make(container, name="Camp", **spec)
+        before = (_transitions(session, made), _standing(made), made.unattended)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            container.project_service().transition(
+                ADA, made.id, TransitionKind.UNATTENDED_ON
+            )
+
+        assert refused.value.message == (
+            "Cannot turn the unattended flag on for Camp because a call starts a"
+            " project unattended at its birth alone"
+        )
+        assert (_transitions(session, made), _standing(made), made.unattended) == (
+            before
+        )
 
     @pytest.mark.parametrize(
         ("name", "kind", "message"),

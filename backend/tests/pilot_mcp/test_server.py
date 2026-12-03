@@ -2080,6 +2080,14 @@ PROJECTS_SURFACE = {
                     "title": "Autopilot",
                     "type": "boolean",
                 },
+                "unattended": {
+                    "description": (
+                        "Whether it is unattended: Pilot creates, finishes and"
+                        " archives it itself"
+                    ),
+                    "title": "Unattended",
+                    "type": "boolean",
+                },
                 "members": {
                     "description": "Its members' handles, in the order they joined",
                     "items": {"type": "string"},
@@ -2116,6 +2124,7 @@ PROJECTS_SURFACE = {
                 "archived",
                 "status",
                 "autopilot",
+                "unattended",
                 "members",
                 "progress",
                 "running_work",
@@ -2126,7 +2135,9 @@ PROJECTS_SURFACE = {
             "type": "object",
         },
         "Read the head of a project Pilot manages, by its id or its folder: its"
-        " state and status, whether auto pilot is on, its members' handles, where"
+        " state and status, whether auto pilot is on, whether it is unattended,"
+        " Pilot creating, finishing and archiving it itself, its members' handles,"
+        " where"
         " its plan stands, its work items that run, each with its number, title"
         " and environment, the count of its open items and its page in Pilot's"
         " app. It answers no step or note of the plan and no file's content. A"
@@ -2710,6 +2721,27 @@ PROJECTS_SURFACE = {
                     ),
                     "title": "For",
                 },
+                "autopilot": {
+                    "default": False,
+                    "description": (
+                        "True to turn auto pilot on from the draft's start, so that"
+                        " Pilot goes ahead where it would otherwise ask a member to"
+                        " confirm; false, the default, leaves it off"
+                    ),
+                    "title": "Autopilot",
+                    "type": "boolean",
+                },
+                "unattended": {
+                    "default": False,
+                    "description": (
+                        "True to start the project unattended: Pilot creates,"
+                        " finishes and archives it itself, and reaches its members"
+                        " only with what needs them; false, the default, leaves"
+                        " all three to a person"
+                    ),
+                    "title": "Unattended",
+                    "type": "boolean",
+                },
             },
             "required": ["brief"],
             "title": "start_projectArguments",
@@ -2739,12 +2771,21 @@ PROJECTS_SURFACE = {
             "type": "object",
         },
         "Start a project Pilot manages, as a draft: Pilot takes `brief` as the"
-        " first message of the draft's chat and writes the draft from it, asking"
-        " in it what it still has to know. A draft runs no work: a person reads"
-        " it in Pilot's app, answers what it asks and presses Create project. Its"
-        " members are the person `for` names and every person who joins the"
-        " projects started on their behalf; with neither, it has none and waits"
-        " in Pilot's project list. Answers `{id, folder, url}`: hold the draft by"
+        " first message of the draft's chat and writes the draft from it."
+        " Attended, the default, Pilot asks in the draft what it still has to"
+        " know, and a draft runs no work: a person reads it in Pilot's app,"
+        " answers what it asks and presses Create project, and the project's"
+        " Finish and Archive are theirs too. With `unattended`, Pilot carries the"
+        " project through its lifecycle itself: it writes the draft from the"
+        " brief alone and creates the project, finishes it once its plan is done"
+        " and archives it with that Finish, its members reached only by the asks"
+        " that need them. You fire and forget: no tool creates, finishes or"
+        " archives a project. With `autopilot`, auto pilot is on from the draft's"
+        " start. Its members are the person `for` names and every person who"
+        " joins the projects started on their behalf; with neither, an attended"
+        " draft has none and waits in Pilot's project list, and an unattended"
+        " start is refused, nobody to reach: start it attended or name someone."
+        " Answers `{id, folder, url}`: hold the draft by"
         " its `id`, which `get_project` takes, and read what Pilot wrote of it"
         " with `read_file`, at `<folder>/project.md`. A `for` that names no"
         " person is refused, as is every call while Pilot is updating, and"

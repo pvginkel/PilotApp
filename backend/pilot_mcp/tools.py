@@ -1037,11 +1037,12 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
     @mcp.tool()
     async def get_project(ctx: Call, project: ProjectRef) -> ProjectHead:
         """Read the head of a project Pilot manages, by its id or its folder:
-        its state and status, whether auto pilot is on, its members' handles,
-        where its plan stands, its work items that run, each with its number,
-        title and environment, the count of its open items and its page in
-        Pilot's app. It answers no step or note of the plan and no file's
-        content. A project no id or folder names is refused."""
+        its state and status, whether auto pilot is on, whether it is
+        unattended, Pilot creating, finishing and archiving it itself, its
+        members' handles, where its plan stands, its work items that run, each
+        with its number, title and environment, the count of its open items
+        and its page in Pilot's app. It answers no step or note of the plan
+        and no file's content. A project no id or folder names is refused."""
         return await api.get_project(_caller(ctx), project)
 
     @mcp.tool()
@@ -1273,19 +1274,56 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
                 ),
             ),
         ] = None,
+        autopilot: Annotated[
+            bool,
+            Field(
+                description=(
+                    "True to turn auto pilot on from the draft's start, so that"
+                    " Pilot goes ahead where it would otherwise ask a member to"
+                    " confirm; false, the default, leaves it off"
+                )
+            ),
+        ] = False,
+        unattended: Annotated[
+            bool,
+            Field(
+                description=(
+                    "True to start the project unattended: Pilot creates,"
+                    " finishes and archives it itself, and reaches its members"
+                    " only with what needs them; false, the default, leaves"
+                    " all three to a person"
+                )
+            ),
+        ] = False,
     ) -> StartedProject:
         """Start a project Pilot manages, as a draft: Pilot takes `brief` as
-        the first message of the draft's chat and writes the draft from it,
-        asking in it what it still has to know. A draft runs no work: a person
-        reads it in Pilot's app, answers what it asks and presses Create
-        project. Its members are the person `for` names and every person who
-        joins the projects started on their behalf; with neither, it has none
-        and waits in Pilot's project list. Answers `{id, folder, url}`: hold
-        the draft by its `id`, which `get_project` takes, and read what Pilot
-        wrote of it with `read_file`, at `<folder>/project.md`. A `for` that
-        names no person is refused, as is every call while Pilot is updating,
-        and nothing is started."""
-        return await api.start_project(_caller(ctx), brief, title, for_)
+        the first message of the draft's chat and writes the draft from it.
+        Attended, the default, Pilot asks in the draft what it still has to
+        know, and a draft runs no work: a person reads it in Pilot's app,
+        answers what it asks and presses Create project, and the project's
+        Finish and Archive are theirs too. With `unattended`, Pilot carries
+        the project through its lifecycle itself: it writes the draft from the
+        brief alone and creates the project, finishes it once its plan is done
+        and archives it with that Finish, its members reached only by the asks
+        that need them. You fire and forget: no tool creates, finishes or
+        archives a project. With `autopilot`, auto pilot is on from the
+        draft's start. Its members are the person `for` names and
+        every person who joins the projects started on their behalf; with
+        neither, an attended draft has none and waits in Pilot's project
+        list, and an unattended start is refused, nobody to reach: start it
+        attended or name someone. Answers `{id, folder, url}`: hold the draft
+        by its `id`, which `get_project` takes, and read what Pilot wrote of
+        it with `read_file`, at `<folder>/project.md`. A `for` that names no
+        person is refused, as is every call while Pilot is updating, and
+        nothing is started."""
+        return await api.start_project(
+            _caller(ctx),
+            brief,
+            title,
+            for_,
+            autopilot=autopilot,
+            unattended=unattended,
+        )
 
     @mcp.tool()
     async def load_workflow_views(

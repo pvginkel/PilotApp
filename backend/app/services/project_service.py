@@ -220,6 +220,8 @@ _VERBS = {
     TransitionKind.RESUMED: "resume",
     TransitionKind.OPENED: "create",
     TransitionKind.ADOPTED: "adopt",
+    TransitionKind.UNATTENDED_ON: "turn the unattended flag on for",
+    TransitionKind.UNATTENDED_OFF: "take over",
 }
 """What a person does with each kind, as a refusal names it."""
 
@@ -234,6 +236,12 @@ WRITING_REFUSAL = "Pilot is writing"
 NOTHING_DRAFTED_REFUSAL = "nothing is drafted"
 
 NO_SLUG_REFUSAL = "the draft names no slug"
+
+NOBODY_TO_REACH_REFUSAL = (
+    "it has nobody to reach: name a person for it, or start it attended"
+)
+"""Why a call that would start a draft unattended with no member is refused
+(F151.6; DB 341)."""
 
 ID_SLUG_PROBLEM = "reads as a project's id"
 """Why Create project refuses a slug that reads as an id: an address that
@@ -505,18 +513,28 @@ class ProjectService:
         return self._draft(person, [person.id], "")
 
     def create_by_call(
-        self, service_user: User, title: str | None, for_handle: str | None
+        self,
+        service_user: User,
+        title: str | None,
+        for_handle: str | None,
+        *,
+        autopilot: bool = False,
+        unattended: bool = False,
     ) -> Project:
         """A call's draft, now, which its brief starts (F150.9; DB 339):
         `service_user` its creator and no member of it; its members, from its
         `created_at`, the person `for_handle` names and every person whose
-        `join_calls` is on, nobody where there is neither (DB 341 refuses
-        an unattended start alone); its draft born with `title` in its front
-        matter, the project's name until Pilot writes its own (F47.1). It is
-        in the project list and the store's tree as the plus's draft is.
+        `join_calls` is on, nobody where there is neither; its draft born with
+        `title` in its front matter, the project's name until Pilot writes its
+        own (F47.1). `autopilot` and `unattended` write `autopilot_on` and
+        `unattended_on` at its `created_at`, by `service_user`, in that order
+        (F4, F151; DB 340). It is in the project list and the store's tree as
+        the plus's draft is.
 
         Raises:
             RecordNotFoundException: no person has the handle `for_handle`.
+            InvalidOperationException: `unattended` with nobody to be its
+                member (F151.6; DB 341), and nothing is written.
         """
         joining: ColumnElement[bool] = User.join_calls.is_(True)
         if for_handle is not None:
@@ -535,13 +553,36 @@ class ProjectService:
             .where(User.kind_code == UserKind.PERSON, joining)
             .order_by(User.handle)
         ).all()
+        if unattended and not members:
+            raise InvalidOperationException(
+                "start an unattended project", NOBODY_TO_REACH_REFUSAL
+            )
+        births = [
+            kind
+            for kind, written in (
+                (TransitionKind.AUTOPILOT_ON, autopilot),
+                (TransitionKind.UNATTENDED_ON, unattended),
+            )
+            if written
+        ]
         return self._draft(
-            service_user, members, "" if title is None else dsl.with_title("", title)
+            service_user,
+            members,
+            "" if title is None else dsl.with_title("", title),
+            births,
         )
 
-    def _draft(self, creator: User, members: Sequence[uuid.UUID], text: str) -> Project:
+    def _draft(
+        self,
+        creator: User,
+        members: Sequence[uuid.UUID],
+        text: str,
+        births: Sequence[TransitionKind] = (),
+    ) -> Project:
         """A draft by `creator`, now, `members` its members from its
-        `created_at`, its draft, `project.md`, born with `text`."""
+        `created_at`, its draft, `project.md`, born with `text`, and the
+        transitions of `births`, in their order, by `creator` at its
+        `created_at`."""
         at = datetime.now(UTC)
         project = Project(created_by_user_id=creator.id, created_at=at)
         self.db.add(project)
@@ -551,6 +592,8 @@ class ProjectService:
             for member in members
         )
         self.db.flush()
+        for kind in births:
+            self._write(project, creator, at, kind)
         self.document_service.bear_draft(project, text)
         self.engine_bus.emit(ProjectChanged(project.id))
         self.engine_bus.emit(ManifestChanged())
@@ -958,6 +1001,10 @@ class ProjectService:
                 project.paused = True
             case TransitionKind.RESUMED:
                 project.paused = False
+            case TransitionKind.UNATTENDED_ON:
+                project.unattended = True
+            case TransitionKind.UNATTENDED_OFF:
+                project.unattended = False
 
     def _pause_moved(self, project: Project) -> None:
         """The project paused or resumed: the reasons of its held work items
@@ -1074,7 +1121,8 @@ def _refusal(project: Project, kind: TransitionKind) -> str | None:
     """Why the project's standing does not allow a transition of `kind`, or
     none: a kind follows from the standing it leaves (DB 170), nothing
     follows an adopted project's birth, Bring back included, and `adopted`
-    follows nothing, an archived
+    follows nothing, nor does `unattended_on`, a call's at its draft's birth
+    alone (DB 340), an archived
     project takes Bring back alone (D012), and auto pilot is an open project's
     (F2.6, F4.1), as the pause is (F141.2); Create project opens a draft
     alone, what its draft allows aside (`ProjectService._creation`)."""
@@ -1082,6 +1130,8 @@ def _refusal(project: Project, kind: TransitionKind) -> str | None:
         return ADOPTED_REFUSAL
     if kind is TransitionKind.ADOPTED:
         return "a project is adopted at its birth alone"
+    if kind is TransitionKind.UNATTENDED_ON:
+        return "a call starts a project unattended at its birth alone"
     if kind is TransitionKind.BROUGHT_BACK:
         return None if project.archived else "it is not archived"
     if project.archived:
