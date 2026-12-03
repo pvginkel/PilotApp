@@ -21,7 +21,8 @@ class DashboardBoundsSchema(BaseModel):
         default=False,
         description=(
             "Whether the reads that may be held, By's counts after their first "
-            "fact, wait until the bounds are set again or their deadline passes"
+            "statement, wait until the bounds are set again or their deadline "
+            "passes"
         ),
         examples=[True, False],
     )

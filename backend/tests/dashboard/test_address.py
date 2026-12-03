@@ -274,7 +274,7 @@ class TestOneDeadline:
         self, container: ServiceContainer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         container.dashboard_bounds.override(
-            providers.Object(Bounds(timeout_seconds=0.5, at_once=1, pool=5))
+            providers.Object(Bounds(timeout_seconds=0.5, at_once=2, pool=5))
         )
         entry = AddressService.entry
 

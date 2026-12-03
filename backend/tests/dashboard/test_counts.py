@@ -1,9 +1,11 @@
 """The two counts of a view (F154.6) and an attribute's values: By's count of
 each dimension's values in scope, under every chip, its own included
-(F163.2), before a threshold on the By's rows (D5); the quick filters' counts
-and amounts under the quick filters that are on (F162.6), one statement a
-fact, an each-item one coarser than the call among them (R24); and an
-attribute's values for a filter's pane, without its own chips.
+(F163.2), before a threshold on the By's rows (D5), each dimension whose
+values are open in a statement of its own; the quick filters' counts and
+amounts under the quick filters that are on (F162.6), one statement a fact,
+an each-item one coarser than the call among them (R24); each a count's
+reads, serial and in the counts' slots; and an attribute's values for a
+filter's pane, without its own chips, a view's read.
 
 The record is `tests.support.dashboard.record`'s: on the project Recipe box,
 a work item's thread of three Calls, 0.50, 0.25 and 1.00, the second past the
@@ -35,7 +37,7 @@ from app.exceptions import (
 )
 from app.models import Project, User
 from app.services.container import ServiceContainer
-from tests.support.dashboard import Record, clock_stopped, record, sent
+from tests.support.dashboard import Record, clock_stopped, held, record, sent
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -186,7 +188,7 @@ class TestAttributes:
 
         assert set(counts.values()) == {0}
 
-    def test_each_facts_counts_are_handed_on_as_they_come(
+    def test_each_statements_counts_are_handed_on_as_they_come(
         self, container: ServiceContainer, service: CountsService
     ) -> None:
         handed: list[tuple[tuple[Count, ...], int, int]] = []
@@ -194,11 +196,13 @@ class TestAttributes:
         found = service.attributes(
             _view(container, "t=all"),
             NOW,
-            lambda part, done, facts: handed.append((part, done, facts)),
+            lambda part, done, statements: handed.append((part, done, statements)),
         )
 
-        assert [(done, facts) for _, done, facts in handed] == [(1, 2), (2, 2)]
-        assert {count.dimension for count in handed[1][0]} == {
+        assert [(done, statements) for _, done, statements in handed] == [
+            (done, len(handed)) for done in range(1, len(handed) + 1)
+        ]
+        assert {count.dimension for count in handed[-1][0]} == {
             "event_kind",
             "event_error",
         }
@@ -207,7 +211,7 @@ class TestAttributes:
             key=lambda count: count.dimension,
         ) == sorted(found, key=lambda count: count.dimension)
 
-    def test_held_it_hands_on_its_first_facts_counts_and_waits_before_the_next(
+    def test_held_it_hands_on_its_first_statements_counts_and_waits_before_the_next(
         self, container: ServiceContainer, service: CountsService
     ) -> None:
         bounds = container.dashboard_bounds()
@@ -229,7 +233,7 @@ class TestAttributes:
         assert handed == [1]
         assert refused.value.reason == "timeout"
 
-    def test_each_facts_count_is_a_read_of_its_own(
+    def test_each_statement_is_a_read_of_its_own(
         self, container: ServiceContainer, service: CountsService, session: DbSession
     ) -> None:
         view = _view(container, "t=all")
@@ -242,14 +246,57 @@ class TestAttributes:
             for statement in statements
             if statement == "SET TRANSACTION READ ONLY" or "GROUPING SETS" in statement
         ]
+        assert len(reads) > 4
         assert [one == "SET TRANSACTION READ ONLY" for one in reads] == [
-            True,
-            False,
-            True,
-            False,
+            index % 2 == 0 for index in range(len(reads))
         ]
 
-    def test_one_statement_a_fact_counts_by_grouping_and_never_by_a_distinct_sort(
+    def test_a_dimension_whose_values_are_open_is_counted_in_a_statement_of_its_own(
+        self, container: ServiceContainer, service: CountsService
+    ) -> None:
+        view = _view(container, "t=all")
+        catalogue = view.catalogue
+        handed: list[set[str]] = []
+
+        service.attributes(
+            view,
+            NOW,
+            lambda part, done, statements: handed.append(
+                {count.dimension for count in part}
+            ),
+        )
+
+        closed = {
+            dimension.key
+            for dimension in catalogue.dimensions
+            if dimension.values is not None
+        }
+        assert handed[0] == {"project", "call"}
+        assert handed[1] == {"psession", "session_start"}
+        assert handed[-1] == {"event_kind", "event_error"}
+        assert sum(1 for part in handed if part <= closed) == 2
+        for part in handed[1:]:
+            counted = {key for key in part if catalogue.dimension(key).base is None}
+            assert part <= closed or len(counted) == 1
+
+    def test_each_statement_counts_by_grouping_and_never_by_a_distinct_sort(
+        self, container: ServiceContainer, service: CountsService, session: DbSession
+    ) -> None:
+        view = _view(container, "t=all")
+        handed: list[int] = []
+
+        with sent(session) as statements:
+            service.attributes(
+                view, NOW, lambda part, done, statements: handed.append(done)
+            )
+
+        counting = [
+            statement for statement in statements if "GROUPING SETS" in statement
+        ]
+        assert len(counting) == len(handed)
+        assert not any("count(DISTINCT" in statement for statement in counting)
+
+    def test_its_reads_are_a_counts_serial(
         self, container: ServiceContainer, service: CountsService, session: DbSession
     ) -> None:
         view = _view(container, "t=all")
@@ -257,11 +304,27 @@ class TestAttributes:
         with sent(session) as statements:
             service.attributes(view, NOW)
 
-        counting = [
-            statement for statement in statements if "GROUPING SETS" in statement
-        ]
-        assert len(counting) == 2
-        assert not any("count(DISTINCT" in statement for statement in counting)
+        assert statements.count(
+            "SET LOCAL max_parallel_workers_per_gather = 0"
+        ) == statements.count("SET TRANSACTION READ ONLY")
+
+    def test_while_the_counts_slots_are_held_it_waits_and_a_views_read_answers(
+        self, container: ServiceContainer, service: CountsService, session: DbSession
+    ) -> None:
+        bounds = container.dashboard_bounds()
+        booted = bounds.timeout_seconds
+        bounds.timeout_seconds = 2
+        view = _view(container, "t=all")
+        try:
+            with held(bounds, session, bounds.at_once - 1, count=True):
+                found = service.values("t=all", "project", now=NOW)
+                with pytest.raises(QueryRefusedException) as refused:
+                    service.attributes(view, NOW)
+        finally:
+            bounds.timeout_seconds = booted
+
+        assert found.total == 2
+        assert refused.value.reason == "busy"
 
 
 @pytest.mark.usefixtures("worked")
@@ -342,6 +405,16 @@ class TestQuickFilters:
         ]
         assert len(tallies) == 2
         assert not any("count(DISTINCT" in statement for statement in tallies)
+
+    def test_its_reads_are_a_counts_serial(
+        self, container: ServiceContainer, service: CountsService, session: DbSession
+    ) -> None:
+        view = _view(container, "t=all")
+
+        with sent(session) as statements:
+            service.quick_filters(view, NOW)
+
+        assert statements.count("SET LOCAL max_parallel_workers_per_gather = 0") == 2
 
     def test_the_judging_of_the_bys_rows_and_the_tallies_are_reads_of_their_own(
         self, container: ServiceContainer, service: CountsService, session: DbSession
@@ -429,6 +502,15 @@ class TestValues:
             AttributeValue(None, "(No project)", 1, 0.05),
         )
         assert found.total == 2
+
+    def test_its_read_is_a_views_at_the_clusters_own_workers(
+        self, service: CountsService, session: DbSession
+    ) -> None:
+        with sent(session) as statements:
+            service.values("t=all", "project", now=NOW)
+
+        assert "SET TRANSACTION READ ONLY" in statements
+        assert not any("max_parallel_workers" in one for one in statements)
 
     def test_its_own_chips_are_left_out_and_the_others_kept(
         self, service: CountsService, worked: Record

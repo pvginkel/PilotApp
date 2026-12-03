@@ -21,7 +21,7 @@ from dependency_injector import providers
 from flask import Flask
 from flask.testing import FlaskClient
 from pilot_collection.reading import ReadingSchema
-from sqlalchemy import Engine, delete, text
+from sqlalchemy import delete, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -43,7 +43,7 @@ from app.models.reference import NumberFormat, Origin, SessionState, UserKind
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection
 from tests.support import transcripts
-from tests.support.dashboard import Record, clock_stopped, record
+from tests.support.dashboard import Record, clock_stopped, held, record
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import work_unit
@@ -53,6 +53,11 @@ CATALOGUE = "/api/dashboard/catalogue"
 SAVED_AT = datetime(2026, 11, 20, 9, 30, tzinfo=UTC)
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
+SETUP_ROOM = 2.0
+"""The engine's timeout in a test of a read refused while every slot is
+held: what the request does before its read waits for a slot, the
+catalogue's reads among it, runs inside the timeout, and on a loaded pod it
+can take a fraction of a second."""
 # The starts of weeks 44 to 46 of 2026, a Thursday 10:00 UTC each.
 WEEK_44 = datetime(2026, 10, 29, 10, tzinfo=UTC)
 WEEK_45 = WEEK_44 + 7 * DAY
@@ -1180,19 +1185,13 @@ class TestGetSeriesEvents:
         session: DbSession,
         worked: Record,
     ) -> None:
-        bounds = Bounds(timeout_seconds=0.2, at_once=1, pool=5)
-        bind = session.get_bind()
-        assert not isinstance(bind, Engine)
-        other = DbSession(bind=bind.engine)
-        try:
-            with (
-                clock_stopped(),
-                container.dashboard_bounds.override(providers.Object(bounds)),
-                bounds.read(other),
-            ):
-                response = client.get(EVENTS, query_string={"state": "p=time"})
-        finally:
-            other.close()
+        bounds = Bounds(timeout_seconds=SETUP_ROOM, at_once=2, pool=5)
+
+        with (
+            container.dashboard_bounds.override(providers.Object(bounds)),
+            held(bounds, session),
+        ):
+            response = client.get(EVENTS, query_string={"state": "p=time"})
 
         assert response.status_code == 409
         assert response.get_json()["code"] == "QUERY_BUSY"
@@ -1230,20 +1229,13 @@ def _busy(
     path: str,
     state: str,
 ) -> Any:
-    """The answer to a read while the engine's one slot is held."""
-    bounds = Bounds(timeout_seconds=0.2, at_once=1, pool=5)
-    bind = session.get_bind()
-    assert not isinstance(bind, Engine)
-    other = DbSession(bind=bind.engine)
-    try:
-        with (
-            clock_stopped(),
-            container.dashboard_bounds.override(providers.Object(bounds)),
-            bounds.read(other),
-        ):
-            return client.get(path, query_string={"state": state})
-    finally:
-        other.close()
+    """The answer to a read while every slot of the engine's is held."""
+    bounds = Bounds(timeout_seconds=SETUP_ROOM, at_once=2, pool=5)
+    with (
+        container.dashboard_bounds.override(providers.Object(bounds)),
+        held(bounds, session),
+    ):
+        return client.get(path, query_string={"state": state})
 
 
 class TestGetLanes:
@@ -2008,20 +2000,18 @@ class TestStartAttributeCounts:
             'b=gone: no quick filter has the key "gone", so it is dropped.'
         ]
         events = _task_events(streams["ada"], body["task_id"])
-        assert [event["event_type"] for event in events] == [
-            "task_started",
-            "progress_update",
-            "progress_update",
-            "task_completed",
-        ]
-        assert events[2]["data"]["data"] == {
+        types = [event["event_type"] for event in events]
+        assert (types[0], types[-1]) == ("task_started", "task_completed")
+        assert len(types) > 4
+        assert set(types[1:-1]) == {"progress_update"}
+        assert events[-2]["data"]["data"] == {
             "counts": [
                 {"dimension": "event_kind", "count": 10},
                 {"dimension": "event_error", "count": 2},
             ]
         }
         counts = {
-            count["dimension"]: count["count"] for count in events[3]["data"]["counts"]
+            count["dimension"]: count["count"] for count in events[-1]["data"]["counts"]
         }
         assert (counts["project"], counts["conversation"], counts["call"]) == (2, 4, 6)
         assert _queued(streams["ben"]) == []
@@ -2111,13 +2101,13 @@ class TestStartQuickFilterCounts:
         client = committed.test_client()
         _sign_in(client, "ada")
         container = committed.container
-        bounds = Bounds(timeout_seconds=0.2, at_once=1, pool=5)
+        bounds = Bounds(timeout_seconds=0.2, at_once=2, pool=5)
 
         with (
             clock_stopped(),
             container.dashboard_bounds.override(providers.Object(bounds)),
             scoped_session(container) as other,
-            bounds.read(other),
+            held(bounds, other, 1, count=True),
         ):
             response = client.post(QUICK_FILTER_COUNTS, query_string={"state": "t=all"})
             events = _task_events(streams["ada"], response.get_json()["task_id"])
@@ -2126,7 +2116,7 @@ class TestStartQuickFilterCounts:
         assert events[-1]["event_type"] == "task_failed"
         assert events[-1]["data"]["error"] == (
             "Cannot answer the dashboard's view because the engine already runs "
-            "its 1 statements at once and none ended within 0.2 s"
+            "the counts' 1 statements at once and none ended within 0.2 s"
         )
 
     def test_a_state_with_faults_is_refused_with_its_text(
@@ -2186,20 +2176,13 @@ def _busy_post(
     path: str,
     state: str,
 ) -> Any:
-    """The answer to a start while the engine's one slot is held."""
-    bounds = Bounds(timeout_seconds=0.2, at_once=1, pool=5)
-    bind = session.get_bind()
-    assert not isinstance(bind, Engine)
-    other = DbSession(bind=bind.engine)
-    try:
-        with (
-            clock_stopped(),
-            container.dashboard_bounds.override(providers.Object(bounds)),
-            bounds.read(other),
-        ):
-            return client.post(path, query_string={"state": state})
-    finally:
-        other.close()
+    """The answer to a start while every slot of the engine's is held."""
+    bounds = Bounds(timeout_seconds=SETUP_ROOM, at_once=2, pool=5)
+    with (
+        container.dashboard_bounds.override(providers.Object(bounds)),
+        held(bounds, session),
+    ):
+        return client.post(path, query_string={"state": state})
 
 
 class TestGetValues:
@@ -2272,21 +2255,15 @@ class TestGetValues:
     def test_a_read_past_the_engines_bounds_is_refused_with_why(
         self, client: FlaskClient, container: ServiceContainer, session: DbSession
     ) -> None:
-        bounds = Bounds(timeout_seconds=0.2, at_once=1, pool=5)
-        bind = session.get_bind()
-        assert not isinstance(bind, Engine)
-        other = DbSession(bind=bind.engine)
-        try:
-            with (
-                clock_stopped(),
-                container.dashboard_bounds.override(providers.Object(bounds)),
-                bounds.read(other),
-            ):
-                response = client.get(
-                    VALUES, query_string={"state": "t=all", "dimension": "project"}
-                )
-        finally:
-            other.close()
+        bounds = Bounds(timeout_seconds=SETUP_ROOM, at_once=2, pool=5)
+
+        with (
+            container.dashboard_bounds.override(providers.Object(bounds)),
+            held(bounds, session),
+        ):
+            response = client.get(
+                VALUES, query_string={"state": "t=all", "dimension": "project"}
+            )
 
         assert response.status_code == 409
         assert response.get_json()["code"] == "QUERY_BUSY"

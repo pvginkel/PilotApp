@@ -2,11 +2,13 @@
 a read-only transaction of its own under the timeout, which bounds the read
 whole, its wait for a slot and its statements together, the reads of one
 answer sharing one deadline, a holdable read waiting while a spec holds it,
-`work_mem` never
-raised, a statement past the timeout or the limit on temporary files refused
-with a reason told apart by PostgreSQL's code, and the statements at once
-bounded below the app's pool."""
+`work_mem` never raised, a view's read at the cluster's own parallel workers
+and a count's serial, a statement past the timeout or the limit on temporary
+files refused with a reason told apart by PostgreSQL's code, one whose read
+got its slot late refused as the engine busy, and the statements at once
+bounded below the app's pool, the count tasks' one fewer."""
 
+import re
 import threading
 from collections.abc import Iterator
 
@@ -19,7 +21,7 @@ from app.dashboard.bounds import Bounds
 from app.exceptions import ConfigurationError, QueryRefusedException
 from app.models import Project, User
 from app.services.container import ServiceContainer
-from tests.support.dashboard import sent
+from tests.support.dashboard import held, sent
 
 
 def _setting(session: DbSession, name: str) -> str:
@@ -28,7 +30,7 @@ def _setting(session: DbSession, name: str) -> str:
 
 @pytest.fixture
 def bounds() -> Bounds:
-    return Bounds(timeout_seconds=0.2, at_once=1, pool=5)
+    return Bounds(timeout_seconds=0.2, at_once=2, pool=5)
 
 
 @pytest.fixture
@@ -52,7 +54,7 @@ class TestBounds:
             assert 0 < int(_setting(db, "statement_timeout").removesuffix("ms")) <= 200
 
     def test_its_statements_share_the_timeout(self, session: DbSession) -> None:
-        bounds = Bounds(timeout_seconds=1, at_once=1, pool=5)
+        bounds = Bounds(timeout_seconds=1, at_once=2, pool=5)
 
         with (
             pytest.raises(QueryRefusedException) as refused,
@@ -64,7 +66,7 @@ class TestBounds:
         assert refused.value.reason == "timeout"
 
     def test_reads_given_one_deadline_share_it(self, session: DbSession) -> None:
-        bounds = Bounds(timeout_seconds=1, at_once=1, pool=5)
+        bounds = Bounds(timeout_seconds=1, at_once=2, pool=5)
         deadline = bounds.deadline()
 
         with bounds.read(session, deadline) as db:
@@ -77,20 +79,46 @@ class TestBounds:
 
         assert refused.value.reason == "timeout"
 
-    def test_its_wait_for_a_slot_counts_against_its_statements(
-        self, session: DbSession, other: DbSession
+    def test_a_read_that_got_its_slot_late_is_refused_as_busy(
+        self, session: DbSession
     ) -> None:
-        bounds = Bounds(timeout_seconds=1, at_once=1, pool=5)
-        held = bounds.read(other)
-        held.__enter__()
-        freed = threading.Timer(0.5, held.__exit__, (None, None, None))
+        bounds = Bounds(timeout_seconds=1.5, at_once=2, pool=5)
+        holding = held(bounds, session)
+        holding.__enter__()
+        freed = threading.Timer(1.0, holding.__exit__, (None, None, None))
         freed.start()
         try:
             with (
                 pytest.raises(QueryRefusedException) as refused,
                 bounds.read(session) as db,
             ):
-                db.execute(text("SELECT pg_sleep(0.7)"))
+                db.execute(text("SELECT pg_sleep(1)"))
+        finally:
+            freed.join()
+
+        assert refused.value.reason == "busy"
+        assert refused.value.error_code == "QUERY_BUSY"
+        assert re.fullmatch(
+            r"Cannot answer the dashboard's view because its read waited "
+            r"1\.\d s for one of the engine's 2 statements at once, which left "
+            r"its statements too little of the timeout of 1\.5 s",
+            refused.value.message,
+        )
+
+    def test_its_wait_for_a_slot_counts_against_its_statements(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=1.5, at_once=2, pool=5)
+        holding = held(bounds, session)
+        holding.__enter__()
+        freed = threading.Timer(0.2, holding.__exit__, (None, None, None))
+        freed.start()
+        try:
+            with (
+                pytest.raises(QueryRefusedException) as refused,
+                bounds.read(session) as db,
+            ):
+                db.execute(text("SELECT pg_sleep(1.5)"))
         finally:
             freed.join()
 
@@ -127,6 +155,20 @@ class TestBounds:
             ).scalar_one()
 
         assert found == 1
+
+    def test_a_views_read_runs_at_the_clusters_workers_and_a_counts_serial(
+        self, session: DbSession, bounds: Bounds
+    ) -> None:
+        cluster = _setting(session, "max_parallel_workers_per_gather")
+
+        with bounds.read(session) as db:
+            viewed = _setting(db, "max_parallel_workers_per_gather")
+        with bounds.read(session, count=True) as db:
+            counted = _setting(db, "max_parallel_workers_per_gather")
+
+        assert cluster != "0"
+        assert (viewed, counted) == (cluster, "0")
+        assert _setting(session, "max_parallel_workers_per_gather") == cluster
 
     def test_it_never_raises_work_mem(self, session: DbSession, bounds: Bounds) -> None:
         cluster = _setting(session, "work_mem")
@@ -190,9 +232,9 @@ class TestBounds:
         assert getattr(raised.value.orig, "sqlstate", None) == "22012"
 
     def test_a_read_waits_no_longer_than_the_timeout_for_a_slot(
-        self, session: DbSession, other: DbSession, bounds: Bounds
+        self, session: DbSession, bounds: Bounds
     ) -> None:
-        with bounds.read(other):
+        with held(bounds, session):
             with pytest.raises(QueryRefusedException) as refused:
                 with bounds.read(session):
                     pass
@@ -201,22 +243,64 @@ class TestBounds:
         assert refused.value.error_code == "QUERY_BUSY"
         assert refused.value.message == (
             "Cannot answer the dashboard's view because the engine already runs "
-            "its 1 statements at once and none ended within 0.2 s"
+            "its 2 statements at once and none ended within 0.2 s"
         )
 
-    def test_a_read_ended_frees_its_slot_refused_or_not(
+    @pytest.mark.parametrize("at_once", [2, 3])
+    def test_the_count_tasks_reads_leave_a_views_read_a_slot(
+        self, session: DbSession, at_once: int
+    ) -> None:
+        bounds = Bounds(timeout_seconds=0.2, at_once=at_once, pool=5)
+
+        with held(bounds, session, at_once - 1, count=True):
+            with bounds.read(session) as db:
+                assert db.execute(text("SELECT 1")).scalar_one() == 1
+            with (
+                pytest.raises(QueryRefusedException) as refused,
+                bounds.read(session, count=True),
+            ):
+                pass
+
+        assert refused.value.reason == "busy"
+        assert refused.value.message == (
+            "Cannot answer the dashboard's view because the engine already runs "
+            f"the counts' {at_once - 1} statements at once and none ended within "
+            "0.2 s"
+        )
+
+    def test_a_counts_read_waits_for_a_slot_the_views_hold(
         self, session: DbSession, bounds: Bounds
     ) -> None:
-        with pytest.raises(QueryRefusedException), bounds.read(session) as db:
-            db.execute(text("SELECT pg_sleep(2)"))
+        with (
+            held(bounds, session),
+            pytest.raises(QueryRefusedException) as refused,
+            bounds.read(session, count=True),
+        ):
+            pass
 
-        with bounds.read(session) as db:
-            assert db.execute(text("SELECT 1")).scalar_one() == 1
+        assert refused.value.message == (
+            "Cannot answer the dashboard's view because the engine already runs "
+            "its 2 statements at once and none ended within 0.2 s"
+        )
+
+    @pytest.mark.parametrize("count", [False, True])
+    def test_a_read_ended_frees_its_slot_refused_or_not(
+        self, session: DbSession, bounds: Bounds, count: bool
+    ) -> None:
+        with held(bounds, session, 1):
+            with (
+                pytest.raises(QueryRefusedException),
+                bounds.read(session, count=count) as db,
+            ):
+                db.execute(text("SELECT pg_sleep(2)"))
+
+            with bounds.read(session, count=count) as db:
+                assert db.execute(text("SELECT 1")).scalar_one() == 1
 
     def test_held_a_holdable_read_waits_for_the_hold_to_end_and_another_goes_on(
         self, session: DbSession, other: DbSession
     ) -> None:
-        bounds = Bounds(timeout_seconds=5, at_once=1, pool=5)
+        bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
         bounds.hold(True)
         with bounds.read(session) as db:
             assert db.execute(text("SELECT 1")).scalar_one() == 1

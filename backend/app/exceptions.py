@@ -232,7 +232,8 @@ class QueryRefusedException(InvalidOperationException):
     """Raised when the dashboard's engine cannot answer a view within its
     bounds (F154.5): `reason` says which, a statement past the engine's
     timeout, one the database ended at its limit on temporary files, or no
-    slot among the engine's statements at once freed within the timeout."""
+    slot among the engine's statements at once freed in time for its
+    statements."""
 
     def __init__(self, reason: QueryRefusal, cause: str) -> None:
         super().__init__("answer the dashboard's view", cause)

@@ -6,8 +6,11 @@ Part 1, "The routes, by what they answer").
   dimension's count of values in the view's scope, none counting as one,
   under every chip, its own included, so that a drilled project reads one
   (F163.2); an order dimension its part's. Each is counted on the first
-  fact that offers it, one statement a fact, and each fact's counts are
-  handed on as they come.
+  fact that offers it: a dimension whose values are open in a statement of
+  its own, so that no statement's grouping takes more temporary disk than
+  the database allows one, those with a closed list together, and the
+  fact's own part, which no grouping counts, with the fact's first
+  statement; each statement's counts are handed on as they come.
 - **The quick filters' counts and amounts**, asked with the view: each
   quick filter's count, the rows it keeps of the fact its condition is on
   or the items of its grain among them, and its figure summed over the rows
@@ -27,9 +30,11 @@ Part 1, "The routes, by what they answer").
 Each counts in the scope before a threshold on the By's rows and the
 outlier rows' chip (D5), `Plan.scope`, and every statement runs under the
 engine's bounds. A task is answered when it is done, its reads one after
-another, each fact's attributes' count in a read of its own, and the quick
-filters' judging of the By's rows in one and their tallies in another, so
-that only a read, never the task whole, is held to the engine's timeout.
+another, each statement of the attributes' counts in a read of its own, and
+the quick filters' judging of the By's rows in one and their tallies in
+another, so that only a read, never the task whole, is held to the engine's
+timeout; a task's reads are a count's, serial and in the counts' slots, an
+attribute's values a view's.
 """
 
 from __future__ import annotations
@@ -85,8 +90,8 @@ class Count:
 
 
 Counted = Callable[[tuple[Count, ...], int, int], None]
-"""Handed each fact's counts as they come, with the facts counted so far
-and the facts there are to count."""
+"""Handed each statement's counts as they come, with the statements run so
+far and the statements there are to run."""
 
 
 @dataclass(frozen=True)
@@ -138,25 +143,19 @@ class CountsService:
     ) -> tuple[Count, ...]:
         """Each dimension's count of values in the view's scope, its time
         as it stands at `now`, in the catalogue's order; `counted` handed
-        each fact's.
+        each statement's.
 
         Raises:
             QueryRefusedException: a statement passed the engine's bounds
         """
         catalogue = view.catalogue
         found = _scope(plan(view.address.state, catalogue, view.weeks, now))
-        homes: dict[str, list[str]] = {}
-        for dimension in catalogue.dimensions:
-            offered = catalogue.offered(dimension.key)
-            if dimension.base is None and offered:
-                homes.setdefault(offered[0], []).append(dimension.key)
-        facts = [fact.key for fact in catalogue.facts if fact.key in homes]
+        counting = _counting(catalogue)
         counts: dict[str, int] = {}
-        for done, fact in enumerate(facts, start=1):
-            keys = homes[fact]
-            # Held after the first fact, a spec sees the task between its
-            # first progress update and its end.
-            with self.bounds.read(self.db, holdable=done > 1) as db:
+        for done, (fact, keys) in enumerate(counting, start=1):
+            # Held after the first statement, a spec sees the task between
+            # its first progress update and its end.
+            with self.bounds.read(self.db, holdable=done > 1, count=True) as db:
                 found_row = db.execute(
                     attributes(found, catalogue, fact, keys).select
                 ).one()
@@ -173,7 +172,7 @@ class CountsService:
                 counted(
                     tuple(Count(key, count) for key, count in part.items()),
                     done,
-                    len(facts),
+                    len(counting),
                 )
         return tuple(
             Count(dimension.key, counts.get(dimension.key, 0))
@@ -195,11 +194,11 @@ class CountsService:
             for quick_filter in held
         ]
         found = _scope(plan(view.address.state, catalogue, view.weeks, now))
-        with self.bounds.read(self.db) as db:
+        with self.bounds.read(self.db, count=True) as db:
             judged, narrowed = _on_rows(db, view, now, held, chips)
         if narrowed is not None:
             found = replace(found, rows=tuple(narrowed))
-        with self.bounds.read(self.db) as db:
+        with self.bounds.read(self.db, count=True) as db:
             counted = _tallied(db, found, catalogue, held, chips, judged)
         return tuple(
             judged[index] if index in judged else counted[index]
@@ -281,6 +280,36 @@ class CountsService:
             values=tuple(listed_values[:VALUES]),
             total=total,
         )
+
+
+def _counting(catalogue: Catalogue) -> list[tuple[str, tuple[str, ...]]]:
+    """The statements of the attributes' counts, each a fact and the
+    dimensions it counts, which it is the first fact to offer: each fact's
+    dimensions whose values are open one a statement, in the catalogue's
+    order, then those with a closed list together, the fact's own part
+    with the fact's first."""
+    homes: dict[str, list[str]] = {}
+    for dimension in catalogue.dimensions:
+        offered = catalogue.offered(dimension.key)
+        if dimension.base is None and offered:
+            homes.setdefault(offered[0], []).append(dimension.key)
+    counting: list[tuple[str, tuple[str, ...]]] = []
+    for fact in catalogue.facts:
+        keys = homes.get(fact.key, [])
+        grouped = [key for key in keys if key != fact.part]
+        statements = [
+            [key] for key in grouped if catalogue.dimension(key).values is None
+        ]
+        closed = [key for key in grouped if catalogue.dimension(key).values is not None]
+        if closed:
+            statements.append(closed)
+        if fact.part in keys:
+            if statements:
+                statements[0].append(fact.part)
+            else:
+                statements.append([fact.part])
+        counting += [(fact.key, tuple(one)) for one in statements]
+    return counting
 
 
 def _scope(found: Plan) -> Plan:

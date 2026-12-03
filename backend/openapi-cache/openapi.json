@@ -4000,7 +4000,7 @@
         "properties": {
           "hold": {
             "default": false,
-            "description": "Whether the reads that may be held, By's counts after their first fact, wait until the bounds are set again or their deadline passes",
+            "description": "Whether the reads that may be held, By's counts after their first statement, wait until the bounds are set again or their deadline passes",
             "examples": [
               true,
               false

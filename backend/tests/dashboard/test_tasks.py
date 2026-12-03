@@ -45,7 +45,7 @@ def worked(
 
 @pytest.mark.usefixtures("worked")
 class TestAttributeCountsTask:
-    def test_each_facts_counts_come_as_its_progress_and_all_as_its_result(
+    def test_each_statements_counts_come_as_its_progress_and_all_as_its_result(
         self, container: ServiceContainer
     ) -> None:
         view = container.address_service().view("t=all")
@@ -56,11 +56,13 @@ class TestAttributeCountsTask:
         assert isinstance(result, AttributeCountsSchema)
         counts = {count.dimension: count.count for count in result.counts}
         assert (counts["project"], counts["event_kind"]) == (2, 10)
+        ran = len(handle.updates)
+        assert ran > 2
         assert [(text, value) for text, value, _ in handle.updates] == [
-            ("Counted the attributes of 1 of 2 facts", 0.5),
-            ("Counted the attributes of 2 of 2 facts", 1.0),
+            (f"Counted the attributes in {done} of {ran} statements", done / ran)
+            for done in range(1, ran + 1)
         ]
-        event = handle.updates[1][2]
+        event = handle.updates[-1][2]
         assert event == {
             "counts": [
                 {"dimension": "event_kind", "count": 10},

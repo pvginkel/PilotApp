@@ -550,8 +550,8 @@ class TestAppSettings:
         with pytest.raises(ValidationError, match="DASHBOARD_READINGS_MAX_BYTES"):
             AppEnvironment.model_validate({"DASHBOARD_READINGS_MAX_BYTES": size})
 
-    @pytest.mark.parametrize("count", [0, -1])
-    def test_load_refuses_no_statement_at_once(self, count: int) -> None:
+    @pytest.mark.parametrize("count", [1, 0, -1])
+    def test_load_refuses_fewer_than_two_statements_at_once(self, count: int) -> None:
         with pytest.raises(ValidationError, match="DASHBOARD_STATEMENTS_AT_ONCE"):
             AppEnvironment.model_validate({"DASHBOARD_STATEMENTS_AT_ONCE": count})
 

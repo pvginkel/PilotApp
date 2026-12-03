@@ -11,7 +11,7 @@ carried out, the menu's planned dishes, and its first two Calls' labels.
 
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -19,12 +19,13 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from sqlalchemy import event, select
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard import bounds
 from app.dashboard.assembly import assemble
+from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue, Path
 from app.models import (
     AvoidableKind,
@@ -378,4 +379,21 @@ def clock_stopped() -> Iterator[None]:
     its `statement_timeout`."""
     stopped = time.monotonic()
     with patch.object(bounds, "time", SimpleNamespace(monotonic=lambda: stopped)):
+        yield
+
+
+@contextmanager
+def held(
+    bounds: Bounds, db: DbSession, reads: int | None = None, count: bool = False
+) -> Iterator[None]:
+    """`reads` reads of `bounds` held while the block runs, every one of its
+    statements at once where none is given, each a count task's with
+    `count`, and each on a connection of its own beside `db`'s."""
+    bind = db.get_bind()
+    engine = bind if isinstance(bind, Engine) else bind.engine
+    with ExitStack() as holding:
+        for _ in range(bounds.at_once if reads is None else reads):
+            other = DbSession(bind=engine)
+            holding.callback(other.close)
+            holding.enter_context(bounds.read(other, count=count))
         yield

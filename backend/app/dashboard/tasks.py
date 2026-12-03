@@ -3,9 +3,9 @@ route that answers at once, their events going over the stream the page
 holds to the caller alone, each answering when it is done, every statement
 under the engine's timeout.
 
-- **By's counts**: each fact's attributes' counts as a progress update
-  as they are counted, its `data` that fact's counts alone, which the
-  reader merges, then all of them as its result.
+- **By's counts**: each statement's counts of the attributes as a
+  progress update as it ends, its `data` that statement's counts alone,
+  which the reader merges, then all of them as its result.
 - **The quick filters' counts and amounts**: all of them as its result.
 
 Each runs on a session of its own thread, `BaseSessionTask`'s.
@@ -46,10 +46,10 @@ class AttributeCountsTask(BaseSessionTask):
         view: View = kwargs["view"]
         now: datetime = kwargs["now"]
 
-        def counted(part: tuple[Count, ...], done: int, facts: int) -> None:
+        def counted(part: tuple[Count, ...], done: int, statements: int) -> None:
             progress_handle.send_progress(
-                f"Counted the attributes of {done} of {facts} facts",
-                done / facts,
+                f"Counted the attributes in {done} of {statements} statements",
+                done / statements,
                 _counts(part).model_dump(mode="json"),
             )
 

@@ -351,10 +351,12 @@ class AppEnvironment(BaseSettings):
     )
     DASHBOARD_STATEMENTS_AT_ONCE: int = Field(
         default=2,
-        gt=0,
+        ge=2,
         description=(
             "The analysis dashboard's statements running at once at most, "
-            "each on a connection of the pool, which must be larger (F154.5)"
+            "each on a connection of the pool, which must be larger; the "
+            "count tasks' together one fewer, so that a view's read always "
+            "has one (F154.5)"
         ),
     )
     DASHBOARD_READINGS_DIR: str = Field(
