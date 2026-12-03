@@ -34,9 +34,16 @@ from app.dashboard.statements import statements
 from app.extensions import db
 from app.models import Project, QuotaWeek, User
 from app.models.call import RECORDED_ELSEWHERE
+from app.services.container import ServiceContainer
 from tests.support import transcripts
 from tests.support.dashboard import GAP, Record, catalogue, labelled, read, record
 from tests.support.transcripts import OTHER, STARTED
+from tests.support.turns import turn_at
+from tests.support.working_on import Camp
+
+_QUESTIONS = (
+    "# Where do we pitch?\n\n```question id=Q1\n```\n\n```question id=Q2\n```\n"
+)
 
 
 @pytest.fixture
@@ -618,6 +625,37 @@ class TestJoins:
         assert rows[:4] == [(held.project.id, "work", "work")] * 4
         assert rows[4] == (held.project.id, "chat:project", "chat")
         assert rows[5] == (None, None, None)
+
+    @pytest.mark.usefixtures("person")
+    def test_a_session_assigned_several_blocks_is_one_row_of_the_sessions_set(
+        self, session: DbSession, container: ServiceContainer
+    ) -> None:
+        """A Work researching two blocks of a document, and one claiming
+        both, each give their Turn once."""
+        camp = Camp(container, session)
+        question = camp.registered(camp.worker(), _QUESTIONS)
+        researching = camp.worker()
+        doing = camp.worker()
+        for local_id in ("Q1", "Q2"):
+            camp.research(question, local_id, researching)
+            camp.claim(question, local_id, doing)
+        turn_at(session, researching, STARTED)
+        turn_at(session, doing, STARTED + timedelta(minutes=1))
+
+        rows = read(
+            session,
+            catalogue(session),
+            "turn",
+            lambda row: row["session_id"],
+            lambda row: row.to(BY_SESSION).c.work_type,
+            lambda row: row.to(BY_SESSION).c.source,
+            by=lambda row: row["at"],
+        )
+
+        assert rows == [
+            (researching.id, "research", "pilot"),
+            (doing.id, "claimed", "work"),
+        ]
 
     def test_a_call_with_no_launch_is_of_its_main_threads_adopted_project(
         self, session: DbSession, held: Record, person: User
