@@ -2,7 +2,8 @@
 scenario's transcript files, walked by the collector's own code over HTTP
 with the stub labeller (F122.5), and what Pilot's record then holds, of a
 file published whole with its labels (F152.6, F152.7), of one that grew,
-published appended where no labeller answers (F152.15), and of the
+published appended where no labeller answers (F152.15), of one only the
+labeller makes differ, published as its labels alone (F152.3), and of the
 labeller's vocabularies, and of the commits read from the clones of a
 mirror the test serves from a folder of its own and the Files' classes
 (F152.11, F158.5)."""
@@ -28,19 +29,19 @@ import pytest
 from dependency_injector import providers
 from flask import Flask
 from pilot_collection.files import FileClassesSchema, HeldFileSchema
-from pilot_collection.publication import PublicationSchema
+from pilot_collection.publication import LabelsPublicationSchema, PublicationSchema
 from pilot_collection.repositories import RepositoryReadSchema
 from pilot_collection.vocabularies import VocabulariesSchema
 from pilot_collector import home as collector_home
 from pilot_collector import labeller as running
 from pilot_collector import reader, walk
 from pilot_collector.home import transcript
-from pilot_collector.pilot import NotAdmitted, NotAppendable, Pilot, Refused
+from pilot_collector.pilot import NotAdmitted, NotAlone, NotAppendable, Pilot, Refused
 from pilot_collector.settings import Settings
 from pilot_collector.walk import Walker
 from pilot_scenario import SCENARIO, Builder, Scenario, labeller, script
 from pilot_scenario.transcript import stamp
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, literal_column, select, update
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import aliased
 from werkzeug.serving import make_server
@@ -94,6 +95,8 @@ OLDER = "0.9.0"
 LOGGER = "pilot_collector.walk"
 PUBLICATIONS = "app.services.publication_service"
 """The logger of Pilot's side of a publication."""
+CLOCK = "app.services.publication_clock"
+"""The logger of Pilot's line for each publication it takes."""
 
 MIRROR = "mirror"
 """The folder of the home's that serves the mirror's repositories, each as
@@ -891,8 +894,8 @@ class TestPilotsAnswers:
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        monkeypatch.setattr(publication_service, "COLLECTOR_PROTOCOL_MIN", 3)
-        monkeypatch.setattr(publication_service, "COLLECTOR_PROTOCOL_MAX", 4)
+        monkeypatch.setattr(publication_service, "COLLECTOR_PROTOCOL_MIN", 4)
+        monkeypatch.setattr(publication_service, "COLLECTOR_PROTOCOL_MAX", 5)
 
         with caplog.at_level(logging.WARNING, LOGGER):
             walked = walker.walk()
@@ -905,8 +908,8 @@ class TestPilotsAnswers:
         ] == [
             (
                 "ERROR",
-                "The walk ended early: Pilot takes the protocol versions 3 to 4,"
-                " and the collector speaks 2",
+                "The walk ended early: Pilot takes the protocol versions 4 to 5,"
+                " and the collector speaks 3",
             )
         ]
         assert _held(committed_app) == {}
@@ -919,8 +922,8 @@ class TestPilotsAnswers:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         with monkeypatch.context() as newer:
-            newer.setattr(publication_service, "COLLECTOR_PROTOCOL_MIN", 3)
-            newer.setattr(publication_service, "COLLECTOR_PROTOCOL_MAX", 4)
+            newer.setattr(publication_service, "COLLECTOR_PROTOCOL_MIN", 4)
+            newer.setattr(publication_service, "COLLECTOR_PROTOCOL_MAX", 5)
             walker.walk()
 
         walked = walker.walk()
@@ -1294,7 +1297,7 @@ def _built() -> dict[str, dict[str, Any]]:
     }
 
 
-def _named(publication: PublicationSchema) -> str:
+def _named(publication: PublicationSchema | LabelsPublicationSchema) -> str:
     if publication.agent_id is None:
         return publication.session_id
     return f"{publication.session_id}/{publication.agent_id}"
@@ -1434,12 +1437,12 @@ class TestTheLabels:
         records = json.loads(_records(home).read_text())
         records["units"][0]["measures"][0]["amount"] = 3
         _records(home).write_text(json.dumps(records))
-        sent = _sent(walker, monkeypatch)
+        alone = _sent_alone(walker, monkeypatch)
 
         walked = walker.walk()
 
         assert (walked.published, walked.labelled) == (1, 1)
-        assert [_named(each) for each in sent] == [RECIPES]
+        assert [_named(each) for each in alone] == [RECIPES]
         after = _labelled_under(committed_app)
         assert after[RECIPES] != before[RECIPES]
         assert {name: after[name] for name in (SCALER, RIDES)} == {
@@ -1533,7 +1536,7 @@ class TestTheLabels:
         """While it refuses the contract, a file that grew is published
         with its facts and the labels and the adoption Pilot holds stand;
         one whose stamp would now differ is not published. Once it answers,
-        both are labelled whole."""
+        both are labelled whole, their labels published alone."""
         walker.walk()
         before = _labels(committed_app)
         _stub(walker, monkeypatch, "--speaks", "2")
@@ -1542,6 +1545,7 @@ class TestTheLabels:
         records["units"][0]["measures"][0]["amount"] = 3
         _records(home).write_text(json.dumps(records))
         sent = _sent(walker, monkeypatch)
+        alone = _sent_alone(walker, monkeypatch)
 
         unanswered = walker.walk()
 
@@ -1556,7 +1560,7 @@ class TestTheLabels:
         answered = walker.walk()
 
         assert (answered.published, answered.labelled) == (2, 2)
-        assert {_named(each) for each in sent[1:]} == {RIDES, RECIPES}
+        assert (sent[1:], {_named(each) for each in alone}) == ([], {RIDES, RECIPES})
         assert _labels(committed_app) == before
         assert None not in {
             stamp for _, stamp in _labelled_under(committed_app).values()
@@ -1782,6 +1786,216 @@ class TestTheLabels:
         )
         assert "409: " in refused
         assert "the stage has no service user to make it" in refused
+
+
+def _sent_alone(
+    walker: Walker, monkeypatch: pytest.MonkeyPatch
+) -> list[LabelsPublicationSchema]:
+    """The labels alone the walker sends Pilot from here on, in their order,
+    refused or not."""
+    sent: list[LabelsPublicationSchema] = []
+    publish = walker._pilot.publish_labels
+
+    def kept(publication: LabelsPublicationSchema) -> None:
+        sent.append(publication)
+        publish(publication)
+
+    monkeypatch.setattr(walker._pilot, "publish_labels", kept)
+    return sent
+
+
+def _not_alone(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Why the walk published whole a transcript whose labels it published
+    alone first: each of its lines' reasons."""
+    told = "is published whole, not its labels alone: "
+    return [
+        record.getMessage().partition(told)[2]
+        for record in caplog.records
+        if record.name == LOGGER and told in record.getMessage()
+    ]
+
+
+def _taken(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Pilot's line for each publication it took."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == CLOCK and record.getMessage().startswith("Publication of ")
+    ]
+
+
+def _versions(app: Flask, name: str) -> dict[str, set[tuple[int, str]]]:
+    """Each row Pilot holds of the transcript's facts, by its table: its id
+    and the transaction that wrote it last, which any write of the row
+    changes."""
+    with _record(app) as record:
+        thread = _thread(record, name)
+        prompts = select(Prompt.id).where(Prompt.transcript_id == thread.id)
+        return {
+            table: set(
+                record.execute(
+                    select(row, literal_column(f"{table}.xmin::text")).where(where)
+                ).tuples()
+            )
+            for table, row, where in (
+                ("launches", Launch.id, Launch.transcript_id == thread.id),
+                ("prompts", Prompt.id, Prompt.transcript_id == thread.id),
+                ("hook_runs", HookRun.id, HookRun.prompt_id.in_(prompts)),
+                ("compactions", Compaction.id, Compaction.transcript_id == thread.id),
+                ("calls", Call.id, Call.transcript_id == thread.id),
+                ("tool_calls", ToolCall.id, ToolCall.transcript_id == thread.id),
+            )
+        }
+
+
+def _restamped(home: Path) -> None:
+    """Cut the errand the recipes' session served into three parts, which
+    gives its main thread another stamp and its sub-agent's the one it had."""
+    records = json.loads(_records(home).read_text())
+    records["units"][0]["measures"][0]["amount"] = 3
+    _records(home).write_text(json.dumps(records))
+
+
+class TestTheLabelsAlone:
+    """A transcript only the labeller makes differ, its file as Pilot holds
+    it, published as its labels alone (F152.3): its conversation labelled
+    again whole (F152.6), and no row of its facts written."""
+
+    def test_a_stamp_given_anew_publishes_the_labels_alone_and_no_fact(
+        self,
+        committed_app: Flask,
+        home: Path,
+        walker: Walker,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The recipes' errand cut into three parts and the rides' group
+        summed up anew give both main threads another stamp. Pilot holds
+        their labels under it, the rides' adopted by its group as before,
+        and each row of their facts as the last walk wrote it; a file's next
+        growth is published appended."""
+        walker.walk()
+        threads = (RIDES, RECIPES)
+        rows = {name: _versions(committed_app, name) for name in threads}
+        facts = {name: _facts(committed_app, name) for name in threads}
+        adopted = _labels(committed_app)[RIDES][0]
+        _restamped(home)
+        records = json.loads(_records(home).read_text())
+        records["groups"][0]["summary"] = "The gear tables, kept by hand."
+        _records(home).write_text(json.dumps(records))
+        sent = _sent(walker, monkeypatch)
+        alone = _sent_alone(walker, monkeypatch)
+        requests = _requests(monkeypatch)
+        caplog.clear()
+
+        with caplog.at_level(logging.INFO, CLOCK):
+            walked = walker.walk()
+
+        assert walked.stamps is not None
+        assert (walked.published, walked.appended, walked.labelled) == (2, 0, 2)
+        assert (sent, [_named(each) for each in alone]) == ([], list(threads))
+        assert _modes(requests) == [["whole", "whole"]]
+        assert [line.partition(", labels alone, ")[0] for line in _taken(caplog)] == [
+            f"Publication of transcript {name}" for name in threads
+        ]
+        assert not any("facts" in line for line in _taken(caplog))
+        assert {name: _versions(committed_app, name) for name in threads} == rows
+        assert {name: _facts(committed_app, name) for name in threads} == facts
+        under = _labelled_under(committed_app)
+        assert {name: under[name] for name in threads} == {
+            name: (labeller.VERSION, walked.stamps.stamps[(name, None)])
+            for name in threads
+        }
+        assert adopted is not None
+        assert _labels(committed_app)[RIDES][0] == adopted
+        _grown(_file(home, RECIPES))
+        grown = walker.walk()
+        assert (grown.published, grown.appended, grown.labelled) == (1, 1, 1)
+
+    def test_labels_pilot_does_not_take_alone_are_published_whole_in_the_same_walk(
+        self,
+        committed_app: Flask,
+        home: Path,
+        walker: Walker,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Pilot holds the recipes' last Call under another id than its file
+        gives, as an appended reading that gave Pilot other facts than the
+        whole one would leave it: the labels name a Call Pilot does not
+        hold. Published whole with them, from the reading and labels in
+        hand, Pilot holds what the file gives."""
+        walker.walk()
+        facts = _facts(committed_app, RECIPES)
+        with _record(committed_app) as record:
+            thread = _thread(record, RECIPES)
+            last = record.scalars(
+                select(Call)
+                .where(Call.transcript_id == thread.id)
+                .order_by(Call.position.desc())
+                .limit(1)
+            ).one()
+            message_id = last.message_id
+            record.execute(
+                update(Call).where(Call.id == last.id).values(message_id="msg_other")
+            )
+            record.commit()
+        _restamped(home)
+        sent = _sent(walker, monkeypatch)
+        alone = _sent_alone(walker, monkeypatch)
+        requests = _requests(monkeypatch)
+
+        with caplog.at_level(logging.INFO, LOGGER):
+            walked = walker.walk()
+
+        assert walked.stamps is not None
+        assert (walked.published, walked.appended, walked.labelled) == (1, 0, 1)
+        assert [_named(each) for each in alone] == [RECIPES]
+        assert [(_named(each), each.appended, each.labelling) for each in sent] == [
+            (RECIPES, None, alone[0].labelling)
+        ]
+        assert _modes(requests) == [["whole"]]
+        (reason,) = _not_alone(caplog)
+        assert reason.startswith(
+            f"Pilot refused its labels alone: Cannot take the labels of transcript"
+            f" {RECIPES} alone because "
+        )
+        assert f"call `{message_id}`: no call Pilot holds" in reason
+        assert _facts(committed_app, RECIPES) == facts
+        assert _labelled_under(committed_app)[RECIPES] == (
+            labeller.VERSION,
+            walked.stamps.stamps[(RECIPES, None)],
+        )
+
+    def test_pilots_refusal_is_the_clients_own_failure(
+        self, committed_app: Flask, pilot_url: str, home: Path, walker: Walker
+    ) -> None:
+        """Labels built on the file as another collector's version read it."""
+        walker.walk()
+        size, at = _stands(_file(home, RIDES))
+        built = _built()[RIDES]
+        stale = LabelsPublicationSchema.model_validate(
+            {
+                "session_id": RIDES,
+                "builds_on": {
+                    "file_size": size,
+                    "file_modified_at": at,
+                    "collector": OLDER,
+                },
+                "group": built.get("group"),
+                "labelling": built["labelling"],
+            }
+        )
+
+        with Pilot(pilot_url, COLLECTOR_TOKEN) as pilot:
+            with pytest.raises(NotAlone) as refused:
+                pilot.publish_labels(stale)
+
+        assert str(refused.value) == (
+            f"Cannot take the labels of transcript {RIDES} alone because Pilot"
+            " holds it at another size, time or collector's version than the call"
+            " builds on"
+        )
 
 
 def _files_asked(

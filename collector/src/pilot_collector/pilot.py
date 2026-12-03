@@ -1,13 +1,16 @@
-"""Pilot as a walk calls it (F152.1, F152.2, F152.6, F152.11, F158.5): its
-inventory, a publication of one transcript, the labeller's vocabularies, the
-walk's end, the Repositories and a read of one, and the Files and their
-classes, the routes behind Pilot's door for a collector.
+"""Pilot as a walk calls it (F152.1, F152.2, F152.3, F152.6, F152.11,
+F158.5): its inventory, a publication of one transcript or of its labels
+alone, the labeller's vocabularies, the walk's end, the Repositories and a
+read of one, and the Files and their classes, the routes behind Pilot's door
+for a collector.
 
 Every call carries the collector's bearer and names the version of the
-collector's API it speaks. An answer is the call's own, or one of five
+collector's API it speaks. An answer is the call's own, or one of six
 failures a walk tells apart: `NotAppendable`, an appended publication that
 does not continue what Pilot holds, whose transcript is then published
-whole; `NotAdoptable`, a publication's `group` for a transcript a Session of
+whole; `NotAlone`, a transcript's labels alone that do not build on what
+Pilot holds or do not fit it, whose transcript is then published whole;
+`NotAdoptable`, a publication's `group` for a transcript a Session of
 Pilot's ran, which is then published without it; `Refused`, the same call
 refused again, which costs the walk that transcript, or the vocabularies;
 `NotAdmitted`, no call of this collector's taken; and `Unreachable`, no
@@ -19,12 +22,16 @@ from typing import Any, Self
 import httpx
 from pilot_collection.files import FileClassesSchema, FilesSchema
 from pilot_collection.inventory import InventorySchema
-from pilot_collection.publication import CollectorProtocolRangeSchema, PublicationSchema
+from pilot_collection.publication import (
+    CollectorProtocolRangeSchema,
+    LabelsPublicationSchema,
+    PublicationSchema,
+)
 from pilot_collection.repositories import RepositoriesSchema, RepositoryReadSchema
 from pilot_collection.vocabularies import VocabulariesSchema
 from pydantic import BaseModel, ValidationError
 
-PROTOCOL = 2
+PROTOCOL = 3
 """The version of the collector's API these calls speak."""
 
 _ROUTES = "/api/collector"
@@ -40,6 +47,9 @@ _SAID = 2_000
 _NOT_APPENDABLE = "PUBLICATION_NOT_APPENDABLE"
 """The `code` of the 409 that refuses an appended publication."""
 
+_NOT_ALONE = "LABELS_NOT_ALONE"
+"""The `code` of the 409 that refuses a transcript's labels alone."""
+
 _NOT_ADOPTABLE = "TRANSCRIPT_NOT_ADOPTABLE"
 """The `code` of the 409 that refuses a publication's `group`."""
 
@@ -51,6 +61,12 @@ holds yet, on a stage with no service user to make one."""
 class NotAppendable(Exception):
     """Pilot refused an appended publication: it does not continue what
     Pilot holds of the transcript. The message has Pilot's reasons."""
+
+
+class NotAlone(Exception):
+    """Pilot refused a transcript's labels alone: it does not hold the file
+    as the call builds on, or the labels do not fit the rows it holds. The
+    message has Pilot's reasons."""
 
 
 class NotAdoptable(Exception):
@@ -112,9 +128,38 @@ class Pilot:
             Refused: Pilot answered 400, 413 or 409 `NO_SERVICE_USER`; the
                 message has what it said.
         """
+        self._published("/publications", publication, _NOT_APPENDABLE, NotAppendable)
+
+    def publish_labels(self, publication: LabelsPublicationSchema) -> None:
+        """Publish one transcript's labels alone: Pilot then holds its labels
+        as the call says, and its facts as they stood.
+
+        Raises:
+            NotAlone: Pilot answered 409 `LABELS_NOT_ALONE`.
+            NotAdoptable: Pilot answered 409 `TRANSCRIPT_NOT_ADOPTABLE`.
+            Refused: Pilot answered 400, 413 or 409 `NO_SERVICE_USER`; the
+                message has what it said.
+        """
+        self._published("/labels", publication, _NOT_ALONE, NotAlone)
+
+    def _published(
+        self,
+        path: str,
+        publication: BaseModel,
+        whole: str,
+        instead: type[Exception],
+    ) -> None:
+        """A publication's call, answered 204.
+
+        Raises:
+            instead: Pilot answered 409 with the `code` `whole`, which has
+                the transcript published whole.
+            NotAdoptable: Pilot answered 409 `TRANSCRIPT_NOT_ADOPTABLE`.
+            Refused: Pilot answered 400, 413 or 409 `NO_SERVICE_USER`.
+        """
         answer = self._call(
             "POST",
-            "/publications",
+            path,
             content=publication.model_dump_json(exclude_none=True),
             headers={"Content-Type": "application/json"},
         )
@@ -124,8 +169,8 @@ class Pilot:
             except ValueError:
                 said = None
             code = said.get("code") if isinstance(said, dict) else None
-            if code == _NOT_APPENDABLE:
-                raise NotAppendable(str(said.get("error"))[:_SAID])
+            if code == whole:
+                raise instead(str(said.get("error"))[:_SAID])
             if code == _NOT_ADOPTABLE:
                 raise NotAdoptable(str(said.get("error"))[:_SAID])
             if code == _NO_SERVICE_USER:

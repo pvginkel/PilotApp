@@ -53,11 +53,16 @@ labelled in one call: each transcript it gives a stamp is read, whole or
 appended, and handed with what the inventory gives for its conversation, and
 published with the labels the labeller gives of it, under the version its
 answer names, which is declared to Pilot first where it is another than the
-last declared. A transcript it labels nothing of, an error in its answer or one
-its answer was cut short of, is published as with no labeller where its file
-is new or changed or the collector's version or the replay at rest makes it
-differ, and is left for the next walk where only the labeller does. A call
-that gives no answer, or is cut short, labels nothing further in the walk.
+last declared. One that only the labeller makes differ is read and labelled
+whole and published as its labels alone, built on its file as the reading
+read it (F152.3); one whose labels alone Pilot refuses as not building on
+what it holds, or not fitting it, is published whole in the same walk, from
+the reading and labels in hand, and logged with the reason. A transcript it
+labels nothing of, an error in its answer or one its answer was cut short
+of, is published as with no labeller where its file is new or changed or the
+collector's version or the replay at rest makes it differ, and is left for
+the next walk where only the labeller does. A call that gives no answer, or
+is cut short, labels nothing further in the walk.
 
 Pilot refusing a transcript's labels has the vocabularies declared again,
 once a walk, and the labels published again; refused once more, the
@@ -103,14 +108,18 @@ interval and the settling time are Pilot's, which each inventory hands over.
 import logging
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
 from pilot_collection.inventory import HeldTranscriptSchema, InventorySchema
-from pilot_collection.publication import PublicationSchema, PublishedGroupSchema
+from pilot_collection.publication import (
+    LabelsPublicationSchema,
+    PublicationSchema,
+    PublishedGroupSchema,
+)
 
 from pilot_collector import VERSION
 from pilot_collector.carry import Carries, Carry
@@ -129,6 +138,7 @@ from pilot_collector.mirror import Clones, Unread
 from pilot_collector.pilot import (
     NotAdmitted,
     NotAdoptable,
+    NotAlone,
     NotAppendable,
     Pilot,
     Refused,
@@ -280,6 +290,24 @@ def _batches(listed: list[Listed]) -> Iterator[list[Listed]]:
         size += each.file_size
     if batch:
         yield batch
+
+
+def _labels_alone(publication: PublicationSchema) -> LabelsPublicationSchema:
+    """The labels a labelled publication of a whole reading carries, alone,
+    built on the file as the reading read it."""
+    return LabelsPublicationSchema.model_validate(
+        {
+            "session_id": publication.session_id,
+            "agent_id": publication.agent_id,
+            "builds_on": {
+                "file_size": publication.file_size,
+                "file_modified_at": publication.file_modified_at,
+                "collector": publication.collector.version,
+            },
+            "group": publication.group,
+            "labelling": publication.labelling,
+        }
+    )
 
 
 def _grew(line: Mapping[str, Any]) -> bool:
@@ -814,10 +842,12 @@ class Walker:
         walked: Walked,
     ) -> bool:
         """Publish a transcript read for the labeller, with the labels
-        `labels` give of it; with its facts alone where they give none or
-        Pilot refuses them, unless only the labeller made it differ. False,
-        with the reason logged, where it was read appended and is to be read
-        and labelled whole instead."""
+        `labels` give of it: those labels alone where `alone`, only the
+        labeller making it differ, and whole where Pilot does not take them
+        alone. Where they give none, or Pilot refuses them, its facts alone,
+        unless it was to be its labels alone. False, with the reason logged,
+        where it was read appended and is to be read and labelled whole
+        instead."""
         ids = (listed.transcript.session_id, listed.transcript.agent_id)
         line = None if labels is None else labels.lines.get(ids)
         appended = taken.publication.appended is not None
@@ -839,11 +869,11 @@ class Walker:
                 )
         if given is not None and labelling is not None:
             try:
-                refused = self._refusal(given.publication)
+                refused, alone = self._given(listed, given.publication, alone)
                 if refused is not None and labelling.redeclared is None:
                     labelling.redeclared = self._declared_again(labelling)
                     if labelling.redeclared:
-                        refused = self._refusal(given.publication)
+                        refused, alone = self._given(listed, given.publication, alone)
             except NotAppendable as error:
                 return self._whole(listed, f"Pilot refused it appended: {error}")
             if refused is None:
@@ -898,19 +928,41 @@ class Walker:
             raise Unanswered(f"it answered an error, {said}")
         return labelled(taken, line, labels.version, self._groups)
 
-    def _refusal(self, publication: PublicationSchema) -> Refused | None:
-        """Pilot's refusal of the publication, published without its
+    def _given(
+        self, listed: Listed, publication: PublicationSchema, alone: bool
+    ) -> tuple[Refused | None, bool]:
+        """Pilot's refusal of a labelled publication of the transcript, sent
+        as its labels alone where `alone`, else whole, and whole too, with
+        the reason logged, where Pilot does not take its labels alone; and
+        whether it was sent as its labels alone."""
+        if alone:
+            try:
+                return self._refusal(
+                    self._pilot.publish_labels, _labels_alone(publication)
+                ), True
+            except NotAlone as error:
+                self._whole(
+                    listed,
+                    f"Pilot refused its labels alone: {error}",
+                    "its labels alone",
+                )
+        return self._refusal(self._pilot.publish, publication), False
+
+    def _refusal[P: (PublicationSchema, LabelsPublicationSchema)](
+        self, send: Callable[[P], None], publication: P
+    ) -> Refused | None:
+        """Pilot's refusal of the publication `send` makes, made without its
         `group` where Pilot refuses that alone; none where it took it."""
         try:
             try:
-                self._pilot.publish(publication)
+                send(publication)
             except NotAdoptable as error:
                 logger.warning(
                     "The main thread %s is published with no group: %s",
                     publication.session_id,
                     error,
                 )
-                self._pilot.publish(publication.model_copy(update={"group": None}))
+                send(publication.model_copy(update={"group": None}))
         except Refused as error:
             return error
         return None
@@ -987,11 +1039,14 @@ class Walker:
         taken = self._continued(listed, holds, carry)
         return taken is not None and self._sent_appended(listed, taken, walked)
 
-    def _whole(self, listed: Listed, reason: str) -> bool:
+    def _whole(
+        self, listed: Listed, reason: str, instead: str = "from its boundary on"
+    ) -> bool:
         logger.info(
-            "The transcript %s, %s, is published whole, not from its boundary on: %s",
+            "The transcript %s, %s, is published whole, not %s: %s",
             listed.transcript.name,
             listed.transcript.path,
+            instead,
             reason,
         )
         return False
