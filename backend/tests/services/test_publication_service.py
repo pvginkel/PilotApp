@@ -2297,6 +2297,30 @@ class TestAppended:
             )
         ).one() == (5, ids["calls"][1], ids["prompts"][0])
 
+    def test_a_call_names_a_compaction_before_the_boundary(
+        self, session: DbSession, publications: PublicationService
+    ) -> None:
+        publications.publish(_camp())
+        ids = _ids(session)
+
+        with writes(session) as wrote:
+            publications.publish(
+                _grown(
+                    calls=[
+                        _calls()[3],
+                        call(5, prompt=3, predecessor="msg_0004", compaction=1),
+                    ]
+                )
+            )
+
+        assert wrote == {
+            "transcripts": Written(updated=1),
+            "calls": Written(inserted=1),
+        }
+        assert session.execute(
+            select(Call.compaction_id).where(Call.message_id == "msg_0005")
+        ).one() == (ids["compactions"][0],)
+
     def test_a_held_call_from_the_boundary_on_takes_what_the_call_says(
         self, session: DbSession, publications: PublicationService
     ) -> None:
