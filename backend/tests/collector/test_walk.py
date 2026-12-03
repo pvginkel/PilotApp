@@ -38,7 +38,7 @@ from pilot_collector import reader, walk
 from pilot_collector.home import transcript
 from pilot_collector.pilot import NotAdmitted, NotAlone, NotAppendable, Pilot, Refused
 from pilot_collector.settings import Settings
-from pilot_collector.walk import Walker
+from pilot_collector.walk import Walked, Walker
 from pilot_scenario import SCENARIO, Builder, Scenario, labeller, script
 from pilot_scenario.transcript import stamp
 from sqlalchemy import delete, func, literal_column, select, update
@@ -1702,6 +1702,51 @@ class TestTheLabels:
             f"Pilot refused the labels of the transcript {RECIPES}, "
         )
         assert "no nesting pairs a `errand` in a `leg`" in first
+
+    def test_a_refusal_at_a_later_walk_declares_the_vocabularies_no_more(
+        self,
+        committed_app: Flask,
+        home: Path,
+        walker: Walker,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Pilot refuses the recipes' main thread's labels whatever is
+        declared, and its file grows before every walk: the first refusal
+        has the vocabularies declared again, and a later one only once
+        another digest of the labeller's declarations is declared; each
+        time the labels are held back and the facts published."""
+        walker.walk()
+        records = json.loads(_records(home).read_text())
+        records["units"].insert(
+            0, {"key": "recipe-box|Pantry", "kind": "leg", "title": "Pantry"}
+        )
+        records["units"][1]["part_of"] = "recipe-box|Pantry"
+        _records(home).write_text(json.dumps(records))
+        verbs = _verbs(monkeypatch)
+        each: list[list[str]] = []
+        walked: list[Walked] = []
+
+        with caplog.at_level(logging.WARNING, LOGGER):
+            for place in range(4):
+                if place == 3:
+                    _with_kinds(home, *SCENARIO.kinds, "pinch")
+                _grown(_file(home, RECIPES))
+                walked.append(walker.walk())
+                each.append(verbs[:])
+                verbs.clear()
+
+        assert each == [
+            ["stamps", "label", "vocabularies"],
+            ["stamps", "label"],
+            ["stamps", "label"],
+            ["stamps", "vocabularies", "label", "vocabularies"],
+        ]
+        assert [(one.published, one.labelled) for one in walked] == [(1, 0)] * 4
+        lines = _refused_labels(caplog)
+        assert len(lines) == 4
+        assert all("which are not given again until" in line for line in lines)
+        assert _kinds(committed_app) == _scenarios_kinds((*SCENARIO.kinds, "pinch"))
 
     def test_a_group_pilot_refuses_is_published_without_it(
         self,

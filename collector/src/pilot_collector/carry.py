@@ -24,11 +24,12 @@ Prompt, what the lines before it record of the Context Parts of the
 boundary's Call where it is its Launch's first, the Context Parts injected
 before the boundary's Call, the prompts waiting in the queue, those a
 `remove` took out of it that no message taken in the middle of a run has
-claimed, the commits made before it whose hash no line before it showed, and
-on a fork's thread the call that started it, with the message of its
-parent's that holds that call and its time. No id of any other line
-before the boundary is held, and of no Call but the one the chain leads to;
-no request shape but those the boundary's Call's requests name.
+claimed, the commits made before it whose hash no line showed and the hash
+of each other commit made before it, and on a fork's thread the call that
+started it, with the message of its parent's that holds that call and its
+time. No id of any other line before the boundary is held, and of no Call
+but the one the chain leads to; no request shape but those the boundary's
+Call's requests name.
 
 **The labeller's boundary** (F152.15). A call's labels are settled from where
 the labeller says, which can be an earlier Call than the file's last. Where
@@ -108,6 +109,10 @@ _CHECKPOINT = 240
 _UNHASHED = 320
 """The bytes a commit whose hash no line showed is counted at beside its
 words."""
+
+_HASHED = 240
+"""The bytes the hash of a commit held is counted at beside its Repository
+and itself."""
 
 
 def digest(content: bytes) -> bytes:
@@ -364,6 +369,10 @@ class Standing:
     unhashed: tuple[Unhashed, ...] = ()
     """The commits made before it whose hash no line the reading took
     shows, in the order they were made."""
+    hashes: frozenset[tuple[str, str]] = frozenset()
+    """The Repository and the hash of each commit made before it that the
+    reading holds a hash of, a later line's included: a commit's hash a line
+    shows is checked against them."""
 
 
 @dataclass(frozen=True)
@@ -451,6 +460,7 @@ class Carry:
                 for made in stands.unhashed
                 for word in (made.made_by, made.repository, made.subject)
             ),
+            *(word for held in stands.hashes for word in held),
             *(
                 ()
                 if checkpoint is None
@@ -481,6 +491,7 @@ class Carry:
             + _OCCURRED * len(stands.events)
             + _QUEUED * (len(stands.queue) + len(stands.removed))
             + _UNHASHED * len(stands.unhashed)
+            + _HASHED * len(stands.hashes)
         )
 
 

@@ -65,11 +65,12 @@ the next walk where only the labeller does. A call that gives no answer, or
 is cut short, labels nothing further in the walk.
 
 Pilot refusing a transcript's labels has the vocabularies declared again,
-once a walk, and the labels published again; refused once more, the
-transcript is published as with no labeller, and, where Pilot took that
-declaration, its labels are not given again until its file, the labeller's
-version or the stamp it would give now changes. What is refused is in the
-collector's memory alone.
+and the labels published again, once for a version of the labeller's and a
+digest of its declarations, not once a walk. Refused once more, or refused
+once that declaration was made, the transcript is published as with no
+labeller, and, where Pilot took that declaration, its labels are not given
+again until its file, the labeller's version or the stamp it would give now
+changes. What is refused is in the collector's memory alone.
 
 After its last publication the walk tells Pilot it ended, whether it
 published or not. A walk Pilot does not admit, or cannot be reached by, ends
@@ -330,8 +331,9 @@ class _Labelling:
     answers: bool = True
     """Whether it labels further in the walk."""
     redeclared: bool | None = None
-    """Whether the vocabularies a refusal of labels had declared again were
-    taken by Pilot; none before a refusal had them declared."""
+    """Whether the vocabularies a refusal of labels had declared again in
+    the walk were taken by Pilot; none where no refusal of the walk's had
+    them declared."""
 
 
 class Walker:
@@ -356,6 +358,10 @@ class Walker:
         Pilot was last declared the vocabularies of."""
         self._groups: dict[str, PublishedGroupSchema] = {}
         """The groups the labeller declared then, by their key."""
+        self._redeclared: tuple[str, str] | None = None
+        """The labeller's version and the digest of its declarations whose
+        vocabularies a refusal of labels had declared again and Pilot took;
+        none before one did."""
         self._refused: dict[Path, Refusal] = {}
         """The transcripts Pilot refused the labels of, by their file: what
         the labels were given under, the file as the walk listed it."""
@@ -870,10 +876,8 @@ class Walker:
         if given is not None and labelling is not None:
             try:
                 refused, alone = self._given(listed, given.publication, alone)
-                if refused is not None and labelling.redeclared is None:
-                    labelling.redeclared = self._declared_again(labelling)
-                    if labelling.redeclared:
-                        refused, alone = self._given(listed, given.publication, alone)
+                if refused is not None and self._redeclaring(labelling):
+                    refused, alone = self._given(listed, given.publication, alone)
             except NotAppendable as error:
                 return self._whole(listed, f"Pilot refused it appended: {error}")
             if refused is None:
@@ -884,7 +888,7 @@ class Walker:
                 walked.appended += appended
                 walked.labelled += 1
                 return True
-            declared = bool(labelling.redeclared)
+            declared = bool(labelling.redeclared) or self._redeclared == self._declared
             stamp = labelling.stamps.stamps.get(ids)
             if declared and stamp is not None:
                 self._refused[listed.transcript.path] = (
@@ -910,6 +914,18 @@ class Walker:
         else:
             self._send(listed, taken, walked)
         return True
+
+    def _redeclaring(self, labelling: _Labelling) -> bool:
+        """Whether a refusal of labels had the vocabularies declared again,
+        and Pilot took them: once for the labeller's version and digest of
+        its declarations Pilot was last declared, and in a walk where that
+        failed not again."""
+        if labelling.redeclared is not None or self._redeclared == self._declared:
+            return False
+        labelling.redeclared = self._declared_again(labelling)
+        if labelling.redeclared:
+            self._redeclared = self._declared
+        return labelling.redeclared
 
     def _labelled(self, taken: Read, line: dict[str, Any], labels: Labels) -> Labelled:
         """The transcript's publication with the labels its `line` gives,

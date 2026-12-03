@@ -222,7 +222,8 @@ Such a reading holds no line before the boundary's byte but the one the
 carry names, with where the chain leads from it as the lines before that
 byte stand and what the Call it leads to left the next, the request lines
 before it written since the last one a Call named, the commits made before
-it that showed no hash, the Events before it where no Call is, the latest Prompt before it where the Launch open there
+it that showed no hash and the hashes of the others, the Events before it
+where no Call is, the latest Prompt before it where the Launch open there
 received it, with its Hook Runs, what the lines before it record of the
 Context Parts of the boundary's Call where it is its Launch's first, the
 Context Parts injected before that Call, and on a fork's thread the call
@@ -251,8 +252,9 @@ where:
   where it was not;
 - a fork's line from the boundary's byte on holds the call that started it,
   where the carry was read with no line of it;
-- a `git log` from the boundary's byte on shows the hash of a commit made
-  before it, which no line before it showed.
+- a `git log` from the boundary's byte on gives a commit made before it,
+  whose hash no line before it showed, a hash no commit the reading holds
+  has.
 """
 
 import json
@@ -1002,8 +1004,12 @@ class _Thread:
         """The commits made whose hash no line showed, in the order they
         were made, each with its publication, none for one made before the
         reading's first line."""
-        self._shas: set[tuple[str, str]] = set()
-        """The Repository and the hash of each commit held."""
+        self._shas = before.hashes
+        """The Repository and the hash of each commit held, those made
+        before the reading's first line among them."""
+        self.hashed: list[tuple[Unhashed, str]] = []
+        """Each commit made with no hash that a later line showed the hash
+        of, with that hash."""
         self._agents: dict[str, list[tuple[str, str]]] = {}
         """The plugins and versions each request shape's system prompt
         names under the cache, by its `shapeHash`: a plugin's agent's, where
@@ -1205,6 +1211,7 @@ class _Thread:
             removed=self._removed,
             fork=self._fork,
             unhashed=tuple(made for made, _ in self.unhashed),
+            hashes=self._shas,
         )
 
     def _placed(self, message_id: str) -> int:
@@ -1657,7 +1664,7 @@ class _Thread:
                     (Unhashed(made_by, repository, made.subject), commit)
                 )
             else:
-                self._shas.add((repository, sha))
+                self._shas |= {(repository, sha)}
         repositories = {repository for _, repository in logs if repository is not None}
         for hashed, line in logged:
             self._shown(made_by, repositories, hashed, line)
@@ -1682,7 +1689,8 @@ class _Thread:
                     "a call shows the hash of a commit made before its boundary"
                 )
             commit["sha"] = sha
-            self._shas.add((made.repository, sha))
+            self._shas |= {(made.repository, sha)}
+            self.hashed.append((made, sha))
             del self.unhashed[place]
             return
 
@@ -1728,13 +1736,21 @@ def _kept(
     return (name, "/".join(within)) if within else None
 
 
-def _resolved(standing: Standing, unhashed: set[Unhashed]) -> Standing:
-    """Where a reading stood, with no commit made before it whose hash a
-    line the reading took later showed."""
+def _resolved(
+    standing: Standing, unhashed: set[Unhashed], hashed: list[tuple[Unhashed, str]]
+) -> Standing:
+    """Where a reading stood, each commit made before it whose hash a line
+    the reading took later showed, as `hashed` gives it, held at that
+    hash."""
     if all(made in unhashed for made in standing.unhashed):
         return standing
     kept = tuple(made for made in standing.unhashed if made in unhashed)
-    return replace(standing, unhashed=kept)
+    shown = {
+        (made.repository, sha)
+        for made, sha in hashed
+        if made in standing.unhashed and made not in unhashed
+    }
+    return replace(standing, unhashed=kept, hashes=standing.hashes | shown)
 
 
 def _changed(was: str | None, now: str | None) -> bool:
@@ -2045,7 +2061,7 @@ def read(
     except ValidationError as error:
         raise UnreadableError(f"its facts are no publication: {error}") from error
     unhashed = {made for made, _ in thread.unhashed}
-    stands = _resolved(thread.stands, unhashed)
+    stands = _resolved(thread.stands, unhashed, thread.hashed)
     return Read(
         publication,
         Carry(
@@ -2057,7 +2073,7 @@ def read(
         ),
         tuple(called),
         {
-            message_id: _resolved(standing, unhashed)
+            message_id: _resolved(standing, unhashed, thread.hashed)
             for message_id, standing in thread.stood.items()
         },
         content,

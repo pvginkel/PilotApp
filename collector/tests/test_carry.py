@@ -42,9 +42,11 @@ def _carry(
     prompted: int = 1,
     checkpointed: int | None = None,
     unhashed: int = 0,
+    hashed: int = 0,
 ) -> Carry:
     """A carry no other shares a word or a time with, with a labeller's
-    checkpoint of `checkpointed` characters where that is not none."""
+    checkpoint of `checkpointed` characters where that is not none. With no
+    hash held it holds the one empty set every reading starts from."""
     return Carry(
         file_size=61_000 + place,
         file_modified_at=STOOD + timedelta(seconds=place),
@@ -163,6 +165,11 @@ def _carry(
                 )
                 for made in range(unhashed)
             ),
+            hashes=frozenset(
+                (f"Loom{place}", f"{place:04}{made:036}") for made in range(hashed)
+            )
+            if hashed
+            else Standing().hashes,
         ),
         end=digest(str(place).encode()),
         checkpoint=None
@@ -197,20 +204,22 @@ class TestACarrysSize:
             prompted,
             checkpointed,
             unhashed,
+            hashed,
         ) in (
-            (0, 0, 0, 0, 0, 0, 0, 0, 1, None, 0),
-            (40, 0, 0, 0, 0, 0, 0, 0, 1, None, 0),
-            (0, 3, 0, 0, 0, 0, 0, 0, 1, None, 0),
-            (0, 0, 7, 0, 0, 0, 0, 0, 1, None, 0),
-            (0, 0, 0, 9, 0, 0, 0, 0, 1, None, 0),
-            (0, 0, 0, 0, 6, 0, 0, 0, 1, None, 0),
-            (0, 0, 0, 0, 0, 8, 0, 0, 1, None, 0),
-            (0, 0, 0, 0, 0, 0, 12, 0, 1, None, 0),
-            (0, 0, 0, 0, 0, 0, 0, 5, 1, None, 0),
-            (0, 0, 0, 0, 0, 0, 0, 0, 40, None, 0),
-            (0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0),
-            (0, 0, 0, 0, 0, 0, 0, 0, 1, 4_000, 0),
-            (0, 0, 0, 0, 0, 0, 0, 0, 1, None, 30),
+            (0, 0, 0, 0, 0, 0, 0, 0, 1, None, 0, 0),
+            (40, 0, 0, 0, 0, 0, 0, 0, 1, None, 0, 0),
+            (0, 3, 0, 0, 0, 0, 0, 0, 1, None, 0, 0),
+            (0, 0, 7, 0, 0, 0, 0, 0, 1, None, 0, 0),
+            (0, 0, 0, 9, 0, 0, 0, 0, 1, None, 0, 0),
+            (0, 0, 0, 0, 6, 0, 0, 0, 1, None, 0, 0),
+            (0, 0, 0, 0, 0, 8, 0, 0, 1, None, 0, 0),
+            (0, 0, 0, 0, 0, 0, 12, 0, 1, None, 0, 0),
+            (0, 0, 0, 0, 0, 0, 0, 5, 1, None, 0, 0),
+            (0, 0, 0, 0, 0, 0, 0, 0, 40, None, 0, 0),
+            (0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0),
+            (0, 0, 0, 0, 0, 0, 0, 0, 1, 4_000, 0, 0),
+            (0, 0, 0, 0, 0, 0, 0, 0, 1, None, 30, 0),
+            (0, 0, 0, 0, 0, 0, 0, 0, 1, None, 0, 30),
         ):
             tracemalloc.start()
             before, _ = tracemalloc.get_traced_memory()
@@ -228,6 +237,7 @@ class TestACarrysSize:
                     prompted=prompted,
                     checkpointed=checkpointed,
                     unhashed=unhashed,
+                    hashed=hashed,
                 )
                 for place in range(1_000, 1_400)
             ]
@@ -285,6 +295,9 @@ class TestACarrysSize:
 
     def test_a_commit_whose_hash_no_line_showed_counts(self) -> None:
         assert _carry(unhashed=2).size > _carry(unhashed=1).size > _carry().size
+
+    def test_the_hash_of_a_commit_held_counts(self) -> None:
+        assert _carry(hashed=2).size > _carry(hashed=1).size > _carry().size
 
     def test_the_labellers_checkpoint_counts_with_its_text(self) -> None:
         assert (

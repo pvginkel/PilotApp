@@ -1931,14 +1931,16 @@ class TestFromTheLabellersBoundary:
         assert (whole_instead, appended) == (read_whole, read_on)
 
 
-def _logged(at: float, place: int, said: str) -> list[Line]:
-    """A Call whose Bash call runs a `git log` in the file's checkout, which
-    says `said`."""
+def _logged(
+    at: float, place: int, said: str, command: str = "git log --oneline -1"
+) -> list[Line]:
+    """A Call whose Bash call runs `command`, a `git log`, in the file's
+    checkout, which says `said`."""
     return [
         requesting(
             at,
             f"toolu_0{place}",
-            given={"command": "git log --oneline -1"},
+            given={"command": command},
             message_id=f"msg_0{place}",
         ),
         result(at + 1, f"toolu_0{place}", said, error=False),
@@ -2013,7 +2015,143 @@ class TestACommitsHashALaterCallShows:
         grown = read(named, SETTINGS, taken.carried(_at("msg_02")))
 
         assert taken.stood["msg_02"].unhashed == ()
+        assert taken.stood["msg_02"].hashes == {("Loom", "1a2b3c4")}
         assert _made(grown.publication) == [[], []]
+
+
+WOVEN = "[main 1a2b3c4] Weave the warp"
+"""What a commit that is not quiet says: its subject and its hash."""
+
+
+def _as_whole(named: Transcript, before: Read, carry: Carry) -> PublicationSchema:
+    """The file read from the boundary of `carry` on, which a reading that
+    took what `before` took left: what Pilot then holds, the carry, and
+    where it stood at each Call it took are the whole reading's, which is
+    given."""
+    grown = read(named, SETTINGS, carry)
+    whole = read(named, SETTINGS)
+    assert _held(before.publication, grown.publication) == whole.publication
+    assert grown.carry == whole.carry
+    assert grown.stood == {each: whole.stood[each] for each in grown.stood}
+    return whole.publication
+
+
+class TestAHashHeldBeforeTheBoundary:
+    """A hash a line from the boundary on shows that a commit made before it
+    holds (P-498): the carry holds the hashes the whole reading checks
+    against, so the appended reading gives the commits the whole one
+    does."""
+
+    def test_the_carry_holds_each_one_made_before_the_boundary(
+        self, tmp_path: Path
+    ) -> None:
+        taken = read(
+            filed(
+                tmp_path,
+                _committing(
+                    ('git commit -m "Weave the warp"', WOVEN),
+                    ("git -C /work/Shuttle commit -m Wind", "[main 9f8e7d6] Wind"),
+                    ("ls looms", "warp"),
+                ),
+            ),
+            SETTINGS,
+        )
+
+        assert taken.carry.stands.hashes == {
+            ("Loom", "1a2b3c4"),
+            ("Shuttle", "9f8e7d6"),
+        }
+        assert taken.stood["msg_02"].hashes == {("Loom", "1a2b3c4")}
+        assert taken.stood["msg_01"].hashes == frozenset()
+
+    def test_a_git_log_of_the_one_an_amend_showed_reads_on_from_the_boundary(
+        self, tmp_path: Path
+    ) -> None:
+        """A quiet commit, an amend that prints the hash, then a `git log`
+        appended that shows it: the hash is the amend's, and the quiet
+        commit has none."""
+        named = filed(
+            tmp_path,
+            _committing(
+                (WEAVE, ""),
+                ("git commit --amend --no-edit", WOVEN),
+                ("ls looms", "warp"),
+            ),
+        )
+        before = read(named, SETTINGS)
+        _added(named, _logged(8, 4, "1a2b3c4 Weave the warp"))
+
+        assert _made(_as_whole(named, before, before.carry)) == [
+            [("Loom", "Weave the warp", None)],
+            [("Loom", "Weave the warp", "1a2b3c4")],
+            [],
+            [],
+        ]
+
+    def test_a_commit_from_the_boundary_on_that_shows_it_is_not_held_again(
+        self, tmp_path: Path
+    ) -> None:
+        named = filed(
+            tmp_path,
+            _committing(
+                ('git commit -m "Weave the warp"', WOVEN), ("ls looms", "warp")
+            ),
+        )
+        before = read(named, SETTINGS)
+        _added(named, _logged(8, 3, WOVEN, 'git commit -m "Weave the warp"'))
+
+        assert _made(_as_whole(named, before, before.carry)) == [
+            [("Loom", "Weave the warp", "1a2b3c4")],
+            [],
+            [],
+        ]
+
+    def test_a_quiet_commits_git_log_that_shows_it_gives_that_commit_none(
+        self, tmp_path: Path
+    ) -> None:
+        """The newest line of the commit's subject is the hash of an older
+        commit's: the quiet one shows no hash of its own."""
+        named = filed(
+            tmp_path,
+            _committing(
+                ('git commit -m "Weave the warp"', WOVEN), ("ls looms", "warp")
+            ),
+        )
+        before = read(named, SETTINGS)
+        _added(
+            named,
+            _logged(8, 3, "1a2b3c4 Weave the warp", f"{WEAVE} && git log --oneline -1"),
+        )
+
+        assert _made(_as_whole(named, before, before.carry)) == [
+            [("Loom", "Weave the warp", "1a2b3c4")],
+            [],
+            [("Loom", "Weave the warp", None)],
+        ]
+
+    def test_one_a_later_line_showed_of_a_commit_made_before_the_boundary_is_held(
+        self, tmp_path: Path
+    ) -> None:
+        """Read on from a Call between the commit and the `git log` that
+        showed its hash, the labeller's boundary: a commit from there on
+        that shows the hash is not held again."""
+        named = filed(
+            tmp_path,
+            _committing(
+                (WEAVE, ""),
+                ("ls looms", "warp"),
+                ("git log --oneline -1", "1a2b3c4 Weave the warp"),
+            ),
+        )
+        taken = read(named, SETTINGS)
+        _added(named, _logged(8, 4, WOVEN, 'git commit -m "Weave the warp"'))
+
+        assert _made(_as_whole(named, taken, taken.carried(_at("msg_02")))) == [
+            [("Loom", "Weave the warp", "1a2b3c4")],
+            [],
+            [],
+            [],
+        ]
 
 
 def filed_again(projects: Path, agent: str | None = None) -> Transcript:
