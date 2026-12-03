@@ -43,16 +43,14 @@ from sqlalchemy import (
     Text,
     case,
     cast,
-    exists,
     extract,
     func,
     literal,
-    select,
 )
 
 from app.dashboard.catalogue import Dimension, Marker, Path, Row, Value
-from app.dashboard.facts import unit_join, version_join
-from app.models import ClaimAssignment, Component, ResearchAssignment, WorkUnitKind
+from app.dashboard.facts import BY_SESSION, unit_join, version_join
+from app.models import Component, WorkUnitKind
 from app.models.reference import ChatKind, TurnCause, WorkTrigger
 
 _CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took")
@@ -115,41 +113,6 @@ def _flag(path: Path) -> Path:
 
 def _two(yes: str, no: str) -> tuple[Value, Value]:
     return (Value("1", yes), Value("0", no))
-
-
-def _assigned(entity: type[Any], row: Row) -> ColumnElement[bool]:
-    """Whether the row's Session is a Work a row of `entity` names."""
-    return exists(select(literal(1)).where(entity.work_id == row["session_id"]))
-
-
-def _work_type(row: Row) -> ColumnElement[Any]:
-    session = row.to("session")
-    return case(
-        (
-            session.c.kind_code == "chat",
-            "chat:" + cast(row.to("chat").c.kind_code, Text),
-        ),
-        (session.c.kind_code == "conversation", "conversation"),
-        (
-            session.c.kind_code == "job",
-            "job:" + cast(row.to("work").c.trigger_code, Text),
-        ),
-        (row.to("clarification").c.id.is_not(None), "clarification"),
-        (_assigned(ResearchAssignment, row), "research"),
-        (_assigned(ClaimAssignment, row), "claimed"),
-        (session.c.kind_code == "work", "work"),
-    )
-
-
-def _source(row: Row) -> ColumnElement[Any]:
-    session = row.to("session")
-    return case(
-        (session.c.kind_code.in_(("chat", "conversation")), "chat"),
-        (session.c.kind_code == "job", "pilot"),
-        (row.to("clarification").c.id.is_not(None), "pilot"),
-        (_assigned(ResearchAssignment, row), "pilot"),
-        (session.c.kind_code == "work", "work"),
-    )
 
 
 def _words(first: str, *rest: ColumnElement[Any] | str) -> ColumnElement[Any]:
@@ -324,7 +287,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
                 "Whose work a Session of Pilot's is: a work item's run, "
                 "Pilot's own jobs and runs, or Pilot's chats"
             ),
-            path=_source,
+            path=lambda row: row.to(BY_SESSION).c.source,
             null="(Outside Pilot)",
             values=SOURCES,
         ),
@@ -337,7 +300,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
                 "its trigger, a clarification or research run, a claimed "
                 "action, or a work item's run"
             ),
-            path=_work_type,
+            path=lambda row: row.to(BY_SESSION).c.work_type,
             null="(Outside Pilot)",
             values=WORK_TYPES,
             next="psession",

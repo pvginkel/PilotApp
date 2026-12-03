@@ -245,14 +245,14 @@ class TestDescribed:
             {
                 "fact": "call",
                 "grouping": [["project"], [], ["project", "model"]],
-                "joins": ["session", "thread", "main", "project"],
+                "joins": ["by_session", "by_thread", "project"],
                 "through": {"event_kind": "event"},
             },
             {
                 "fact": "call",
                 "items": "conversation",
                 "grouping": [["project"], []],
-                "joins": ["session", "thread", "main", "project"],
+                "joins": ["by_session", "by_thread", "project"],
                 "through": {"event_kind": "event"},
             },
         ]
@@ -266,6 +266,6 @@ class TestDescribed:
             "fact": "turn",
             "marks": True,
             "grouping": [["project"]],
-            "joins": ["session", "thread", "main", "project"],
+            "joins": ["by_session", "by_thread", "project"],
             "through": {"@items,gt,1,cost.sum": "call"},
         }

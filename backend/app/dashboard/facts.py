@@ -39,16 +39,21 @@ from sqlalchemy import (
     Text,
     Uuid,
     and_,
+    case,
+    cast,
     column,
     func,
+    select,
     text,
 )
+from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.expression import FromClause
 from sqlalchemy.types import TypeEngine
 
 from app.dashboard.catalogue import Fact, Join, Row
 from app.models import (
     Chat,
+    ClaimAssignment,
     ClarificationRun,
     Compaction,
     Component,
@@ -59,6 +64,7 @@ from app.models import (
     Project,
     QuotaWeek,
     Repository,
+    ResearchAssignment,
     Segment,
     Session,
     SessionKind,
@@ -394,6 +400,85 @@ FROM (
 ) AS loose
 """
 
+BY_SESSION = "by_session"
+"""The join to a row's Session's project, work type and source."""
+
+BY_THREAD = "by_thread"
+"""The join to a row's thread's main thread and its adopted project."""
+
+
+# A row's project, work type and source are read from two sets each
+# statement resolves, one row per Session and one per thread, and nothing
+# stored (D299): a Call reaches its Session through its Launch, a stand-in
+# and a Turn their own, and a Call with no Launch its project through its
+# thread. Each is a derived subquery and none a sub-select run for each row,
+# which keeps a plan from going parallel; never a CTE read twice, which
+# PostgreSQL stores and reads in one process.
+def _by_session() -> FromClause:
+    """Each Session's project, the work type it is for and whose work it is:
+    a chat by its kind, a job by its trigger, a clarification or research
+    run, a claimed action, or a work item's run."""
+    session = Session.__table__.alias("by_session_s")
+    chat = Chat.__table__.alias("by_session_chat")
+    work = Work.__table__.alias("by_session_work")
+    clarification = ClarificationRun.__table__.alias("by_session_clarification")
+    research = _assigned(ResearchAssignment.work_id, "by_session_research")
+    claim = _assigned(ClaimAssignment.work_id, "by_session_claim")
+    kind = session.c.kind_code
+    clarifying = clarification.c.id.is_not(None)
+    researching = research.c.work_id.is_not(None)
+    work_type = case(
+        (kind == "chat", "chat:" + cast(chat.c.kind_code, Text)),
+        (kind == "conversation", "conversation"),
+        (kind == "job", "job:" + cast(work.c.trigger_code, Text)),
+        (clarifying, "clarification"),
+        (researching, "research"),
+        (claim.c.work_id.is_not(None), "claimed"),
+        (kind == "work", "work"),
+    )
+    source = case(
+        (kind.in_(("chat", "conversation")), "chat"),
+        (kind == "job", "pilot"),
+        (clarifying, "pilot"),
+        (researching, "pilot"),
+        (kind == "work", "work"),
+    )
+    return (
+        select(
+            session.c.id,
+            session.c.project_id,
+            work_type.label("work_type"),
+            source.label("source"),
+        )
+        .select_from(
+            session.outerjoin(chat, chat.c.id == session.c.id)
+            .outerjoin(work, work.c.id == session.c.id)
+            .outerjoin(clarification, clarification.c.id == session.c.id)
+            .outerjoin(research, research.c.work_id == session.c.id)
+            .outerjoin(claim, claim.c.work_id == session.c.id)
+        )
+        .subquery(BY_SESSION)
+    )
+
+
+def _assigned(work_id: InstrumentedAttribute[Any], name: str) -> FromClause:
+    """Each Work an assignment names, once."""
+    return select(work_id).group_by(work_id).subquery(name)
+
+
+def _by_thread() -> FromClause:
+    """Each thread's main thread, itself where it is one or is held with no
+    main thread yet, and the project the main thread is adopted on."""
+    thread = Transcript.__table__.alias("by_thread_t")
+    main = Transcript.__table__.alias("by_thread_main")
+    main_id = func.coalesce(thread.c.main_id, thread.c.id)
+    return (
+        select(thread.c.id, main_id.label("main_id"), main.c.adopted_project_id)
+        .select_from(thread.outerjoin(main, main.c.id == main_id))
+        .subquery(BY_THREAD)
+    )
+
+
 _session = Session.__table__.alias("session")
 _session_kind = SessionKind.__table__.alias("session_kind")
 _turn = Turn.__table__.alias("pturn")
@@ -401,7 +486,8 @@ _author = User.__table__.alias("author")
 _work = Work.__table__.alias("work")
 _item = Item.__table__.alias("item")
 _chat = Chat.__table__.alias("chat")
-_clarification = ClarificationRun.__table__.alias("clarification")
+_by_session_set = _by_session()
+_by_thread_set = _by_thread()
 _thread = Transcript.__table__.alias("thread")
 _main = Transcript.__table__.alias("main")
 _project = Project.__table__.alias("project")
@@ -446,11 +532,16 @@ def own_joins(sitting_gap: timedelta) -> tuple[Join, ...]:
         Join("item", _item, lambda row: _item.c.id == row.to("work").c.id),
         Join("chat", _chat, lambda row: _chat.c.id == row["session_id"]),
         Join(
-            "clarification",
-            _clarification,
-            lambda row: _clarification.c.id == row["session_id"],
+            BY_SESSION,
+            _by_session_set,
+            lambda row: _by_session_set.c.id == row["session_id"],
         ),
         Join("thread", _thread, lambda row: _thread.c.id == row["transcript_id"]),
+        Join(
+            BY_THREAD,
+            _by_thread_set,
+            lambda row: _by_thread_set.c.id == row["transcript_id"],
+        ),
         Join("main", _main, lambda row: _main.c.id == _main_id(row)),
         Join(
             "project",
@@ -458,7 +549,8 @@ def own_joins(sitting_gap: timedelta) -> tuple[Join, ...]:
             lambda row: (
                 _project.c.id
                 == func.coalesce(
-                    row.to("session").c.project_id, row.to("main").c.adopted_project_id
+                    row.to(BY_SESSION).c.project_id,
+                    row.to(BY_THREAD).c.adopted_project_id,
                 )
             ),
         ),
@@ -502,8 +594,7 @@ def own_joins(sitting_gap: timedelta) -> tuple[Join, ...]:
 
 
 def _main_id(row: Row) -> ColumnElement[Any]:
-    thread = row.to("thread")
-    return func.coalesce(thread.c.main_id, thread.c.id)
+    return row.to(BY_THREAD).c.main_id
 
 
 def version_joins(component: Component) -> tuple[Join, Join]:

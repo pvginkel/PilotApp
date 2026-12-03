@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard.facts import (
+    BY_SESSION,
+    BY_THREAD,
     CALL,
     DETAIL,
     EVENT,
@@ -252,6 +254,30 @@ class TestCallPlan:
                 node.get(key, "") for key in ("Index Cond", "Recheck Cond", "Filter")
             ]
             assert any("t.id" in bound for bound in bounds), node
+
+    @pytest.mark.parametrize(
+        "written",
+        [
+            "t=all&by=work_type&m=cost.sum",
+            "t=all&by=source&m=turns.count",
+            "t=all&by=project&m=events.count&col=work_type",
+        ],
+    )
+    def test_a_rows_project_work_type_and_source_run_no_sub_select_a_row(
+        self, session: DbSession, held: Record, written: str
+    ) -> None:
+        """They are read from a set of the Sessions and one of the threads,
+        each a derived subquery the statement resolves once, never a CTE,
+        which PostgreSQL stores and reads in one process."""
+        nodes = list(_nodes(_explained(session, written)))
+
+        assert not [
+            node
+            for node in nodes
+            if node.get("Parent Relationship") in ("SubPlan", "InitPlan")
+        ]
+        assert not [node for node in nodes if node["Node Type"] == "CTE Scan"]
+        assert [node.get("Alias") for node in nodes].count("by_session_s") == 1
 
 
 def _explained(session: DbSession, written: str) -> dict[str, Any]:
@@ -573,6 +599,66 @@ class TestJoins:
         )
 
         assert projects[-1] == ("Before Pilot",)
+
+    def test_a_rows_session_gives_its_project_work_type_and_source(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """A Call's are its Launch's Session's, a stand-in's its own Turn's,
+        from one set of the Sessions; the Call run by hand has none."""
+        rows = read(
+            session,
+            catalogue(session),
+            "call",
+            lambda row: row.to(BY_SESSION).c.project_id,
+            lambda row: row.to(BY_SESSION).c.work_type,
+            lambda row: row.to(BY_SESSION).c.source,
+            by=lambda row: row["at"],
+        )
+
+        assert rows[:4] == [(held.project.id, "work", "work")] * 4
+        assert rows[4] == (held.project.id, "chat:project", "chat")
+        assert rows[5] == (None, None, None)
+
+    def test_a_call_with_no_launch_is_of_its_main_threads_adopted_project(
+        self, session: DbSession, held: Record, person: User
+    ) -> None:
+        """Through one set of the threads, each with its main thread and the
+        project that thread is adopted on: a sub-agent's thread its main
+        thread's."""
+        adopted = Project(created_by_user_id=person.id, name="Before Pilot")
+        session.add(adopted)
+        session.flush()
+        held.loose.adopted_project_id = adopted.id
+        read_under = session.get(models.ComponentVersion, held.loose.read_under_id)
+        assert read_under is not None
+        later = STARTED + timedelta(days=2)
+        sub_agent = transcripts.transcript(
+            session,
+            read_under,
+            session_id=OTHER,
+            agent_id="b5e2d10f3c8e4f697",
+            main_id=held.loose.id,
+            first_call_at=later,
+            last_call_at=later,
+        )
+        transcripts.call(session, sub_agent, 1, completed_at=later)
+        session.flush()
+
+        rows = read(
+            session,
+            catalogue(session),
+            "call",
+            lambda row: row["launch_id"],
+            lambda row: row.to(BY_THREAD).c.main_id,
+            lambda row: row.to(BY_THREAD).c.adopted_project_id,
+            lambda row: row.to("project").c.name,
+            by=lambda row: row["at"],
+        )
+
+        explored, by_hand, spawned = rows[2], rows[5], rows[6]
+        assert explored[1:] == (held.thread.id, None, "Recipe box")
+        assert by_hand == (None, held.loose.id, adopted.id, "Before Pilot")
+        assert spawned == (None, held.loose.id, adopted.id, "Before Pilot")
 
     def test_a_row_falls_in_the_quota_week_that_holds_its_moment(
         self, session: DbSession, held: Record

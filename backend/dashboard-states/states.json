@@ -36,9 +36,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -71,9 +70,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -185,9 +183,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
@@ -200,9 +197,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
@@ -216,9 +212,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -251,11 +246,9 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
-              "project",
-              "clarification"
+              "by_session",
+              "by_thread",
+              "project"
             ]
           }
         ]
@@ -313,11 +306,9 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
-              "project",
-              "clarification"
+              "by_session",
+              "by_thread",
+              "project"
             ]
           }
         ]
@@ -349,9 +340,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -424,9 +414,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -767,9 +756,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -807,9 +795,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -847,9 +834,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -887,9 +873,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -926,8 +911,8 @@
             ],
             "joins": [
               "thread",
-              "session",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -967,8 +952,8 @@
               "chat",
               "session",
               "session_kind",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -996,9 +981,8 @@
                 []
               ],
               "joins": [
-                "session",
-                "thread",
-                "main",
+                "by_session",
+                "by_thread",
                 "project"
               ]
             }
@@ -1009,19 +993,18 @@
               "fact": "call",
               "joins": [
                 "unit",
-                "session",
-                "thread",
-                "main",
-                "project"
+                "by_session",
+                "by_thread",
+                "project",
+                "thread"
               ]
             }
           ],
           "events": {
             "fact": "event",
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1058,11 +1041,9 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
-              "project",
-              "clarification"
+              "by_session",
+              "by_thread",
+              "project"
             ]
           },
           {
@@ -1074,11 +1055,9 @@
               ]
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
-              "project",
-              "clarification"
+              "by_session",
+              "by_thread",
+              "project"
             ]
           }
         ],
@@ -1113,9 +1092,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
@@ -1129,9 +1107,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
@@ -1144,9 +1121,8 @@
               ]
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1196,9 +1172,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1307,9 +1282,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1347,9 +1321,8 @@
               ]
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1384,9 +1357,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1397,9 +1369,8 @@
           "opened": "conversation,5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2b",
           "fact": "call",
           "joins": [
-            "session",
-            "thread",
-            "main",
+            "by_session",
+            "by_thread",
             "project"
           ],
           "calls": {
@@ -1480,11 +1451,9 @@
               ]
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
-              "project",
-              "clarification"
+              "by_session",
+              "by_thread",
+              "project"
             ]
           }
         ]
@@ -1599,9 +1568,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
@@ -1618,9 +1586,8 @@
               ]
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
@@ -1634,9 +1601,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1750,9 +1716,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1929,9 +1894,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -1968,9 +1932,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2007,9 +1970,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2045,9 +2007,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2187,9 +2148,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2328,9 +2288,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2379,9 +2338,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2393,9 +2351,8 @@
           "fact": "call",
           "joins": [
             "turn",
-            "session",
-            "thread",
-            "main",
+            "by_session",
+            "by_thread",
             "project"
           ]
         }
@@ -2427,9 +2384,8 @@
               []
             ],
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
@@ -2450,18 +2406,16 @@
           "spans": {
             "fact": "call",
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
           "runs": {
             "fact": "call",
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project",
               "segment"
             ]
@@ -2469,18 +2423,16 @@
           "waits": {
             "fact": "call",
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           },
           "events": {
             "fact": "event",
             "joins": [
-              "session",
-              "thread",
-              "main",
+              "by_session",
+              "by_thread",
               "project"
             ]
           }
