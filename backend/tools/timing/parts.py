@@ -41,7 +41,10 @@ inventory, is read under the collector's bearer, its token drawn for the
 timing where none is set.
 
 The each-item quick filter of R24 is added first where the record has none:
-a conversation's cost over five dollars, coarser than the call.
+a conversation's cost over five dollars, coarser than the call. The
+labeller's parts name its kinds and a unit's measure as the record declares
+them (`Timing.words`), the history's invented words and production's
+labeller's alike.
 """
 
 import argparse
@@ -59,6 +62,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -109,7 +113,9 @@ _LITERAL = re.compile(r"'(?:[^']|'')*'")
 class Part:
     """A part as the page asks it: a route and its query, or a task's
     count (`attributes`, `quick_filters`), on `state`, whose `{t}` is the
-    range read and `{x}` the threshold that keeps fewer rows than all; or,
+    range read, `{x}` the threshold that keeps fewer rows than all, and
+    `{widest}`, `{in_roles}` and `{measure}` the labeller's words
+    (`Timing.words`); or,
     where `collector`, a collector's call of the route, which takes no
     state."""
 
@@ -249,13 +255,13 @@ PARTS = (
     Part(
         "kind_rows",
         "Rows by the widest kind of work: its units, their measure and the cost",
-        "t={t}&by=errand&m=cost.sum&m=units.count&m=parts.sum",
+        "t={t}&by={widest}&m=cost.sum&m=units.count&m={measure}.sum",
         "/api/dashboard/rows",
     ),
     Part(
         "kind_color",
         "Rows by project, colored by the widest kind of work",
-        "t={t}&by=project&m=cost.sum&col=errand",
+        "t={t}&by=project&m=cost.sum&col={widest}",
         "/api/dashboard/rows",
     ),
     Part(
@@ -268,14 +274,14 @@ PARTS = (
         "kind_order",
         "In order: each leg by its start, its outliers judged among its role,"
         " with the marker of a role's configuration",
-        "t={t}&by=leg&p=order&m=cost.sum",
+        "t={t}&by={in_roles}&p=order&m=cost.sum",
         "/api/dashboard/series",
     ),
     Part(
         "kind_dots",
         "In order: each errand by its start, its conversations as dots, each"
         " with its role",
-        "t={t}&by=errand&p=order&m=cost.median.conversation",
+        "t={t}&by={widest}&p=order&m=cost.median.conversation",
         "/api/dashboard/series",
     ),
     Part(
@@ -552,6 +558,36 @@ class Timing:
             "largest_tables": dict(tables),
         }
 
+    @cached_property
+    def words(self) -> dict[str, str]:
+        """The labeller's words the parts name, as the record declares them:
+        `widest`, the kind that holds others and sits in none; `in_roles`,
+        the kind whose units most often carry a role; `measure`, a unit's
+        first measure."""
+        return {
+            "widest": self._scalar(
+                "SELECT code FROM work_unit_kinds "
+                "WHERE code IN (SELECT outer_code FROM work_unit_kind_nestings) "
+                "AND code NOT IN (SELECT inner_code FROM work_unit_kind_nestings) "
+                "ORDER BY position NULLS LAST, code LIMIT 1"
+            ),
+            "in_roles": self._scalar(
+                "SELECT kind_code FROM work_units WHERE role IS NOT NULL "
+                "GROUP BY kind_code ORDER BY count(*) DESC, kind_code LIMIT 1"
+            ),
+            "measure": self._scalar(
+                "SELECT code FROM unit_measures "
+                "ORDER BY position NULLS LAST, code LIMIT 1"
+            ),
+        }
+
+    def state(self, part: Part, range_: str) -> str:
+        """`part`'s state over `range_`, at the timing's threshold for it,
+        in the record's words."""
+        return part.state.format(
+            t=range_, x=self.thresholds.get(range_, "0"), **self.words
+        )
+
     def fixed(self, state: str) -> str:
         """`state` with its time range fixed as it stands at the timing's
         instant."""
@@ -627,7 +663,7 @@ class Timing:
         return bool(before["digest"] == found)
 
     def time(self, part: Part, range_: str) -> Timed:
-        state = part.state.format(t=range_, x=self.thresholds.get(range_, "0"))
+        state = self.state(part, range_)
         read = self._reader(part, state if part.collector else self.fixed(state))
         try:
             began = time.perf_counter()

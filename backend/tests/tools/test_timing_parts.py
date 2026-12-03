@@ -73,13 +73,23 @@ def test_every_part_reads_alike_twice_over_each_of_its_ranges(
     timing = Timing(app)
     timing.conversation_id = written
     for range_ in part.ranges:
-        state = part.state.format(t=range_, x="0")
+        state = timing.state(part, range_)
         read = timing._reader(part, state if part.collector else timing.fixed(state))
 
         first = read()
 
         assert first
         assert digest(read()) == digest(first)
+
+
+def test_the_labellers_words_are_read_from_the_records_vocabulary(
+    written: str, app: Flask
+) -> None:
+    assert Timing(app).words == {
+        "widest": "errand",
+        "in_roles": "leg",
+        "measure": "parts",
+    }
 
 
 def test_the_inventory_is_read_under_the_collectors_bearer(
