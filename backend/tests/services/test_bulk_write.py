@@ -170,6 +170,40 @@ class TestWriteNew:
         assert each.texts == []
 
 
+class TestRemove:
+    """The rows of the keys given are deleted, in one statement."""
+
+    def test_the_rows_of_the_ids_given_are_deleted(
+        self, session: DbSession, checkouts: list[Repository]
+    ) -> None:
+        box, pantry, larder = checkouts
+
+        with writes(session) as wrote, sent(session) as each:
+            bulk_write.remove(session, Repository, [box.id, larder.id])
+
+        assert len(each.texts) == 1
+        assert wrote == {"repositories": Written(deleted=2)}
+        assert list(session.scalars(select(Repository.id))) == [pantry.id]
+
+    def test_a_key_of_several_columns_is_given_as_a_tuple(
+        self, session: DbSession, versions: list[ComponentVersion]
+    ) -> None:
+        bulk_write.remove(
+            session,
+            ComponentVersion,
+            [("collector", "1.0.0")],
+            ("component_code", "version"),
+        )
+
+        assert list(session.scalars(select(ComponentVersion.version))) == ["1.1.0"]
+
+    def test_no_keys_send_nothing(self, session: DbSession) -> None:
+        with sent(session) as each:
+            bulk_write.remove(session, Repository, [])
+
+        assert each.texts == []
+
+
 class TestNextIds:
     """Ids drawn from an entity's sequence, lowest first."""
 

@@ -9,10 +9,10 @@ the ORM's, so that a row the session holds takes what it writes
 (`synchronize_session`).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import column, func, insert, literal, select, tuple_, update
+from sqlalchemy import column, delete, func, insert, literal, select, tuple_, update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import TableValuedAlias
@@ -24,6 +24,9 @@ for PostgreSQL, a Call's, over the statement cap's 2,000 characters
 (app/utils/statement_cap.py): its length grows with its entity's columns,
 not with its rows, and it is kept whole so that every row is compared in
 one statement."""
+
+type Wrote = Callable[[type[Any], Iterable[Any]], None]
+"""What is told the keys of the rows of an entity that a statement wrote."""
 
 
 def types(entity: type[Any], names: Sequence[str]) -> dict[str, TypeEngine[Any]]:
@@ -98,6 +101,31 @@ def write_new(
         insert(entity.__table__)
         .from_select(names, select(*(values.c[name] for name in names)))
         .execution_options(max_statement_length=_LENGTH)
+    )
+
+
+def remove(
+    db: Session,
+    entity: type[Any],
+    keys: Collection[Any],
+    key: Sequence[str] = ("id",),
+) -> None:
+    """Delete the entity's rows of those keys, each as `key_of` gives a row's
+    `key` columns, in one statement."""
+    if not keys:
+        return
+    rows = [
+        dict(zip(key, each if len(key) > 1 else (each,), strict=True)) for each in keys
+    ]
+    values = given(rows, types(entity, key))
+    db.execute(
+        delete(entity)
+        .where(
+            tuple_(*(getattr(entity, name) for name in key)).in_(
+                select(*(values.c[name] for name in key))
+            )
+        )
+        .execution_options(synchronize_session="fetch")
     )
 
 

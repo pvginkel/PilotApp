@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from pilot_collection.publication import PublicationSchema
 from sqlalchemy import func, select
+from sqlalchemy.event import listen, remove
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import aliased
 
@@ -488,6 +489,40 @@ def _ids(db: DbSession, entity: type, *where: Any) -> list[int]:
     return list(db.scalars(select(entity.id).where(*where).order_by(entity.id)))
 
 
+_HELD = (
+    Launch,
+    Call,
+    ToolCall,
+    Segment,
+    RuleBreach,
+    Event,
+    ContextPart,
+    TestRun,
+    TestFailure,
+    CIWait,
+    WorkUnit,
+    WorkUnitMeasure,
+    TestSuite,
+    Test,
+    CIBuild,
+)
+"""The entities whose rows a labelling writes."""
+
+
+def _changed() -> dict[str, Any]:
+    """`_labels` with the first Segment's kind, the burnt sauce's time and
+    the first test run's result changed."""
+    changed = _labels(
+        segments=[
+            {"position": 1, "kind": "plate"},
+            {"position": 2, "kind": "cook"},
+        ],
+        events=[{"call": "msg_0003", "kind": "burnt", "at": _at(3.7)}],
+    )
+    changed["test_runs"][0] |= {"passed": True, "failures": []}
+    return changed
+
+
 class TestLabelled:
     """A whole publication's labelling, held as the Transcript's labels."""
 
@@ -688,6 +723,45 @@ class TestLabelled:
 
         assert wrote == {"transcripts": Written(updated=1)}
 
+    def test_a_new_call_is_written_once_with_its_labels(
+        self, session: DbSession, publications: PublicationService
+    ) -> None:
+        """Its Segments are written before it, so that its row is written
+        with its labels and never updated in the same transaction."""
+        with writes(session) as wrote:
+            publications.publish(_published(labelling=_labelling()))
+
+        assert (wrote["calls"], wrote["segments"]) == (
+            Written(inserted=3),
+            Written(inserted=2),
+        )
+        assert _calls(session) == [
+            ("msg_0001", 1, "chop", None, "delivery"),
+            ("msg_0002", 2, "stir", None, None),
+            ("msg_0003", 2, "other", "spilt", "oven"),
+        ]
+
+    def test_no_row_it_holds_is_loaded_to_be_compared(
+        self, session: DbSession, publications: PublicationService
+    ) -> None:
+        """What Pilot holds of the transcript's labels, and of the units,
+        suites, tests and builds they name, is compared with the labelling
+        in the statements that write them."""
+        publications.publish(_published(labelling=_labelling()))
+        loaded: list[str] = []
+
+        def load(_session: DbSession, row: Any) -> None:
+            if isinstance(row, _HELD):
+                loaded.append(type(row).__tablename__)
+
+        listen(session, "loaded_as_persistent", load)
+        try:
+            publications.publish(_published(labelling=_labelling(labels=_changed())))
+        finally:
+            remove(session, "loaded_as_persistent", load)
+
+        assert loaded == []
+
 
 class TestRelabelled:
     """A labelling replaces every label of the Transcript together, and
@@ -744,17 +818,9 @@ class TestRelabelled:
     ) -> None:
         publications.publish(_published(labelling=_labelling()))
         held = {entity: _ids(session, entity) for entity in (Segment, TestRun, Event)}
-        changed = _labels(
-            segments=[
-                {"position": 1, "kind": "plate"},
-                {"position": 2, "kind": "cook"},
-            ],
-            events=[{"call": "msg_0003", "kind": "burnt", "at": _at(3.7)}],
-        )
-        changed["test_runs"][0] |= {"passed": True, "failures": []}
 
         with writes(session) as wrote:
-            publications.publish(_published(labelling=_labelling(labels=changed)))
+            publications.publish(_published(labelling=_labelling(labels=_changed())))
 
         assert {entity: _ids(session, entity) for entity in held} == held
         assert wrote == {
@@ -1024,6 +1090,25 @@ class TestAppended:
             ("msg_0002", 2),
             ("msg_0003", 2),
             ("msg_0004", 2),
+        ]
+
+    def test_a_new_call_it_labels_is_written_once(
+        self, session: DbSession, publications: PublicationService
+    ) -> None:
+        """The fourth Call is written with its labels and the third Segment
+        before it; the third, which Pilot holds, takes its new labels."""
+        publications.publish(_published(labelling=_labelling()))
+
+        with writes(session) as wrote:
+            publications.publish(_regrown(labelling=_appended_labelling()))
+
+        assert (wrote["calls"], wrote["segments"]) == (
+            Written(inserted=1, updated=1),
+            Written(inserted=1),
+        )
+        assert _calls(session)[2:] == [
+            ("msg_0003", 2, "stir", None, "oven"),
+            ("msg_0004", 3, "other", None, None),
         ]
 
     def test_its_boundarys_call_may_open_the_segment_after_the_one_before(
@@ -1729,6 +1814,64 @@ class TestReplayedAtRest:
             "The replay at rest of transcript"
             f" {_published().session_id}, 12888 of its 61000 bytes taken in parts,"
             " wrote labels that differ from what Pilot held: calls 1"
+        ]
+
+    def test_the_labels_it_changes_are_logged_by_table(
+        self,
+        session: DbSession,
+        publications: PublicationService,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A label row written, added or removed is counted once, a
+        Test Failure that goes with its run's result among them."""
+        self._held_appended(session, publications)
+        labels = _changed()
+        labels["launches"][0]["work_unit"] = MENU
+        labels["calls"].append({"id": "msg_0004", "segment": 2, "call_class": "stir"})
+        labels["tool_calls"][0]["rules"] = []
+        labels["ci_waits"] = labels["ci_waits"][:1]
+
+        with caplog.at_level(logging.WARNING, LOGGER):
+            publications.publish(self._at_rest(labelling=_labelling(labels=labels)))
+
+        assert self._logged(caplog) == [
+            "The replay at rest of transcript"
+            f" {_published().session_id}, 12888 of its 61000 bytes taken in parts,"
+            " wrote labels that differ from what Pilot held: calls 1, ci_waits 1,"
+            " events 1, launches 1, rule_breaches 1, segments 1, test_failures 2,"
+            " test_runs 1"
+        ]
+
+    def test_a_new_labelled_call_is_logged_with_the_facts_and_the_labels(
+        self,
+        session: DbSession,
+        publications: PublicationService,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A fifth Call the appended calls did not take."""
+        self._held_appended(session, publications)
+        labels = _labels()
+        labels["calls"] += [
+            {"id": "msg_0004", "segment": 2},
+            {"id": "msg_0005", "segment": 2, "call_class": "stir"},
+        ]
+        calls = self._at_rest().model_dump(mode="json")["calls"]
+        fifth = call(5, prompt=2, predecessor="msg_0004")
+
+        with caplog.at_level(logging.WARNING, LOGGER):
+            publications.publish(
+                _published(
+                    calls=[*calls, fifth],
+                    labelling=_labelling(labels=labels),
+                    **self.GROWN,
+                )
+            )
+
+        assert self._logged(caplog) == [
+            "The replay at rest of transcript"
+            f" {_published().session_id}, 12888 of its 61000 bytes taken in parts,"
+            " wrote rows that differ from what Pilot held: calls 1, and labels that"
+            " differ: calls 1"
         ]
 
     def test_a_carve_that_moved_with_the_labels_is_no_fact_that_changed(

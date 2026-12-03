@@ -80,7 +80,6 @@ import hmac
 import logging
 import re
 import uuid
-from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
@@ -104,7 +103,6 @@ from sqlalchemy import (
     delete,
     exists,
     func,
-    inspect,
     literal,
     or_,
     select,
@@ -114,9 +112,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Row
-from sqlalchemy.event import listen, remove
 from sqlalchemy.orm import Session, aliased
-from sqlalchemy.orm.session import UOWTransaction
 
 from app.app_config import AppSettings
 from app.dashboard.assembly import CatalogueService
@@ -161,13 +157,13 @@ from app.services.commit_write import CommitWrite, commits_turn, made_faults
 from app.services.environment_service import reported_columns
 from app.services.fleet_consumer import FleetConsumer
 from app.services.label_write import (
-    LABEL_COLUMNS,
     LABELLER,
     PROMPT,
+    UNLABELLED,
     LabelWrite,
+    call_labels,
     carve,
     carve_faults,
-    labelled,
     labelling_faults,
 )
 from app.services.launch_placement import conversation_turn, place_launches
@@ -216,49 +212,36 @@ it was read under, and the labeller's version it was `labelled_under` and its
 
 class _Replay:
     """The rows under a Transcript that a write changes, adds and removes,
-    counted by table from its making to its `end`: its facts', which its
-    statements tell it of (`wrote`), and its labels', which its flushes
-    show, where `labels`. A row that goes with the one it hangs on is not
-    counted, and neither is a prompt's Context Part whose carve alone
-    moved."""
+    counted by table, as its statements tell it of them: its facts'
+    (`wrote`), and its labels' where `labels` (`labelled`). A row that goes
+    with the one it hangs on is not counted, and neither is a prompt's
+    Context Part whose carve alone moved."""
 
-    def __init__(self, session: Session, labels: bool) -> None:
-        self._session = session
+    def __init__(self, labels: bool) -> None:
         self._labels = labels
         self._facts: dict[str, set[Any]] = {}
-        self._labelled: set[Any] = set()
-        listen(session, "before_flush", self._flushing)
+        self._labelled: dict[str, set[Any]] = {}
 
     def wrote(self, entity: type[Any], keys: Iterable[Any]) -> None:
-        """Count the entity's rows of those keys, which a statement
+        """Count the entity's fact rows of those keys, which a statement
         wrote."""
         self._facts.setdefault(entity.__tablename__, set()).update(keys)
 
-    def end(self) -> tuple[dict[str, int], dict[str, int]]:
-        """Stop counting; the number of rows written, by table, of the facts
-        and of the labels."""
-        remove(self._session, "before_flush", self._flushing)
-        facts = {table: len(keys) for table, keys in self._facts.items() if keys}
-        labels: Counter[str] = Counter()
+    def labelled(self, entity: type[Any], keys: Iterable[Any]) -> None:
+        """Count the entity's label rows of those keys, which a statement
+        wrote, where the labels are counted."""
         if self._labels:
-            labels.update(row.__tablename__ for row in self._labelled)
-        return dict(sorted(facts.items())), dict(sorted(labels.items()))
+            self._labelled.setdefault(entity.__tablename__, set()).update(keys)
 
-    def _flushing(
-        self, session: Session, _flush_context: UOWTransaction, _instances: Any
-    ) -> None:
-        for row in (*session.new, *session.deleted):
-            if labelled(row):
-                self._labelled.add(row)
-        for row in session.dirty:
-            if session.is_modified(row) and (
-                labelled(row)
-                or any(
-                    inspect(row).attrs[column].history.has_changes()
-                    for column in LABEL_COLUMNS.get(type(row), ())
-                )
-            ):
-                self._labelled.add(row)
+    def end(self) -> tuple[dict[str, int], dict[str, int]]:
+        """The number of rows written, by table, of the facts and of the
+        labels."""
+        return _counted(self._facts), _counted(self._labelled)
+
+
+def _counted(rows: dict[str, set[Any]]) -> dict[str, int]:
+    """The number of rows of each table that has any, by its name."""
+    return {table: len(keys) for table, keys in sorted(rows.items()) if keys}
 
 
 def _not_held(fact: str, place: int, did: str, held: datetime, first: datetime) -> str:
@@ -576,8 +559,11 @@ class PublicationService:
         versions = self._versions(publication)
         repositories = self._commits.repositories(publication)
         thread_id = self._thread(publication, versions, repositories, adopted_by)
-        thread = self.db.get_one(Transcript, thread_id)
         with self._replayed(publication, held):
+            if labelling is not None:
+                clock.start("labels")
+                self._labels.segments(thread_id, labelling, self._labelled)
+                clock.start("facts")
             self._facts(
                 thread_id,
                 publication,
@@ -588,13 +574,13 @@ class PublicationService:
             )
             if labelling is not None:
                 clock.start("labels")
-                self._labels.write(thread, labelling, ids, boundary)
+                self._labels.write(thread_id, labelling, boundary, self._labelled)
         clock.start("placing")
         self._join(publication.session_id)
         if publication.agent_id is None:
             hold_sub_agents_calls(self.db, publication.session_id)
             place_launches(self.db, publication.session_id)
-        return thread
+        return self.db.get_one(Transcript, thread_id)
 
     def _held(self, publication: PublicationSchema) -> _Held | None:
         """The Transcript as Pilot holds it; None where it does not."""
@@ -664,14 +650,12 @@ class PublicationService:
             return
         labelling = publication.labelling
         self._replay = _Replay(
-            self.db,
             labelling is not None
             and (held.labelled_under, held.records_stamp)
-            == (labelling.version, labelling.stamp),
+            == (labelling.version, labelling.stamp)
         )
         try:
             yield
-            self.db.flush()
         finally:
             facts, labels = self._replay.end()
             self._replay = None
@@ -713,7 +697,9 @@ class PublicationService:
         calls = publication.calls
         prompts = self._launches(thread_id, publication, versions, surplus, boundary)
         compactions = self._compactions(thread_id, publication, surplus, boundary)
-        stale = self._calls(thread_id, calls, prompts, compactions, boundary, ids)
+        stale = self._calls(
+            thread_id, publication, (prompts, compactions), boundary, ids
+        )
         made = self._tool_calls(thread_id, calls, ids, boundary)
         # Must follow `_tool_calls`, which moves a Tool Call the call names
         # off a Call that goes here, and `_calls`, after which no Call the
@@ -1527,22 +1513,25 @@ class PublicationService:
     def _calls(
         self,
         thread_id: uuid.UUID,
-        calls: list[PublishedCallSchema],
-        prompts: dict[int, int],
-        compactions: dict[int, int],
+        publication: PublicationSchema,
+        places: tuple[dict[int, int], dict[int, int]],
         boundary: PublishedBoundarySchema,
         ids: dict[str, int],
     ) -> list[int]:
         """The Transcript's Calls from the boundary on as the call has them,
-        their `position` their place in the file; `prompts` and
-        `compactions` give the id of each the call's Calls name by its
-        place. `ids`, which comes with the Calls before the boundary that
-        they name, gains the id of each Call the call names, by its
-        `message_id`; returned are the ids of the Calls Pilot held from the
-        boundary on that it no longer names. A Call Pilot has not met takes
-        an id before it is written, so that one written beside it names it
-        as its predecessor. Each is written with its cost and its other
-        caches."""
+        their `position` their place in the file; `places` gives the id of
+        each Prompt and each Compaction the call's Calls name, by its place.
+        `ids`, which comes with the Calls before the boundary that they
+        name, gains the id of each Call the call names, by its `message_id`;
+        returned are the ids of the Calls Pilot held from the boundary on
+        that it no longer names. A Call Pilot has not met takes an id before
+        it is written, so that one written beside it names it as its
+        predecessor. Each is written with its cost and its other caches, and
+        a new one with its labels where the call carries a labelling, its
+        Segments written before (`LabelWrite.segments`): its row is written
+        once."""
+        calls = publication.calls
+        prompts, compactions = places
         held: dict[str, int] = dict(
             self.db.execute(
                 select(Call.message_id, Call.id).where(
@@ -1588,6 +1577,11 @@ class PublicationService:
             written.append(facts)
         priced = costs(self.db, written)
         derived = caches(self.db, written)
+        labelled = (
+            None
+            if publication.labelling is None
+            else call_labels(publication.labelling)
+        )
         met: list[dict[str, Any]] = []
         new: list[dict[str, Any]] = []
         for call, facts in zip(calls, written, strict=True):
@@ -1601,8 +1595,13 @@ class PublicationService:
                         if name != "transcript_id"
                     }
                 )
-            else:
+            elif labelled is None:
                 new.append({"message_id": call.message_id, **facts})
+            else:
+                labels = labelled.get(call.message_id, UNLABELLED)
+                new.append({"message_id": call.message_id, **facts, **labels})
+                if any(value is not None for value in labels.values()):
+                    self._labelled(Call, [facts["id"]])
         # A held Call's predecessor may be one written here: the new rows
         # stand before a held one names them.
         self._inserted(Call, new)
@@ -1872,9 +1871,15 @@ class PublicationService:
 
     def _wrote(self, entity: type[Any], keys: Iterable[Any]) -> None:
         """Tell the replay at rest, where the call is one, of the entity's
-        rows of those keys, which a statement wrote."""
+        fact rows of those keys, which a statement wrote."""
         if self._replay is not None:
             self._replay.wrote(entity, keys)
+
+    def _labelled(self, entity: type[Any], keys: Iterable[Any]) -> None:
+        """Tell the replay at rest, where the call is one, of the entity's
+        label rows of those keys, which a statement wrote."""
+        if self._replay is not None:
+            self._replay.labelled(entity, keys)
 
     def _remove(self, entity: type[Any], ids: Sequence[int]) -> None:
         """Delete the entity's rows of those ids, in one statement, so that

@@ -19,7 +19,7 @@ it, and never removed.
 """
 
 import logging
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -51,15 +51,13 @@ from sqlalchemy.orm import Session
 
 from app.models import Commit, File, FileEdit, Repository, ToolCall
 from app.services import bulk_write
+from app.services.bulk_write import Wrote
 from app.services.commit_tie import Held, Read, tie
 
 logger = logging.getLogger(__name__)
 
 EDITS = ("Edit", "Write")
 """The Tools whose successful call makes a File Edit (DB 579)."""
-
-type Wrote = Callable[[type[Any], Iterable[Any]], None]
-"""What is told the keys of the rows of an entity that a statement wrote."""
 
 _EDIT_KEY = ("tool_call_id", "file_id")
 

@@ -3,13 +3,18 @@ in its publication's transaction (F152.3, F152.6, F152.7; DB decisions 79.23
 and 81, assertion 561).
 
 A labelling replaces every label Pilot holds of the Transcript together, and
-writes only the rows that differ: the label columns of its Launches, Calls and
-Tool Calls, its Segments, Rule Breaches, labelled Events and Context Parts,
-Test Runs with their Test Failures and CI Waits, and of a main thread its
-Documents' Ask Category. A labelled Event or Context Part keeps its identity
-by its place among its Call's labelled ones, a Test Run by its place among its
-Transcript's. Work Units, Test Suites, Tests and CI Builds are written by
-their keys and never removed: no one Transcript's labels own them.
+writes only the rows that differ, compared with what Pilot holds in the
+statements that write them (`bulk_write`): no label row Pilot holds is
+loaded. Its rows are the label columns of the Transcript's Launches, Calls
+and Tool Calls, its Segments, Rule Breaches, labelled Events and Context
+Parts, Test Runs with their Test Failures and CI Waits, and of a main thread
+its Documents' Ask Category. A labelled Event or Context Part keeps its
+identity by its place among its Call's labelled ones, a Test Run by its place
+among its Transcript's. Work Units, Test Suites, Tests and CI Builds are
+written by their keys and never removed: no one Transcript's labels own them.
+
+A new Call is written with its labels (`call_labels`), so that its row is
+written once: its Segments are written before it (`LabelWrite.segments`).
 
 An appended call's labelling is the labeller's answer from the call's boundary
 on, and replaces the labels from there on alone (F152.15; DB decision 81): the
@@ -28,7 +33,7 @@ collector counted less the Call's labelled parts (`carve`).
 
 import uuid
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
 from pilot_collection.publication import (
@@ -40,7 +45,18 @@ from pilot_collection.publication import (
     PublishedLabelsSchema,
     PublishedWorkUnitSchema,
 )
-from sqlalchemy import func, select, text, tuple_, update
+from sqlalchemy import (
+    BigInteger,
+    Select,
+    any_,
+    delete,
+    literal,
+    select,
+    text,
+    tuple_,
+    update,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -58,12 +74,13 @@ from app.models import (
     TestRun,
     TestSuite,
     ToolCall,
-    Transcript,
     WorkUnit,
     WorkUnitKindNesting,
     WorkUnitMeasure,
 )
 from app.models.label import PLACING
+from app.services import bulk_write
+from app.services.bulk_write import Wrote
 from app.services.vocabulary_service import LISTS
 
 LABELLER = "labeller"
@@ -73,22 +90,11 @@ PROMPT = "prompt"
 """The collector's Context Part Kind of a Prompt a Call carries, out of which
 the Call's labelled parts are carved."""
 
-LABEL_ROWS: tuple[type[Any], ...] = (Segment, RuleBreach, TestRun, TestFailure, CIWait)
-"""The entities whose rows under a Transcript are all labels."""
-
-LABEL_COLUMNS: dict[type[Any], frozenset[str]] = {
-    Launch: frozenset({"work_unit_id"}),
-    Call: frozenset(
-        {
-            "wait_cause_code",
-            "segment_position",
-            "call_class_code",
-            "avoidable_kind_code",
-        }
-    ),
-    ToolCall: frozenset({"command_class_code", "effect_kind_code", "effect_subject"}),
-}
-"""The label columns of the entities whose rows are facts."""
+UNLABELLED: dict[str, None] = dict.fromkeys(
+    ("wait_cause_code", "segment_position", "call_class_code", "avoidable_kind_code")
+)
+"""A Call's label columns, as a Call the labelling names none of holds
+them."""
 
 
 def major(version: str) -> str:
@@ -98,12 +104,18 @@ def major(version: str) -> str:
     return version.split(".", 1)[0]
 
 
-def labelled(row: Any) -> bool:
-    """Whether the row is a label: one of `LABEL_ROWS`, or an Event or a
-    Context Part the labeller gave."""
-    if isinstance(row, Event | ContextPart):
-        return bool(row.labelled)
-    return isinstance(row, LABEL_ROWS)
+def call_labels(labelling: PublishedLabellingSchema) -> dict[str, dict[str, Any]]:
+    """The label columns of each Call the labelling names, by its
+    `message_id`; one it does not name holds `UNLABELLED`."""
+    return {
+        call.id: {
+            "wait_cause_code": call.wait_cause,
+            "segment_position": call.segment,
+            "call_class_code": call.call_class,
+            "avoidable_kind_code": call.avoidable_kind,
+        }
+        for call in labelling.labels.calls
+    }
 
 
 def carve(labelling: PublishedLabellingSchema) -> dict[str, int]:
@@ -345,11 +357,6 @@ def _named_codes(labelling: PublishedLabellingSchema) -> dict[str, set[str]]:
     }
 
 
-def _set(row: Any, facts: dict[str, Any]) -> None:
-    for column, value in facts.items():
-        setattr(row, column, value)
-
-
 class LabelWrite:
     """Writes a publication's labelling on the caller's transaction."""
 
@@ -467,27 +474,76 @@ class LabelWrite:
             )
         return found
 
+    def segments(
+        self, thread_id: uuid.UUID, labelling: PublishedLabellingSchema, wrote: Wrote
+    ) -> None:
+        """The Transcript's Segments from the labelling's first on as it
+        gives them, written before the Calls are: the key on a Call's
+        `segment_position` is checked at each statement, so a new Call
+        written with its labels finds its Segment. One past the labelling's
+        last stands until `write` has moved every Call off it."""
+        segments = labelling.labels.segments
+        if not segments:
+            return
+        held: dict[int, int] = dict(
+            self.db.execute(
+                select(Segment.position, Segment.id).where(
+                    Segment.transcript_id == thread_id,
+                    Segment.position >= segments[0].position,
+                )
+            ).all()
+        )
+        wrote(
+            Segment,
+            bulk_write.write_differing(
+                self.db,
+                Segment,
+                [
+                    {"id": held[segment.position], "kind_code": segment.kind}
+                    for segment in segments
+                    if segment.position in held
+                ],
+            ),
+        )
+        wrote(
+            Segment,
+            self._new(
+                Segment,
+                [
+                    {
+                        "transcript_id": thread_id,
+                        "position": segment.position,
+                        "kind_code": segment.kind,
+                    }
+                    for segment in segments
+                    if segment.position not in held
+                ],
+            ),
+        )
+
     def write(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         labelling: PublishedLabellingSchema,
-        ids: dict[str, int],
         boundary: PublishedBoundarySchema,
+        wrote: Wrote,
     ) -> None:
         """Hold the labelling as the Transcript's labels from the call's
         `boundary` on, every label it held there before replaced, and those
-        before the boundary as they were; `ids` has the id of each of the
-        call's Calls by `message_id`."""
+        before the boundary as they were, once `segments` and the
+        Transcript's facts from the boundary on are written. `wrote` is told
+        the keys of the label rows under the Transcript each statement
+        wrote."""
         labels = labelling.labels
         units = self._units(labelling.units)
         suites = self._suites(labelling)
         builds = self._builds(labelling)
-        self._launches(thread, labels, units, boundary)
-        self._calls(thread, labels, boundary)
-        tool_calls = self._tool_calls(thread, labels, boundary)
+        self._launches(thread_id, labels, units, boundary, wrote)
+        ids = self._calls(thread_id, labelling, boundary, wrote)
+        tool_calls = self._tool_calls(thread_id, labels, boundary, wrote)
         self._hung(
             Event,
-            thread,
+            thread_id,
             ids,
             boundary,
             [
@@ -497,10 +553,11 @@ class LabelWrite:
                 )
                 for event in labels.events
             ],
+            wrote,
         )
         self._hung(
             ContextPart,
-            thread,
+            thread_id,
             ids,
             boundary,
             [
@@ -514,9 +571,26 @@ class LabelWrite:
                 )
                 for part in labels.context_parts
             ],
+            wrote,
         )
-        self._test_runs(thread, labels, tool_calls, units, suites, boundary)
-        self._ci_waits(labels, tool_calls, builds)
+        self._test_runs(thread_id, labels, (tool_calls, units, suites), boundary, wrote)
+        wrote(
+            CIWait,
+            self._keyed(
+                CIWait,
+                ("tool_call_id", "ci_build_id"),
+                select(CIWait.tool_call_id, CIWait.ci_build_id).where(
+                    CIWait.tool_call_id == any_(_array(tool_calls.values()))
+                ),
+                [
+                    {
+                        "tool_call_id": tool_calls[wait.tool_use_id],
+                        "ci_build_id": builds[wait.job, wait.number],
+                    }
+                    for wait in labels.ci_waits
+                ],
+            ),
+        )
         self._documents(labels)
 
     def _units(self, units: list[PublishedWorkUnitSchema]) -> dict[str, int]:
@@ -526,29 +600,30 @@ class LabelWrite:
         sits in it."""
         if not units:
             return {}
+        kinds = {unit.key: unit.kind for unit in units}
         held = {
-            row.key: row
-            for row in self.db.scalars(
-                select(WorkUnit).where(WorkUnit.key.in_([unit.key for unit in units]))
+            key: (unit_id, kind)
+            for key, unit_id, kind in self.db.execute(
+                select(WorkUnit.key, WorkUnit.id, WorkUnit.kind_code).where(
+                    WorkUnit.key.in_(list(kinds))
+                )
             )
         }
-        ids = {key: row.id for key, row in held.items()}
+        ids = {key: unit_id for key, (unit_id, _) in held.items()}
         unmet = [unit.key for unit in units if unit.key not in held]
-        if unmet:
-            ids.update(
-                zip(unmet, self._next_ids("work_units", len(unmet)), strict=True)
-            )
-        kinds = {unit.key: unit.kind for unit in units}
+        ids.update(
+            zip(unmet, bulk_write.next_ids(self.db, WorkUnit, len(unmet)), strict=True)
+        )
         rekinded = {
-            row.id: kinds[key]
-            for key, row in held.items()
-            if row.kind_code != kinds[key]
+            unit_id: kinds[key]
+            for key, (unit_id, kind) in held.items()
+            if kind != kinds[key]
         }
         if rekinded:
             self._rekind(rekinded, set(kinds))
-        met: list[tuple[WorkUnit, dict[str, Any]]] = []
-        for unit in units:
-            facts: dict[str, Any] = {
+        rows = {
+            unit.key: {
+                "id": ids[unit.key],
                 "kind_code": unit.kind,
                 "part_of_id": ids[unit.part_of] if unit.part_of else None,
                 "part_of_kind_code": kinds[unit.part_of] if unit.part_of else None,
@@ -565,57 +640,48 @@ class LabelWrite:
                 "ended_at": unit.ended_at,
                 "card": unit.card,
             }
-            row = held.get(unit.key)
-            if row is None:
-                self.db.add(WorkUnit(id=ids[unit.key], key=unit.key, **facts))
-            else:
-                met.append((row, facts))
+            for unit in units
+        }
         # A held unit may sit in one written here: the new rows stand before
         # a held one names them.
-        self.db.flush()
+        bulk_write.write_new(
+            self.db,
+            WorkUnit,
+            [{"key": key, **rows[key]} for key in unmet],
+        )
         if rekinded:
             # The new kinds first: the database moves the kind of each unit
-            # placed in one to it, and the held rows are read again, so that
-            # each is written against what the database holds of it.
-            for row, facts in met:
-                if row.id in rekinded:
-                    row.kind_code = facts["kind_code"]
-            self.db.flush()
-            for row, _ in met:
-                self.db.refresh(row)
-        for row, facts in met:
-            _set(row, facts)
-        self.db.flush()
+            # placed in one to it, and each held unit is then compared with
+            # what the database holds of it.
+            bulk_write.write_differing(
+                self.db,
+                WorkUnit,
+                [
+                    {"id": unit_id, "kind_code": kind}
+                    for unit_id, kind in rekinded.items()
+                ],
+            )
+        bulk_write.write_differing(
+            self.db, WorkUnit, [rows[key] for key in kinds if key in held]
+        )
         if rekinded:
             self.db.execute(text(f"SET CONSTRAINTS {', '.join(PLACING)} IMMEDIATE"))
-
-        measured = {
-            (row.work_unit_id, row.measure_code): row
-            for row in self.db.scalars(
-                select(WorkUnitMeasure).where(
-                    WorkUnitMeasure.work_unit_id.in_(list(ids.values()))
-                )
-            )
-        }
-        named = {
-            (ids[unit.key], measure.measure): measure.amount
-            for unit in units
-            for measure in unit.measures
-        }
-        for (unit_id, code), amount in named.items():
-            row = measured.get((unit_id, code))
-            if row is None:
-                self.db.add(
-                    WorkUnitMeasure(
-                        work_unit_id=unit_id, measure_code=code, amount=amount
-                    )
-                )
-            elif row.amount != amount:
-                row.amount = amount
-        for key, row in measured.items():
-            if key not in named:
-                self.db.delete(row)
-        self.db.flush()
+        self._keyed(
+            WorkUnitMeasure,
+            ("work_unit_id", "measure_code"),
+            select(WorkUnitMeasure.work_unit_id, WorkUnitMeasure.measure_code).where(
+                WorkUnitMeasure.work_unit_id == any_(_array(ids.values()))
+            ),
+            [
+                {
+                    "work_unit_id": ids[unit.key],
+                    "measure_code": measure.measure,
+                    "amount": measure.amount,
+                }
+                for unit in units
+                for measure in unit.measures
+            ],
+        )
         return ids
 
     def _rekind(self, rekinded: dict[int, str], keys: set[str]) -> None:
@@ -663,40 +729,41 @@ class LabelWrite:
         given = {suite.code: suite.name for suite in labelling.test_suites}
         if not given:
             return {}
-        held = {
-            row.code: row
-            for row in self.db.scalars(
-                select(TestSuite).where(TestSuite.code.in_(sorted(given)))
+        held: dict[str, int] = dict(
+            self.db.execute(
+                select(TestSuite.code, TestSuite.id).where(
+                    TestSuite.code.in_(sorted(given))
+                )
+            ).all()
+        )
+        bulk_write.write_differing(
+            self.db,
+            TestSuite,
+            [
+                {"id": held[code], "name": name}
+                for code, name in given.items()
+                if code in held
+            ],
+        )
+        unmet = [code for code in given if code not in held]
+        held.update(
+            zip(
+                unmet,
+                self._new(
+                    TestSuite, [{"code": code, "name": given[code]} for code in unmet]
+                ),
+                strict=True,
             )
-        }
-        for code, name in given.items():
-            row = held.get(code)
-            if row is None:
-                held[code] = TestSuite(code=code, name=name)
-                self.db.add(held[code])
-            else:
-                row.name = name
-        self.db.flush()
-        return {code: row.id for code, row in held.items()}
+        )
+        return held
 
     def _builds(
         self, labelling: PublishedLabellingSchema
     ) -> dict[tuple[str, int], int]:
         """The CI Builds as the labelling gives them; the id of each by its
         job and number."""
-        given = {(build.job, build.number): build for build in labelling.ci_builds}
-        if not given:
-            return {}
-        held = {
-            (row.job, row.number): row
-            for row in self.db.scalars(
-                select(CIBuild).where(
-                    tuple_(CIBuild.job, CIBuild.number).in_(sorted(given))
-                )
-            )
-        }
-        for key, build in given.items():
-            facts = {
+        given = {
+            (build.job, build.number): {
                 "commit_sha": build.commit,
                 "queued_at": build.queued_at,
                 "started_at": build.started_at,
@@ -704,120 +771,139 @@ class LabelWrite:
                 "result_code": build.result,
                 "deployed_at": build.deployed_at,
             }
-            row = held.get(key)
-            if row is None:
-                held[key] = CIBuild(job=build.job, number=build.number, **facts)
-                self.db.add(held[key])
-            else:
-                _set(row, facts)
-        self.db.flush()
-        return {key: row.id for key, row in held.items()}
+            for build in labelling.ci_builds
+        }
+        if not given:
+            return {}
+        held = {
+            (job, number): build_id
+            for build_id, job, number in self.db.execute(
+                select(CIBuild.id, CIBuild.job, CIBuild.number).where(
+                    tuple_(CIBuild.job, CIBuild.number).in_(sorted(given))
+                )
+            )
+        }
+        bulk_write.write_differing(
+            self.db,
+            CIBuild,
+            [{"id": held[key], **facts} for key, facts in given.items() if key in held],
+        )
+        unmet = [key for key in given if key not in held]
+        held.update(
+            zip(
+                unmet,
+                self._new(
+                    CIBuild,
+                    [
+                        {"job": job, "number": number, **given[job, number]}
+                        for job, number in unmet
+                    ],
+                ),
+                strict=True,
+            )
+        )
+        return held
 
     def _launches(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         labels: PublishedLabelsSchema,
         units: dict[str, int],
         boundary: PublishedBoundarySchema,
+        wrote: Wrote,
     ) -> None:
         """Each of the Transcript's Launches from the boundary's on with the
         Work Unit it carried out, none where the labels name none."""
         carried = {launch.n: launch.work_unit for launch in labels.launches}
-        for place, row in enumerate(
+        rows: list[dict[str, Any]] = []
+        for place, launch_id in enumerate(
             self.db.scalars(
-                select(Launch)
-                .where(Launch.transcript_id == thread.id)
+                select(Launch.id)
+                .where(Launch.transcript_id == thread_id)
                 .order_by(Launch.id)
                 .offset(boundary.launch - 1)
             ),
             start=boundary.launch,
         ):
             key = carried.get(place)
-            row.work_unit_id = None if key is None else units[key]
+            rows.append(
+                {"id": launch_id, "work_unit_id": None if key is None else units[key]}
+            )
+        wrote(Launch, bulk_write.write_differing(self.db, Launch, rows))
 
     def _calls(
         self,
-        thread: Transcript,
-        labels: PublishedLabelsSchema,
+        thread_id: uuid.UUID,
+        labelling: PublishedLabellingSchema,
         boundary: PublishedBoundarySchema,
-    ) -> None:
-        """The Transcript's Segments from the labels' first on as the labels
-        give them, and each of its Calls from the boundary on with its
-        labels. A Segment is held before a Call names it and removed once
-        none does."""
-        segments = labels.segments
+        wrote: Wrote,
+    ) -> dict[str, int]:
+        """Each of the Transcript's Calls from the boundary on with its
+        labels, and its Segments past the labelling's last removed, once no
+        Call names one; the id of each of those Calls by its
+        `message_id`."""
+        ids: dict[str, int] = dict(
+            self.db.execute(
+                select(Call.message_id, Call.id).where(
+                    Call.transcript_id == thread_id, Call.position >= boundary.call
+                )
+            ).all()
+        )
+        labelled = call_labels(labelling)
+        wrote(
+            Call,
+            bulk_write.write_differing(
+                self.db,
+                Call,
+                [
+                    {"id": call_id, **labelled.get(message_id, UNLABELLED)}
+                    for message_id, call_id in ids.items()
+                ],
+            ),
+        )
+        segments = labelling.labels.segments
         start = segments[0].position if segments else 1
-        held = {
-            row.position: row
-            for row in self.db.scalars(
-                select(Segment).where(
-                    Segment.transcript_id == thread.id, Segment.position >= start
+        wrote(
+            Segment,
+            self.db.scalars(
+                delete(Segment)
+                .where(
+                    Segment.transcript_id == thread_id,
+                    Segment.position >= start + len(segments),
                 )
-            )
-        }
-        for segment in labels.segments:
-            row = held.get(segment.position)
-            if row is None:
-                self.db.add(
-                    Segment(
-                        transcript_id=thread.id,
-                        position=segment.position,
-                        kind_code=segment.kind,
-                    )
-                )
-            else:
-                row.kind_code = segment.kind
-        self.db.flush()
-        given = {call.id: call for call in labels.calls}
-        for row in self.db.scalars(
-            select(Call).where(
-                Call.transcript_id == thread.id, Call.position >= boundary.call
-            )
-        ):
-            call = given.get(row.message_id)
-            _set(
-                row,
-                {
-                    "wait_cause_code": None if call is None else call.wait_cause,
-                    "segment_position": None if call is None else call.segment,
-                    "call_class_code": None if call is None else call.call_class,
-                    "avoidable_kind_code": None
-                    if call is None
-                    else call.avoidable_kind,
-                },
-            )
-        self.db.flush()
-        for position, row in held.items():
-            if position >= start + len(segments):
-                self.db.delete(row)
-        self.db.flush()
+                .returning(Segment.id)
+                .execution_options(synchronize_session="fetch")
+            ).all(),
+        )
+        return ids
 
     def _tool_calls(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         labels: PublishedLabelsSchema,
         boundary: PublishedBoundarySchema,
+        wrote: Wrote,
     ) -> dict[str, int]:
         """Each of the Transcript's Tool Calls under its Calls from the
         boundary on with its labels and the Rules it breached; the id of
         each by its `tool_use_id`."""
         given = {tool_call.tool_use_id: tool_call for tool_call in labels.tool_calls}
-        rows = {
-            row.tool_use_id: row
-            for row in self.db.scalars(
-                select(ToolCall)
+        ids: dict[str, int] = dict(
+            self.db.execute(
+                select(ToolCall.tool_use_id, ToolCall.id)
                 .join(Call, Call.id == ToolCall.call_id)
                 .where(
-                    ToolCall.transcript_id == thread.id,
+                    ToolCall.transcript_id == thread_id,
                     Call.position >= boundary.call,
                 )
-            )
-        }
-        for tool_use_id, row in rows.items():
+            ).all()
+        )
+        rows: list[dict[str, Any]] = []
+        for tool_use_id, tool_call_id in ids.items():
             tool_call = given.get(tool_use_id)
-            _set(
-                row,
+            rows.append(
                 {
+                    "id": tool_call_id,
                     "command_class_code": None
                     if tool_call is None
                     else tool_call.command_class,
@@ -827,129 +913,127 @@ class LabelWrite:
                     "effect_subject": None
                     if tool_call is None
                     else tool_call.effect_subject,
-                },
+                }
             )
-        breached = {
-            (rows[tool_use_id].id, rule)
-            for tool_use_id, tool_call in given.items()
-            for rule in tool_call.rules
-        }
-        held = {
-            (row.tool_call_id, row.rule_code): row
-            for row in self.db.scalars(
-                select(RuleBreach).where(
-                    RuleBreach.tool_call_id.in_([row.id for row in rows.values()])
-                )
-            )
-        }
-        for key in sorted(breached - held.keys()):
-            self.db.add(RuleBreach(tool_call_id=key[0], rule_code=key[1]))
-        for key in held.keys() - breached:
-            self.db.delete(held[key])
-        self.db.flush()
-        return {tool_use_id: row.id for tool_use_id, row in rows.items()}
+        wrote(ToolCall, bulk_write.write_differing(self.db, ToolCall, rows))
+        wrote(
+            RuleBreach,
+            self._keyed(
+                RuleBreach,
+                ("tool_call_id", "rule_code"),
+                select(RuleBreach.tool_call_id, RuleBreach.rule_code).where(
+                    RuleBreach.tool_call_id == any_(_array(ids.values()))
+                ),
+                [
+                    {"tool_call_id": ids[tool_use_id], "rule_code": rule}
+                    for tool_use_id, tool_call in given.items()
+                    for rule in tool_call.rules
+                ],
+            ),
+        )
+        return ids
 
     def _hung(
         self,
         entity: type[Any],
-        thread: Transcript,
+        thread_id: uuid.UUID,
         ids: dict[str, int],
         boundary: PublishedBoundarySchema,
         given: list[tuple[str, dict[str, Any]]],
+        wrote: Wrote,
     ) -> None:
         """The labelled rows of `entity` under each of the Transcript's
         Calls from the boundary on, as `given` has them by their Call's
-        `message_id`, in its order; a held one past the last its Call has is
+        `message_id`, in its order, `ids` the id of each of those Calls by
+        its `message_id`; a held one past the last its Call has is
         removed."""
-        held: dict[int, list[Any]] = {}
-        row: Any
-        for row in self.db.scalars(
-            select(entity)
+        rows: Select[int, int] = (
+            select(entity.id, entity.call_id)
             .join(Call, Call.id == entity.call_id)
             .where(
-                Call.transcript_id == thread.id,
+                Call.transcript_id == thread_id,
                 Call.position >= boundary.call,
                 entity.labelled.is_(True),
             )
             .order_by(entity.id)
-        ):
-            held.setdefault(row.call_id, []).append(row)
-        under: dict[int, list[dict[str, Any]]] = {}
-        for message_id, facts in given:
-            under.setdefault(ids[message_id], []).append(facts)
-        for call_id in held.keys() | under.keys():
-            self._placed(
-                held.get(call_id, []),
-                under.get(call_id, []),
-                entity,
-                call_id=call_id,
-                labelled=True,
-            )
-        self.db.flush()
+        )
+        held: dict[int, list[int]] = {}
+        for row_id, call_id in self.db.execute(rows):
+            held.setdefault(call_id, []).append(row_id)
+        under: dict[Any, list[dict[str, Any]]] = {call_id: [] for call_id in held}
+        for message_id, values in given:
+            under.setdefault(ids[message_id], []).append(values)
+        self._placed(entity, held, under, "call_id", wrote, labelled=True)
 
     def _test_runs(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         labels: PublishedLabelsSchema,
-        tool_calls: dict[str, int],
-        units: dict[str, int],
-        suites: dict[str, int],
+        named: tuple[dict[str, int], dict[str, int], dict[str, int]],
         boundary: PublishedBoundarySchema,
+        wrote: Wrote,
     ) -> None:
         """The Transcript's Test Runs as the labels give them, each with its
         Test Failures, a Test its suite has not named written: those of its
         Tool Calls under its Calls from the boundary on, and those of Work
-        Units."""
-        held = list(
-            self.db.scalars(
-                select(TestRun)
-                .outerjoin(ToolCall, ToolCall.id == TestRun.tool_call_id)
-                .outerjoin(Call, Call.id == ToolCall.call_id)
-                .where(
-                    TestRun.transcript_id == thread.id,
-                    TestRun.work_unit_id.is_not(None)
-                    | (Call.position >= boundary.call),
-                )
-                .order_by(TestRun.id)
+        Units. `named` is the id of each Tool Call, Work Unit and Test Suite
+        the labels name, by its `tool_use_id`, key and code."""
+        tool_calls, units, suites = named
+        held = self.db.execute(
+            select(TestRun.id, TestRun.suite_id)
+            .outerjoin(ToolCall, ToolCall.id == TestRun.tool_call_id)
+            .outerjoin(Call, Call.id == ToolCall.call_id)
+            .where(
+                TestRun.transcript_id == thread_id,
+                TestRun.work_unit_id.is_not(None) | (Call.position >= boundary.call),
             )
-        )
+            .order_by(TestRun.id)
+        ).all()
         # A Test Failure carries its run's suite, so a run that takes another
         # suite loses its failures first.
         moved = [
-            row.id
-            for row, run in zip(held, labels.test_runs, strict=False)
-            if row.suite_id != suites[run.suite]
+            run_id
+            for (run_id, suite_id), run in zip(held, labels.test_runs, strict=False)
+            if suite_id != suites[run.suite]
         ]
         if moved:
-            for lost in self.db.scalars(
-                select(TestFailure).where(TestFailure.test_run_id.in_(moved))
-            ):
-                self.db.delete(lost)
-            self.db.flush()
-        rows = self._placed(
-            held,
-            [
-                {
-                    "tool_call_id": (
-                        None if run.tool_use_id is None else tool_calls[run.tool_use_id]
-                    ),
-                    "work_unit_id": None
-                    if run.work_unit is None
-                    else units[run.work_unit],
-                    "ci_build_id": None,
-                    "suite_id": suites[run.suite],
-                    "started_at": run.started_at,
-                    "ended_at": run.ended_at,
-                    "passed": run.passed,
-                    "tests": run.tests,
-                    "retries_allowed": run.retries_allowed,
-                }
-                for run in labels.test_runs
-            ],
+            wrote(
+                TestFailure,
+                self.db.execute(
+                    delete(TestFailure)
+                    .where(TestFailure.test_run_id == any_(_array(moved)))
+                    .returning(TestFailure.test_run_id, TestFailure.test_id)
+                    .execution_options(synchronize_session="fetch")
+                ).all(),
+            )
+        runs = self._placed(
             TestRun,
-            transcript_id=thread.id,
-        )
-        self.db.flush()
+            {thread_id: [run_id for run_id, _ in held]},
+            {
+                thread_id: [
+                    {
+                        "tool_call_id": (
+                            None
+                            if run.tool_use_id is None
+                            else tool_calls[run.tool_use_id]
+                        ),
+                        "work_unit_id": None
+                        if run.work_unit is None
+                        else units[run.work_unit],
+                        "ci_build_id": None,
+                        "suite_id": suites[run.suite],
+                        "started_at": run.started_at,
+                        "ended_at": run.ended_at,
+                        "passed": run.passed,
+                        "tests": run.tests,
+                        "retries_allowed": run.retries_allowed,
+                    }
+                    for run in labels.test_runs
+                ]
+            },
+            "transcript_id",
+            wrote,
+        )[thread_id]
         tests = self._tests(
             {
                 (suites[run.suite], failure.test)
@@ -957,38 +1041,27 @@ class LabelWrite:
                 for failure in run.failures
             }
         )
-        failed = {
-            (ran.id, tests[ran.suite_id, failure.test]): failure
-            for ran, run in zip(rows, labels.test_runs, strict=True)
-            for failure in run.failures
-        }
-        recorded = {
-            (row.test_run_id, row.test_id): row
-            for row in self.db.scalars(
-                select(TestFailure).where(
-                    TestFailure.test_run_id.in_([row.id for row in rows])
-                )
-            )
-        }
-        suite_of = {ran.id: ran.suite_id for ran in rows}
-        for (run_id, test_id), failure in failed.items():
-            held_failure = recorded.get((run_id, test_id))
-            facts = {"attempts": failure.attempts, "flaky": failure.flaky}
-            if held_failure is None:
-                self.db.add(
-                    TestFailure(
-                        test_run_id=run_id,
-                        test_id=test_id,
-                        suite_id=suite_of[run_id],
-                        **facts,
-                    )
-                )
-            else:
-                _set(held_failure, facts)
-        for key, gone in recorded.items():
-            if key not in failed:
-                self.db.delete(gone)
-        self.db.flush()
+        wrote(
+            TestFailure,
+            self._keyed(
+                TestFailure,
+                ("test_run_id", "test_id"),
+                select(TestFailure.test_run_id, TestFailure.test_id).where(
+                    TestFailure.test_run_id == any_(_array(runs))
+                ),
+                [
+                    {
+                        "test_run_id": run_id,
+                        "test_id": tests[suites[run.suite], failure.test],
+                        "suite_id": suites[run.suite],
+                        "attempts": failure.attempts,
+                        "flaky": failure.flaky,
+                    }
+                    for run_id, run in zip(runs, labels.test_runs, strict=True)
+                    for failure in run.failures
+                ],
+            ),
+        )
 
     def _tests(self, named: set[tuple[int, str]]) -> dict[tuple[int, str], int]:
         """The id of each Test, by its suite's id and its name, written where
@@ -996,40 +1069,25 @@ class LabelWrite:
         if not named:
             return {}
         held = {
-            (row.suite_id, row.name): row
-            for row in self.db.scalars(
-                select(Test).where(tuple_(Test.suite_id, Test.name).in_(sorted(named)))
+            (suite_id, name): test_id
+            for test_id, suite_id, name in self.db.execute(
+                select(Test.id, Test.suite_id, Test.name).where(
+                    tuple_(Test.suite_id, Test.name).in_(sorted(named))
+                )
             )
         }
-        for suite_id, name in sorted(named - held.keys()):
-            held[suite_id, name] = Test(suite_id=suite_id, name=name)
-            self.db.add(held[suite_id, name])
-        self.db.flush()
-        return {key: row.id for key, row in held.items()}
-
-    def _ci_waits(
-        self,
-        labels: PublishedLabelsSchema,
-        tool_calls: dict[str, int],
-        builds: dict[tuple[str, int], int],
-    ) -> None:
-        """The waits on CI Builds of the Tool Calls `tool_calls` has the id
-        of, the Transcript's from the boundary on, as the labels give them."""
-        waited = {
-            (tool_calls[wait.tool_use_id], builds[wait.job, wait.number])
-            for wait in labels.ci_waits
-        }
-        held = {
-            (row.tool_call_id, row.ci_build_id): row
-            for row in self.db.scalars(
-                select(CIWait).where(CIWait.tool_call_id.in_(list(tool_calls.values())))
+        unmet = sorted(named - held.keys())
+        held.update(
+            zip(
+                unmet,
+                self._new(
+                    Test,
+                    [{"suite_id": suite_id, "name": name} for suite_id, name in unmet],
+                ),
+                strict=True,
             )
-        }
-        for tool_call_id, ci_build_id in sorted(waited - held.keys()):
-            self.db.add(CIWait(tool_call_id=tool_call_id, ci_build_id=ci_build_id))
-        for key in held.keys() - waited:
-            self.db.delete(held[key])
-        self.db.flush()
+        )
+        return held
 
     def _documents(self, labels: PublishedLabelsSchema) -> None:
         """Each Document the labels name with its Ask Category, written where
@@ -1047,34 +1105,77 @@ class LabelWrite:
                 .values(ask_category_code=category)
             )
 
-    def _placed[Row](
+    def _placed(
         self,
-        held: Sequence[Row],
-        facts: list[dict[str, Any]],
-        entity: type[Row],
-        **parent: Any,
-    ) -> list[Row]:
-        """The rows of `facts`, each the held row at its place with those
-        facts, else a new row of `parent`'s; the held rows past the last of
-        `facts` are removed."""
-        rows: list[Row] = []
-        for place, values in enumerate(facts):
-            if place < len(held):
-                row = held[place]
-                _set(row, values)
-            else:
-                row = entity(**parent, **values)
-                self.db.add(row)
-            rows.append(row)
-        for row in held[len(facts) :]:
-            self.db.delete(row)
-        return rows
+        entity: type[Any],
+        held: Mapping[Any, Sequence[int]],
+        given: Mapping[Any, Sequence[dict[str, Any]]],
+        parent: str,
+        wrote: Wrote,
+        **fixed: Any,
+    ) -> dict[Any, list[int]]:
+        """The rows of `given`, under each parent of the entity's `parent`
+        column: each the held row at its place under the parent, of `held`'s
+        ids, with those values, written where one differs, else a new row
+        with those and `fixed`; the held rows past the last of `given` are
+        removed. The id of each, by its parent, in its order."""
+        placed: dict[Any, list[int]] = {}
+        met: list[dict[str, Any]] = []
+        new: list[dict[str, Any]] = []
+        gone: list[int] = []
+        for parent_id, rows in given.items():
+            under = held.get(parent_id, ())
+            placed[parent_id] = list(under[: len(rows)])
+            met += [
+                {"id": row_id, **values}
+                for row_id, values in zip(under, rows, strict=False)
+            ]
+            new += [
+                {parent: parent_id, **fixed, **values} for values in rows[len(under) :]
+            ]
+            gone += under[len(rows) :]
+        wrote(entity, bulk_write.write_differing(self.db, entity, met))
+        added = self._new(entity, new)
+        for row, row_id in zip(new, added, strict=True):
+            placed[row[parent]].append(row_id)
+        bulk_write.remove(self.db, entity, gone)
+        wrote(entity, [*added, *gone])
+        return placed
 
-    def _next_ids(self, table: str, count: int) -> list[int]:
-        return list(
-            self.db.scalars(
-                select(
-                    func.nextval(func.pg_get_serial_sequence(table, "id"))
-                ).select_from(func.generate_series(1, count))
-            )
+    def _keyed(
+        self,
+        entity: type[Any],
+        key: tuple[str, ...],
+        held: Select[*tuple[Any, ...]],
+        given: list[dict[str, Any]],
+    ) -> list[Any]:
+        """The entity's rows that `held` reads the `key` columns of replaced
+        by `given`: each held one given again written where its other values
+        differ, each other given one written new, each held one not given
+        removed; the key of each row written (`bulk_write.key_of`)."""
+        keys = {bulk_write.key_of(row._mapping, key) for row in self.db.execute(held)}
+        met = [row for row in given if bulk_write.key_of(row, key) in keys]
+        new = [row for row in given if bulk_write.key_of(row, key) not in keys]
+        gone = keys - {bulk_write.key_of(row, key) for row in given}
+        written = []
+        if given and len(given[0]) > len(key):
+            written = bulk_write.write_differing(self.db, entity, met, key)
+        bulk_write.write_new(self.db, entity, new)
+        bulk_write.remove(self.db, entity, gone, key)
+        return [*written, *(bulk_write.key_of(row, key) for row in new), *gone]
+
+    def _new(self, entity: type[Any], rows: list[dict[str, Any]]) -> list[int]:
+        """Write `rows` as the entity's new rows, each with an id drawn for
+        it; their ids, in their order."""
+        ids = bulk_write.next_ids(self.db, entity, len(rows))
+        bulk_write.write_new(
+            self.db,
+            entity,
+            [row | {"id": row_id} for row, row_id in zip(rows, ids, strict=True)],
         )
+        return ids
+
+
+def _array(ids: Iterable[int]) -> Any:
+    """The ids as one parameter, an array, however many they are."""
+    return literal(list(ids), ARRAY(BigInteger))
