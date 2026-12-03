@@ -1,18 +1,25 @@
 """The statements of a view's rows (`architecture.md` Part 1, "What SQL does
 and what the process does"), built from a plan.
 
-- **One grouped scan per fact** a measure is answered from gives the sums,
-  counts, maxima and means of its measures over its own rows, under three
-  groupings: by the By, all of it (the All row), and by the By and the color,
-  the split each measure that stacks takes; with the By's name, its place on
-  its order and whether a row holds the focus.
+- **One grouped scan per fact** a measure is answered from, grouped once,
+  at the finest grouping the view takes: by the By, or by the By and the
+  color where a measure stacks. It gives each measure over the fact's own
+  rows as a part the process rolls up, a sum, a count or a largest value,
+  a mean as its sum and its count; the split of each measure that stacks;
+  the By's name, its place on its order and whether a row holds the focus.
+  The process rolls the coarser rows up from it: a row of the By from its
+  rows by the color, and the All row from the rows of the By, those a
+  threshold or the outlier rows' chip keeps where they keep fewer.
 - **One statement per fact and grain** gives the measures whose items are a
-  part coarser than the fact's rows, in two levels: each item's figure taken
-  together as the figure says, their sum or their largest, by the By and
-  for the All row, an item whole across the By's rows; then the aggregate
-  across the items. A median or a P90 of the fact's own rows is a statement
-  of the rows alone. Each is a hashed grouping, never a distinct count by
-  sort.
+  part coarser than the fact's rows: each item's figure by the By, taken
+  together as the figure says, their sum or their largest; then, over those
+  few rows, an item whole across the By's rows for the All row, and the
+  aggregate across the items by the By and for the All row. A median or a
+  P90 of the fact's own rows is a statement of the rows alone, by the By and
+  for the All row in one grouping of two sets. Each is a hashed grouping,
+  never a distinct count by sort. Where a threshold or the outlier rows'
+  chip keeps fewer rows, these statements alone run again, narrowed to the
+  rows kept, for their All row, which no sum of the kept rows gives.
 - **One marks statement per fact** the view's measures read, where a chip
   marks: by the By, the rows the marks keep, their count and each marking
   measure's part.
@@ -122,7 +129,9 @@ from app.dashboard.planner import (
 from app.dashboard.state import TOKEN_KIND, Filter, OnItems, Value
 
 SCANNED = ("sum", COUNT, "max", "mean")
-"""The aggregates the grouped scan takes over its fact's own rows."""
+"""The aggregates the grouped scan takes over its fact's own rows, each
+rolled up exactly from a finer grouping to a coarser one: a sum, a count and
+a largest value as they are, a mean as its sum and its count."""
 
 PERCENTILES = {"median": 0.5, "p90": 0.9}
 
@@ -140,9 +149,10 @@ fact's under no chip, with six Work Unit Kinds declared."""
 
 @dataclass(frozen=True)
 class Scan:
-    """A fact's grouped scan. `measures` are the indexes, among the plan's
-    simples, of those it answers; `splits` of those it splits by the color,
-    and `kinds` of those it splits by the token kinds."""
+    """A fact's grouped scan, by the By, and by the color too where
+    `colored`. `measures` are the indexes, among the plan's simples, of those
+    it answers, each as a part the process rolls up; `splits` of those it
+    splits by the color, and `kinds` of those it splits by the token kinds."""
 
     fact: str
     select: Select[Any]
@@ -203,6 +213,12 @@ class Read:
     through: tuple[tuple[str, str], ...]
 
 
+def scanned(planned: Planned) -> bool:
+    """Whether the grouped scan answers the measure: an aggregate of
+    `SCANNED` over its fact's own rows."""
+    return planned.grain is None and planned.answered.aggregate in SCANNED
+
+
 def adds(planned: Planned, catalogue: Catalogue) -> bool:
     """Whether the measure adds up over the rows: a sum, or a count of its
     fact's rows, of a figure that stacks, answered."""
@@ -247,24 +263,19 @@ def statements(found: Plan, catalogue: Catalogue) -> tuple[Statement, ...]:
                     [index for index in shown if adds(simples[index], catalogue)]
                 )
             )
-        scanned = [
-            index
-            for index in mine
-            if simples[index].grain is None
-            and simples[index].answered.aggregate in SCANNED
-        ]
+        scanning = [index for index in mine if scanned(simples[index])]
         split = [
             index for index in mine if stacks(simples[index], found.color, catalogue)
         ]
-        scans.append(_Builder(found, catalogue, fact.key).scan(scanned, split))
+        scans.append(_Builder(found, catalogue, fact.key).scan(scanning, split))
         grains = dict.fromkeys(
-            simples[index].grain for index in mine if index not in scanned
+            simples[index].grain for index in mine if index not in scanning
         )
         for grain in grains:
             answered = [
                 index
                 for index in mine
-                if index not in scanned and simples[index].grain == grain
+                if index not in scanning and simples[index].grain == grain
             ]
             items.append(_Builder(found, catalogue, fact.key).items(grain, answered))
     return (*scans, *items, *marked)
@@ -281,9 +292,9 @@ def described(found: Plan, catalogue: Catalogue) -> list[dict[str, Any]]:
             entry["marks"] = True
             groupings = [[found.by]]
         elif isinstance(statement, Scan):
-            groupings = [[found.by], []]
-            if statement.colored:
-                groupings.append([found.by, str(found.color)])
+            groupings = [
+                [found.by, str(found.color)] if statement.colored else [found.by]
+            ]
         else:
             if statement.grain is not None:
                 entry["items"] = statement.grain
@@ -452,7 +463,7 @@ class _Builder:
 
     # ------------------------------------------------------------ the scan
 
-    def scan(self, scanned: Sequence[int], split: Sequence[int]) -> Scan:
+    def scan(self, answered: Sequence[int], split: Sequence[int]) -> Scan:
         simples = self.plan.simples
         by = self.by()
         color = self.plan.color
@@ -481,7 +492,7 @@ class _Builder:
                     == focus.key
                 ).label("focus")
             )
-        for index in scanned:
+        for index in answered:
             columns.append(self.value(simples[index]).label(f"v{index}"))
         kinds: list[int] = []
         for index in split:
@@ -507,16 +518,10 @@ class _Builder:
         inner = (
             select(*columns).select_from(self.row.source()).where(*where).subquery("r")
         )
-        b = inner.c.b
-        c = inner.c.c if colored else None
-        outer: list[ColumnElement[Any]] = [
-            (func.grouping(b, c) if c is not None else func.grouping(b)).label("g"),
-            b,
-        ]
-        if c is not None:
-            outer.append(c)
-            if "c_name" in inner.c:
-                outer.append(func.max(inner.c.c_name).label("c_name"))
+        grouped = [inner.c.b, *([inner.c.c] if colored else [])]
+        outer: list[ColumnElement[Any]] = list(grouped)
+        if "c_name" in inner.c:
+            outer.append(func.max(inner.c.c_name).label("c_name"))
         if "b_name" in inner.c:
             outer.append(func.max(inner.c.b_name).label("b_name"))
         if "b_at" in inner.c:
@@ -525,10 +530,10 @@ class _Builder:
             outer.append(func.min(inner.c.axis).label("axis"))
         if "focus" in inner.c:
             outer.append(func.bool_or(inner.c.focus).label("focus"))
-        for index in scanned:
+        for index in answered:
             value = inner.c[f"v{index}"]
             outer += [
-                _scanned(simples[index].answered.aggregate, value).label(f"v{index}"),
+                _part(simples[index].answered.aggregate, value).label(f"v{index}"),
                 func.count(value).label(f"n{index}"),
             ]
         for index in split:
@@ -547,13 +552,10 @@ class _Builder:
                         func.count(value) if aggregate == COUNT else func.sum(value)
                     ).label(f"s{index}")
                 )
-        sets = [tuple_(b), tuple_()]
-        if c is not None:
-            sets.append(tuple_(b, c))
         statement = (
             select(*outer)
             .select_from(inner)
-            .group_by(func.grouping_sets(*sets))
+            .group_by(*grouped)
             .execution_options(max_statement_length=LENGTH)
         )
         return Scan(
@@ -561,7 +563,7 @@ class _Builder:
             select=statement,
             joins=self.row.taken,
             through=tuple(self.through.items()),
-            measures=tuple(scanned),
+            measures=tuple(answered),
             splits=tuple(split),
             kinds=tuple(kinds),
             colored=colored,
@@ -596,22 +598,35 @@ class _Builder:
                 .where(*where, item.is_not(None))
                 .subquery("r")
             )
-            per_item = (
+            figures = [
+                self.catalogue.figure(simples[index].answered.figure)
+                for index in answered
+            ]
+            first = (
                 select(
-                    func.grouping(rows.c.b).label("g"),
                     rows.c.b,
                     rows.c.item,
                     *(
-                        _within(
-                            self.catalogue.figure(simples[index].answered.figure),
-                            rows.c[f"v{index}"],
-                        ).label(f"v{index}")
-                        for index in answered
+                        _within(figure, rows.c[f"v{index}"]).label(f"v{index}")
+                        for figure, index in zip(figures, answered, strict=True)
+                    ),
+                )
+                .group_by(rows.c.b, rows.c.item)
+                .subquery("f")
+            )
+            per_item = (
+                select(
+                    func.grouping(first.c.b).label("g"),
+                    first.c.b,
+                    first.c.item,
+                    *(
+                        _within(figure, first.c[f"v{index}"]).label(f"v{index}")
+                        for figure, index in zip(figures, answered, strict=True)
                     ),
                 )
                 .group_by(
                     func.grouping_sets(
-                        tuple_(rows.c.b, rows.c.item), tuple_(rows.c.item)
+                        tuple_(first.c.b, first.c.item), tuple_(first.c.item)
                     )
                 )
                 .subquery("i")
@@ -1641,14 +1656,15 @@ def _matches(path: ColumnElement[Any], values: Sequence[Value]) -> ColumnElement
     return func.coalesce(or_(*matched), false())
 
 
-def _scanned(aggregate: str, value: ColumnElement[Any]) -> ColumnElement[Any]:
-    if aggregate == "sum":
-        return func.sum(value)
-    if aggregate == COUNT:
-        return func.count(value)
+def _part(aggregate: str, value: ColumnElement[Any]) -> ColumnElement[Any]:
+    """A scanned measure's part of its group, which rolls up: its largest
+    value, its count, else its sum, a mean's divided by its count in the
+    process."""
     if aggregate == "max":
         return func.max(value)
-    return func.avg(value)
+    if aggregate == COUNT:
+        return func.count(value)
+    return func.sum(value)
 
 
 def _across(aggregate: str, value: ColumnElement[Any]) -> ColumnElement[Any]:
@@ -1656,4 +1672,6 @@ def _across(aggregate: str, value: ColumnElement[Any]) -> ColumnElement[Any]:
         return func.percentile_cont(PERCENTILES[aggregate]).within_group(
             cast(value, Double)
         )
-    return _scanned(aggregate, value)
+    if aggregate == "mean":
+        return func.avg(value)
+    return _part(aggregate, value)

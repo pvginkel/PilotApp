@@ -1,5 +1,7 @@
-"""The statements of a view's rows: one grouped scan per fact, a statement
-per fact and grain for the measures over a part's items, a marks statement
+"""The statements of a view's rows: one grouped scan per fact, grouped once
+by the By, or by the By and the color, a statement per fact and grain for the
+measures over a part's items, their second level over the first's rows, a
+marks statement
 per fact where a chip marks, which measures add up and stack, a stand-in's
 fact, the By's values a plan is narrowed to, and each statement as the file
 of states holds it."""
@@ -146,6 +148,26 @@ class TestStatements:
         assert isinstance(scan, Scan)
         assert (scan.measures, scan.splits, scan.colored) == ((), (0,), True)
 
+    def test_a_scan_groups_once_by_the_by_a_mean_as_its_sum_and_count(
+        self, held: Catalogue
+    ) -> None:
+        scan = statements(_plan(held, "m=cost.sum&m=ctx.max&m=cost.mean"), held)[0]
+
+        compiled = str(scan.select.compile())
+        assert compiled.endswith("GROUP BY r.b")
+        assert "GROUPING SETS" not in compiled
+        assert "sum(r.v2) AS v2, count(r.v2) AS n2" in compiled
+        assert "avg(" not in compiled
+
+    def test_a_colored_scan_groups_once_by_the_by_and_the_color(
+        self, held: Catalogue
+    ) -> None:
+        scan = statements(_plan(held, "m=cost.sum&col=model"), held)[0]
+
+        compiled = str(scan.select.compile())
+        assert compiled.endswith("GROUP BY r.b, r.c")
+        assert "GROUPING SETS" not in compiled
+
     def test_a_scan_splits_by_the_token_kinds_with_no_grouping_of_its_own(
         self, held: Catalogue
     ) -> None:
@@ -220,7 +242,8 @@ class TestStatements:
 
         assert isinstance(found, Items)
         compiled = str(found.select.compile())
-        assert "GROUPING SETS((r.b, r.item), (r.item))" in compiled
+        assert "GROUP BY r.b, r.item) AS f" in compiled
+        assert "GROUPING SETS((f.b, f.item), (f.item))" in compiled
         assert "DISTINCT" not in compiled
 
 
@@ -244,7 +267,7 @@ class TestDescribed:
         assert described(found, held) == [
             {
                 "fact": "call",
-                "grouping": [["project"], [], ["project", "model"]],
+                "grouping": [["project", "model"]],
                 "joins": ["by_session", "by_thread", "project"],
                 "through": {"event_kind": "event"},
             },

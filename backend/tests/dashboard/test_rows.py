@@ -227,6 +227,21 @@ class TestColor:
         assert found.all.split is not None
         assert _round(found.all.split[0] or ()) == (1.9, 0.75)
 
+    def test_each_on_a_row_rolled_up_from_its_rows_by_the_color(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        found = _rows(
+            service, "t=all&m=cost.sum&m=calls.count&m=ctx.max&m=cost.mean&col=model"
+        )
+
+        rows = _by_key(found)
+        assert _round(rows[worked.project.id].values) == (2.6, 5, 52626, 0.52)
+        assert rows[worked.project.id].n == (5, 5, 4, 5)
+        assert rows[worked.project.id].label == "Recipe box"
+        assert _round(rows[None].values) == (0.05, 1, 52626, 0.05)
+        assert _round(found.all.values) == (2.65, 6, 52626, 0.441667)
+        assert found.all.n == (6, 6, 5, 6)
+
     @pytest.mark.parametrize(
         "written",
         [
@@ -506,6 +521,53 @@ class TestThreshold:
 
         assert _round(kept.all.values) == (0.625,)
         assert _round(every.all.values) == (0.375,)
+
+    def test_the_all_row_of_what_rolls_up_is_summed_from_the_rows_kept(
+        self, service: RowsService, session: DbSession
+    ) -> None:
+        with sent(session) as statements:
+            found = _rows(
+                service,
+                "t=all&by=conversation&m=cost.sum&m=calls.count&m=ctx.max"
+                "&m=cost.mean&c=@rows,gt,0.5,cost.sum",
+            )
+
+        assert _round(found.all.values) == (2.5, 4, 52626, 0.625)
+        assert found.all.n == (4, 4, 3, 4)
+        read = statements[statements.index("SET TRANSACTION READ ONLY") :]
+        assert len([one for one in read if one.startswith("SELECT")]) == 1
+
+    def test_a_median_and_a_measure_over_items_alone_run_again(
+        self, service: RowsService, session: DbSession
+    ) -> None:
+        with sent(session) as statements:
+            found = _rows(
+                service,
+                "t=all&by=conversation&m=cost.sum&m=cost.median"
+                "&m=cost.max.conversation&c=@rows,gt,0.5,cost.sum",
+            )
+
+        assert _round(found.all.values) == (2.5, 0.625, 1.75)
+        read = statements[statements.index("SET TRANSACTION READ ONLY") :]
+        selects = [one for one in read if one.startswith("SELECT")]
+        assert len(selects) == 5
+        assert all("GROUPING SETS" in one for one in selects[3:])
+
+    def test_the_token_kinds_of_the_rows_kept(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        found = _rows(
+            service,
+            "t=all&by=conversation&m=tokens.sum&col=token_kind&c=@rows,gt,0.5,cost.sum",
+        )
+
+        assert set(_by_key(found)) == {worked.thread.id, None}
+        assert found.color is not None
+        kept = (3_712.0, 11_930.0, 174_336.0, 9_010.0)
+        assert tuple(value.total for value in found.color.values) == kept
+        assert found.all.split is not None
+        assert found.all.split[0] == kept
+        assert found.all.values == (198_988.0,)
 
     def test_on_a_ratio(self, service: RowsService, worked: Record) -> None:
         found = _rows(service, "t=all&by=psession&c=@rows,lt,0.5,r:per_call")
@@ -879,11 +941,15 @@ class TestNarrowedToMany:
         self, service: RowsService, session: DbSession
     ) -> None:
         with sent(session) as statements:
-            found = _rows(service, "t=all&by=call&c=@rows,gt,0.5,cost.sum")
+            found = _rows(
+                service,
+                "t=all&by=call&m=cost.sum&m=cost.median&c=@rows,gt,0.5,cost.sum",
+            )
 
         assert found.total_rows == 4_502
-        assert round(found.all.values[0] or 0, 6) == 12_379.0
+        assert _round(found.all.values) == (12_379.0, 2.7495)
         read = statements[statements.index("SET TRANSACTION READ ONLY") :]
+        assert len([one for one in read if one.startswith("SELECT")]) == 3
         assert max(len(one) for one in read) < 10_000
 
 

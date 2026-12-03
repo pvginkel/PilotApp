@@ -22,9 +22,10 @@ it.
   one does, whose values it then carries.
 - A threshold on the By's rows and the outlier rows' chip are judged on
   every row before any is dropped; where they keep fewer than all, the All
-  row is answered again from the rows kept, so that it counts what the
-  chart shows (D5). A filter pane's and By's counts keep the scope before
-  them.
+  row counts the rows kept, so that it counts what the chart shows (D5): a
+  sum, a count, a largest value and a mean summed from them, a median, a P90
+  and a measure over items answered again from them. A filter pane's and
+  By's counts keep the scope before them.
 - A row is marked where every mark holds: each marked threshold passes, it
   is an outlier where the outlier rows' chip marks, and it holds a row the
   marked chips on values and on each item keep, where there are any. Under
@@ -70,6 +71,7 @@ from app.dashboard.statements import (
     Scan,
     Statement,
     adds,
+    scanned,
     stacks,
     statements,
 )
@@ -174,6 +176,8 @@ class _Taken:
     """What the statements give of one row."""
 
     values: dict[int, tuple[Any, int]] = field(default_factory=dict)
+    """Each measure's value and its items with one; a scanned mean's sum,
+    which `Shaper.simple` divides by them."""
     by_color: dict[int, dict[Value, Any]] = field(default_factory=dict)
     kinds: dict[int, dict[str, Any]] = field(default_factory=dict)
     name: str | None = None
@@ -219,16 +223,19 @@ def answered(
     db: Session, found: Plan, catalogue: Catalogue, address: Address
 ) -> tuple[Shaper, tuple[Value, ...]]:
     """The plan's statements run on `db` and their rows judged: the shaper
-    holding the rows a threshold or the outlier rows' chip keeps, with the
-    All row answered again from them where they keep fewer than all; and
-    every value of the By the statements read, those dropped among them."""
+    holding the rows a threshold or the outlier rows' chip keeps, where they
+    keep fewer than all with the All row of the statements over items and of
+    medians answered again from them; and every value of the By the
+    statements read, those dropped among them."""
     shaper = Shaper(catalogue, found, address)
     shaper.take(ran(db, statements(found, catalogue)))
     read = tuple(shaper.rows)
     kept = shaper.judge()
     if kept:
         narrowed = replace(found, rows=kept, marks=())
-        shaper.take(ran(db, statements(narrowed, catalogue)), whole=True)
+        for statement in statements(narrowed, catalogue):
+            if isinstance(statement, Items):
+                shaper.whole(statement, db.execute(statement.select).all())
     return shaper, read
 
 
@@ -244,28 +251,37 @@ class Shaper:
         self.plan = found
         self.address = address
         self.simples = found.simples
+        self.rolled = tuple(
+            index for index, planned in enumerate(self.simples) if scanned(planned)
+        )
+        """The measures the scans answer, whose All row the rows roll up."""
         self.rows: dict[Value, _Taken] = {}
         self.all = _Taken()
+        """The All row the statements over items and of medians give."""
         self.names: dict[Value, Any] = {}
 
-    def take(
-        self, answers: Sequence[tuple[Statement, Sequence[Any]]], whole: bool = False
-    ) -> None:
-        """What the statements give; with `whole`, of the All row alone."""
+    def take(self, answers: Sequence[tuple[Statement, Sequence[Any]]]) -> None:
+        """What the statements give."""
         for statement, found in answers:
             for row in found:
                 if isinstance(statement, Marked):
                     self.held(statement, row)
                 elif isinstance(statement, Scan):
-                    self.scanned(statement, row, whole)
+                    self.scanned(statement, row)
                 else:
-                    self.itemised(statement, row, whole)
+                    self.itemised(statement, row)
+
+    def whole(self, statement: Items, found: Sequence[Any]) -> None:
+        """The All row `statement` gives, of the rows kept."""
+        for row in found:
+            self.itemised(statement, row, whole_only=True)
 
     def judge(self) -> tuple[Value, ...] | None:
         """The rows judged by the thresholds and the outlier rows' chip, on
         every row before any is dropped: those that fail one that keeps
-        dropped, and the All row then left to be answered again; the By's
-        values kept, none where every row is."""
+        dropped, and the All row of the statements over items and of medians
+        then left to be answered again; the By's values kept, none where
+        every row is."""
         found = self.plan
         if not found.judges:
             return None
@@ -301,15 +317,34 @@ class Shaper:
         self.all = _Taken()
         return tuple(kept)
 
+    def summed(self) -> _Taken:
+        """The All row: the statements' over items and of medians, and each
+        measure the scans answer, each split among them, rolled up from the
+        rows."""
+        whole = _Taken(values=dict(self.all.values))
+        for taken in self.rows.values():
+            for index in self.rolled:
+                if index in taken.values:
+                    whole.values[index] = _rolled(
+                        self.simples[index].answered.aggregate,
+                        whole.values.get(index),
+                        taken.values[index],
+                    )
+            for index, cells in taken.by_color.items():
+                into = whole.by_color.setdefault(index, {})
+                for value, amount in cells.items():
+                    into[value] = into.get(value, 0) + (amount or 0)
+            for index, kinds in taken.kinds.items():
+                totals = whole.kinds.setdefault(index, {})
+                for kind, amount in kinds.items():
+                    totals[kind] = _added(totals.get(kind), amount)
+        return whole
+
     def shaped(self, sort: Sort | None = None, every: bool = False) -> Rows:
         """The rows answered: in `sort`, else the state's, else by the first
         measure, the largest first; the first `ROWS` of them, or with `every`
         all."""
-        for taken in self.rows.values():
-            for index, cells in taken.by_color.items():
-                whole = self.all.by_color.setdefault(index, {})
-                for value, amount in cells.items():
-                    whole[value] = whole.get(value, 0) + (amount or 0)
+        whole = self.summed()
         state = self.address.state
         by = self.catalogue.dimension(self.plan.by)
         stacked = [
@@ -318,7 +353,7 @@ class Shaper:
             else False
             for planned in self.plan.measures
         ]
-        color = self.color(stacked)
+        color = self.color(stacked, whole)
         marking = (
             bool(self.plan.marks)
             or self.plan.outliers == "mark"
@@ -353,7 +388,7 @@ class Shaper:
             self.measure(index, measured, stacked[index], peers)
             for index, measured in enumerate(self.plan.measures)
         )
-        total = self.line(self.all, color, stacked, False)
+        total = self.line(whole, color, stacked, False)
         if total.marks is not None:
             total = replace(
                 total,
@@ -383,32 +418,31 @@ class Shaper:
 
     # ------------------------------------------------------------ what the statements give
 
-    def scanned(self, statement: Scan, row: Any, whole_only: bool = False) -> None:
+    def scanned(self, statement: Scan, row: Any) -> None:
+        """A row of the scan, by the By, or by the By and the color, rolled
+        up into the By's row."""
         mapping = row._mapping
-        g = mapping["g"]
-        whole = g == (3 if statement.colored else 1)
-        if whole_only and not whole:
-            return
-        if statement.colored and g == 0:
-            taken = self.rows.setdefault(mapping["b"], _Taken())
+        taken = self.rows.setdefault(mapping["b"], _Taken())
+        if statement.colored:
             key = mapping["c"]
             if "c_name" in mapping:
                 self.names[key] = mapping["c_name"]
             for index in statement.splits:
                 taken.by_color.setdefault(index, {})[key] = mapping[f"s{index}"]
-            return
-        taken = self.all if whole else self.rows.setdefault(mapping["b"], _Taken())
-        if not whole:
-            if "b_name" in mapping:
-                taken.name = mapping["b_name"]
-            if "b_at" in mapping:
-                taken.at = mapping["b_at"]
-            if "axis" in mapping:
-                taken.axis = mapping["axis"]
-            if "focus" in mapping:
-                taken.focus = taken.focus or bool(mapping["focus"])
+        if "b_name" in mapping:
+            taken.name = _most(taken.name, mapping["b_name"])
+        if "b_at" in mapping:
+            taken.at = _least(taken.at, mapping["b_at"])
+        if "axis" in mapping:
+            taken.axis = _least(taken.axis, mapping["axis"])
+        if "focus" in mapping:
+            taken.focus = taken.focus or bool(mapping["focus"])
         for index in statement.measures:
-            taken.values[index] = (mapping[f"v{index}"], mapping[f"n{index}"])
+            taken.values[index] = _rolled(
+                self.simples[index].answered.aggregate,
+                taken.values.get(index),
+                (mapping[f"v{index}"], mapping[f"n{index}"]),
+            )
         for index in statement.kinds:
             figure = self.catalogue.figure(self.simples[index].measure.figure)
             assert figure.kinds is not None
@@ -437,7 +471,7 @@ class Shaper:
 
     # ------------------------------------------------------------ the color
 
-    def color(self, stacked: Sequence[bool]) -> Color | None:
+    def color(self, stacked: Sequence[bool], whole: _Taken) -> Color | None:
         key = self.plan.color
         if key is None:
             return None
@@ -448,7 +482,7 @@ class Shaper:
         ]
         if key == TOKEN_KIND:
             kinds = self._kinds()
-            totals = self.all.kinds.get(stacking[0], {}) if stacking else {}
+            totals = whole.kinds.get(stacking[0], {}) if stacking else {}
             return Color(
                 TOKEN_KIND,
                 TOKEN_KIND_LABEL,
@@ -461,7 +495,7 @@ class Shaper:
         held = [
             {
                 value: _number(amount) or 0.0
-                for value, amount in self.all.by_color.get(index, {}).items()
+                for value, amount in whole.by_color.get(index, {}).items()
             }
             for index in stacking
         ]
@@ -559,8 +593,13 @@ class Shaper:
         return top / bottom, n
 
     def simple(self, taken: _Taken, planned: Planned) -> tuple[float | None, int]:
-        value, n = taken.values.get(self.simples.index(planned), (None, 0))
-        return (_number(value) if n else None), n
+        index = self.simples.index(planned)
+        value, n = taken.values.get(index, (None, 0))
+        if not n:
+            return None, n
+        if index in self.rolled and planned.answered.aggregate == "mean":
+            value = value / n
+        return _number(value), n
 
     def split(
         self, taken: _Taken, measured: Planned | PlannedRatio, color: Color
@@ -657,6 +696,47 @@ def value_label(dimension: Dimension, key: Value, name: str | None) -> str | Non
 
 def _number(value: Decimal | float | int | None) -> float | None:
     return None if value is None else float(value)
+
+
+def _rolled(
+    aggregate: str, rolled: tuple[Any, int] | None, part: tuple[Any, int]
+) -> tuple[Any, int]:
+    """A scanned measure's value and its items with one, `rolled` so far
+    and `part` taken together: the largest of a largest value, the sum of
+    any other, none taken as SQL's aggregates take it."""
+    if rolled is None:
+        return part
+    (value, n), (more, m) = rolled, part
+    if aggregate == "max":
+        return _most(value, more), n + m
+    return _added(value, more), n + m
+
+
+def _added(one: Any, other: Any) -> Any:
+    """The sum of two values, none where both are none."""
+    if one is None:
+        return other
+    if other is None:
+        return one
+    return one + other
+
+
+def _most(one: Any, other: Any) -> Any:
+    """The larger of two values, none where both are none."""
+    if one is None:
+        return other
+    if other is None:
+        return one
+    return max(one, other)
+
+
+def _least(one: Any, other: Any) -> Any:
+    """The smaller of two values, none where both are none."""
+    if one is None:
+        return other
+    if other is None:
+        return one
+    return min(one, other)
 
 
 def _order(value: Value) -> tuple[bool, str]:

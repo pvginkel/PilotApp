@@ -32,8 +32,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -66,8 +65,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -100,8 +98,7 @@
             "grouping": [
               [
                 "model"
-              ],
-              []
+              ]
             ],
             "joins": []
           }
@@ -130,8 +127,7 @@
             "grouping": [
               [
                 "psession"
-              ],
-              []
+              ]
             ],
             "joins": [
               "work",
@@ -179,8 +175,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -193,8 +188,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -242,8 +236,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -302,8 +295,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -336,8 +328,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -365,8 +356,7 @@
               "grouping": [
                 [
                   "day"
-                ],
-                []
+                ]
               ],
               "joins": []
             }
@@ -410,8 +400,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -439,8 +428,7 @@
               "grouping": [
                 [
                   "qweek"
-                ],
-                []
+                ]
               ],
               "joins": [
                 "quota_week"
@@ -489,8 +477,7 @@
             "grouping": [
               [
                 "psession"
-              ],
-              []
+              ]
             ],
             "joins": [
               "work",
@@ -531,8 +518,7 @@
               "grouping": [
                 [
                   "session_start"
-                ],
-                []
+                ]
               ],
               "joins": [
                 "session"
@@ -589,8 +575,7 @@
             "grouping": [
               [
                 "pturn"
-              ],
-              []
+              ]
             ],
             "joins": [
               "turn"
@@ -616,8 +601,7 @@
               "grouping": [
                 [
                   "turn_seq"
-                ],
-                []
+                ]
               ],
               "joins": [
                 "turn"
@@ -665,8 +649,7 @@
             "grouping": [
               [
                 "conversation"
-              ],
-              []
+              ]
             ],
             "joins": [
               "thread"
@@ -697,8 +680,7 @@
             "grouping": [
               [
                 "conversation"
-              ],
-              []
+              ]
             ],
             "joins": [
               "thread"
@@ -752,8 +734,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -791,8 +772,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -830,8 +810,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -869,8 +848,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -906,8 +884,7 @@
             "grouping": [
               [
                 "conversation"
-              ],
-              []
+              ]
             ],
             "joins": [
               "thread",
@@ -943,8 +920,7 @@
             "grouping": [
               [
                 "psession"
-              ],
-              []
+              ]
             ],
             "joins": [
               "work",
@@ -977,8 +953,7 @@
               "grouping": [
                 [
                   "day"
-                ],
-                []
+                ]
               ],
               "joins": [
                 "by_session",
@@ -1037,8 +1012,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1088,8 +1062,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1168,8 +1141,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1239,8 +1211,7 @@
             "grouping": [
               [
                 "psession"
-              ],
-              []
+              ]
             ],
             "joins": [
               "work",
@@ -1278,8 +1249,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1311,10 +1281,6 @@
           {
             "fact": "call",
             "grouping": [
-              [
-                "project"
-              ],
-              [],
               [
                 "project",
                 "model"
@@ -1353,8 +1319,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1403,8 +1368,7 @@
             "grouping": [
               [
                 "pturn"
-              ],
-              []
+              ]
             ],
             "joins": [
               "turn"
@@ -1442,10 +1406,6 @@
             "fact": "call",
             "grouping": [
               [
-                "project"
-              ],
-              [],
-              [
                 "project",
                 "source"
               ]
@@ -1481,8 +1441,7 @@
             "grouping": [
               [
                 "psession"
-              ],
-              []
+              ]
             ],
             "joins": [
               "work",
@@ -1512,8 +1471,7 @@
               "grouping": [
                 [
                   "session_start"
-                ],
-                []
+                ]
               ],
               "joins": [
                 "session"
@@ -1564,8 +1522,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1576,10 +1533,6 @@
           {
             "fact": "event",
             "grouping": [
-              [
-                "project"
-              ],
-              [],
               [
                 "project",
                 "event_kind"
@@ -1631,18 +1584,13 @@
               "grouping": [
                 [
                   "day"
-                ],
-                []
+                ]
               ],
               "joins": []
             },
             {
               "fact": "event",
               "grouping": [
-                [
-                  "day"
-                ],
-                [],
                 [
                   "day",
                   "event_kind"
@@ -1712,8 +1660,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1741,8 +1688,7 @@
               "grouping": [
                 [
                   "hod"
-                ],
-                []
+                ]
               ],
               "joins": []
             }
@@ -1778,8 +1724,7 @@
             "grouping": [
               [
                 "psession"
-              ],
-              []
+              ]
             ],
             "joins": [
               "work",
@@ -1820,8 +1765,7 @@
               "grouping": [
                 [
                   "session_start"
-                ],
-                []
+                ]
               ],
               "joins": [
                 "session"
@@ -1890,8 +1834,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1928,8 +1871,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -1966,8 +1908,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -2003,8 +1944,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -2144,8 +2084,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -2284,8 +2223,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -2334,8 +2272,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -2380,8 +2317,7 @@
             "grouping": [
               [
                 "project"
-              ],
-              []
+              ]
             ],
             "joins": [
               "by_session",
@@ -2459,10 +2395,6 @@
           {
             "fact": "call",
             "grouping": [
-              [
-                "conversation"
-              ],
-              [],
               [
                 "conversation",
                 "model"
