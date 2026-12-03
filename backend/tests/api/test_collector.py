@@ -6,6 +6,7 @@ protocol's version."""
 
 import json
 import logging
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from queue import Empty
@@ -76,6 +77,7 @@ INVENTORY = "/api/collector/inventory"
 WALKS = "/api/collector/walks"
 VOCABULARIES = "/api/collector/vocabularies"
 LOGGER = "app.services.publication_service"
+CLOCK = "app.services.publication_clock"
 
 
 def _configure(container: ServiceContainer, token: str) -> None:
@@ -1092,3 +1094,130 @@ class TestPublish:
         for method in ("GET", "PUT", "DELETE"):
             response = client.open(URL, method=method, headers=collector_headers())
             assert response.status_code == 405
+
+
+def _lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The publications' lines the block logged."""
+    return [record.getMessage() for record in caplog.records if record.name == CLOCK]
+
+
+def _figures(line: str, publication: str, answer: str) -> tuple[list[str], bool]:
+    """The phases a publication's line splits its time into, in its order,
+    and whether it says nothing was committed; the line must name
+    `publication` and `answer`, and its phases' figures add up to its
+    whole time."""
+    match = re.fullmatch(
+        rf"Publication of {re.escape(publication)}: {answer} in (\d+) ms"
+        r" \((.+)\)(, nothing committed)?",
+        line,
+    )
+    assert match is not None, line
+    total, split, uncommitted = match.groups()
+    figures = [figure.split(" ") for figure in split.split(", ")]
+    assert abs(sum(int(ms) for _, ms in figures) - int(total)) <= len(figures)
+    return [phase for phase, _ in figures], uncommitted is not None
+
+
+class TestPublicationLine:
+    """Each publication's call logs one line: its Transcript, its form, its
+    answer and its whole time, split by phase, the commit among them."""
+
+    def test_a_taken_publication_logs_its_line_with_its_commit(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        labelled = _body(_camp()) | {"labelling": labelling()}
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            assert _post(client, labelled).status_code == 204
+
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(
+            line, f"transcript {CAMP}, whole with labels, 2 calls", "204"
+        )
+        assert phases == [
+            "body",
+            "checks",
+            "turns",
+            "facts",
+            "labels",
+            "placing",
+            "commit",
+        ]
+        assert not uncommitted
+
+    def test_an_appended_publication_without_labels_has_no_labels_figure(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        assert _post(client, _body(_camp())).status_code == 204
+        grown = appended(
+            call=2,
+            launch=2,
+            prompt=2,
+            calls=[call(2, predecessor="msg_0001"), call(3, predecessor="msg_0002")],
+        )
+        caplog.clear()
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            assert _post(client, _body(grown)).status_code == 204
+
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(
+            line, f"transcript {CAMP}, appended without labels, 2 calls", "204"
+        )
+        assert phases == ["body", "checks", "turns", "facts", "placing", "commit"]
+        assert not uncommitted
+
+    def test_a_call_that_contradicts_itself_logs_400_and_nothing_committed(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        contradicting = whole(calls=[call(1), call(2, predecessor="msg_0009")])
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            assert _post(client, _body(contradicting)).status_code == 400
+
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(
+            line, f"transcript {CAMP}, whole without labels, 2 calls", "400"
+        )
+        assert phases == ["body", "checks"]
+        assert uncommitted
+
+    def test_an_appended_call_pilot_refuses_logs_409_and_nothing_committed(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            response = _post(client, _body(appended(calls=[call(1)])))
+
+        assert response.status_code == 409
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(
+            line, f"transcript {CAMP}, appended without labels, 1 calls", "409"
+        )
+        assert phases == ["body", "checks", "turns"]
+        assert uncommitted
+
+    def test_a_body_that_is_not_a_publication_logs_400_unread(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        body = _body(_camp())
+        del body["file_size"]
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            assert _post(client, body).status_code == 400
+
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(line, "a body not read", "400")
+        assert phases == ["body"]
+        assert uncommitted
+
+    def test_a_call_the_gate_refuses_and_the_other_routes_log_no_line(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        headers = {**collector_headers(), "Authorization": "Bearer another-token"}
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            assert _post(client, _body(_camp()), headers).status_code == 401
+            response = client.get(INVENTORY, headers=collector_headers())
+            assert response.status_code == 200
+
+        assert _lines(caplog) == []

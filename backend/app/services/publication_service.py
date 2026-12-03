@@ -170,6 +170,7 @@ from app.services.label_write import (
 )
 from app.services.launch_placement import conversation_turn, place_launches
 from app.services.price_service import costs, price_as_family, prices_turn
+from app.services.publication_clock import PublicationClock
 from app.utils.after_commit import after_commit
 
 logger = logging.getLogger(__name__)
@@ -308,6 +309,13 @@ def _name(publication: PublicationSchema) -> str:
     if publication.agent_id is None:
         return publication.session_id
     return f"{publication.session_id}/{publication.agent_id}"
+
+
+def _form(publication: PublicationSchema) -> str:
+    """The call's form as its line names it (`PublicationClock`)."""
+    form = "whole" if publication.appended is None else "appended"
+    labels = "without" if publication.labelling is None else "with"
+    return f"{form} {labels} labels"
 
 
 def _faults(publication: PublicationSchema) -> list[str]:
@@ -507,9 +515,14 @@ class PublicationService:
             conversations=labeller_context.conversations(self.db),
         )
 
-    def publish(self, publication: PublicationSchema) -> Transcript:
+    def publish(
+        self, publication: PublicationSchema, clock: PublicationClock | None = None
+    ) -> Transcript:
         """Take a publication of one Transcript, whole or appended, and
-        return its row.
+        return its row. `clock` is the call's, which names the Transcript
+        and starts each phase of the write as it goes through it: its
+        checks, its turns, its facts, its labels and the placing that
+        follows; none, for a publication no call made.
 
         After a whole one its `replayed_size` is its `file_size` (DB 605). A
         Call Pilot held of it that the call no longer names is removed with
@@ -559,12 +572,18 @@ class PublicationService:
                 holds, and the stage has no service user to make its
                 Project; nothing is written.
         """
+        if clock is None:
+            clock = PublicationClock()
+        clock.names(_name(publication), _form(publication), len(publication.calls))
+        clock.start("checks")
         found = _faults(publication)
         if found:
             raise PublicationInvalidException(_name(publication), found)
+        clock.start("turns")
         conversation_turn(self.db, publication.session_id)
         prices_turn(self.db)
         commits_turn(self.db)
+        clock.start("checks")
         boundary = _WHOLE
         ids: dict[str, int] = {}
         held = self._held(publication)
@@ -584,6 +603,7 @@ class PublicationService:
             boundary = publication.appended.boundary
             ids = self._continued(publication, publication.appended, held)
         adopted_by = self._adopted_by(publication)
+        clock.start("facts")
         self._meet_references(publication)
         versions = self._versions(publication)
         repositories = self._commits.repositories(publication)
@@ -598,7 +618,9 @@ class PublicationService:
                 (kept, carved),
             )
             if labelling is not None:
+                clock.start("labels")
                 self._labels.write(thread, labelling, ids, boundary)
+        clock.start("placing")
         self._join(publication.session_id)
         if publication.agent_id is None:
             hold_sub_agents_calls(self.db, publication.session_id)

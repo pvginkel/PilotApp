@@ -23,10 +23,12 @@ from spectree import Response as SpectreeResponse
 from app.exceptions import CollectorProtocolUnsupportedException
 from app.schemas.common import ApiErrorResponseSchema
 from app.services.container import ServiceContainer
+from app.services.publication_clock import PublicationClock
 from app.services.publication_service import PublicationService
 from app.services.repository_service import RepositoryService
 from app.services.vocabulary_service import VocabularyService
 from app.services.walk_service import WalkService
+from app.utils.after_commit import after_commit
 from app.utils.auth import public
 from app.utils.spectree_config import api
 
@@ -48,6 +50,28 @@ def admit_the_collector(
         request.headers.get("Authorization"),
         request.headers.get("X-Pilot-Collector-Protocol"),
     )
+
+
+@collector_bp.before_request
+def time_a_publication() -> None:
+    """Start the clock of a publication's call the gate let through, before
+    its body is read."""
+    if request.endpoint == "collector.publish":
+        g.publication_clock = PublicationClock()
+
+
+@collector_bp.after_request
+def log_a_publication(response: Response) -> Response:
+    """Log a publication's line: once its commit is done where Pilot took
+    it, at once where it answered otherwise, with nothing committed."""
+    clock: PublicationClock | None = g.get("publication_clock")
+    if clock is not None:
+        if response.status_code == 204:
+            clock.start("commit")
+            after_commit(clock.committed)
+        else:
+            clock.refused(response.status_code)
+    return response
 
 
 @collector_bp.errorhandler(CollectorProtocolUnsupportedException)
@@ -167,7 +191,7 @@ def publish(
       again.
     """
     publication = PublicationSchema.model_validate(request.get_json())
-    publication_service.publish(publication)
+    publication_service.publish(publication, g.publication_clock)
     return Response(status=204)
 
 
