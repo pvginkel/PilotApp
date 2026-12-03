@@ -18,14 +18,16 @@ Its lists, its units and its file classes are the invented scenario's (F122.2,
 F122.4), with no word of the workflow, and so are its rules: each a few lines
 over what a transcript's file, the run records and what Pilot handed say.
 
-    python3 -B labeller.py [--version V] [--speaks N] [--pause S] <verb>
+    python3 -B labeller.py [--version V] [--speaks N] [--pause S] [--calls F] <verb>
 
 `--version` is the labeller's own version it answers under, `--speaks` the
 contract it speaks, `--pause` the seconds it takes before each transcript's
-line of a `label` answer.
+line of a `label` answer, `--calls` a file it appends a line to as a call
+begins, its process's id, the verb and the time, and another as it ends, its
+id and the time, so that a suite sees when its calls ran.
 
 It imports the standard library alone, so that it runs as a file of its own,
-and writes nothing anywhere.
+and writes nothing anywhere but the file `--calls` names.
 
 Its run records are one file, `records.json`, in the folder the request's
 `home.data` names, else `<home.plugins>/data/scenario-labeller`; a home with
@@ -51,6 +53,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -1325,19 +1328,49 @@ def main(
 ) -> int:
     """Answer one request: exit 0 when answered, 2 when it was refused."""
     given = list(sys.argv[1:] if argv is None else argv)
-    read = sys.stdin if stdin is None else stdin
-    write = sys.stdout if stdout is None else stdout
-    options = {"--version": VERSION, "--speaks": str(CONTRACT), "--pause": "0"}
+    options = {
+        "--version": VERSION,
+        "--speaks": str(CONTRACT),
+        "--pause": "0",
+        "--calls": "",
+    }
     while len(given) > 1 and given[0] in options:
         options[given[0]] = given[1]
         given = given[2:]
+    verb = given[0] if given else None
+    calls = Path(options["--calls"]) if options["--calls"] else None
+    if calls is not None:
+        _called(calls, verb=verb, began=time.time())
+    try:
+        return _answer(
+            verb,
+            options,
+            sys.stdin if stdin is None else stdin,
+            sys.stdout if stdout is None else stdout,
+        )
+    finally:
+        if calls is not None:
+            _called(calls, ended=time.time())
+
+
+def _called(calls: Path, **noted: Any) -> None:
+    """Append a line of `noted` to the file `--calls` names, with the
+    process's id."""
+    with calls.open("a", encoding="utf-8") as file:
+        file.write(json.dumps({"pid": os.getpid()} | noted) + "\n")
+
+
+def _answer(
+    verb: str | None, options: Mapping[str, str], read: IO[str], write: IO[str]
+) -> int:
+    """Answer the `verb` request `read` holds on `write`, as `options` say:
+    0 when answered, 2 when it was refused."""
     version, speaks = options["--version"], int(options["--speaks"])
 
     def answer(value: Any) -> None:
         write.write(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
         write.flush()
 
-    verb = given[0] if given else None
     try:
         if verb not in VERBS:
             raise Refusal(

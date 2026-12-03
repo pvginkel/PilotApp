@@ -17,9 +17,10 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -503,19 +504,23 @@ class TestAWalk:
 
 
 class TestAWalksOrder:
+    @pytest.mark.parametrize("batch", [64, 1], ids=["one-batch", "read-ahead"])
     def test_the_changed_come_first_then_the_behind_each_newest_first(
         self,
         committed_app: Flask,
         home: Path,
         walker: Walker,
         monkeypatch: pytest.MonkeyPatch,
+        batch: int,
     ) -> None:
         """Every transcript was read under an older version of the
         collector's, and two files are new, both changed longer ago than
-        any of those."""
+        any of those: in one batch a turn, and in a batch a transcript,
+        each read and labelled while the one before it publishes."""
         with monkeypatch.context() as older:
             _read_under(older, OLDER)
             walker.walk()
+        monkeypatch.setattr(walk, "_BATCH", batch)
         assert {each["collector"] for each in _held(committed_app).values()} == {OLDER}
         files = {name: _file(home, name) for name in SCENARIOS}
         new, newer = f"{TOURS}/a1", f"{TOURS}/a2"
@@ -1285,6 +1290,90 @@ def _labels(app: Flask) -> dict[str, tuple[Any, ...]]:
 def _stub(walker: Walker, monkeypatch: pytest.MonkeyPatch, *options: str) -> None:
     """Have the walker's labeller be the stub, run with `options`."""
     monkeypatch.setattr(walker._labeller, "_named", labeller.command(*options))
+
+
+def _noting(
+    walker: Walker, monkeypatch: pytest.MonkeyPatch, folder: Path, *options: str
+) -> Path:
+    """Have the walker's labeller be the stub, run with `options`, noting
+    when each of its calls ran in the file returned, in `folder`."""
+    noted = folder / "calls.jsonl"
+    _stub(walker, monkeypatch, "--calls", str(noted), *options)
+    return noted
+
+
+type Span = tuple[str, float, float | None]
+"""What ran, when it began and when it ended; none where it has not."""
+
+
+def _ran(noted: Path) -> list[Span]:
+    """The stub's calls as it noted them, in the order they began: each
+    one's verb."""
+    began: dict[int, tuple[str, float]] = {}
+    ended: dict[int, float] = {}
+    for line in noted.read_text().splitlines() if noted.exists() else []:
+        each = json.loads(line)
+        if "began" in each:
+            began[each["pid"]] = (each["verb"], each["began"])
+        else:
+            ended[each["pid"]] = each["ended"]
+    return sorted(
+        ((verb, at, ended.get(pid)) for pid, (verb, at) in began.items()),
+        key=lambda span: span[1],
+    )
+
+
+def _labels_calls(noted: Path) -> list[Span]:
+    """The stub's `label` calls as it noted them, in their order."""
+    return [span for span in _ran(noted) if span[0] == "label"]
+
+
+def _timed(
+    walker: Walker,
+    monkeypatch: pytest.MonkeyPatch,
+    before: Callable[[int], None] = lambda _: None,
+) -> list[Span]:
+    """The walker's publications from here on, each by its transcript's
+    name, and its walk's end, `end`, in the order they ended, each when the
+    walker made it and when Pilot answered; `before` is called with a
+    publication's place among them once the walker has made it and before
+    it is sent, as if it took that long."""
+    timed: list[Span] = []
+    publications = 0
+
+    def timing(made: Callable[..., None]) -> Callable[..., None]:
+        def made_and_timed(*sent: Any) -> None:
+            nonlocal publications
+            began = time.time()
+            if sent:
+                publications += 1
+                before(publications - 1)
+            try:
+                made(*sent)
+            finally:
+                timed.append((_named(sent[0]) if sent else "end", began, time.time()))
+
+        return made_and_timed
+
+    for name in ("publish", "publish_labels", "end_walk"):
+        monkeypatch.setattr(walker._pilot, name, timing(getattr(walker._pilot, name)))
+    return timed
+
+
+def _ended(span: Span) -> float:
+    """When `span` ended, which it has."""
+    ended = span[2]
+    assert ended is not None
+    return ended
+
+
+def _apart(spans: list[Span]) -> bool:
+    """Whether each of `spans`, in their order, ended before the next
+    began."""
+    return all(
+        ended is not None and ended <= after
+        for (_, _, ended), (_, after, _) in pairwise(spans)
+    )
 
 
 def _built() -> dict[str, dict[str, Any]]:
@@ -2582,6 +2671,207 @@ class TestTheWalksRhythm:
         assert wait is not None
         assert 45.0 - took <= wait < 45.0
         assert _walks(committed_app) == 1
+
+
+class TestTheBatchReadAhead:
+    """A walk publishes one transcript at a time while the batch after the
+    one it publishes is read and labelled, a batch a transcript here."""
+
+    @pytest.fixture(autouse=True)
+    def a_batch_a_transcript(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(walk, "_BATCH", 1)
+
+    def test_the_next_batch_is_labelled_while_the_one_before_it_publishes(
+        self,
+        committed_app: Flask,
+        walker: Walker,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+    ) -> None:
+        """The stub pausing half a second before each line, and the first
+        publication lasting until the second batch's `label` call has ended:
+        that call ran while the first batch published, and the third batch
+        is labelled once it has published. The labeller is called one call
+        at a time, Pilot one publication at a time, and told the walk ended
+        after the last."""
+        noted = _noting(
+            walker, monkeypatch, tmp_path_factory.mktemp("noted"), "--pause", "0.5"
+        )
+
+        def until_the_next_is_labelled(at: int) -> None:
+            if at == 0:
+                _await(
+                    lambda: (
+                        sum(ended is not None for _, _, ended in _labels_calls(noted))
+                        == 2
+                    )
+                )
+
+        timed = _timed(walker, monkeypatch, until_the_next_is_labelled)
+
+        walked = walker.walk()
+
+        assert (walked.published, walked.labelled, walked.ended) == (3, 3, True)
+        assert [name for name, _, _ in timed] == [*_in_order(committed_app), "end"]
+        first, during, third = _labels_calls(noted)
+        publication = timed[0]
+        assert _ended(first) <= publication[1] < _ended(during) < _ended(publication)
+        assert _ended(publication) < third[1]
+        assert _apart(_ran(noted))
+        assert _apart(timed)
+
+    def test_a_batch_read_ahead_once_the_interval_passed_publishes_nothing(
+        self,
+        committed_app: Flask,
+        home: Path,
+        walker: Walker,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+    ) -> None:
+        """Every transcript behind, and the first publication lasting past
+        the interval once the second batch was labelled: that batch,
+        read and labelled ahead, publishes nothing and waits with the third
+        for the next walk, its carry as it was."""
+        with monkeypatch.context() as older:
+            _read_under(older, OLDER)
+            walker.walk()
+        carries = {name: walker._carries.get(_file(home, name)) for name in SCENARIOS}
+        _configure(committed_app, interval=2.0)
+        noted = _noting(walker, monkeypatch, tmp_path_factory.mktemp("noted"))
+
+        def past_the_interval(at: int) -> None:
+            if at == 0:
+                _await(lambda: len(_labels_calls(noted)) == 2)
+                time.sleep(2.0)
+
+        timed = _timed(walker, monkeypatch, past_the_interval)
+
+        walked = walker.walk()
+
+        assert (walked.published, walked.waiting, walked.ended) == (1, 2, True)
+        assert len(_labels_calls(noted)) == 2
+        newest = sorted(
+            SCENARIOS, key=lambda name: _stands(_file(home, name))[1], reverse=True
+        )
+        assert [name for name, _, _ in timed] == [newest[0], "end"]
+        published = newest[0]
+        held = _held(committed_app)
+        assert {name for name in SCENARIOS if held[name]["collector"] == OLDER} == (
+            SCENARIOS - {published}
+        )
+        assert walker._carries.get(_file(home, published)) is not carries[published]
+        assert all(
+            walker._carries.get(_file(home, name)) is carries[name]
+            for name in SCENARIOS - {published}
+        )
+
+    def test_a_stop_waits_for_no_batch_read_ahead(
+        self,
+        committed_app: Flask,
+        walker: Walker,
+        stop: threading.Event,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+    ) -> None:
+        """The stub pausing two seconds before each line, and the walk told
+        to stop during the first publication while the second batch's
+        `label` call runs: the walk publishes no further and has ended
+        before that call does."""
+        noted = _noting(
+            walker, monkeypatch, tmp_path_factory.mktemp("noted"), "--pause", "2"
+        )
+
+        def stopped(at: int) -> None:
+            if at == 0:
+                _await(lambda: len(_labels_calls(noted)) == 2)
+                stop.set()
+
+        timed = _timed(walker, monkeypatch, stopped)
+
+        walked = walker.walk()
+
+        ends = [ended for _, _, ended in _labels_calls(noted)]
+        assert (walked.published, walked.labelled, walked.ended) == (1, 1, False)
+        assert len(timed) == 1
+        assert len(_held(committed_app)) == 1
+        assert ends[0] is not None
+        assert ends[1:] == [None]
+        _await(lambda: None not in [ended for _, _, ended in _labels_calls(noted)])
+
+    @pytest.mark.parametrize("again", ["whole-instead", "declared-again"])
+    def test_a_publication_that_calls_the_labeller_waits_for_the_next_batchs_call(
+        self,
+        committed_app: Flask,
+        pilot_url: str,
+        home: Path,
+        walker: Walker,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        tmp_path_factory: pytest.TempPathFactory,
+        again: str,
+    ) -> None:
+        """Two files grown, and the newer one's publication calling the
+        labeller while the older one, the next batch, is labelled: its
+        checkpoint no longer reads, so the labeller answers whole and it is
+        labelled whole instead, or another declaration took the place from
+        the kinds of work the stub declares, so Pilot refuses its labels and
+        the vocabularies are declared again. The stub pausing before each
+        line, longer than Pilot takes to refuse the labels, the labeller is
+        still called one call at a time."""
+        walker.walk()
+        older = _file(home, RIDES)
+        if again == "whole-instead":
+            newer = _file(home, SCALER)
+            carry = walker._carries.get(newer)
+            assert carry is not None and carry.checkpoint is not None
+            walker._carries.keep(
+                newer,
+                replace(carry, checkpoint=replace(carry.checkpoint, text="not one")),
+            )
+            _added(newer, _responded(newer, "msg_simmer"))
+            calls = ["label", "label", "label", "stamps"]
+        else:
+            newer = _file(home, RECIPES)
+            other = Builder(SCENARIO, UNTIL).vocabularies()
+            other["lists"]["work_unit_kind"] = [
+                {
+                    "code": "pinch",
+                    "name": "Pinch",
+                    "description": "A pinch.",
+                    "position": 1,
+                }
+            ]
+            other["nesting"] = []
+            answer = httpx.put(
+                f"{pilot_url}/api/collector/vocabularies",
+                json=other,
+                headers=collector_headers(),
+            )
+            assert answer.status_code == 204, answer.text
+            _grown(newer)
+            calls = ["label", "label", "stamps", "vocabularies"]
+        _grown(older)
+        _aged(older, 1)
+        noted = _noting(
+            walker,
+            monkeypatch,
+            tmp_path_factory.mktemp("noted"),
+            "--pause",
+            "0.5" if again == "whole-instead" else "2",
+        )
+
+        with caplog.at_level(logging.INFO, LOGGER):
+            walked = walker.walk()
+
+        assert (walked.published, walked.labelled) == (2, 2)
+        assert sorted(verb for verb, _, _ in _ran(noted)) == calls
+        assert _apart(_ran(noted))
+        assert _whole_instead(caplog) == (
+            ["the labeller answered whole: checkpoint"]
+            if again == "whole-instead"
+            else []
+        )
+        assert _refused_labels(caplog) == []
 
 
 NO_CHECKPOINT = "the labeller handed back no checkpoint of its last reading"

@@ -281,6 +281,27 @@ class TestTheCommand:
         assert (done.returncode, done.stdout) == (1, "")
         assert "Traceback" in done.stderr
 
+    def test_a_calls_file_notes_when_each_call_began_and_ended(
+        self, home: Path, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        calls = tmp_path_factory.mktemp("calls") / "calls.jsonl"
+        before = time.time()
+
+        for verb in ("stamps", "label"):
+            assert _run(verb, _request(home), "--calls", str(calls))[0] == 0
+        after = time.time()
+
+        noted = [json.loads(line) for line in calls.read_text().splitlines()]
+        assert [sorted(each) for each in noted] == [
+            ["began", "pid", "verb"],
+            ["ended", "pid"],
+        ] * 2
+        assert [each.get("verb") for each in noted] == ["stamps", None, "label", None]
+        pids = [each["pid"] for each in noted]
+        assert pids[0] == pids[1] != pids[2] == pids[3]
+        times = [each.get("began", each.get("ended")) for each in noted]
+        assert before <= times[0] <= times[1] <= times[2] <= times[3] <= after
+
     def test_it_writes_nothing_on_the_home(self, home: Path) -> None:
         before = {path: path.stat().st_mtime_ns for path in home.rglob("*")}
 

@@ -101,8 +101,15 @@ logged with its file and the reason and set aside: no walk takes it again
 until its file's size or time changes. What is set aside is in the
 collector's memory alone, so a restart logs each once more.
 
-Walks run one after another on one thread, a walk's start the interval after
-the start of the one before, or at once where that one took longer. The
+Walks run one after another, a walk's start the interval after the start of
+the one before, or at once where that one took longer. A walk publishes one
+transcript at a time, on the walker's thread, while the batch after the one
+it publishes is read, and labelled where the labeller answers, on a thread
+of its own: at most one batch is read ahead. A batch of the behind turn read
+ahead publishes nothing where the interval has passed by its turn, and waits
+for the next walk with its carries as they were. A stop is obeyed before
+each reading and each publication, and waits for no batch being read ahead.
+The labeller is called one call at a time, whichever thread calls it. The
 interval and the settling time are Pilot's, which each inventory hands over.
 """
 
@@ -110,6 +117,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -322,6 +330,126 @@ def _grew(line: Mapping[str, Any]) -> bool:
     )
 
 
+def _whole(listed: Listed, reason: str, instead: str = "from its boundary on") -> bool:
+    logger.info(
+        "The transcript %s, %s, is published whole, not %s: %s",
+        listed.transcript.name,
+        listed.transcript.path,
+        instead,
+        reason,
+    )
+    return False
+
+
+@dataclass(frozen=True)
+class _Aside:
+    """Why a transcript is set aside: it cannot be read."""
+
+    why: str
+
+
+def _read_whole(listed: Listed, settings: Settings) -> Read | _Aside | None:
+    """The transcript read whole; why it is set aside where it cannot be,
+    and none where its file is gone."""
+    try:
+        return read(listed.transcript, settings)
+    except FileNotFoundError as error:
+        if error.filename == str(listed.transcript.path):
+            return None
+        return _Aside(f"it cannot be read: {error}")
+    except (UnreadableError, OSError) as error:
+        return _Aside(f"it cannot be read: {error}")
+    except Exception as error:
+        # A file's lines can make the reader raise what it does not turn
+        # into an UnreadableError.
+        return _Aside(f"reading it raised {type(error).__name__}: {error}")
+
+
+@dataclass(frozen=True)
+class _Taking:
+    """A transcript of a batch as it is to be read: from the boundary of
+    `carry` on where one is given, else whole, and for the labeller where
+    `labelled`."""
+
+    listed: Listed
+    carry: Carry | None
+    labelled: bool
+
+
+def _reading(taking: _Taking, settings: Settings) -> Read | _Aside | None:
+    """The transcript read as `taking` says, whole where its file does not
+    continue the carry, with the reason logged; why it is set aside where it
+    cannot be read, and none where its file is gone."""
+    if taking.carry is not None:
+        try:
+            return read(taking.listed.transcript, settings, taking.carry)
+        except NotContinuedError as error:
+            why = str(error)
+        except Exception as error:
+            # A file's lines can make the reader raise anything, as in
+            # `_read_whole`, where the whole reading meets the same lines.
+            why = (
+                f"reading it from its boundary on raised {type(error).__name__}:"
+                f" {error}"
+            )
+        _whole(taking.listed, why)
+    return _read_whole(taking.listed, settings)
+
+
+@dataclass(frozen=True)
+class _Taken:
+    """A batch as it was read and labelled."""
+
+    readings: dict[Path, Read | _Aside | None]
+    """Each transcript read, by its file; one only the labeller makes
+    differ is not read where the labeller does not answer for it."""
+    labelled: frozenset[Path]
+    """The files of those read for the labeller."""
+    labels: Labels | None
+    """The labeller's labels of those; none where it gave none."""
+
+
+class _Ahead:
+    """A batch read, and labelled where the labeller answers, on a thread of
+    its own while the walk publishes the batch before it."""
+
+    def __init__(
+        self,
+        reads: Callable[[Callable[[], bool]], _Taken | None],
+        stop: threading.Event,
+    ) -> None:
+        self._dropped = threading.Event()
+        self._taken: Future[_Taken | None] = Future()
+
+        def run() -> None:
+            try:
+                self._taken.set_result(
+                    reads(lambda: stop.is_set() or self._dropped.is_set())
+                )
+            except BaseException as error:
+                self._taken.set_exception(error)
+
+        # A daemon: the collector's exit on a stop waits for no batch being
+        # read ahead.
+        threading.Thread(target=run, name="read-ahead", daemon=True).start()
+
+    def taken(self) -> _Taken | None:
+        """The batch as it was read and labelled, once it is; none where
+        the walk was told to stop before a reading or the labeller's call.
+        Raises what reading it raised."""
+        return self._taken.result()
+
+    def drop(self) -> None:
+        """Read and label nothing further of the batch."""
+        self._dropped.set()
+
+    def dropped(self) -> None:
+        """Read and label nothing further of the batch, and wait until its
+        thread has ended. Raises what reading it raised."""
+        self.drop()
+        self._taken.result()
+
+
 @dataclass
 class _Labelling:
     """The labeller in one walk that it answered the stamps of."""
@@ -329,7 +457,8 @@ class _Labelling:
     stamps: Stamps
     inventory: InventorySchema
     answers: bool = True
-    """Whether it labels further in the walk."""
+    """Whether it labels further in the walk; a `label` call checks it, and
+    one that fails clears it, under the walker's `_calling`."""
     redeclared: bool | None = None
     """Whether the vocabularies a refusal of labels had declared again in
     the walk were taken by Pilot; none where no refusal of the walk's had
@@ -353,6 +482,12 @@ class Walker:
             settings.COLLECTOR_CARRY_TRANSCRIPTS, settings.COLLECTOR_CARRY_BYTES
         )
         self._labeller = Labeller(settings)
+        self._calling = threading.RLock()
+        """Held over each call to the labeller, by whichever of the walk's
+        threads makes it, and over what its answer settles: each call is
+        handed the index the one before it handed back, so no two are made
+        at once, and none is begun in a walk once one failed
+        (`_Labelling.answers`)."""
         self._declared: tuple[str, str] | None = None
         """The labeller's version and the digest of its declarations that
         Pilot was last declared the vocabularies of."""
@@ -451,23 +586,18 @@ class Walker:
             walked.stamps,
             self._refused,
         )
-        held = _held(inventory)
         labelling = (
             None if walked.stamps is None else _Labelling(walked.stamps, inventory)
         )
-        for batch in _batches(work.changed):
-            if not self._batch(batch, "changed", held, labelling, work, walked):
-                return
-        taken = 0
-        left = False
-        for batch in _batches(work.behind):
-            if time.perf_counter() - began >= self.interval:
-                walked.waiting += len(work.behind) - taken
-                left = True
-                break
-            if not self._batch(batch, "behind", held, labelling, work, walked):
-                return
-            taken += len(batch)
+        batches: list[tuple[Turn, list[Listed]]] = [
+            ("changed", batch) for batch in _batches(work.changed)
+        ]
+        batches += [("behind", batch) for batch in _batches(work.behind)]
+        left = self._publish_batches(
+            batches, _held(inventory), labelling, work, walked, began
+        )
+        if left is None:
+            return
         self._pilot.end_walk()
         walked.ended = True
         if not left and not self._stop.is_set():
@@ -483,9 +613,10 @@ class Walker:
         last declared; none where no labeller answers, or Pilot refuses its
         vocabularies, which is logged where the reason is new."""
         try:
-            stamps = self._labeller.stamps(listed, inventory)
-            if (stamps.version, stamps.declarations) != self._declared:
-                self._declare(stamps.declarations)
+            with self._calling:
+                stamps = self._labeller.stamps(listed, inventory)
+                if (stamps.version, stamps.declarations) != self._declared:
+                    self._declare(stamps.declarations)
         except Unanswered as error:
             why = f"the labeller did not answer: {error}"
         except Refused as error:
@@ -566,7 +697,8 @@ class Walker:
                 self._classed_under = stamps.file_rules
             return
         try:
-            classed = self._labeller.classes(files)
+            with self._calling:
+                classed = self._labeller.classes(files)
             self._classes_given(classed, stamps)
         except Unanswered as error:
             if str(error) != self._unclassed:
@@ -621,8 +753,9 @@ class Walker:
             Unanswered: The labeller gave its vocabularies no answer.
             Refused: Pilot refused them.
         """
-        declared = self._labeller.vocabularies()
-        self._pilot.declare(declared.vocabularies)
+        with self._calling:
+            declared = self._labeller.vocabularies()
+            self._pilot.declare(declared.vocabularies)
         self._declared = (declared.vocabularies.version, declarations)
         self._groups = declared.groups
         logger.info(
@@ -630,44 +763,166 @@ class Walker:
             declared.vocabularies.version,
         )
 
-    def _batch(
+    def _publish_batches(
         self,
-        batch: list[Listed],
-        turn: Turn,
+        batches: list[tuple[Turn, list[Listed]]],
         held: dict[tuple[str, str | None], HeldTranscriptSchema],
         labelling: _Labelling | None,
         work: Work,
         walked: Walked,
-    ) -> bool:
-        """Publish a batch of one turn, those the labeller answers for with
-        its labels, and then, read and labelled whole, those of them to be
-        published whole instead. False where the walk was told to stop."""
-        asked: dict[Path, Read | None] = {}
-        if labelling is not None and labelling.answers:
-            for each in batch:
-                if labelled_under(each, labelling.stamps, self._refused) is not None:
-                    if self._stop.is_set():
-                        return False
-                    ids = (each.transcript.session_id, each.transcript.agent_id)
-                    asked[each.transcript.path] = self._taken(
-                        each, turn, held.get(ids), labelling, walked
-                    )
-        taken = [
-            (each, reading)
-            for each in batch
-            if (reading := asked.get(each.transcript.path)) is not None
-        ]
-        labels = (
-            None if not taken or labelling is None else self._labels(taken, labelling)
+        began: float,
+    ) -> bool | None:
+        """Publish `batches` in their order, one publication at a time, each
+        batch read and labelled on a thread of its own while the one before
+        it publishes, and one of the behind turn only while the interval has
+        not passed since `began`. Whether it left any for the next walk;
+        none where the walk was told to stop."""
+        ahead: _Ahead | None = None
+        try:
+            for at, (turn, batch) in enumerate(batches):
+                if self._stop.is_set():
+                    return None
+                if turn == "behind" and self._passed(began):
+                    walked.waiting += sum(len(rest) for _, rest in batches[at:])
+                    if ahead is not None:
+                        ahead.dropped()
+                        ahead = None
+                    return True
+                if ahead is None:
+                    ahead = self._ahead(turn, batch, held, labelling, work)
+                taken = ahead.taken()
+                ahead = None
+                if taken is None:
+                    return None
+                labels = (
+                    None
+                    if taken.labels is None or labelling is None
+                    else self._declared_for(taken.labels, labelling)
+                )
+                if at + 1 < len(batches) and not (
+                    batches[at + 1][0] == "behind" and self._passed(began)
+                ):
+                    ahead = self._ahead(*batches[at + 1], held, labelling, work)
+                if not self._published(batch, taken, labels, labelling, work, walked):
+                    return None
+            return False
+        finally:
+            if ahead is not None:
+                ahead.drop()
+
+    def _passed(self, began: float) -> bool:
+        """Whether the walk's interval has passed since `began`."""
+        return time.perf_counter() - began >= self.interval
+
+    def _ahead(
+        self,
+        turn: Turn,
+        batch: list[Listed],
+        held: dict[tuple[str, str | None], HeldTranscriptSchema],
+        labelling: _Labelling | None,
+        work: Work,
+    ) -> _Ahead:
+        """A batch of one turn read, and labelled where the labeller answers
+        for it, on a thread of its own."""
+        takings = self._takings(turn, batch, held, labelling, work)
+        return _Ahead(
+            lambda halted: self._read_ahead(takings, labelling, halted), self._stop
         )
+
+    def _takings(
+        self,
+        turn: Turn,
+        batch: list[Listed],
+        held: dict[tuple[str, str | None], HeldTranscriptSchema],
+        labelling: _Labelling | None,
+        work: Work,
+    ) -> list[_Taking]:
+        """How each transcript of a batch of one turn is read: for the
+        labeller where it answers for it; from the boundary of its carry on
+        where its file is new or changed and the carry allows, else whole,
+        with the reason logged where it held a carry; and not at all where
+        only the labeller makes it differ and it is not read for the
+        labeller."""
+        takings: list[_Taking] = []
+        for each in batch:
+            path = each.transcript.path
+            labelled = (
+                labelling is not None
+                and labelling.answers
+                and labelled_under(each, labelling.stamps, self._refused) is not None
+            )
+            if path in work.labels_alone and not labelled:
+                continue
+            carry = self._carries.get(path) if turn == "changed" else None
+            if carry is not None:
+                ids = (each.transcript.session_id, each.transcript.agent_id)
+                why = self._unappendable(
+                    each, held.get(ids), carry, labelling if labelled else None
+                )
+                if why is not None:
+                    _whole(each, why)
+                    carry = None
+            takings.append(_Taking(each, carry, labelled))
+        return takings
+
+    def _read_ahead(
+        self,
+        takings: list[_Taking],
+        labelling: _Labelling | None,
+        halted: Callable[[], bool],
+    ) -> _Taken | None:
+        """The transcripts of `takings` read, and those for the labeller
+        labelled in one call; none where `halted` answers true before a
+        reading or the call. It runs on a thread of its own, so it reads
+        nothing the walk keeps but what `_label` reads under `_calling`."""
+        readings: dict[Path, Read | _Aside | None] = {}
+        for taking in takings:
+            if halted():
+                return None
+            readings[taking.listed.transcript.path] = _reading(taking, self._settings)
+        labelled = [
+            (taking.listed, reading)
+            for taking in takings
+            if taking.labelled
+            and isinstance(reading := readings[taking.listed.transcript.path], Read)
+        ]
+        if labelled and halted():
+            return None
+        return _Taken(
+            readings,
+            frozenset(
+                taking.listed.transcript.path for taking in takings if taking.labelled
+            ),
+            self._label(labelled, labelling)
+            if labelled and labelling is not None
+            else None,
+        )
+
+    def _published(
+        self,
+        batch: list[Listed],
+        taken: _Taken,
+        labels: Labels | None,
+        labelling: _Labelling | None,
+        work: Work,
+        walked: Walked,
+    ) -> bool:
+        """Publish a batch as it was read, those read for the labeller with
+        its `labels`, and then, read and labelled whole, those of them to be
+        published whole instead. False where the walk was told to stop."""
         again: list[Listed] = []
         for each in batch:
             if self._stop.is_set():
                 return False
             path = each.transcript.path
-            if path in asked:
-                reading = asked[path]
-                if reading is not None and not self._publish_labelled(
+            if path not in taken.readings:
+                walked.waiting += 1
+                continue
+            reading = self._unless_aside(each, taken.readings[path], walked)
+            if reading is None:
+                continue
+            if path in taken.labelled:
+                if not self._publish_labelled(
                     each,
                     reading,
                     labels,
@@ -676,12 +931,9 @@ class Walker:
                     walked,
                 ):
                     again.append(each)
-            elif path in work.labels_alone:
-                walked.waiting += 1
-            elif turn == "changed":
-                ids = (each.transcript.session_id, each.transcript.agent_id)
-                self._publish_changed(each, held.get(ids), walked)
-            else:
+            elif reading.publication.appended is None:
+                self._send(each, reading, walked)
+            elif not self._sent_appended(each, reading, walked):
                 self._publish(each, walked)
         return not again or self._whole_instead(again, labelling, walked)
 
@@ -700,7 +952,7 @@ class Walker:
                 readings.append((each, reading))
         labels = (
             self._labels(readings, labelling)
-            if readings and labelling is not None and labelling.answers
+            if readings and labelling is not None
             else None
         )
         for each, reading in readings:
@@ -708,51 +960,6 @@ class Walker:
                 return False
             self._publish_labelled(each, reading, labels, labelling, False, walked)
         return True
-
-    def _taken(
-        self,
-        listed: Listed,
-        turn: Turn,
-        holds: HeldTranscriptSchema | None,
-        labelling: _Labelling,
-        walked: Walked,
-    ) -> Read | None:
-        """The transcript read for the labeller: from the boundary of its
-        carry on where its file is new or changed and the carry allows,
-        else whole. None where it cannot be read, which sets it aside, or
-        its file is gone."""
-        carry = self._carries.get(listed.transcript.path) if turn == "changed" else None
-        taken = (
-            None if carry is None else self._continued(listed, holds, carry, labelling)
-        )
-        return self._read(listed, walked) if taken is None else taken
-
-    def _continued(
-        self,
-        listed: Listed,
-        holds: HeldTranscriptSchema | None,
-        carry: Carry,
-        labelling: _Labelling | None = None,
-    ) -> Read | None:
-        """The transcript, which the inventory holds as `holds`, read from
-        the boundary of `carry` on, to be labelled from there on where
-        `labelling` is given; none, with the reason logged, where it is to be
-        read whole instead."""
-        why = self._unappendable(listed, holds, carry, labelling)
-        if why is None:
-            try:
-                return read(listed.transcript, self._settings, carry)
-            except NotContinuedError as error:
-                why = str(error)
-            except Exception as error:
-                # A file's lines can make the reader raise anything, as in
-                # `_read`, where the whole reading meets the same lines.
-                why = (
-                    f"reading it from its boundary on raised {type(error).__name__}:"
-                    f" {error}"
-                )
-        self._whole(listed, why)
-        return None
 
     def _unappendable(
         self,
@@ -793,48 +1000,71 @@ class Walker:
     def _labels(
         self, taken: list[tuple[Listed, Read]], labelling: _Labelling
     ) -> Labels | None:
-        """The labeller's labels of the transcripts `taken` read, under a
-        version Pilot was declared the vocabularies of; none where it gives
-        none, and it then labels nothing further in the walk."""
-        try:
-            labels = self._labeller.label(taken, labelling.inventory)
-        except Unanswered as error:
-            self._labels_no_further(labelling, f"it did not answer: {error}")
-            return None
-        if labels.cut is not None:
-            self._labels_no_further(
-                labelling, f"its answer was cut short: {labels.cut}"
-            )
-        if self._declared is None or labels.version != self._declared[0]:
-            if not self._declared_again(labelling):
+        """The labeller's labels of the transcripts `taken` read, in one
+        call, under a version Pilot was declared the vocabularies of; none
+        where it gives none."""
+        labels = self._label(taken, labelling)
+        return None if labels is None else self._declared_for(labels, labelling)
+
+    def _label(
+        self, taken: list[tuple[Listed, Read]], labelling: _Labelling
+    ) -> Labels | None:
+        """The labeller's labels of the transcripts `taken` read, in one
+        call; none where it labels nothing further in the walk, or gives
+        none, and it then labels nothing further."""
+        with self._calling:
+            if not labelling.answers:
                 return None
-            if self._declared is None or labels.version != self._declared[0]:
+            try:
+                labels = self._labeller.label(taken, labelling.inventory)
+            except Unanswered as error:
+                self._labels_no_further(labelling, f"it did not answer: {error}")
+                return None
+            if labels.cut is not None:
                 self._labels_no_further(
-                    labelling,
-                    f"it labelled under {labels.version} and declares the"
-                    " vocabularies of another version",
+                    labelling, f"its answer was cut short: {labels.cut}"
                 )
-                return None
-        return labels
+            return labels
+
+    def _declared_for(self, labels: Labels, labelling: _Labelling) -> Labels | None:
+        """`labels`, where Pilot was last declared the vocabularies of their
+        version, declared again first where it was last declared another's;
+        none where that fails or the labeller declares another, and it then
+        labels nothing further in the walk."""
+        with self._calling:
+            if self._declared is None or labels.version != self._declared[0]:
+                if not self._declared_again(labelling):
+                    return None
+                if self._declared is None or labels.version != self._declared[0]:
+                    self._labels_no_further(
+                        labelling,
+                        f"it labelled under {labels.version} and declares the"
+                        " vocabularies of another version",
+                    )
+                    return None
+            return labels
 
     def _declared_again(self, labelling: _Labelling) -> bool:
         """Declare the labeller's vocabularies to Pilot once more; false
         where that fails, and it then labels nothing further in the walk."""
-        try:
-            self._declare(labelling.stamps.declarations)
-        except Unanswered as error:
-            self._labels_no_further(
-                labelling, f"its vocabularies gave no answer: {error}"
-            )
-            return False
-        except Refused as error:
-            self._labels_no_further(
-                labelling, f"Pilot refused its vocabularies with {error}"
-            )
-            return False
-        return True
+        with self._calling:
+            try:
+                self._declare(labelling.stamps.declarations)
+            except Unanswered as error:
+                self._labels_no_further(
+                    labelling, f"its vocabularies gave no answer: {error}"
+                )
+                return False
+            except Refused as error:
+                self._labels_no_further(
+                    labelling, f"Pilot refused its vocabularies with {error}"
+                )
+                return False
+            return True
 
     def _labels_no_further(self, labelling: _Labelling, why: str) -> None:
+        """Have the labeller label nothing further in the walk; made under
+        `_calling`."""
         labelling.answers = False
         logger.warning("The labeller labels nothing further in this walk: %s", why)
 
@@ -860,9 +1090,7 @@ class Walker:
         given: Labelled | None = None
         if line is not None and labels is not None:
             if appended and line.get("answer") == "whole":
-                return self._whole(
-                    listed, f"the labeller answered whole: {line.get('why')}"
-                )
+                return _whole(listed, f"the labeller answered whole: {line.get('why')}")
             try:
                 given = self._labelled(taken, line, labels)
             except Unanswered as error:
@@ -879,7 +1107,7 @@ class Walker:
                 if refused is not None and self._redeclaring(labelling):
                     refused, alone = self._given(listed, given.publication, alone)
             except NotAppendable as error:
-                return self._whole(listed, f"Pilot refused it appended: {error}")
+                return _whole(listed, f"Pilot refused it appended: {error}")
             if refused is None:
                 self._carries.keep(
                     listed.transcript.path, taken.carried(given.checkpoint)
@@ -957,7 +1185,7 @@ class Walker:
                     self._pilot.publish_labels, _labels_alone(publication)
                 ), True
             except NotAlone as error:
-                self._whole(
+                _whole(
                     listed,
                     f"Pilot refused its labels alone: {error}",
                     "its labels alone",
@@ -983,16 +1211,6 @@ class Walker:
             return error
         return None
 
-    def _publish_changed(
-        self, listed: Listed, holds: HeldTranscriptSchema | None, walked: Walked
-    ) -> None:
-        """Publish a transcript whose file is new or changed, which the
-        inventory holds as `holds`: appended where its carry allows, else
-        whole."""
-        carry = self._carries.get(listed.transcript.path)
-        if carry is None or not self._appended(listed, holds, carry, walked):
-            self._publish(listed, walked)
-
     def _publish(self, listed: Listed, walked: Walked) -> None:
         """Publish one transcript whole."""
         taken = self._read(listed, walked)
@@ -1002,20 +1220,17 @@ class Walker:
     def _read(self, listed: Listed, walked: Walked) -> Read | None:
         """The transcript read whole; none where it cannot be, which sets it
         aside, or its file is gone."""
-        try:
-            return read(listed.transcript, self._settings)
-        except FileNotFoundError as error:
-            if error.filename != str(listed.transcript.path):
-                self._set_aside(listed, walked, f"it cannot be read: {error}")
-        except (UnreadableError, OSError) as error:
-            self._set_aside(listed, walked, f"it cannot be read: {error}")
-        except Exception as error:
-            # A file's lines can make the reader raise what it does not turn
-            # into an UnreadableError.
-            self._set_aside(
-                listed, walked, f"reading it raised {type(error).__name__}: {error}"
-            )
-        return None
+        return self._unless_aside(listed, _read_whole(listed, self._settings), walked)
+
+    def _unless_aside(
+        self, listed: Listed, reading: Read | _Aside | None, walked: Walked
+    ) -> Read | None:
+        """The transcript's `reading`; none where its file is gone, or where
+        it is why the transcript cannot be read, which sets it aside."""
+        if isinstance(reading, _Aside):
+            self._set_aside(listed, walked, reading.why)
+            return None
+        return reading
 
     def _sent_appended(self, listed: Listed, taken: Read, walked: Walked) -> bool:
         """Publish what an appended reading took of the transcript, its facts
@@ -1023,9 +1238,9 @@ class Walker:
         try:
             self._pilot.publish(taken.publication)
         except NotAppendable as error:
-            return self._whole(listed, f"Pilot refused it appended: {error}")
+            return _whole(listed, f"Pilot refused it appended: {error}")
         except Refused as error:
-            return self._whole(listed, f"Pilot refused it appended with {error}")
+            return _whole(listed, f"Pilot refused it appended with {error}")
         self._carries.keep(listed.transcript.path, taken.carry)
         walked.published += 1
         walked.appended += 1
@@ -1041,31 +1256,6 @@ class Walker:
             return
         self._carries.keep(listed.transcript.path, taken.carry)
         walked.published += 1
-
-    def _appended(
-        self,
-        listed: Listed,
-        holds: HeldTranscriptSchema | None,
-        carry: Carry,
-        walked: Walked,
-    ) -> bool:
-        """Publish the transcript appended, read from the boundary of
-        `carry` on, its facts alone. False, with the reason logged, where it
-        is to be published whole instead."""
-        taken = self._continued(listed, holds, carry)
-        return taken is not None and self._sent_appended(listed, taken, walked)
-
-    def _whole(
-        self, listed: Listed, reason: str, instead: str = "from its boundary on"
-    ) -> bool:
-        logger.info(
-            "The transcript %s, %s, is published whole, not %s: %s",
-            listed.transcript.name,
-            listed.transcript.path,
-            instead,
-            reason,
-        )
-        return False
 
     def _set_aside(self, listed: Listed, walked: Walked, reason: str) -> None:
         self._carries.forget(listed.transcript.path)
