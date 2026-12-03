@@ -7,9 +7,10 @@ protocol's version."""
 import json
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from queue import Empty
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -37,10 +38,13 @@ from app.models import (
     WorkUnitKindNesting,
 )
 from app.models.reference import HoldKind, ProjectState, SessionState, TurnCause
+from app.services import publication_clock, publication_service
 from app.services.container import ServiceContainer
+from app.services.label_write import LabelWrite
 from app.services.publication_service import (
     COLLECTOR_PROTOCOL_MAX,
     COLLECTOR_PROTOCOL_MIN,
+    PublicationService,
 )
 from app.services.sse_connection_manager import SSEConnection
 from app.services.walk_service import EVENT_NAME
@@ -1118,6 +1122,25 @@ def _figures(line: str, publication: str, answer: str) -> tuple[list[str], bool]
     return [phase for phase, _ in figures], uncommitted is not None
 
 
+class _Ticks:
+    """The clock's time, which moves only where a test spends a second."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def perf_counter(self) -> float:
+        return self.now
+
+    def spending(self, original: Callable[..., Any]) -> Callable[..., Any]:
+        """`original`, a second spent before it runs."""
+
+        def spent(*args: Any, **kwargs: Any) -> Any:
+            self.now += 1.0
+            return original(*args, **kwargs)
+
+        return spent
+
+
 class TestPublicationLine:
     """Each publication's call logs one line: its Transcript, its form, its
     answer and its whole time, split by phase, the commit among them."""
@@ -1221,3 +1244,42 @@ class TestPublicationLine:
             assert response.status_code == 200
 
         assert _lines(caplog) == []
+
+    @pytest.mark.parametrize(
+        ("phase", "owner", "name"),
+        [
+            ("checks", publication_service, "_faults"),
+            ("turns", publication_service, "conversation_turn"),
+            ("checks", PublicationService, "_held"),
+            ("facts", PublicationService, "_meet_references"),
+            ("labels", LabelWrite, "write"),
+            ("placing", PublicationService, "_join"),
+            ("commit", DbSession, "commit"),
+        ],
+        ids=["faults", "turns", "held", "facts", "labels", "placing", "commit"],
+    )
+    def test_a_second_spent_in_a_phase_is_that_phases_figure(
+        self,
+        client: FlaskClient,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+        phase: str,
+        owner: object,
+        name: str,
+    ) -> None:
+        ticks = _Ticks()
+        monkeypatch.setattr(
+            publication_clock, "time", SimpleNamespace(perf_counter=ticks.perf_counter)
+        )
+        monkeypatch.setattr(owner, name, ticks.spending(getattr(owner, name)))
+        labelled = _body(_camp()) | {"labelling": labelling()}
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            assert _post(client, labelled).status_code == 204
+
+        phases = ("body", "checks", "turns", "facts", "labels", "placing", "commit")
+        figures = ", ".join(f"{each} {1000 if each == phase else 0}" for each in phases)
+        assert _lines(caplog) == [
+            f"Publication of transcript {CAMP}, whole with labels, 2 calls:"
+            f" 204 in 1000 ms ({figures})"
+        ]
