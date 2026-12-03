@@ -1,6 +1,6 @@
 """The collector's routes (F152.2, F152.3, F152.6, F152.11, F152.14,
-F158.5): Pilot's inventory, a publication of one transcript, the labeller's
-vocabularies, the Repositories and a read of one, the Files and their
+F158.5): Pilot's inventory, a publication of one transcript, whole, appended
+or its labels alone, the labeller's vocabularies, the Repositories and a read of one, the Files and their
 classes, and a walk's end, under the collector's bearer.
 
 Registered on the app, not on `api_bp`, so the OIDC gate never sees them:
@@ -15,7 +15,11 @@ from dependency_injector.wiring import Provide, inject
 from flask import Blueprint, Response, g, jsonify, request
 from pilot_collection.files import FileClassesSchema, FilesQuerySchema, FilesSchema
 from pilot_collection.inventory import InventorySchema
-from pilot_collection.publication import CollectorProtocolRangeSchema, PublicationSchema
+from pilot_collection.publication import (
+    CollectorProtocolRangeSchema,
+    LabelsPublicationSchema,
+    PublicationSchema,
+)
 from pilot_collection.repositories import RepositoriesSchema, RepositoryReadSchema
 from pilot_collection.vocabularies import VocabulariesSchema
 from spectree import Response as SpectreeResponse
@@ -35,6 +39,9 @@ from app.utils.spectree_config import api
 logger = logging.getLogger(__name__)
 
 collector_bp = Blueprint("collector", __name__, url_prefix="/api/collector")
+
+_PUBLISHING = frozenset({"collector.publish", "collector.publish_labels"})
+"""The endpoints of a publication's call, which logs its line."""
 
 
 @collector_bp.before_request
@@ -56,7 +63,7 @@ def admit_the_collector(
 def time_a_publication() -> None:
     """Start the clock of a publication's call the gate let through, before
     its body is read."""
-    if request.endpoint == "collector.publish":
+    if request.endpoint in _PUBLISHING:
         g.publication_clock = PublicationClock()
 
 
@@ -192,6 +199,74 @@ def publish(
     """
     publication = PublicationSchema.model_validate(request.get_json())
     publication_service.publish(publication, g.publication_clock)
+    return Response(status=204)
+
+
+@collector_bp.route("/labels", methods=["POST"])
+@public
+@api.validate(
+    json=LabelsPublicationSchema,
+    resp=SpectreeResponse(
+        HTTP_204=None,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+        HTTP_413=ApiErrorResponseSchema,
+        HTTP_426=CollectorProtocolRangeSchema,
+    ),
+)
+@inject
+def publish_labels(
+    publication_service: PublicationService = Provide[
+        ServiceContainer.publication_service
+    ],
+) -> Any:
+    """A collector's publication of one transcript's labels alone, a main
+    thread's or one sub-agent's, for a file Pilot holds as the collector read
+    it and that only the labeller's version or stamp makes differ: the
+    labeller's labelling of the conversation labelled again whole, and a main
+    thread's `group`. One call, one transaction; the collector speaks
+    protocol 3 or later.
+
+    Headers: `Authorization`, `Bearer` and the setting `COLLECTOR_TOKEN`;
+    `X-Pilot-Collector-Protocol`, the protocol version the collector speaks.
+    The body names what it builds on, the file's size and time and the
+    collector's version that read it, as an appended publication does.
+
+    Each answer is the call's outcome, and all but the first leave the record
+    as it was:
+
+    - 204: Pilot holds the transcript's labels as the call gives them, every
+      label it held replaced, under the labeller's version and stamp the
+      labelling names, and the transcript adopted as a whole publication
+      with that labelling adopts it. Its facts stand, but for the carve: a
+      call's opening prompt is held as what the collector counted less its
+      labelled context parts.
+    - 401: the call does not carry the collector's bearer, and every call
+      while `COLLECTOR_TOKEN` is empty.
+    - 426, with the range `{min, max}`: the call names a protocol version
+      outside it, or none.
+    - 400: the call does not validate, every fault named at once: the fields
+      that are not the call's shape, or, in `error`, what in the labelling
+      contradicts itself or the record's rules for labels, whatever rows it
+      labels: a row labelled twice, Segments that do not hold positions 1 to
+      their number, a value no list of the labeller's declares, a Document
+      Pilot does not hold, a `group` on a sub-agent's thread. The same call
+      is refused again.
+    - 409, with the `code` `LABELS_NOT_ALONE`: Pilot does not hold the
+      transcript at the size and time and under the collector's version the
+      call builds on, or the labels do not fit the rows Pilot holds of it, the
+      reasons in `error`: a label of a launch, a call or a tool call Pilot
+      does not hold, Segments that do not run over its calls in their order,
+      or labelled context parts its call's opening prompt cannot hold. The
+      collector publishes the transcript whole.
+    - 409, with the `code` `TRANSCRIPT_NOT_ADOPTABLE` or `NO_SERVICE_USER`:
+      as a whole publication's `group`.
+    - 413: the body is over `MAX_UPLOAD_SIZE_MB`. The same call is refused
+      again.
+    """
+    publication = LabelsPublicationSchema.model_validate(request.get_json())
+    publication_service.publish_labels(publication, g.publication_clock)
     return Response(status=204)
 
 

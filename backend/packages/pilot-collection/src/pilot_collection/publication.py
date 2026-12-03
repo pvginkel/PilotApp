@@ -19,6 +19,12 @@ the Transcript, each row named as both sides compute it (F152.6, F152.7), with
 a main thread's `group` (F152.8); an appended call's labelling is its answer
 from the call's boundary on. A call with no labelling is one no labeller
 answered for: it carries the file's facts alone, and no `group`.
+
+A transcript's labels alone are a call of their own, `LabelsPublicationSchema`
+(F152.3): for a file Pilot holds as the collector read it, which only the
+labeller's version or stamp makes differ, the labeller's labelling of the
+conversation labelled again whole and a main thread's `group`, naming what it
+builds on as an appended call does, and no fact.
 """
 
 import uuid
@@ -728,4 +734,36 @@ class PublicationSchema(_Published):
             "Its Calls, in the file's order: the first has position 1, and on an"
             " appended call the boundary's"
         ),
+    )
+
+
+class LabelsPublicationSchema(_Published):
+    """One Transcript's labels alone, for a file Pilot holds as the collector
+    read it and that only the labeller's version or stamp makes differ: its
+    labelling, labelled again whole, and no fact (F152.3)."""
+
+    session_id: Name = Field(description="Claude Code's id of the main thread")
+    agent_id: Name | None = Field(
+        default=None,
+        description="Claude Code's id of the sub-agent, none on a main thread",
+    )
+    builds_on: PublishedBaseSchema = Field(
+        description=(
+            "The file the labels were made from, as Pilot must hold it, or the"
+            " call is refused and the transcript published whole"
+        )
+    )
+    group: PublishedGroupSchema | None = Field(
+        default=None,
+        description=(
+            "A main thread's label: the group it belongs to, whose adopted"
+            " project then adopts it; none where its labels name none, and the"
+            " transcript is then adopted by no project"
+        ),
+    )
+    labelling: PublishedLabellingSchema = Field(
+        description=(
+            "The labeller's labels of the whole Transcript, which replace all"
+            " Pilot holds; its facts stand"
+        )
     )

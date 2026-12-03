@@ -1,13 +1,13 @@
 """Publications of an invented transcript, as a collector sends one: each
 helper gives a part of the call, `group` the group its labels name,
 `labelling` the invented labeller's labels, and `whole` the call, validated,
-`appended` one of the file once it grew; `collector_headers` the headers it is
-sent under."""
+`appended` one of the file once it grew, `labels_alone` a call of its labels
+alone; `collector_headers` the headers it is sent under."""
 
 from datetime import timedelta
 from typing import Any
 
-from pilot_collection.publication import PublicationSchema
+from pilot_collection.publication import LabelsPublicationSchema, PublicationSchema
 
 from app.services.publication_service import COLLECTOR_PROTOCOL_MAX
 from tests.support.adoption import FIRST_MENUS
@@ -218,3 +218,15 @@ def sub_agent(**overrides: Any) -> PublicationSchema:
         "spawned_by": SPAWNING,
     }
     return whole(**values | overrides)
+
+
+def labels_alone(**overrides: Any) -> LabelsPublicationSchema:
+    """A publication of the main thread's labels alone, built on the file as
+    `whole` gives it, labelling nothing; the overrides give it its
+    labelling, its `group` and what else it builds on."""
+    values: dict[str, Any] = {
+        "session_id": CAMP,
+        "builds_on": builds_on(),
+        "labelling": labelling(),
+    }
+    return LabelsPublicationSchema.model_validate(values | overrides)

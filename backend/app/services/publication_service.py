@@ -74,6 +74,14 @@ Project, which the call makes where Pilot has none (`adoption_service`;
 F152.8), and by none where its labelling names none: the label is the
 labeller's. A Transcript a Session of Pilot's ran is adopted by no Project (DB
 539), so a group named for one is refused.
+
+A publication of a Transcript's labels alone (`publish_labels`; F152.3), for a
+file Pilot holds as the collector read it, writes its labelling as a whole
+call's is written, its labels checked against the rows Pilot holds and its
+carve applied to the opening prompts Pilot holds, and no fact. It is taken
+only where Pilot holds the file the call builds on and the labels fit what
+Pilot holds of it; any other is refused, for the collector to publish the
+transcript whole.
 """
 
 import hmac
@@ -89,6 +97,7 @@ from typing import Any, get_args
 from pilot_collection.inventory import HeldTranscriptSchema, InventorySchema
 from pilot_collection.publication import (
     CallTokenKind,
+    LabelsPublicationSchema,
     PublicationSchema,
     PublishedAppendedSchema,
     PublishedBoundarySchema,
@@ -119,6 +128,7 @@ from app.dashboard.assembly import CatalogueService
 from app.exceptions import (
     AuthenticationException,
     CollectorProtocolUnsupportedException,
+    LabelsNotAloneException,
     PublicationInvalidException,
     PublicationNotAppendableException,
     TranscriptNotAdoptableException,
@@ -164,7 +174,10 @@ from app.services.label_write import (
     call_labels,
     carve,
     carve_faults,
+    fit_faults,
     labelling_faults,
+    openings,
+    own_faults,
 )
 from app.services.launch_placement import conversation_turn, place_launches
 from app.services.price_service import costs, price_as_family, prices_turn
@@ -176,7 +189,7 @@ logger = logging.getLogger(__name__)
 COLLECTOR_PROTOCOL_MIN = 1
 """The oldest protocol version the server takes of a collector."""
 
-COLLECTOR_PROTOCOL_MAX = 2
+COLLECTOR_PROTOCOL_MAX = 3
 """The newest protocol version the server takes of a collector. A change to a
 request or response shape of the collector's routes bumps it, and
 `COLLECTOR_PROTOCOL_MIN` with it when the server cannot serve the old
@@ -194,6 +207,9 @@ _TOKEN_KINDS: tuple[CallTokenKind, ...] = get_args(CallTokenKind)
 
 _WHOLE = PublishedBoundarySchema(call=1, launch=1, prompt=1, compaction=1)
 """Where a whole call starts: at the file's first of each."""
+
+type _Publication = PublicationSchema | LabelsPublicationSchema
+"""A collector's publication of one Transcript, in any of its forms."""
 
 type _Version = tuple[str, str]
 """A Component Version as a call names it: its Component's code and its
@@ -254,7 +270,7 @@ def _not_held(fact: str, place: int, did: str, held: datetime, first: datetime) 
     )
 
 
-def _name(publication: PublicationSchema) -> str:
+def _name(publication: _Publication) -> str:
     """The Transcript as a message names it: its conversation, and its
     sub-agent where it is one's thread."""
     if publication.agent_id is None:
@@ -262,8 +278,10 @@ def _name(publication: PublicationSchema) -> str:
     return f"{publication.session_id}/{publication.agent_id}"
 
 
-def _form(publication: PublicationSchema) -> str:
+def _form(publication: _Publication) -> str:
     """The call's form as its line names it (`PublicationClock`)."""
+    if isinstance(publication, LabelsPublicationSchema):
+        return "labels alone"
     form = "whole" if publication.appended is None else "appended"
     labels = "without" if publication.labelling is None else "with"
     return f"{form} {labels} labels"
@@ -373,6 +391,21 @@ def _faults(publication: PublicationSchema) -> list[str]:
                     " as none"
                 )
     return found
+
+
+def _alone_faults(publication: LabelsPublicationSchema) -> list[str]:
+    """What in a call of a Transcript's labels alone contradicts the call
+    itself or the record's rules for labels, whatever rows they label, each
+    in a line."""
+    found: list[str] = []
+    group = publication.group
+    if group is not None:
+        if publication.agent_id is not None:
+            found.append("a sub-agent's thread names no `group`")
+        found.extend(group_faults(group.name, group.summary))
+    return found + own_faults(
+        publication.labelling, publication.agent_id, appended=False
+    )
 
 
 class PublicationService:
@@ -539,11 +572,13 @@ class PublicationService:
         ids: dict[str, int] = {}
         held = self._held(publication)
         labelling = publication.labelling
-        kept = self._kept_carve(held)
+        kept = {} if held is None else self._labels.carved(held.id)
         if labelling is None:
             carved = kept
             found = carve_faults(
-                publication.calls, kept, "the labelled context parts Pilot holds"
+                openings(publication.calls),
+                kept,
+                "the labelled context parts Pilot holds",
             )
         else:
             carved = carve(labelling)
@@ -582,7 +617,101 @@ class PublicationService:
             place_launches(self.db, publication.session_id)
         return self.db.get_one(Transcript, thread_id)
 
-    def _held(self, publication: PublicationSchema) -> _Held | None:
+    def publish_labels(
+        self,
+        publication: LabelsPublicationSchema,
+        clock: PublicationClock | None = None,
+    ) -> Transcript:
+        """Take a publication of one Transcript's labels alone, and return
+        its row. `clock` is the call's, as `publish` has it: its checks, its
+        turn, its labels and the placing that follows.
+
+        After it the Transcript holds the labelling's labels and no other,
+        under the labeller's version and stamp it names, as after a whole
+        publication with that labelling, and its `collected_at` is now; its
+        facts stand, but for the carve: each Call's opening prompt's Context Part
+        is what the collector counted less the Call's labelled Context
+        Parts. A main thread is adopted by the adopted Project of the
+        `group` the call names, made where no Project holds the group, and
+        by none where it names none, and each of its Launches that a Turn
+        of Pilot's started, or a driver under a Session whose step names the
+        thread, stands under its Session and Turn (DB 538).
+
+        Raises:
+            PublicationInvalidException: the call has faults of its own, or
+                its labelling names a value no list of the labeller's
+                declares or a Document Pilot does not hold; nothing is
+                written.
+            LabelsNotAloneException: Pilot does not hold the Transcript at
+                the size and time and under the collector's version the call
+                builds on, or the labels do not fit the rows Pilot holds of
+                it; nothing is written.
+            TranscriptNotAdoptableException: the call names a group for a
+                Transcript a Session of Pilot's ran; nothing is written.
+            NoServiceUserException: the call names a group no Project
+                holds, and the stage has no service user to make its
+                Project; nothing is written.
+        """
+        if clock is None:
+            clock = PublicationClock()
+        name = _name(publication)
+        labelling = publication.labelling
+        clock.names(name, _form(publication), len(labelling.labels.calls))
+        clock.start("checks")
+        found = _alone_faults(publication)
+        if found:
+            raise PublicationInvalidException(name, found)
+        clock.start("turns")
+        conversation_turn(self.db, publication.session_id)
+        clock.start("checks")
+        held = self._held(publication)
+        found = self._labels.faults(labelling)
+        if found:
+            raise PublicationInvalidException(name, found)
+        base = publication.builds_on
+        if held is None:
+            raise LabelsNotAloneException(name, ["Pilot does not hold it"])
+        if (held.file_size, held.file_modified_at, held.version) != (
+            base.file_size,
+            base.file_modified_at,
+            base.collector,
+        ):
+            raise LabelsNotAloneException(
+                name,
+                [
+                    "Pilot holds it at another size, time or collector's version"
+                    " than the call builds on"
+                ],
+            )
+        labelled, parts = self._labels.held(held.id)
+        found = fit_faults(labelling, labelled)
+        if found:
+            raise LabelsNotAloneException(name, found)
+        adopted_by = self._adopted_by(publication)
+        clock.start("labels")
+        self._meet(Component, [LABELLER])
+        version = (LABELLER, labelling.version)
+        labelled_under = self._version_ids({version: None})[version]
+        self._labels.segments(held.id, labelling, self._labelled)
+        self._labels.write(held.id, labelling, _WHOLE, self._labelled)
+        self._labels.recarve(parts, labelled.opening, carve(labelling))
+        self.db.execute(
+            update(Transcript)
+            .where(Transcript.id == held.id)
+            .values(
+                collected_at=datetime.now(UTC),
+                adopted_project_id=adopted_by,
+                labelled_under_id=labelled_under,
+                records_stamp=labelling.stamp,
+            )
+            .execution_options(synchronize_session="fetch")
+        )
+        clock.start("placing")
+        if publication.agent_id is None:
+            place_launches(self.db, publication.session_id)
+        return self.db.get_one(Transcript, held.id)
+
+    def _held(self, publication: _Publication) -> _Held | None:
         """The Transcript as Pilot holds it; None where it does not."""
         labeller = aliased(ComponentVersion)
         return self.db.execute(
@@ -602,22 +731,6 @@ class PublicationService:
                 Transcript.agent_id.is_not_distinct_from(publication.agent_id),
             )
         ).one_or_none()
-
-    def _kept_carve(self, held: _Held | None) -> dict[str, int]:
-        """The characters the labelled Context Parts Pilot holds of the
-        Transcript carve out of each Call's opening prompt, by the Call's
-        `message_id`."""
-        if held is None:
-            return {}
-        return {
-            message_id: int(characters)
-            for message_id, characters in self.db.execute(
-                select(Call.message_id, func.sum(ContextPart.characters))
-                .join(Call, Call.id == ContextPart.call_id)
-                .where(Call.transcript_id == held.id, ContextPart.labelled.is_(True))
-                .group_by(Call.message_id)
-            )
-        }
 
     @contextmanager
     def _replayed(
@@ -987,7 +1100,7 @@ class PublicationService:
             message_id: earlier[message_id] for message_id in outside & earlier.keys()
         }
 
-    def _adopted_by(self, publication: PublicationSchema) -> uuid.UUID | None:
+    def _adopted_by(self, publication: _Publication) -> uuid.UUID | None:
         """The id of the adopted Project of the group the call names, none
         where it names none. A Session of Pilot's ran the Transcript where
         one runs a Launch of it, or names its conversation, itself or by a
@@ -1121,6 +1234,13 @@ class PublicationService:
             for used in launch.components:
                 version = (used.component, used.version)
                 named[version] = used.released_at or named.get(version)
+        return self._version_ids(named)
+
+    def _version_ids(
+        self, named: dict[_Version, datetime | None]
+    ) -> dict[_Version, int]:
+        """The id of each Component Version of `named`. One Pilot has not met
+        is written, and one it has takes the release time `named` gives."""
         held = self._held_versions(named)
         unmet = sorted(named.keys() - held.keys())
         if unmet:

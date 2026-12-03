@@ -185,6 +185,20 @@ class PublicationNotAppendableException(InvalidOperationException):
         self.error_code = "PUBLICATION_NOT_APPENDABLE"
 
 
+class LabelsNotAloneException(InvalidOperationException):
+    """Raised when a publication of a Transcript's labels alone does not
+    build on what Pilot holds of it, or its labels do not fit the rows Pilot
+    holds; `causes` names each reason, and nothing of the call is written.
+    Its code tells the collector to publish the transcript whole."""
+
+    def __init__(self, transcript: str, causes: list[str]) -> None:
+        self.causes = causes
+        super().__init__(
+            f"take the labels of transcript {transcript} alone", "; ".join(causes)
+        )
+        self.error_code = "LABELS_NOT_ALONE"
+
+
 class TranscriptNotAdoptableException(InvalidOperationException):
     """Raised when a publication names a group for a Transcript a Session of
     Pilot's ran, which no adopted Project adopts (DB 539); nothing of the

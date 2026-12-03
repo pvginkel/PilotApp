@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from pilot_collection.publication import PublicationSchema
+from pilot_collection.publication import LabelsPublicationSchema, PublicationSchema
 from pydantic import ValidationError
 
 from tests.support.publications import (
@@ -21,6 +21,7 @@ from tests.support.publications import (
     group,
     hook_run,
     labelling,
+    labels_alone,
     launch,
     prompt,
     sub_agent,
@@ -391,6 +392,54 @@ def _requesting(**made: Any) -> list[dict[str, Any]]:
 
 MADE = ("calls", 0, "tool_calls", 0)
 """Where a call's first Tool Call stands."""
+
+
+class TestLabelsPublicationSchema:
+    """A call of a Transcript's labels alone (F152.3): what it builds on and
+    its labelling, and no fact."""
+
+    def test_it_names_its_transcript_what_it_builds_on_and_its_labelling(
+        self,
+    ) -> None:
+        publication = labels_alone()
+
+        assert (publication.session_id, publication.agent_id) == (CAMP, None)
+        base = publication.builds_on
+        assert (base.file_size, base.collector) == (48_112, "1.0.0")
+        assert base.file_modified_at == STARTED + timedelta(minutes=12)
+        assert (publication.labelling.version, publication.labelling.stamp) == (
+            VERSION,
+            STAMP,
+        )
+        assert publication.group is None
+
+    def test_a_main_threads_names_its_group(self) -> None:
+        named = labels_alone(group=group()).group
+
+        assert named is not None
+        assert named.name == "Recipe box: the first menus"
+
+    @pytest.mark.parametrize("part", ["session_id", "builds_on", "labelling"])
+    def test_it_names_each(self, part: str) -> None:
+        values = labels_alone().model_dump(mode="json", exclude_unset=True)
+        del values[part]
+
+        with pytest.raises(ValidationError) as refused:
+            LabelsPublicationSchema.model_validate(values)
+
+        assert [error["loc"] for error in refused.value.errors()] == [(part,)]
+
+    @pytest.mark.parametrize(
+        "fact", ["file_size", "collector", "working_directory", "appended", "calls"]
+    )
+    def test_it_carries_no_fact(self, fact: str) -> None:
+        values = labels_alone().model_dump(mode="json", exclude_unset=True)
+        with_fact = values | {fact: whole(file_size=1).model_dump(mode="json")[fact]}
+
+        with pytest.raises(ValidationError) as refused:
+            LabelsPublicationSchema.model_validate(with_fact)
+
+        assert [error["loc"] for error in refused.value.errors()] == [(fact,)]
 
 
 class TestMadeSchema:

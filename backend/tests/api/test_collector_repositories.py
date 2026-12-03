@@ -108,7 +108,7 @@ class TestGate:
     def test_each_route_in_a_version_outside_the_range_is_426(
         self, session: DbSession, client: FlaskClient
     ) -> None:
-        headers = {**collector_headers(), "X-Pilot-Collector-Protocol": "3"}
+        headers = {**collector_headers(), "X-Pilot-Collector-Protocol": "4"}
 
         with writes(session) as wrote:
             answers = _refused(client, headers)

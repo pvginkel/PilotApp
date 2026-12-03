@@ -1,6 +1,7 @@
 """The collector's routes (F152.2, F152.3, F152.6, F152.14):
 `GET /api/collector/inventory`, `POST /api/collector/publications`,
-`PUT /api/collector/vocabularies` and `POST /api/collector/walks` under the
+`POST /api/collector/labels`, `PUT /api/collector/vocabularies` and
+`POST /api/collector/walks` under the
 collector's bearer, outside the sign-in gate, each answer pinned beside the
 protocol's version."""
 
@@ -59,6 +60,7 @@ from tests.support.publications import (
     collector_headers,
     group,
     labelling,
+    labels_alone,
     launch,
     prompt,
     sub_agent,
@@ -77,6 +79,7 @@ from tests.support.vocabularies import (
 from tests.support.working_on import Camp
 
 URL = "/api/collector/publications"
+LABELS = "/api/collector/labels"
 INVENTORY = "/api/collector/inventory"
 WALKS = "/api/collector/walks"
 VOCABULARIES = "/api/collector/vocabularies"
@@ -146,10 +149,10 @@ def _held(session: DbSession) -> dict[str, list[int]]:
 class TestCollectorProtocolVersion:
     def test_the_shapes_pinned_here_are_the_accepted_range(self) -> None:
         # A change to a shape these tests or `tests/schemas/test_publication.py`
-        # pin bumps COLLECTOR_PROTOCOL_MAX and the collector's own version in
-        # one commit, and COLLECTOR_PROTOCOL_MIN with it when the server
-        # cannot serve the old collector.
-        assert (COLLECTOR_PROTOCOL_MIN, COLLECTOR_PROTOCOL_MAX) == (1, 2)
+        # pin bumps COLLECTOR_PROTOCOL_MAX, and COLLECTOR_PROTOCOL_MIN with it
+        # when the server cannot serve the old collector. 3 adds the labels
+        # alone, a route a collector of 2 does not call.
+        assert (COLLECTOR_PROTOCOL_MIN, COLLECTOR_PROTOCOL_MAX) == (1, 3)
 
 
 class TestCollectorGate:
@@ -195,7 +198,7 @@ class TestCollectorGate:
 
         assert wrote == {}
 
-    @pytest.mark.parametrize("version", ["0", "3", "one", "+1", "1.0", ""])
+    @pytest.mark.parametrize("version", ["0", "4", "one", "+1", "1.0", ""])
     def test_a_version_outside_the_range_is_426_with_the_range(
         self,
         session: DbSession,
@@ -240,13 +243,13 @@ class TestCollectorGate:
             response = _post(client, _body(_camp()), headers)
 
         assert response.status_code == 426
-        assert response.json == {"min": 1, "max": 2}
+        assert response.json == {"min": 1, "max": 3}
         assert wrote == {}
 
     def test_the_bearer_is_asked_for_before_the_version(
         self, client: FlaskClient
     ) -> None:
-        headers = {"X-Pilot-Collector-Protocol": "3"}
+        headers = {"X-Pilot-Collector-Protocol": "4"}
 
         assert _post(client, _body(_camp()), headers).status_code == 401
 
@@ -460,7 +463,7 @@ class TestInventory:
             headers = {**collector_headers(), "Authorization": bearer}
             assert client.get(INVENTORY, headers=headers).status_code == 401
 
-    @pytest.mark.parametrize("version", ["0", "3", None])
+    @pytest.mark.parametrize("version", ["0", "4", None])
     def test_a_version_outside_the_range_is_426_with_the_range(
         self, client: FlaskClient, version: str | None
     ) -> None:
@@ -582,7 +585,7 @@ class TestEndWalk:
             headers = {**collector_headers(), "Authorization": bearer}
             assert client.post(WALKS, headers=headers).status_code == 401
 
-    @pytest.mark.parametrize("version", ["0", "3", None])
+    @pytest.mark.parametrize("version", ["0", "4", None])
     def test_a_version_outside_the_range_is_426_with_the_range(
         self, session: DbSession, client: FlaskClient, version: str | None
     ) -> None:
@@ -733,7 +736,7 @@ class TestDeclareVocabularies:
 
         assert wrote == {}
 
-    @pytest.mark.parametrize("version", ["0", "3", None])
+    @pytest.mark.parametrize("version", ["0", "4", None])
     def test_a_version_outside_the_range_is_426_with_the_range(
         self, session: DbSession, client: FlaskClient, version: str | None
     ) -> None:
@@ -1100,6 +1103,219 @@ class TestPublish:
             assert response.status_code == 405
 
 
+def _relabelled(**overrides: Any) -> dict[str, Any]:
+    """A call of `_camp`'s labels alone, under another stamp, labelling its
+    two Calls with no value."""
+    labels = {"calls": [{"id": "msg_0001"}, {"id": "msg_0002"}]}
+    values: dict[str, Any] = {"labelling": labelling(labels=labels, stamp="1:7e3b10c4")}
+    return labels_alone(**values | overrides).model_dump(mode="json")
+
+
+class TestPublishLabels:
+    @staticmethod
+    def _post(
+        client: FlaskClient,
+        body: dict[str, Any],
+        headers: dict[str, str] | None = None,
+    ) -> TestResponse:
+        return client.post(
+            LABELS,
+            json=body,
+            headers=collector_headers() if headers is None else headers,
+        )
+
+    def test_a_transcripts_labels_alone_are_204_and_pilot_holds_them(
+        self, session: DbSession, container: ServiceContainer, client: FlaskClient
+    ) -> None:
+        """Its facts stand: no row of them is written."""
+        container.vocabulary_service().declare(vocabularies())
+        labelled = _body(_camp()) | {"labelling": labelling()}
+        assert _post(client, labelled).status_code == 204
+        held = _held(session)
+        body = _relabelled()
+        first, second = body["labelling"]["labels"]["calls"]
+        first["call_class"], second["call_class"] = "chop", "stir"
+
+        with writes(session) as wrote:
+            response = self._post(client, body)
+
+        assert response.status_code == 204
+        assert response.data == b""
+        assert set(wrote) == {"transcripts", "calls"}
+        assert _held(session) == held
+        thread = session.scalars(select(Transcript)).one()
+        session.refresh(thread)
+        assert thread.records_stamp == "1:7e3b10c4"
+        assert session.scalars(
+            select(Call.call_class_code).order_by(Call.position)
+        ).all() == ["chop", "stir"]
+
+    def test_labels_built_on_another_file_are_409_and_the_whole_call_is_taken(
+        self, session: DbSession, client: FlaskClient
+    ) -> None:
+        """The code tells the collector to publish the transcript whole."""
+        assert _post(client, _body(_camp())).status_code == 204
+
+        with writes(session) as wrote:
+            response = self._post(
+                client, _relabelled(builds_on=builds_on(file_size=40_000))
+            )
+
+        assert response.status_code == 409
+        assert response.json["code"] == "LABELS_NOT_ALONE"
+        assert response.json["error"] == (
+            f"Cannot take the labels of transcript {CAMP} alone because Pilot holds"
+            " it at another size, time or collector's version than the call builds"
+            " on"
+        )
+        assert wrote == {}
+        relabelled = _relabelled()
+        whole_again = _body(_camp()) | {"labelling": relabelled["labelling"]}
+        assert _post(client, whole_again).status_code == 204
+
+    def test_labels_of_a_transcript_pilot_does_not_hold_are_409(
+        self, session: DbSession, client: FlaskClient
+    ) -> None:
+        with writes(session) as wrote:
+            response = self._post(client, _relabelled())
+
+        assert response.status_code == 409
+        assert response.json["code"] == "LABELS_NOT_ALONE"
+        assert response.json["error"] == (
+            f"Cannot take the labels of transcript {CAMP} alone because Pilot does"
+            " not hold it"
+        )
+        assert wrote == {}
+
+    def test_labels_that_do_not_fit_what_pilot_holds_are_409(
+        self, session: DbSession, client: FlaskClient
+    ) -> None:
+        assert _post(client, _body(_camp(calls=1))).status_code == 204
+
+        with writes(session) as wrote:
+            response = self._post(client, _relabelled())
+
+        assert response.status_code == 409
+        assert response.json["code"] == "LABELS_NOT_ALONE"
+        assert response.json["error"] == (
+            f"Cannot take the labels of transcript {CAMP} alone because call"
+            " `msg_0002`: no call Pilot holds"
+        )
+        assert wrote == {}
+
+    def test_labels_naming_a_group_have_the_transcript_adopted(
+        self, session: DbSession, client: FlaskClient, service_user: User
+    ) -> None:
+        """F152.8."""
+        assert _post(client, _body(_camp())).status_code == 204
+
+        response = self._post(client, _relabelled(group=group()))
+
+        assert response.status_code == 204
+        project = session.scalars(select(Project)).one()
+        assert project.adopted_group == FIRST_MENUS
+        assert session.scalars(select(Transcript.adopted_project_id)).all() == [
+            project.id
+        ]
+
+    def test_labels_that_contradict_themselves_are_400_with_every_fault_named(
+        self, session: DbSession, client: FlaskClient
+    ) -> None:
+        assert _post(client, _body(_camp())).status_code == 204
+        body = _relabelled()
+        body["labelling"]["labels"]["calls"].append({"id": "msg_0001"})
+        body["labelling"]["labels"]["segments"] = [{"position": 2, "kind": "prep"}]
+
+        with writes(session) as wrote:
+            response = self._post(client, body)
+
+        assert response.status_code == 400
+        assert response.json["code"] == "VALIDATION_FAILED"
+        assert response.json["error"] == (
+            f"Cannot take the publication of transcript {CAMP} because"
+            " call `msg_0001` is labelled 2 times;"
+            " the segments' positions are not 1 to their number, in order"
+        )
+        assert wrote == {}
+
+    def test_a_body_that_is_not_one_is_400_with_every_field_named(
+        self, session: DbSession, client: FlaskClient
+    ) -> None:
+        """It carries no fact."""
+        body = _relabelled() | {"calls": []}
+        del body["builds_on"]
+
+        with writes(session) as wrote:
+            response = self._post(client, body)
+
+        assert response.status_code == 400
+        assert {tuple(fault["loc"]) for fault in response.json} == {
+            ("builds_on",),
+            ("calls",),
+        }
+        assert wrote == {}
+
+    def test_a_call_without_the_bearer_is_401(
+        self, session: DbSession, client: FlaskClient
+    ) -> None:
+        headers = {**collector_headers(), "Authorization": "Bearer another-token"}
+
+        with writes(session) as wrote:
+            response = self._post(client, _relabelled(), headers)
+
+        assert response.status_code == 401
+        assert response.json["code"] == "AUTHENTICATION_REQUIRED"
+        assert wrote == {}
+
+    @pytest.mark.parametrize("version", ["0", "4", None])
+    def test_a_version_outside_the_range_is_426_with_the_range(
+        self, session: DbSession, client: FlaskClient, version: str | None
+    ) -> None:
+        headers = collector_headers()
+        if version is None:
+            del headers["X-Pilot-Collector-Protocol"]
+        else:
+            headers["X-Pilot-Collector-Protocol"] = version
+
+        with writes(session) as wrote:
+            response = self._post(client, _relabelled(), headers)
+
+        assert response.status_code == 426
+        assert response.json == {
+            "min": COLLECTOR_PROTOCOL_MIN,
+            "max": COLLECTOR_PROTOCOL_MAX,
+        }
+        assert wrote == {}
+
+    def test_the_route_is_outside_the_oidc_gate(
+        self, session: DbSession, oidc_app: Flask, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_app.container.config().oidc_enabled
+        assert _post(oidc_client, _body(_camp())).status_code == 204
+
+        assert self._post(oidc_client, _relabelled()).status_code == 204
+
+    def test_a_body_over_the_cap_is_413(
+        self,
+        session: DbSession,
+        app: Flask,
+        client: FlaskClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setitem(app.config, "MAX_CONTENT_LENGTH", 256)
+
+        with writes(session) as wrote:
+            response = self._post(client, _relabelled())
+
+        assert response.status_code == 413
+        assert wrote == {}
+
+    def test_no_other_method_is_served(self, client: FlaskClient) -> None:
+        for method in ("GET", "PUT", "DELETE"):
+            response = client.open(LABELS, method=method, headers=collector_headers())
+            assert response.status_code == 405
+
+
 def _lines(caplog: pytest.LogCaptureFixture) -> list[str]:
     """The publications' lines the block logged."""
     return [record.getMessage() for record in caplog.records if record.name == CLOCK]
@@ -1219,6 +1435,42 @@ class TestPublicationLine:
         assert phases == ["body", "checks", "turns"]
         assert uncommitted
 
+    def test_a_transcripts_labels_alone_log_their_line(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """No fact is written, so the line has no facts figure."""
+        assert _post(client, _body(_camp())).status_code == 204
+        caplog.clear()
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            response = client.post(
+                LABELS, json=_relabelled(), headers=collector_headers()
+            )
+
+        assert response.status_code == 204
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(
+            line, f"transcript {CAMP}, labels alone, 2 calls", "204"
+        )
+        assert phases == ["body", "checks", "turns", "labels", "placing", "commit"]
+        assert not uncommitted
+
+    def test_labels_alone_pilot_refuses_log_409_and_nothing_committed(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            response = client.post(
+                LABELS, json=_relabelled(), headers=collector_headers()
+            )
+
+        assert response.status_code == 409
+        [line] = _lines(caplog)
+        phases, uncommitted = _figures(
+            line, f"transcript {CAMP}, labels alone, 2 calls", "409"
+        )
+        assert phases == ["body", "checks", "turns"]
+        assert uncommitted
+
     def test_a_body_that_is_not_a_publication_logs_400_unread(
         self, client: FlaskClient, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -1293,5 +1545,48 @@ class TestPublicationLine:
         figures = ", ".join(f"{each} {1000 if each == phase else 0}" for each in phases)
         assert _lines(caplog) == [
             f"Publication of transcript {CAMP}, whole with labels, 2 calls:"
+            f" 204 in 1000 ms ({figures})"
+        ]
+
+    @pytest.mark.parametrize(
+        ("phase", "owner", "name"),
+        [
+            ("checks", publication_service, "_alone_faults"),
+            ("turns", publication_service, "conversation_turn"),
+            ("checks", LabelWrite, "held"),
+            ("labels", LabelWrite, "segments"),
+            ("labels", LabelWrite, "recarve"),
+            ("placing", publication_service, "place_launches"),
+            ("commit", DbSession, "commit"),
+        ],
+        ids=["faults", "turns", "held", "segments", "recarve", "placing", "commit"],
+    )
+    def test_a_second_spent_in_a_phase_of_labels_alone_is_that_phases_figure(
+        self,
+        client: FlaskClient,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+        phase: str,
+        owner: object,
+        name: str,
+    ) -> None:
+        assert _post(client, _body(_camp())).status_code == 204
+        ticks = _Ticks()
+        monkeypatch.setattr(
+            publication_clock, "time", SimpleNamespace(perf_counter=ticks.perf_counter)
+        )
+        monkeypatch.setattr(owner, name, ticks.spending(getattr(owner, name)))
+        caplog.clear()
+
+        with caplog.at_level(logging.INFO, logger=CLOCK):
+            response = client.post(
+                LABELS, json=_relabelled(), headers=collector_headers()
+            )
+
+        assert response.status_code == 204
+        phases = ("body", "checks", "turns", "labels", "placing", "commit")
+        figures = ", ".join(f"{each} {1000 if each == phase else 0}" for each in phases)
+        assert _lines(caplog) == [
+            f"Publication of transcript {CAMP}, labels alone, 2 calls:"
             f" 204 in 1000 ms ({figures})"
         ]

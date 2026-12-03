@@ -4126,7 +4126,7 @@ class TestAdmitted:
         with pytest.raises(AuthenticationException):
             publications.admit(authorization, str(COLLECTOR_PROTOCOL_MAX))
 
-    @pytest.mark.parametrize("version", [None, "", "0", "3", "one", "+1", "1.0"])
+    @pytest.mark.parametrize("version", [None, "", "0", "4", "one", "+1", "1.0"])
     def test_a_version_outside_the_range_is_refused_with_the_range(
         self, publications: PublicationService, version: str | None
     ) -> None:
