@@ -2,7 +2,7 @@
 on a day of the history over each of its ranges, and a statement that went
 to disk is named with the node that did."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from flask import Flask
@@ -25,7 +25,19 @@ from tools.timing.parts import (
     timed_runs,
 )
 
-YESTERDAY = datetime.now(UTC).date() - timedelta(days=1)
+
+def _latest_day_with_work() -> date:
+    """The latest day, yesterday or before, whose draw has a session of
+    Pilot's: the draw gives some weekdays none, and the inventory's
+    conversations are those sessions."""
+    for back in range(1, 15):
+        day = datetime.now(UTC).date() - timedelta(days=back)
+        if any(s.ran is not None for s in draw(day, 400).scenario.sessions):
+            return day
+    raise AssertionError("no day of the last fortnight draws a session of Pilot's")
+
+
+YESTERDAY = _latest_day_with_work()
 
 
 @pytest.fixture
