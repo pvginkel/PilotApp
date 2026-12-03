@@ -1372,8 +1372,9 @@ class TestNotificationReconcileServiceSpacing:
         """V11: two changes inside the window come to one push at its end,
         the latest; the wait holds no turn and no database connection."""
         project_id = _project(container)
+        clock = _Clock()
         built = _service(
-            container, supervise, web_push_service, spacing_seconds=SPACING
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
         )
         _ask(container, project_id)
         _reconcile(built, project_id)
@@ -1393,7 +1394,7 @@ class TestNotificationReconcileServiceSpacing:
             if waits == 1:
                 _ask(container, project_id, "Which stove?")
 
-        built.service.reconcile(project_id, _Window(in_the_window))
+        built.service.reconcile(project_id, _ClockedWindow(in_the_window, clock))
 
         assert during[0] == (0, 1, True)
         assert [
@@ -1414,8 +1415,9 @@ class TestNotificationReconcileServiceSpacing:
         """What the compare forgot inside the window is rolled back, so that
         the compare at its end still finds the update due."""
         project_id = _project(container)
+        clock = _Clock()
         built = _service(
-            container, supervise, web_push_service, spacing_seconds=SPACING
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
         )
         tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
         site = _bear(container, project_id, "decision", "Which site?", DECISION)
@@ -1425,7 +1427,9 @@ class TestNotificationReconcileServiceSpacing:
 
         built.service.reconcile(
             project_id,
-            _Window(lambda waits: during.append(_seen(container, project_id))),
+            _ClockedWindow(
+                lambda waits: during.append(_seen(container, project_id)), clock
+            ),
         )
 
         assert during == [{tent, site}]
@@ -1443,8 +1447,9 @@ class TestNotificationReconcileServiceSpacing:
         supervise: Supervise,
     ) -> None:
         project_id = _project(container)
+        clock = _Clock()
         built = _service(
-            container, supervise, web_push_service, spacing_seconds=SPACING
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
         )
         _ask(container, project_id)
         _reconcile(built, project_id)
@@ -1454,7 +1459,7 @@ class TestNotificationReconcileServiceSpacing:
             if waits == 1:
                 _answer(container, "ada", site, "Dome")
 
-        built.service.reconcile(project_id, _Window(answer))
+        built.service.reconcile(project_id, _ClockedWindow(answer, clock))
 
         assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
             "Which tent?"
@@ -1514,8 +1519,9 @@ class TestNotificationReconcileServiceSpacing:
         supervise: Supervise,
     ) -> None:
         project_id = _project(container, ("ada", "ben"))
+        clock = _Clock()
         built = _service(
-            container, supervise, web_push_service, spacing_seconds=SPACING
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
         )
         _ask(container, project_id)
         _reconcile(built, project_id)
@@ -1527,7 +1533,7 @@ class TestNotificationReconcileServiceSpacing:
         def in_the_window(waits: int) -> None:
             pushed.append(len(_pushes(fake_push_service, browsers["ada"])))
 
-        built.service.reconcile(project_id, _Window(in_the_window))
+        built.service.reconcile(project_id, _ClockedWindow(in_the_window, clock))
 
         assert pushed[0] == 1
         assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
@@ -1547,12 +1553,15 @@ class TestNotificationReconcileServiceSpacing:
         nothing; what it held is unshown in the record, which the new one's
         next reconcile of the member pushes."""
         project_id = _project(container)
-        old = _service(container, supervise, web_push_service, spacing_seconds=SPACING)
+        clock = _Clock()
+        old = _service(
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
+        )
         new = _service(container, supervise, web_push_service)
         _ask(container, project_id)
         _reconcile(old, project_id)
         _ask(container, project_id, "Which site?")
-        handle = _Window(lambda waits: handle._request_stop())
+        handle = _ClockedWindow(lambda waits: handle._request_stop(), clock)
 
         old.service.reconcile(project_id, handle)
 
@@ -1602,8 +1611,13 @@ class TestNotificationReconcileServiceSpacing:
         of the old one's push, and of the two reconciles inside it one
         pushes."""
         project_id = _project(container)
-        old = _service(container, supervise, web_push_service, spacing_seconds=SPACING)
-        new = _service(container, supervise, web_push_service, spacing_seconds=SPACING)
+        clock = _Clock()
+        old = _service(
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
+        )
+        new = _service(
+            container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
+        )
         _ask(container, project_id)
         _reconcile(old, project_id)
         first = _sent_at(container, project_id)
@@ -1615,9 +1629,9 @@ class TestNotificationReconcileServiceSpacing:
             during.append(len(_pushes(fake_push_service, browsers["ada"])))
             if waits == 1:
                 _ask(container, project_id, "Which stove?")
-                _reconcile(old, project_id)
+                old.service.reconcile(project_id, _ClockedWindow(lambda _: None, clock))
 
-        new.service.reconcile(project_id, _Window(old_reconciles_too))
+        new.service.reconcile(project_id, _ClockedWindow(old_reconciles_too, clock))
 
         assert during[0] == 1
         assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
