@@ -9,17 +9,21 @@ labeller's labels: a menu with a course in it, which the work item's Launch
 carried out, the menu's planned dishes, and its first two Calls' labels.
 """
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.dashboard import bounds
 from app.dashboard.assembly import assemble
 from app.dashboard.catalogue import Catalogue, Path
 from app.models import (
@@ -361,3 +365,17 @@ def sent(db: DbSession) -> Iterator[list[str]]:
         yield statements
     finally:
         event.remove(bind, "before_cursor_execute", kept)
+
+
+@contextmanager
+def clock_stopped() -> Iterator[None]:
+    """The dashboard engine's bounds on a clock standing still while the
+    block runs: what is left of a read's deadline, at its wait for a slot,
+    at a hold and at each statement, is its whole timeout, however long a
+    loaded run took to get there. Only `app.dashboard.bounds`' own name
+    `time` is replaced: its waits, a slot's and a hold's, still take their
+    timeout on threading's clock, and PostgreSQL still ends a statement at
+    its `statement_timeout`."""
+    stopped = time.monotonic()
+    with patch.object(bounds, "time", SimpleNamespace(monotonic=lambda: stopped)):
+        yield

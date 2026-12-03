@@ -35,7 +35,7 @@ from app.exceptions import (
 )
 from app.models import Project, User
 from app.services.container import ServiceContainer
-from tests.support.dashboard import Record, record, sent
+from tests.support.dashboard import Record, clock_stopped, record, sent
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -216,7 +216,7 @@ class TestAttributes:
         bounds.timeout_seconds = 0.5
         bounds.hold(True)
         try:
-            with pytest.raises(QueryRefusedException) as refused:
+            with clock_stopped(), pytest.raises(QueryRefusedException) as refused:
                 service.attributes(
                     _view(container, "t=all"),
                     NOW,

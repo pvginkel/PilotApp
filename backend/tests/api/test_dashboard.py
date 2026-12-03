@@ -43,7 +43,7 @@ from app.models.reference import NumberFormat, Origin, SessionState, UserKind
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection
 from tests.support import transcripts
-from tests.support.dashboard import Record, record
+from tests.support.dashboard import Record, clock_stopped, record
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import work_unit
@@ -1186,6 +1186,7 @@ class TestGetSeriesEvents:
         other = DbSession(bind=bind.engine)
         try:
             with (
+                clock_stopped(),
                 container.dashboard_bounds.override(providers.Object(bounds)),
                 bounds.read(other),
             ):
@@ -1236,6 +1237,7 @@ def _busy(
     other = DbSession(bind=bind.engine)
     try:
         with (
+            clock_stopped(),
             container.dashboard_bounds.override(providers.Object(bounds)),
             bounds.read(other),
         ):
@@ -2112,6 +2114,7 @@ class TestStartQuickFilterCounts:
         bounds = Bounds(timeout_seconds=0.2, at_once=1, pool=5)
 
         with (
+            clock_stopped(),
             container.dashboard_bounds.override(providers.Object(bounds)),
             scoped_session(container) as other,
             bounds.read(other),
@@ -2190,6 +2193,7 @@ def _busy_post(
     other = DbSession(bind=bind.engine)
     try:
         with (
+            clock_stopped(),
             container.dashboard_bounds.override(providers.Object(bounds)),
             bounds.read(other),
         ):
@@ -2274,6 +2278,7 @@ class TestGetValues:
         other = DbSession(bind=bind.engine)
         try:
             with (
+                clock_stopped(),
                 container.dashboard_bounds.override(providers.Object(bounds)),
                 bounds.read(other),
             ):
