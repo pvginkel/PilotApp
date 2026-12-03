@@ -1,18 +1,23 @@
 """The timing's parts (`tools/timing/parts.py`, F154.9): every part reads
-on a day of the history over each of its ranges, and a statement that went
-to disk is named with the node that did."""
+on a day of the history over each of its ranges, its answer digested alike
+read twice; a statement is explained where its read sends it, under the
+settings the read set, and read for what went to disk, its widest row, its
+workers and its sub-selects; and a timing reads its record at one instant,
+keeping figures and digests alone."""
 
+import json
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Any
 
 import pytest
 from flask import Flask
-from flask.testing import FlaskClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session as DbSession
 
 from app.models.call import Call
 from app.services.container import ServiceContainer
-from tests.support.publications import collector_headers
 from tools.timing.history import _Writer, draw
 from tools.timing.parts import (
     EACH_ITEM,
@@ -21,7 +26,9 @@ from tools.timing.parts import (
     RUNS,
     Part,
     Timing,
-    explained,
+    digest,
+    explaining,
+    reading,
     timed_runs,
 )
 
@@ -60,34 +67,19 @@ def written(session: DbSession, container: ServiceContainer) -> str:
 
 
 @pytest.mark.parametrize("part", PARTS, ids=lambda part: part.key)
-def test_every_part_reads_over_each_of_its_ranges(
-    part: Part,
-    written: str,
-    client: FlaskClient,
-    container: ServiceContainer,
+def test_every_part_reads_alike_twice_over_each_of_its_ranges(
+    part: Part, written: str, app: Flask
 ) -> None:
+    timing = Timing(app)
+    timing.conversation_id = written
     for range_ in part.ranges:
         state = part.state.format(t=range_, x="0")
-        if part.collector:
-            assert part.route is not None
-            answer = client.get(part.route, headers=collector_headers())
-            assert answer.status_code == 200, answer.get_json()
-            continue
-        if part.route is None:
-            view = container.address_service().view(state)
-            counts = container.counts_service()
-            found = (
-                counts.attributes(view, datetime.now(UTC))
-                if part.key == "attributes"
-                else counts.quick_filters(view, datetime.now(UTC))
-            )
-            assert found
-            continue
-        answer = client.get(
-            part.route.format(conversation=written),
-            query_string=[("state", state), *part.query],
-        )
-        assert answer.status_code == 200, answer.get_json()
+        read = timing._reader(part, state if part.collector else timing.fixed(state))
+
+        first = read()
+
+        assert first
+        assert digest(read()) == digest(first)
 
 
 def test_the_inventory_is_read_under_the_collectors_bearer(
@@ -111,38 +103,175 @@ def test_a_part_whose_first_read_is_long_is_timed_once() -> None:
     assert timed_runs(LONG_MS + 1) == 1
 
 
-class TestExplained:
+@dataclass(frozen=True)
+class _Count:
+    label: str
+    count: int
+
+
+class TestDigest:
+    def test_a_numbers_last_bits_leave_it_alike(self) -> None:
+        assert digest({"values": [0.1 + 0.2]}) == digest({"values": [0.3]})
+
+    def test_a_whole_number_is_alike_whatever_its_type(self) -> None:
+        assert digest([5, 5.0, Decimal("5.000")]) == digest([5, 5, 5])
+
+    def test_a_moved_figure_or_order_changes_it(self) -> None:
+        assert digest({"values": [1.5, 2]}) != digest({"values": [1.6, 2]})
+        assert digest({"values": [1.5, 2]}) != digest({"values": [2, 1.5]})
+
+    def test_a_dataclass_is_read_by_its_fields(self) -> None:
+        assert digest((_Count("a", 1),)) == digest([{"label": "a", "count": 1}])
+
+
+class TestExplaining:
     def test_a_sort_past_the_memory_is_named_as_gone_to_disk(
         self, session: DbSession
     ) -> None:
         session.execute(select(func.set_config("work_mem", "64kB", True)))
 
-        found = explained(
-            session.connection(),
-            [("SELECT g FROM generate_series(1, 20000) AS g ORDER BY g DESC", {})],
-        )
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text("SELECT g FROM generate_series(1, 20000) AS g ORDER BY g DESC")
+            )
 
         assert len(found) == 1
         assert found[0].temp_blocks > 0
         assert [spill.split(",")[0] for spill in found[0].spills] == ["Sort to disk"]
 
     def test_a_statement_in_memory_names_none(self, session: DbSession) -> None:
-        found = explained(
-            session.connection(),
-            [("SELECT g FROM generate_series(1, %(n)s) AS g ORDER BY g", {"n": 50})],
-        )
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text("SELECT g FROM generate_series(1, :n) AS g ORDER BY g"),
+                {"n": 50},
+            )
 
         assert (found[0].temp_blocks, found[0].spills) == (0, [])
 
-    def test_it_runs_read_only(self, session: DbSession) -> None:
-        with pytest.raises(Exception, match="read-only transaction"):
-            explained(
-                session.connection(),
-                [
-                    (
-                        "INSERT INTO environments (id, name, exempt) "
-                        "VALUES ('gone', 'gone', false)",
-                        {},
-                    )
-                ],
+    def test_it_plans_a_statement_under_the_settings_its_read_set(
+        self, session: DbSession
+    ) -> None:
+        session.execute(text("SET LOCAL max_parallel_workers_per_gather = 0"))
+
+        with explaining(session.get_bind()) as found:
+            session.execute(text("SELECT count(*) FROM generate_series(1, 10)"))
+
+        assert found[0].settings["max_parallel_workers_per_gather"] == "0"
+
+    def test_the_workers_a_gather_planned_are_read(self, session: DbSession) -> None:
+        session.execute(text("SET LOCAL debug_parallel_query = on"))
+
+        with explaining(session.get_bind()) as found:
+            session.execute(text("SELECT count(*) FROM generate_series(1, 10)"))
+
+        assert found[0].workers_planned == 1
+
+    def test_a_correlated_sub_select_is_read_with_a_loop_a_row(
+        self, session: DbSession
+    ) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text(
+                    "SELECT g, (SELECT count(*) FROM generate_series(1, g)) "
+                    "FROM generate_series(1, 10) AS g"
+                )
             )
+
+        assert found[0].subplans == [10]
+
+    def test_the_widest_row_is_read_with_its_node(self, session: DbSession) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text(
+                    "SELECT g::bigint AS a, g::bigint AS b FROM generate_series(1, 10) AS g"
+                )
+            )
+
+        assert (found[0].width, found[0].widest) == (16, "Function Scan")
+
+    def test_a_string_literal_is_blanked_in_its_head(self, session: DbSession) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(text("SELECT 'a name of the record''s' AS name"))
+
+        assert found[0].head == "SELECT '…' AS name"
+
+    def test_a_write_is_not_explained(self, session: DbSession) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text(
+                    "INSERT INTO environments (id, name, exempt) "
+                    "VALUES ('gone', 'gone', false)"
+                )
+            )
+
+        assert found == []
+        assert (
+            session.execute(
+                text("SELECT count(*) FROM environments WHERE id = 'gone'")
+            ).scalar_one()
+            == 1
+        )
+
+
+def test_the_workers_of_every_gather_are_summed() -> None:
+    plan: dict[str, Any] = {
+        "Execution Time": 1.0,
+        "Plan": {
+            "Node Type": "Gather",
+            "Plan Width": 8,
+            "Workers Planned": 2,
+            "Workers Launched": 1,
+            "Plans": [
+                {
+                    "Node Type": "Gather Merge",
+                    "Parent Relationship": "InitPlan",
+                    "Plan Width": 8,
+                    "Workers Planned": 2,
+                    "Workers Launched": 2,
+                }
+            ],
+        },
+    }
+
+    found = reading("SELECT 1", plan)
+
+    assert (found.workers_planned, found.workers_launched, found.subplans) == (4, 3, [])
+
+
+class TestTiming:
+    def test_it_reads_the_record_at_its_last_call_keeping_figures_alone(
+        self, written: str, app: Flask, session: DbSession
+    ) -> None:
+        found = Timing(app).run({"attributes", "calls"})
+
+        last = session.scalars(select(func.max(Call.completed_at))).one()
+        assert found["at"] == last.isoformat()
+        assert [(p["key"], p["range"]) for p in found["parts"]] == [
+            ("attributes", "all"),
+            ("attributes", "lqw"),
+            ("calls", "all"),
+            ("calls", "lqw"),
+        ]
+        for part in found["parts"]:
+            assert (part["error"], part["steady"], part["same"]) == (None, True, None)
+            assert part["digest"] and part["statements"]
+        assert {"work_mem", "max_parallel_workers_per_gather"} <= found[
+            "settings"
+        ].keys()
+        assert written not in json.dumps(found, default=str)
+
+    def test_a_timing_after_reads_at_the_one_before_and_compares_each_answer(
+        self, written: str, app: Flask
+    ) -> None:
+        before = Timing(app).run({"rows"}, at=datetime(2026, 1, 5, tzinfo=UTC))
+        before["parts"][1]["digest"] = "moved"
+        before["thresholds"] = {"all": "1.00", "lqw": "2.00"}
+
+        after = Timing(app).run({"rows", "threshold"}, before=before)
+
+        assert (after["at"], after["thresholds"]) == (
+            before["at"],
+            before["thresholds"],
+        )
+        assert [p["same"] for p in after["parts"]] == [True, False, None, None]
+        assert "gt,1.00" in after["parts"][2]["state"]

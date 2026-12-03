@@ -8,7 +8,8 @@ the last one wrote instead of writing it again.
     python3 tools/timing/instance.py down    # the instance, its volume, its Secret
 
 A timing ends with `stop`, which frees the instance's memory and CPUs and
-keeps its database; `down` is for a history to be thrown away. Run where
+keeps its databases, the history's `pilot` and production's copy
+(`production.py`); `down` is for both to be thrown away. Run where
 `kubectl` is, with a context that writes `development` (in a KubeCoder
 environment, `cexec iac`). Its superuser's password is drawn at the first
 `up` into the Secret `pilot-timing`, which the database's volume was made
