@@ -25,6 +25,7 @@ import pytest
 from flask import Flask
 from pilot_collection.publication import PublicationSchema
 from sqlalchemy import func, select, text, update
+from sqlalchemy.event import listen, remove
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -280,6 +281,20 @@ def _grown(**overrides: Any) -> PublicationSchema:
         "calls": [_calls()[3], call(5, prompt=3, predecessor="msg_0004")],
     }
     return appended(**values | overrides)
+
+
+_FACTS = (
+    Launch,
+    LaunchComponent,
+    Prompt,
+    HookRun,
+    Compaction,
+    Call,
+    ToolCall,
+    Event,
+    ContextPart,
+)
+"""The entities whose rows a publication writes under its Transcript."""
 
 
 def _count(db: DbSession, entity: type) -> int:
@@ -1340,6 +1355,30 @@ class TestRepublished:
 
         assert wrote == {"transcripts": Written(updated=1)}
         assert _ids(session) == ids
+
+    @pytest.mark.parametrize("again", [_camp, _grown], ids=["whole", "appended"])
+    def test_no_row_it_holds_is_loaded_to_be_compared(
+        self,
+        session: DbSession,
+        publications: PublicationService,
+        again: Any,
+    ) -> None:
+        """A call with no labelling: what Pilot holds of the transcript is
+        compared with the call in the statements that write it."""
+        publications.publish(_camp())
+        loaded: list[str] = []
+
+        def load(_session: DbSession, row: Any) -> None:
+            if isinstance(row, _FACTS):
+                loaded.append(type(row).__tablename__)
+
+        listen(session, "loaded_as_persistent", load)
+        try:
+            publications.publish(again())
+        finally:
+            remove(session, "loaded_as_persistent", load)
+
+        assert loaded == []
 
     def test_a_call_whose_tokens_differ_is_priced_again(
         self, session: DbSession, publications: PublicationService

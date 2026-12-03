@@ -19,7 +19,8 @@ it, and never removed.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
+from datetime import datetime
 from typing import Any
 
 from pilot_collection.publication import (
@@ -45,15 +46,28 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app.models import Commit, File, FileEdit, Repository, ToolCall
+from app.services import bulk_write
 from app.services.commit_tie import Held, Read, tie
 
 logger = logging.getLogger(__name__)
 
 EDITS = ("Edit", "Write")
 """The Tools whose successful call makes a File Edit (DB 579)."""
+
+type Wrote = Callable[[type[Any], Iterable[Any]], None]
+"""What is told the keys of the rows of an entity that a statement wrote."""
+
+_EDIT_KEY = ("tool_call_id", "file_id")
+
+type _Held = Row[int, int | None, int, str | None, str, datetime | None]
+"""A Commit of a Tool Call the call names, as `_commits` reads it."""
+
+type _Loose = Row[int, int, str | None, str, datetime | None]
+"""A Commit no Tool Call holds, as `_loose` reads it."""
 
 COMMITS_LOCK = 283
 """The advisory lock's class of the commits' turn: a read of a Repository's
@@ -105,7 +119,7 @@ def made_faults(publication: PublicationSchema) -> list[str]:
 
 
 def _tied(
-    row: Commit, wanted: list[PublishedCommitSchema], repositories: dict[str, int]
+    row: _Held, wanted: list[PublishedCommitSchema], repositories: dict[str, int]
 ) -> PublishedCommitSchema | None:
     """The commit among its Tool Call's that a Commit read from its
     Repository is, by the rule that tied the two (DB 577): of its
@@ -168,11 +182,13 @@ class CommitWrite:
         made: dict[str, int],
         repositories: dict[str, int],
         transcript: str,
+        wrote: Wrote,
     ) -> None:
         """The commits and the file edits of each Tool Call the call names
         as the call has them; `made` is each one's id by its `tool_use_id`,
-        `repositories` each Repository's by its name (`repositories`), and
-        `transcript` names the Transcript in what is logged."""
+        `repositories` each Repository's by its name (`repositories`),
+        `transcript` names the Transcript in what is logged, and `wrote` is
+        told the keys of the rows written."""
         requested = [
             (made[tool_call.tool_use_id], tool_call) for tool_call in _requested(calls)
         ]
@@ -181,8 +197,8 @@ class CommitWrite:
         ids = literal(
             [tool_call_id for tool_call_id, _ in requested], ARRAY(BigInteger)
         )
-        self._commits(requested, ids, repositories, transcript)
-        self._edits(requested, ids, repositories)
+        self._commits(requested, ids, repositories, transcript, wrote)
+        self._edits(requested, ids, repositories, wrote)
 
     def unmade(self, entity: type[Any], ids: Sequence[int]) -> None:
         """Delete the Commits that no read of their Repository completed of
@@ -205,6 +221,7 @@ class CommitWrite:
         ids: Any,
         repositories: dict[str, int],
         transcript: str,
+        wrote: Wrote,
     ) -> None:
         """Each Tool Call's Commits as its call names them. A read one keeps
         the commit it was tied by, and is left with no Tool Call where none
@@ -213,12 +230,22 @@ class CommitWrite:
         hash names a Commit a Tool Call holds is not held; a read Commit no
         Tool Call holds that the tie gives one becomes its Tool Call's; the
         rest are held new, in the call's order."""
-        held: dict[int, list[Commit]] = {}
-        for row in self.db.scalars(
-            select(Commit).where(Commit.tool_call_id == any_(ids)).order_by(Commit.id)
+        held: dict[int, list[_Held]] = {}
+        for row in self.db.execute(
+            select(
+                Commit.id,
+                Commit.tool_call_id,
+                Commit.repository_id,
+                Commit.sha,
+                Commit.subject,
+                Commit.lines_read_at,
+            )
+            .where(Commit.tool_call_id == any_(ids))
+            .order_by(Commit.id)
         ):
-            assert row.tool_call_id is not None
             held.setdefault(row.tool_call_id, []).append(row)
+        untied: list[dict[str, Any]] = []
+        gone: list[int] = []
         new: list[tuple[int, str, PublishedCommitSchema]] = []
         for tool_call_id, tool_call in requested:
             wanted = list(tool_call.commits)
@@ -228,7 +255,7 @@ class CommitWrite:
                     continue
                 own = _tied(row, wanted, repositories)
                 if own is None:
-                    row.tool_call_id = None
+                    untied.append({"id": row.id, "tool_call_id": None})
                 else:
                     wanted.remove(own)
             for row in rows:
@@ -244,13 +271,20 @@ class CommitWrite:
                     None,
                 )
                 if same is None:
-                    self.db.delete(row)
+                    gone.append(row.id)
                 else:
                     wanted.remove(same)
             new.extend(
                 (tool_call_id, tool_call.tool_use_id, commit) for commit in wanted
             )
-        self.db.flush()
+        wrote(Commit, bulk_write.write_differing(self.db, Commit, untied))
+        if gone:
+            self.db.execute(
+                delete(Commit).where(
+                    Commit.id == any_(literal(gone, ARRAY(BigInteger)))
+                )
+            )
+            wrote(Commit, gone)
         if not new:
             return
 
@@ -273,8 +307,9 @@ class CommitWrite:
                 continue
             kept.append((tool_call_id, tool_use_id, commit))
         by_request = {tool_call.tool_use_id: tool_call for _, tool_call in requested}
-        tied: set[int] = set()
-        for repository_id, rows in loose.items():
+        tied: list[dict[str, Any]] = []
+        places: set[int] = set()
+        for repository_id, read in loose.items():
             ours = [
                 (place, made)
                 for place, made in enumerate(kept)
@@ -291,22 +326,27 @@ class CommitWrite:
                     )
                     for place, (_, tool_use_id, commit) in ours
                 ],
-                [_read(row) for row in rows],
+                [_read(row) for row in read],
             ):
-                self.db.get_one(Commit, made.key).tool_call_id = kept[named.key][0]
-                tied.add(named.key)
-        for place, (tool_call_id, _, commit) in enumerate(kept):
-            if place in tied:
-                continue
-            self.db.add(
-                Commit(
-                    repository_id=repositories[commit.repository],
-                    sha=commit.sha,
-                    subject=commit.subject,
-                    tool_call_id=tool_call_id,
-                )
-            )
-        self.db.flush()
+                tied.append({"id": made.key, "tool_call_id": kept[named.key][0]})
+                places.add(named.key)
+        wrote(Commit, bulk_write.write_differing(self.db, Commit, tied))
+        commits = [
+            {
+                "repository_id": repositories[commit.repository],
+                "sha": commit.sha,
+                "subject": commit.subject,
+                "tool_call_id": tool_call_id,
+            }
+            for place, (tool_call_id, _, commit) in enumerate(kept)
+            if place not in places
+        ]
+        for values, commit_id in zip(
+            commits, bulk_write.next_ids(self.db, Commit, len(commits)), strict=True
+        ):
+            values["id"] = commit_id
+        bulk_write.write_new(self.db, Commit, commits)
+        wrote(Commit, (values["id"] for values in commits))
 
     def _taken(
         self,
@@ -333,7 +373,7 @@ class CommitWrite:
         self,
         new: list[tuple[int, str, PublishedCommitSchema]],
         repositories: dict[str, int],
-    ) -> dict[int, list[Commit]]:
+    ) -> dict[int, list[_Loose]]:
         """The Commits a read of their Repository gave that no Tool Call
         holds, by their Repository's id, among those a new commit's hash
         names or whose subject it has: those a new commit may complete,
@@ -341,9 +381,15 @@ class CommitWrite:
         subjects = sorted(
             {(repositories[commit.repository], commit.subject) for _, _, commit in new}
         )
-        loose: dict[int, list[Commit]] = {}
-        for row in self.db.scalars(
-            select(Commit)
+        loose: dict[int, list[_Loose]] = {}
+        for row in self.db.execute(
+            select(
+                Commit.id,
+                Commit.repository_id,
+                Commit.sha,
+                Commit.subject,
+                Commit.made_at,
+            )
             .where(
                 Commit.tool_call_id.is_(None),
                 Commit.lines_read_at.is_not(None),
@@ -363,6 +409,7 @@ class CommitWrite:
         requested: list[tuple[int, PublishedToolCallSchema]],
         ids: Any,
         repositories: dict[str, int],
+        wrote: Wrote,
     ) -> None:
         """Each Tool Call's File Edits as its call names them, by their
         File: a held one whose lines differ is written in place, one the
@@ -376,31 +423,36 @@ class CommitWrite:
                 }
             )
         )
-        held = {
-            (row.tool_call_id, row.file_id): row
-            for row in self.db.scalars(
-                select(FileEdit).where(FileEdit.tool_call_id == any_(ids))
+        held = set(
+            self.db.execute(
+                select(FileEdit.tool_call_id, FileEdit.file_id).where(
+                    FileEdit.tool_call_id == any_(ids)
+                )
+            ).all()
+        )
+        edits = [
+            {
+                "tool_call_id": tool_call_id,
+                "file_id": files[repositories[edit.repository], edit.path],
+                "lines_added": edit.lines_added,
+                "lines_removed": edit.lines_removed,
+            }
+            for tool_call_id, tool_call in requested
+            for edit in tool_call.file_edits
+        ]
+        met = [edit for edit in edits if bulk_write.key_of(edit, _EDIT_KEY) in held]
+        wrote(FileEdit, bulk_write.write_differing(self.db, FileEdit, met, _EDIT_KEY))
+        new = [edit for edit in edits if bulk_write.key_of(edit, _EDIT_KEY) not in held]
+        bulk_write.write_new(self.db, FileEdit, new)
+        wrote(FileEdit, (bulk_write.key_of(edit, _EDIT_KEY) for edit in new))
+        gone = sorted(held - {bulk_write.key_of(edit, _EDIT_KEY) for edit in edits})
+        if gone:
+            self.db.execute(
+                delete(FileEdit).where(
+                    tuple_(FileEdit.tool_call_id, FileEdit.file_id).in_(gone)
+                )
             )
-        }
-        for tool_call_id, tool_call in requested:
-            for edit in tool_call.file_edits:
-                file_id = files[repositories[edit.repository], edit.path]
-                row = held.pop((tool_call_id, file_id), None)
-                if row is None:
-                    self.db.add(
-                        FileEdit(
-                            tool_call_id=tool_call_id,
-                            file_id=file_id,
-                            lines_added=edit.lines_added,
-                            lines_removed=edit.lines_removed,
-                        )
-                    )
-                else:
-                    row.lines_added = edit.lines_added
-                    row.lines_removed = edit.lines_removed
-        for row in held.values():
-            self.db.delete(row)
-        self.db.flush()
+            wrote(FileEdit, gone)
 
     def files(self, paths: list[tuple[int, str]]) -> dict[tuple[int, str], int]:
         """The id of each File by its Repository's id and its path, in
@@ -469,7 +521,7 @@ def _named(
     ]
 
 
-def _read(row: Commit) -> Read:
+def _read(row: _Loose) -> Read:
     assert row.sha is not None and row.made_at is not None
     return Read(key=row.id, sha=row.sha, subject=row.subject, made_at=row.made_at)
 

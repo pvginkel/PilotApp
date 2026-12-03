@@ -3,7 +3,9 @@ decisions 79 and 81; F152.3, F152.4).
 
 A whole publication leaves Pilot holding what the call says of the
 Transcript, in the caller's transaction, and writes only the rows that
-differ. A row keeps its identity, and whatever Pilot set on it, wherever the
+differ, compared with what Pilot holds in the statements that write them
+(`bulk_write`): no row Pilot holds of the Transcript's facts is loaded. A
+row keeps its identity, and whatever Pilot set on it, wherever the
 call names the same fact again: a Call by its `message_id`, a Tool Call by
 its `tool_use_id`, a Launch by its place among its Transcript's Launches, a
 Prompt, a Hook Run, a Compaction, an Event and a Context Part by their place
@@ -79,7 +81,8 @@ import logging
 import re
 import uuid
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any, get_args
@@ -103,6 +106,7 @@ from sqlalchemy import (
     func,
     inspect,
     literal,
+    or_,
     select,
     tuple_,
     update,
@@ -125,7 +129,6 @@ from app.exceptions import (
 )
 from app.models import (
     Call,
-    Commit,
     Compaction,
     CompactionTrigger,
     Component,
@@ -136,7 +139,6 @@ from app.models import (
     Environment,
     Event,
     EventKind,
-    FileEdit,
     HookRun,
     Launch,
     LaunchComponent,
@@ -152,7 +154,7 @@ from app.models import (
 )
 from app.models import Session as AgentSession
 from app.models.call import RECORDED_ELSEWHERE
-from app.services import labeller_context
+from app.services import bulk_write, labeller_context
 from app.services.adoption_service import AdoptionService, group_faults
 from app.services.call_caches import caches, hold_sub_agents_calls
 from app.services.commit_write import CommitWrite, commits_turn, made_faults
@@ -201,9 +203,9 @@ type _Version = tuple[str, str]
 """A Component Version as a call names it: its Component's code and its
 version."""
 
-type _Surplus = dict[type[Any], list[Any]]
-"""The held rows past the last the call names under their parent, by
-entity."""
+type _Surplus = dict[type[Any], list[int]]
+"""The ids of the held rows past the last the call names under their
+parent, by entity."""
 
 type _Held = Row[uuid.UUID, int, datetime, int, str, str | None, str | None]
 """A Transcript as Pilot holds it (`PublicationService._held`): its id, its
@@ -211,55 +213,32 @@ type _Held = Row[uuid.UUID, int, datetime, int, str, str | None, str | None]
 it was read under, and the labeller's version it was `labelled_under` and its
 `records_stamp`."""
 
-_FACTS: tuple[type[Any], ...] = (
-    Launch,
-    LaunchComponent,
-    Prompt,
-    HookRun,
-    Compaction,
-    Call,
-    ToolCall,
-    Event,
-    ContextPart,
-    Commit,
-    FileEdit,
-)
-"""The entities whose rows a publication writes under its Transcript, its
-Tool Calls' Commits and File Edits among them."""
-
 
 class _Replay:
     """The rows under a Transcript that a write changes, adds and removes,
-    counted by table from its making to its `end`: its facts', and its
-    labels' where `labels`. A row that goes with the one it hangs on is not
-    counted, and neither is a prompt's Context Part whose carve alone moved
-    (`carved`)."""
+    counted by table from its making to its `end`: its facts', which its
+    statements tell it of (`wrote`), and its labels', which its flushes
+    show, where `labels`. A row that goes with the one it hangs on is not
+    counted, and neither is a prompt's Context Part whose carve alone
+    moved."""
 
     def __init__(self, session: Session, labels: bool) -> None:
         self._session = session
         self._labels = labels
-        self._facts: set[Any] = set()
+        self._facts: dict[str, set[Any]] = {}
         self._labelled: set[Any] = set()
-        self._carved: set[Any] = set()
-        self._removed: Counter[str] = Counter()
         listen(session, "before_flush", self._flushing)
 
-    def removed(self, entity: type[Any], rows: int) -> None:
-        """Count the entity's rows a statement removes, which no flush
-        shows."""
-        if entity in _FACTS:
-            self._removed[entity.__tablename__] += rows
-
-    def carved(self, row: ContextPart) -> None:
-        """Count no change of the prompt's part's `characters`: what the
-        collector counted of it is what Pilot held."""
-        self._carved.add(row)
+    def wrote(self, entity: type[Any], keys: Iterable[Any]) -> None:
+        """Count the entity's rows of those keys, which a statement
+        wrote."""
+        self._facts.setdefault(entity.__tablename__, set()).update(keys)
 
     def end(self) -> tuple[dict[str, int], dict[str, int]]:
         """Stop counting; the number of rows written, by table, of the facts
         and of the labels."""
         remove(self._session, "before_flush", self._flushing)
-        facts = Counter(row.__tablename__ for row in self._facts) + self._removed
+        facts = {table: len(keys) for table, keys in self._facts.items() if keys}
         labels: Counter[str] = Counter()
         if self._labels:
             labels.update(row.__tablename__ for row in self._labelled)
@@ -271,26 +250,15 @@ class _Replay:
         for row in (*session.new, *session.deleted):
             if labelled(row):
                 self._labelled.add(row)
-            elif isinstance(row, _FACTS):
-                self._facts.add(row)
         for row in session.dirty:
-            if not session.is_modified(row):
-                continue
-            if labelled(row):
+            if session.is_modified(row) and (
+                labelled(row)
+                or any(
+                    inspect(row).attrs[column].history.has_changes()
+                    for column in LABEL_COLUMNS.get(type(row), ())
+                )
+            ):
                 self._labelled.add(row)
-            elif isinstance(row, _FACTS):
-                changed = {
-                    attribute.key
-                    for attribute in inspect(row).attrs
-                    if attribute.history.has_changes()
-                }
-                columns = LABEL_COLUMNS.get(type(row), frozenset())
-                if changed & columns:
-                    self._labelled.add(row)
-                if row in self._carved:
-                    changed.discard("characters")
-                if changed - columns:
-                    self._facts.add(row)
 
 
 def _not_held(fact: str, place: int, did: str, held: datetime, first: datetime) -> str:
@@ -607,10 +575,11 @@ class PublicationService:
         self._meet_references(publication)
         versions = self._versions(publication)
         repositories = self._commits.repositories(publication)
-        thread = self._thread(publication, versions, repositories, adopted_by)
+        thread_id = self._thread(publication, versions, repositories, adopted_by)
+        thread = self.db.get_one(Transcript, thread_id)
         with self._replayed(publication, held):
             self._facts(
-                thread,
+                thread_id,
                 publication,
                 (versions, repositories),
                 boundary,
@@ -724,7 +693,7 @@ class PublicationService:
 
     def _facts(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         publication: PublicationSchema,
         named: tuple[dict[_Version, int], dict[str, int]],
         boundary: PublishedBoundarySchema,
@@ -741,25 +710,21 @@ class PublicationService:
         those Pilot held, and those it holds after the call."""
         versions, repositories = named
         surplus: _Surplus = {}
-        prompts = self._launches(
-            thread, publication.launches, versions, surplus, boundary
-        )
-        compactions = self._compactions(
-            thread, publication.compactions, surplus, boundary
-        )
         calls = publication.calls
-        stale = self._calls(thread, calls, prompts, compactions, boundary, ids)
-        made = self._tool_calls(thread, calls, ids, boundary)
+        prompts = self._launches(thread_id, publication, versions, surplus, boundary)
+        compactions = self._compactions(thread_id, publication, surplus, boundary)
+        stale = self._calls(thread_id, calls, prompts, compactions, boundary, ids)
+        made = self._tool_calls(thread_id, calls, ids, boundary)
         # Must follow `_tool_calls`, which moves a Tool Call the call names
         # off a Call that goes here, and `_calls`, after which no Call the
         # call names points at a Call, a Prompt or a Compaction that goes.
         self._lose_calls(publication, stale)
         for entity, gone in surplus.items():
-            self._remove(entity, [row.id for row in gone])
-        self._commits.write(calls, made, repositories, _name(publication))
+            self._remove(entity, gone)
+        self._commits.write(calls, made, repositories, _name(publication), self._wrote)
         self._hung(
             Event,
-            thread,
+            thread_id,
             ids,
             boundary,
             {
@@ -783,7 +748,7 @@ class PublicationService:
             opening = _opening(rows)
             if opening is not None:
                 rows[opening]["characters"] -= carves[1].get(call.message_id, 0)
-        self._hung(ContextPart, thread, ids, boundary, parts, carves)
+        self._hung(ContextPart, thread_id, ids, boundary, parts, carves)
 
     def _continued(
         self,
@@ -1232,15 +1197,16 @@ class PublicationService:
         versions: dict[_Version, int],
         repositories: dict[str, int],
         adopted_by: uuid.UUID | None,
-    ) -> Transcript:
+    ) -> uuid.UUID:
         """The Transcript's row as the call has it, its `replayed_size` its
         file's size after a whole call alone (DB 605), with its first and its
-        last Call's time as the call leaves them. One with a labelling is
-        adopted by the Project `adopted_by`, under the labeller's version
-        and stamp it names; one with none keeps its adoption and its
-        labeller's version, and holds no stamp. A sub-agent's thread
-        is under its main thread where Pilot holds that one, and a main
-        thread first held takes the sub-agents' threads that came before it."""
+        last Call's time as the call leaves them; its id. One with a
+        labelling is adopted by the Project `adopted_by`, under the
+        labeller's version and stamp it names; one with none keeps its
+        adoption and its labeller's version, and holds no stamp. A sub-agent's
+        thread is under its main thread where Pilot holds that one, and a
+        main thread first held takes the sub-agents' threads that came before
+        it."""
         facts: dict[str, Any] = {
             "working_directory": publication.working_directory,
             "repository_id": None,
@@ -1276,19 +1242,23 @@ class PublicationService:
                 )
             )
 
-        thread = self.db.scalars(
-            select(Transcript).where(
+        held = self.db.scalar(
+            update(Transcript)
+            .where(
                 Transcript.session_id == publication.session_id,
                 Transcript.agent_id.is_not_distinct_from(publication.agent_id),
             )
-        ).one_or_none()
-        facts |= self._call_times(publication, thread)
-        if thread is not None:
-            _set(thread, facts)
-            self.db.flush()
-            return thread
+            .values(facts | self._call_times(publication))
+            .returning(Transcript.id)
+            .execution_options(synchronize_session="fetch")
+        )
+        if held is not None:
+            return held
         thread = Transcript(
-            session_id=publication.session_id, agent_id=publication.agent_id, **facts
+            session_id=publication.session_id,
+            agent_id=publication.agent_id,
+            **facts,
+            **self._call_times(publication),
         )
         self.db.add(thread)
         self.db.flush()
@@ -1302,21 +1272,19 @@ class PublicationService:
                 )
                 .values(main_id=thread.id)
             )
-        return thread
+        return thread.id
 
-    def _call_times(
-        self, publication: PublicationSchema, thread: Transcript | None
-    ) -> dict[str, datetime | None]:
+    def _call_times(self, publication: PublicationSchema) -> dict[str, Any]:
         """The Transcript's `first_call_at` and `last_call_at` once the call
-        is written, where it moves them; `thread` is its row as Pilot holds
-        it, None where it does not. The Calls before an appended call's
+        is written, where it moves them. The Calls before an appended call's
         boundary stand, so its first Call's time does: read from that Call
         where the row has none, a server from before these times having
-        written it."""
+        written it. Only a whole call writes a Transcript Pilot does not
+        hold (`_continued`), whose times are the call's."""
         calls = publication.calls
         last = calls[-1].completed_at if calls else None
         appended = publication.appended
-        if thread is None or appended is None or appended.boundary.call == 1:
+        if appended is None or appended.boundary.call == 1:
             return {
                 "first_call_at": calls[0].completed_at if calls else None,
                 "last_call_at": last,
@@ -1324,210 +1292,285 @@ class PublicationService:
         if not calls:
             return {}
         first = (
-            thread.first_call_at
-            or self.db.scalars(
-                select(Call.completed_at).where(
-                    Call.transcript_id == thread.id, Call.position == 1
-                )
-            ).one()
+            select(Call.completed_at)
+            .where(Call.transcript_id == Transcript.id, Call.position == 1)
+            .scalar_subquery()
         )
-        return {"first_call_at": first, "last_call_at": last}
+        return {
+            "first_call_at": func.coalesce(Transcript.first_call_at, first),
+            "last_call_at": last,
+        }
 
     def _launches(
         self,
-        thread: Transcript,
-        launches: list[PublishedLaunchSchema],
+        thread_id: uuid.UUID,
+        publication: PublicationSchema,
         versions: dict[_Version, int],
         surplus: _Surplus,
         boundary: PublishedBoundarySchema,
-    ) -> list[Prompt]:
+    ) -> dict[int, int]:
         """The Transcript's Launches from the boundary's on as the call has
         them, each with its versions, its Prompts and their Hook Runs, the
-        first with its Prompts from the boundary's on; the rows of all the
-        Transcript's Prompts in the file's order. A held Launch, Prompt or
-        Hook Run past the call's last is left to `surplus`."""
-        started = self.db.scalars(
-            select(Launch).where(Launch.transcript_id == thread.id).order_by(Launch.id)
-        ).all()
-        before = started[: boundary.launch - 1]
+        first with its Prompts from the boundary's on; the id of each Prompt
+        from the boundary's on and of each before it that one of the call's
+        Calls names, by its place among the Transcript's Prompts in the
+        file's order. A held Launch, Prompt or Hook Run past the call's last
+        is left to `surplus`."""
+        launches = publication.launches
+        since = list(
+            self.db.scalars(
+                select(Launch.id)
+                .where(Launch.transcript_id == thread_id)
+                .order_by(Launch.id)
+                .offset(boundary.launch - 1)
+            )
+        )
         rows = self._placed(
-            started[boundary.launch - 1 :],
-            [
-                {"started_at": launch.started_at, "ended_at": launch.ended_at}
-                for launch in launches
-            ],
             Launch,
+            {thread_id: since},
+            {
+                thread_id: [
+                    {"started_at": launch.started_at, "ended_at": launch.ended_at}
+                    for launch in launches
+                ]
+            },
             surplus,
-            transcript_id=thread.id,
-        )
-        self.db.flush()
+            "transcript_id",
+        )[thread_id]
+        self._components(rows, launches, versions)
 
-        used_by: dict[int, dict[str, LaunchComponent]] = {}
-        for component in self.db.scalars(
-            select(LaunchComponent).where(
-                LaunchComponent.launch_id.in_([row.id for row in rows])
+        named = sorted(
+            {
+                call.prompt
+                for call in publication.calls
+                if call.prompt is not None and call.prompt < boundary.prompt
+            }
+        )
+        ranked = (
+            select(
+                Prompt.id,
+                Prompt.launch_id,
+                func.row_number()
+                .over(order_by=(Prompt.launch_id, Prompt.id))
+                .label("place"),
             )
+            .where(Prompt.transcript_id == thread_id)
+            .subquery()
+        )
+        before: dict[int, int] = {}
+        received: dict[int, list[int]] = {}
+        for held in self.db.execute(
+            select(ranked.c.id, ranked.c.launch_id, ranked.c.place)
+            .where(
+                or_(
+                    ranked.c.launch_id == any_(_array(rows[: len(since)])),
+                    ranked.c.place == any_(_array(named)),
+                )
+            )
+            .order_by(ranked.c.place)
         ):
-            used_by.setdefault(component.launch_id, {})[component.component_code] = (
-                component
-            )
-        for row, launch in zip(rows, launches, strict=True):
-            ran_with = used_by.get(row.id, {})
-            named = {used.component for used in launch.components}
-            for code in ran_with.keys() - named:
-                self.db.delete(ran_with[code])
-            for used in launch.components:
-                version_id = versions[used.component, used.version]
-                held = ran_with.get(used.component)
-                if held is None:
-                    self.db.add(
-                        LaunchComponent(
-                            launch_id=row.id,
-                            component_version_id=version_id,
-                            component_code=used.component,
-                        )
-                    )
-                else:
-                    held.component_version_id = version_id
-
-        received = self._grouped(
-            select(Prompt).where(Prompt.transcript_id == thread.id).order_by(Prompt.id),
-            "launch_id",
-        )
-        prompts = [prompt for row in before for prompt in received.get(row.id, [])]
-        # The Prompts the boundary's Launch keeps: those before the
-        # boundary's that lie under no Launch before it.
-        kept = boundary.prompt - 1 - len(prompts)
-        carried: list[Prompt] = []
-        for row, launch in zip(rows, launches, strict=True):
-            under = received.get(row.id, [])
-            if row is rows[0]:
-                prompts += under[:kept]
-                under = under[kept:]
-            carried += self._placed(
-                under,
-                [
+            # The Prompts before the boundary's: those under the Launches
+            # before it, and those the boundary's Launch keeps.
+            if held.place < boundary.prompt:
+                before[held.place] = held.id
+            else:
+                received.setdefault(held.launch_id, []).append(held.id)
+        placed = self._placed(
+            Prompt,
+            received,
+            {
+                row: [
                     {
                         "received_at": prompt.received_at,
                         "source_code": prompt.source,
                         "characters": prompt.characters,
                     }
                     for prompt in launch.prompts
-                ],
-                Prompt,
-                surplus,
-                transcript_id=thread.id,
-                launch_id=row.id,
-            )
-        self.db.flush()
+                ]
+                for row, launch in zip(rows, launches, strict=True)
+            },
+            surplus,
+            "launch_id",
+            transcript_id=thread_id,
+        )
+        carried = [prompt_id for row in rows for prompt_id in placed[row]]
 
-        ran = self._grouped(
-            select(HookRun)
-            .where(HookRun.prompt_id.in_([row.id for row in carried]))
-            .order_by(HookRun.id),
+        published = [prompt for launch in launches for prompt in launch.prompts]
+        self._placed(
+            HookRun,
+            self._grouped(
+                select(HookRun.id, HookRun.prompt_id)
+                .where(HookRun.prompt_id == any_(_array(carried)))
+                .order_by(HookRun.id)
+            ),
+            {
+                prompt_id: [run.model_dump() for run in prompt.hook_runs]
+                for prompt_id, prompt in zip(carried, published, strict=True)
+            },
+            surplus,
             "prompt_id",
         )
-        published = [prompt for launch in launches for prompt in launch.prompts]
-        for prompt_row, prompt in zip(carried, published, strict=True):
-            self._placed(
-                ran.get(prompt_row.id, []),
-                [run.model_dump() for run in prompt.hook_runs],
-                HookRun,
-                surplus,
-                prompt_id=prompt_row.id,
+        return before | dict(enumerate(carried, start=boundary.prompt))
+
+    def _components(
+        self,
+        rows: list[int],
+        launches: list[PublishedLaunchSchema],
+        versions: dict[_Version, int],
+    ) -> None:
+        """Each Launch of `rows` with the versions its launch in the call
+        ran with, one of each Component; one of a Component the launch no
+        longer names goes."""
+        key = ("launch_id", "component_code")
+        held = set(
+            self.db.execute(
+                select(LaunchComponent.launch_id, LaunchComponent.component_code).where(
+                    LaunchComponent.launch_id == any_(_array(rows))
+                )
+            ).all()
+        )
+        used = [
+            {
+                "launch_id": row,
+                "component_code": component.component,
+                "component_version_id": versions[
+                    component.component, component.version
+                ],
+            }
+            for row, launch in zip(rows, launches, strict=True)
+            for component in launch.components
+        ]
+        gone = sorted(held - {bulk_write.key_of(row, key) for row in used})
+        if gone:
+            self.db.execute(
+                delete(LaunchComponent).where(
+                    tuple_(
+                        LaunchComponent.launch_id, LaunchComponent.component_code
+                    ).in_(gone)
+                )
             )
-        self.db.flush()
-        return prompts + carried
+            self._wrote(LaunchComponent, gone)
+        self._differing(
+            LaunchComponent,
+            [row for row in used if bulk_write.key_of(row, key) in held],
+            key,
+        )
+        self._inserted(
+            LaunchComponent,
+            [row for row in used if bulk_write.key_of(row, key) not in held],
+            key,
+        )
 
     def _compactions(
         self,
-        thread: Transcript,
-        compactions: list[PublishedCompactionSchema],
+        thread_id: uuid.UUID,
+        publication: PublicationSchema,
         surplus: _Surplus,
         boundary: PublishedBoundarySchema,
-    ) -> list[Compaction]:
+    ) -> dict[int, int]:
         """The Transcript's Compactions from the boundary's on as the call
-        has them; the rows of all its Compactions in the file's order. A held
-        one past the call's last is left to `surplus`."""
-        held = self.db.scalars(
-            select(Compaction)
-            .where(Compaction.transcript_id == thread.id)
-            .order_by(Compaction.id)
-        ).all()
-        rows = self._placed(
-            held[boundary.compaction - 1 :],
-            [
-                {
-                    "at": compaction.at,
-                    "trigger_code": compaction.trigger,
-                    "tokens_before": compaction.tokens_before,
-                    "tokens_after": compaction.tokens_after,
-                    "duration_ms": compaction.duration_ms,
-                }
-                for compaction in compactions
-            ],
-            Compaction,
-            surplus,
-            transcript_id=thread.id,
+        has them; the id of each from the boundary's on and of each before
+        it that one of the call's Calls names, by its place among the
+        Transcript's Compactions in the file's order. A held one past the
+        call's last is left to `surplus`."""
+        named = sorted(
+            {
+                call.compaction
+                for call in publication.calls
+                if call.compaction is not None and call.compaction < boundary.compaction
+            }
         )
-        self.db.flush()
-        return [*held[: boundary.compaction - 1], *rows]
+        ranked = (
+            select(
+                Compaction.id,
+                func.row_number().over(order_by=Compaction.id).label("place"),
+            )
+            .where(Compaction.transcript_id == thread_id)
+            .subquery()
+        )
+        before: dict[int, int] = {}
+        since: list[int] = []
+        for held in self.db.execute(
+            select(ranked.c.id, ranked.c.place)
+            .where(
+                or_(
+                    ranked.c.place >= boundary.compaction,
+                    ranked.c.place == any_(_array(named)),
+                )
+            )
+            .order_by(ranked.c.place)
+        ):
+            if held.place < boundary.compaction:
+                before[held.place] = held.id
+            else:
+                since.append(held.id)
+        placed = self._placed(
+            Compaction,
+            {thread_id: since},
+            {
+                thread_id: [
+                    {
+                        "at": compaction.at,
+                        "trigger_code": compaction.trigger,
+                        "tokens_before": compaction.tokens_before,
+                        "tokens_after": compaction.tokens_after,
+                        "duration_ms": compaction.duration_ms,
+                    }
+                    for compaction in publication.compactions
+                ]
+            },
+            surplus,
+            "transcript_id",
+        )[thread_id]
+        return before | dict(enumerate(placed, start=boundary.compaction))
 
     def _calls(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         calls: list[PublishedCallSchema],
-        prompts: list[Prompt],
-        compactions: list[Compaction],
+        prompts: dict[int, int],
+        compactions: dict[int, int],
         boundary: PublishedBoundarySchema,
         ids: dict[str, int],
     ) -> list[int]:
         """The Transcript's Calls from the boundary on as the call has them,
-        their `position` their place in the file. `ids`, which comes with
-        the Calls before the boundary that they name, gains the id of each
-        Call the call names, by its `message_id`; returned are the ids of
-        the Calls Pilot held from the boundary on that it no longer names. A
-        Call Pilot has not met takes an id before it is written, so that one
-        written beside it names it as its predecessor. Each is written with
-        its cost and its other caches."""
-        held = {
-            row.message_id: row
-            for row in self.db.scalars(
-                select(Call).where(
-                    Call.transcript_id == thread.id, Call.position >= boundary.call
+        their `position` their place in the file; `prompts` and
+        `compactions` give the id of each the call's Calls name by its
+        place. `ids`, which comes with the Calls before the boundary that
+        they name, gains the id of each Call the call names, by its
+        `message_id`; returned are the ids of the Calls Pilot held from the
+        boundary on that it no longer names. A Call Pilot has not met takes
+        an id before it is written, so that one written beside it names it
+        as its predecessor. Each is written with its cost and its other
+        caches."""
+        held: dict[str, int] = dict(
+            self.db.execute(
+                select(Call.message_id, Call.id).where(
+                    Call.transcript_id == thread_id, Call.position >= boundary.call
                 )
-            )
-        }
+            ).all()
+        )
         named = {call.message_id for call in calls}
         unmet = [call.message_id for call in calls if call.message_id not in held]
         ids.update(
-            (message_id, row.id)
-            for message_id, row in held.items()
+            (message_id, call_id)
+            for message_id, call_id in held.items()
             if message_id in named
         )
-        if unmet:
-            ids.update(
-                zip(
-                    unmet,
-                    self.db.scalars(
-                        select(
-                            func.nextval(func.pg_get_serial_sequence("calls", "id"))
-                        ).select_from(func.generate_series(1, len(unmet)))
-                    ),
-                    strict=True,
-                )
-            )
+        ids.update(
+            zip(unmet, bulk_write.next_ids(self.db, Call, len(unmet)), strict=True)
+        )
 
         written: list[dict[str, Any]] = []
         for position, call in enumerate(calls, start=boundary.call):
             facts: dict[str, Any] = {
                 "id": ids[call.message_id],
-                "transcript_id": thread.id,
+                "transcript_id": thread_id,
                 "position": position,
-                "prompt_id": prompts[call.prompt - 1].id if call.prompt else None,
+                "prompt_id": prompts[call.prompt] if call.prompt else None,
                 "predecessor_id": ids[call.predecessor] if call.predecessor else None,
                 "compaction_id": (
-                    compactions[call.compaction - 1].id if call.compaction else None
+                    compactions[call.compaction] if call.compaction else None
                 ),
                 "sent_at": call.sent_at,
                 "completed_at": call.completed_at,
@@ -1545,22 +1588,28 @@ class PublicationService:
             written.append(facts)
         priced = costs(self.db, written)
         derived = caches(self.db, written)
-        met: list[tuple[Call, dict[str, Any]]] = []
+        met: list[dict[str, Any]] = []
+        new: list[dict[str, Any]] = []
         for call, facts in zip(calls, written, strict=True):
             facts["cost"] = priced[facts["id"]]
             facts |= derived[facts["id"]]
-            row = held.get(call.message_id)
-            if row is None:
-                self.db.add(Call(message_id=call.message_id, **facts))
+            if call.message_id in held:
+                met.append(
+                    {
+                        name: value
+                        for name, value in facts.items()
+                        if name != "transcript_id"
+                    }
+                )
             else:
-                met.append((row, facts))
+                new.append({"message_id": call.message_id, **facts})
         # A held Call's predecessor may be one written here: the new rows
         # stand before a held one names them.
-        self.db.flush()
-        for row, facts in met:
-            _set(row, facts)
-        self.db.flush()
-        return [row.id for message_id, row in held.items() if message_id not in named]
+        self._inserted(Call, new)
+        self._differing(Call, met)
+        return [
+            call_id for message_id, call_id in held.items() if message_id not in named
+        ]
 
     def _lose_calls(self, publication: PublicationSchema, lost: list[int]) -> None:
         """Remove the Calls the call no longer names, with what hangs on
@@ -1575,7 +1624,7 @@ class PublicationService:
 
     def _tool_calls(
         self,
-        thread: Transcript,
+        thread_id: uuid.UUID,
         calls: list[PublishedCallSchema],
         ids: dict[str, int],
         boundary: PublishedBoundarySchema,
@@ -1584,18 +1633,19 @@ class PublicationService:
         it; one held under a Call from the boundary on that it no longer
         names is removed. Returned is the id of each, by its
         `tool_use_id`."""
-        held = {
-            row.tool_use_id: row
-            for row in self.db.scalars(
-                select(ToolCall)
+        held: dict[str, int] = dict(
+            self.db.execute(
+                select(ToolCall.tool_use_id, ToolCall.id)
                 .join(Call, Call.id == ToolCall.call_id)
                 .where(
-                    ToolCall.transcript_id == thread.id,
+                    ToolCall.transcript_id == thread_id,
                     Call.position >= boundary.call,
                 )
-            )
-        }
-        named: dict[str, ToolCall] = {}
+            ).all()
+        )
+        named: dict[str, int] = {}
+        met: list[dict[str, Any]] = []
+        new: list[dict[str, Any]] = []
         for call in calls:
             for requested in call.tool_calls:
                 facts: dict[str, Any] = {
@@ -1611,28 +1661,39 @@ class PublicationService:
                     "result_characters": requested.result_characters,
                     "saved_characters": requested.saved_characters,
                 }
-                row = held.get(requested.tool_use_id)
-                if row is None:
-                    row = ToolCall(
-                        transcript_id=thread.id,
-                        tool_use_id=requested.tool_use_id,
-                        **facts,
+                tool_call_id = held.get(requested.tool_use_id)
+                if tool_call_id is None:
+                    new.append(
+                        {
+                            "transcript_id": thread_id,
+                            "tool_use_id": requested.tool_use_id,
+                            **facts,
+                        }
                     )
-                    self.db.add(row)
                 else:
-                    _set(row, facts)
-                named[requested.tool_use_id] = row
-        self.db.flush()
+                    met.append({"id": tool_call_id, **facts})
+                    named[requested.tool_use_id] = tool_call_id
+        for row, tool_call_id in zip(
+            new, bulk_write.next_ids(self.db, ToolCall, len(new)), strict=True
+        ):
+            row["id"] = tool_call_id
+            named[row["tool_use_id"]] = tool_call_id
+        self._differing(ToolCall, met)
+        self._inserted(ToolCall, new)
         self._remove(
             ToolCall,
-            [row.id for tool_use_id, row in held.items() if tool_use_id not in named],
+            [
+                tool_call_id
+                for tool_use_id, tool_call_id in held.items()
+                if tool_use_id not in named
+            ],
         )
-        return {tool_use_id: row.id for tool_use_id, row in named.items()}
+        return named
 
     def _hung(
         self,
         entity: type[Any],
-        thread: Transcript,
+        thread_id: uuid.UUID,
         ids: dict[str, int],
         boundary: PublishedBoundarySchema,
         facts: dict[str, list[dict[str, Any]]],
@@ -1643,49 +1704,79 @@ class PublicationService:
         the file's order; a held one past the last its Call has is removed.
         The labelled rows stand. `carves`, for the Context Parts, are what
         `_facts` takes them as."""
-        held: dict[int, list[Any]] = self._grouped(
-            select(entity)
+        held = self._grouped(
+            select(entity.id, entity.call_id)
             .join(Call, Call.id == entity.call_id)
             .where(
-                Call.transcript_id == thread.id,
+                Call.transcript_id == thread_id,
                 Call.position >= boundary.call,
                 entity.labelled.is_(False),
             )
-            .order_by(entity.id),
-            "call_id",
+            .order_by(entity.id)
         )
+        given = {ids[message_id]: rows for message_id, rows in facts.items()}
+        moved: AbstractSet[int] = frozenset()
+        if carves is not None and self._replay is not None:
+            moved = self._carve_moved(
+                held,
+                {
+                    ids[message_id]: (
+                        rows,
+                        carves[0].get(message_id, 0),
+                        carves[1].get(message_id, 0),
+                    )
+                    for message_id, rows in facts.items()
+                },
+            )
         surplus: _Surplus = {}
-        for message_id, rows in facts.items():
-            call_id = ids[message_id]
-            under = held.get(call_id, [])
-            if carves is not None and self._replay is not None:
-                self._carve_moved(
-                    under, rows, *(carve.get(message_id, 0) for carve in carves)
-                )
-            self._placed(under, rows, entity, surplus, call_id=call_id)
-        self.db.flush()
-        self._remove(entity, [row.id for row in surplus.get(entity, [])])
+        self._placed(entity, held, given, surplus, "call_id", moved)
+        self._remove(entity, surplus.get(entity, []))
 
     def _carve_moved(
         self,
-        held: list[ContextPart],
-        rows: list[dict[str, Any]],
-        before: int,
-        after: int,
-    ) -> None:
-        """Tell the replay where the held opening prompt's part, carved by
-        `before` characters, is what the collector counted again, `rows`'
-        own carved by `after`: a change of its characters is its labels'."""
-        assert self._replay is not None
-        opening = _opening(rows)
-        if opening is None or opening >= len(held):
-            return
-        row = held[opening]
-        if (
-            row.kind_code == PROMPT
-            and row.characters + before == rows[opening]["characters"] + after
-        ):
-            self._replay.carved(row)
+        held: dict[int, list[int]],
+        given: dict[int, tuple[list[dict[str, Any]], int, int]],
+    ) -> set[int]:
+        """The ids of the held opening prompts' parts that the collector
+        counted again, `given` by their Call's id as the rows of its Context
+        Parts' facts, carved by `after` characters, and the `before` the
+        held part is carved by: a change of their characters is their
+        labels'."""
+        moved: list[dict[str, Any]] = []
+        for call_id, (rows, before, after) in given.items():
+            opening = _opening(rows)
+            under = held.get(call_id, [])
+            if opening is None or opening >= len(under):
+                continue
+            moved.append(
+                rows[opening]
+                | {
+                    "id": under[opening],
+                    "characters": rows[opening]["characters"] + after - before,
+                }
+            )
+        if not moved:
+            return set()
+        values = bulk_write.given(
+            moved,
+            bulk_write.types(ContextPart, ["id", "kind_code", "name", "characters"]),
+        )
+        return set(
+            self.db.scalars(
+                select(ContextPart.id)
+                .join(values, values.c.id == ContextPart.id)
+                .where(
+                    ContextPart.kind_code == PROMPT,
+                    tuple_(
+                        ContextPart.kind_code,
+                        ContextPart.name,
+                        ContextPart.characters,
+                    ).is_not_distinct_from(
+                        tuple_(values.c.kind_code, values.c.name, values.c.characters)
+                    ),
+                )
+            )
+        )
 
     def _join(self, session_id: str) -> None:
         """Join each sub-agent's thread of the conversation to the Tool Call
@@ -1716,29 +1807,74 @@ class PublicationService:
             .values(spawned_by_id=spawning)
         )
 
-    def _placed[Row](
+    def _placed(
         self,
-        held: Sequence[Row],
-        facts: list[dict[str, Any]],
-        entity: type[Row],
+        entity: type[Any],
+        held: Mapping[Any, Sequence[int]],
+        given: Mapping[Any, Sequence[dict[str, Any]]],
         surplus: _Surplus,
-        **parent: Any,
-    ) -> list[Row]:
-        """The rows of `facts`, each the held row at its place with those
-        facts, else a new row of `parent`'s. The held rows past the last of
-        `facts` are left to `surplus`, for `_remove`."""
-        rows: list[Row] = []
-        for place, values in enumerate(facts):
-            if place < len(held):
-                row = held[place]
-                _set(row, values)
-            else:
-                row = entity(**parent, **values)
-                self.db.add(row)
-            rows.append(row)
-        if len(held) > len(facts):
-            surplus.setdefault(entity, []).extend(held[len(facts) :])
-        return rows
+        parent: str,
+        uncounted: AbstractSet[int] = frozenset(),
+        **fixed: Any,
+    ) -> dict[Any, list[int]]:
+        """The rows of `given`, under each parent of the entity's `parent`
+        column: each the held row at its place under the parent, of `held`'s
+        ids, with those facts, written where one differs, else a new row
+        with those and `fixed`. The id of each, by its parent, in its order.
+        A held row of `uncounted` is not counted by the replay at rest. The
+        held rows past the last of `given` are left to `surplus`, for
+        `_remove`."""
+        placed: dict[Any, list[int]] = {}
+        met: list[dict[str, Any]] = []
+        new: list[dict[str, Any]] = []
+        for parent_id, rows in given.items():
+            under = held.get(parent_id, ())
+            placed[parent_id] = list(under[: len(rows)])
+            met += [
+                {"id": row_id, **values}
+                for row_id, values in zip(under, rows, strict=False)
+            ]
+            new += [
+                {parent: parent_id, **fixed, **values} for values in rows[len(under) :]
+            ]
+            surplus.setdefault(entity, []).extend(under[len(rows) :])
+        for row, row_id in zip(
+            new, bulk_write.next_ids(self.db, entity, len(new)), strict=True
+        ):
+            row["id"] = row_id
+            placed[row[parent]].append(row_id)
+        self._differing(entity, met, uncounted=uncounted)
+        self._inserted(entity, new)
+        return placed
+
+    def _differing(
+        self,
+        entity: type[Any],
+        rows: list[dict[str, Any]],
+        key: Sequence[str] = ("id",),
+        uncounted: AbstractSet[Any] = frozenset(),
+    ) -> None:
+        """Write the entity's held rows that `rows` names by `key` where they
+        differ (`bulk_write.write_differing`); those of `uncounted` are not
+        counted by the replay at rest."""
+        written = bulk_write.write_differing(self.db, entity, rows, key)
+        self._wrote(entity, (row for row in written if row not in uncounted))
+
+    def _inserted(
+        self,
+        entity: type[Any],
+        rows: list[dict[str, Any]],
+        key: Sequence[str] = ("id",),
+    ) -> None:
+        """Write `rows` as the entity's new rows, `key` their key."""
+        bulk_write.write_new(self.db, entity, rows)
+        self._wrote(entity, (bulk_write.key_of(row, key) for row in rows))
+
+    def _wrote(self, entity: type[Any], keys: Iterable[Any]) -> None:
+        """Tell the replay at rest, where the call is one, of the entity's
+        rows of those keys, which a statement wrote."""
+        if self._replay is not None:
+            self._replay.wrote(entity, keys)
 
     def _remove(self, entity: type[Any], ids: Sequence[int]) -> None:
         """Delete the entity's rows of those ids, in one statement, so that
@@ -1751,20 +1887,21 @@ class PublicationService:
         if ids:
             if entity is Call or entity is ToolCall:
                 self._commits.unmade(entity, ids)
-            self.db.execute(
-                delete(entity).where(
-                    entity.id == any_(literal(list(ids), ARRAY(BigInteger)))
-                )
-            )
-            if self._replay is not None:
-                self._replay.removed(entity, len(ids))
+            self.db.execute(delete(entity).where(entity.id == any_(_array(ids))))
+            self._wrote(entity, ids)
 
-    def _grouped[Row](self, rows: Select[Row], parent: str) -> dict[int, list[Row]]:
-        """The rows in their order, under each one's `parent` column."""
-        grouped: dict[int, list[Row]] = {}
-        for row in self.db.scalars(rows):
-            grouped.setdefault(getattr(row, parent), []).append(row)
+    def _grouped(self, rows: Select[int, int]) -> dict[int, list[int]]:
+        """The ids `rows` give first, in their order, under the parent each
+        gives second."""
+        grouped: dict[int, list[int]] = {}
+        for row_id, parent_id in self.db.execute(rows):
+            grouped.setdefault(parent_id, []).append(row_id)
         return grouped
+
+
+def _array(ids: Sequence[int]) -> Any:
+    """The ids as one parameter, an array, however many they are."""
+    return literal(list(ids), ARRAY(BigInteger))
 
 
 def _opening(parts: list[dict[str, Any]]) -> int | None:
@@ -1778,10 +1915,3 @@ def _opening(parts: list[dict[str, Any]]) -> int | None:
 
 def _tables(rows: dict[str, int]) -> str:
     return ", ".join(f"{table} {count}" for table, count in rows.items())
-
-
-def _set(row: Any, facts: dict[str, Any]) -> None:
-    """Give the row its facts. The flush writes a row only where one of them
-    differs from what it held."""
-    for column, value in facts.items():
-        setattr(row, column, value)
