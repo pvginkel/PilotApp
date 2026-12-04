@@ -60,6 +60,8 @@ from app.dashboard.catalogue import (
 )
 from app.dashboard.facts import (
     BY_SESSION,
+    CALL,
+    EVENT,
     subtree,
     turn_sessions,
     unit_join,
@@ -130,8 +132,10 @@ _THREAD_START = Start(
     path=lambda row: row.to("thread").c.first_call_at,
     key=_THREADS.c.id,
     at=_THREADS.c.first_call_at,
+    whole=(CALL.key, EVENT.key),
 )
-"""A conversation starts at its first Call; one with none has no rows."""
+"""A conversation starts at its first Call: a Call's and an Event's thread
+has one, a Turn's conversation may have none."""
 
 
 def _of_sessions(row: Row, sessions: ColumnElement[Any]) -> ColumnElement[bool]:
@@ -338,7 +342,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
                 path=lambda row: row.to("unit").c.started_at,
                 key=_UNITS.c.id,
                 at=_UNITS.c.started_at,
-                whole=False,
+                whole=(),
             ),
             narrows=_of_units,
             null="(No work unit)",
@@ -848,7 +852,7 @@ def _kind_start(code: str, hops: int) -> Start:
         key=_UNITS.c.id,
         at=_UNITS.c.started_at,
         kept=_UNITS.c.kind_code == code,
-        whole=False,
+        whole=(),
     )
 
 

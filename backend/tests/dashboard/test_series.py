@@ -347,6 +347,28 @@ class TestInOrder:
             Band(5.5, 6.0, 6.5),
         )
 
+    def test_the_band_reads_the_turns_before_the_range_by_their_start(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        runs = members(session, project, ["1", "2", "3", "4", "5", "6"])
+        # The first Session's second Turn starts last before the range and
+        # ends past it.
+        _a_later_turn(
+            session,
+            runs[0],
+            datetime(2026, 10, 4, 12, tzinfo=UTC),
+            "9",
+            took=timedelta(days=4),
+        )
+
+        found = _series(service, "t=c,2026-10-05,2026-10-06&by=pturn&p=order&roll=3,3")
+
+        assert found.by.key == "turn_seq"
+        assert _values(found) == [5, 6]
+        panel = found.panels[0]
+        assert panel.before == 3
+        assert panel.band == rolling([5.0, 6.0], Roll(3, 3), [3.0, 4.0, 9.0])
+
     def test_its_outliers_by_the_screens_one_rule(
         self, service: SeriesService, session: DbSession, project: Project
     ) -> None:
@@ -427,6 +449,47 @@ class TestItemsBeforeTheRange:
             Band(4.25, 4.5, 4.75),
             Band(5.5, 6.0, 6.5),
         )
+
+    def test_a_turn_stands_at_its_start(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        runs = members(session, project, ["1", "2", "3", "4", "5", "6"])
+        # The first Session's second Turn starts last before the range and
+        # ends past it.
+        _a_later_turn(
+            session,
+            runs[0],
+            datetime(2026, 10, 4, 12, tzinfo=UTC),
+            "9",
+            took=timedelta(days=4),
+        )
+
+        found = _series(
+            service, "t=c,2026-10-05,2026-10-06&p=time,day&m=cost.max.pturn&roll=3,3"
+        )
+
+        panel = found.panels[0]
+        assert panel.dots is not None
+        assert [dot.value for dot in panel.dots] == [5, 6]
+        assert panel.before == 3
+        assert panel.band == rolling([5.0, 6.0], Roll(3, 3), [3.0, 4.0, 9.0])
+
+    def test_a_conversation_with_no_call_is_read_by_its_first_moment(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        _talked(session, project, [1, 2, 3, 4, 5, 6])
+
+        found = _series(
+            service,
+            "t=c,2026-10-05,2026-10-06&p=time,day"
+            "&m=turn_time.max.conversation&roll=2,3",
+        )
+
+        panel = found.panels[0]
+        assert panel.dots is not None
+        assert [dot.value for dot in panel.dots] == [300, 360]
+        assert panel.before == 3
+        assert panel.band == rolling([300.0, 360.0], Roll(2, 3), [120.0, 180.0, 240.0])
 
 
 @pytest.mark.usefixtures("worked")
@@ -516,21 +579,66 @@ class TestRefused:
             _series(service, "p=time,minute")
 
 
+def _talked(
+    db: DbSession, project: Project, minutes: Sequence[int]
+) -> list[models.Session]:
+    """A work item's Session for each length, made a day after the one before
+    from 1 October 2026, with one Turn of that many minutes on its day, in a
+    conversation whose main thread was collected with no Call."""
+    read_under = transcripts.component_version(db)
+    made = []
+    for day, length in enumerate(minutes):
+        created = FIRST_DAY + timedelta(days=day)
+        conversation = str(uuid.uuid4())
+        transcripts.transcript(db, read_under, session_id=conversation)
+        run = models.Session(
+            project_id=project.id,
+            kind_code="work",
+            cwd="/work/Example",
+            token_hash=f"{day + 40:064d}",
+            state_code=SessionState.IDLE,
+            created_at=created,
+            conversation_id=conversation,
+        )
+        db.add(run)
+        db.flush()
+        db.add(
+            models.Turn(
+                session_id=run.id,
+                seq=1,
+                message="Scale the recipe.",
+                started_at=created + timedelta(minutes=5),
+                ended_at=created + timedelta(minutes=5 + length),
+                cost=Decimal("1"),
+                cause_code=TurnCause.BRIEF,
+            )
+        )
+        made.append(run)
+    db.flush()
+    return made
+
+
 def _planned(service: SeriesService, written: str) -> tuple[Measured, ...]:
     view = service.address_service.view(written)
     found = series_plan(view.address.state, view.catalogue, view.weeks, NOW)
     return found.measures
 
 
-def _a_later_turn(db: DbSession, run: models.Session, at: datetime, cost: str) -> None:
-    """A second Turn of `run`'s, started at `at`, of `cost`."""
+def _a_later_turn(
+    db: DbSession,
+    run: models.Session,
+    at: datetime,
+    cost: str,
+    took: timedelta = timedelta(minutes=5),
+) -> None:
+    """A second Turn of `run`'s, started at `at`, of `cost`, taking `took`."""
     db.add(
         models.Turn(
             session_id=run.id,
             seq=2,
             message="Halve the recipe.",
             started_at=at,
-            ended_at=at + timedelta(minutes=5),
+            ended_at=at + took,
             cost=Decimal(cost),
             cause_code=TurnCause.BRIEF,
         )

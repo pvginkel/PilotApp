@@ -462,6 +462,7 @@ class _Drawer:
         excluded = tuple(dict.fromkeys(dot.key for dot in dots))
         found = self.before(
             self.catalogue.dimension(planned.grain),
+            planned.fact,
             start,
             excluded,
             lambda among, startless: statement.items_before(
@@ -500,6 +501,7 @@ class _Drawer:
             row.b
             for row in self.before(
                 self.by,
+                fact,
                 start,
                 excluded,
                 lambda among, startless: statement.members_before(
@@ -538,16 +540,18 @@ class _Drawer:
     def before(
         self,
         dimension: Dimension,
+        fact: str,
         start: datetime,
         excluded: Sequence[Value],
         read: Callable[[Sequence[Value] | None, bool], Read],
     ) -> list[Any]:
-        """The values of `dimension` placed before `start`, `excluded` aside,
-        at most the band's reach, the latest first, each a row of `read`
-        with its `place`. A value with a start of its own is found by it,
-        the latest first: `read` among a few at a time, twice as many each
-        time, until enough have rows; one with none, by `read` over the
-        values with none, where any is."""
+        """The values of `dimension` with rows of `fact` placed before
+        `start`, `excluded` aside, at most the band's reach, the latest
+        first, each a row of `read` with its `place`. A value with a start of
+        its own is found by it, the latest first: `read` among a few at a
+        time, twice as many each time, until enough have rows; one with
+        none, by `read` over the values with none, where `fact` may have
+        rows of one and any is."""
         most = self.reach()
         own = dimension.start
         if own is None:
@@ -565,7 +569,7 @@ class _Drawer:
             if len(among) < size:
                 break
             skipped, size = skipped + size, size * 2
-        if not own.whole and self.db.scalar(statement.startless(own)):
+        if not own.whole_on(fact) and self.db.scalar(statement.startless(own)):
             found += self.ran(read(None, True))
         found.sort(key=lambda row: row[0])
         found.sort(key=lambda row: row.place, reverse=True)

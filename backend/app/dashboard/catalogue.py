@@ -124,14 +124,18 @@ class Start:
     itself. `path` reads it from a row, none where the row's value has none;
     `key` and `at` are a value and its start on the values' own table, which
     an index on `at` reads latest first, `kept` the rows of that table that
-    are the dimension's values; `whole` whether every value a fact has rows
-    of has a start."""
+    are the dimension's values; `whole` the facts on whose rows every value
+    has a start, none for every fact."""
 
     path: Path
     key: ColumnElement[Any]
     at: ColumnElement[Any]
     kept: ColumnElement[bool] | None = None
-    whole: bool = True
+    whole: tuple[str, ...] | None = None
+
+    def whole_on(self, fact: str) -> bool:
+        """Whether every value with rows of `fact` has a start."""
+        return self.whole is None or fact in self.whole
 
 
 @dataclass(frozen=True)

@@ -247,7 +247,59 @@ class TestTheValuesBeforeTheRange:
         assert panel.before == 2
         assert panel.band == rolling([6.0], Roll(2, 3), [1.0, 2.0])
 
+    def test_a_units_items_stand_at_its_start_else_at_their_first_moment(
+        self,
+        session: DbSession,
+        menu: WorkUnit,
+        series: Callable[[str], Series],
+    ) -> None:
+        for number, cost in ((0, "1"), (1, "2"), (3, "4"), (6, "7")):
+            unit = course(session, menu, f"Course {number}", _day(number))
+            carried(session, unit, _day(number) + timedelta(hours=1), cost=cost)
+        # Started before the range, its one Call after it.
+        late = course(session, menu, "Course 4", _day(4))
+        carried(session, late, _day(10), cost="5")
+        unstarted = course(session, menu, "Unstarted", None)
+        carried(session, unstarted, _day(2), cost="9")
+
+        found = series(
+            "t=c,2026-10-07,2026-10-07&p=time,day&m=cost.max.work_unit&roll=3,3"
+        )
+
+        panel = found.panels[0]
+        assert panel.dots is not None
+        assert [dot.value for dot in panel.dots] == [7]
+        assert panel.before == 3
+        assert panel.band == rolling([7.0], Roll(3, 3), [9.0, 4.0, 5.0])
+
     def test_a_conversation_stands_at_its_first_call_whatever_the_filter_keeps(
+        self,
+        session: DbSession,
+        menu: WorkUnit,
+        series: Callable[[str], Series],
+    ) -> None:
+        # The latest conversation to start before the range keeps one Call
+        # under the filter, after the range.
+        earlier = course(session, menu, "Course 0", _day(0))
+        carried(session, earlier, _day(0), cost="5", model=SONNET)
+        straddling = course(session, menu, "Course 1", _day(1))
+        thread = carried(session, straddling, _day(1), cost="3")
+        later_call(session, thread, _day(10), SONNET, "high")
+        shown = course(session, menu, "Course 6", _day(6))
+        carried(session, shown, _day(6), cost="7", model=SONNET)
+
+        found = series(
+            "t=c,2026-10-07,2026-10-07&by=course&p=order"
+            f"&m=cost.max.conversation&roll=1,1&c=model:{SONNET}"
+        )
+
+        panel = found.panels[0]
+        assert panel.dots is not None
+        assert [dot.value for dot in panel.dots] == [7]
+        assert panel.before == 1
+        assert panel.band == rolling([7.0], Roll(1, 1), [1.0])
+
+    def test_a_conversation_is_found_by_its_first_call_whatever_the_filter_keeps(
         self,
         session: DbSession,
         menu: WorkUnit,
