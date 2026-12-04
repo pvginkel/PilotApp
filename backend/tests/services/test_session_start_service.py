@@ -12523,6 +12523,33 @@ def _owed_timeline_moves(project: Project) -> list[str]:
     )
 
 
+def _created(
+    starts: SessionStartService,
+    container: ServiceContainer,
+    db: DbSession,
+    run: models.Session,
+) -> models.Session:
+    """The start loop's run told to stop once the controller has created the
+    Session's headless session: the controller session recorded, the Session
+    still `starting`, its Turn not sent."""
+    client = container.controller_client()
+    create = client.create_headless_session
+    handle = LoopHandle(f"start:{run.id}")
+
+    def stopped_once_created(*args: Any) -> Any:
+        created = create(*args)
+        handle._request_stop()
+        return created
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(client, "create_headless_session", stopped_once_created)
+        starts.run(run.id, handle)
+    run = _read(db, run.id)
+    assert run.state_code == SessionState.STARTING
+    assert run.controller_session is not None
+    return run
+
+
 class TestTheTimelineFollowsTheRun:
     """A work item's or a job's row in `timeline.json` names its environment,
     its controller session and its Session's state (F74.1): each write that
@@ -12547,13 +12574,18 @@ class TestTheTimelineFollowsTheRun:
         assert _timeline_moves(engine_events, project) == [brought]
         heard = len(engine_events)
 
+        run = _created(starts, container, session, run)
+
+        created, rows = _timeline(container, project)
+        assert _ran_in(rows, run.id) == (run.environment_id, run.controller_session)
+        assert _timeline_moves(engine_events[heard:], project) == [created]
+        heard = len(engine_events)
+
         _run(starts, run)
 
-        run = _read(session, run.id)
         started, rows = _timeline(container, project)
-        assert run.controller_session is not None
-        assert _ran_in(rows, run.id) == (run.environment_id, run.controller_session)
-        assert _timeline_moves(engine_events[heard:], project)[-1:] == [started]
+        assert rows[run.id]["state"] == "running"
+        assert _timeline_moves(engine_events[heard:], project) == [started]
 
     def test_a_free_environment_its_start_takes_moves_it(
         self,
@@ -12621,13 +12653,18 @@ class TestTheTimelineFollowsTheRun:
         assert _timeline_moves(engine_events, project) == [stored]
         heard = len(engine_events)
 
+        job = _created(boxing, container, session, job)
+
+        created, rows = _timeline(container, project)
+        assert _ran_in(rows, job.id) == (STORE_ENVIRONMENT_ID, job.controller_session)
+        assert _timeline_moves(engine_events[heard:], project) == [created]
+        heard = len(engine_events)
+
         _run(boxing, job)
 
-        job = _read(session, job.id)
         started, rows = _timeline(container, project)
-        assert job.controller_session is not None
-        assert _ran_in(rows, job.id) == (STORE_ENVIRONMENT_ID, job.controller_session)
-        assert _timeline_moves(engine_events[heard:], project)[-1:] == [started]
+        assert rows[job.id]["state"] == "running"
+        assert _timeline_moves(engine_events[heard:], project) == [started]
 
     @pytest.mark.parametrize("leaving", [False, True])
     def test_a_fresh_resume_moves_it_with_its_write(
@@ -12680,13 +12717,18 @@ class TestTheTimelineFollowsTheRun:
         assert _timeline_moves(engine_events[heard:], project) == [lost]
         heard = len(engine_events)
 
+        run = _created(starts, container, session, run)
+
+        created, rows = _timeline(container, project)
+        assert _ran_in(rows, run.id) == (env_id, run.controller_session)
+        assert _timeline_moves(engine_events[heard:], project) == [created]
+        heard = len(engine_events)
+
         _run(starts, run)
 
-        run = _read(session, run.id)
         resumed, rows = _timeline(container, project)
-        assert run.controller_session is not None
-        assert _ran_in(rows, run.id) == (env_id, run.controller_session)
-        assert _timeline_moves(engine_events[heard:], project)[-1:] == [resumed]
+        assert rows[run.id]["state"] == "running"
+        assert _timeline_moves(engine_events[heard:], project) == [resumed]
 
     def test_a_stop_moves_it_with_the_state(
         self,
