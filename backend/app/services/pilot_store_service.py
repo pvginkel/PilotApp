@@ -128,6 +128,8 @@ WORK_FIELDS = (
     "reasoning_effort",
     "claims",
     "researches",
+    "replaces",
+    "reason",
 )
 WAIT_FIELDS = {CARD_WAIT: ("cards", "states"), TIMED_WAIT: ("due_at",)}
 NEEDED = {
@@ -288,14 +290,20 @@ class PilotStoreService:
         document of the project or of an item of Pilot's own of it (F21.6; DB
         261, widened by D224), and for the blocks its
         `researches` give, whose facts it checks, each unanswered in an open
-        registered document of the project (F52.3; DB 293). A wait is recorded
-        with its title, a card wait's `cards` and `states`, a timed wait's
-        `due_at`, fixed from then on (F27.6), the server firing it (F86.1).
+        registered document of the project (F52.3; DB 293). A work item that
+        `replaces` another closes it for good first, in the same transaction,
+        as Pilot's close with the call's `reason` closes it, so the new one's
+        start finds its slot free; the call's Effects then name the item
+        replaced, `stopped`, beside the one added (DB 650, 350). A wait is
+        recorded with its title, a card wait's `cards` and `states`, a timed
+        wait's `due_at`, fixed from then on (F27.6), the server firing it
+        (F86.1).
 
         Raises:
-            RecordNotFoundException: an attachment, the plan's task or a
-                claimed or researched block's item is not of the brain's
-                project, its document has no such block, or an outside
+            RecordNotFoundException: an attachment, the plan's task, the item
+                a work item replaces or a claimed or researched block's item
+                is not of the brain's project, its document has no such
+                block, or an outside
                 source's environment or the one a work item names is not the
                 controller's.
             InvalidOperationException: a field the item's kind does not take,
@@ -311,7 +319,10 @@ class PilotStoreService:
                 material that cannot be copied or over the caps of one call,
                 nothing attached; a claim or a research the record refuses
                 (`RecordService.claimable`, `RecordService.researchable`);
-                the start a work item takes refused.
+                `replaces` without `reason` or `reason` without it, an item
+                replaced that is no work item, or its close refused
+                (`SessionStartService.close`); the start a work item takes
+                refused.
             ExternalServiceException: the controller did not answer, or
                 refused for a reason of its own, the read of the store's
                 grants file included.
@@ -333,7 +344,10 @@ class PilotStoreService:
         path: str | None = None
         state: Literal["starting", "held"] | None = None
         held: Held | None = None
+        replaced: Item | None = None
         if item.kind == WORK:
+            if item.replaces is not None:
+                replaced = self._close_replaced(brain, item.replaces, item.reason)
             claimed = self.record_service.claimable(project, item.claims, operation)
             researched = self.record_service.researchable(
                 project, item.researches, operation
@@ -382,6 +396,11 @@ class PilotStoreService:
             line,
             [
                 Change(EffectKind.ADDED, item_id=added.id),
+                *(
+                    []
+                    if replaced is None
+                    else [Change(EffectKind.STOPPED, item_id=replaced.id)]
+                ),
                 *(
                     Change(EffectKind.ATTACHED, attachment_id=attachment.id)
                     for attachment in hung
@@ -1270,6 +1289,24 @@ class PilotStoreService:
             )
         return self.db.get_one(Item, work.id)
 
+    def _close_replaced(
+        self, brain: Brain, item_id: uuid.UUID, reason: str | None
+    ) -> Item:
+        """The work item `add_item`'s `replaces` names, closed for good by
+        Pilot with the call's `reason`, as `stop_work` with a reason closes
+        it, before the new one's start (DB 650)."""
+        # The shape check let no `replaces` through without its reason.
+        assert reason is not None
+        replaced = self._item(brain, item_id)
+        if self.db.get(Work, replaced.id) is None:
+            raise InvalidOperationException(
+                f"close {self._title(replaced)}", "it is no work item"
+            )
+        self.session_start_service.close(
+            self.db, replaced.id, self._pilot(), reason=reason
+        )
+        return replaced
+
     def _wait(
         self, project: Project, session: AgentSession, item: AddItemRequestSchema
     ) -> Item:
@@ -1442,6 +1479,13 @@ def _shape_refusal(kind: str, given: set[str]) -> str | None:
         return f"a {kind} item needs {_fields(missing)}"
     if kind == WORK and len(given.intersection(PLACEMENTS)) != 1:
         return f"a {kind} item names exactly one of `repo` and `environment`"
+    if "replaces" in given and "reason" not in given:
+        return (
+            f"a {kind} item that names `replaces` needs `reason`, why the item it"
+            " replaces is closed for good"
+        )
+    if "reason" in given and "replaces" not in given:
+        return f"a {kind} item takes `reason` only with `replaces`"
     return None
 
 

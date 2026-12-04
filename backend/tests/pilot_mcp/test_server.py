@@ -892,6 +892,21 @@ _NEW_ITEM = {
             "title": "Researches",
             "type": "array",
         },
+        "replaces": {
+            "anyOf": [_UUID, {"type": "null"}],
+            "default": None,
+            "description": (
+                "The id of the work item a work item replaces, of your project: it"
+                " is closed for good in the same call, before the new one starts, as"
+                " `stop_work` with `reason` closes it"
+            ),
+            "title": "Replaces",
+        },
+        "reason": _text_field(
+            "Reason",
+            "With `replaces`, which needs it: why the work item replaced is closed"
+            " for good, in a line its done line carries",
+        ),
     },
     "required": ["kind"],
     "title": "NewItem",
@@ -988,7 +1003,11 @@ STORE_SURFACE = {
         " `done` is written. A work item that checks a fact for blocks you"
         " left unanswered names them in `researches`: each line names this work"
         " item, the latest that names it, and the job after its turn gives them"
-        " to you to route. A wait is recorded with its `title`, a card wait's"
+        " to you to route. A work item that takes another's place, the same work"
+        " started anew, names that one in `replaces`, with `reason`: it is closed"
+        " for good first, in the same call, as `stop_work` with `reason` closes"
+        " it, from any state that close takes, and its slot is free for the new"
+        " one. A wait is recorded with its `title`, a card wait's"
         " `cards` and `states` or a timed wait's `due_at`, and is fixed from then"
         " on: Pilot fires it and never closes it; you close it with your own"
         " `mark` `done` and its `note`, and to change it you close it and add"
@@ -1001,8 +1020,10 @@ STORE_SURFACE = {
         " is not an open action of a registered document or of an item you added"
         " of your project, a research of a block that is answered or not in an"
         " open registered"
-        " document of your project, or a start the project refuses is refused"
-        " with the reason, each fault with its line, and nothing is added."
+        " document of your project, `replaces` without `reason` or not of your"
+        " project, a close of it `stop_work` would refuse, or a start the project"
+        " refuses is refused with the reason, each fault with its line, and"
+        " nothing is added or closed."
         " Answers `{id, path, state, held, effect}`.",
     ),
     "attach_file": (

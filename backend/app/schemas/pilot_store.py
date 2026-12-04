@@ -498,6 +498,23 @@ class AddItemRequestSchema(BaseModel):
         ),
         examples=[["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1"]],
     )
+    replaces: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "The id of the work item a work item replaces, of the project, which"
+            " the call closes for good before it starts the new one (DB 650)"
+        ),
+        examples=["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"],
+    )
+    reason: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "With `replaces`: why the work item replaced is closed for good, its"
+            " done line's note"
+        ),
+        examples=["Replaced by the pitching that takes the groundsheet in"],
+    )
 
 
 class AttachRequestSchema(BaseModel):

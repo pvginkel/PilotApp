@@ -4827,6 +4827,279 @@ def _researches(db: DbSession) -> list[tuple[uuid.UUID, int]]:
     ]
 
 
+def _replaced(
+    db: DbSession,
+    container: ServiceContainer,
+    project: Project,
+    environment: Environment,
+    standing: str,
+) -> models.Session:
+    """A worker's run in `standing`: a Session state, `idle` with its nudge
+    owed, or `waiting`, done at its turn's end, a document of it open."""
+    if standing == "waiting":
+        run = _work(db, container, project, SessionState.IDLE)
+        run.environment_id = environment.id
+        run.conversation_id = "conversation-tent"
+        db.flush()
+        container.document_service().register(
+            project, run, "/work/Example/docs/tent.md"
+        )
+        container.record_service().work_done(run.id, datetime.now(UTC))
+        return run
+    if standing == "owed":
+        run = _work(db, container, project, SessionState.IDLE)
+        run.nudge_owed_at = datetime.now(UTC)
+        return run
+    return _work(db, container, project, SessionState(standing))
+
+
+REPLACING = {
+    "kind": "work",
+    "title": "Renaming the badge",
+    "repo": REPO,
+    "cwd": "/work/Example",
+    "brief": BRIEF,
+    "reason": CLOSE_REASON,
+}
+
+
+class TestPilotStoreServiceAddWorkReplaces:
+    """`add_item`'s `replaces` (DB 650): the work item it names closed for
+    good by Pilot, with the call's reason, before the new one starts."""
+
+    @pytest.fixture(autouse=True)
+    def grants(
+        self, controller_client: ControllerClient, fake_controller: ServedFakeController
+    ) -> None:
+        """The store's checkout holds its grants file."""
+        store_grants(fake_controller)
+
+    @pytest.mark.parametrize(
+        ("standing", "after"),
+        [
+            ("running", SessionState.STOPPED),
+            ("starting", SessionState.STOPPED),
+            ("held", SessionState.STOPPED),
+            ("owed", SessionState.STOPPED),
+            ("stopped", SessionState.STOPPED),
+            ("failed", SessionState.FAILED),
+            ("waiting", SessionState.IDLE),
+        ],
+    )
+    def test_the_item_replaced_is_closed_for_good_and_the_new_one_started(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+        standing: str,
+        after: SessionState,
+    ) -> None:
+        """DB 345, 346, 350, 650: from any standing a close takes, one a Stop
+        takes stopped by Pilot first; the reason is its `done_note`, and the
+        call's Effects are the new item's `added` and the replaced one's
+        `stopped`. The project's one slot, which a running or starting item
+        replaced held, is free for the new one's start."""
+        run = _brain(session, project, environment)
+        replaced = _replaced(session, container, project, environment, standing)
+        pilot = _pilot(session)
+
+        added = _starting(container, starts).add_item(
+            _admitted(run), _added(**REPLACING, replaces=replaced.id), TOOL_USE_ID
+        )
+        clear_after_commit_callbacks()
+
+        assert replaced.state_code == after
+        assert replaced.nudge_owed_at is None
+        item = session.get_one(Item, replaced.id)
+        assert (item.done_cause_code, item.done_by_user_id) == ("cancelled", pilot.id)
+        assert session.get_one(Work, replaced.id).done_note == CLOSE_REASON
+        assert (added.state, added.held) == ("starting", None)
+        assert session.get_one(Work, added.item.id).done_note is None
+        assert (added.line.verb, added.line.label) == (
+            "Added",
+            "Work · Renaming the badge",
+        )
+        assert [(effect.kind_code, effect.item_id) for effect in _effects(session)] == [
+            (EffectKind.ADDED, added.item.id),
+            (EffectKind.STOPPED, replaced.id),
+        ]
+
+    def test_without_replaces_the_running_item_holds_the_slot(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        run = _brain(session, project, environment)
+        running = _work(session, container, project, SessionState.RUNNING)
+        fields = {key: value for key, value in REPLACING.items() if key != "reason"}
+
+        added = _starting(container, starts).add_item(
+            _admitted(run), _added(**fields), TOOL_USE_ID
+        )
+        clear_after_commit_callbacks()
+
+        assert (added.state, added.held) == ("held", Held(HeldReason.SLOT, 1))
+        assert running.state_code == SessionState.RUNNING
+        assert session.get_one(Item, running.id).done_at is None
+
+    @pytest.mark.parametrize(
+        ("standing", "cause"),
+        [
+            ("ended", "its session has ended"),
+            ("idle", "its turn has ended"),
+            ("done", "no document of its conversation is open"),
+        ],
+    )
+    def test_a_close_the_record_refuses_refuses_the_call_and_adds_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+        standing: str,
+        cause: str,
+    ) -> None:
+        run = _brain(session, project, environment)
+        if standing == "done":
+            replaced = _work(session, container, project, SessionState.IDLE)
+            replaced.conversation_id = "conversation-tent"
+            container.record_service().work_done(replaced.id, datetime.now(UTC))
+        else:
+            replaced = _replaced(session, container, project, environment, standing)
+        before = replaced.state_code
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _starting(container, starts).add_item(
+                _admitted(run), _added(**REPLACING, replaces=replaced.id), TOOL_USE_ID
+            )
+
+        assert (
+            refused.value.message == f"Cannot close Pitching the tent because {cause}"
+        )
+        assert session.scalars(select(Item.id)).all() == [replaced.id]
+        assert replaced.state_code == before
+        assert session.get_one(Work, replaced.id).done_note is None
+        assert _effects(session) == []
+
+    def test_a_job_of_pilots_own_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        run = _brain(session, project, environment)
+        worker = _work(session, container, project, SessionState.IDLE)
+        job = _pass(session, container, project, environment, worker, token="job")
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _starting(container, starts).add_item(
+                _admitted(run), _added(**REPLACING, replaces=job.id), TOOL_USE_ID
+            )
+
+        assert refused.value.message == (
+            "Cannot close Pre-ruling camp/2 because it is Pilot's own work"
+        )
+        assert session.get_one(Item, job.id).done_at is None
+        assert set(session.scalars(select(Work.id))) == {worker.id, job.id}
+
+    def test_an_item_that_is_no_work_item_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        run = _brain(session, project, environment)
+        item = _bear(container, project, run, "decision", "Which tent?", DECISION)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _starting(container, starts).add_item(
+                _admitted(run), _added(**REPLACING, replaces=item.id), TOOL_USE_ID
+            )
+
+        assert refused.value.message == (
+            "Cannot close Which tent? because it is no work item"
+        )
+        assert (item.done_at, session.scalars(select(Work)).all()) == (None, [])
+
+    def test_a_work_item_of_another_project_is_not_found(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        theirs = _work(session, container, _other_project(session, person))
+        run = _brain(session, project, environment)
+
+        with pytest.raises(RecordNotFoundException) as refused:
+            _starting(container, starts).add_item(
+                _admitted(run), _added(**REPLACING, replaces=theirs.id), TOOL_USE_ID
+            )
+
+        assert refused.value.message == f"Item {theirs.id} was not found"
+        assert theirs.state_code == SessionState.RUNNING
+        assert session.scalars(select(Item.id)).all() == [theirs.id]
+
+    @pytest.mark.parametrize(
+        ("fields", "cause"),
+        [
+            pytest.param(
+                {"reason": None},
+                "a work item that names `replaces` needs `reason`, why the item it"
+                " replaces is closed for good",
+                id="replaces-alone",
+            ),
+            pytest.param(
+                {"replaces": None},
+                "a work item takes `reason` only with `replaces`",
+                id="reason-alone",
+            ),
+            pytest.param(
+                {"kind": "notice", "repo": None, "cwd": None, "brief": None},
+                "a notice item takes no `replaces`, `reason`",
+                id="a-prose-item",
+            ),
+        ],
+    )
+    def test_replaces_and_reason_go_together_on_a_work_item_alone(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+        fields: dict[str, Any],
+        cause: str,
+    ) -> None:
+        run = _brain(session, project, environment)
+        replaced = _work(session, container, project, SessionState.STOPPED)
+        given = {**REPLACING, "replaces": replaced.id, **fields}
+        item = _added(
+            **{key: value for key, value in given.items() if value is not None}
+        )
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _starting(container, starts).add_item(_admitted(run), item, TOOL_USE_ID)
+
+        assert refused.value.message == (
+            f"Cannot add a {item.kind} item because {cause}"
+        )
+        assert session.get_one(Item, replaced.id).done_at is None
+        assert session.scalars(select(Item.id)).all() == [replaced.id]
+
+
 class TestPilotStoreServiceAddWait:
     def test_a_card_wait_is_added_with_its_lists_and_its_effect(
         self,

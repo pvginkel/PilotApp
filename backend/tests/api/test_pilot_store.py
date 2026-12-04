@@ -2042,6 +2042,79 @@ class TestAddItem:
         )
         assert session.scalars(select(Item)).all() == []
 
+    @pytest.mark.parametrize(("claim", "status"), [("A1", 201), ("D1", 409)])
+    def test_a_work_item_that_replaces_another_closes_it_in_the_call_it_starts_in(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        started: SessionStartService,
+        project: Project,
+        environment: Environment,
+        claim: str,
+        status: int,
+    ) -> None:
+        """DB 650: the item replaced is closed for good by Pilot with the call's
+        reason; a call refused after that close closes nothing."""
+        _brain(session, project, environment, "job")
+        replaced = _work(session, container, project)
+        document = _registered(session, container, project, environment, CUT_OVER)
+        # Committed, so that the refused call's rollback keeps them.
+        session.commit()
+        reason = "Replaced by the pitching that takes the groundsheet in"
+
+        response = client.post(
+            ITEMS,
+            json={
+                **WORK,
+                "replaces": str(replaced.id),
+                "reason": reason,
+                "claims": [f"{document.id}/{claim}"],
+            },
+            headers=_bearer(),
+        )
+
+        assert response.status_code == status, response.get_json()
+        item = session.get_one(Item, replaced.id, populate_existing=True)
+        work = session.get_one(Work, replaced.id, populate_existing=True)
+        session.refresh(replaced)
+        if status == 201:
+            assert response.get_json()["effect"] == "Added · Work · Renaming the badge"
+            assert (item.done_cause_code, work.done_note) == ("cancelled", reason)
+            assert replaced.state_code == SessionState.STOPPED
+        else:
+            assert _error(response).endswith("is a decision, not an action")
+            assert (item.done_at, work.done_note) == (None, None)
+            assert replaced.state_code == SessionState.HELD
+            assert session.scalars(select(Work.id)).all() == [replaced.id]
+
+    def test_a_close_the_record_refuses_is_409_with_its_reason(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        started: SessionStartService,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _brain(session, project, environment)
+        replaced = _work(session, container, project)
+        replaced.state_code = SessionState.ENDED
+        # Committed, so that the refused call's rollback keeps it.
+        session.commit()
+
+        response = client.post(
+            ITEMS,
+            json={**WORK, "replaces": str(replaced.id), "reason": "Replaced"},
+            headers=_bearer(),
+        )
+
+        assert response.status_code == 409
+        assert _error(response) == (
+            "Cannot close Pitching the tent because its session has ended"
+        )
+        assert session.scalars(select(Item.id)).all() == [replaced.id]
+
 
 class TestAttachFile:
     def test_the_material_is_201_with_its_ids_and_effect_line(

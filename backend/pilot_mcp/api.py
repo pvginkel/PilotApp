@@ -305,6 +305,22 @@ class NewItem(BaseModel):
             " job after its turn names them for you to route"
         ),
     )
+    replaces: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "The id of the work item a work item replaces, of your project: it is"
+            " closed for good in the same call, before the new one starts, as"
+            " `stop_work` with `reason` closes it"
+        ),
+    )
+    reason: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "With `replaces`, which needs it: why the work item replaced is closed"
+            " for good, in a line its done line carries"
+        ),
+    )
 
 
 class RegisteredDocument(BaseModel):

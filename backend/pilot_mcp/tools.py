@@ -526,8 +526,12 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
         once its last open block's `done` is written. A work item that checks a
         fact for blocks you left unanswered names them in `researches`: each
         line names this work item, the latest that names it, and the job
-        after its turn gives them to you to route. A wait is recorded with its
-        `title`, a card wait's `cards` and `states` or a timed wait's
+        after its turn gives them to you to route. A work item that takes
+        another's place, the same work started anew, names that one in
+        `replaces`, with `reason`: it is closed for good first, in the same
+        call, as `stop_work` with `reason` closes it, from any state that
+        close takes, and its slot is free for the new one. A wait is recorded
+        with its `title`, a card wait's `cards` and `states` or a timed wait's
         `due_at`, and is fixed from then on: Pilot fires it and never closes
         it; you close it with your own `mark` `done` and its `note`, and to
         change it you close it and add another. A field the kind does not
@@ -539,8 +543,10 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
         material that cannot be copied, a claim that is not an open action of
         a registered document or of an item you added of your project, a
         research of a block that is answered or not in an open registered
-        document of your project, or a start the project refuses is refused
-        with the reason, each fault with its line, and nothing is added.
+        document of your project, `replaces` without `reason` or not of your
+        project, a close of it `stop_work` would refuse, or a start the
+        project refuses is refused with the reason, each fault with its line,
+        and nothing is added or closed.
         Answers `{id, path, state, held, effect}`."""
         return await api.add_item(_authorization(ctx), _tool_use_id(ctx), item)
 
