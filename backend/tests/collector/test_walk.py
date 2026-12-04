@@ -1966,11 +1966,12 @@ def _versions(app: Flask, name: str) -> dict[str, set[tuple[int, str]]]:
         thread = _thread(record, name)
         prompts = select(Prompt.id).where(Prompt.transcript_id == thread.id)
         return {
-            table: set(
-                record.execute(
+            table: {
+                (id_, xmin)
+                for id_, xmin in record.execute(
                     select(row, literal_column(f"{table}.xmin::text")).where(where)
-                ).tuples()
-            )
+                )
+            }
             for table, row, where in (
                 ("launches", Launch.id, Launch.transcript_id == thread.id),
                 ("prompts", Prompt.id, Prompt.transcript_id == thread.id),
