@@ -71,6 +71,7 @@ from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
     ControllerClient,
+    ControllerProblem,
     EnvironmentStatus,
     HeadlessCreateRequest,
 )
@@ -5164,6 +5165,66 @@ class TestRelayLoop:
 
         wait_until(opened, "the draft created")
 
+    @pytest.mark.parametrize("met", ["its stop", "its lock let go"])
+    def test_a_resume_takes_the_projects_row_before_the_sessions_and_its_create(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        running: tuple[RelayService, str, uuid.UUID, uuid.UUID],
+        met: str,
+    ) -> None:
+        """P-356: a resume of a gone controller session meeting a transaction
+        that holds the project's row for update and then takes the Session's,
+        as a take-over, Pilot's stop or Finish, or a worker's turn end does,
+        waits on the row before it locks the Session or calls the controller.
+        Both commit: a Session the other stopped is not resumed, and no
+        controller session is created for it."""
+        container = committed_app.container
+        relays, name, run_id, _ = running
+        _running_committed(container, run_id)
+        committed_controller_client.end_session(ENV, name)
+        with pytest.raises(ControllerProblem) as gone:
+            committed_controller_client.send_message(ENV, name, "continue")
+        with scoped_session(container) as db:
+            opening = _opening(db, run_id)
+            project_id = db.get_one(models.Session, run_id).project_id
+        assert opening is not None
+        created = _creates(fake_controller)
+
+        holder = container.session_maker()()
+        try:
+            holder.execute(
+                sql("SELECT id FROM projects WHERE id = :id FOR UPDATE"),
+                {"id": project_id},
+            )
+            resuming = in_thread(lambda: relays._resume(opening, gone.value))
+            wait_until(lambda: lock_waits(container) == 1, "the resume waiting")
+            run = holder.get(models.Session, run_id, with_for_update={"nowait": True})
+            assert run is not None
+            assert _creates(fake_controller) == created
+            if met == "its stop":
+                run.state_code = SessionState.STOPPED
+                run.stopped_at = datetime.now(UTC)
+                holder.commit()
+            else:
+                holder.rollback()
+        finally:
+            holder.close()
+        resuming.result()
+
+        after = _read(container, run_id)
+        turns = _committed_turns(container, run_id)
+        if met == "its stop":
+            assert after.state_code is SessionState.STOPPED
+            assert after.controller_session == name
+            assert len(turns) == 1
+            assert _creates(fake_controller) == created
+        else:
+            assert after.state_code is SessionState.RUNNING
+            assert turns[-1].cause_code is TurnCause.CARRY_ON
+            assert _creates(fake_controller) == created + 1
+
     @pytest.fixture
     def wait_run(
         self,
@@ -5550,6 +5611,12 @@ def _sends(fake: ServedFakeController, name: str) -> int:
     return fake.calls.count(
         f"POST /environments/{ENV}/sessions/headless/{name}/messages"
     )
+
+
+def _creates(fake: ServedFakeController) -> int:
+    """How many headless sessions the fake was asked to create."""
+    path = f"POST /environments/{ENV}/sessions/headless"
+    return sum(1 for call in fake.calls if call == path)
 
 
 def _streams(fake: ServedFakeController, name: str, since: int = 0) -> int:

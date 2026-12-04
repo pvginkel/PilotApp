@@ -678,9 +678,17 @@ class RelayService:
         is re-created, and a server-own Turn, which the run sends next, carries
         the Session on (`_carrying_on`). An environment the create does not
         find is gone, and stops the Session. Nothing is done when another
-        process resumed it first, or the Session has moved on."""
+        process resumed it first, or the Session has moved on.
+
+        The project's row is taken shared before the Session's and held across
+        the create, as a send's re-create holds it (`send`): the Turn writes
+        the Session's row a second time, whose foreign key's check takes the
+        project's row, which a take-over, Pilot's stop or Finish, or a
+        worker's turn end holds for update while it waits on the Session."""
         with scoped_session(self._container) as db:
-            session = self._records(db).lock_session(opening.session_id)
+            records = self._records(db)
+            records.lock_project(opening.session_id)
+            session = records.lock_session(opening.session_id)
             if session.state_code != SessionState.RUNNING or _moved_on(
                 session, opening
             ):

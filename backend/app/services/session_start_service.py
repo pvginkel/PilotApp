@@ -1673,7 +1673,14 @@ class SessionStartService:
         self._moved(session, state=True)
 
     def _stop_halted(self, db: Session, session_id: uuid.UUID) -> None:
-        session = self._records(db).lock_session(session_id)
+        """Under its project's row, taken shared before its own: the stop and
+        the nudge owed write the Session's row twice, the second write's
+        foreign key's check taking the project's row, which a worker's turn
+        end, a take-over, or Pilot's stop or Finish holds for update while it
+        waits on the Session."""
+        records = self._records(db)
+        records.lock_project(session_id)
+        session = records.lock_session(session_id)
         if session.state_code != SessionState.RUNNING or not self._halts.stopping(db):
             return
         now = datetime.now(UTC)

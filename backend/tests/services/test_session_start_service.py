@@ -6416,6 +6416,57 @@ class TestHardStopLoop:
             assert run.stopped_by_user_id == _pilot_id(db)
             assert db.get_one(Item, work_id).done_at is None
 
+    @pytest.mark.parametrize("met", ["its turn's end", "its lock let go"])
+    def test_it_takes_the_projects_row_before_the_sessions(
+        self,
+        committed_app: Flask,
+        committed_fake: _Recording,
+        supervise: Supervise,
+        met: str,
+    ) -> None:
+        """P-356: the hard stop meeting a transaction that holds the
+        project's row for update and then takes the Session's, as a worker's
+        turn end, a take-over, or Pilot's stop or Finish does, waits on the
+        row before it locks the Session. Both commit: a run the other left
+        idle is not stopped."""
+        container = committed_app.container
+        starts, _, coordinator = _services(container, supervise, halts=HARD_HALTS)
+        project_id = _committed_project(container)
+        coordinator.fire_startup()
+        work_id = _committed_work(starts, container, project_id)
+        wait_until(
+            lambda: _committed(container, work_id).state_code == SessionState.RUNNING,
+            "the brief sent",
+        )
+        with scoped_session(container) as db:
+            _usage(db, week=0.95, five_hour=0.1)
+
+        holder = container.session_maker()()
+        try:
+            holder.execute(
+                text("SELECT id FROM projects WHERE id = :id FOR UPDATE"),
+                {"id": project_id},
+            )
+            stopping = in_thread(lambda: _hard_stop(starts))
+            wait_until(lambda: lock_waits(container) == 1, "the hard stop waiting")
+            run = holder.get(models.Session, work_id, with_for_update={"nowait": True})
+            assert run is not None
+            if met == "its turn's end":
+                run.state_code = SessionState.IDLE
+                holder.commit()
+            else:
+                holder.rollback()
+        finally:
+            holder.close()
+        stopping.result()
+
+        after = _committed(container, work_id)
+        if met == "its turn's end":
+            assert (after.state_code, after.nudge_owed_at) == (SessionState.IDLE, None)
+        else:
+            assert after.state_code == SessionState.STOPPED
+            assert after.nudge_owed_at == after.stopped_at
+
 
 def _halted_end(
     starts: SessionStartService,
