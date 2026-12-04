@@ -15,6 +15,7 @@
  * when Pilot closes the run with a reason and once no document of the run is open, live.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { Locator } from '@playwright/test';
 import type { Chats } from '../support/chats';
 import { cssColour } from '../support/contrast';
@@ -34,11 +35,11 @@ const SURVEY = '# The survey\n\nNine of ten want the lake.\n';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '2f6c8a13-5d7e-4b90-a1c4-6e8f0b2d4a57';
-const line = (value: object) => JSON.stringify({ ...value, session_id: CONVERSATION });
+const line = (value: object, conversation = CONVERSATION) => JSON.stringify({ ...value, session_id: conversation });
 const toolUse = (id: string, name: string, input: object) =>
   line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'tool_use', id, name, input }] }, parent_tool_use_id: null });
-const text = (id: string, words: string) =>
-  line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'text', text: words }] }, parent_tool_use_id: null });
+const text = (conversation: string, id: string, words: string) =>
+  line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'text', text: words }] }, parent_tool_use_id: null }, conversation);
 
 interface Fixtures {
   people: People;
@@ -70,7 +71,9 @@ async function stoppedIn(projects: Projects, project: string): Promise<string> {
 
 /**
  * A worker's run in the project whose turn ended on the review it registered, once the pass after
- * that turn ended, the review then the person's: answers the run and the review.
+ * that turn ended, the review then the person's: answers the run and the review. The run names a
+ * conversation of its own: a worker's database outlives its specs, and a run whose conversation
+ * has gone on, in any project, waits on nothing.
  */
 async function waitingIn(projects: Projects, controller: Controller, chats: Chats, project: string) {
   const work = await startIn(projects, project);
@@ -78,7 +81,7 @@ async function waitingIn(projects: Projects, controller: Controller, chats: Chat
   await controller.putFile(environment, SURVEY_PATH, SURVEY);
   const survey = await projects.register(work, SURVEY_PATH);
   const passed = await chats.passing(project);
-  await controller.play(environment, 'claude-1', [text('wrote', 'The survey is written and registered.')]);
+  await controller.play(environment, 'claude-1', [text(randomUUID(), 'wrote', 'The survey is written and registered.')]);
   await controller.finish(environment, 'claude-1');
   await passed();
   await expect.poll(async () => (await projects.work(project, work)).waiting_on_documents).toBe(true);
