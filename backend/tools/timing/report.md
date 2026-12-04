@@ -180,7 +180,8 @@ union hands on, whether the workers ran, and a sub-select run once a row:
   cluster's two workers, where before none did, but a conversation's calls, a read of one
   conversation: rows by project over all time 2 and 2 on both records, an attribute's values for
   a filter's pane among them. The count tasks' reads plan none,
-  `max_parallel_workers_per_gather` 0 in each of their statements' settings. Over a quota week
+  `max_parallel_workers_per_gather` 0 in the settings of each of their statements but the
+  address's read of the quota weeks, a few rows that plan no worker anyway. Over a quota week
   the planner gives some views none, judging the week's rows too few. No statement sets
   `work_mem`.
 - **No correlated sub-select is left.** Before, a Call's work type was found by two sub-selects
