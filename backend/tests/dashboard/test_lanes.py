@@ -771,6 +771,55 @@ class TestReadAtTheFirstResolution:
             isinstance(run, Filler) for runs in read[1].values() for run in runs
         )
 
+    def test_a_short_run_costing_just_more_than_its_segment_before_it_is_read(
+        self,
+        session: DbSession,
+        worked: Record,
+        service: LanesService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Two days after the record, a second of Opus at 0.5, then a run of
+        # two Sonnet Calls a second apart, short, at 0.25 and 0.28125: 0.53125,
+        # just more than its segment's cost before it, and more than any
+        # bound but that one, counting the run's own first Call or not.
+        transcripts.reference(session, models.Model, SONNET)
+        at = STARTED + timedelta(days=2)
+        for position, model, cost in (
+            (1_000, OPUS, "0.5"),
+            (1_001, SONNET, "0.25"),
+            (1_002, SONNET, "0.28125"),
+        ):
+            transcripts.call(
+                session,
+                worked.thread,
+                position,
+                completed_at=at,
+                launch_id=worked.calls[0].launch_id,
+                model_code=model,
+                cost=Decimal(cost),
+                rewind=False,
+                cache_miss=False,
+                past_ttl=False,
+            )
+            at += timedelta(seconds=1)
+        monkeypatch.setattr(lanes_module, "MARKS", 3)
+
+        found = _lanes(service, self.WRITTEN)
+        every = statements.runs
+        monkeypatch.setattr(
+            statements,
+            "runs",
+            lambda *read, first, room: every(*read, first=0.0, room=room),
+        )
+        from_every_run = _lanes(service, self.WRITTEN)
+
+        assert found.resolution is not None
+        assert found == from_every_run
+        last = found.lanes[0].runs[-1]
+        # The merged run of the costlier's value, Sonnet's.
+        assert found.run_color.values[last.color].key == SONNET
+        assert (last.n, last.cost) == (3, 1.03125)
+
     @pytest.mark.usefixtures("busy")
     def test_within_the_bound_every_run_is_read(
         self, service: LanesService, read: list[dict[Any, Any]]
