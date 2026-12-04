@@ -152,42 +152,46 @@ test.describe('A filter’s chip', () => {
   });
 
   test('flips between a filter and a mark by its sign; its pane makes it Is not, only "is not" marked out; its × removes it, each a new entry', async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, recipes } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&c=project:${recipeBox}`)}`);
+    const { recipeBox, recipes, bikes, chip } = await tally(people, projects, collection);
+    // The tally's chip keeps the marked rows to the spec's two projects: the worker's database holds every other spec's, and past 40 rows the chart draws none.
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=project:${recipeBox}`)}`);
+    await expect(dashboard.chips).toHaveCount(2);
+    const flipped = dashboard.chips.last();
     await expect(dashboard.labels).toHaveText([recipes]);
-    await expect(dashboard.chipWords(dashboard.chips)).toHaveText(`Project: ${recipes}`);
-    await expect(dashboard.chips).toHaveClass(/\bfilter\b/);
+    await expect(dashboard.chipWords(flipped)).toHaveText(`Project: ${recipes}`);
+    await expect(flipped).toHaveClass(/\bfilter\b/);
     const entries = await historyLength(page);
 
-    await dashboard.chips.getByTestId('dashboard.chip.kind').click();
+    await flipped.getByTestId('dashboard.chip.kind').click();
 
     expect(stateOf(page)).toContain(`&c=~project:${recipeBox}&`);
-    await expect(dashboard.chips).toHaveClass(/\bmark\b/);
+    await expect(flipped).toHaveClass(/\bmark\b/);
+    await expect(dashboard.labels).toHaveText([bikes, `◇ ${recipes}`]);
     await expect(dashboard.row(`◇ ${recipes}`)).toHaveClass(/\bmarked\b/);
-    expect(await dashboard.rows.count()).toBeGreaterThan(1);
+    await expect(dashboard.row(bikes)).not.toHaveClass(/\bmarked\b/);
 
-    await dashboard.chips.getByTestId('dashboard.chip.kind').click();
-    await expect(dashboard.chips).toHaveClass(/\bfilter\b/);
+    await flipped.getByTestId('dashboard.chip.kind').click();
+    await expect(flipped).toHaveClass(/\bfilter\b/);
     await expect(dashboard.labels).toHaveText([recipes]);
 
-    await dashboard.chipWords(dashboard.chips).click();
+    await dashboard.chipWords(flipped).click();
     await expect(dashboard.paneValue(recipes).getByRole('checkbox')).toBeChecked();
     await dashboard.paneIsNot.click();
     await dashboard.paneApply.click();
 
     expect(stateOf(page)).toContain(`&c=!project:${recipeBox}&`);
     await expect(dashboard.pane).toHaveCount(0);
-    await expect(dashboard.chipWords(dashboard.chips)).toHaveText(`Project is not: ${recipes}`);
-    const not = dashboard.chips.getByTestId('dashboard.chip.not');
+    await expect(dashboard.chipWords(flipped)).toHaveText(`Project is not: ${recipes}`);
+    const not = flipped.getByTestId('dashboard.chip.not');
     await expect(not).toHaveText('is not');
     expect(await not.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('700');
-    expect(await dashboard.chips.locator('.on').evaluate((element) => getComputedStyle(element).fontWeight)).not.toBe('700');
-    await expect(dashboard.row(recipes)).toHaveCount(0);
+    expect(await flipped.locator('.on').evaluate((element) => getComputedStyle(element).fontWeight)).not.toBe('700');
+    await expect(dashboard.labels).toHaveText([bikes]);
 
-    await dashboard.chips.getByTestId('dashboard.chip.remove').click();
+    await flipped.getByTestId('dashboard.chip.remove').click();
 
-    await expect(dashboard.chips).toHaveCount(0);
-    expect(stateOf(page)).not.toContain('c=');
+    await expect(dashboard.chips).toHaveCount(1);
+    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none`);
     expect(await historyLength(page)).toBe(entries + 4);
   });
 
