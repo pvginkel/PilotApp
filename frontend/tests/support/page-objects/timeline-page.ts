@@ -135,6 +135,8 @@ export class TimelinePage {
       undo: root.getByTestId('timeline.line.undo'),
       open: root.getByTestId('timeline.line.open'),
       lineDiscuss: root.getByTestId('timeline.line.discuss'),
+      /** A done work item's Close among the line's actions while its run waits on its documents; its question is `work.closeConfirm`. */
+      lineClose: root.getByTestId('timeline.line.close'),
       /** A done work item's Debrief, shown always where its stage session gave a debrief (F26.6). */
       debrief: root.getByTestId('timeline.line.debrief'),
       /**
@@ -247,7 +249,7 @@ export class TimelinePage {
           yes: root.getByTestId('timeline.work.stop-confirm.yes'),
           cancel: root.getByTestId('timeline.work.stop-confirm.cancel'),
         },
-        /** Close, beside Resume on a stopped item, and its question in the row's place: its words, Close it and Cancel. */
+        /** Close, beside Resume on a stopped or failed item, and its question in the row's place, or under a done line's title: its words, Close it and Cancel. */
         close: root.getByTestId('timeline.work.close'),
         closeConfirm: {
           root: root.getByTestId('timeline.work.close-confirm'),

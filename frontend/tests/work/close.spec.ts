@@ -8,27 +8,37 @@
  * Resume of it; a failed one's session stays failed. It closes no document: one its stopped run registered, Pilot's line until then,
  * is read at the close and is the person's, open with its text, and no job follows. Pilot's `stop_work` with a reason stops a running item and closes it in the same
  * act, its line carrying the reason under its title, live. Close stands disabled while the project
- * is archived.
+ * is archived. A worker's run whose turn ended while a document it registered is open has Close
+ * among its done line's actions, kept on a phone, its question under the line's title, the row's
+ * words and focus, a tap on it there opening nothing; confirmed, the line stands under the cancelled
+ * mark, done anew by the person, the focus on its title, its document open. Close leaves the line
+ * when Pilot closes the run with a reason and once no document of the run is open, live.
  */
 
 import type { Locator } from '@playwright/test';
+import type { Chats } from '../support/chats';
 import { cssColour } from '../support/contrast';
+import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
-import type { Projects } from '../support/projects';
+import { projectAddress, type Projects } from '../support/projects';
 
 const TITLE = 'Surveying the stylesheets';
 const QUESTION = 'Close it for good? It takes no Resume afterwards, and what it put to you stays open.';
 const REASON = 'Replaced by the survey that takes the print sheets in';
 const PITCH_PATH = '/work/Example/pitch.md';
 const PITCH = '# Where do we pitch?\n\nThe lake or the hill.\n\n```question id=Q1\n```\n';
+const SURVEY_PATH = '/work/Example/survey.md';
+const SURVEY = '# The survey\n\nNine of ten want the lake.\n';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '2f6c8a13-5d7e-4b90-a1c4-6e8f0b2d4a57';
 const line = (value: object) => JSON.stringify({ ...value, session_id: CONVERSATION });
 const toolUse = (id: string, name: string, input: object) =>
   line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'tool_use', id, name, input }] }, parent_tool_use_id: null });
+const text = (id: string, words: string) =>
+  line({ type: 'assistant', message: { id: `msg_${id}`, content: [{ type: 'text', text: words }] }, parent_tool_use_id: null });
 
 interface Fixtures {
   people: People;
@@ -56,6 +66,23 @@ async function stoppedIn(projects: Projects, project: string): Promise<string> {
   await projects.stop(work);
   await expect.poll(async () => (await projects.records(work)).records.at(-1)?.kind).toBe('result');
   return work;
+}
+
+/**
+ * A worker's run in the project whose turn ended on the review it registered, once the pass after
+ * that turn ended, the review then the person's: answers the run and the review.
+ */
+async function waitingIn(projects: Projects, controller: Controller, chats: Chats, project: string) {
+  const work = await startIn(projects, project);
+  const { id: environment } = await projects.environment(project, work);
+  await controller.putFile(environment, SURVEY_PATH, SURVEY);
+  const survey = await projects.register(work, SURVEY_PATH);
+  const passed = await chats.passing(project);
+  await controller.play(environment, 'claude-1', [text('wrote', 'The survey is written and registered.')]);
+  await controller.finish(environment, 'claude-1');
+  await passed();
+  await expect.poll(async () => (await projects.work(project, work)).waiting_on_documents).toBe(true);
+  return { work, survey };
 }
 
 /** The classes of the item body's parts, in order. */
@@ -282,5 +309,183 @@ test.describe('A work item Pilot closed', () => {
 
     await controller.finish(chats.store, session, 'success', 'Closed it.');
     await chats.idle(project);
+  });
+});
+
+test.describe('A run waiting on its documents', () => {
+  test('has Close among its done line’s actions, which asks first under the line’s title, Cancel taking the focus; Esc and Cancel dismiss the question, the focus back on Close, and nothing closes', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    timeline,
+    page,
+  }) => {
+    const { project } = await setUp({ people, projects });
+    const { work } = await waitingIn(projects, controller, chats, project);
+    await timeline.open(project);
+    const tile = timeline.item(work);
+    const item = tile.work;
+    await expect(tile.root).toHaveAttribute('data-state', 'done');
+    await tile.line.hover();
+    await expect(tile.lineClose).toHaveAccessibleName('Close');
+    await expect(tile.lineClose).toHaveAttribute('title', 'Close');
+    await expect(tile.lineClose.locator('svg')).toHaveClass(/\blucide-x\b/);
+
+    await tile.lineClose.click();
+    await expect(item.closeConfirm.text).toHaveText(QUESTION);
+    await expect(item.closeConfirm.yes).toHaveText('Close it');
+    await expect(item.closeConfirm.cancel).toHaveText('Cancel');
+    await expect(item.closeConfirm.cancel).toBeFocused();
+    await expect(tile.lineClose).toHaveCount(0);
+    // In the line, a row of its own under the title, its buttons whole where the quiet line's are faded.
+    await expect(tile.line.getByTestId('timeline.work.close-confirm')).toHaveCount(1);
+    const title = (await tile.lineTitle.boundingBox())!;
+    const question = (await item.closeConfirm.root.boundingBox())!;
+    expect(question.y).toBeGreaterThanOrEqual(title.y + title.height);
+    await expect(item.closeConfirm.yes).toHaveCSS('opacity', '1');
+
+    await page.keyboard.press('Escape');
+    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(tile.lineClose).toBeFocused();
+
+    await tile.lineClose.click();
+    await item.closeConfirm.cancel.click();
+    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(tile.lineClose).toBeFocused();
+    const open = await projects.item(project, work);
+    expect([open.done?.cause, open.work?.waiting_on_documents]).toEqual(['turn_ended', true]);
+  });
+
+  test('confirmed, closes the run for good: its line under the grey cancelled mark, done anew by the person at the close, the focus on its title and no Close; its document stays open, the person’s', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    timeline,
+    page,
+  }) => {
+    const { me, project } = await setUp({ people, projects });
+    const { work, survey } = await waitingIn(projects, controller, chats, project);
+    const ended = await projects.item(project, work);
+    await timeline.open(project);
+    const tile = timeline.item(work);
+    const item = tile.work;
+
+    await tile.line.hover();
+    await tile.lineClose.click();
+    await item.closeConfirm.yes.click();
+
+    const mark = tile.lineKind;
+    await expect(mark).toHaveAttribute('title', 'Cancelled');
+    await expect(mark).toHaveClass('kind-icon cancelled');
+    await expect(mark.locator('g[mask] > svg')).toHaveClass(/\blucide-terminal\b/);
+    await expect(mark).toHaveCSS('color', await cssColour(page, 'hsl(var(--muted-foreground))'));
+    await expect(tile.root).toHaveClass(/\bquiet\b/);
+    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(tile.lineTitle).toBeFocused();
+    // The focus in the line shows its actions, Close no more among them.
+    await expect(tile.lineDiscuss).toBeVisible();
+    await expect(tile.lineClose).toHaveCount(0);
+    await expect(tile.undo).toHaveCount(0);
+    // A person's Close writes no reason.
+    await expect(item.closeNote).toHaveCount(0);
+
+    const closed = await projects.item(project, work);
+    expect([
+      closed.done?.cause,
+      closed.done?.by?.handle,
+      closed.done?.undo,
+      closed.work?.state,
+      closed.work?.waiting_on_documents,
+      closed.work?.note,
+    ]).toEqual(['cancelled', me.handle, false, 'idle', false, null]);
+    expect(Date.parse(closed.done!.at)).toBeGreaterThan(Date.parse(ended.done!.at));
+    await expect(timeline.item(survey).root).toHaveAttribute('data-state', 'open');
+    expect((await projects.item(project, survey)).done).toBeNull();
+  });
+
+  test('loses Close when Pilot closes the run with a reason, its question with it, live: the line under the cancelled mark, Pilot’s reason under its title', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    timeline,
+    deploymentSse,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Closed'), members: [me.handle!] });
+    const { work } = await waitingIn(projects, controller, chats, project);
+    await timeline.open(project);
+    await deploymentSse.ensureConnected();
+    const tile = timeline.item(work);
+    await tile.line.hover();
+    await tile.lineClose.click();
+    await expect(tile.work.closeConfirm.root).toBeVisible();
+
+    const { session } = await chats.start(project, 'The other survey covers the camp; drop this one.');
+    await controller.play(chats.store, session, [toolUse('toolu_stop', 'mcp__pilot__stop_work', { item: work, reason: REASON })]);
+    await chats.stopWork(project, work, { reason: REASON, toolUseId: 'toolu_stop' });
+
+    await expect(tile.lineKind).toHaveClass('kind-icon cancelled');
+    await expect(tile.work.closeConfirm.root).toHaveCount(0);
+    await expect(tile.lineClose).toHaveCount(0);
+    await expect(tile.work.closeNote).toHaveText(REASON);
+    const closed = await projects.item(project, work);
+    expect([closed.done?.cause, closed.done?.by?.kind, closed.work?.state, closed.work?.note]).toEqual(['cancelled', 'agent', 'idle', REASON]);
+
+    await controller.finish(chats.store, session, 'success', 'Closed it.');
+    await chats.idle(project);
+  });
+
+  test('loses Close once no document of the run is open, live, its line as its turn ended it', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    timeline,
+    deploymentSse,
+  }) => {
+    const { project } = await setUp({ people, projects });
+    const { work, survey } = await waitingIn(projects, controller, chats, project);
+    await timeline.open(project);
+    await deploymentSse.ensureConnected();
+    const tile = timeline.item(work);
+    await tile.line.hover();
+    await expect(tile.lineClose).toBeVisible();
+
+    await projects.reviewed(survey);
+
+    await expect(tile.lineClose).toHaveCount(0);
+    await expect(tile.lineKind).not.toHaveClass(/\bcancelled\b/);
+    const done = await projects.item(project, work);
+    expect([done.done?.cause, done.work?.waiting_on_documents]).toEqual(['turn_ended', false]);
+  });
+});
+
+test.describe('A run waiting on its documents on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('keeps Close on its line, as Undo is kept, Open and Discuss gone; a tap on its question opens nothing', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    timeline,
+    page,
+  }) => {
+    const { project } = await setUp({ people, projects });
+    const { work } = await waitingIn(projects, controller, chats, project);
+    await timeline.open(project);
+    const tile = timeline.item(work);
+    await expect(tile.lineClose).toBeVisible();
+    await expect(tile.open).toHaveCount(0);
+    await expect(tile.lineDiscuss).toHaveCount(0);
+
+    await tile.lineClose.click();
+    await tile.work.closeConfirm.text.click();
+    await tile.work.closeConfirm.cancel.click();
+    await expect(tile.lineClose).toBeFocused();
+    await expect(page).toHaveURL(projectAddress(project));
   });
 });

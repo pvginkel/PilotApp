@@ -626,6 +626,12 @@
   .line .said .note { white-space: nowrap; }
   .line .said .note .icon { margin-right: 4px; }
   .line time { flex: none; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+  /* A work item's Close's question on its done line (work.tsx) takes a row of its own under the
+     title, as an answer does, in the line's size, its buttons whole where the quiet line's are faded
+     and overhang its row. */
+  .line .line-confirm { flex-basis: 100%; margin: 4px 0 4px 24px; }
+  .line .line-confirm .confirm-text { font-size: inherit; }
+  .quiet .line .line-confirm .btn { margin-block: 0; font-size: var(--text-sm); opacity: 1; }
 
   /* An item Pilot is working on (F13.7): its line's dashed circle in the time's grey, where a done
      line has the kind's icon in blue. What Pilot does is a ghost button beside Open and Discuss: the

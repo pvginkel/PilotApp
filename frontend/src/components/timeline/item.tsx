@@ -64,7 +64,7 @@ import { DocumentNote } from '@/components/timeline/pilots-note';
 import { SendAlert } from '@/components/timeline/send-alert';
 import { UserAvatar } from '@/components/timeline/user-avatar';
 import { WaitItem } from '@/components/timeline/wait';
-import { WorkItem, type LineFocus } from '@/components/timeline/work';
+import { CloseQuestion, LineClose, WorkItem, type LineFocus } from '@/components/timeline/work';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useNoChoice } from '@/hooks/use-choice';
 import { useDiscuss } from '@/hooks/use-discuss';
@@ -86,6 +86,7 @@ import {
   type TimelineUser,
 } from '@/hooks/use-timeline';
 import { usePerson } from '@/hooks/use-self';
+import { useCloseAsk } from '@/hooks/use-work-acts';
 import { cn } from '@/lib/utils';
 import { jobForm } from '@/lib/utils/status-labels';
 
@@ -104,7 +105,7 @@ export function Item({ item, fresh, onFlashed }: ItemProps) {
   const pilots = item.pilots_work;
   const retried = retriedOf(item) !== null;
   const open = !done && !retried && pilots === null;
-  const { root, lineFocus } = useLineFocus(done || retried);
+  const { root, lineFocus } = useLineFocus(done ? item.done!.cause : retried ? 'retried' : null);
   const folds = useFolds();
   const folded = folds !== null && open && item.folded;
   useFoldFocus(root, item.id, folded);
@@ -148,7 +149,7 @@ export function Item({ item, fresh, onFlashed }: ItemProps) {
       })}
     >
       {done || retried ? (
-        <DoneLine item={item} />
+        <DoneLine item={item} lineFocus={lineFocus} />
       ) : pilots !== null ? (
         <PilotsItem item={item} pilots={pilots} />
       ) : (
@@ -162,19 +163,21 @@ export function Item({ item, fresh, onFlashed }: ItemProps) {
 
 /**
  * The keyboard focus across this browser's Retry of a job with a tile of its own, or its Close of a
- * stopped work item, whose line takes the tile's place once the act lands: onto the line's title,
- * the link to its session log, where the button had the focus as it was pressed and nothing has it
- * once the line is drawn. An act another browser made moves no focus.
+ * stopped or failed work item, whose line takes the tile's place once the act lands, or of a run
+ * waiting on its documents, whose line is drawn anew: onto the line's title, the link to its session
+ * log, where the button had the focus as it was pressed and nothing has it once the line is drawn.
+ * An act another browser made moves no focus. `line` is what the line stands for, a done item's
+ * cause or a retried job's mark, none while the item is not a line.
  */
-function useLineFocus(lined: boolean) {
+function useLineFocus(line: string | null) {
   const root = useRef<HTMLElement>(null);
   const awaited = useRef(false);
   useLayoutEffect(() => {
-    if (!lined || !awaited.current) return;
+    if (line === null || !awaited.current) return;
     awaited.current = false;
     const focused = document.activeElement;
     if (focused === null || focused === document.body) root.current?.querySelector<HTMLElement>('a.title')?.focus();
-  }, [lined]);
+  }, [line]);
   const lineFocus: LineFocus = {
     start: (from) => {
       awaited.current = document.activeElement === from;
@@ -340,21 +343,23 @@ function inChatOf(item: TimelineItem) {
  * mark, its kind's icon in the time's grey with a small cross at its foot (F13.1); and a retried
  * job's line with an orange triangle, its time when it was retried, with no Undo.
  * It does not expand. Its actions, the mark of Pilot's job on it once the job ended, Open where
- * something is behind it, Undo while the record offers it and Discuss, show while the mouse is on
- * it or the focus in it, and always where nothing hovers (timeline.css, F13.8); the Debrief after
+ * something is behind it, Undo while the record offers it, a work item's Close while its run waits
+ * on its documents (work.tsx) and Discuss, show while the mouse is on
+ * it or the focus in it, and always where nothing hovers (timeline.css, F13.8); the Close's question
+ * stands under the title; the Debrief after
  * them shows always and never moves as they show (F26.6, D158); a job not ended
  * stands at its end beside the time, shown always (F59.1). On a phone the job's mark, Open and
- * Discuss leave it, and a tap on it anywhere but on a control of its own opens what its title
- * opens, or the menu of a line with nothing behind it (F13.9).
+ * Discuss leave it, and a tap on it anywhere but on a control of its own or the Close's question
+ * opens what its title opens, or the menu of a line with nothing behind it (F13.9).
  */
-function DoneLine({ item }: { item: TimelineItem }) {
+function DoneLine({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocus }) {
   const phone = usePhone();
   const openView = useOpenLine(item);
-  if (!phone) return <Line item={item} />;
+  if (!phone) return <Line item={item} lineFocus={lineFocus} />;
   return hasBehind(item) ? (
-    <Line item={item} onTap={openView} />
+    <Line item={item} lineFocus={lineFocus} onTap={openView} />
   ) : (
-    <MenuLine item={item} job={item.job} line={(onTap) => <Line item={item} onTap={onTap} />} />
+    <MenuLine item={item} job={item.job} line={(onTap) => <Line item={item} lineFocus={lineFocus} onTap={onTap} />} />
   );
 }
 
@@ -408,9 +413,17 @@ function MenuLine({ item, job, line }: MenuLineProps) {
   );
 }
 
-function Line({ item, onTap }: { item: TimelineItem; onTap?: (event: MouseEvent) => void }) {
+interface LineProps {
+  item: TimelineItem;
+  lineFocus: LineFocus;
+  onTap?: (event: MouseEvent) => void;
+}
+
+function Line({ item, lineFocus, onTap }: LineProps) {
   const me = usePerson();
   const phone = usePhone();
+  const closes = item.work?.waiting_on_documents ?? false;
+  const close = useCloseAsk(closes);
   const title = titleOf(item);
   const said = saidIn(item);
   const place = inChatOf(item);
@@ -435,12 +448,14 @@ function Line({ item, onTap }: { item: TimelineItem; onTap?: (event: MouseEvent)
         {!phone && ended && <JobMark job={job} />}
         {!phone && hasBehind(item) && <Open item={item} />}
         {item.done?.undo && <Undo itemId={item.id} testId="timeline.line.undo" />}
+        {closes && !close.closing && <LineClose button={close.button} onAsk={close.ask} />}
         {!phone && <DiscussButton quote={quoteOfItem(item)} testId="timeline.line.discuss" />}
       </span>
       {item.work?.debriefed && <DebriefButton itemId={item.id} testId="timeline.line.debrief" />}
       <LineAttachments item={item} />
       {job !== null && !ended && <JobButton job={job} />}
       <Time at={at} format="clock" testId="timeline.line.time" />
+      {close.closing && <CloseQuestion item={item} focus={lineFocus} onCancel={close.cancel} inLine />}
       {(said || place) && (
         <span className="said" data-testid="timeline.line.said">
           {said && (

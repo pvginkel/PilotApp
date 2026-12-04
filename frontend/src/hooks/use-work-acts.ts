@@ -4,7 +4,8 @@
  * Resume carries a stopped or failed one on through the gate. A job of Pilot's own takes neither;
  * Retry places a fresh job for a stopped or failed one's trigger, at the project's next place, and
  * marks the one retried. Close closes a stopped or failed worker's item for good: done, cancelled by the
- * person, with no Undo and no Resume (D1 of slice 042). The answer, the item's session as it stands, goes into its project's
+ * person, with no Undo and no Resume (D1 of slice 042), and one whose run waits on its documents, done
+ * anew so. The answer, the item's session as it stands, goes into its project's
  * timeline as read; then every screen reads again. Each is a press that writes, one at a time across the app
  * (use-press.ts). A refusal is the query client's toast, the
  * API's words, and the button pressed, disabled while its act was on its way, has the keyboard
@@ -14,7 +15,7 @@
  * or none where it was refused or did nothing, another press waiting.
  */
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useShownProject } from '@/hooks/use-project-address';
 import { usePress } from '@/hooks/use-press';
@@ -122,4 +123,33 @@ export function useClose(itemId: string) {
 
 export function useRetry(itemId: string) {
   return useAct(usePostSessionsRetryBySessionId(), 'timeline.retry', itemId, RESUMABLE);
+}
+
+interface CloseAsk {
+  /** Close's question stands. */
+  closing: boolean;
+  /** Close's button, which has the focus back once its question is cancelled. */
+  button: RefObject<HTMLButtonElement | null>;
+  /** Close pressed: its question opens. */
+  ask: () => void;
+  /** The question cancelled. */
+  cancel: () => void;
+}
+
+/**
+ * Close's question and the focus across it, a work item's row's and a done line's, while the item
+ * `closes`: the question goes with Close, whichever browser's act took Close away; Cancel has the
+ * focus as it opens (work.tsx), and Close once it is cancelled.
+ */
+export function useCloseAsk(closes: boolean): CloseAsk {
+  const [asked, setAsked] = useState(false);
+  if (asked && !closes) setAsked(false);
+  const closing = asked && closes;
+  const button = useRef<HTMLButtonElement>(null);
+  const wasAsked = useRef(false);
+  useEffect(() => {
+    if (!closing && wasAsked.current) button.current?.focus();
+    wasAsked.current = closing;
+  }, [closing]);
+  return { closing, button, ask: () => setAsked(true), cancel: () => setAsked(false) };
 }

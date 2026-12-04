@@ -21,7 +21,10 @@
  * project is archived, as its head's switch is (D012). Close stands beside every Resume, a stopped item's or a failed one's: it closes
  * the item for good, cancelled by the person, and asks first in the row's place, as Stop does, Close it and Cancel, Cancel focused as
  * the question opens and Esc dismissing it, the focus back on Close once cancelled; closed, the item's line stands for it under the
- * cancelled mark (item.tsx). Pilot's own work, the setup, the one job
+ * cancelled mark (item.tsx). A worker's run whose turn ended while a document of its conversation is open, which the
+ * timeline says it takes (`waiting_on_documents`), has that Close on its done line, among the line's actions, an icon
+ * named Close, kept on a phone as Undo is; its question stands under the line's title and takes the row's words and
+ * focus, and once it lands the focus is on the line's title, the line under the cancelled mark. Pilot's own work, the setup, the one job
  * drawn here (every other shows on the item it follows from, job.tsx), has no env chip and no Stop
  * or Resume (F26.3, F59.1), and Retry where Resume is once it stopped or failed: a fresh job for
  * the same trigger at the project's next place, disabled while the project is archived. Retried, it
@@ -51,7 +54,7 @@ import { useNow } from '@/hooks/use-now';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived } from '@/hooks/use-projects';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
-import { offersRetry, offersStop, RESUMABLE, useClose, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
+import { offersRetry, offersStop, RESUMABLE, useClose, useCloseAsk, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
 import type { components } from '@/lib/api/generated/types';
 import { useEscape } from '@/lib/keys';
 import { CLOSE_QUESTION, progressStepMark, stopQuestion, workLine } from '@/lib/utils/status-labels';
@@ -92,17 +95,7 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
     if (asking) cancelButton.current?.focus();
   }, [asking]);
   const closes = actions === 'resume';
-  const [closeAsked, setCloseAsked] = useState(false);
-  // The question goes with Close, whichever browser's act took Close away.
-  if (closeAsked && !closes) setCloseAsked(false);
-  const closing = closeAsked && closes;
-  const closeButton = useRef<HTMLButtonElement>(null);
-  // The focus goes with the swap: onto Cancel as the question opens (CloseQuestion), back onto Close once cancelled.
-  const closeWasAsked = useRef(false);
-  useEffect(() => {
-    if (!closing && closeWasAsked.current) closeButton.current?.focus();
-    closeWasAsked.current = closing;
-  }, [closing]);
+  const close = useCloseAsk(closes);
   return (
     <div className="item-body">
       <ItemHead item={item}>
@@ -142,8 +135,8 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
             setAsked(false);
           }}
         />
-      ) : closing ? (
-        <CloseQuestion item={item} focus={lineFocus} onCancel={() => setCloseAsked(false)} />
+      ) : close.closing ? (
+        <CloseQuestion item={item} focus={lineFocus} onCancel={close.cancel} />
       ) : (
         <Row
           item={item}
@@ -151,8 +144,8 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
           handoff={handoff}
           lineFocus={lineFocus}
           steps={work.progress}
-          closeButton={closeButton}
-          onClose={closes ? () => setCloseAsked(true) : null}
+          closeButton={close.button}
+          onClose={closes ? close.ask : null}
         />
       )}
     </div>
@@ -249,19 +242,43 @@ function StopQuestion({ item, handoff, cancelButton, onCancel }: StopQuestionPro
   );
 }
 
+/**
+ * The Close on the done line of a worker's run waiting on its documents, where the timeline offers
+ * it (`waiting_on_documents`), among the line's actions: an icon, its name its tooltip, opening its
+ * question under the line's title and writing nothing (item.tsx).
+ */
+export function LineClose({ button, onAsk }: { button: RefObject<HTMLButtonElement | null>; onAsk: () => void }) {
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="btn btn-ghost btn-sm btn-icon"
+      onClick={onAsk}
+      title="Close"
+      aria-label="Close"
+      data-testid="timeline.line.close"
+    >
+      <X className="icon" aria-hidden="true" />
+    </button>
+  );
+}
+
 interface CloseQuestionProps {
   item: TimelineItem;
   focus: LineFocus;
-  /** Ends the question, the focus back on the row's Close. */
+  /** Ends the question, the focus back on Close. */
   onCancel: () => void;
+  /** It stands in a done line, under its title, not in the row's place. */
+  inLine?: boolean;
 }
 
 /**
- * Close's question, in the row's place under the line, as Stop's stands there: Close it closes the
- * item for good; Cancel, focused as the question opens so that Enter pressed again cancels, and Esc
- * dismiss it.
+ * Close's question, in the row's place under the line, as Stop's stands there, or under a done
+ * line's title: Close it closes the item for good; Cancel, focused as the question opens so that
+ * Enter pressed again cancels, and Esc dismiss it. Once a done line's close lands the line is drawn
+ * anew, under the cancelled mark, and `focus` has the focus onto its title (item.tsx).
  */
-function CloseQuestion({ item, focus, onCancel }: CloseQuestionProps) {
+export function CloseQuestion({ item, focus, onCancel, inLine = false }: CloseQuestionProps) {
   const { act, pending } = useClose(item.id);
   const cancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => cancelButton.current?.focus(), []);
@@ -270,7 +287,7 @@ function CloseQuestion({ item, focus, onCancel }: CloseQuestionProps) {
   };
   useEscape('menu', true, cancel);
   return (
-    <div className="item-actions confirm" data-testid="timeline.work.close-confirm">
+    <div className={inLine ? 'item-actions confirm line-confirm' : 'item-actions confirm'} data-testid="timeline.work.close-confirm">
       <span className="confirm-text" data-testid="timeline.work.close-confirm.text">
         {CLOSE_QUESTION}
       </span>
