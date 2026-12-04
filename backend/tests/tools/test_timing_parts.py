@@ -92,6 +92,22 @@ def test_the_labellers_words_are_read_from_the_records_vocabulary(
     }
 
 
+def test_the_widest_kind_holds_others_and_sits_in_none_whatever_its_place(
+    written: str, app: Flask, session: DbSession
+) -> None:
+    # The history lists errand first, so its place alone would pick it: the
+    # kinds reversed, and a kind in no other holding none put first.
+    session.execute(text("UPDATE work_unit_kinds SET position = 8 - position"))
+    session.execute(
+        text(
+            "INSERT INTO work_unit_kinds (code, name, description, position) "
+            "VALUES ('aside', 'Aside', 'A kind in no other, holding none', 1)"
+        )
+    )
+
+    assert Timing(app).words["widest"] == "errand"
+
+
 def test_the_inventory_is_read_under_the_collectors_bearer(
     written: str, app: Flask
 ) -> None:
