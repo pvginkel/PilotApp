@@ -5,12 +5,16 @@ answer sharing one deadline, a holdable read waiting while a spec holds it,
 `work_mem` never raised, a view's read at the cluster's own parallel workers
 and a count's serial, a statement past the timeout or the limit on temporary
 files refused with a reason told apart by PostgreSQL's code, one whose read
-got its slot late refused as the engine busy, and the statements at once
-bounded below the app's pool, the count tasks' one fewer."""
+got its slot late refused as the engine busy, the statements at once
+bounded below the app's pool, the count tasks' one fewer, a slot that ends
+handed to the read that waited longest, and a read stopped, its running
+statement with it, once whoever asked for it is gone."""
 
 import re
 import threading
+import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 from sqlalchemy import Engine, text
@@ -18,7 +22,11 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session as DbSession
 
 from app.dashboard.bounds import Bounds
-from app.exceptions import ConfigurationError, QueryRefusedException
+from app.exceptions import (
+    ConfigurationError,
+    QueryRefusedException,
+    ReadStoppedException,
+)
 from app.models import Project, User
 from app.services.container import ServiceContainer
 from tests.support.dashboard import held, sent
@@ -33,8 +41,8 @@ def bounds() -> Bounds:
     return Bounds(timeout_seconds=0.2, at_once=2, pool=5)
 
 
-@pytest.fixture
-def other(session: DbSession) -> Iterator[DbSession]:
+@contextmanager
+def _own(session: DbSession) -> Iterator[DbSession]:
     """A session on a connection of its own, beside the test's."""
     bind = session.get_bind()
     assert not isinstance(bind, Engine)
@@ -43,6 +51,12 @@ def other(session: DbSession) -> Iterator[DbSession]:
         yield opened
     finally:
         opened.close()
+
+
+@pytest.fixture
+def other(session: DbSession) -> Iterator[DbSession]:
+    with _own(session) as opened:
+        yield opened
 
 
 class TestBounds:
@@ -332,6 +346,140 @@ class TestBounds:
             pass
 
         assert refused.value.reason == "timeout"
+
+    def test_a_slot_that_ends_goes_to_the_read_that_waited_longest(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=5, at_once=2, pool=5)
+        first = threading.Event()
+        ran: list[int] = []
+
+        def looping() -> None:
+            with _own(session) as db:
+                for done in range(19):
+                    with bounds.read(db, count=True) as read:
+                        first.set()
+                        read.execute(text("SELECT pg_sleep(0.1)"))
+                    ran.append(done)
+
+        loop = threading.Thread(target=looping)
+        loop.start()
+        try:
+            assert first.wait(5)
+            with _own(session) as db, bounds.read(db, count=True):
+                given_after = len(ran)
+        finally:
+            loop.join()
+
+        assert given_after == 1
+
+    def test_a_read_refused_after_the_slots_that_ended_went_to_reads_that_waited_longer_says_so(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=1, at_once=2, pool=5)
+        waiting = threading.Event()
+
+        def holding(sleep: float, deadline: float | None = None) -> None:
+            with _own(session) as db, bounds.read(db, deadline, count=True) as read:
+                read.execute(text(f"SELECT pg_sleep({sleep})"))
+
+        first = threading.Thread(target=holding, args=(0.3,))
+        first.start()
+        time.sleep(0.05)
+        longer = threading.Thread(
+            target=lambda: (waiting.set(), holding(2, time.monotonic() + 3))
+        )
+        longer.start()
+        try:
+            assert waiting.wait(5)
+            time.sleep(0.05)
+            with (
+                pytest.raises(QueryRefusedException) as refused,
+                bounds.read(session, count=True),
+            ):
+                pass
+        finally:
+            first.join()
+            longer.join()
+
+        assert refused.value.reason == "busy"
+        assert refused.value.message == (
+            "Cannot answer the dashboard's view because the engine already runs "
+            "the counts' 1 statements at once and the one that ended within 1 s "
+            "went to a read that had waited longer"
+        )
+
+    def test_a_read_stops_its_running_statement_once_its_asker_is_gone(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=10, at_once=2, pool=5)
+        gone = threading.Event()
+        leaving = threading.Timer(0.3, gone.set)
+
+        with held(bounds, session, 1):
+            started = time.monotonic()
+            leaving.start()
+            with (
+                pytest.raises(ReadStoppedException) as stopped,
+                bounds.read(session, gone=gone.is_set) as db,
+            ):
+                db.execute(text("SELECT pg_sleep(10)"))
+            took = time.monotonic() - started
+
+            with bounds.read(session, time.monotonic() + 1) as db:
+                assert db.execute(text("SELECT 1")).scalar_one() == 1
+
+        assert took < 3
+        assert stopped.value.error_code == "READ_STOPPED"
+        assert stopped.value.message == (
+            "Cannot answer the dashboard's view because whoever asked for it is gone"
+        )
+        assert _setting(session, "transaction_read_only") == "off"
+
+    def test_a_read_whose_asker_is_gone_runs_no_statement(
+        self, session: DbSession, bounds: Bounds
+    ) -> None:
+        with (
+            sent(session) as statements,
+            pytest.raises(ReadStoppedException),
+            bounds.read(session, gone=lambda: True),
+        ):
+            pass
+
+        assert statements == []
+
+    def test_once_its_asker_is_gone_a_read_sends_no_further_statement(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=10, at_once=2, pool=5)
+        gone = threading.Event()
+
+        with bounds.read(session, gone=gone.is_set) as db:
+            assert db.execute(text("SELECT 1")).scalar_one() == 1
+            gone.set()
+            # Listening after the read's own check, it hears what is sent.
+            with sent(session) as statements, pytest.raises(ReadStoppedException):
+                db.execute(text("SELECT 2"))
+
+        assert statements == []
+
+    def test_a_read_waiting_for_a_slot_stops_once_its_asker_is_gone(
+        self, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=10, at_once=2, pool=5)
+        gone = threading.Event()
+        leaving = threading.Timer(0.3, gone.set)
+
+        with held(bounds, session):
+            started = time.monotonic()
+            leaving.start()
+            with (
+                pytest.raises(ReadStoppedException),
+                bounds.read(session, gone=gone.is_set),
+            ):
+                pass
+
+        assert time.monotonic() - started < 3
 
     @pytest.mark.parametrize("at_once", [5, 6])
     def test_as_many_at_once_as_the_pool_holds_is_refused(self, at_once: int) -> None:

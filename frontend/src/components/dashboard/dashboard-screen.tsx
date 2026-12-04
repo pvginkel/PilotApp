@@ -209,12 +209,12 @@ function useKeptScroll(id: string): RefCallback<HTMLDivElement> {
 /** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its values' labels and its quick filters' counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
-  const { addEventListener } = useSseContext();
+  const { addEventListener, isConnected, requestId } = useSseContext();
   const address = useQuery({ ...addressQuery(queryClient, now), enabled: false });
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
   const key = state === null ? '' : withoutLook(state);
   useQuery({ ...rowsQuery(key), enabled: false });
-  useQuery({ ...quickFilterCountsQuery(key, addEventListener), enabled: false });
+  useQuery({ ...quickFilterCountsQuery(key, addEventListener, isConnected ? requestId : null), enabled: false });
   useValueLabels(state === null ? [] : valuesNamed(state), false);
   return null;
 }

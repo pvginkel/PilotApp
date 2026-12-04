@@ -137,14 +137,18 @@ export function valuesQuery(scope: string, dimension: string, search: string) {
 /**
  * The quick filters' counts and amounts in a view's scope, `key` its state in its normal form without
  * its look-only parts, under the quick filters that are on: each one's count of what it keeps and its
- * figure's sum over it.
+ * figure's sum over it. Asked on the stream `stream`, where the page holds one, which the server
+ * cancels the task with when it ends.
  */
-export function quickFilterCountsQuery(key: string, listen: Listen) {
+export function quickFilterCountsQuery(key: string, listen: Listen, stream: string | null) {
   return queryOptions({
     queryKey: [FIGURES, COUNTS, key],
     queryFn: ({ signal }) =>
       taskAnswer<QuickFilterCounts>(listen, signal, async () => {
-        const { data, error, response } = await api.POST('/api/dashboard/counts/quick-filters', { params: { query: { state: key } }, signal });
+        const { data, error, response } = await api.POST('/api/dashboard/counts/quick-filters', {
+          params: { query: { state: key, request_id: stream } },
+          signal,
+        });
         if (error !== undefined) throw toApiError(error, response.status);
         return data.task_id;
       }),

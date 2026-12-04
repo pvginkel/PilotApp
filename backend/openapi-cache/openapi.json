@@ -3752,6 +3752,37 @@
         "title": "ConversationTurnSchema",
         "type": "object"
       },
+      "CountsQuerySchema.b67cf98": {
+        "description": "A view's state, and the stream the page asks its count on.",
+        "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+            "title": "Request Id"
+          },
+          "state": {
+            "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+            "examples": [
+              "t=qw&by=project&m=cost.sum&col=none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "CountsQuerySchema",
+        "type": "object"
+      },
       "CountsStartedSchema.b67cf98": {
         "description": "A task started that answers a view's counts over the stream the page\nholds, to the caller alone.",
         "properties": {
@@ -31501,7 +31532,7 @@
     },
     "/api/dashboard/counts/attributes": {
       "post": {
-        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
+        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`), or this process holds         no stream under `request_id` (`NOT_CONNECTED`)",
         "operationId": "post__api_dashboard_counts_attributes",
         "parameters": [
           {
@@ -31517,87 +31548,24 @@
               "title": "State",
               "type": "string"
             }
-          }
-        ],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CountsStartedSchema.b67cf98"
-                }
-              }
-            },
-            "description": "Accepted"
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Conflict"
-          }
-        },
-        "security": [
           {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Start By's counts of a view, asked when By's panel opens: each dimension's count of values in the view's scope, under every chip, its own included, and before a threshold on the By's rows or the outlier rows' chip. The task's events go over the stream to the caller alone: each fact's counts as a progress update as they are counted, its `data` an `AttributeCountsSchema`, then every dimension's as its result.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
-    "/api/dashboard/counts/quick-filters": {
-      "post": {
-        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
-        "operationId": "post__api_dashboard_counts_quick-filters",
-        "parameters": [
-          {
-            "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
             "in": "query",
-            "name": "state",
-            "required": true,
+            "name": "request_id",
+            "required": false,
             "schema": {
-              "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
-              "examples": [
-                "t=qw&by=project&m=cost.sum&col=none"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "State",
-              "type": "string"
+              "default": null,
+              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+              "title": "Request Id"
             }
           }
         ],
@@ -31658,7 +31626,108 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Start the quick filters' counts and amounts of a view, asked with the view: each quick filter's count and its figure's sum over what it keeps, in the view's scope and under the quick filters that are on. The task's result, a `QuickFilterCountsSchema`, goes over the stream to the caller alone.",
+        "summary": "Start By's counts of a view, asked when By's panel opens: each dimension's count of values in the view's scope, under every chip, its own included, and before a threshold on the By's rows or the outlier rows' chip. The task's events go over the stream to the caller alone: each statement's counts as a progress update as they are counted, its `data` an `AttributeCountsSchema`, then every dimension's as its result. The task stops once cancelled, or once the stream it was asked on ends.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/dashboard/counts/quick-filters": {
+      "post": {
+        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`), or this process holds         no stream under `request_id` (`NOT_CONNECTED`)",
+        "operationId": "post__api_dashboard_counts_quick-filters",
+        "parameters": [
+          {
+            "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+              "examples": [
+                "t=qw&by=project&m=cost.sum&col=none"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+            "in": "query",
+            "name": "request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountsStartedSchema.b67cf98"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Start the quick filters' counts and amounts of a view, asked with the view: each quick filter's count and its figure's sum over what it keeps, in the view's scope and under the quick filters that are on. The task's result, a `QuickFilterCountsSchema`, goes over the stream to the caller alone. The task stops once cancelled, or once the stream it was asked on ends.",
         "tags": [],
         "x-required-role": "editor"
       }

@@ -1284,6 +1284,18 @@ class ReadingBlockResponseSchema(_ReaderHeadSchema):
     )
 
 
+class CountsQuerySchema(StateQuerySchema):
+    """A view's state, and the stream the page asks its count on."""
+
+    request_id: str | None = Field(
+        None,
+        description=(
+            "The SSE stream the page asks on, its request id: the task is "
+            "cancelled when it ends"
+        ),
+    )
+
+
 class CountsStartedSchema(BaseModel):
     """A task started that answers a view's counts over the stream the page
     holds, to the caller alone."""

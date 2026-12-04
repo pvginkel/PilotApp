@@ -32,21 +32,38 @@
   the cluster's limit on temporary files is per process, the slots also cap
   the disk a burst can take. The reads of the count tasks, all of them
   together, hold one slot fewer, so that a view's read always finds one
-  they leave. A read that finds no slot free within the timeout is refused.
+  they leave. A slot that frees goes to the read that has waited for one
+  longest, so that a task reading statement after statement takes its slot
+  again only behind the reads already waiting. A read that finds no slot
+  free within the timeout is refused.
+- **A read stops when whoever asked for it is gone** (F154.11): a view's
+  read when its request's client has closed the connection, as Waitress
+  tells while the request runs (`backend/run.py`,
+  "channel_request_lookahead=1,"), a count's when its task is cancelled.
+  The read checks before it waits, while it waits for a slot and before
+  each statement, and every `POLL` while it runs, the statement running
+  then cancelled through the database's cancel request; it is refused
+  (`ReadStoppedException`) and frees its slot.
 """
 
 import threading
 import time
-from collections.abc import Iterator
+from collections import deque
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from flask import has_request_context, request
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.exceptions import ConfigurationError, QueryRefusedException
+from app.exceptions import (
+    ConfigurationError,
+    QueryRefusedException,
+    ReadStoppedException,
+)
 
 TIMEOUT = "57014"
 """PostgreSQL's code for a statement cancelled, at its timeout among others."""
@@ -54,6 +71,13 @@ TIMEOUT = "57014"
 TEMP_FILE_LIMIT = "53400"
 """PostgreSQL's code for a limit of its configuration exceeded, the one on
 temporary files among them."""
+
+POLL = 0.1
+"""How often, in seconds, a read that runs or waits for a slot checks
+whether whoever asked for it is gone."""
+
+Gone = Callable[[], bool]
+"""Whether whoever asked for a read is gone."""
 
 
 class Bounds:
@@ -70,8 +94,8 @@ class Bounds:
             )
         self.timeout_seconds = timeout_seconds
         self.at_once = at_once
-        self._slots = threading.BoundedSemaphore(at_once)
-        self._counts = threading.BoundedSemaphore(at_once - 1)
+        self._slots = _Slots(at_once)
+        self._counts = _Slots(at_once - 1)
         self._unheld = threading.Event()
         self._unheld.set()
 
@@ -96,6 +120,7 @@ class Bounds:
         deadline: float | None = None,
         holdable: bool = False,
         count: bool = False,
+        gone: Gone | None = None,
     ) -> Iterator[Session]:
         """`db` in a read-only transaction of its own, once a slot is free,
         for the engine's statements, the wait and the statements together
@@ -103,12 +128,18 @@ class Bounds:
         caller's transaction committed first, so a caller with writes of its
         own makes them after; a `holdable` read waiting first while a spec
         holds it (`hold`); a `count` task's read in one of the counts' slots
-        and serial. `QueryRefusedException` where the deadline had passed,
-        no slot freed, or a statement ran past what was left of the deadline
-        or the limit on temporary files."""
+        and serial; stopped once `gone`, the request's client gone where
+        none is given and Waitress serves the request.
+        `QueryRefusedException` where the deadline had passed, no slot
+        freed, or a statement ran past what was left of the deadline or the
+        limit on temporary files; `ReadStoppedException` where it stopped."""
         db.commit()
         if deadline is None:
             deadline = self.deadline()
+        if gone is None:
+            gone = _client_gone()
+        if gone is not None and gone():
+            raise ReadStoppedException()
         if holdable and not self._unheld.wait(
             timeout=max(deadline - time.monotonic(), 0)
         ):
@@ -116,13 +147,14 @@ class Bounds:
         waiting = time.monotonic()
         if deadline - waiting <= 0:
             raise self._timeout()
-        with self._slot(deadline, count):
+        with self._slot(deadline, count, gone):
             given = time.monotonic()
             try:
                 db.execute(text("SET TRANSACTION READ ONLY"))
                 if count:
                     db.execute(text("SET LOCAL max_parallel_workers_per_gather = 0"))
                 connection = db.connection()
+                watch = _Watch(connection, gone, deadline)
 
                 def bounded(
                     conn: Connection,
@@ -132,6 +164,8 @@ class Bounds:
                     context: Any,
                     executemany: bool,
                 ) -> None:
+                    if watch.check():
+                        raise ReadStoppedException()
                     # A statement_timeout of 0 is none at all: one sent with
                     # nothing left of the read gets 1 ms.
                     left = round((deadline - time.monotonic()) * 1000)
@@ -139,8 +173,11 @@ class Bounds:
 
                 event.listen(connection, "before_cursor_execute", bounded)
                 try:
-                    yield db
+                    with watch.watching():
+                        yield db
                 except DBAPIError as error:
+                    if watch.stopped:
+                        raise ReadStoppedException() from error
                     refusal = self._refusal(error, given - waiting, given)
                     if refusal is None:
                         raise
@@ -151,33 +188,38 @@ class Bounds:
                 db.rollback()
 
     @contextmanager
-    def _slot(self, deadline: float, count: bool) -> Iterator[None]:
+    def _slot(self, deadline: float, count: bool, gone: Gone | None) -> Iterator[None]:
         """One of the engine's slots, a count's read taking one of the
         counts' first, each before `deadline`."""
         if not count:
-            with self._taken(self._slots, deadline, f"its {self.at_once}"):
+            with self._taken(self._slots, deadline, f"its {self.at_once}", gone):
                 yield
             return
         with (
-            self._taken(self._counts, deadline, f"the counts' {self.at_once - 1}"),
-            self._taken(self._slots, deadline, f"its {self.at_once}"),
+            self._taken(
+                self._counts, deadline, f"the counts' {self.at_once - 1}", gone
+            ),
+            self._taken(self._slots, deadline, f"its {self.at_once}", gone),
         ):
             yield
 
     @contextmanager
     def _taken(
-        self, slots: threading.BoundedSemaphore, deadline: float, held: str
+        self, slots: "_Slots", deadline: float, held: str, gone: Gone | None
     ) -> Iterator[None]:
-        if not slots.acquire(timeout=max(deadline - time.monotonic(), 0)):
+        ended = slots.take(deadline, gone)
+        if ended is not None:
+            if gone is not None and gone():
+                raise ReadStoppedException()
             raise QueryRefusedException(
                 "busy",
-                f"the engine already runs {held} statements at once and none "
-                f"ended within {_seconds(self.timeout_seconds)}",
+                f"the engine already runs {held} statements at once and "
+                + _went(ended, _seconds(self.timeout_seconds)),
             )
         try:
             yield
         finally:
-            slots.release()
+            slots.give()
 
     def _refusal(
         self, error: DBAPIError, waited: float, given: float
@@ -208,6 +250,120 @@ class Bounds:
             f"{_seconds(self.timeout_seconds)}: a shorter time range or a "
             "narrower scope reads less",
         )
+
+
+class _Slots:
+    """`count` slots, each one that frees handed to the read that has waited
+    for one longest."""
+
+    def __init__(self, count: int) -> None:
+        self._free = count
+        self._waiting: deque[threading.Event] = deque()
+        self._ended = 0
+        self._lock = threading.Lock()
+
+    def take(self, deadline: float, gone: Gone | None) -> int | None:
+        """A slot, waited for before `deadline` and while `gone` is false:
+        none where one was taken, else how many ended while it waited, each
+        handed to a read that had waited longer."""
+        with self._lock:
+            if self._free:
+                self._free -= 1
+                return None
+            given = threading.Event()
+            self._waiting.append(given)
+            ended = self._ended
+        while not given.wait(max(min(deadline - time.monotonic(), POLL), 0)):
+            if time.monotonic() < deadline and (gone is None or not gone()):
+                continue
+            with self._lock:
+                if given.is_set():
+                    return None
+                self._waiting.remove(given)
+                return self._ended - ended
+        return None
+
+    def give(self) -> None:
+        """A slot ended: handed to the read waiting longest, else free."""
+        with self._lock:
+            self._ended += 1
+            if self._waiting:
+                self._waiting.popleft().set()
+            else:
+                self._free += 1
+
+
+class _Watch:
+    """A read's watch, while it runs, on whether whoever asked for it is
+    gone, every `POLL`: once gone, the statement running on the read's
+    connection cancelled, again each `POLL` until the read ends."""
+
+    def __init__(
+        self, connection: Connection, gone: Gone | None, deadline: float
+    ) -> None:
+        self.stopped = False
+        self._gone = gone
+        self._deadline = deadline
+        self._driver: Any = connection.connection.driver_connection
+        self._ended = threading.Event()
+        self._thread = (
+            None
+            if gone is None
+            else threading.Thread(
+                target=self._watch, name="dashboard-read-watch", daemon=True
+            )
+        )
+
+    def check(self) -> bool:
+        """Whether the read is stopped, whoever asked for it gone."""
+        if not self.stopped and self._gone is not None and self._gone():
+            self.stopped = True
+        return self.stopped
+
+    @contextmanager
+    def watching(self) -> Iterator[None]:
+        """The watch kept while the block runs."""
+        if self._thread is not None:
+            self._thread.start()
+        try:
+            yield
+        finally:
+            # Ended before the read's rollback hands its connection on: a
+            # cancel sent after it would stop whatever statement runs on it
+            # next.
+            self._ended.set()
+            if self._thread is not None:
+                self._thread.join()
+
+    def _watch(self) -> None:
+        while not self._ended.wait(POLL):
+            if self.check():
+                self._driver.cancel_safe(
+                    timeout=max(self._deadline - time.monotonic(), POLL)
+                )
+
+
+def _client_gone() -> Gone | None:
+    """Whether the request's client has closed its connection, as Waitress
+    tells while the request runs; none outside a request, or where the
+    server does not tell, Werkzeug's among them."""
+    if not has_request_context():
+        return None
+    gone: Gone | None = request.environ.get("waitress.client_disconnected")
+    return gone
+
+
+def _went(ended: int, within: str) -> str:
+    """Where the slots that ended while a read waited went."""
+    if ended == 0:
+        return f"none ended within {within}"
+    if ended == 1:
+        return (
+            f"the one that ended within {within} went to a read that had waited longer"
+        )
+    return (
+        f"the {ended} that ended within {within} went to reads that had waited longer"
+    )
 
 
 def _seconds(seconds: float) -> str:

@@ -6,11 +6,13 @@
  * (`byCountsKey`): an opening in a scope counted already asks nothing, and the walk's event leaves
  * them stale, asking nothing while the panel is open, so that the next opening asks them again; the
  * counts held stay drawn until the new arrive. A count that fails stands in the banner with its
- * Retry while the panel is open.
+ * Retry while the panel is open. A count is asked on the stream the page holds, where it holds one,
+ * and the server cancels it when that stream ends.
  */
 
-import { useCallback, useContext, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSseContext } from '@/contexts/sse-context';
 import { ReadFailures } from '@/hooks/use-dashboard-view';
 import { useSSETask } from '@/hooks/use-sse-task';
 import { toApiError } from '@/lib/api/api-error';
@@ -42,6 +44,12 @@ export function useByCounts(state: ViewState): ReadonlyMap<string, number> {
   const held = useQuery<Counted>({ queryKey: byCountsKey(scope), queryFn: skipToken, enabled: false, meta: KEPT_FROM_WRITES }).data;
   // Raised by the banner's Retry, which asks again whatever is held.
   const [asked, setAsked] = useState(0);
+  // The stream a count is asked on, read as it is asked: a new stream asks nothing again.
+  const { isConnected, requestId } = useSseContext();
+  const stream = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    stream.current = isConnected ? requestId : null;
+  });
 
   const take = useCallback(
     (answer: unknown, done: boolean) => {
@@ -73,7 +81,10 @@ export function useByCounts(state: ViewState): ReadonlyMap<string, number> {
     queryClient.setQueryData<Counted>(key, (was) => ({ counts: was?.counts ?? {}, done: false }));
     const controller = new AbortController();
     void (async () => {
-      const { data, error, response } = await api.POST('/api/dashboard/counts/attributes', { params: { query: { state: written } }, signal: controller.signal });
+      const { data, error, response } = await api.POST('/api/dashboard/counts/attributes', {
+        params: { query: { state: written, request_id: stream.current } },
+        signal: controller.signal,
+      });
       if (error !== undefined) throw toApiError(error, response.status);
       subscribeToTask(data.task_id);
     })().catch((error: Error) => {

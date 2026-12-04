@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.database import scoped_session
-from app.exceptions import AuthorizationException
+from app.exceptions import AuthorizationException, StreamNotConnectedException
 from app.models import Environment, Project, Turn
 from app.models.reference import RecordKind, SessionState, TurnCause
 from app.services.container import ServiceContainer
@@ -26,7 +26,6 @@ from app.services.session_stream_service import (
     PARTIAL_WINDOW_SECONDS,
     STREAM_VIEWS,
     SessionStreamService,
-    StreamNotConnectedException,
 )
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.utils.after_commit import clear_after_commit_callbacks

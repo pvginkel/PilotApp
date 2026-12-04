@@ -7,19 +7,23 @@ a chat's Session with one Turn and no thread, which stands in; and a thread
 no Session ran, with one Call. `labelled` gives that record an invented
 labeller's labels: a menu with a course in it, which the work item's Launch
 carried out, the menu's planned dishes, and its first two Calls' labels.
+`commit_record` writes the record, committed, to an app's database of its own,
+where `locked` keeps a statement of the engine's running and `waiting` and
+`ended` watch it.
 """
 
 import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from sqlalchemy import Engine, event, select
+from flask import Flask
+from sqlalchemy import Engine, event, select, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -27,11 +31,14 @@ from app.dashboard import bounds
 from app.dashboard.assembly import assemble
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue, Path
+from app.database import scoped_session
+from app.extensions import db as flask_db
 from app.models import (
     AvoidableKind,
     Call,
     CallClass,
     Chat,
+    Environment,
     Event,
     EventKind,
     HookRun,
@@ -54,8 +61,9 @@ from app.models import (
     WorkUnit,
     WorkUnitMeasure,
 )
-from app.models.reference import ChatKind, SessionState, TurnCause
+from app.models.reference import ChatKind, SessionState, TurnCause, UserKind
 from tests.support import transcripts
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import COURSE, declared, work_unit
 from tests.support.transcripts import CAMP, OTHER, SONNET, STARTED, SUB_AGENT
 
@@ -397,3 +405,92 @@ def held(
             holding.callback(other.close)
             holding.enter_context(bounds.read(other, count=count))
         yield
+
+
+def commit_record(app: Flask) -> None:
+    """`record`'s record written to `app`'s database, a database of its own,
+    and committed, so that a task's thread or a server's reads it on a
+    session of its own: ada's work item's, on a project of hers."""
+    with scoped_session(app.container) as db:
+        person = User(
+            kind_code=UserKind.PERSON,
+            subject="subject-ada",
+            handle="ada",
+            name="Ada Example",
+            avatar_slot=1,
+        )
+        db.add(person)
+        db.flush()
+        project = Project(created_by_user_id=person.id)
+        environment = Environment(
+            id=STORE_ENVIRONMENT_ID,
+            name="Example-1",
+            exempt=False,
+            last_seen_at=datetime.now(UTC),
+        )
+        db.add_all([project, environment])
+        db.flush()
+        work = models.Session(
+            project_id=project.id,
+            environment_id=environment.id,
+            kind_code="work",
+            cwd="/work/Example",
+            token_hash="1" * 64,
+            state_code=SessionState.RUNNING,
+        )
+        db.add(work)
+        db.flush()
+        record(db, person, project, work)
+
+
+def engine_of(app: Flask) -> Engine:
+    with app.app_context():
+        return flask_db.engine
+
+
+WATCHED = 10.0
+"""How long, in seconds, a test waits for a statement to start or end."""
+
+
+@contextmanager
+def locked(engine: Engine, table: str) -> Iterator[None]:
+    """`table` locked against every read while the block runs, on a
+    connection of its own: a statement that reads it waits, running, for
+    the block's end."""
+    with engine.connect() as connection, connection.begin():
+        connection.execute(text(f"LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE"))
+        yield
+
+
+def waiting(engine: Engine) -> int:
+    """The backend whose statement waits for a lock in `engine`'s database,
+    once one does."""
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as polled:
+        until = time.monotonic() + WATCHED
+        while time.monotonic() < until:
+            pid = polled.execute(
+                text(
+                    "SELECT pid FROM pg_stat_activity WHERE datname = "
+                    "current_database() AND state = 'active' AND "
+                    "wait_event_type = 'Lock'"
+                )
+            ).scalar()
+            if pid is not None:
+                return int(pid)
+            time.sleep(0.05)
+    raise AssertionError(f"no statement waited for a lock within {WATCHED} s")
+
+
+def ended(engine: Engine, pid: int) -> bool:
+    """Whether the statement the backend `pid` runs ends within `WATCHED`."""
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as polled:
+        until = time.monotonic() + WATCHED
+        while time.monotonic() < until:
+            state = polled.execute(
+                text("SELECT state FROM pg_stat_activity WHERE pid = :pid"),
+                {"pid": pid},
+            ).scalar()
+            if state != "active":
+                return True
+            time.sleep(0.05)
+    return False

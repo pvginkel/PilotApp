@@ -32,7 +32,7 @@ from prometheus_client import Gauge
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.exceptions import AuthorizationException, InvalidOperationException
+from app.exceptions import AuthorizationException, StreamNotConnectedException
 from app.models import Session as AgentSession
 from app.services.session_record_service import (
     STREAM_ENDED_STATES,
@@ -85,16 +85,10 @@ def session_channel(session_id: uuid.UUID) -> str:
     return f"session:{session_id}"
 
 
-class StreamNotConnectedException(InvalidOperationException):
-    """This process holds no SSE connection under the request id: the browser's
-    stream is on another pod, or has just dropped (409 not-connected)."""
-
-    def __init__(self, request_id: str) -> None:
-        super().__init__(
-            f"subscribe SSE connection {request_id} to a session stream",
-            "this process holds no SSE connection under that request id",
-        )
-        self.error_code = "NOT_CONNECTED"
+def _not_connected(request_id: str) -> StreamNotConnectedException:
+    return StreamNotConnectedException(
+        f"subscribe SSE connection {request_id} to a session stream"
+    )
 
 
 @dataclass
@@ -191,7 +185,7 @@ class SessionStreamService:
                 self._discard(session_id, request_id, view)
             self._count_views()
         if not subscribed:
-            raise StreamNotConnectedException(request_id)
+            raise _not_connected(request_id)
         with hub.lock:
             if hub.cursor is None:
                 # On the request's session: a session of its own would wait on
@@ -355,7 +349,7 @@ class SessionStreamService:
     def _check_connection(self, request_id: str, subject: str | None) -> None:
         info = self._manager.get_connection_info(request_id)
         if info is None:
-            raise StreamNotConnectedException(request_id)
+            raise _not_connected(request_id)
         self._check_owner(request_id, info.subject, info.local_admin, subject)
 
     @staticmethod

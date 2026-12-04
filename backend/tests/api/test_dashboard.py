@@ -11,10 +11,15 @@ task whose events reach the caller's stream alone (F154.6); and
 /api/dashboard/values, an attribute's values for a filter's pane."""
 
 import json
+import threading
+import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from http.client import HTTPConnection
 from queue import Empty
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 from dependency_injector import providers
@@ -23,6 +28,7 @@ from flask.testing import FlaskClient
 from pilot_collection.reading import ReadingSchema
 from sqlalchemy import delete, text
 from sqlalchemy.orm import Session as DbSession
+from waitress import create_server
 
 from app import models
 from app.dashboard.bounds import Bounds
@@ -31,7 +37,6 @@ from app.database import scoped_session
 from app.models import (
     Component,
     CustomRatio,
-    Environment,
     EventKind,
     Project,
     QuickFilter,
@@ -39,13 +44,24 @@ from app.models import (
     SavedView,
     User,
 )
-from app.models.reference import NumberFormat, Origin, SessionState, UserKind
+from app.models.reference import NumberFormat, Origin
+from app.schemas.task_schema import TaskStatus
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection
 from tests.support import transcripts
-from tests.support.dashboard import Record, clock_stopped, held, record
+from tests.support.dashboard import (
+    WATCHED,
+    Record,
+    clock_stopped,
+    commit_record,
+    ended,
+    engine_of,
+    held,
+    locked,
+    record,
+    waiting,
+)
 from tests.support.fake_collector import ServedFakeCollector
-from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import work_unit
 from tests.support.transcripts import OPUS, STARTED, reference
 
@@ -937,6 +953,46 @@ class TestGetRows:
         self, oidc_client: FlaskClient
     ) -> None:
         assert oidc_client.get(ROWS, query_string={"state": ""}).status_code == 401
+
+    def test_a_read_whose_client_left_ends_its_statement_and_frees_its_slot(
+        self, committed: Flask
+    ) -> None:
+        bounds = Bounds(timeout_seconds=30, at_once=1, pool=5)
+        engine = engine_of(committed)
+
+        with (
+            committed.container.dashboard_bounds.override(providers.Object(bounds)),
+            _served(committed) as port,
+            locked(engine, "calls"),
+        ):
+            asked = HTTPConnection("127.0.0.1", port, timeout=WATCHED)
+            asked.request("GET", f"{ROWS}?{urlencode({'state': 't=all'})}")
+            running = waiting(engine)
+            asked.close()
+
+            assert ended(engine, running)
+            with (
+                scoped_session(committed.container) as db,
+                bounds.read(db, time.monotonic() + 1) as read,
+            ):
+                assert read.execute(text("SELECT 1")).scalar_one() == 1
+
+
+@contextmanager
+def _served(app: Flask) -> Iterator[int]:
+    """`app` served by Waitress as production serves it (`backend/run.py`),
+    on a port of its own while the block runs."""
+    server = create_server(
+        app, host="127.0.0.1", port=0, threads=4, channel_request_lookahead=1
+    )
+    serving = threading.Thread(target=server.run, daemon=True)
+    serving.start()
+    try:
+        yield server.effective_port
+    finally:
+        server.close()
+        server.task_dispatcher.shutdown()
+        serving.join(WATCHED)
 
 
 SERIES = "/api/dashboard/series"
@@ -1896,36 +1952,7 @@ def committed(committed_app: Flask) -> Flask:
     """An app on a database of its own holding `record`'s record, committed,
     so that a task's thread reads it on a session of its own while the
     request that started it ends on another."""
-    with scoped_session(committed_app.container) as db:
-        person = User(
-            kind_code=UserKind.PERSON,
-            subject="subject-ada",
-            handle="ada",
-            name="Ada Example",
-            avatar_slot=1,
-        )
-        db.add(person)
-        db.flush()
-        project = Project(created_by_user_id=person.id)
-        environment = Environment(
-            id=STORE_ENVIRONMENT_ID,
-            name="Example-1",
-            exempt=False,
-            last_seen_at=datetime.now(UTC),
-        )
-        db.add_all([project, environment])
-        db.flush()
-        work = models.Session(
-            project_id=project.id,
-            environment_id=environment.id,
-            kind_code="work",
-            cwd="/work/Example",
-            token_hash="1" * 64,
-            state_code=SessionState.RUNNING,
-        )
-        db.add(work)
-        db.flush()
-        record(db, person, project, work)
+    commit_record(committed_app)
     return committed_app
 
 
@@ -1986,7 +2013,8 @@ class TestStartAttributeCounts:
         _sign_in(client, "ada")
 
         response = client.post(
-            ATTRIBUTE_COUNTS, query_string={"state": "t=all&b=gone&rel=1"}
+            ATTRIBUTE_COUNTS,
+            query_string={"state": "t=all&b=gone&rel=1", "request_id": "ada-1"},
         )
 
         assert response.status_code == 202
@@ -2042,6 +2070,40 @@ class TestStartAttributeCounts:
         assert response.status_code == 409
         assert response.get_json()["code"] == "QUERY_BUSY"
 
+    def test_its_task_ends_its_statement_when_its_stream_ends(
+        self, committed: Flask, streams: dict[str, SSEConnection]
+    ) -> None:
+        client = committed.test_client()
+        _sign_in(client, "ada")
+        engine = engine_of(committed)
+        tasks = committed.container.task_service()
+
+        with locked(engine, "calls"):
+            response = client.post(
+                ATTRIBUTE_COUNTS,
+                query_string={"state": "t=all", "request_id": "ada-1"},
+            )
+            running = waiting(engine)
+            committed.container.sse_connection_manager().on_disconnect(streams["ada"])
+
+            assert ended(engine, running)
+
+        assert response.status_code == 202
+        found = tasks.get_task_status(response.get_json()["task_id"])
+        assert found is not None
+        assert found.status == TaskStatus.CANCELLED
+
+    def test_a_stream_this_process_does_not_hold_is_refused(
+        self, client: FlaskClient
+    ) -> None:
+        response = client.post(
+            ATTRIBUTE_COUNTS,
+            query_string={"state": "t=all", "request_id": "elsewhere-1"},
+        )
+
+        assert response.status_code == 409
+        assert response.get_json()["code"] == "NOT_CONNECTED"
+
     def test_no_state_is_refused(self, client: FlaskClient) -> None:
         assert client.post(ATTRIBUTE_COUNTS).status_code == 400
 
@@ -2071,7 +2133,8 @@ class TestStartQuickFilterCounts:
         _sign_in(client, "ada")
 
         response = client.post(
-            QUICK_FILTER_COUNTS, query_string={"state": "t=all&b=past_ttl"}
+            QUICK_FILTER_COUNTS,
+            query_string={"state": "t=all&b=past_ttl", "request_id": "ada-1"},
         )
 
         assert response.status_code == 202
@@ -2094,6 +2157,27 @@ class TestStartQuickFilterCounts:
             ]
         }
         assert _queued(streams["ben"]) == []
+
+    def test_its_task_cancelled_ends_its_statement(
+        self, committed: Flask, streams: dict[str, SSEConnection]
+    ) -> None:
+        client = committed.test_client()
+        _sign_in(client, "ada")
+        engine = engine_of(committed)
+
+        with locked(engine, "calls"):
+            response = client.post(
+                QUICK_FILTER_COUNTS,
+                query_string={"state": "t=all", "request_id": "ada-1"},
+            )
+            running = waiting(engine)
+            cancelled = client.post(
+                f"/api/tasks/{response.get_json()['task_id']}/cancel"
+            )
+
+            assert ended(engine, running)
+
+        assert (response.status_code, cancelled.status_code) == (202, 200)
 
     def test_a_task_whose_read_passes_the_bounds_fails_with_why(
         self, committed: Flask, streams: dict[str, SSEConnection]

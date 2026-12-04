@@ -34,7 +34,8 @@ another, each statement of the attributes' counts in a read of its own, and
 the quick filters' judging of the By's rows in one and their tallies in
 another, so that only a read, never the task whole, is held to the engine's
 timeout; a task's reads are a count's, serial and in the counts' slots, an
-attribute's values a view's.
+attribute's values a view's. A task's reads stop once whoever asked for it is
+gone, the one running with its statement and the rest unread.
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.dashboard.address import Address, AddressService, View
-from app.dashboard.bounds import Bounds
+from app.dashboard.bounds import Bounds, Gone
 from app.dashboard.catalogue import Catalogue, Dimension, QuickFilter
 from app.dashboard.outliers import outliers
 from app.dashboard.planner import Condition, Plan, Threshold, plan
@@ -139,14 +140,19 @@ class CountsService:
         self.bounds = bounds
 
     def attributes(
-        self, view: View, now: datetime, counted: Counted | None = None
+        self,
+        view: View,
+        now: datetime,
+        counted: Counted | None = None,
+        gone: Gone | None = None,
     ) -> tuple[Count, ...]:
         """Each dimension's count of values in the view's scope, its time
         as it stands at `now`, in the catalogue's order; `counted` handed
-        each statement's.
+        each statement's; stopped once `gone`.
 
         Raises:
             QueryRefusedException: a statement passed the engine's bounds
+            ReadStoppedException: whoever asked is gone
         """
         catalogue = view.catalogue
         found = _scope(plan(view.address.state, catalogue, view.weeks, now))
@@ -155,7 +161,9 @@ class CountsService:
         for done, (fact, keys) in enumerate(counting, start=1):
             # Held after the first statement, a spec sees the task between
             # its first progress update and its end.
-            with self.bounds.read(self.db, holdable=done > 1, count=True) as db:
+            with self.bounds.read(
+                self.db, holdable=done > 1, count=True, gone=gone
+            ) as db:
                 found_row = db.execute(
                     attributes(found, catalogue, fact, keys).select
                 ).one()
@@ -179,13 +187,16 @@ class CountsService:
             for dimension in catalogue.dimensions
         )
 
-    def quick_filters(self, view: View, now: datetime) -> tuple[QuickFilterCount, ...]:
+    def quick_filters(
+        self, view: View, now: datetime, gone: Gone | None = None
+    ) -> tuple[QuickFilterCount, ...]:
         """Each quick filter's count and amount in the view's scope, under
         the quick filters that are on, its time as it stands at `now`, in
-        the catalogue's order.
+        the catalogue's order; stopped once `gone`.
 
         Raises:
             QueryRefusedException: a statement passed the engine's bounds
+            ReadStoppedException: whoever asked is gone
         """
         catalogue = view.catalogue
         held = catalogue.quick_filters
@@ -194,11 +205,11 @@ class CountsService:
             for quick_filter in held
         ]
         found = _scope(plan(view.address.state, catalogue, view.weeks, now))
-        with self.bounds.read(self.db, count=True) as db:
+        with self.bounds.read(self.db, count=True, gone=gone) as db:
             judged, narrowed = _on_rows(db, view, now, held, chips)
         if narrowed is not None:
             found = replace(found, rows=tuple(narrowed))
-        with self.bounds.read(self.db, count=True) as db:
+        with self.bounds.read(self.db, count=True, gone=gone) as db:
             counted = _tallied(db, found, catalogue, held, chips, judged)
         return tuple(
             judged[index] if index in judged else counted[index]

@@ -38,8 +38,8 @@ interface QuickFiltersProps {
 
 export function QuickFilters({ state, scope, label, onState }: QuickFiltersProps) {
   const held = useQuery({ ...catalogueQuery('stored'), staleTime: 0 }).data?.quick_filters;
-  const { addEventListener } = useSseContext();
-  const counts = useQuery({ ...quickFilterCountsQuery(scope, addEventListener), placeholderData: keepPreviousData });
+  const { addEventListener, isConnected, requestId } = useSseContext();
+  const counts = useQuery({ ...quickFilterCountsQuery(scope, addEventListener, isConnected ? requestId : null), placeholderData: keepPreviousData });
   useFailureShown(counts);
   const words = useViewWords();
   const writes = useQuickFilterWrites();

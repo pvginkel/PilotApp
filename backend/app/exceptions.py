@@ -243,3 +243,24 @@ class QueryRefusedException(InvalidOperationException):
             "temp_file_limit": "QUERY_TEMP_FILE_LIMIT",
             "busy": "QUERY_BUSY",
         }[reason]
+
+
+class ReadStoppedException(InvalidOperationException):
+    """Raised when a read of the dashboard's engine stops because whoever
+    asked for it is gone: the request's client closed its connection, or the
+    count's task was cancelled (F154.11)."""
+
+    def __init__(self) -> None:
+        super().__init__("answer the dashboard's view", "whoever asked for it is gone")
+        self.error_code = "READ_STOPPED"
+
+
+class StreamNotConnectedException(InvalidOperationException):
+    """This process holds no SSE connection under the request id: the browser's
+    stream is on another pod, or has just dropped (409 not-connected)."""
+
+    def __init__(self, operation: str) -> None:
+        super().__init__(
+            operation, "this process holds no SSE connection under that request id"
+        )
+        self.error_code = "NOT_CONNECTED"

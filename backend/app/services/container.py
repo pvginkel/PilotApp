@@ -19,7 +19,11 @@ from app.dashboard.readings import ReadingsService
 from app.dashboard.rows import RowsService
 from app.dashboard.series import SeriesService
 from app.dashboard.strip import StripService
-from app.dashboard.tasks import AttributeCountsTask, QuickFilterCountsTask
+from app.dashboard.tasks import (
+    AttributeCountsTask,
+    CountsStarter,
+    QuickFilterCountsTask,
+)
 from app.engine.attachments import AttachmentStore, AttachService
 from app.engine.bus import EngineBus
 from app.engine.closed_chats import ClosedChats
@@ -705,6 +709,12 @@ class ServiceContainer(containers.DeclarativeContainer):
     attribute_counts_task = providers.Factory(AttributeCountsTask, container=__self__)
     quick_filter_counts_task = providers.Factory(
         QuickFilterCountsTask, container=__self__
+    )
+    # Each count task cancelled when the stream it was asked on ends (F154.11)
+    counts_starter = providers.Singleton(
+        CountsStarter,
+        task_service=task_service,
+        sse_connection_manager=sse_connection_manager,
     )
     # What the dashboard stores, Pilot's own system views among it (F155)
     dashboard_store_service = providers.Factory(
