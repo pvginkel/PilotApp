@@ -224,6 +224,21 @@ class TestExplaining:
 
         assert found[0].head == "SELECT '…' AS name"
 
+    def test_a_quoted_identifier_is_blanked_in_its_head(
+        self, session: DbSession
+    ) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text(
+                    """SELECT "version_plugin:a's".v, 'say "hi"' AS said """
+                    """FROM (SELECT 1 AS v) AS "version_plugin:a's\""""
+                )
+            )
+
+        assert found[0].head == (
+            """SELECT "…".v, '…' AS said FROM (SELECT 1 AS v) AS "…\""""
+        )
+
     def test_a_write_is_not_explained(self, session: DbSession) -> None:
         with explaining(session.get_bind()) as found:
             session.execute(

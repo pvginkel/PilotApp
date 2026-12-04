@@ -33,7 +33,8 @@ record's own, and goes into no commit.
 The results hold figures and digests alone, nothing of the record's own,
 no id, name or text, so that a timing of production's copy can be committed
 (`production.py`): a statement is kept by its head, its string literals
-blanked. With them go the settings the database was read at that bear on a
+and its quoted identifiers blanked, an alias the catalogue builds from the
+record's own codes among them. With them go the settings the database was read at that bear on a
 plan or a time (`production.SETTINGS`). A burst reads the Projects view over
 all time from one to `BURST` clients at once. The record's size on disk is
 the database's, with its largest tables. A collector's call, Pilot's
@@ -109,7 +110,9 @@ READS = ("SELECT", "WITH")
 """The first words of a statement `explaining` explains: a read, which
 running twice changes nothing."""
 
-_LITERAL = re.compile(r"'(?:[^']|'')*'")
+_QUOTED = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"")
+"""A string literal or a quoted identifier, read from the left: either may
+hold the other's quote."""
 
 
 @dataclass(frozen=True)
@@ -308,8 +311,9 @@ PARTS = (
 @dataclass
 class Statement:
     """A statement of a part's read as `EXPLAIN (ANALYZE, BUFFERS, SETTINGS)`
-    ran it where it was sent: its head, its string literals blanked; its
-    time; the temporary blocks it wrote and the nodes that went to disk; the
+    ran it where it was sent: its head, its string literals and its quoted
+    identifiers blanked; its time; the temporary blocks it wrote and the
+    nodes that went to disk; the
     widest row a node handed on, in bytes, and that node's kind; the widest
     row an `Append` or a `Merge Append`, a union, handed on, 0 where it has
     none: a half of the Call fact's union is planned with the columns the
@@ -415,6 +419,12 @@ def _nodes(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield from _nodes(child)
 
 
+def _blank(quoted: re.Match[str]) -> str:
+    """A string literal or a quoted identifier, its text blanked."""
+    mark = quoted.group()[0]
+    return f"{mark}…{mark}"
+
+
 def reading(statement: str, plan: dict[str, Any]) -> Statement:
     """What the timing keeps of `statement`'s plan, `EXPLAIN`'s JSON."""
     nodes = list(_nodes(plan["Plan"]))
@@ -422,7 +432,7 @@ def reading(statement: str, plan: dict[str, Any]) -> Statement:
     spilled: list[str] = []
     _spills(plan["Plan"], spilled)
     return Statement(
-        head=_LITERAL.sub("'…'", " ".join(statement.split()))[:160],
+        head=_QUOTED.sub(_blank, " ".join(statement.split()))[:160],
         ms=round(plan["Execution Time"], 1),
         temp_blocks=plan["Plan"].get("Temp Written Blocks", 0),
         spills=spilled,
