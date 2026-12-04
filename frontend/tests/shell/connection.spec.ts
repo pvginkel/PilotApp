@@ -287,6 +287,11 @@ test.describe('A dropped connection', () => {
     const fetches = new PageFetches(page);
     await shell.open(`${projectAddress(project)}${dashboardAddress('t=all&by=project&m=cost.sum')}`);
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
+    // The page's first input sends its beat at once, the next 30 s later (`use-app-page.ts`): a
+    // request of its own, timed as every request but the dashboard's.
+    const beat = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/people/self/app-pages');
+    await page.mouse.move(1, 1);
+    await beat;
     await fetches.landed();
     const moments = await watchConnection(page);
 
