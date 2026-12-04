@@ -381,6 +381,7 @@ test.describe('By', () => {
 
     // The stream's end cancels the count on the server, whose answer would never come.
     await outage.drop();
+    await expect.poll(async () => (await deploymentSse.getStatus()).isConnected).toBe(false);
     await outage.end();
     await deploymentSse.ensureConnected();
     await expect.poll(() => asked().length).toBe(2);
