@@ -1132,13 +1132,18 @@ class _Builder:
             lag.transcript_id.is_distinct_from(lag.thread_was),
         )
         named = "name" in lag
+
+        def rowed(value: FunctionElement[Any]) -> ColumnElement[Any]:
+            return value.over(partition_by=lag.b, order_by=lag.i, rows=(None, 0))
+
         numbered = select(
             *(lag[name] for name in ("b", "v", "transcript_id", "at", "cost")),
             *([lag.name] if named else []),
             waited.label("waited"),
-            func.sum(case((opens, 1), else_=0))
-            .over(partition_by=lag.b, order_by=lag.i, rows=(None, 0))
-            .label("run"),
+            rowed(func.sum(case((opens, 1), else_=0))).label("run"),
+            rowed(func.lead(lag.at)).label("next"),
+            rowed(func.lead(waited)).label("next_waited"),
+            rowed(func.sum(func.coalesce(lag.cost, 0))).label("through"),
         ).subquery("n")
         n = numbered.c
         grouped = (
@@ -1148,10 +1153,17 @@ class _Builder:
                 n.v,
                 n.transcript_id,
                 func.min(n.at).label("first"),
-                func.max(n.at).label("last"),
+                # Each row's next moment, its own where a gap follows it: the
+                # run's last row's is the next run's first, or its own.
+                func.coalesce(
+                    func.max(case((n.next_waited, n.at), else_=n.next)),
+                    func.max(n.at),
+                ).label("ends_at"),
                 func.count().label("n"),
                 func.sum(n.cost).label("cost"),
                 func.bool_or(n.waited).label("waited"),
+                # The cost of the lane's rows before the run's first.
+                func.min(n.through - func.coalesce(n.cost, 0)).label("spent"),
                 *([func.max(n.name).label("name")] if named else []),
             )
             .group_by(n.b, n.run, n.v, n.transcript_id)
@@ -1162,35 +1174,29 @@ class _Builder:
         def along(runs: Any, value: FunctionElement[Any]) -> ColumnElement[Any]:
             return value.over(partition_by=runs.b, order_by=runs.run)
 
-        after = along(g, func.lead(g.first))
-        ended = select(
-            *g,
-            case(
-                (or_(after.is_(None), along(g, func.lead(g.waited))), g.last),
-                else_=after,
-            ).label("ends_at"),
-            (
-                along(g, func.sum(func.coalesce(g.cost, 0))) - func.coalesce(g.cost, 0)
-            ).label("spent"),
-        ).subquery("e")
-        e = ended.c
         opens_segment = or_(
-            e.run == 1,
-            e.waited,
-            func.extract("epoch", e.ends_at - e.first) >= first,
+            g.run == 1,
+            g.waited,
+            func.extract("epoch", g.ends_at - g.first) >= first,
         )
         segmented = select(
-            *e,
+            *g,
             opens_segment.label("opens"),
             # A run's cost is never negative, so the latest opening's spent
             # is the largest so far.
-            along(e, func.max(case((opens_segment, e.spent)))).label("since"),
+            along(g, func.max(case((opens_segment, g.spent)))).label("since"),
         ).subquery("s")
         s = segmented.c
         cost = func.coalesce(s.cost, 0)
         passes = or_(s.opens, and_(cost > 0, cost >= s.spent - s.since))
         kept = select(
-            *s,
+            *(
+                s[name]
+                for name in ("b", "run", "v", "transcript_id", "first", "ends_at")
+            ),
+            s.n,
+            s.cost,
+            *([s.name] if named else []),
             passes.label("passes"),
             along(s, func.sum(case((passes, 1), else_=0))).label("held"),
         ).cte("k")
