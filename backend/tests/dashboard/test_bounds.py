@@ -119,7 +119,7 @@ class TestBounds:
             refused.value.message,
         )
 
-    def test_its_wait_for_a_slot_counts_against_its_statements(
+    def test_after_a_short_wait_for_a_slot_a_statement_past_the_timeout_is_refused_as_one(
         self, session: DbSession
     ) -> None:
         bounds = Bounds(timeout_seconds=1.5, at_once=2, pool=5)
