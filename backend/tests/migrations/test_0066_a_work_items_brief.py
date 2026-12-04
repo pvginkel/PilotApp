@@ -1,5 +1,5 @@
 """Revision 0066: a worker's run's `brief` (DB 652), over a record as revision
-0062 leaves it: the revision's downgrade builds 0062's schema in the test's
+0065 leaves it: the revision's downgrade builds 0065's schema in the test's
 transaction, and its upgrade fills each brief from its run's first Turn."""
 
 import uuid
