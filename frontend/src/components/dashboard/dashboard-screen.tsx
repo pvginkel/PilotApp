@@ -125,8 +125,9 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
   const { rows, state } = view;
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
   const scope = state === null ? null : withoutLook(state);
-  // By's counts in the view's scope, kept while the tab stands there, its panel open or not.
-  useQuery(byCountsQuery(state === null ? '' : scopeOf(state)));
+  // By's counts in the view's scope, kept while the tab stands there, its panel open or not; the
+  // card reads none of them, so their updates re-render By's list alone.
+  useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
   const label = useValueLabels(state === null ? [] : valuesNamed(state));
   // The answer's window, where the answer drawn is of the time shown.
   const window = rows !== undefined && state !== null && JSON.stringify(readState(stateOf(rows.address)).time) === JSON.stringify(state.time) ? rows.window : undefined;
@@ -228,7 +229,7 @@ function KeptView({ now }: { now: string }) {
   const key = state === null ? '' : withoutLook(state);
   useQuery({ ...rowsQuery(key), enabled: false });
   useQuery({ ...quickFilterCountsQuery(key, addEventListener, isConnected ? requestId : null), enabled: false });
-  useQuery(byCountsQuery(state === null ? '' : scopeOf(state)));
+  useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : valuesNamed(state), false);
   return null;
 }
