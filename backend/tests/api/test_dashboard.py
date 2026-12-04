@@ -2188,7 +2188,6 @@ class TestStartQuickFilterCounts:
         bounds = Bounds(timeout_seconds=0.2, at_once=2, pool=5)
 
         with (
-            clock_stopped(),
             container.dashboard_bounds.override(providers.Object(bounds)),
             scoped_session(container) as other,
             held(bounds, other, 1, count=True),
