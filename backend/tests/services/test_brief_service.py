@@ -60,6 +60,7 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.schemas.pilot_work import DebriefEntryRequestSchema
+from app.services.auth_service import AuthContext
 from app.services.brief_service import (
     CONVERSATION_KIND_LINE,
     FOLLOW_UP_END,
@@ -67,6 +68,7 @@ from app.services.brief_service import (
     BriefService,
     Call,
     conversation_kind,
+    create_refused,
     is_follow_up,
     is_restarted,
     switch_grants,
@@ -1571,6 +1573,121 @@ class TestACallsBriefAgain:
             "Attachments so far: none.\n\n"
             "The message, from ada (member):\n"
             "Go on."
+        )
+
+
+class TestUnattendedDefinitionChat:
+    """An unattended draft's definition chat's brief says, in the draft's
+    group, that the draft is created when the turn ends and that nobody will
+    answer an ask in it, the first brief and every later one; an attended
+    draft's says nothing of it (design 3 §5.3, under the unattended flag;
+    F151.2; V10)."""
+
+    @pytest.fixture
+    def called(
+        self, container: ServiceContainer, service_user: User, person: User
+    ) -> Project:
+        """An unattended call's draft, for `person`."""
+        return container.project_service().create_by_call(
+            service_user, None, "ada", unattended=True
+        )
+
+    def test_the_calls_brief_carries_the_line_in_the_drafts_group(
+        self, briefs: BriefService, called: Project, service_user: User
+    ) -> None:
+        call = Call(environment="Automation", for_handle="ada")
+
+        assert briefs.definition_chat(called, service_user, BRIEF, AT, call) == (
+            "/create\n\n"
+            "Pilot's brief · the definition chat ·"
+            f" /work/Projects/draft-{called.number} · 2026-10-26T09:30:15Z\n\n"
+            "The draft: project.md, empty. Started by a call from Automation,"
+            " for ada.\n"
+            "Attachments so far: none.\n"
+            "Unattended: the draft is created when your turn ends, and nobody"
+            " will answer an ask in it.\n\n"
+            "The message:\n"
+            f"{BRIEF}"
+        )
+
+    def test_a_restarts_brief_before_any_turn_reached_pilot_carries_it(
+        self,
+        session: DbSession,
+        briefs: BriefService,
+        called: Project,
+        service_user: User,
+        person: User,
+    ) -> None:
+        _call_chat(session, briefs, called, service_user)
+
+        brief = briefs.definition_chat(called, person, "Go on.", AGAIN)
+
+        assert brief.endswith(
+            "Attachments so far: none.\n"
+            "Unattended: the draft is created when your turn ends, and nobody"
+            " will answer an ask in it.\n\n"
+            f"The message:\n{BRIEF}\n\n"
+            "The message, from ada (member):\n"
+            "Go on."
+        )
+
+    def test_a_restarts_brief_once_a_turn_reached_pilot_carries_it(
+        self,
+        session: DbSession,
+        briefs: BriefService,
+        called: Project,
+        service_user: User,
+        person: User,
+    ) -> None:
+        run = _call_chat(session, briefs, called, service_user)
+        run.conversation_id = "conversation-1"
+        session.flush()
+
+        brief = briefs.definition_chat(called, person, "Go on.", AGAIN)
+
+        assert brief.endswith(
+            "The draft: project.md, empty. Started by a call.\n"
+            "Attachments so far: none.\n"
+            "Unattended: the draft is created when your turn ends, and nobody"
+            " will answer an ask in it.\n\n"
+            "The message, from ada (member):\n"
+            "Go on."
+        )
+
+    def test_a_draft_taken_over_is_briefed_as_an_attended_one(
+        self,
+        container: ServiceContainer,
+        briefs: BriefService,
+        called: Project,
+        service_user: User,
+    ) -> None:
+        ada = AuthContext(
+            subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
+        )
+        container.project_service().transition(
+            ada, called.id, TransitionKind.UNATTENDED_OFF
+        )
+        call = Call(environment="Automation", for_handle="ada")
+
+        brief = briefs.definition_chat(called, service_user, BRIEF, AT, call)
+
+        assert "Unattended" not in brief
+        assert "\nAttachments so far: none.\n\nThe message:\n" in brief
+
+
+class TestCreateRefused:
+    """The server's turn carrying Create's refusal to an unattended draft's
+    definition chat (F151.2; DB 342; V11)."""
+
+    def test_it_carries_the_refusal_in_creates_words_and_what_to_do(self) -> None:
+        refusal = "Cannot create Camp site because the draft names no slug"
+
+        assert create_refused(refusal) == (
+            "The server tried to create the project at your turn's end, and"
+            " Create was refused:\n"
+            "Cannot create Camp site because the draft names no slug\n"
+            "Mend the draft and end your turn: the server tries to create it"
+            " again then."
         )
 
 

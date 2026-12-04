@@ -106,8 +106,9 @@ class JobService:
 
     def setup(self, project: Project, at: datetime, operation: str) -> Work:
         """The setup (F49), placed at Create project's instant `at` in its
-        transaction, which opened and paused the project and holds its row,
-        its work item after the opening, let through the pause; briefed from
+        transaction, which opened the project, paused it unless it stays
+        unattended, and holds its row, its work item after the opening, let
+        through the pause; briefed from
         the draft and Create's instant (`BriefService.job`).
 
         Raises:

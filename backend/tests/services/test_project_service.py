@@ -2333,6 +2333,151 @@ class TestCreateProjectPaused:
         assert _ready_after(container, draft) is None
 
 
+def _pilots_create(container: ServiceContainer, project_id: uuid.UUID) -> str | None:
+    return container.project_service().create_as_pilot(project_id)
+
+
+def _called(
+    container: ServiceContainer,
+    db: DbSession,
+    service_user: User,
+    text: str = DRAFTED,
+    *,
+    autopilot: bool = False,
+) -> tuple[Project, models.Session]:
+    """An unattended draft a call started for ADA, `autopilot` as the call
+    set it, `text` its draft, and its definition chat, holding the brief."""
+    draft = container.project_service().create_by_call(
+        service_user, None, "ada", autopilot=autopilot, unattended=True
+    )
+    run = _definition_chat(db, draft, service_user, FIRST_WORDS)
+    container.document_service().publish(_draft_document(db, draft), text)
+    return draft, run
+
+
+@pytest.mark.usefixtures("person")
+class TestPilotsCreate:
+    """Create project by Pilot, the server's at the end of a turn of an
+    unattended draft's definition chat: as the button's, with no pause and
+    the flag left on; refused, nothing written and the refusal answered in
+    Create's words (F151.2, F48.3; DB 342; V09, V11)."""
+
+    @pytest.mark.usefixtures("starts")
+    def test_it_opens_the_draft_by_pilot_with_no_pause_after_it(
+        self, container: ServiceContainer, session: DbSession, service_user: User
+    ) -> None:
+        draft, _ = _called(container, session, service_user)
+        before = _transitions(session, draft)
+        started = datetime.now(UTC)
+
+        assert _pilots_create(container, draft.id) is None
+
+        ((kind, at, by),) = _transitions(session, draft)[len(before) :]
+        assert (kind, by) == (TransitionKind.OPENED, _pilot(session).id)
+        assert started <= at <= datetime.now(UTC)
+        assert (draft.state_code, draft.slug, draft.paused, draft.unattended) == (
+            ProjectState.OPEN,
+            "camp-site",
+            False,
+            True,
+        )
+
+    @pytest.mark.usefixtures("starts")
+    @pytest.mark.parametrize("autopilot", [True, False])
+    def test_auto_pilot_stays_as_the_call_set_it(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        service_user: User,
+        autopilot: bool,
+    ) -> None:
+        draft, _ = _called(container, session, service_user, autopilot=autopilot)
+
+        _pilots_create(container, draft.id)
+
+        assert (draft.autopilot, draft.paused) == (autopilot, False)
+
+    @pytest.mark.usefixtures("starts")
+    def test_it_is_create_as_the_button_makes_it(
+        self, container: ServiceContainer, session: DbSession, service_user: User
+    ) -> None:
+        """The opening by the call's brief's author, the setup after it, and
+        the definition chat closed `created` (F48.2, F49)."""
+        draft, run = _called(container, session, service_user)
+
+        _pilots_create(container, draft.id)
+
+        opening = _opening(session, draft)
+        assert (opening.seq, opening.title, opening.created_by_user_id) == (
+            1,
+            "KubeCoder fleet started this project",
+            service_user.id,
+        )
+        assert (_setup(session, draft).seq, _setup(session, draft).title) == (
+            2,
+            SETUP_TITLE,
+        )
+        chat = session.get_one(Chat, run.id, populate_existing=True)
+        assert chat.close_cause_code is CloseCause.CREATED
+
+    def test_its_setup_runs_unpaused_its_work_items_unheld_and_no_ready_box(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        service_user: User,
+        starts: SessionStartService,
+    ) -> None:
+        """F48.3's ready box is the pause's, and an unattended Create puts
+        none."""
+        draft, _ = _called(container, session, service_user)
+        _pilots_create(container, draft.id)
+        setup = _setup(session, draft)
+        _setup_running(session, draft)
+
+        work = _placed(starts, session, draft)
+
+        run = session.get_one(models.Session, work.id)
+        assert run.state_code is SessionState.STARTING
+        assert starts.held(session, draft, run) is None
+        _turn_ended(container, session, setup)
+        assert _ready_after(container, draft) is None
+
+    def test_a_refusal_writes_nothing_and_is_answered_in_creates_words(
+        self, container: ServiceContainer, session: DbSession, service_user: User
+    ) -> None:
+        draft, run = _called(container, session, service_user, "# Camp site\n")
+        before = _transitions(session, draft)
+
+        refusal = _pilots_create(container, draft.id)
+
+        assert refusal == (
+            f"Cannot create {draft.name or 'the untitled project'}"
+            f" because {NO_SLUG_REFUSAL}"
+        )
+        assert _transitions(session, draft) == before
+        assert draft.state_code is ProjectState.DRAFT
+        assert session.get_one(Chat, run.id).closed_at is None
+
+    @pytest.mark.usefixtures("no_controller")
+    def test_a_refusal_after_creates_first_writes_lets_them_go(
+        self, container: ServiceContainer, session: DbSession, service_user: User
+    ) -> None:
+        """The setup refuses once Create wrote `opened`, the handbook and the
+        opening: none of them stands."""
+        draft, run = _called(container, session, service_user)
+        before = _transitions(session, draft)
+
+        refusal = _pilots_create(container, draft.id)
+
+        assert refusal == "Cannot create Camp site because no controller is configured"
+        assert _transitions(session, draft) == before
+        assert (draft.state_code, draft.slug) == (ProjectState.DRAFT, None)
+        assert session.scalars(
+            select(Document.role_code).where(Document.project_id == draft.id)
+        ).all() == [DocumentRole.DRAFT]
+        assert session.get_one(Chat, run.id).closed_at is None
+
+
 @pytest.mark.usefixtures("person")
 class TestCreateProjectRefused:
     """Refused for F48.1's three reasons and its standing alone; the head says

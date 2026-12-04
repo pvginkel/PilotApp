@@ -307,6 +307,14 @@ class AppEnvironment(BaseSettings):
             "no turn in flight closes; unset, CACHE_EXPIRATION_TTL (F130)"
         ),
     )
+    CREATE_REFUSALS_MAX: int = Field(
+        default=3,
+        gt=0,
+        description=(
+            "Create's refusals an unattended draft's definition chat is sent "
+            "before the server tries Create no more (F151.2; DB 342)"
+        ),
+    )
     WAIT_QUIET_WINDOW_SECONDS: float = Field(
         default=5.0,
         gt=0,
@@ -574,6 +582,11 @@ class AppSettings(BaseModel):
     flight stands before the scheduler's tick closes it (F130; design 2
     §13)."""
 
+    create_refusals_max: int = 3
+    """The refusals of Create project the server sends an unattended draft's
+    definition chat, each its own Turn; at the end of the turn the last one
+    starts, it tries Create once more and then no more (F151.2; DB 342)."""
+
     cache_expiration_ttl_seconds: float = 3300.0
     """How long after its previous run's turn ended a wait's run resumes that
     run's conversation; past it, the run is fresh (F136.5, DB 200)."""
@@ -686,6 +699,7 @@ class AppSettings(BaseModel):
                 if env.CHAT_CLOSE_TIMEOUT is None
                 else env.CHAT_CLOSE_TIMEOUT
             ),
+            create_refusals_max=env.CREATE_REFUSALS_MAX,
             cache_expiration_ttl_seconds=env.CACHE_EXPIRATION_TTL,
             wait_quiet_window_seconds=env.WAIT_QUIET_WINDOW_SECONDS,
             dashboard_zone=env.DASHBOARD_ZONE,

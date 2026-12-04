@@ -208,6 +208,10 @@ class TurnCause(StrEnum):
     WAIT_RUN = "wait_run"
     """The first Turn of a wait's run, a follow-up on the previous run's
     conversation or the full brief."""
+    CREATE_REFUSAL = "create_refusal"
+    """The server's Turn carrying Create project's refusal to the definition
+    chat of an unattended draft, at whose turn's end the server ran it (DB
+    342; F151.2)."""
 
 
 class HoldKind(StrEnum):

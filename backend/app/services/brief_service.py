@@ -136,6 +136,24 @@ _GRANTS_BLOCK = re.compile(
 FOLLOW_UP_END = "Fix it and end your turn."
 """The last line of the server's follow-up turn, which marks it as one."""
 
+UNATTENDED_DRAFT = (
+    "Unattended: the draft is created when your turn ends, and nobody will"
+    " answer an ask in it."
+)
+"""The line of an unattended draft's definition chat's brief, in its draft's
+group (§5.3, under the unattended flag; F151.2)."""
+
+CREATE_REFUSED = (
+    "The server tried to create the project at your turn's end, and Create was refused:"
+)
+"""How the server's turn carrying Create's refusal to an unattended draft's
+definition chat begins (`create_refused`)."""
+
+CREATE_REFUSED_END = (
+    "Mend the draft and end your turn: the server tries to create it again then."
+)
+"""The last line of the server's turn carrying Create's refusal."""
+
 RESTARTED = (
     "Your environment restarted under your last turn, and this conversation"
     " goes on in a new session."
@@ -289,7 +307,11 @@ class BriefService:
         (`_unheard`), it names the call as the first brief did, and the
         call's brief goes before the person's message as the call's own.
         Once one has, it says that a call started the draft, and carries the
-        person's message alone."""
+        person's message alone.
+
+        An unattended draft's, the first and every later one, says in the
+        draft's group that the draft is created when the turn ends and that
+        nobody will answer an ask in it (`UNATTENDED_DRAFT`; §5.3; F151.2)."""
         creator = self.db.get_one(User, project.created_by_user_id)
         messages: list[Group] = []
         if creator.kind_code is UserKind.SERVICE:
@@ -332,6 +354,7 @@ class BriefService:
                 f"The draft: project.md{'' if (draft or '').strip() else ', empty'}."
                 f" {started}",
                 f"Attachments so far: {_files(attached or 0)}.",
+                UNATTENDED_DRAFT if project.unattended else None,
             ],
             *messages,
         )
@@ -1731,6 +1754,14 @@ def _started_by_a_call(brief: str) -> str:
     # The call's Turn is the definition chat's brief by a call.
     assert named is not None
     return named[1]
+
+
+def create_refused(refusal: str) -> str:
+    """The server's turn after a turn of an unattended draft's definition
+    chat at whose end Create project was refused (F151.2; DB 342): the
+    refusal in Create's words, "Cannot create <name> because <cause>",
+    between the line saying the server tried it and what to do."""
+    return "\n".join((CREATE_REFUSED, refusal, CREATE_REFUSED_END))
 
 
 def is_follow_up(turn: Turn) -> bool:

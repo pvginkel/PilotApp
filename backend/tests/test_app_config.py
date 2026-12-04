@@ -259,6 +259,24 @@ class TestAppSettings:
             2,
         )
 
+    def test_an_unattended_draft_is_sent_three_of_creates_refusals_by_default(
+        self,
+    ) -> None:
+        settings = AppSettings.load(AppEnvironment(_env_file=None))
+
+        assert settings.create_refusals_max == 3
+
+    def test_load_reads_the_refusals_bound_from_the_environment(self) -> None:
+        settings = AppSettings.load(
+            AppEnvironment(_env_file=None, CREATE_REFUSALS_MAX=5)
+        )
+
+        assert settings.create_refusals_max == 5
+
+    def test_load_refuses_a_refusals_bound_that_is_not_positive(self) -> None:
+        with pytest.raises(ValidationError, match="CREATE_REFUSALS_MAX"):
+            AppEnvironment(_env_file=None, CREATE_REFUSALS_MAX=0)
+
     def test_the_per_project_maximum_unset_is_the_cross_project_one(self) -> None:
         settings = AppSettings.load(
             AppEnvironment(_env_file=None, WORK_PARALLELISM_MAX=5)
@@ -647,6 +665,7 @@ class TestAppSettings:
             "brain_model": repr("opus"),
             "brain_reasoning_effort": repr("xhigh"),
             "chat_close_timeout_seconds": repr(3300.0),
+            "create_refusals_max": "3",
             "cache_expiration_ttl_seconds": repr(3300.0),
             "wait_quiet_window_seconds": repr(5.0),
             "dashboard_zone": repr("Europe/Amsterdam"),
@@ -765,6 +784,7 @@ class TestAppSettings:
             "brain_model": repr("opus"),
             "brain_reasoning_effort": repr("xhigh"),
             "chat_close_timeout_seconds": repr(3300.0),
+            "create_refusals_max": "3",
             "cache_expiration_ttl_seconds": repr(3300.0),
             "wait_quiet_window_seconds": repr(5.0),
             "dashboard_zone": repr("Europe/Amsterdam"),

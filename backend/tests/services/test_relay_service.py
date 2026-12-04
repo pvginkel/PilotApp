@@ -43,6 +43,7 @@ from app.models import (
     Item,
     Launch,
     Project,
+    ProjectTransition,
     TokenCount,
     Turn,
     UsageReading,
@@ -53,9 +54,11 @@ from app.models import (
 from app.models.reference import (
     ChatKind,
     CloseCause,
+    DocumentRole,
     ProjectState,
     RecordKind,
     SessionState,
+    TransitionKind,
     TurnCause,
     UsageWindow,
     UserKind,
@@ -63,7 +66,7 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.schemas.timeline import StopCause
-from app.services.brief_service import RESTARTED, is_restarted
+from app.services.brief_service import RESTARTED, create_refused, is_restarted
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
@@ -144,12 +147,16 @@ def _no_callbacks() -> Iterator[None]:
 
 
 def _relay_service(
-    container: ServiceContainer, supervise: Supervise, mcp_url: str | None = None
+    container: ServiceContainer,
+    supervise: Supervise,
+    mcp_url: str | None = None,
+    create_refusals_max: int = 3,
 ) -> tuple[RelayService, LifecycleCoordinator]:
     """The relays on a supervisor of their own; their re-creates hand Pilot's
-    MCP server at `mcp_url`, none when it is None. The container's start is
-    the one the job after a worker's turn starts through, its loops never
-    run."""
+    MCP server at `mcp_url`, none when it is None, and an unattended draft's
+    chat is sent `create_refusals_max` of Create's refusals. The container's
+    start is the one the job after a worker's turn starts through, its loops
+    never run."""
     supervisor, coordinator = supervise(container)
     container.session_start_service.override(
         providers.Object(configured_starts(container, supervise))
@@ -178,6 +185,7 @@ def _relay_service(
             session_streams=container.session_stream_service(),
             close_after_seconds=3300,
         ),
+        create_refusals_max=create_refusals_max,
     )
     return relays, coordinator
 
@@ -2278,17 +2286,19 @@ def _no_new_work(container: ServiceContainer, supervise: Supervise) -> None:
 
 
 class _Answering(ServedFakeController):
-    """The fake, ending each turn as soon as it is sent, keeping each send's
-    message."""
+    """The fake, ending each turn as soon as it is sent, as `outcomes` says
+    in turn and well once they are spent, keeping each send's message."""
 
     def __init__(self, keepalive_seconds: float) -> None:
         super().__init__(keepalive_seconds)
         self.sent: list[str] = []
+        self.outcomes: list[FinishOutcome] = []
 
     def _send(self, request: Request, env_id: str, name: str) -> Response:
         response = super()._send(request, env_id, name)
         self.sent.append((request.get_json(silent=True) or {})["message"])
-        self.finish(env_id, name, "success", "Fixed.")
+        outcome = self.outcomes.pop(0) if self.outcomes else "success"
+        self.finish(env_id, name, outcome, "Fixed.")
         return response
 
 
@@ -2555,6 +2565,346 @@ class TestFollowUpTurn:
 
         assert len(_turns(session, idle)) == 1
         assert idle.state_code is SessionState.STOPPED
+
+
+CREATABLE = """---
+title: Camp site
+slug: camp-site
+---
+
+A site for the summer camp.
+"""
+"""A draft Create opens."""
+
+NO_SLUG = "# Camp site\n"
+"""A draft Create refuses: it names no slug."""
+
+THE_BRIEF = "Find us a camp site."
+
+
+def _called_chat(
+    container: ServiceContainer,
+    db: DbSession,
+    name: str,
+    service_user: User,
+    text: str = CREATABLE,
+    *,
+    unattended: bool = True,
+) -> tuple[Project, models.Session]:
+    """A draft a call started for ada, unattended unless `unattended` is off,
+    `text` its draft, and its definition chat, idle on the fake's headless
+    session `name`."""
+    draft = container.project_service().create_by_call(
+        service_user, None, "ada", unattended=unattended
+    )
+    _publish_draft(container, db, draft, text)
+    run = _agent_session(db, draft, name)
+    run.kind_code = "chat"
+    # Before the Chat, whose key names the Session's kind.
+    db.flush()
+    db.add(
+        Chat(
+            id=run.id,
+            project_id=draft.id,
+            session_kind_code="chat",
+            kind_code=ChatKind.DEFINITION,
+        )
+    )
+    db.flush()
+    return draft, run
+
+
+def _publish_draft(
+    container: ServiceContainer, db: DbSession, draft: Project, text: str
+) -> None:
+    container.document_service().publish(
+        db.scalars(
+            select(Document).where(
+                Document.project_id == draft.id,
+                Document.role_code == DocumentRole.DRAFT,
+            )
+        ).one(),
+        text,
+    )
+
+
+def _since_birth(
+    db: DbSession, draft: Project
+) -> list[tuple[TransitionKind, UserKind]]:
+    """The draft's transitions after its birth's, each with its writer's kind."""
+    return [
+        (kind, by)
+        for kind, by in db.execute(
+            select(ProjectTransition.kind_code, User.kind_code)
+            .join(User, User.id == ProjectTransition.by_user_id)
+            .where(
+                ProjectTransition.project_id == draft.id,
+                ProjectTransition.at > draft.created_at,
+            )
+            .order_by(ProjectTransition.id)
+        )
+    ]
+
+
+def _refused(draft: Project) -> str:
+    """The server's turn carrying Create's refusal of the draft `NO_SLUG`."""
+    return create_refused(
+        f"Cannot create {draft.name or 'the untitled project'}"
+        " because the draft names no slug"
+    )
+
+
+@pytest.mark.usefixtures("person")
+class TestCreateAtTheTurnEnd:
+    """An unattended draft's definition chat's turn end runs Create, Pilot's,
+    the project not paused; a refusal goes back to the chat as the server's
+    next Turn, three at most, and one more try after the third (F151.2; DB
+    342; D1, D2; V09, V11)."""
+
+    def test_a_turn_ending_idle_creates_the_draft_by_pilot_not_paused(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+
+        _relay(relays, run)
+
+        session.refresh(draft)
+        assert _since_birth(session, draft) == [(TransitionKind.OPENED, UserKind.AGENT)]
+        assert (draft.state_code, draft.paused, draft.unattended) == (
+            ProjectState.OPEN,
+            False,
+            True,
+        )
+        chat = session.get_one(Chat, run.id, populate_existing=True)
+        assert chat.close_cause_code is CloseCause.CREATED
+        assert (len(_turns(session, run)), run.state_code) == (1, SessionState.IDLE)
+
+    def test_a_turn_ended_in_error_counts(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        """A chat's errored turn leaves it idle (DB 342: "when a turn of its
+        definition chat ends")."""
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user)
+        fake.outcomes = ["error"]
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+
+        _relay(relays, run)
+
+        session.refresh(draft)
+        assert (draft.state_code, draft.paused) == (ProjectState.OPEN, False)
+
+    def test_an_attended_drafts_turn_end_creates_nothing(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        relays, fake, name = answering
+        draft, run = _called_chat(
+            container, session, name, service_user, unattended=False
+        )
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+
+        _relay(relays, run)
+
+        session.refresh(draft)
+        assert (draft.state_code, _since_birth(session, draft)) == (
+            ProjectState.DRAFT,
+            [],
+        )
+        assert (len(_turns(session, run)), run.state_code) == (1, SessionState.IDLE)
+
+    def test_a_refusal_goes_to_the_chat_as_the_servers_next_turn(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+
+        _relay(relays, run)
+
+        brief, refusal = _turns(session, run)
+        assert brief.ended_at is not None
+        assert (
+            refusal.message,
+            refusal.cause_code,
+            refusal.author_user_id,
+            refusal.words,
+            refusal.ended_at,
+        ) == (_refused(draft), TurnCause.CREATE_REFUSAL, None, None, None)
+        assert run.state_code is SessionState.RUNNING
+        # It shows in no chat: no `send` record is written for it.
+        assert [s.record.kind_code for s in _records(session, run.id)].count(
+            RecordKind.SEND
+        ) == 1
+        session.refresh(draft)
+        assert (draft.state_code, _since_birth(session, draft)) == (
+            ProjectState.DRAFT,
+            [],
+        )
+
+    def test_the_draft_mended_in_the_refusals_turn_is_created_at_its_end(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+        _relay(relays, run)
+        _publish_draft(container, session, draft, CREATABLE)
+
+        _relay(relays, run)
+
+        assert fake.sent[1:] == [_refused(draft)]
+        session.refresh(draft)
+        assert _since_birth(session, draft) == [(TransitionKind.OPENED, UserKind.AGENT)]
+        assert (len(_turns(session, run)), run.state_code) == (2, SessionState.IDLE)
+
+    @pytest.mark.parametrize(
+        "outcome", ["success", "error"], ids=["ended-well", "ended-in-error"]
+    )
+    def test_three_refusals_are_sent_then_one_try_more_and_none_after(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+        person: User,
+        outcome: FinishOutcome,
+    ) -> None:
+        """D2's bound, counted from the refusals' Turns (DB decision 77):
+        turns ended in error spend it as any other. Once spent, a mended
+        draft waits for a member's Create."""
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        fake.outcomes = [outcome] * 4
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+
+        for _ in range(4):
+            _relay(relays, run)
+
+        assert [turn.cause_code for turn in _turns(session, run)] == [
+            TurnCause.PERSON,
+            TurnCause.CREATE_REFUSAL,
+            TurnCause.CREATE_REFUSAL,
+            TurnCause.CREATE_REFUSAL,
+        ]
+        assert fake.sent[1:] == [_refused(draft)] * 3
+        assert run.state_code is SessionState.IDLE
+        _publish_draft(container, session, draft, CREATABLE)
+        _send(relays, session, run, "Go on.", author=person)
+        _relay(relays, run)
+        session.refresh(draft)
+        assert (draft.state_code, _since_birth(session, draft)) == (
+            ProjectState.DRAFT,
+            [],
+        )
+        assert len(_turns(session, run)) == 5
+
+    def test_the_bound_is_the_setting(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        supervise: Supervise,
+        service_user: User,
+    ) -> None:
+        _, fake, name = answering
+        relays = _relay_service(container, supervise, create_refusals_max=1)[0]
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+
+        _relay(relays, run)
+        _relay(relays, run)
+
+        assert fake.sent[1:] == [_refused(draft)]
+        assert (len(_turns(session, run)), run.state_code) == (2, SessionState.IDLE)
+
+    def test_a_turn_a_person_stopped_creates_nothing(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        container: ServiceContainer,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        service_user: User,
+        person: User,
+    ) -> None:
+        """F67.1: the chat's "Stopped" waits on the person who stopped it."""
+        _environment_row(session, due=datetime.now(UTC) + STOP_AFTER)
+        draft, run = _called_chat(container, session, controller_session, service_user)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+        _stopped(run, person)
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), "interrupted"
+        )
+
+        _relay(relays, run)
+
+        session.refresh(draft)
+        assert (draft.state_code, _since_birth(session, draft)) == (
+            ProjectState.DRAFT,
+            [],
+        )
+        assert (len(_turns(session, run)), run.state_code) == (
+            1,
+            SessionState.STOPPED,
+        )
+
+    def test_the_follow_ups_end_is_the_one_create_waits_for(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        """A later Turn in flight, the server's follow-up for held saves
+        among them, is no turn end for Create; its own end is."""
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+        path = f"draft-{draft.number}/project.md"
+        assert (
+            container.ingest_service()
+            .ingest(path, HELD_SAVE, None, _row(session), run)
+            .held
+        )
+
+        _relay(relays, run)
+
+        assert [turn.cause_code for turn in _turns(session, run)] == [
+            TurnCause.PERSON,
+            TurnCause.FOLLOW_UP,
+        ]
+        session.refresh(draft)
+        assert draft.state_code is ProjectState.DRAFT
+        container.ingest_service().ingest(
+            path, CREATABLE.encode(), None, _row(session), run
+        )
+
+        _relay(relays, run)
+
+        session.refresh(draft)
+        assert _since_birth(session, draft) == [(TransitionKind.OPENED, UserKind.AGENT)]
 
 
 class _Opened:
@@ -4582,6 +4932,62 @@ class TestRelayLoop:
 
         wait_until(lambda: placed() == [NEXT_TITLE], "the job placed")
         assert _read(container, run_id).state_code is SessionState.IDLE
+
+    def test_an_unattended_drafts_chat_end_takes_the_projects_row_as_create_does(
+        self,
+        committed_app: Flask,
+        fake_controller: ServedFakeController,
+        running: tuple[RelayService, str, uuid.UUID, uuid.UUID],
+        loop_log: LogWaiter,
+    ) -> None:
+        """Create takes the project's row for update: the turn's end takes it
+        so from the start, before the Session's (the start's lock order),
+        where any other chat's end takes it shared (DB 342)."""
+        container = committed_app.container
+        relays, name, run_id, person_id = running
+        with scoped_session(container) as db:
+            run = db.get_one(models.Session, run_id)
+            project_id = run.project_id
+            run.kind_code = "chat"
+            db.flush()
+            db.add(
+                Chat(
+                    id=run_id,
+                    project_id=project_id,
+                    session_kind_code="chat",
+                    kind_code=ChatKind.DEFINITION,
+                )
+            )
+            project = db.get_one(Project, project_id)
+            project.unattended = True
+            container.document_service().bear_draft(project, CREATABLE)
+        _send_committed(container, relays, run_id, person_id)
+        loop_log.wait_for(rf"Loop relay:{run_id} started")
+        with committed_app.app_context():
+            engine = extensions.db.engine
+
+        with engine.connect() as holder:
+            holder.execute(
+                sql("SELECT id FROM projects WHERE id = :id FOR KEY SHARE"),
+                {"id": project_id},
+            )
+            _turn_of(fake_controller, name, raw_turn("turn_text"))
+            wait_until(lambda: lock_waits(container) == 1, "the turn's end waits")
+            with engine.connect() as other:
+                other.execute(
+                    sql("SELECT id FROM sessions WHERE id = :id FOR UPDATE NOWAIT"),
+                    {"id": run_id},
+                )
+                other.rollback()
+            assert _read(container, run_id).state_code is SessionState.RUNNING
+            holder.rollback()
+
+        def opened() -> bool:
+            with scoped_session(container) as db:
+                state = db.get_one(Project, project_id).state_code
+                return state is ProjectState.OPEN
+
+        wait_until(opened, "the draft created")
 
     @pytest.fixture
     def wait_run(

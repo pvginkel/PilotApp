@@ -363,6 +363,7 @@ def _services(
             session_streams=container.session_stream_service(),
             close_after_seconds=3300,
         ),
+        create_refusals_max=3,
     )
     starts = SessionStartService(
         container=container,

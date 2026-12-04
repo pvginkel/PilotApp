@@ -466,6 +466,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         pilot_server=pilot_server,
         turn_end_reads=turn_end_read_service,
         chat_closes=chat_close_service,
+        create_refusals_max=app_config.provided.create_refusals_max,
     )
     register_for_background_startup(lambda c: c.relay_service())
     # The relays' watchdog, on the fleet stream (design 2 §9.3); its timer

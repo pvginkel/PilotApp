@@ -56,6 +56,15 @@ at its last turn's end, the follow-up's when it gets one. A Turn's end in a chat
 closed while it ran writes the close's record after it
 (`ChatCloseService.turn_ended`).
 
+A turn of an unattended draft's definition chat that leaves its Session `idle`
+with no Turn after it, ended in error or not, is followed in the turn end's
+transaction by the server's Create project, by Pilot, the project not paused
+(F151.2; DB 342). A refusal changes nothing and goes to the chat as the
+server's next Turn, `create_refusal`, in Create's words; once
+`create_refusals_max` such Turns went to the draft, the end of the turn the
+last one started tries Create once more, sends nothing, and none after tries
+again.
+
 Each run first asks the controller whether it has the turn in flight (§8.2): a
 Turn written before its send that the controller never got is sent then. That
 read, and every send, interrupt and end of an existing controller session,
@@ -96,11 +105,18 @@ from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
-from app.models import Environment, Project, Turn, Work
+from app.models import Chat, Environment, Project, Turn, Work
 from app.models import Session as AgentSession
-from app.models.reference import RecordKind, SessionState, TurnCause, WorkTrigger
+from app.models.reference import (
+    ChatKind,
+    ProjectState,
+    RecordKind,
+    SessionState,
+    TurnCause,
+    WorkTrigger,
+)
 from app.schemas.timeline import StopCause
-from app.services.brief_service import is_follow_up, is_restarted
+from app.services.brief_service import create_refused, is_follow_up, is_restarted
 from app.services.chat_close_service import ChatCloseService
 from app.services.controller_client import (
     ControllerClient,
@@ -290,6 +306,7 @@ class RelayService:
         pilot_server: PilotServer,
         turn_end_reads: TurnEndReadService,
         chat_closes: ChatCloseService,
+        create_refusals_max: int,
     ) -> None:
         """Register the `relay` job, whose loops are one per Session, and whose
         reconcile runs the relay of every Session with a Turn in flight; and the
@@ -310,6 +327,9 @@ class RelayService:
                 once the turn that ends the run commits
             chat_closes: Writes a closed chat's close after its last turn's
                 end
+            create_refusals_max: The refusals of Create project sent to an
+                unattended draft's definition chats before the server tries
+                once more and then no more (DB 342)
         """
         self._container = container
         self._supervisor = supervisor
@@ -319,6 +339,7 @@ class RelayService:
         self._pilot_server = pilot_server
         self._reads = turn_end_reads
         self._closes = chat_closes
+        self._create_refusals_max = create_refusals_max
         supervisor.register_job(
             RELAY_JOB, needs_controller=True, reconcile=self._reconcile
         )
@@ -1114,6 +1135,10 @@ class RelayService:
         registered are read, and the environment's shutdown timer is armed if
         nothing runs there. A Block that the end of a work item's turn or a
         job's leaves to a person is handed at the turn's end (`hand_over`).
+        An unattended draft's definition chat left `idle` with no Turn after
+        this one is followed by the server's Create (`_create_unattended`),
+        under the project's row held exclusively from the start, as Create
+        takes it.
 
         A later Turn in flight is a send the controller accepted once this
         turn's result was out, committed first: the Session stays `running`
@@ -1164,6 +1189,10 @@ class RelayService:
                     session.current_line = at_send(None, following.started_at)
                 if follows_up and session.state_code == SessionState.IDLE:
                     self._follow_up(db, session, held)
+                elif session.state_code == SessionState.IDLE and _creates(
+                    db, session.id
+                ):
+                    self._create_unattended(db, session)
                 self._moved(session, state=session.state_code != before)
                 self._slots.left(session, before)
                 self._closes.turn_ended(db, session)
@@ -1273,14 +1302,53 @@ class RelayService:
         naming them (`BriefService.follow_up`), the Session `running` with it,
         and its relay run again once this commits to send it (F79)."""
         message = self._container.brief_service().follow_up(held)
-        turn = self._new_turn(db, session.id, message, TurnCause.FOLLOW_UP, None)
+        self._server_turn(db, session, message, TurnCause.FOLLOW_UP)
+        logger.info(
+            "Session %s gets the follow-up turn: %s held", session.id, ", ".join(held)
+        )
+
+    def _create_unattended(self, db: Session, session: AgentSession) -> None:
+        """Under the project's row, held `FOR UPDATE`, and the Session's lock,
+        the turn of an unattended draft's definition chat ended `idle` with
+        no Turn after it: the server's Create project, Pilot's
+        (`ProjectService.create_as_pilot`; F151.2; DB 342). A refusal goes to
+        the chat as the server's next Turn, `create_refusal`, while fewer than
+        `create_refusals_max` went to the draft's definition chats, counted
+        from those Turns (DB decision 77). Once that many did, Create is tried
+        once more at the end of the turn the last one started, and not after:
+        refused then, nothing is sent and the draft's Create is a member's."""
+        sent = _refusals_sent(db, session.project_id)
+        spent = sent >= self._create_refusals_max
+        if spent and not _answers_a_refusal(db, session.id):
+            return
+        refusal = self._container.project_service().create_as_pilot(session.project_id)
+        if refusal is None:
+            logger.info("Session %s's turn end created its draft", session.id)
+        elif spent:
+            logger.info(
+                "Session %s's turn end found Create refused after %d refusals"
+                " sent: the server tries no more: %s",
+                session.id,
+                sent,
+                refusal,
+            )
+        else:
+            self._server_turn(
+                db, session, create_refused(refusal), TurnCause.CREATE_REFUSAL
+            )
+            logger.info("Session %s gets Create's refusal: %s", session.id, refusal)
+
+    def _server_turn(
+        self, db: Session, session: AgentSession, message: str, cause: TurnCause
+    ) -> None:
+        """Under the Session's lock, its turn ended `idle`: the server's next
+        Turn in flight, `message`, no author, the Session `running` with it,
+        and its relay run again once this commits to send it."""
+        turn = self._new_turn(db, session.id, message, cause, None)
         session.state_code = SessionState.RUNNING
         session.current_line = at_send(None, turn.started_at)
         _refresh_turns(db, session, turn)
         after_commit(_RelayStart(self, session.id))
-        logger.info(
-            "Session %s gets the follow-up turn: %s held", session.id, ", ".join(held)
-        )
 
     def _moved(self, session: AgentSession, *, state: bool = False) -> None:
         work_moved(self._container.engine_bus(), session, state=state)
@@ -1306,9 +1374,10 @@ _RELAYED = (SessionState.RUNNING, SessionState.STOPPED)
 def _lock_ending_project(records: SessionRecordService, session_id: uuid.UUID) -> None:
     """The project's row of a Session at its turn's end, before the Session's
     (`SessionRecordService.lock_project`): exclusively for a worker's, whose
-    done run places the job after its turn, and a pass's, the job after a
+    done run places the job after its turn, a pass's, the job after a
     worker's turn, whose end places the run's debrief's notice and its
-    clarification run; shared for any other."""
+    clarification run, and an unattended draft's definition chat's, whose end
+    may run Create, which takes the row for update; shared for any other."""
     db = records.db
     session = db.get_one(AgentSession, session_id)
     records.lock_project(
@@ -1317,8 +1386,60 @@ def _lock_ending_project(records: SessionRecordService, session_id: uuid.UUID) -
         or (
             db.scalar(select(Work.trigger_code).where(Work.id == session_id))
             is WorkTrigger.WORKER_TURN_ENDED
-        ),
+        )
+        or _creates(db, session_id),
     )
+
+
+def _creates(db: Session, session_id: uuid.UUID) -> bool:
+    """Whether the Session is the definition chat of an unattended draft,
+    whose turn's end the server's Create may follow (DB 342). Read before
+    the project's row is locked, it can only have stopped holding since:
+    neither a draft nor the flag comes back."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    Chat.id == session_id,
+                    Chat.kind_code == ChatKind.DEFINITION,
+                    Project.id == Chat.project_id,
+                    Project.unattended.is_(True),
+                    Project.state_code == ProjectState.DRAFT,
+                )
+            )
+        )
+    )
+
+
+def _refusals_sent(db: Session, project_id: uuid.UUID) -> int:
+    """The Turns carrying Create's refusal to the draft's definition chats."""
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Turn)
+            .join(Chat, Chat.id == Turn.session_id)
+            .where(
+                Chat.project_id == project_id,
+                Turn.cause_code == TurnCause.CREATE_REFUSAL,
+            )
+        )
+        or 0
+    )
+
+
+def _answers_a_refusal(db: Session, session_id: uuid.UUID) -> bool:
+    """Whether the Session's latest Turn that carries no other on, neither
+    the follow-up nor a re-create's, carried Create's refusal."""
+    latest = db.scalar(
+        select(Turn.cause_code)
+        .where(
+            Turn.session_id == session_id,
+            Turn.cause_code.not_in((TurnCause.FOLLOW_UP, TurnCause.CARRY_ON)),
+        )
+        .order_by(Turn.seq.desc())
+        .limit(1)
+    )
+    return latest is TurnCause.CREATE_REFUSAL
 
 
 def _opening(db: Session, session_id: uuid.UUID) -> _Opening | None:

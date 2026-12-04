@@ -14,6 +14,7 @@ import pilot_dsl as dsl
 from sqlalchemy import ColumnElement, exists, false, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.database import scoped_savepoint
 from app.engine.attachments import AttachService
 from app.engine.bus import EngineBus, ManifestChanged, ProjectChanged
 from app.engine.documents import (
@@ -661,6 +662,22 @@ class ProjectService:
         """
         self._transition(self._locked(project_id), user, kind)
 
+    def create_as_pilot(self, project_id: uuid.UUID) -> str | None:
+        """Pilot's Create project of an unattended draft, as the button's
+        (`_create`), in the caller's transaction, which holds the project's
+        row `FOR UPDATE`: the server's at a turn's end of its definition chat
+        (F151.2; DB 342). None once created; refused, nothing is written, the
+        savepoint letting go of whatever Create wrote before its refusal, and
+        the refusal is answered in Create's words, "Cannot create <name>
+        because <cause>"."""
+        project = self._locked(project_id)
+        try:
+            with scoped_savepoint(self.db):
+                self._create(project, self._pilot())
+        except InvalidOperationException as refused:
+            return refused.message
+        return None
+
     def finish_and_archive(
         self, finisher: User, archiver: User, project_id: uuid.UUID
     ) -> None:
@@ -789,13 +806,13 @@ class ProjectService:
         draft opened, `opened`, its slug the one its front matter names (DB
         decision 1), then paused by Pilot (`paused`, DB Project Transition;
         D083), so that its work waits for a person's resume once its plan is
-        ready, its setup let through (`setups`); the handbook and the
-        journal born empty beside the draft (F129.2, F169.1); the opening
-        first on the timeline, the
-        first message to the definition chat verbatim by its author (F18),
-        the draft as it stands copied onto it, then every attachment hung on
-        nothing (F18.1, F36.6); the setup
-        after it, Pilot's first background job (F49), whose session is
+        ready, its setup let through (`setups`), unless it stays unattended,
+        which Pilot's own Create leaves it (F48.3, F151.2; DB 342); the
+        handbook and the journal born empty beside the draft (F129.2,
+        F169.1); the opening first on the timeline, the first message to the
+        definition chat verbatim by its author (F18), the draft as it stands
+        copied onto it, then every attachment hung on nothing (F18.1, F36.6);
+        the setup after it, Pilot's first background job (F49), whose session is
         created once the project's new folder is on disk; and the definition
         chat closed, `created` (F48.2, F130.2), so that the next message
         starts the project's chat. A person's Create of an unattended draft
@@ -822,7 +839,8 @@ class ProjectService:
         # In the flush that opens it: `ck_projects_unopened_slug`.
         project.slug = creation.slug
         self.db.flush()
-        self._write(project, self._pilot(), at, TransitionKind.PAUSED)
+        if not project.unattended or person.kind_code is UserKind.PERSON:
+            self._write(project, self._pilot(), at, TransitionKind.PAUSED)
         # After the pause: the ready box is found by Pilot's pause standing
         # right after `opened` (`TimelineService._ready_after`).
         self._taken_over(project, person, at)
