@@ -607,7 +607,8 @@ Code's own, the hour on a subscription within its usage limits.
 
 - **The setup**: Create project places it after the opening, titled "Setting up the project",
   trigger `setup`, and the setup runs under the pause Create writes, so the work items it places
-  are held, each "Paused", until a person resumes the project ([`projects.md`](projects.md)).
+  are held, each "Paused", until a person resumes the project ([`projects.md`](projects.md)); Pilot's
+  Create of an unattended draft writes none, and they start as in a running project.
 - **A worker's turn ended**, trigger `worker_turn_ended`, its trigger item the run: after every
   worker's turn that ends neither interrupted nor in error, a continuation's and a clarification
   run's included, whether or not it registered documents, once the turn-end read has settled every
@@ -642,7 +643,8 @@ Code's own, the hour on a subscription within its usage limits.
 not hold left out, open with the skill line and the frame, `Pilot's brief · <kind> · project
 "<name>" · /work/Projects/<folder> · <UTC stamp>`, the stamp the brief's own and the name left out
 where the project has none, then the switch's line, as the chat's brief words
-it, and, for a trigger that came while the project was paused, `Paused <stamp> to <stamp>: this
+it, and its unattended line while the project is unattended, as the chat's brief words it too
+([`chats.md`](chats.md#the-brief)); then, for a trigger that came while the project was paused, `Paused <stamp> to <stamp>: this
 job's trigger happened while the project was paused; the record moved on meanwhile.`, that pause
 from its start to the resume that let the job go on, which the setup's never carries, since the
 pause holds no setup. The setup's carries instead, while Create's pause stands, the project paused
@@ -1008,7 +1010,7 @@ at the worker's start for the backend's first outage, its fleet stream's refused
 The fleet stream reconnects on the supervisor's backoff, up to 30 s, so a spec whose outage must end
 sets a timeout of its own.
 
-Every project Create opens is paused, so a spec that creates one and starts work in it resumes it
+Every project a person's Create opens is paused, so a spec that creates one and starts work in it resumes it
 first (`projects.transition(id, 'resumed')`). `projects.startWork(project, {title, brief, cwd,
 step?, claims?, researches?})` places a work item by `projects.repo`, a repository of the spec's own
 (`example/Example-<unique>`), so that its start takes no environment an earlier spec of the worker

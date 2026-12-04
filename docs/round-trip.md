@@ -427,7 +427,9 @@ documents is open, the continuation's Session holds it as any Session holds its 
   slot's lock, then an Environment's.
 - A pass's turn end that places the debrief's notice of its run and its clarification run: the
   Project's row `FOR UPDATE`, then the pass's Session's, as a worker's turn end takes them; the conversation is read under the slot's
-  lock. Every other turn end takes the Project's row shared before its Session's
+  lock. An unattended draft's definition chat's turn end takes the Project's row `FOR UPDATE` too,
+  since it may run Create project ([`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end)).
+  Every other turn end takes the Project's row shared before its Session's
   ([`sessions.md`](sessions.md)).
 - A save of a document, one Pilot's work holds included: the Project's row shared, or `FOR UPDATE`
   where it may close an item of Pilot's own or writes a draft's title, then the Session it is

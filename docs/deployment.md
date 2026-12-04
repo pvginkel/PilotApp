@@ -197,7 +197,8 @@ objects into each stage's namespace:
   is optional too: a backend started while the Secret is absent
   refuses every delivery until its next start. The chart sets it only where a stage's values carry
   the Secret, so the dev stage, which gets no tracker events, refuses every delivery; `migrate`
-  sets it on neither stage. The waits' quiet window and `CACHE_EXPIRATION_TTL` are the backend's
+  sets it on neither stage. The waits' quiet window, `CACHE_EXPIRATION_TTL` and the bound on Create's
+  refusals to an unattended draft, `CREATE_REFUSALS_MAX` ([`chats.md`](chats.md)), are the backend's
   defaults on both stages.
   The backend's link settings ([`ui.md`](ui.md)) come from `links` in the values:
   `ticketUrlTemplate` as `TICKET_URL_TEMPLATE` and `environmentLinkBaseUrl` as

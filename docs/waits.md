@@ -155,7 +155,7 @@ recorded before the brief is the run's; one recorded after stays pending for the
 the brain did with each firing is that run's ([below](#what-the-brain-did)).
 
 **A fresh run** gets the full brief: `/plan`, kind `a wait fired`, opening with the frame, the
-switch and the pause line, as every job's brief does ([`work.md`](work.md)). Then come the wait's
+switch, the unattended line and the pause line, as every job's brief does ([`work.md`](work.md)). Then come the wait's
 line, `The wait: "<title>" (<id>), a card wait on <cards> for <states>; waiting since <stamp>; task
 <id>.`, which reads `a timed wait due <stamp>` for a timed wait and leaves the task out where the
 wait has none. Then `Firings pending, oldest first:` and a line per firing:

@@ -7,7 +7,7 @@ stands in the timeline's place until Create project closes it. A chat closes aft
 when its project is created, finishes, reopens or is archived, and the next message starts the
 project's next chat. This page is the chat as built: a message and the way it goes, the chat's start
 in the store and its brief, what the server puts before a message's words, the server's follow-up
-turn, the Stop of Pilot's answer, the close, the chats as a person reads them, `chat.md`, the chats
+turn, Create at an unattended draft's turn end, the Stop of Pilot's answer, the close, the chats as a person reads them, `chat.md`, the chats
 as the brain reads them, and the chat's screens: the side panel's Chat tab or a draft's definition
 chat, its composer, Discuss, the unread dot and *In the chat*. A session outside Pilot talks to the
 brain in a conversation of its own, beside the chat, which shares its start, its notice, its
@@ -139,8 +139,10 @@ a blank line apart; a line that does not hold is left out, never written as "non
   and `a finished project's chat` for a finished project's;
 - in an open project, `Auto pilot: on — the granted column holds for this session
   (rules/grants.md).` or `Auto pilot: off — the granted column asks for this session
-  (rules/grants.md).`, the switch the session keeps, then, while the project is paused, `The project
-  is paused since <stamp>: anything you start is held until it resumes — say so.`; in a finished
+  (rules/grants.md).`, the switch the session keeps, then, while the project is unattended
+  ([`projects.md`](projects.md#an-unattended-project)), `Unattended: Pilot finishes and archives
+  this project itself; nobody is asked whether to finish it.`, and, while the project is paused, `The
+  project is paused since <stamp>: anything you start is held until it resumes — say so.`; in a finished
   one, `This project is finished (<stamp>): you read only — no `pilot-store`, nothing under `/work`
   you can write. Answer from the tree, the records and the fleet tools; what you would change, say
   so and name who can.`, the stamp its latest `finished` transition's;
@@ -179,7 +181,9 @@ state and no handbook, none of which a draft has:
   reached Pilot, none of their Sessions having a conversation: its first start failed, or was
   stopped before its brief went out. An earlier member's message whose start failed too is not
   carried. Once a chat of the draft has reached Pilot, a later one has `Started by a call.` and the
-  person's message alone, the environment and `for` being in the first brief's words alone;
+  person's message alone, the environment and `for` being in the first brief's words alone. An
+  unattended draft's, the first and every later one, ends the group with `Unattended: the draft is
+  created when your turn ends, and nobody will answer an ask in it.`;
 - `The message:` and the words verbatim, or `The message, from <handle> (member):` or `(not a
   member):` where someone other than the draft's starter sends the message that starts the chat.
 
@@ -295,6 +299,35 @@ ended, which no turn's end returns ([`engine.md`](engine.md)): held, it stays so
 concept, as one a follow-up left, and the next turn of any session of the project meets the fault
 through the hooks.
 
+## Create at an unattended draft's turn end
+
+A turn of an unattended draft's definition chat ([`projects.md`](projects.md#an-unattended-project))
+that leaves its Session `idle` with no Turn after it, one ended in error included, is followed in
+the transaction that ends it by the server's Create project, by Pilot
+(`RelayService._create_unattended`, `ProjectService.create_as_pilot`): the project opened as the
+button opens it, not paused, and the chat closed `created`. A turn a person stopped is not, nor one
+that gets the follow-up turn, whose own end is the one that runs it, nor one a member's message
+already follows, whose turn's end runs it instead. So that it can, such a chat's turn end takes the
+project's row `FOR UPDATE` from the start, as Create takes it ([`sessions.md`](sessions.md)), and
+no message lands between the turn and Create, which "Pilot is writing" would refuse.
+
+A refusal writes nothing, Create running in a savepoint, and goes to the chat as the server's next
+Turn, written in flight in the same transaction as the follow-up is: no author, cause
+`create_refusal` (D305), three lines, `<name>` the project's name or "the untitled project" and
+`<cause>` Create's own ([`projects.md`](projects.md)):
+
+```
+The server tried to create the project at your turn's end, and Create was refused:
+Cannot create <name> because <cause>
+Mend the draft and end your turn: the server tries to create it again then.
+```
+
+The refusals are bounded (D306): `CREATE_REFUSALS_MAX`, three by default, counted from those Turns
+across the draft's definition chats. Once that many went, the end of the turn the last one started,
+carried on through a follow-up or a re-create's turn included, tries Create once more; refused then,
+nothing is sent, and no later turn end of the draft tries again, a member's message's included. The
+draft then waits for a member's Create, which takes it over as any person's Create does.
+
 ## Stopping Pilot's answer
 
 **`POST /api/projects/<id>/chat/stop`**, no body, stops Pilot's answer in the project's open chat
@@ -329,7 +362,8 @@ is never sent to again: the next message starts a chat of its own.
   never closes by timeout.
 - **`created`**: Create project closes the draft's definition chat in its transaction, once the
   opening and the setup are placed ([`projects.md`](projects.md)), so the next message starts the
-  project's chat. Create waits for the end of a turn in flight, so the chat has none.
+  project's chat. Create waits for the end of a turn in flight, so the chat has none; Pilot's Create
+  of an unattended draft runs in that turn end's own transaction (above).
 - **`finished`**: Finish closes the project's open chat in its transaction, after it stopped the
   project's Sessions, a turn the chat had running among them ([`projects.md`](projects.md)).
 - **`reopened`**: Reopen does the same for a chat opened while the project was finished, and stops
@@ -398,7 +432,8 @@ project's chats and its conversations as the brain reads them, rendered from the
   ([`mcp.md`](mcp.md));
 - last, `Closed <stamp>`, the stamp the brief's "the latest closed" gives, or `Open`.
 
-The server's own turns, the brief's frame and the follow-up among them, are not in it: Pilot's
+The server's own turns, the brief's frame, the follow-up and Create's refusal among them, are not in
+it: Pilot's
 reply to a follow-up continues its run. A record of a chat's or a conversation's Session that the
 file shows, a `send`,
 an effect, Pilot's text or a main-thread tool call, moves it in the record's own transaction
@@ -562,11 +597,12 @@ not seen.
 | `BRAIN_MODEL` | `opus` | the model of every brain session, the chat's, a conversation's and every job's |
 | `BRAIN_REASONING_EFFORT` | `xhigh` | their reasoning effort |
 | `CHAT_CLOSE_TIMEOUT` | `CACHE_EXPIRATION_TTL`'s, 3300 | the seconds after its last turn ended at which an open project chat or conversation with no turn in flight closes, by default the prompt cache's 55 minutes, the TTL within which a wait's run resumes its previous run's conversation ([`waits.md`](waits.md)); above 0 |
+| `CREATE_REFUSALS_MAX` | 3 | the refusals of Create project the server sends an unattended draft's definition chats before it tries once more and then no more ([above](#create-at-an-unattended-drafts-turn-end)); above 0 |
 
 The brain runs on one model and one effort, for the chat and every job alike, each a setting of the
 deployment (D066): no chat and no task has its own, and the brain has no tool to change its own; it
-starts sub-agents where it wants another model. Each stage's values set the three
-([`deployment.md`](deployment.md)). The chat's counter is
+starts sub-agents where it wants another model. Each stage's values set the first three
+([`deployment.md`](deployment.md)), and `CREATE_REFUSALS_MAX` is the backend's default on both. The chat's counter is
 `pilot_chat_handbook_changed_total{project}` (above).
 
 ## Testing it

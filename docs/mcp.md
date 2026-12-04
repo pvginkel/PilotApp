@@ -480,8 +480,12 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   finished by Pilot as Finish finishes it ([`projects.md`](projects.md)), refused but in an open
   project. With `archive`, on the operator's Finish and archive, the project is archived in the
   same act and no archive question is put, the archive the person's whose word the call carries
-  out (there). A body that is not `{archive?}` is a `400`. Its effect, "Finished · <project>", or
-  "Finished and archived · <project>" with `archive`, is written first: the transition then stops the brain's own Session among
+  out (there). An unattended project is finished and archived so whatever `archive` says, its
+  archive Pilot's too, and nobody is asked ([`projects.md`](projects.md#an-unattended-project)); the
+  tool's description tells the brain to call it there, as its brief says the project is, once its
+  sweep is clean, in place of the finish decision. A body that is not `{archive?}` is a `400`. Its
+  effect, "Finished · <project>", or "Finished and archived · <project>" with `archive` or on an
+  unattended project, is written first: the transition then stops the brain's own Session among
   the rest, whose turn the interrupt ends once the call commits.
 - **`ask_writer(block, question)`**, `POST …/writer-questions`, answers `201` `{blocks}`: the
   pre-ruling pass's question to the writer of a registered document about one of its blocks, the
@@ -608,12 +612,12 @@ its id. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 | Tool | Route | Answers |
 |---|---|---|
 | `list_projects(archived?)` | `GET /api/projects` | `{projects}`, a row per project, `{id, folder, name, state, status}`, the unarchived ones, or with `archived` the archived alone, in the order they were started |
-| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, members, progress, running_work, open_items, url}`: the members by handle, each running work item `{seq, title, environment}`, and no step, note or file |
+| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: the members by handle, each running work item `{seq, title, environment}`, and no step, note or file |
 | `list_items(project, open?, kind?, offset, limit)` | `GET /api/projects/items?address=` | `{items, totalCount, limitHit}`: a row per item in `seq` order, `{seq, kind, title, path, created_at, done_cause, for, urgent}`, a field that is none or false left out; the open items alone unless `open` is false, of `kind` alone where one is given |
 | `list_files(path?, offset, limit)` | `GET /api/tree/entries?path=` | `{files: [{path, isDirectory}], totalCount, limitHit}`, folders first |
 | `find_files(path_pattern, offset, limit)` | `GET /api/tree/matches?pattern=` | `{pattern, files, totalCount, limitHit}`, the paths in path order |
 | `read_file(path, start_line?, end_line?, tail_lines?)` | `GET /api/tree/text?path=` | `{content, sha256, totalCount, limitHit, lineCut}` |
-| `start_project(brief, title?, for?)` | `POST /api/projects` `{words, title?, for?}` | `{id, folder, url}`, the draft |
+| `start_project(brief, title?, for?, autopilot?, unattended?)` | `POST /api/projects` `{words, title?, for?, autopilot?, unattended?}` | `{id, folder, url}`, the draft |
 | `start_conversation(project, text)` | `POST /api/conversations` `{address, words}` | the conversation, its first turn running |
 | `send(conversation, text)` | `POST /api/conversations/<id>/messages` `{words}` | `{turn}`, the message's Turn's `seq` |
 | `get_response(conversation, wait_ms?)` | `GET /api/conversations/<id>`, then `GET …/response` | `{turn, state, text}`, held (below) |
@@ -639,11 +643,17 @@ never opened, which `list_projects` lists with `archived` alone and whose folder
 ([`collection.md`](collection.md#the-adopted-project)).
 
 `start_project` takes the brief in the session's own words, verbatim the first message of the
-draft's definition chat, a one-line `title` and a person's handle as `for`, and no auto pilot
-switch: the draft is the plus's create by a call, its creator the service user, and runs nothing
-until a person presses Create project ([`projects.md`](projects.md)). A `for` that names no person
-is the API's `404`, and a call while Pilot updates its store the API's `409` ("Pilot is updating");
-neither starts anything.
+draft's definition chat, a one-line `title`, a person's handle as `for`, and two switches, each
+sent only when on: the draft is the plus's create by a call, its creator the service user
+([`projects.md`](projects.md)). `autopilot` turns auto pilot on from the draft's birth. Without
+`unattended` the draft runs nothing until a person presses Create project. With it, the project is
+unattended: Pilot writes the draft from the brief alone, creates the project at its definition
+chat's turn end, finishes it once its plan is done and archives it with that finish, and the caller
+fires and forgets, since no tool of the surface opens, finishes or archives a project
+([`projects.md`](projects.md#an-unattended-project)). `get_project`'s `unattended` says whether it
+still is. A `for` that names no person is the API's `404`, an unattended start with nobody to be
+its member the API's `409` ("nobody to reach"), and a call while Pilot updates its store the API's
+`409` ("Pilot is updating"); none starts anything.
 
 `load_workflow_views` is the workflow plugin's command's to call (D272): it takes every entry of the
 plugin's file of views and ratios, a view `{key, name, state, note?}` and a ratio `{key, name,

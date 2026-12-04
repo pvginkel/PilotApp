@@ -84,7 +84,7 @@ updating=, unreachable=, filled=, queued=, conversing=)`) holds a work item's st
 halt holds, the week's or the five-hour's (`UsageHalts.halted`, [`usage.md`](usage.md)); a start
 while its project is paused
 ([`projects.md`](projects.md)), a Chat's and a Conversation's never for the pause, nor the setup's, a Retry's included
-(`setups`), which runs under the pause Create writes; a job's, a Chat's and a Conversation's, the
+(`setups`), which runs under the pause a person's Create writes; a job's, a Chat's and a Conversation's, the
 setup's among them, never a work item's, while the store's update is unlifted (`unlifted`,
 [`store-update.md`](store-update.md)); while the controller is unreachable
 ([`controller.md`](controller.md)); a work item's alone, while no slot is free; a job's alone, while
@@ -151,7 +151,9 @@ time, whose foreign key's check then takes the Project's row, which an Item's bi
 exclusively. Every turn end, a stopped turn's included, takes its Project's row before its
 Session's (`SessionRecordService.lock_project`): a worker's `FOR UPDATE`, as it may place the job
 after its turn (below), and so does a pass's, the job after a worker's turn, as it may place its
-clarification run; any other's shared, `FOR KEY SHARE`. PostgreSQL checks a row's foreign keys
+clarification run, and an unattended draft's definition chat's, as its end may run Create project,
+which takes the row for update ([`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end));
+any other's shared, `FOR KEY SHARE`. PostgreSQL checks a row's foreign keys
 again on an `UPDATE` of a row its transaction already wrote, so a transaction that writes its
 Session twice takes the Project's row `FOR KEY SHARE` late, which against a close holding that
 row and waiting on the Session deadlocks; taken first, it waits instead. A send's accept and a
@@ -342,6 +344,7 @@ refuses `person` on a Turn with no author and any other cause on one with an aut
 | `nudge` | the nudge owed ([`usage.md`](usage.md)) |
 | `follow_up` | the server's follow-up turn for a save still held at a brain session's turn end ([`chats.md`](chats.md)) |
 | `carry_on` | the Turn the relay sends once it has created a gone controller session again (below) |
+| `create_refusal` | the server's Turn carrying Create project's refusal to an unattended draft's definition chat, at whose turn's end it ran (D305, [`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end)) |
 | `person` | a Turn with an author: a chat's message, its first included ([`chats.md`](chats.md)) |
 
 The Turns written before the column took a cause read from their rows (revision `0035`): an
@@ -380,7 +383,8 @@ in order:
   Turn ended, with `error` the result's text (or "The turn ended in an error") when the frame says
   `isError`; with no later Turn in flight, the Session's state (below), no current line and its
   turn caches refreshed; the engine's `turn_ended(session)` ([`engine.md`](engine.md)), and a brain
-  session's follow-up turn on the saves it returns still held; and a closed chat's close record,
+  session's follow-up turn on the saves it returns still held, else an unattended draft's definition
+  chat's Create project and its refusal turn; and a closed chat's close record,
   where the close came while the turn was in flight ([`chats.md`](chats.md)). Once it
   commits, the environment's shutdown timer is armed if nothing else runs there, and, when the
   turn made a work item done, the documents its run registered are read
@@ -412,7 +416,10 @@ turn's end: a turn that gets the follow-up turn (below) leaves it open, and the 
 makes it done. A Session stopped under the turn keeps its stop, and its work item is not done. A
 work item's turn that ends gives its slot back. A brain session left `idle` with a save of its own
 still held stays `running` with the server's follow-up turn, written in flight in that transaction,
-which the relay sends once it commits; one follow-up per turn (D065, [`chats.md`](chats.md)).
+which the relay sends once it commits; one follow-up per turn (D065, [`chats.md`](chats.md)). An
+unattended draft's definition chat left `idle` with no follow-up gets the server's Create project in
+that transaction, and on its refusal the server's refusal turn, written in flight as the follow-up
+is ([`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end)).
 
 A send the controller accepted once the previous turn's `result` was out can commit before that
 turn's end does. That turn's end then keeps the Session `running`, its current line the next Turn's

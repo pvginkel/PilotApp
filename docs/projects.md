@@ -14,7 +14,8 @@ A project starts as a draft, from the plus beside the list's head. It takes shap
 chat ([`chats.md`](chats.md)) and in its draft, `project.md`, in the side panel's Draft tab
 ([`documents.md`](documents.md)). Create project opens it, places its setup, Pilot's first
 background job ([`work.md`](work.md)), and pauses it, so that its work waits for a person's resume
-once its plan is ready. The dev seed and the record's testing endpoints (below) make
+once its plan is ready; a project a call starts unattended Pilot creates, finishes and archives
+itself ([below](#an-unattended-project)). The dev seed and the record's testing endpoints (below) make
 projects too.
 
 ## Reading them
@@ -52,7 +53,7 @@ projects too.
   screen reads either: they are the routes behind `pilot-projects`' `get_project` and `list_items`
   ([`mcp.md`](mcp.md#the-projects-surface)), whose `project` is an id or a folder.
 - **`GET /api/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
-  archived, autopilot, status, member, members, progress, tasks, notes, running_work, estimate,
+  archived, autopilot, unattended, status, member, members, progress, tasks, notes, running_work, estimate,
   open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
   the order they joined; a task is a step, `{id, title, status, notes}`, with its open notes; `notes`
   are the plan's own; a note is `{id, summary, content}`. `running_work` is `[{id, seq, title,
@@ -66,7 +67,8 @@ projects too.
   unanswered confirmation blocks of the project's open items whose reason does not ask under auto
   pilot, whether auto pilot is on or off ([`timeline.md`](timeline.md)). `create_refusal` is why
   Create project does not show now (below), null when it shows, and the project's standing for one
-  that is archived or past its draft. An archived project reads as it was left. An unknown id
+  that is archived or past its draft. `unattended` is whether the project is unattended
+([below](#an-unattended-project)). An archived project reads as it was left. An unknown id
   answers `404`.
 
 **The status** (`project_status()` in `project_service.py`) is one for every viewer, derived on
@@ -89,22 +91,28 @@ flight. Once it commits, `ManifestChanged` writes its folder, `draft-<number>`, 
 tree ([`sync.md`](sync.md)), which the chat's start waits for. It is a `400` with no words, and a
 `409` for a caller who has not chosen a handle, while the store's update is unlifted ("Pilot is
 updating") and with no controller or no store environment configured; a refused message rolls
-the draft back with it, so that it leaves no project behind. A person's create takes neither `title`
-nor `for`, each a `400`.
+the draft back with it, so that it leaves no project behind. A person's create names neither `title`
+nor `for` and turns on neither `autopilot` nor `unattended`, each a `400`: "Cannot start a new
+project with a title, for a person, with auto pilot or unattended because a call alone names
+them"; a switch `false` is as one not named.
 
 **By a call.** Called as a service user ([`sign-in.md`](sign-in.md)), as `pilot-projects`'
 `start_project` calls it ([`mcp.md`](mcp.md#the-projects-surface)), `POST /api/projects` `{words,
-title?, for?}` makes a call's draft (`ProjectService.create_by_call`): the service user its creator
+title?, for?, autopilot?, unattended?}` makes a call's draft (`ProjectService.create_by_call`): the service user its creator
 and no member of it; its members, from its creation, the person `for` names and every person whose
 switch *Join projects started on my behalf* is on, in handle order, and nobody where there is
 neither; `title`, one line, in the draft's front matter, so that it names the project at once until
-Pilot writes its own. The words are the call's brief, sent as the service user's message, the first
+Pilot writes its own; `autopilot` true writes `autopilot_on`, and `unattended` true `unattended_on`,
+in that order, by the service user at the draft's creation, so that the draft is born with auto
+pilot on, or unattended ([below](#an-unattended-project)). The words are the call's brief, sent as the service user's message, the first
 Turn of the draft's definition chat under the brief by a call ([`chats.md`](chats.md)). The request's
 `X-Pilot-Environment`, the id of the environment the call came from, is named for the brief by
 Pilot's own Environment row, else by the controller's report, else by the id itself, and no row is
 written for it ([`controller.md`](controller.md)). A `for` that is no person's handle, the service
-user's own among them, is a `404`, "Person <handle> was not found", and nothing is started; the
-create's other refusals refuse the call. At Create project the opening is the service user's, its
+user's own among them, is a `404`, "Person <handle> was not found", and nothing is started. A call
+with `unattended` whose draft would have no member, no `for` and nobody's switch on, is a `409`,
+"Cannot start an unattended project because it has nobody to reach: name a person for it, or start
+it attended", and nothing is written. The create's other refusals refuse the call. At Create project the opening is the service user's, its
 words the brief.
 
 **The switch** *Join projects started on my behalf*, on the profile page under "Projects"
@@ -117,8 +125,8 @@ every project a session outside Pilot starts here. Off, only of one started for 
 
 **`POST /api/projects/<id>/transitions`** `{kind, answer_confirmations?}` makes a transition as the
 caller, now, and answers `201` with the head as it then stands. A transition is a
-`project_transitions` row, and the project's cache it changes (`state_code`, `archived`, `autopilot`
-or `paused`) is written with it:
+`project_transitions` row, and the project's cache it changes (`state_code`, `archived`, `autopilot`,
+`paused` or `unattended`) is written with it:
 
 | `kind` | Allowed on | Also |
 |---|---|---|
@@ -130,18 +138,20 @@ or `paused`) is written with it:
 | `autopilot_on` | an open project with auto pilot off | with `answer_confirmations` true, the switch's Yes: each open confirmation it would answer, the head's `autopilot_may_take`, answered `Yes` by the caller, `via: autopilot`, in timeline order, as the caller's own answer is, each doing what that answer does ([`work.md`](work.md), [`round-trip.md`](round-trip.md)) |
 | `autopilot_off` | a project with auto pilot on | |
 | `paused` | an open project that is not paused | every start in it but a Chat's and a Conversation's held at the gate ([`sessions.md`](sessions.md)); a running turn runs out, with the halt file written where a work item of the project runs, and a work item's turn that ends normally under the pause is not done but owed its nudge ([`usage.md`](usage.md)) |
+| `unattended_off` | an unarchived project with the unattended flag on, in any state | the take-over: the flag off and nothing else ([below](#an-unattended-project)) |
 | `resumed` | a paused project | once it commits, the gate opens for its held starts, the nudges owed go where nothing else holds them, and the halt file is deleted where nothing holds it any more |
 
 An archived project takes `brought_back` alone, and an adopted project, which stands for a group
 of work run before Pilot, archived from its birth ([`collection.md`](collection.md#the-adopted-project)),
 takes none: "Cannot bring back <name> because it is adopted, and an adopted project stays as it was
 born". A `kind` the table does not name is a `400`, `adopted` among them, which an adopted project
-is born with and no request makes, and so is `answer_confirmations` with a kind but `autopilot_on`. A confirmation answered meanwhile is left as
+is born with and no request makes, and `unattended_on`, which only a call's draft is born with, and so is `answer_confirmations` with a kind but `autopilot_on`. A confirmation answered meanwhile is left as
 it was answered, and one added after the Yes is not answered.
 A transition that the project's standing does not allow is a `409`, and so is any write by a caller
 who has not chosen a handle or by the service user, which is no person ([`sign-in.md`](sign-in.md)).
 The refusal's reason is the error envelope's `error`, worded to be shown: "Cannot finish Recipe box
-because it is a draft", "Cannot pause Recipe box because it is paused already". An unknown project
+because it is a draft", "Cannot pause Recipe box because it is paused already", "Cannot take over
+Recipe box because it is not unattended". An unknown project
 is a `404`.
 
 **Create project** (`ProjectService._create`) is made under the project's row and then its open
@@ -154,7 +164,8 @@ slug the one the draft's front matter names, and in the same transaction:
   ([`timeline.md`](timeline.md));
 - the draft as it stands is copied onto the opening, source `draft`, and then every attachment hung
   on nothing, by batch and then file name ([`documents.md`](documents.md));
-- Pilot pauses the project, `paused` by the agent, right after `opened` and at its instant (D083);
+- Pilot pauses the project, `paused` by the agent, right after `opened` and at its instant (D083),
+  but at its own Create of an unattended draft ([below](#an-unattended-project));
 - the setup is placed after the opening and let through the pause ([`work.md`](work.md));
 - the definition chat closes, `created`, so the next message starts the project's chat
   ([`chats.md`](chats.md)).
@@ -183,7 +194,9 @@ since, and its setup is done, its latest Retry's where it was retried, the ready
 timeline's foot, Create project's box holding Resume and "The project is set up and ready to start."
 ([`timeline.md`](timeline.md)). Its Resume is the status icon's resume, and the first resume takes
 the box away for good; it is not in the badge. A person's pause never shows it, so a project opened
-before Create paused one shows none. Every project Create opens is paused so; no setting turns it off.
+before Create paused one shows none. Every project a person's Create opens is paused so, and no
+setting turns it off; Pilot's Create of an unattended draft writes no pause, and its project has no
+ready box.
 
 Finish's close is the engine's `RecordService.close_unanswered` ([`engine.md`](engine.md)): each
 open item but the opening is marked done at the transition's instant, by the person who finished,
@@ -200,10 +213,12 @@ archive question (`ProjectService.finish_and_archive`). The archive is the perso
 call carries out: for a job, the person whose close of its trigger item placed it, or whose press of
 Pilot's offer did, the offer's taker; for a chat, the
 author of its turn in flight; Pilot's where no person stands behind the call, as for a job after a
-worker's turn, a wait's run or the setup. A finish the record refuses archives nothing.
+worker's turn, a wait's run or the setup. A finish the record refuses archives nothing. Pilot's
+`finish` of an unattended project is a Finish and archive whatever its `archive` says, the archive
+Pilot's too ([below](#an-unattended-project)).
 
-**The archive question.** After the close, every finish but a Finish and archive, the dialog's and
-Pilot's `finish` alike, puts one item of the kind `archive_question` (`DocumentService.bear_archive_question`), the finished
+**The archive question.** After the close, every finish but a Finish and archive, an unattended
+project's included, the dialog's and Pilot's `finish` alike, puts one item of the kind `archive_question` (`DocumentService.bear_archive_question`), the finished
 project's one open item: titled "Archive the project?", its text one decision, `D1`, that offers
 Archive and Keep, created by Pilot and by no session, so its close places no job
 ([`work.md`](work.md)). Its kind is fixed at its birth and kept on every publish. It is answered
@@ -230,8 +245,8 @@ The `editor` role is the whole of the check: anyone who holds it changes any pro
 holds the project's row first (`FOR NO KEY UPDATE`), so two changes of one project never interleave;
 the switch's Yes holds it `FOR UPDATE`, as a close holds it, and then each answered confirmation's
 document row, in id order. A transition emits a `TreeHashMoved` of the project's `timeline.json`,
-which shows its state, `archived` and `autopilot` ([`projection.md`](projection.md)); a pause and a
-resume, which the store's tree does not show, emit `ProjectChanged` alone, and so do a join and a
+which shows its state, `archived` and `autopilot` ([`projection.md`](projection.md)); a pause, a
+resume and a take-over, which the store's tree does not show, emit `ProjectChanged` alone, and so do a join and a
 leave, which move no file. A transition that moves the pause, Finish's resume among them, moves the
 reason on the project's held work items' lines and on those whose nudge is owed
 ([`work.md`](work.md)), and asks for the halt files' sweep once it commits
@@ -239,6 +254,40 @@ reason on the project's held work items' lines and on those whose nudge is owed
 `ManifestChanged` too: the project's folder leaves the store's tree, or comes back to it as the
 record renders it, once the transition commits ([`sync.md`](sync.md)). So does Create project, whose
 folder moves from `draft-<number>` to its slug.
+
+### An unattended project
+
+A project a call starts with `unattended` (above) is unattended: Pilot carries it through its
+lifecycle itself, Create project, Finish and Archive, while its work runs as any project's, its asks
+reaching the members as any project's do. The flag is the project's `unattended`, a cache of its
+`unattended_on`, which the call writes at the draft's birth and nothing writes after, and of its
+`unattended_off` ([`record.md`](record.md)). Nothing in the app switches it on: the head shows it as
+an icon, and the menu's Take the project over switches it off ([below](#the-head), D307). Pilot's
+briefs say it: the definition chat's that the draft is created when the turn ends, and every brief
+that carries the auto pilot switch that Pilot finishes and archives the project itself
+([`chats.md`](chats.md#the-brief)).
+
+- **Create is Pilot's.** At a turn's end of the draft's definition chat, the server runs Create
+  project as the button does, by Pilot (`ProjectService.create_as_pilot`), and writes no pause: the
+  setup's work items start as in a running project, and no ready box stands. Auto pilot stays as the
+  call set it, and the flag stays on. A refusal goes back to the chat in Create's words, a bounded
+  number of times, and the draft is then left to a member's Create
+  ([`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end)).
+- **Finish is Pilot's**: its `finish` archives the project with it, whatever `archive` says:
+  `finished`, then at its instant `autopilot_off` and `resumed` where they apply and `archived`, each
+  by Pilot, even where the call acts for a person, and no archive question
+  ([`mcp.md`](mcp.md#the-brains-routes)). A finished unattended project leaves the list for Archived,
+  its timeline whole.
+- **A person's Create project, Finish or Reopen takes it over**: `unattended_off` by that person, at
+  its instant, its last transition, after Create's pause and after Finish's `autopilot_off` and
+  `resumed`, so that their Create pauses the project as any Create does and their Finish puts the
+  archive question. Whose transition it is decides it (`ProjectService._taken_over`): Pilot's Create
+  and `finish` leave the flag on, and so do a person's Archive, Bring back, auto pilot switch and
+  pause.
+- **The take-over**, `unattended_off` from the menu, switches the flag off and changes nothing else;
+  the lifecycle is the members' from then. It is refused, "Cannot take over <name> because it is not
+  unattended", where the flag is off, and on an archived project, which is brought back first. It
+  emits `ProjectChanged` alone: the flag is not in the store's tree.
 
 ## The project list
 
@@ -343,8 +392,8 @@ write committed, and whenever the event stream comes up ([`timeline.md`](timelin
 ## The head
 
 `project-head.tsx` draws the head off a phone in two rows: the name, its chip and the ticket and the
-repo, then the auto pilot switch; below them the step button, the members, the plan's notes button
-and the project's menu. The two rows share one line. Nothing in it opens or closes the side panel,
+repo, then the auto pilot switch; below them the unattended icon while it shows, the step button, the
+members, the plan's notes button and the project's menu. The two rows share one line. Nothing in it opens or closes the side panel,
 which stands open beside it: the chat is the panel's Chat tab, the documents, the handbook and the
 journal its Documents tab ([`documents.md`](documents.md)). While a document is open, the tab line stands under
 it as its last row. A phone's head is its own, in one line (below). On both sizes the head, a new
@@ -369,8 +418,8 @@ and the switch, with no floor. It is measured in one
 line on every change of the head's width or its parts. So the switch, the menu and the icons stay
 inside the head, and nothing overlaps, down to 1200px beside a 420px side panel.
 
-- **The chips.** A draft shows "Draft", its name, its members and its menu, and no switch, step or
-  notes button: its Create project stands at
+- **The chips.** A draft shows "Draft", its name, the unattended icon while it shows, its members and
+  its menu, and no switch, step or notes button: its Create project stands at
   its definition chat's end (below). A finished project shows the "Finished" chip in place of the
   switch. An archived project shows "Archived" after its name and the rest as it was left, the
   switch disabled.
@@ -392,6 +441,12 @@ refusal toasts the server's words. Turned on while the head's
   start was briefed under the switch's other setting (`work.autopilot`, as the timeline reads it),
   its tooltip "The change applies to work started from now on: a running session keeps the grants
   it was briefed with".
+- **The unattended icon** (`Unattended`, `project-head.tsx`) stands while the head's `unattended` is
+  true, in any state, archived included: Lucide's `Bot` in the primary colour (D307), an image and
+  never a control, its tooltip and accessible name "Unattended: Pilot creates, finishes and archives
+  this project itself". It stands first in the second row, just before the step button, and a
+  draft's just before its members. Nothing in the head switches the flag; the menu's Take the project
+  over switches it off (below).
 - **The step button** (`StepButton`, `plan-popover.tsx`, on the shared `StepsButton`,
   [`ui.md`](ui.md)) shows the plan as a donut of its steps, done and in progress, and the step
   reading; its tooltip is "N of M steps done", then " · in progress: a; b" while any step is. It
@@ -415,7 +470,7 @@ The popovers and the menu close on a press outside them, which does nothing else
 ([`ui.md`](ui.md)); the name and its chip, with no ticket (D192) and no repo, the badge of the time
 its work still takes right after the name (below); the auto pilot switch without
 its label, named "Auto pilot" to a screen reader, and its warning triangle, or the Finished chip in
-its place; the plan's donut alone (`PlanDonut`), with no button's chrome and no step's name, its
+its place; the unattended icon while the project is unattended; the plan's donut alone (`PlanDonut`), with no button's chrome and no step's name, its
 tooltip the step button's, a tap on it showing the Plan tab (below); the members, two circles at
 most, the first member's avatar and then the second's, or a "+N", level with it, whose tooltip
 names the rest; the
@@ -425,7 +480,7 @@ and the journal ([`documents.md`](documents.md)). The Archived and Finished chip
 the tooltip's and a screen reader's (D128). Only the name gives way, cut to nothing: an archived or
 finished head with three members and the notes' button holds its line from about 390px
 wide, and on a narrower phone its menu runs past the head's edge. A draft's has its name, the Draft
-chip, its members and its menu.
+chip, the unattended icon while it shows, its members and its menu.
 
 ### The time its work still takes
 
@@ -537,14 +592,15 @@ project document.
 
 `project-menu.tsx`, last in the head's second row, on a phone at its line's end. On an unarchived
 project, a draft included: "Join the project" or "Leave the project"; "Finish the project…" on an
-open project, "Reopen the project" on a finished one; and "Archive the project". On an archived
-project, "Bring back" alone. An adopted project has no menu.
+open project, "Reopen the project" on a finished one; "Take the project over" while it is unattended
+(D307); and "Archive the project". On an archived project, "Bring back" alone, so an archived
+project is taken over once it is brought back. An adopted project has no menu.
 
 Join and Leave act at once, each with a toast: "You joined <name>." and "You left <name>. It moves
 to Other projects.", on a finished project "You left <name>." alone, since it stays under Finished.
 
-Finish asks first, in a modal dialog, and Archive, Reopen and Bring back ask in one shaped as
-Finish's (D010): the title "<Act> <name>?", the lines of what it does, a note, and Cancel beside the
+Finish asks first, in a modal dialog, and Archive, Reopen, Take over and Bring back ask in one shaped
+as Finish's (D010): the title "<Act> <name>?", Take over's "Take <name> over?", the lines of what it does, a note, and Cancel beside the
 act's button. Esc cancels. While
 the write is pending, Esc, Cancel and a click beside the dialog do nothing; a refusal shows as a
 toast and the dialog stays open. A confirmed dialog closes once the list and the head show the new
@@ -554,6 +610,7 @@ standing, and no toast follows it.
 |---|---|---|---|
 | Finish | the running sessions' line (below); "N open items close unanswered." (only while there are any); "Pilot starts nothing more, and auto pilot’s permissions end with the project." | "The timeline and the chat stay, and the project can be reopened." | Finish project |
 | Reopen | "Pilot takes the plan up where it stood."; "Auto pilot stays off until you turn it on." | | Reopen project |
+| Take over | "From now on you create, finish and archive it; Pilot no longer does." | | Take it over |
 | Archive | the running sessions' line; "It leaves the project list for Archived, in the menu beside the list’s head." | "Nothing is deleted: Bring back returns it where it was." | Archive project |
 | Bring back | "It returns to the project list, where it was." | | Bring back |
 
@@ -582,7 +639,7 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
 - `POST /api/testing/projects` makes a project in the standing given and answers `201` `{id,
   folder}`, `folder` its folder in the store's tree, `draft-<number>` for a draft, else its slug:
   `name`, `state` (`draft`, `open` or `finished`, `open` by default), `archived`, `autopilot`,
-  `paused`, `members` (handles, at least one, the first the creator, joining in that order),
+  `paused`, `unattended` (in any state, its `unattended_on` the first transition), `members` (handles, at least one, the first the creator, joining in that order),
   `ticket`, `repo`, `tasks`, `notes`, `environment_id`, `open_items` and `opening`. The transitions
   to that standing are made at one instant by the first member, and the plan is saved through the
   engine: a project made so is paused only where `paused` says so, never by Create's pause, and a
@@ -762,7 +819,7 @@ wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`
 for the draft its first message makes, the chats fixture's `openingNew()` putting that draft's
 folder in the store, `projectList.statusIcon(name)` reads a tab's icon, its status and
 its glyphs, and `projectList.written(id, kind)` waits for its pause or resume to be written;
-`projectHead.autopilotWarning` is the triangle, `autopilotDialog` the switch's dialog,
+`projectHead.autopilotWarning` is the triangle, `unattended` the unattended icon, `autopilotDialog` the switch's dialog,
 `controls()` gives the head's controls' test ids in order, `memberAvatars` and `membersMore` the
 members and their count, and on a phone `donut` the donut alone; the definition chat's page object
 reads Create project (`definitionChat.createReady`, `createButton` and `createLine`), and its
@@ -773,8 +830,9 @@ pause are pinned in `tests/projects/project-status.spec.ts`, an adopted project'
 `adopted-project.spec.ts`, the switch's dialog in
 `autopilot.spec.ts`; the plus in `new-project.spec.ts`, Create project and its pause in
 `create-project.spec.ts`, the addresses in `project-address.spec.ts`, a switch that keeps the
-screen in `tests/shell/screen-switch.spec.ts`, the tight head, the auto pilot switch's refusals
-and a phone's head in `project-head.spec.ts`, a phone's
+screen in `tests/shell/screen-switch.spec.ts`, the tight head, the auto pilot switch's refusals,
+the unattended icon and a phone's head in `project-head.spec.ts`, the menu and its dialogs, Take the
+project over among them, in `project-menu.spec.ts`, a phone's
 tabs in `phone-tabs.spec.ts`, its views and Back in `phone-views.spec.ts`, and its home in
 `phone-home.spec.ts`, where the bare address is the home (`shell.home`, `shell.homeList`, the arrow
 `shell.homeButton`), `projectList.tab()` reading the home's list where no side column shows, and a

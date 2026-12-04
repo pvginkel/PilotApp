@@ -19,7 +19,7 @@ every read: no cache holds what Pilot is working on, which it carries, so it is 
 the latest `finished` transition's time while the project is finished, else null.
 `archive_question` is the id of the archive question that finish put, the project's last item of
 that kind, and null while the project is not finished or where an `archived` transition stands at
-`finished_at`, a Finish and archive, which puts none ([`projects.md`](projects.md)), so that the
+`finished_at`, a Finish and archive, an unattended project's finish among them, which puts none ([`projects.md`](projects.md)), so that the
 question of a finish before a Reopen is never taken for the latest's. `ready_after` is the setup's work item,
 its latest Retry's where it was retried, once it is done at its turn's end, while the project is
 open, not archived, and stands paused by the pause Create wrote (D083, [`projects.md`](projects.md)),
@@ -713,7 +713,7 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
 **Finished.** Finish closes every open item but the opening, so a finished project's timeline is its
 opening and done lines, and ends in "Finished · <stamp>", "22 Oct 2026, 14:05". Under that divider
 stands the archive question its latest finish put, the one the read names, `archive_question`, and
-none after a Finish and archive (`archive-question.tsx`;
+none after a Finish and archive, an unattended project's finish included (`archive-question.tsx`;
 [`projects.md`](projects.md)): open, its head "Question" with the archive box, "Archive the
 project?", Archive and Keep, plain buttons that choose, the one chosen a soft button, and Send at the
 row's end, disabled until one is chosen, all three disabled from the Send until the answer is read

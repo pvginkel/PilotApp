@@ -28,7 +28,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
 - `projects`: `number` (an identity, which names a draft's folder), `slug` (none while the project
   is a draft or adopted and set once it is opened, `ck_projects_unopened_slug`; lower-case letters,
   digits and hyphens, never starting with `draft-`), `name`, the state (`draft`, `open`,
-  `finished`, `adopted`), `archived`, `autopilot`, `paused`, and the plan's `ticket` and `repo`.
+  `finished`, `adopted`), `archived`, `autopilot`, `paused`, `unattended`, and the plan's `ticket`
+  and `repo`.
   An adopted project stands for a group of work run before Pilot: its `adopted_group`, the group's
   key, set exactly while its state is `adopted` and unique (`ck_projects_adopted_group`), and it is
   archived (`ck_projects_adopted_archived`), born so by its one transition, `adopted`, its creator
@@ -38,9 +39,10 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   project, and a rejoin is a new row; nothing makes Pilot a member. `notification_sent_at` is when
   the last push of the project's notification to the member was tried, taken or not, which the two
   seconds between their pushes read ([`notifications.md`](notifications.md)).
-- `project_transitions`: each change of a project's state, archived flag, auto pilot switch or
-  pause, with when and by whom ([`projects.md`](projects.md)); an adopted project's `adopted`, its
-  one, which nothing follows.
+- `project_transitions`: each change of a project's state, archived flag, auto pilot switch, pause
+  or unattended flag, with when and by whom ([`projects.md`](projects.md)); an adopted project's
+  `adopted`, its one, which nothing follows; an unattended project's `unattended_on`, written by the
+  call that started it at its draft's birth and never after.
 
 **The plan**, which `plan.json` renders and is parsed back into
 
@@ -602,7 +604,8 @@ The opening's text is read for nothing: it has no `blocks`, and its item keeps t
 caches it was born with. An archive question keeps the kind it was born with too; its block and its
 other caches are read as any item's.
 
-The project's `state_code`, `archived`, `autopilot` and `paused` are caches of its transitions,
+The project's `state_code`, `archived`, `autopilot`, `paused` and `unattended` are caches of its
+transitions,
 written with each one ([`projects.md`](projects.md)). A session's `turns`, `turn_started_at` and
 `turn_ended_at` are caches of its turns, which the send, the turn's end and the session start
 refresh ([`sessions.md`](sessions.md)).
