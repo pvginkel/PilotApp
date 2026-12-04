@@ -5,8 +5,8 @@ when the call that wrote the row named its Block. Every row written before it
 is `add_item`'s, so each takes its Work's Item's `created_at`, which keeps
 every Block's standing naming as it stood.
 
-Revision ID: 0066
-Revises: 0065
+Revision ID: 0069
+Revises: 0068
 Create Date: 2026-12-04
 
 """
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0066"
-down_revision: str | None = "0065"
+revision: str = "0069"
+down_revision: str | None = "0068"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

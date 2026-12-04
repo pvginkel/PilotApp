@@ -7,8 +7,8 @@ cause `brief`, takes that Turn's `message` up to the last place the trailer
 opens, `TRAILER`; a message with no trailer is the brief whole. A later run
 on a conversation and a job keep none.
 
-Revision ID: 0063
-Revises: 0062
+Revision ID: 0066
+Revises: 0065
 Create Date: 2026-12-04
 
 """
@@ -19,8 +19,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0063"
-down_revision: str | None = "0062"
+revision: str = "0066"
+down_revision: str | None = "0065"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

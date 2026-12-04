@@ -5,8 +5,8 @@ closes the job it replaces, done `cancelled` at the retry. Every retried job
 whose Item is open is closed so, at its retry's Item's `created_at`, by no
 one, the record holding no placer of a past Retry, and unfolded.
 
-Revision ID: 0064
-Revises: 0063
+Revision ID: 0067
+Revises: 0066
 Create Date: 2026-12-04
 
 """
@@ -15,8 +15,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0064"
-down_revision: str | None = "0063"
+revision: str = "0067"
+down_revision: str | None = "0066"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

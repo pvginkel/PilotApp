@@ -1,5 +1,5 @@
-"""Revision 0065: a Plan Note's `note_number` (DB 614), over a record as
-revision 0064 leaves it: the revision's downgrade builds 0064's schema in the
+"""Revision 0068: a Plan Note's `note_number` (DB 614), over a record as
+revision 0067 leaves it: the revision's downgrade builds 0067's schema in the
 test's transaction, and its upgrade fills each row's number from its
 `note_id`."""
 
@@ -21,14 +21,14 @@ class TestRevision0065:
     def test_its_downgrade_takes_the_number_and_its_upgrade_adds_it(
         self, session: DbSession
     ) -> None:
-        run_revision(session, "0065", "downgrade")
+        run_revision(session, "0068", "downgrade")
 
         assert "note_number" not in {
             column["name"]
             for column in inspect(session.connection()).get_columns("plan_notes")
         }
 
-        run_revision(session, "0065", "upgrade")
+        run_revision(session, "0068", "upgrade")
 
         context = MigrationContext.configure(session.connection())
         assert compare_metadata(context, app_db.metadata) == []
@@ -49,8 +49,8 @@ class TestRevision0065:
         )
         session.flush()
 
-        run_revision(session, "0065", "downgrade")
-        run_revision(session, "0065", "upgrade")
+        run_revision(session, "0068", "downgrade")
+        run_revision(session, "0068", "upgrade")
 
         assert dict(
             session.execute(

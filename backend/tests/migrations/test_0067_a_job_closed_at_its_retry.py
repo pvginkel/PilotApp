@@ -1,5 +1,5 @@
-"""Revision 0064: each retried job whose Item is open closed at its retry
-(DB 278), over a record as revision 0063 leaves it, a retried job open."""
+"""Revision 0067: each retried job whose Item is open closed at its retry
+(DB 278), over a record as revision 0066 leaves it, a retried job open."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -66,7 +66,7 @@ class TestRevision0064:
         failed.folded = True
         session.flush()
 
-        run_revision(session, "0064", "upgrade")
+        run_revision(session, "0067", "upgrade")
 
         assert [
             _done(session.get_one(Item, item.id))
@@ -99,7 +99,7 @@ class TestRevision0064:
             item.done_by_user_id = person.id
         session.flush()
 
-        run_revision(session, "0064", "upgrade")
+        run_revision(session, "0067", "upgrade")
 
         assert [_done(session.get_one(Item, item.id)) for item in (job, retry)] == [
             (finished_at, "finished", person.id, False)
@@ -113,7 +113,7 @@ class TestRevision0064:
     ) -> None:
         failed = _job(session, container, project, SessionState.FAILED)
 
-        run_revision(session, "0064", "upgrade")
+        run_revision(session, "0067", "upgrade")
 
         assert _done(session.get_one(Item, failed.id)) == (None, None, None, False)
 
@@ -126,9 +126,9 @@ class TestRevision0064:
         job = _job(session, container, project, SessionState.FAILED)
         retry = _job(session, container, project, SessionState.HELD)
         _retried(session, job, retry, PLACED)
-        run_revision(session, "0064", "upgrade")
+        run_revision(session, "0067", "upgrade")
 
-        run_revision(session, "0064", "downgrade")
+        run_revision(session, "0067", "downgrade")
 
         session.expire_all()
         assert _done(session.get_one(Item, job.id)) == (

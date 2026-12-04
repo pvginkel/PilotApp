@@ -5,8 +5,8 @@ the number an `n<k>` `note_id` carries, its digits read in decimal, none for
 an id of any other form. Every row takes it, a struck note's too, since the
 plan's highest note number counts them.
 
-Revision ID: 0065
-Revises: 0064
+Revision ID: 0068
+Revises: 0067
 Create Date: 2026-12-04
 
 """
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0065"
-down_revision: str | None = "0064"
+revision: str = "0068"
+down_revision: str | None = "0067"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

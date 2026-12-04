@@ -1,5 +1,5 @@
-"""Revision 0066: a Research Assignment's `named_at` (DB 292), over a record as
-revision 0065 leaves it: the revision's downgrade builds 0065's schema in the
+"""Revision 0069: a Research Assignment's `named_at` (DB 292), over a record as
+revision 0068 leaves it: the revision's downgrade builds 0068's schema in the
 test's transaction, and its upgrade fills each row's time from its Work's
 Item's `created_at`."""
 
@@ -64,7 +64,7 @@ class TestRevision0066:
     def test_its_downgrade_takes_the_time_and_its_upgrade_adds_it(
         self, session: DbSession
     ) -> None:
-        run_revision(session, "0066", "downgrade")
+        run_revision(session, "0069", "downgrade")
 
         assert "named_at" not in {
             column["name"]
@@ -73,7 +73,7 @@ class TestRevision0066:
             )
         }
 
-        run_revision(session, "0066", "upgrade")
+        run_revision(session, "0069", "upgrade")
 
         context = MigrationContext.configure(session.connection())
         assert compare_metadata(context, app_db.metadata) == []
@@ -111,8 +111,8 @@ class TestRevision0066:
         )
         session.flush()
 
-        run_revision(session, "0066", "downgrade")
-        run_revision(session, "0066", "upgrade")
+        run_revision(session, "0069", "downgrade")
+        run_revision(session, "0069", "upgrade")
 
         assert sorted(
             session.execute(

@@ -1,4 +1,4 @@
-"""Revision 0063: a worker's run's `brief` (DB 652), over a record as revision
+"""Revision 0066: a worker's run's `brief` (DB 652), over a record as revision
 0062 leaves it: the revision's downgrade builds 0062's schema in the test's
 transaction, and its upgrade fills each brief from its run's first Turn."""
 
@@ -73,22 +73,22 @@ def _brief(db: DbSession, work_id: uuid.UUID) -> str | None:
 
 
 def _upgraded(db: DbSession) -> None:
-    run_revision(db, "0063", "downgrade")
-    run_revision(db, "0063", "upgrade")
+    run_revision(db, "0066", "downgrade")
+    run_revision(db, "0066", "upgrade")
 
 
 class TestRevision0063:
     def test_its_downgrade_takes_the_brief_and_its_upgrade_adds_it(
         self, session: DbSession
     ) -> None:
-        run_revision(session, "0063", "downgrade")
+        run_revision(session, "0066", "downgrade")
 
         assert "brief" not in {
             column["name"]
             for column in inspect(session.connection()).get_columns("work")
         }
 
-        run_revision(session, "0063", "upgrade")
+        run_revision(session, "0066", "upgrade")
 
         context = MigrationContext.configure(session.connection())
         assert compare_metadata(context, app_db.metadata) == []
