@@ -138,6 +138,7 @@ PLAN = (
                 }
             ],
             "notes": [],
+            "highest_note_number": 0,
         },
         indent=2,
     )

@@ -110,6 +110,7 @@ COMPACT_PLAN = json.dumps(
             }
         ],
         "notes": [],
+        "highest_note_number": 0,
     }
 )
 

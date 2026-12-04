@@ -1,6 +1,7 @@
 """`plan.json`: rendered canonical from the plan's rows, and a save parsed back
 into them with its notes, every fault holding the whole save (design 1 §6.2,
-DB 173, 205-213); and the deferrals no note gives a home (DB 214)."""
+DB 173, 205-213); the plan's highest note number (DB 614, 615); and the
+deferrals no note gives a home (DB 214)."""
 
 import hashlib
 import json
@@ -67,6 +68,17 @@ CREATED = datetime(2026, 10, 12, 12, 34, tzinfo=UTC)
 
 NOT_TEXT = "the plan is not text: a string holds `\\u0000` or an unpaired surrogate"
 
+MOST_NOTE_NUMBER = "9223372036854775807"
+"""PostgreSQL's highest `bigint`."""
+
+
+def _over_most(note_id: str) -> str:
+    return (
+        f"note `{note_id}`: its number is over {MOST_NOTE_NUMBER},"
+        " the highest a note's number can be"
+    )
+
+
 # A task's title and what it waits on and the actions after it, in one: 26 words.
 LONG_TITLE = (
     "Plan slice 067 once t1 is done, then ask the operator to restore the backup"
@@ -119,6 +131,7 @@ def _rows(session: DbSession, project: Project) -> dict[str, Any]:
             (
                 note.id,
                 note.note_id,
+                note.note_number,
                 note.plan_task_id,
                 note.summary,
                 note.content,
@@ -217,6 +230,11 @@ def _plan(**values: Any) -> dict[str, Any]:
     }
 
 
+def _global(note_id: str) -> dict[str, str]:
+    """A note of the plan's own, of id `note_id`."""
+    return {"id": note_id, "summary": "Sweep", "content": "The fallback."}
+
+
 class TestPlanServiceRender:
     def test_an_empty_plan_renders_every_key(
         self, container: ServiceContainer, project: Project
@@ -224,7 +242,8 @@ class TestPlanServiceRender:
         rendering = container.plan_service().render(project)
 
         assert rendering.text == (
-            '{\n  "ticket": null,\n  "repo": null,\n  "tasks": [],\n  "notes": []\n}\n'
+            '{\n  "ticket": null,\n  "repo": null,\n  "tasks": [],\n  "notes": [],\n'
+            '  "highest_note_number": 0\n}\n'
         )
         assert rendering.hash == hashlib.sha256(rendering.text.encode()).hexdigest()
 
@@ -266,6 +285,7 @@ class TestPlanServiceRender:
         sweep = PlanNote(
             project_id=project.id,
             note_id="n3",
+            note_number=3,
             summary="Sweep before the finish",
             content="The v3 fallback.",
             created_at=CREATED,
@@ -274,6 +294,7 @@ class TestPlanServiceRender:
             project_id=project.id,
             plan_task_id="fix",
             note_id="n2",
+            note_number=2,
             summary="Ask at the next turn",
             content="Drop the v3 key.",
             created_at=CREATED,
@@ -281,7 +302,8 @@ class TestPlanServiceRender:
         struck = PlanNote(
             project_id=project.id,
             plan_task_id="fix",
-            note_id="n1",
+            note_id="n4",
+            note_number=4,
             summary="Check the second account",
             content="Done.",
             created_at=CREATED,
@@ -309,6 +331,7 @@ class TestPlanServiceRender:
         data = json.loads(rendering.text)
         assert rendering.text == json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         assert rendering.hash == hashlib.sha256(rendering.text.encode()).hexdigest()
+        assert list(data) == ["ticket", "repo", "tasks", "notes", "highest_note_number"]
         assert data == {
             "ticket": "MD-8",
             "repo": "pvginkel/MyDownloads",
@@ -343,7 +366,42 @@ class TestPlanServiceRender:
                     "created": "2026-10-12T12:34:00Z",
                 }
             ],
+            # The struck note's number counts (DB 615).
+            "highest_note_number": 4,
         }
+
+    def test_the_highest_note_number_is_the_projects_n_k_ids_ever_held(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        other = Project(created_by_user_id=project.created_by_user_id)
+        session.add(other)
+        session.flush()
+        _save(container, other, _plan(notes=[_global("n40")]))
+
+        def highest() -> int:
+            data = json.loads(container.plan_service().render(project).text)
+            number: int = data["highest_note_number"]
+            return number
+
+        assert _save(container, project, _plan(notes=[_global("v3-key")])) == []
+        assert highest() == 1
+        assert _save(container, project, _plan(notes=[_global("n07")])) == []
+        assert highest() == 7
+
+        # Struck, n07 still counts; saved again, it is a new note of the same
+        # number (DB 212), and the highest stays.
+        assert _save(container, project, _plan()) == []
+        assert highest() == 7
+        assert _save(container, project, _plan(notes=[_global("n07")])) == []
+        assert highest() == 7
+        assert [
+            (note.note_number, note.deleted_at is None)
+            for note in session.scalars(
+                select(PlanNote)
+                .where(PlanNote.project_id == project.id, PlanNote.note_id == "n07")
+                .order_by(PlanNote.id)
+            )
+        ] == [(7, False), (7, True)]
 
     def test_another_projects_plan_is_not_rendered(
         self, session: DbSession, container: ServiceContainer, project: Project
@@ -539,6 +597,57 @@ class TestPlanServiceSave:
         assert (note.summary, note.content) == ("Ask", "Drop it.")
         assert note.created_at.year != 2020
         assert project.ticket == "MD-8"
+
+    @pytest.mark.parametrize("highest", [99, 0, None, "many", [1]])
+    def test_highest_note_number_is_read_and_ignored(
+        self, container: ServiceContainer, project: Project, highest: Any
+    ) -> None:
+        assert _save(container, project, _plan(highest_note_number=highest)) == []
+
+        rendered = json.loads(container.plan_service().render(project).text)
+        assert rendered["highest_note_number"] == 1
+
+    def test_a_new_notes_number_is_its_n_k_ids_digits_read_in_decimal(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        numbers = {
+            "n12": 12,
+            "n07": 7,
+            "n0": 0,
+            f"n{'0' * 30}5": 5,
+            f"n{MOST_NOTE_NUMBER}": int(MOST_NOTE_NUMBER),
+            "v3-key": None,
+            "N4": None,
+            "n": None,
+            "n1a": None,
+            "n-1": None,
+            "n 1": None,
+            # A digit of another script is no decimal digit of the form.
+            "n\u0661": None,
+        }
+        plan = _plan(notes=[_global(note_id) for note_id in numbers])
+
+        assert _save(container, project, plan) == []
+
+        assert {
+            note_id: _note(session, project, note_id).note_number for note_id in numbers
+        } == numbers
+        assert _note(session, project, "n1").note_number == 1
+
+    def test_an_open_notes_number_stays_as_it_was_written(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        _save(container, project, _plan())
+        note = _note(session, project, "n1")
+        note.note_number = 9
+        session.flush()
+
+        moved = _plan()
+        moved["notes"] = moved["tasks"][0].pop("notes")
+        assert _save(container, project, moved) == []
+
+        session.refresh(note)
+        assert (note.plan_task_id, note.note_number) == (None, 9)
 
     def test_a_surrogate_pair_escape_is_read_as_its_character(
         self, session: DbSession, container: ServiceContainer, project: Project
@@ -745,6 +854,16 @@ class TestPlanServiceFaults:
                     "notes": [{"id": "n1", "summary": "Sweep", "content": "y"}],
                 },
                 ["two open notes have the id `n1`"],
+            ),
+            pytest.param(
+                {"notes": [_global("n9223372036854775808")]},
+                [_over_most("n9223372036854775808")],
+                id="a-note-number-over-a-bigint",
+            ),
+            pytest.param(
+                {"notes": [_global(f"n{'1' * 5000}")]},
+                [_over_most(f"n{'1' * 5000}")],
+                id="a-note-number-of-5000-digits",
             ),
             (
                 {

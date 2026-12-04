@@ -55,7 +55,9 @@ class PlanNote(db.Model):  # type: ignore[name-defined]
 
     Never deleted: a struck note keeps its row with `deleted_at`. Its Plan
     Task is of its own Project, the key carrying `project_id` once (DB
-    assertion 211).
+    assertion 211). `note_number` is the number an `n<k>` `note_id` carries,
+    none for an id of any other form, written with the row and never
+    changed (DB assertion 614).
     """
 
     __tablename__ = "plan_notes"
@@ -83,6 +85,7 @@ class PlanNote(db.Model):  # type: ignore[name-defined]
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"))
     plan_task_id: Mapped[str | None] = mapped_column(Text)
     note_id: Mapped[str] = mapped_column(Text)
+    note_number: Mapped[int | None] = mapped_column(BigInteger)
     summary: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
