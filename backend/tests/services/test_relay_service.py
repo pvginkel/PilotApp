@@ -2606,6 +2606,12 @@ def _called_chat(
         service_user, None, "ada", unattended=unattended
     )
     _publish_draft(container, db, draft, text)
+    return draft, _definition_chat(db, draft, name)
+
+
+def _definition_chat(db: DbSession, draft: Project, name: str) -> models.Session:
+    """A definition chat of `draft`, idle on the fake's headless session
+    `name`."""
     run = _agent_session(db, draft, name)
     run.kind_code = "chat"
     # Before the Chat, whose key names the Session's kind.
@@ -2619,7 +2625,7 @@ def _called_chat(
         )
     )
     db.flush()
-    return draft, run
+    return run
 
 
 def _publish_draft(
@@ -2919,6 +2925,54 @@ class TestCreateAtTheTurnEnd:
 
         assert fake.sent[1:] == [_refused(draft)]
         assert (len(_turns(session, run)), run.state_code) == (2, SessionState.IDLE)
+
+    def test_the_drafts_definition_chats_share_the_bound(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+        person: User,
+    ) -> None:
+        """The refusals are counted from the Turns that carried them,
+        whichever of the draft's definition chats they went to (DB decision
+        77): the draft archived under its first chat's second refusal and
+        brought back, its next chat is sent the third, and after that turn's
+        try nothing more."""
+        relays, fake, name = answering
+        draft, first = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, first, THE_BRIEF, author=service_user)
+        for _ in range(2):
+            _relay(relays, first)
+        projects = container.project_service()
+        for kind in (TransitionKind.ARCHIVED, TransitionKind.BROUGHT_BACK):
+            projects.transition_as(person, draft.id, kind)
+            clear_after_commit_callbacks()
+        second = _definition_chat(
+            session,
+            draft,
+            client_of(container, fake)
+            .create_headless_session(ENV, HeadlessCreateRequest())
+            .name,
+        )
+        _send(relays, session, second, "Go on.", author=person)
+
+        for _ in range(2):
+            _relay(relays, second)
+
+        assert [turn.cause_code for turn in _turns(session, first)] == [
+            TurnCause.PERSON,
+            TurnCause.CREATE_REFUSAL,
+            TurnCause.CREATE_REFUSAL,
+        ]
+        assert [turn.cause_code for turn in _turns(session, second)] == [
+            TurnCause.PERSON,
+            TurnCause.CREATE_REFUSAL,
+        ]
+        assert fake.sent[-2:] == ["Go on.", _refused(draft)]
+        assert second.state_code is SessionState.IDLE
+        session.refresh(draft)
+        assert (draft.state_code, draft.unattended) == (ProjectState.DRAFT, True)
 
     def test_a_turn_a_person_stopped_creates_nothing(
         self,
