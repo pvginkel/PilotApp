@@ -4995,14 +4995,16 @@ class TestRelayLoop:
         fake_controller: ServedFakeController,
         supervise: Supervise,
     ) -> tuple[RelayService, str, uuid.UUID, uuid.UUID]:
-        """The relays after STARTUP, on a database of their own, and an idle
-        Session: the service, the controller session's name, the Session's id
-        and its person's."""
+        """The relays after STARTUP, its reconciles run, on a database of their
+        own, and an idle Session: the service, the controller session's name,
+        the Session's id and its person's. A reconcile run after the test
+        commits a turn in flight starts a relay of its own for it."""
         container = committed_app.container
         relays, coordinator = _relay_service(container, supervise)
         name = _headless(fake_controller, committed_controller_client)
         run_id, person_id = _committed_session(container, name)
         coordinator.fire_startup()
+        reconciled(relays._supervisor)
         return relays, name, run_id, person_id
 
     def test_a_send_that_re_created_its_gone_session_goes_out_once_its_token_commits(
