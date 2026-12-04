@@ -397,8 +397,8 @@ whether Pilot is answering in the chat, its Session `held`, `starting` or `runni
 Stop ends: false once that ends, however it ends, and for a closed chat; each move of it raises
 `ProjectChanged`, as every move of a chat's Session's state does ([`work.md`](work.md)). A chat's
 records are its Session's, read and followed as any Session's are ([`sessions.md`](sessions.md)).
-No conversation is among the chats: the Conversations tab reads a list of its own
-([`conversations.md`](conversations.md#the-conversations-tab)).
+No conversation is among the chats: the project's timeline carries them
+([`conversations.md`](conversations.md#on-the-timeline)).
 
 **`PUT /api/projects/<id>/chat/read`**, no body, says the signed-in person has seen the project's
 chat to its end now, on whichever device: their Chat Read, one per person and project, written at
@@ -488,8 +488,9 @@ closed.
   <time>", its cause not shown, or a bare line where Create project closed it. What comes live fades
   in, what loads does not. A turn its records leave open ends once the list says Pilot no longer
   answers. Every viewer streams the chats it shows, so another member's message and Pilot's reply to
-  it come to them as to the sender. A conversation in the Conversations tab is drawn so too, its closed line
-  "Conversation closed · <time>".
+  it come to them as to the sender. A conversation's transcript is drawn so too
+  ([`conversations.md`](conversations.md#its-transcript)), its closed line "Conversation closed ·
+  <time>".
 - **A person's message** (`person-message.tsx`) stands on the right, a bubble with no frame, its
   radius `14px 14px 4px`, the tail at its foot, on `--bubble`, the primary's light blue, a step
   darker than the opening prompt's `--primary-muted` in the light theme and lighter in the dark, so

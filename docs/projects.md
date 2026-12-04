@@ -547,15 +547,13 @@ back, Esc and Back take it off. A home row's status icon pauses and resumes as t
 
 At 900px and below, a project's screen is `PhoneProject` (`components/projects/phone-project.tsx`):
 the head in one line (above), the tab showing, and under it the tabs at the bottom: Timeline, Chat,
-Plan and Documents for a project, Timeline, Chat, Conversations, Plan and Documents for one that has
-had a conversation (D234, [`conversations.md`](conversations.md)), and for a draft its Chat, the definition chat in the timeline's
-place with Create project at its end, then Draft and Documents. Each tab is its icon over its name,
-the one showing in the primary's tint, its icon on a pill. Chat carries the unread dot, its name
-then "Chat, a reply unread" ([`chats.md`](chats.md)), and Documents its count on the icon's corner.
-Up to four tabs share the row alike; of five, each takes its name's width and a share of what is left, so
-that "Conversations" stands within its tab (`phoneTabs(draft, conversations)`, `hooks/use-phone-tab.ts`).
+Plan and Documents for a project (`PROJECT_TABS`, `hooks/use-phone-tab.ts`), and for a draft its
+Chat, the definition chat in the timeline's place with Create project at its end, then Draft and
+Documents (`DRAFT_TABS`). The tabs share the row alike, each its icon over its name, the one
+showing in the primary's tint, its icon on a pill. Chat carries the unread dot, its name then
+"Chat, a reply unread" ([`chats.md`](chats.md)), and Documents its count on the icon's corner.
 
-- **Chat, Conversations, Documents and Draft** are the side panel's tabs, drawn without the panel's head
+- **Chat, Documents and Draft** are the side panel's tabs, drawn without the panel's head
   (`PhonePanel`, [`documents.md`](documents.md)).
 - **Plan** is the plan popover's content as a page (`PlanPage`): "The plan · N of M done" ("The
   plan" alone with no steps), the steps in their rows at the base size, a step's notes listed on its
@@ -574,7 +572,8 @@ past Create, shows the Timeline. What the desktop keeps per project in the brows
 panel's tab and width and the tab line, is neither read nor written on a phone.
 
 **What opens from a tab is a view** pushed over it: a document, an attachment, the project document,
-the handbook, the journal, a session log ([`documents.md`](documents.md), [`work.md`](work.md)) and the item
+the handbook, the journal, a session log ([`documents.md`](documents.md), [`work.md`](work.md)), a
+conversation's transcript ([`conversations.md`](conversations.md#its-transcript)) and the item
 alone, which an item's address opens on a phone ([`timeline.md`](timeline.md)). A view is the whole
 screen over the head and the tabs, which take no focus under it. It is an entry of its own, pushed
 over the one it was opened from, whose tab it keeps under it, and a view opened from a view lies on

@@ -552,7 +552,7 @@ undo and a confirmation reason, each read on its code's first lookup.
 | `item_kinds` (`name`, `form`, `icon`) | prose: `opening`, `decision`, `confirmation`, `question`, `action`, `notice`, `document`, `review`, `archive_question`; work: `work`; wait: `card_wait`, `timed_wait`; debrief_notice: `debrief_notice` |
 | `done_causes` (`name`, `undo_offered`) | undo offered: `answered`, `marked`, `settled`; not: `turn_ended`, `finished`, `cancelled` (a run's documents a person's Cancel closed, an ask the chat called off on a person's word, a stopped work item closed for good), `withdrawn` (a job an Undo of its trigger item, or its wait's close, withdrew before its brief, which never ran) |
 | `confirmation_reasons` (`name`, `asks_under_autopilot`, `description`) | asked only while auto pilot is off: `auto-pilot-off`, `rider`; asked under auto pilot too: `irreversible`, `product-hold`, `self-approval`, `standing-grant` |
-| `session_kinds` (`name`, `surface`, `on_timeline`) | `chat` (`pilot-store`, not on the timeline), `conversation` (`pilot-store`, not on the timeline), `work` (`pilot-work`), `job` (`pilot-store`) |
+| `session_kinds` (`name`, `surface`, `on_timeline`) | `chat` (`pilot-store`, not on the timeline), `conversation` (`pilot-store`), `work` (`pilot-work`), `job` (`pilot-store`) |
 | `token_kinds` (`name`, `within_code`, the coarser kind it is part of) | within none: `input`, `cache_write`, `cache_read`, `output`; within `cache_write`: `cache_write_5m`, `cache_write_1h` |
 
 A confirmation reason's `description` is the line `reference.json` gives the agent, which picks a

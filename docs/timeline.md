@@ -13,7 +13,7 @@ attachments and the side panel are [`documents.md`](documents.md)'s.
 ## Reading it
 
 **`GET /api/projects/<id>/timeline`** answers the timeline whole, `{finished_at, archive_question,
-items, ready_after, unhung_attachments}`, and `404` for an unknown project, built from the rows at
+items, conversations, ready_after, unhung_attachments}`, and `404` for an unknown project, built from the rows at
 every read: no cache holds what Pilot is working on, which it carries, so it is never cached whole
 (D162), and the texts it shows are parsed once ([`block-dsl.md`](block-dsl.md)). `finished_at` is
 the latest `finished` transition's time while the project is finished, else null.
@@ -169,6 +169,16 @@ end; `section` is the block's own section, `{heading}`, the heading's text, or n
 Pilot or a service user, wherever one is named, is `{kind, handle, name, initials, avatar_slot}`,
 Pilot `kind: agent` and a service user `kind: service`, each with no slot.
 
+`conversations` are the project's conversations with sessions outside Pilot, open and closed,
+whoever opened them, in the order they opened: beside the items and never among them, so that no
+reader of the items meets one. Each is `{id, before, opened_at, title, environment: {id, name},
+session, answering, answering_since, closed_at, close_cause}`: `id` its Session's; `before` the
+item it stands before, null where it stands after the last; `session` the name of the caller's
+session, null where the call named none; `answering` whether Pilot answers in it, and
+`answering_since` when the turn it answers began, null unless `answering`; `closed_at` and
+`close_cause` null while it is open. Its place and its title are read as
+[`conversations.md`](conversations.md#on-the-timeline) has them.
+
 ## Answering it
 
 Ten routes under `/api/items/<item_id>`, each the record's own write, as the caller, now, through
@@ -231,7 +241,7 @@ and moves nothing else ([`work.md`](work.md)).
 
 `useProjectEvents` (`frontend/src/hooks/use-project-events.ts`), called by the shell, reads again,
 on the event, the project lists and the named project's head, timeline, handbook, journal, project document,
-chats ([`chats.md`](chats.md)) and conversations ([`conversations.md`](conversations.md)), and every document read of an item of it
+chats ([`chats.md`](chats.md)), and every document read of an item of it
 ([`documents.md`](documents.md)), events that arrive together once after them; and on every rise of
 the stream's `isConnected`, the first included, every one of those reads, which covers an event sent
 from a process that does not hold the browser's stream. A read the event finds under way, which may
@@ -261,7 +271,9 @@ timeline's place ([`chats.md`](chats.md)).
   at the divider's size (D198), cut with an ellipsis where it is wider than the feed, 24px of line before
   it and at least 24px after it. An item serving
   no step starts no divider and ends no step. No divider falls between consecutive work items: a
-  run of them stands under its last member's day and step dividers, placed before the run.
+  run of them stands under its last member's day and step dividers, placed before the run. A
+  conversation stands under the day divider of the day it opened, starts no step divider and ends
+  no step, and a run of work items it stands in is two runs.
 - **At its top, following its end.** A timeline shorter than the page stands at its top (D164),
   the feed padded 20px 24px, 12px on a phone, and nothing reserved under its last item. It opens at
   its end, and at its end it follows what arrives, an item or a fold settling, and its own height
@@ -270,7 +282,7 @@ timeline's place ([`chats.md`](chats.md)).
   `summary` or an element in a button's role, takes what lays out up to two frames after it for
   theirs (`hooks/use-own-growth.ts`), and at the end the timeline then stops following its end
   once that is out of reach, and follows it again once their close brings it back in reach. An
-  item that arrives after the first read flashes once.
+  item or a conversation that arrives after the first read flashes once.
 - **The ready box** (`ProjectReady`, `project-ready.tsx`). While `ready_after` names a setup, Create
   project's box stands at the timeline's foot, after the last item and before the Finished divider
   (`ReadyBox`, `components/shared/ready-box.tsx`): a border, as wide as what it holds and centred,
@@ -359,6 +371,23 @@ timeline's place ([`chats.md`](chats.md)).
   15 s, and once its due time fired it what the brain did, "Due 5 minutes ago · Pilot’s turn". Its
   requests, "Skip requested by <handle>", are its firings' lines. Every time has its full stamp as
   its tooltip, and one off today shows its date.
+- **A conversation** with Pilot from a session outside it (`ConversationItem`, `conversation.tsx`;
+  [`conversations.md`](conversations.md#on-the-timeline)) is no item and never an ask: its article
+  carries no `data-actionable`, and it has no fold, no Discuss and no Undo. It stands before the
+  item the read places it before, where that item falls among the lines when it is one of Pilot's
+  jobs, which draw none, and after the last line when it is placed after the last item; one placed
+  after the archive question, opened after the finish that put it, stands under the question, with
+  no day divider. Open, it is a box as a running work item's (`.item.open`): its head the incoming
+  call's phone (`PhoneIncoming`, `CONVERSATION` in `kinds.ts`) and "Conversation", then, each
+  behind its dot, the caller's environment, linked as an environment is ([`ui.md`](ui.md)), and the
+  session where the call named one, and while Pilot answers the pulse, with its running time once
+  the turn it answers has begun, and Stop at the head's end in a work item's Stop's red, taken at
+  once with no question first ([`conversations.md`](conversations.md#its-stop)); under the head
+  its title, a link to its transcript, underlined under the mouse. The head has no time. Closed, it
+  is a done item's line (`.item.collapsed`), never a quiet one: the phone, the title, a link to its
+  transcript, Open under the mouse, "Open the transcript" its tooltip, and the time it closed. On a
+  phone the line has no Open, and a tap on it, anywhere but on a link or a button of its own, opens
+  the transcript.
 - **Attachments** (`attachments.tsx`) are chips, the clip and the title, a long one cut short:
   after a one-ask item's or a notice's text, at a confirmation card's end, in the opening's bubble,
   after an inline document's text and on a card. A chip opens the attachment, off a phone in a tab of its
@@ -747,7 +776,9 @@ where it stands once that read has landed without it. A block in a collapsed sec
 address whose document is a card, done or open, also opens the document at the block, off a
 phone in its tab; a document's own address, an attachment's, the handbook's, the journal's and the
 project document's are
-[`documents.md`](documents.md)'s.
+[`documents.md`](documents.md)'s, and a conversation's transcript's,
+`/projects/<project>/conversations/<conversation>`, is
+[`conversations.md`](conversations.md#its-transcript)'s.
 
 **The item alone.** On a phone an item's address opens the item alone (`ItemOverlay`,
 `components/overlay/item-overlay.tsx`), the whole screen, a view pushed over the tabs
@@ -783,7 +814,8 @@ its Send, `busy-press.spec.ts` a busy button and `starts-work.spec.ts` the mark 
 starts work ([`ui.md`](ui.md)), `confirmation.spec.ts` a confirmation's marks,
 `tests/work/claimed.spec.ts` and `tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` the item alone, a done line and every kind's head on a phone, and
 `frontend/tests/work/timeline.spec.ts` the work items ([`work.md`](work.md)), `debrief-notice.spec.ts`
-the debrief's notice, `line-actions.spec.ts`
+the debrief's notice, `conversations.spec.ts` a conversation's box and line
+([`conversations.md`](conversations.md#testing-it)), `line-actions.spec.ts`
 a done line's actions under the mouse and its title, `jobs.spec.ts` Pilot's jobs on their items,
 and `waits.spec.ts` the
 waits, open and done, and a wait's menu on a phone, through the `waits` fixture
@@ -813,7 +845,9 @@ marks and chip
 buttons and Send (`archiveQuestion`, `archive-question.spec.ts`), the ready box (`ready`, `{root,
 resume, line}`, its Resume's form event `timeline.ready.resume`, pinned in `create-project.spec.ts`),
 a block's Send (`block.answerSend`, `confirm.answerSend` on a confirmation's card), an open item's
-kind and its fold (`timeline.item.kind`, `item.fold`, the box's `data-folded`) and a wait's
+kind and its fold (`timeline.item.kind`, `item.fold`, the box's `data-folded`), a conversation's
+box and line (`conversation(id)`: `head`, `kind`, `environment`, `session`, `live`, `running`,
+`stop`, `title`; `line`, `lineKind`, `lineTitle`, `open`, `lineTime`) and a wait's
 button, what it waits on, its firings, its note and its phone menu (`item(id).wait`), the work
 items a debrief's notice carries with their stages' times, Pilot's lines and its Details
 (`item(id).stages`, `item(id).stage(workId)`, `item(id).notable`, `item(id).debriefDetails`) and the

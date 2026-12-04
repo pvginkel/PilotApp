@@ -7,10 +7,11 @@ takes the caller's later messages one at a time. Several stand open on one proje
 its chat and its jobs and never in their queue, from one calling session or from several. A
 conversation is its calling environment's: no other environment's session reaches it. It closes by
 its caller's end, after a quiet spell, and when its project finishes, reopens or is archived. The
-project's people read it in the Conversations tab, where they may stop Pilot's answer but never
-write. This page is the conversation as built: whose it is, its routes, the opening, a message,
-the reply, the interrupt and the end, the close, the brief, the Conversations tab and its two
-routes. The surface's tools and the long poll that waits for a reply are [`mcp.md`](mcp.md)'s;
+project's people see it on the project's timeline, where it opened, and read its transcript at an
+address of its own, where they may stop Pilot's answer but never write. This page is the
+conversation as built: whose it is, its routes, the opening, a message, the reply, the interrupt
+and the end, the close, the brief, the conversation on the timeline, its transcript and its Stop.
+The surface's tools and the long poll that waits for a reply are [`mcp.md`](mcp.md)'s;
 what a conversation shares with a chat, its start in the store, the handbook's notice, the
 follow-up turn and the Stop, is [`chats.md`](chats.md)'s, which also renders it in `chat.md`; the
 start, the send and the relay are [`sessions.md`](sessions.md)'s, and the table is
@@ -21,7 +22,8 @@ work it asks for by repository, never in the caller's environment.
 | Service | Does |
 |---|---|
 | `ConversationService` (`conversation_service.py`) | the opening, a message, the caller's interrupt and end, and a person's Stop |
-| `ConversationReadService` (`conversation_read_service.py`) | whose a conversation is, the caller's list, the reply to the latest message, and a project's conversations as its people read them |
+| `ConversationReadService` (`conversation_read_service.py`) | whose a conversation is, the caller's list, the reply to the latest message, and one of a project's conversations as a person's Stop answers it |
+| `conversation_timeline.py` | a project's conversations as its timeline draws them: each one's place, its title and whether Pilot answers in it |
 | `ChatCloseService` (`chat_close_service.py`) | the close, a chat's and a conversation's ([`chats.md`](chats.md#the-close)) |
 | `BriefService` (`brief_service.py`) | the brief, `BriefService.conversation` |
 | `CallerEnvironmentService` (`caller_environment_service.py`) | the caller's Environment row ([`controller.md`](controller.md)) |
@@ -194,71 +196,103 @@ the project's state and the handbook whole, as the chat's brief carries them
 earlier-chats line and no record of what changed since: a caller reads its own conversations
 alone. The caller's words close it under `The message, from the session in <environment name>:`.
 
-## The Conversations tab
+## On the timeline
 
-A project that has had a conversation has a Conversations tab (D234): in the side panel after Chat,
-Chat, Conversations, Documents ([`documents.md`](documents.md)), and on a phone after Chat among
-the tabs at the bottom, Timeline, Chat, Conversations, Plan, Documents
-([`projects.md`](projects.md)). A draft has none, nor a project that has had none.
+A conversation stands on its project's timeline, where it opened, and is no item: the timeline's
+read carries the project's conversations beside its items, never among them, open and closed and
+whoever opened them, in the order they opened (`conversations`,
+[`timeline.md`](timeline.md#reading-it)). So none is in `timeline.json` or `list_items`, and none
+is an ask: none counts in the badge, in "N open above" or for a notification, and no person closes
+one or undoes anything on it. Its Session Kind is on the timeline ([`record.md`](record.md)). The
+timeline draws it as a box while it is open and a done line once closed, never a quiet one
+([`timeline.md`](timeline.md#the-timeline)). `on_timeline`
+(`backend/app/services/conversation_timeline.py`) reads each one's place and title at every read,
+and stores neither:
 
-`ProjectConversations` (`frontend/src/components/chat/project-conversations.tsx`), from the
-project's list (`useProjectConversations`, `hooks/use-conversations.ts`), read again on
-`project_changed` ([`timeline.md`](timeline.md)), shows the project's conversations read-only, in
-the order they opened, each under a head: the environment's name, linked as an environment is
-(`EnvironmentLink`, [`ui.md`](ui.md)), ` · <session>` where the call named one, "Open" or "Closed",
-and Stop while Pilot answers in it. The head stays at the top of the view while its conversation
-scrolls under it, so that whose it is and its Stop stay in reach. Under it the transcript streams
-as a chat's (`ChatSection`, [`chats.md`](chats.md#the-chat-tab)): the caller's messages on the
-right under the environment's name, Pilot's replies with their steps, the working cue and the
-phantom, and "Conversation closed · <time>" where it closed.
+- **Its place** is before the first item, in `seq` order, created later than its Session, else
+  after the last item. An item created in the same instant stands above it, and conversations
+  placed before the same item, or after the last, stand in the order they opened. Every item
+  counts, Pilot's jobs and the archive question among them, and an item created later never moves
+  it.
+- **Its title** is Claude Code's session-title rule as KubeCoder copies it, read from its caller's
+  messages, its Turns' `words`, and never from Pilot's brief, which no Turn's `words` holds. It is
+  the newest message that resolves to a title: each newline made a space and the whole trimmed,
+  cut where it runs past 200 UTF-16 code units, trimmed again and ended in "…". An empty message
+  resolves to none, nor does one naming a slash command, `<command-name>…</command-name>` anywhere
+  in it, nor one opening with an XML-like tag or with an interrupt marker, `[Request interrupted by
+  user…]`. Where none resolves, the title is the first slash command a message names, else the
+  caller's environment's name, followed by ` · <session>` where the call named one. It moves with
+  each message: a message whose send the controller failed raises `ProjectChanged` for it
+  (`RelayService`), as the moves of the conversation's Session's state, its opening and its close
+  do.
+- **Whether Pilot answers in it**, `answering`, is its Session `held`, `starting` or `running`,
+  the states its Stop ends, and `answering_since` the start of the turn it answers, which the box's
+  running time counts from.
 
-It shows from the earliest conversation still open, or with none open the latest; "Load previous"
-loads the one before above what is in view and keeps the line at the top of the view in its place
-(`useKeptLine`, `hooks/use-kept-line.ts`, the Chat tab's too). How far back it shows is the tab's
-own, not kept across a change of tab. A conversation that opens while it shows comes in below.
-Nothing stands in it while the list's read is under way, and "The conversations did not load."
-while its latest read failed. It has no composer and no unread dot: every message is the calling
-session's, and a person's read is kept per chat alone. The Chat tab, its composer, its Stop and its
-dot read the chats alone.
+## Its transcript
 
-Whether the tab shows is `useHadConversations`, unknown until the list is read: a panel left on
-Conversations shows it while the list is read, never the Chat tab first, which would mark the chat
-seen (`usePanel`, `hooks/use-panel.ts`). The panel keeps the tab in the browser as it keeps the
-others ([`ui.md`](ui.md)).
+At `/projects/<project>/conversations/<conversation>`, under the project's address, by its id, the
+project's route opens the conversation's transcript where a work item's session log opens
+(`ConversationOverlay`, `frontend/src/components/overlay/conversation-overlay.tsx`;
+[`work.md`](work.md#the-session-log)): off a phone in the session log's popover, over the tab the
+project's tab line showed last, and on a phone as a view pushed over the tabs
+([`projects.md`](projects.md#a-project-on-a-phone)). The box's title and the line's title and Open
+go there, and on a phone a tap on the line ([`timeline.md`](timeline.md#the-timeline)). It reads the
+conversation from the timeline's read, so it moves as the timeline does, and an address that names
+no conversation of the project, or a read that failed, reads "The conversation did not load."
 
-**`GET /api/projects/<id>/conversations`** answers `{conversations}`, each `{id, environment: {id,
-name}, session, opened_at, closed_at, close_cause, answering}`, whoever opened it, in the order
-they opened; `answering` is whether Pilot answers in it, its Session `held`, `starting` or
-`running`, the states a Stop ends. **`POST /api/projects/<id>/conversations/<conversation
-id>/stop`**, no body, is a chat's Stop of Pilot's answer in it, by the signed-in person
-(`ConversationService.stop`, which locks the project's row before `stop_chat` locks the
-Session's), and answers the conversation, `answering` false; it is a `404` for an unknown id or
-another project's, and a `409` for a caller who has not chosen a handle and where Pilot is not
-answering, in the chat's Stop's words. Both are in `backend/app/api/project_conversations.py`,
-behind the API's `editor` gate. A conversation's records are its Session's, read and streamed by
-the session routes by its id ([`sessions.md`](sessions.md)).
+- **Its head**: the conversation's icon and "Conversation", `Conversation <id>` its tooltip, over
+  the caller's environment, linked as an environment is (`EnvironmentLink`, [`ui.md`](ui.md)),
+  ` · <session>` where the call named one, and " · Open" or " · Closed"; while Pilot answers, Stop.
+  It has no Discuss.
+- **Its body** is the transcript as a chat's (`ChatSection`, [`chats.md`](chats.md#the-chat-tab)),
+  streamed from its first record: the caller's messages on the right under the environment's name,
+  Pilot's replies with their steps, the working cue and the phantom, and "Conversation closed ·
+  <time>" where it closed. It stays at its end while it grows, until the reader scrolls away. It
+  has no composer: no person writes into a conversation.
+
+## Its Stop
+
+**`POST /api/projects/<id>/conversations/<conversation id>/stop`**, no body, is a chat's Stop of
+Pilot's answer in the conversation, by the signed-in person (`ConversationService.stop`, which
+locks the project's row before `stop_chat` locks the Session's), and answers the conversation as
+`{id, environment: {id, name}, session, opened_at, closed_at, close_cause, answering}`, `answering`
+false (`ConversationReadService.one_of_project`); it is a `404` for an unknown id or another
+project's, and a `409` for a caller who has not chosen a handle and where Pilot is not answering,
+in the chat's Stop's words. It is in `backend/app/api/project_conversations.py`, behind the API's
+`editor` gate. The box's Stop and the transcript's (`useStopConversation`,
+`hooks/use-conversations.ts`) take it at once, with no question first, where a work item's Stop
+asks ([`work.md`](work.md)), and its answer clears `answering` in the timeline as read, so that
+neither shows Stop again before the event's read lands. A conversation's records are its Session's,
+read and streamed by the session routes by its id ([`sessions.md`](sessions.md)).
 
 ## Testing it
 
 The backend's tests are `tests/services/test_conversation_service.py` (the opening, the caller's
 row, several at once, the refusals, the later messages, the notice, the store's update, the
 interrupt, the end, the transitions and a message meeting one, the transcript, a person's Stop),
-`tests/services/test_conversation_read_service.py` (whose it is, the reply, the project's list),
-`TestConversation` in `test_brief_service.py`, `TestCloseConversations` in
-`test_chat_close_service.py`, `tests/api/test_conversations.py` and
-`tests/api/test_project_conversations.py`, `tests/models/test_conversation.py` and the
-revision's test, `tests/migrations/test_0043_conversations.py`; the tools are in
+`tests/services/test_conversation_read_service.py` (whose it is, the caller's list, one of the
+project's, the reply), `tests/services/test_conversation_timeline.py` (the title's every step, the
+place's edges, whether Pilot answers, the title's moves), `TestConversations` in
+`test_timeline_service.py`, `TestConversation` in `test_brief_service.py`,
+`TestCloseConversations` in `test_chat_close_service.py`, `tests/api/test_conversations.py` and
+`tests/api/test_project_conversations.py` (the Stop), `tests/models/test_conversation.py` and the
+revisions' tests, `tests/migrations/test_0043_conversations.py` and
+`test_0063_a_conversation_on_the_timeline.py`; the tools are in
 `tests/pilot_mcp/` ([`mcp.md`](mcp.md#testing-it)). `tests/support/chats.py`'s
 `open_conversation(opener=)` writes a conversation with its first Turn, and `close_conversation`
 closes one.
 
-The browser's spec is `frontend/tests/chat/conversations-tab.spec.ts`. The `conversations`
+The browser's specs are `frontend/tests/timeline/conversations.spec.ts`, the box and the line,
+and `frontend/tests/chat/conversation-transcript.spec.ts`, the transcript. The `conversations`
 fixture (`frontend/tests/support/conversations.ts`) gives a spec a calling session:
 `conversations.caller(<environment name>, <session>)`, a service user of its own on a connection of
 its own, calling from an environment the record names, which opens a conversation as the surface
 does (`start`), sends its next message (`send`) and ends it (`end`); the conversation's session
 runs in the store's fake environment as a chat's does, and the spec plays its turns through
-`controller` ([`chats.md`](chats.md#testing-it)). `list` and `stop` are the signed-in person's.
-The `conversationsTab` page object (`tests/support/page-objects/conversations-page.ts`) reads the
-tab, a conversation's head and transcript, and waits for the list's read, a conversation's stream
-and a Stop's success.
+`controller` ([`chats.md`](chats.md#testing-it)). `idle` waits, as the signed-in person, until the
+timeline's read says Pilot no longer answers in a conversation. The `timeline` page object reads
+the box and the line (`conversation(id)`, [`timeline.md`](timeline.md#testing-it)), and the
+`conversation` page object (`tests/support/page-objects/conversation-page.ts`) the transcript's
+head and body; it opens the transcript at its address once its stream reads live (`open`) and
+waits for a Stop's success (`stopped`).
