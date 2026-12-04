@@ -5,8 +5,8 @@ and `ix_transcripts_first_call_at`, plain B-trees: a series finds the
 Sessions, the Turns, the Work Units and the conversations before its range
 by where each starts, the latest first.
 
-Revision ID: 0062
-Revises: 0061
+Revision ID: 0065
+Revises: 0064
 Create Date: 2026-12-04
 
 """
@@ -15,8 +15,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0062"
-down_revision: str | None = "0061"
+revision: str = "0065"
+down_revision: str | None = "0064"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
