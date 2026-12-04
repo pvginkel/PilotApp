@@ -275,15 +275,16 @@ PARTS = (
     ),
     Part(
         "kind_order",
-        "In order: each leg by its start, its outliers judged among its role,"
-        " with the marker of a role's configuration",
+        "In order: each unit of the kind most often in a role, by its start,"
+        " its outliers judged among its role, with the marker of a role's"
+        " configuration",
         "t={t}&by={in_roles}&p=order&m=cost.sum",
         "/api/dashboard/series",
     ),
     Part(
         "kind_dots",
-        "In order: each errand by its start, its conversations as dots, each"
-        " with its role",
+        "In order: each unit of the widest kind of work by its start, its"
+        " conversations as dots, each with its role",
         "t={t}&by={widest}&p=order&m=cost.median.conversation",
         "/api/dashboard/series",
     ),
