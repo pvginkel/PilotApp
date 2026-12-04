@@ -111,6 +111,11 @@ test.describe('The Chat tab’s composer', () => {
     // Four lines typed: the composer three lines taller, the transcript's end still clear of it.
     await chat.field.fill('One\nTwo\nThree\nFour');
     await expect.poll(async () => (await measure()).height).toBe(at.height + 3 * 24);
+    // The padding follows the height through a ResizeObserver, a frame after it: wait for it to catch up.
+    await expect.poll(async () => {
+      const now = await measure();
+      return now.padding - now.height;
+    }).toBe(16);
     const grown = await measure();
     expect(grown.padding).toBe(16 + grown.height);
     expect(grown.toEnd).toBeLessThan(2);
