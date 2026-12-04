@@ -46,6 +46,7 @@ from sqlalchemy import (
     select,
     text,
 )
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.expression import FromClause
 from sqlalchemy.types import TypeEngine
@@ -180,11 +181,11 @@ _OF_A_CALL: tuple[tuple[str, str, TypeEngine[Any]], ...] = (
     ("avoidable_kind_code", "c.avoidable_kind_code", Text()),
 )
 
-_CALLS = (
-    "SELECT "
-    + ", ".join(f"{expression} AS {name}" for name, expression, _ in _OF_A_CALL)
-    + " FROM calls AS c LEFT JOIN launches AS l ON l.id = c.launch_id"
+_OF_ITS_CALL = ", ".join(
+    f"{expression} AS {name}" for name, expression, _ in _OF_A_CALL
 )
+
+_CALLS = f"SELECT {_OF_ITS_CALL} FROM calls AS c LEFT JOIN launches AS l ON l.id = c.launch_id"
 
 _UNCOLLECTED = """NOT EXISTS (
     SELECT FROM transcripts AS x
@@ -225,64 +226,82 @@ JOIN sessions AS s ON s.id = t.session_id
 LEFT JOIN transcripts AS x ON x.session_id = s.conversation_id AND x.agent_id IS NULL
 """
 
+# A Call's own occurrences, each its kind, whether the Call has one, and the
+# model a fallback's Call was answered by; each at the Call's completion.
+_OCCURRED = (
+    ("rewind", "c.rewind", "NULL"),
+    ("cache_miss", "c.cache_miss", "NULL"),
+    ("past_ttl", "c.past_ttl", "NULL"),
+    ("model_fallback", "c.requested_model_code IS NOT NULL", "c.model_code"),
+    ("max_tokens", "c.stop_reason_code = 'max_tokens'", "NULL"),
+    ("refusal", "c.stop_reason_code = 'refusal'", "NULL"),
+)
+_OCCURRENCES = ",\n    ".join(
+    f"('{kind}', {occurred}, {_ERROR[kind]}, {model})"
+    for kind, occurred, model in _OCCURRED
+)
+_ANY_OCCURRED = " OR ".join(occurred for _, occurred, _ in _OCCURRED)
+
 # What the other entities record, each under its Event Kind: a Call's own,
-# with its Compaction's; a Tool Call's; and a failed Hook Run's, held on the
+# its Compaction's; a Tool Call's; and a failed Hook Run's, held on the
 # last Call of the Prompt whose run it ended. `source_id` is the id of the row
-# that records it, and the detail's columns are those of its source.
+# that records it, and the detail's columns are those of its source. Each
+# kind joins its own Call, `c` with its Launch `l`, inside its branch, and
+# takes its moment from its own row: PostgreSQL pushes a condition on the
+# union's columns into each branch, so that a conversation's or a window's
+# condition bounds the scan of each kind's own rows, a Call's own
+# occurrences' by the Call's completion.
 _EVENT = f"""
-SELECT o.event_id, o.source_id, o.kind_code, o.is_error, o.at, o.detail, o.tool_code,
-    o.saved_characters, o.denial_kind_code, o.hook_command, o.trigger_code,
-    o.fallback_model_code, calls.*
-FROM (
-    SELECT e.id AS event_id, e.id AS source_id, e.call_id, e.kind_code, k.is_error, e.at,
-        e.detail, NULL AS tool_code, NULL::integer AS saved_characters,
-        NULL AS denial_kind_code, NULL AS hook_command, NULL AS trigger_code,
-        NULL AS fallback_model_code
-    FROM events AS e JOIN event_kinds AS k ON k.code = e.kind_code
-    UNION ALL
-    SELECT NULL, c.id, c.id, o.kind_code, o.is_error, o.at, NULL, NULL, NULL, NULL, NULL,
-        o.trigger_code, o.model_code
-    FROM calls AS c
-    LEFT JOIN compactions AS m ON m.id = c.compaction_id
-    CROSS JOIN LATERAL (VALUES
-        ('compaction', m.id IS NOT NULL, {_ERROR["compaction"]}, m.at, m.trigger_code,
-            NULL),
-        ('rewind', c.rewind, {_ERROR["rewind"]}, c.completed_at, NULL, NULL),
-        ('cache_miss', c.cache_miss, {_ERROR["cache_miss"]}, c.completed_at, NULL, NULL),
-        ('past_ttl', c.past_ttl, {_ERROR["past_ttl"]}, c.completed_at, NULL, NULL),
-        ('model_fallback', c.requested_model_code IS NOT NULL,
-            {_ERROR["model_fallback"]}, c.completed_at, NULL, c.model_code),
-        ('max_tokens', c.stop_reason_code = 'max_tokens',
-            {_ERROR["max_tokens"]}, c.completed_at, NULL, NULL),
-        ('refusal', c.stop_reason_code = 'refusal', {_ERROR["refusal"]}, c.completed_at,
-            NULL, NULL)
-    ) AS o (kind_code, occurred, is_error, at, trigger_code, model_code)
-    WHERE o.occurred
-    UNION ALL
-    SELECT NULL, r.id, r.call_id, o.kind_code, o.is_error,
-        coalesce(r.returned_at, r.requested_at), NULL, r.tool_code, o.saved_characters,
-        o.denial_kind_code, NULL, NULL, NULL
-    FROM tool_calls AS r
-    CROSS JOIN LATERAL (VALUES
-        ('output_saved', r.saved_characters IS NOT NULL, {_ERROR["output_saved"]},
-            r.saved_characters, NULL),
-        ('denied', r.denial_kind_code IS NOT NULL, {_ERROR["denied"]}, NULL,
-            r.denial_kind_code)
-    ) AS o (kind_code, occurred, is_error, saved_characters, denial_kind_code)
-    WHERE o.occurred
-    UNION ALL
-    SELECT NULL, h.id, c.id, 'hook_error', {_ERROR["hook_error"]}, c.completed_at, NULL,
-        NULL, NULL, NULL, h.command, NULL, NULL
-    FROM hook_runs AS h
-    JOIN prompts AS p ON p.id = h.prompt_id
-    CROSS JOIN LATERAL (
-        SELECT last.id, last.completed_at FROM calls AS last
-        WHERE last.transcript_id = p.transcript_id AND last.prompt_id = p.id
-        ORDER BY last.position DESC LIMIT 1
-    ) AS c
-    WHERE h.failed
-) AS o
-JOIN ({_CALLS}) AS calls ON calls.call_id = o.call_id
+SELECT e.id AS event_id, e.id AS source_id, e.kind_code, k.is_error, e.at, e.detail,
+    NULL AS tool_code, NULL::integer AS saved_characters, NULL AS denial_kind_code,
+    NULL AS hook_command, NULL AS trigger_code, NULL AS fallback_model_code,
+    {_OF_ITS_CALL}
+FROM events AS e
+JOIN event_kinds AS k ON k.code = e.kind_code
+JOIN calls AS c ON c.id = e.call_id
+LEFT JOIN launches AS l ON l.id = c.launch_id
+UNION ALL
+SELECT NULL, c.id, 'compaction', {_ERROR["compaction"]}, m.at, NULL, NULL, NULL, NULL,
+    NULL, m.trigger_code, NULL, {_OF_ITS_CALL}
+FROM compactions AS m
+JOIN calls AS c ON c.transcript_id = m.transcript_id AND c.compaction_id = m.id
+LEFT JOIN launches AS l ON l.id = c.launch_id
+UNION ALL
+SELECT NULL, c.id, o.kind_code, o.is_error, c.completed_at, NULL, NULL, NULL, NULL, NULL,
+    NULL, o.model_code, {_OF_ITS_CALL}
+FROM calls AS c
+LEFT JOIN launches AS l ON l.id = c.launch_id
+CROSS JOIN LATERAL (VALUES
+    {_OCCURRENCES}
+) AS o (kind_code, occurred, is_error, model_code)
+WHERE ({_ANY_OCCURRED}) AND o.occurred
+UNION ALL
+SELECT NULL, r.id, o.kind_code, o.is_error, coalesce(r.returned_at, r.requested_at), NULL,
+    r.tool_code, o.saved_characters, o.denial_kind_code, NULL, NULL, NULL, {_OF_ITS_CALL}
+FROM tool_calls AS r
+JOIN calls AS c ON c.transcript_id = r.transcript_id AND c.id = r.call_id
+LEFT JOIN launches AS l ON l.id = c.launch_id
+CROSS JOIN LATERAL (VALUES
+    ('output_saved', r.saved_characters IS NOT NULL, {_ERROR["output_saved"]},
+        r.saved_characters, NULL),
+    ('denied', r.denial_kind_code IS NOT NULL, {_ERROR["denied"]}, NULL,
+        r.denial_kind_code)
+) AS o (kind_code, occurred, is_error, saved_characters, denial_kind_code)
+WHERE (r.saved_characters IS NOT NULL OR r.denial_kind_code IS NOT NULL) AND o.occurred
+UNION ALL
+SELECT NULL, h.id, 'hook_error', {_ERROR["hook_error"]}, c.completed_at, NULL, NULL, NULL,
+    NULL, h.command, NULL, NULL, {_OF_ITS_CALL}
+FROM hook_runs AS h
+JOIN prompts AS p ON p.id = h.prompt_id
+CROSS JOIN LATERAL (
+    SELECT last.id FROM calls AS last
+    WHERE last.transcript_id = p.transcript_id AND last.prompt_id = p.id
+    ORDER BY last.position DESC LIMIT 1
+) AS last
+JOIN calls AS c
+    ON c.transcript_id = p.transcript_id AND c.prompt_id = p.id AND c.id = last.id
+LEFT JOIN launches AS l ON l.id = c.launch_id
+WHERE h.failed
 """
 
 
@@ -569,7 +588,8 @@ def own_joins(sitting_gap: timedelta) -> tuple[Join, ...]:
             "quota_week",
             _quota_week,
             lambda row: and_(
-                _quota_week.c.starts_at <= row["at"], row["at"] < _quota_week.c.ends_at
+                _quota_week.c.starts_at == _week_start(row["at"]),
+                row["at"] < _quota_week.c.ends_at,
             ),
         ),
         Join("sitting", sitting, lambda row: sitting.c.id == _main_id(row)),
@@ -591,6 +611,25 @@ def own_joins(sitting_gap: timedelta) -> tuple[Join, ...]:
 
 def _main_id(row: Row) -> ColumnElement[Any]:
     return row.to(BY_THREAD).c.main_id
+
+
+_week_starts = QuotaWeek.__table__.alias("week_starts")
+_WEEK_STARTS = select(
+    func.array_agg(
+        aggregate_order_by(_week_starts.c.starts_at, _week_starts.c.starts_at)
+    )
+).scalar_subquery()
+"""The quota weeks' starts, in order: a read the statement runs once, not
+once a row."""
+
+
+def _week_start(at: ColumnElement[Any]) -> ColumnElement[Any]:
+    """The latest start of a quota week at or before `at`, found by a binary
+    search of the weeks' starts, none before the first; the week holds `at`
+    where `at` is before its end. An equality, which PostgreSQL joins by a
+    hash or a merge, where a test of the moment against each week's bounds
+    compares every row with every week."""
+    return _WEEK_STARTS[func.width_bucket(at, _WEEK_STARTS)]
 
 
 def version_joins(component: Component) -> tuple[Join, Join]:

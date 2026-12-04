@@ -2,16 +2,18 @@
 (F154.3; DB decision 79.42), and the joins their rows reach it through."""
 
 from collections.abc import Generator, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from flask import Flask
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.dashboard.catalogue import Catalogue
 from app.dashboard.facts import (
     BY_SESSION,
     BY_THREAD,
@@ -28,13 +30,14 @@ from app.dashboard.facts import (
     read_event_key,
     unit_join,
 )
-from app.dashboard.planner import plan
+from app.dashboard.planner import Plan, Window, plan, series_plan
 from app.dashboard.reading import read as reading
-from app.dashboard.statements import statements
+from app.dashboard.statements import happened, statements, thread_events
 from app.extensions import db
 from app.models import Project, QuotaWeek, User
 from app.models.call import RECORDED_ELSEWHERE
 from app.services.container import ServiceContainer
+from app.services.quota_week_service import quota_weeks
 from tests.support import transcripts
 from tests.support.dashboard import GAP, Record, catalogue, labelled, read, record
 from tests.support.transcripts import OTHER, STARTED
@@ -217,10 +220,10 @@ class TestCall:
         assert tuple(flags) == (False, False, False)
 
 
-class TestCallPlan:
-    """The Call fact in a statement's plan, on a database of its own: the
-    planner's pick of a join reads the tables' sizes, which the rows a test
-    before rolled back on the worker's database leave grown."""
+class _OnItsOwnDatabase:
+    """A statement's plan, on a database of its own: the planner's pick of a
+    join reads the tables' sizes, which the rows a test before rolled back on
+    the worker's database leave grown."""
 
     @pytest.fixture
     def session(self, committed_app: Flask) -> Generator[DbSession]:
@@ -230,6 +233,10 @@ class TestCallPlan:
             engine = db.engine
         with DbSession(engine, expire_on_commit=False) as fresh:
             yield fresh
+
+
+class TestCallPlan(_OnItsOwnDatabase):
+    """The Call fact in a statement's plan."""
 
     def test_a_statement_carries_only_the_columns_it_reads(
         self, session: DbSession, held: Record
@@ -312,15 +319,139 @@ class TestCallPlan:
         assert not [node for node in nodes if node["Node Type"] == "CTE Scan"]
         assert [node.get("Alias") for node in nodes].count("by_session_s") == 1
 
+    def test_a_read_bounded_in_time_reads_the_calls_by_their_completion(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """The window's bounds reach the scan of the Calls, which the index on
+        their completion serves where it costs less than reading every
+        Call."""
+        session.connection().exec_driver_sql("SET LOCAL enable_seqscan = off")
+        held_catalogue = catalogue(session)
+        found = _found(held_catalogue, "t=all&by=project&m=cost.sum", _AN_HOUR)
+        (statement,) = statements(found, held_catalogue)
+
+        calls = [
+            node
+            for node in _nodes(_plan_of(session, statement.select))
+            if node.get("Relation Name") == "calls"
+        ]
+
+        assert [node["Index Name"] for node in calls] == ["ix_calls_completed_at"]
+        assert "completed_at >=" in calls[0]["Index Cond"]
+
+    def test_a_rows_quota_week_is_found_by_where_the_week_starts(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """An equality on the week's start, which PostgreSQL joins by a hash
+        or a merge, never each row tested against every week's bounds: with
+        nested loops off, a join that is not an equality is still one."""
+        session.connection().exec_driver_sql("SET LOCAL enable_nestloop = off")
+        held_catalogue = catalogue(session)
+        state = reading(
+            "t=all&by=project&p=time,qweek&m=cost.sum", held_catalogue, ()
+        ).state
+        found = series_plan(
+            state,
+            held_catalogue,
+            quota_weeks(session),
+            datetime(2026, 11, 20, tzinfo=UTC),
+        )
+        (statement,) = statements(found, held_catalogue)
+
+        joined = [
+            node
+            for node in _nodes(_plan_of(session, statement.select))
+            if "width_bucket" in node.get("Hash Cond", "") + node.get("Merge Cond", "")
+        ]
+
+        assert len(joined) == 1
+        assert "quota_week.starts_at" in joined[0].get(
+            "Hash Cond", joined[0].get("Merge Cond")
+        )
+
+
+_AN_HOUR: Window = ((STARTED - timedelta(minutes=30), STARTED + timedelta(minutes=30)),)
+"""A window around the record's Calls and its events."""
+
+
+class TestEventPlan(_OnItsOwnDatabase):
+    """The Event fact in a statement's plan: each kind's rows read only for
+    what the statement reads, not every Call and Tool Call first."""
+
+    def test_a_conversations_condition_reaches_each_kinds_rows(
+        self, session: DbSession, held: Record
+    ) -> None:
+        held_catalogue = catalogue(session)
+        read = thread_events(
+            _found(held_catalogue, "t=all&by=conversation&m=cost.sum"),
+            held_catalogue,
+            held.thread.id,
+        )
+
+        kinds = _kinds(_plan_of(session, read.select))
+
+        assert len(kinds) == 5
+        assert [_bounded(kind, f"'{held.thread.id}'::uuid") for kind in kinds] == [
+            True
+        ] * 5
+
+    def test_a_windows_condition_reaches_each_kinds_rows(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """A Call's own occurrences and a failed hook's by the Call's
+        completion, each other kind by its own moment."""
+        session.connection().exec_driver_sql("SET LOCAL TimeZone = 'UTC'")
+        held_catalogue = catalogue(session)
+        read = happened(
+            _found(held_catalogue, "t=all&by=project&p=lanes&m=cost.sum", _AN_HOUR),
+            held_catalogue,
+        )
+        ((start, _),) = _AN_HOUR
+        assert start is not None
+
+        kinds = _kinds(_plan_of(session, read.select))
+
+        assert len(kinds) == 5
+        assert [
+            _bounded(kind, f"'{start:%Y-%m-%d %H:%M:%S}+00'") for kind in kinds
+        ] == [True] * 5
+
+
+def _kinds(explained: dict[str, Any]) -> list[dict[str, Any]]:
+    """The branches of the Event fact's union, one a kind of source."""
+    (union,) = [node for node in _nodes(explained) if node["Node Type"] == "Append"]
+    return list(union["Plans"])
+
+
+def _bounded(branch: dict[str, Any], value: str) -> bool:
+    """Whether a scan of a table in `branch` reads only the rows a condition
+    on `value` keeps."""
+    return any(
+        value in node.get(condition, "")
+        for node in _nodes(branch)
+        if "Relation Name" in node
+        for condition in ("Index Cond", "Recheck Cond", "Filter")
+    )
+
 
 def _explained(session: DbSession, written: str) -> dict[str, Any]:
     """The plan of the one statement of a view's rows, as written."""
     held = catalogue(session)
+    (statement,) = statements(_found(held, written), held)
+    return _plan_of(session, statement.select)
+
+
+def _found(held: Catalogue, written: str, window: Window = None) -> Plan:
+    """The plan of the view as written, over `window` where one is given."""
     found = plan(
         reading(written, held, ()).state, held, (), datetime(2026, 11, 20, tzinfo=UTC)
     )
-    (statement,) = statements(found, held)
-    compiled = statement.select.compile(
+    return found if window is None else replace(found, window=window)
+
+
+def _plan_of(session: DbSession, statement: Select[Any]) -> dict[str, Any]:
+    """The plan of `statement`."""
+    compiled = statement.compile(
         session.connection(), compile_kwargs={"render_postcompile": True}
     )
     explained: dict[str, Any] = (
@@ -759,6 +890,67 @@ class TestJoins:
 
         assert weeks[0] == (None,)
         assert len(weeks) == 6
+
+    def test_a_row_falls_in_the_week_that_last_started_at_or_before_it(
+        self, session: DbSession, held: Record
+    ) -> None:
+        holding = session.execute(
+            select(QuotaWeek).where(
+                QuotaWeek.starts_at <= STARTED, STARTED < QuotaWeek.ends_at
+            )
+        ).scalar_one()
+        moments = (
+            holding.starts_at,
+            holding.ends_at - timedelta(microseconds=1),
+            holding.ends_at,
+        )
+        for call, at in zip(held.calls, moments, strict=False):
+            call.completed_at = at
+        session.flush()
+
+        weeks = dict(
+            read(
+                session,
+                catalogue(session),
+                "call",
+                lambda row: row["at"],
+                lambda row: row.to("quota_week").c.starts_at,
+            )
+        )
+
+        assert [weeks[at] for at in moments] == [
+            holding.starts_at,
+            holding.starts_at,
+            holding.ends_at,
+        ]
+
+    def test_a_row_in_no_week_has_none_though_a_week_starts_before_it(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """A week that ends before the row's moment does not hold it: one
+        between two weeks, past the last week's end."""
+        last = session.scalar(select(func.max(QuotaWeek.ends_at)))
+        holding = session.execute(
+            select(QuotaWeek).where(
+                QuotaWeek.starts_at <= STARTED, STARTED < QuotaWeek.ends_at
+            )
+        ).scalar_one()
+        session.delete(holding)
+        held.calls[1].completed_at = last + timedelta(days=1)
+        session.flush()
+
+        weeks = dict(
+            read(
+                session,
+                catalogue(session),
+                "call",
+                lambda row: row["at"],
+                lambda row: row.to("quota_week").c.starts_at,
+            )
+        )
+
+        assert weeks[held.calls[0].completed_at] is None
+        assert weeks[held.calls[1].completed_at] is None
 
     def test_a_row_reaches_the_compaction_it_follows(
         self, session: DbSession, held: Record

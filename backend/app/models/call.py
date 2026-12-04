@@ -164,6 +164,9 @@ class Call(db.Model):  # type: ignore[name-defined]
         Index("ix_calls_underived", "id", postgresql_where=text("rewind IS NULL")),
         # Read when a Launch goes, to clear the Calls made in it.
         Index("ix_calls_launch_id", "launch_id"),
+        # Read by the dashboard's reads bounded in time (DB §7.6). A B-tree:
+        # the rows lie in no time order on disk, which a BRIN index needs.
+        Index("ix_calls_completed_at", "completed_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
