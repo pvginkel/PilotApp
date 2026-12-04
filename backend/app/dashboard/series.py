@@ -52,8 +52,9 @@ from sqlalchemy.orm import Session
 from app.dashboard import statements as statement
 from app.dashboard.address import Address, AddressService, View
 from app.dashboard.bounds import Bounds
-from app.dashboard.catalogue import COUNT, Dimension, Marker
+from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Marker
 from app.dashboard.dimensions import ROLE
+from app.dashboard.facts import CALL
 from app.dashboard.outliers import LEAST, outliers, quantile
 from app.dashboard.planner import (
     Measured,
@@ -226,6 +227,16 @@ def rolling(
         if value is not None:
             seen.append(value)
     return tuple(bands)
+
+
+def marked(catalogue: Catalogue) -> tuple[Marker, ...]:
+    """The markers a series reads, in the catalogue's order: each whose
+    dimension the Calls offer, and the configuration's, which has none."""
+    return tuple(
+        marker
+        for marker in catalogue.markers
+        if marker.dimension is None or CALL.key in catalogue.offered(marker.dimension)
+    )
 
 
 def start_of(window: Window) -> datetime | None:
@@ -528,40 +539,39 @@ class _Drawer:
         if not places:
             return ()
         low, high = min(places), max(places)
+        drawn = marked(self.catalogue)
+        read = self.ran(statement.markers(self.plan, self.catalogue, drawn))
         found: list[Sighting | Shift] = []
-        for marker in self.catalogue.markers:
+        for index, marker in enumerate(drawn):
             if marker.dimension is None:
-                found += self.shifts(marker, low, high)
-                continue
-            if not self.catalogue.offered(marker.dimension):
+                changed = [
+                    Shift(
+                        marker.key,
+                        row.role,
+                        Configuration(row.model, row.effort),
+                        Configuration(row.model_before, row.effort_before),
+                        row.at,
+                    )
+                    for row in read
+                    if row.marker is None and low <= row.at <= high
+                ]
+                found += changed[-MARKERS:]
                 continue
             seen = sorted(
-                self.ran(
-                    statement.sightings(self.plan, self.catalogue, marker.dimension)
+                (
+                    (row.at, row._mapping[f"m{index}"])
+                    for row in read
+                    if row.marker == index
                 ),
-                key=lambda row: (row.at, str(row.v)),
+                key=lambda one: (one[0], str(one[1])),
             )
-            changes = [
-                Sighting(marker.key, row.v, previous.v, row.at)
-                for previous, row in zip(seen, seen[1:], strict=False)
-                if low <= row.at <= high
+            sighted = [
+                Sighting(marker.key, value, before, at)
+                for (_, before), (at, value) in zip(seen, seen[1:], strict=False)
+                if low <= at <= high
             ]
-            found += changes[-MARKERS:]
+            found += sighted[-MARKERS:]
         return tuple(found)
-
-    def shifts(self, marker: Marker, low: datetime, high: datetime) -> list[Shift]:
-        changed = [
-            Shift(
-                marker.key,
-                row.role,
-                Configuration(row.model, row.effort),
-                Configuration(row.model_before, row.effort_before),
-                row.at,
-            )
-            for row in self.ran(statement.shifts(self.plan, self.catalogue))
-            if low <= row.at <= high
-        ]
-        return changed[-MARKERS:]
 
     def ran(self, read: Read) -> Sequence[Any]:
         return self.db.execute(read.select).all()
@@ -594,8 +604,9 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
     """A view in order or over time as the file of states holds its series:
     the dimension asked, the band's length, each panel's drawing and what
     its band rolls over, the statements of its rows as `statements.described`
-    gives them, the statements of its dots, its markers' kinds, each with the
-    fact it reads, and its events strip's; none for a view with no series."""
+    gives them, the statements of its dots, its markers' kinds with the
+    statement that reads them all, and its events strip's; none for a view
+    with no series."""
     state = view.address.state
     if state.presentation not in ("order", "time"):
         return None
@@ -631,19 +642,12 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
     }
     if dots:
         entry["dots"] = dots
+    kinds = marked(catalogue)
     entry["markers"] = (
-        [
-            {
-                "kind": marker.key,
-                **read_described(
-                    statement.shifts(found, catalogue)
-                    if marker.dimension is None
-                    else statement.sightings(found, catalogue, marker.dimension)
-                ),
-            }
-            for marker in catalogue.markers
-            if marker.dimension is None or catalogue.offered(marker.dimension)
-        ]
+        {
+            "kinds": [marker.key for marker in kinds],
+            **read_described(statement.markers(found, catalogue, kinds)),
+        }
         if on_a_line(by)
         else None
     )

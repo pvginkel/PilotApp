@@ -37,11 +37,12 @@ A series reads more, each a statement of one fact (`Read`):
   time; and **the items before the range** of a measure drawn as its items'
   dots, the last to start before the window, each item's figure over all
   its rows;
-- **the first sightings** of a marker's dimension: each value's first
-  moment, under the scope over all time;
-- **a role's configuration's changes**, on the Calls under the scope over
-  all time: each Work Unit with a role, at its start, else its first
-  Call's, its model and effort those of its first Call on a main thread,
+- **the markers**, one statement on the Calls under the scope over all
+  time, which reads them once: grouped once by every marker's dimension and
+  by each Work Unit with a role, its model and effort, its rows on a main
+  thread alone; then over those few rows by a grouping set apiece, each
+  dimension's values with their first moment, and each unit at its start,
+  else its first Call's, its model and effort those of its first Call,
   where they differ from those of the unit of the same role before it, by a
   window's lag;
 - **the events by bucket**: by the By and the event's kind, their count and
@@ -106,6 +107,7 @@ from sqlalchemy import (
     func,
     literal,
     not_,
+    null,
     or_,
     select,
     true,
@@ -115,7 +117,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.sql.functions import FunctionElement
 
 from app.dashboard.assembly import EVENT_KIND
-from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Row
+from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Marker, Row
 from app.dashboard.dimensions import ROLE
 from app.dashboard.facts import CALL, DETAIL
 from app.dashboard.planner import (
@@ -823,88 +825,139 @@ class _Builder:
             select(rows.c.b, _shared(rows.c.role).label("role")).group_by(rows.c.b)
         )
 
-    def shifts(self) -> Read:
+    def markers(self, markers: Sequence[Marker]) -> Read:
         role = self.catalogue.dimension(ROLE).path(self.row)
-        model = self.row["model_code"]
-        where = [
-            *self.scoped(),
-            role.is_not(None),
-            model.is_not(None),
-            self.row.to("thread").c.agent_id.is_(None),
+        values = {
+            index: self.catalogue.dimension(marker.dimension).path(self.row)
+            for index, marker in enumerate(markers)
+            if marker.dimension is not None
+        }
+        shifts = any(marker.dimension is None for marker in markers)
+        scoped = self.scoped()
+        columns = [value.label(f"m{index}") for index, value in values.items()]
+        kept: list[ColumnElement[bool]] = [
+            value.is_not(None) for value in values.values()
         ]
-        calls = (
-            select(
-                self.row["work_unit_id"].label("unit"),
-                self.row.to("unit").c.started_at.label("started"),
-                role.label("role"),
-                model.label("model"),
-                self.row["effort"].label("effort"),
-                self.row["at"].label("at"),
+        if shifts:
+            model = self.row["model_code"]
+            ran = and_(
+                role.is_not(None),
+                model.is_not(None),
+                self.row.to("thread").c.agent_id.is_(None),
             )
+            columns += [
+                case((ran, value)).label(name)
+                for name, value in (
+                    ("unit", self.row["work_unit_id"]),
+                    ("role", role),
+                    ("model", model),
+                    ("effort", self.row["effort"]),
+                    ("started", self.row.to("unit").c.started_at),
+                )
+            ]
+            kept.append(ran)
+        rows = (
+            select(*columns, self.row["at"].label("at"))
             .select_from(self.row.source())
-            .where(*where)
+            .where(*scoped, or_(*kept))
             .subquery("r")
         )
-        grouped = (calls.c.unit, calls.c.role, calls.c.model, calls.c.effort)
-        runs = (
+        seen = [rows.c[f"m{index}"] for index in values]
+        run = [rows.c.unit, rows.c.role, rows.c.model, rows.c.effort] if shifts else []
+        grouped = (
             select(
-                *grouped,
-                func.coalesce(func.max(calls.c.started), func.min(calls.c.at)).label(
-                    "at"
-                ),
-                func.min(calls.c.at).label("first"),
+                *seen,
+                *run,
+                func.min(rows.c.at).label("first"),
+                *([func.max(rows.c.started).label("started")] if shifts else []),
             )
-            .group_by(*grouped)
+            .group_by(*seen, *run)
             .subquery("g")
         )
+        flagged = [grouped.c[f"m{index}"] for index in values]
+        if shifts:
+            flagged.append(grouped.c.unit)
+        flag = func.grouping(*flagged)
+        every = (1 << len(flagged)) - 1
+        alone = {
+            index: every - (1 << (len(flagged) - 1 - place))
+            for place, index in enumerate(values)
+        }
+        first = func.min(grouped.c.first)
+        sets = [tuple_(grouped.c[f"m{index}"]) for index in values]
+        held = [
+            and_(flag == alone[index], grouped.c[f"m{index}"].is_not(None))
+            for index in values
+        ]
+        moment: ColumnElement[Any] = first
+        if shifts:
+            unit = (grouped.c.unit, grouped.c.role, grouped.c.model, grouped.c.effort)
+            sets.append(tuple_(*unit))
+            held.append(and_(flag == every - 1, grouped.c.unit.is_not(None)))
+            moment = case(
+                (flag == every - 1, func.coalesce(func.max(grouped.c.started), first)),
+                else_=first,
+            )
+        marker = (
+            case({bits: index for index, bits in alone.items()}, value=flag)
+            if alone
+            else null()
+        )
+        found = (
+            select(
+                marker.label("marker"),
+                *(grouped.c[f"m{index}"] for index in values),
+                *(unit if shifts else ()),
+                moment.label("at"),
+                first.label("first"),
+            )
+            .group_by(func.grouping_sets(*sets))
+            .having(or_(*held))
+            .subquery("s")
+        )
+        if not shifts:
+            return self.read(select(*found.c).order_by(found.c.at))
         ranked = select(
-            *runs.c,
+            *found.c,
             func.row_number()
             .over(
-                partition_by=runs.c.unit,
-                order_by=(runs.c.first, runs.c.model, runs.c.effort),
+                partition_by=(found.c.marker, found.c.unit),
+                order_by=(found.c.first, found.c.model, found.c.effort),
             )
             .label("n"),
         ).subquery("f")
         order = (ranked.c.at, ranked.c.unit)
+        among = (ranked.c.marker, ranked.c.role)
         followed = (
             select(
-                ranked.c.role,
-                ranked.c.model,
-                ranked.c.effort,
-                ranked.c.at,
+                *(column for column in ranked.c if column.name not in ("n", "first")),
                 func.lag(ranked.c.model)
-                .over(partition_by=ranked.c.role, order_by=order)
+                .over(partition_by=among, order_by=order)
                 .label("model_before"),
                 func.lag(ranked.c.effort)
-                .over(partition_by=ranked.c.role, order_by=order)
+                .over(partition_by=among, order_by=order)
                 .label("effort_before"),
             )
-            .where(ranked.c.n == 1)
+            .where(or_(ranked.c.marker.is_not(None), ranked.c.n == 1))
             .subquery("c")
         )
         return self.read(
-            select(*followed.c)
+            select(*(column for column in followed.c if column.name != "unit"))
             .where(
-                followed.c.model_before.is_not(None),
                 or_(
-                    followed.c.model.is_distinct_from(followed.c.model_before),
-                    followed.c.effort.is_distinct_from(followed.c.effort_before),
-                ),
+                    followed.c.marker.is_not(None),
+                    and_(
+                        followed.c.model_before.is_not(None),
+                        or_(
+                            followed.c.model.is_distinct_from(followed.c.model_before),
+                            followed.c.effort.is_distinct_from(
+                                followed.c.effort_before
+                            ),
+                        ),
+                    ),
+                )
             )
             .order_by(followed.c.at, followed.c.role)
-        )
-
-    def sightings(self, dimension: Dimension) -> Read:
-        value = dimension.path(self.row)
-        rows = (
-            select(value.label("v"), self.row["at"].label("at"))
-            .select_from(self.row.source())
-            .where(*self.scoped(), value.is_not(None))
-            .subquery("r")
-        )
-        return self.read(
-            select(rows.c.v, func.min(rows.c.at).label("at")).group_by(rows.c.v)
         )
 
     def counted(self, kind: Dimension, error: Dimension) -> Read:
@@ -1510,22 +1563,17 @@ def roles(found: Plan, catalogue: Catalogue, fact: str) -> Read:
     return _Builder(found, catalogue, fact).roles()
 
 
-def shifts(found: Plan, catalogue: Catalogue) -> Read:
-    """Each change in a role's configuration as it ran, under the plan's
-    scope over all time, in the order of its moment, its unit's start, else
-    its first Call's: a Work Unit with a role whose model or effort, those
-    of its first Call on a main thread, differ from those of the unit of the
-    same role before it, with those."""
-    return _Builder(_all_time(found), catalogue, CALL.key).shifts()
-
-
-def sightings(found: Plan, catalogue: Catalogue, dimension: str) -> Read:
-    """Each value of the dimension with its first moment, on the first fact
-    that offers it, under the plan's scope over all time."""
-    fact = catalogue.offered(dimension)[0]
-    return _Builder(_all_time(found), catalogue, fact).sightings(
-        catalogue.dimension(dimension)
-    )
+def markers(found: Plan, catalogue: Catalogue, kinds: Sequence[Marker]) -> Read:
+    """Every marker of `kinds` in one statement on the Calls, under the
+    plan's scope over all time, each row's `marker` its place in `kinds`:
+    for a marker with a dimension, each value as `m` and that place, with
+    its first moment `at`; for one with none, `marker` none, each change in
+    a role's configuration as it ran, in the order of its moment, its
+    unit's start, else its first Call's: a Work Unit with a role whose
+    model and effort, those of its first Call on a main thread, differ from
+    those of the unit of the same role before it, `model_before` and
+    `effort_before`."""
+    return _Builder(_all_time(found), catalogue, CALL.key).markers(kinds)
 
 
 def counted(found: Plan, catalogue: Catalogue, kind: str, error: str) -> Read:

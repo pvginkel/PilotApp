@@ -361,16 +361,16 @@
               "joins": []
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": []
@@ -435,16 +435,16 @@
               ]
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": [
@@ -536,16 +536,16 @@
               "joins": []
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": []
@@ -608,16 +608,16 @@
               ]
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": [
@@ -962,19 +962,19 @@
               ]
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "by_session",
-                "by_thread",
-                "project",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "by_session",
+              "by_thread",
+              "project",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": [
@@ -1478,16 +1478,16 @@
               ]
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": []
@@ -1621,16 +1621,16 @@
               "items": "conversation"
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": []
@@ -1795,16 +1795,16 @@
               "items": "conversation"
             }
           ],
-          "markers": [
-            {
-              "kind": "model",
-              "fact": "call",
-              "joins": [
-                "unit",
-                "thread"
-              ]
-            }
-          ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
           "events": {
             "fact": "event",
             "joins": []

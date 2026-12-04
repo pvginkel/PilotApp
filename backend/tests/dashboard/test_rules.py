@@ -304,17 +304,15 @@ class TestAMarkerWhereARolesConfigurationChanged:
             ),
         )
 
-    def test_a_series_states_list_it_with_the_fact_it_reads(
+    def test_a_series_states_list_it_among_the_kinds_its_one_statement_reads(
         self, container: ServiceContainer, cooked: list[WorkUnit]
     ) -> None:
         view = container.address_service().view("t=all&by=course&p=order")
         entry = described(view, NOW)
 
         assert entry is not None
-        configuration = next(
-            marker for marker in entry["markers"] if marker["kind"] == "model"
-        )
-        assert configuration["fact"] == "call"
+        assert "model" in entry["markers"]["kinds"]
+        assert entry["markers"]["fact"] == "call"
 
 
 class TestOutliersAmongTheItemsOfOneRole:
