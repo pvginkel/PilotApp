@@ -2287,16 +2287,24 @@ def _no_new_work(container: ServiceContainer, supervise: Supervise) -> None:
 
 class _Answering(ServedFakeController):
     """The fake, ending each turn as soon as it is sent, as `outcomes` says
-    in turn and well once they are spent, keeping each send's message."""
+    in turn and well once they are spent, keeping each send's message. With
+    `restarts` on, the next send's environment restarts under it and is
+    running again, its controller session gone, instead."""
 
     def __init__(self, keepalive_seconds: float) -> None:
         super().__init__(keepalive_seconds)
         self.sent: list[str] = []
         self.outcomes: list[FinishOutcome] = []
+        self.restarts = False
 
     def _send(self, request: Request, env_id: str, name: str) -> Response:
         response = super()._send(request, env_id, name)
         self.sent.append((request.get_json(silent=True) or {})["message"])
+        if self.restarts:
+            self.restarts = False
+            self.restart(env_id)
+            self.set_status(env_id, "running")
+            return response
         outcome = self.outcomes.pop(0) if self.outcomes else "success"
         self.finish(env_id, name, outcome, "Fixed.")
         return response
@@ -2819,6 +2827,79 @@ class TestCreateAtTheTurnEnd:
             [],
         )
         assert len(_turns(session, run)) == 5
+
+    def test_the_draft_mended_in_the_last_refusals_turn_is_created_at_its_end(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        """D2's one try more, at the end of the turn the third refusal
+        started."""
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+        for _ in range(3):
+            _relay(relays, run)
+        _publish_draft(container, session, draft, CREATABLE)
+
+        _relay(relays, run)
+
+        assert fake.sent[1:] == [_refused(draft)] * 3
+        session.refresh(draft)
+        assert _since_birth(session, draft) == [(TransitionKind.OPENED, UserKind.AGENT)]
+        assert (len(_turns(session, run)), run.state_code) == (4, SessionState.IDLE)
+
+    def test_a_follow_up_carries_the_last_refusals_turn_on_to_its_try(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        """The follow-up's end is the end of the turn it follows up."""
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+        for _ in range(3):
+            _relay(relays, run)
+        path = f"draft-{draft.number}/project.md"
+        ingests = container.ingest_service()
+        assert ingests.ingest(path, HELD_SAVE, None, _row(session), run).held
+        _relay(relays, run)
+        assert _turns(session, run)[-1].cause_code is TurnCause.FOLLOW_UP
+        ingests.ingest(path, CREATABLE.encode(), None, _row(session), run)
+
+        _relay(relays, run)
+
+        session.refresh(draft)
+        assert _since_birth(session, draft) == [(TransitionKind.OPENED, UserKind.AGENT)]
+
+    def test_a_resume_carries_the_last_refusals_turn_on_to_its_try(
+        self,
+        session: DbSession,
+        answering: tuple[RelayService, _Answering, str],
+        container: ServiceContainer,
+        service_user: User,
+    ) -> None:
+        """A re-create's turn's end is the end of the turn it carries on."""
+        relays, fake, name = answering
+        draft, run = _called_chat(container, session, name, service_user, NO_SLUG)
+        _send(relays, session, run, THE_BRIEF, author=service_user)
+        for _ in range(3):
+            _relay(relays, run)
+        _publish_draft(container, session, draft, CREATABLE)
+        # The re-create boxes the chat to its cwd and its draft's folder.
+        for folder in (run.cwd, project_folder(draft)):
+            fake.put_file(ENV, f"{folder}/README.md", b"An invented file.\n")
+        fake.restarts = True
+
+        _relay(relays, run)
+
+        assert _turns(session, run)[-1].cause_code is TurnCause.CARRY_ON
+        session.refresh(draft)
+        assert _since_birth(session, draft) == [(TransitionKind.OPENED, UserKind.AGENT)]
 
     def test_the_bound_is_the_setting(
         self,
