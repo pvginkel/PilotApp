@@ -2027,7 +2027,12 @@ class TestTheLabelsAlone:
             walked = walker.walk()
 
         assert walked.stamps is not None
-        assert (walked.published, walked.appended, walked.labelled) == (2, 0, 2)
+        assert (
+            walked.published,
+            walked.appended,
+            walked.labels_alone,
+            walked.labelled,
+        ) == (2, 0, 2, 2)
         assert (sent, [_named(each) for each in alone]) == ([], list(threads))
         assert _modes(requests) == [["whole", "whole"]]
         assert [line.partition(", labels alone, ")[0] for line in _taken(caplog)] == [
@@ -2084,7 +2089,12 @@ class TestTheLabelsAlone:
             walked = walker.walk()
 
         assert walked.stamps is not None
-        assert (walked.published, walked.appended, walked.labelled) == (1, 0, 1)
+        assert (
+            walked.published,
+            walked.appended,
+            walked.labels_alone,
+            walked.labelled,
+        ) == (1, 0, 0, 1)
         assert [_named(each) for each in alone] == [RECIPES]
         assert [(_named(each), each.appended, each.labelling) for each in sent] == [
             (RECIPES, None, alone[0].labelling)
@@ -3431,8 +3441,8 @@ class TestAFileThatGrows:
             walker.walk()
 
         assert (
-            "A walk over 4 transcripts: 2 published, 1 of them appended and 2"
-            " labelled, 0 set aside,"
+            "A walk over 4 transcripts: 2 published, 1 of them appended, 0 labels"
+            " alone and 2 labelled, 0 set aside,"
             " 0 left for the next walk, in "
         ) in caplog.text
 

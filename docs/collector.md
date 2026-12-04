@@ -116,11 +116,12 @@ transcript whose own file went between the listing and its read logs nothing.
 walk logs it at `DEBUG`:
 
 ```
-A walk over 22874 transcripts: 12 published, 9 of them appended and 12 labelled, 0 set aside, 0 left for the next walk, in 0.9 s; the labeller 1.0.1's stamps took 0.45 s
+A walk over 22874 transcripts: 12 published, 9 of them appended, 0 labels alone and 12 labelled, 0 set aside, 0 left for the next walk, in 0.9 s; the labeller 1.0.1's stamps took 0.45 s
 ```
 
-A transcript published as its labels alone counts among the published and the labelled; Pilot's
-own line of each publication names its form ([`collection.md`](collection.md#the-door)). It ends
+A transcript published as its labels alone counts among the published and the labelled, and
+among the labels alone; Pilot's own line of each publication names its form too
+([`collection.md`](collection.md#the-door)). It ends
 "; no labeller's stamps" where no labeller answered them, and then "; Pilot was not told it ended"
 where the walk's end was not told. The walk's interval, which bounds its behind turn, leaves out the
 time the stamps and their declaration took. After its end a walk reads the clones and has

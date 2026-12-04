@@ -193,6 +193,8 @@ class Walked:
     published: int = 0
     appended: int = 0
     """Those of the published that were published appended."""
+    labels_alone: int = 0
+    """Those of the published that were published as their labels alone."""
     labelled: int = 0
     """Those of the published that carried the labeller's labels."""
     set_aside: int = 0
@@ -540,11 +542,13 @@ class Walker:
             logging.INFO
             if walked.published or walked.set_aside or walked.waiting
             else logging.DEBUG,
-            "A walk over %d transcripts: %d published, %d of them appended and %d"
-            " labelled, %d set aside, %d left for the next walk, in %.1f s; %s%s",
+            "A walk over %d transcripts: %d published, %d of them appended, %d"
+            " labels alone and %d labelled, %d set aside, %d left for the next walk,"
+            " in %.1f s; %s%s",
             walked.listed,
             walked.published,
             walked.appended,
+            walked.labels_alone,
             walked.labelled,
             walked.set_aside,
             walked.waiting,
@@ -1114,6 +1118,7 @@ class Walker:
                 )
                 walked.published += 1
                 walked.appended += appended
+                walked.labels_alone += alone
                 walked.labelled += 1
                 return True
             declared = bool(labelling.redeclared) or self._redeclared == self._declared
