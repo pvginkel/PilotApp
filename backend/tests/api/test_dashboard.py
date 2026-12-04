@@ -52,7 +52,6 @@ from tests.support import transcripts
 from tests.support.dashboard import (
     WATCHED,
     Record,
-    clock_stopped,
     commit_record,
     ended,
     engine_of,
