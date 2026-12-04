@@ -11,7 +11,8 @@
  * journal's and the project document's open it (F129.4, F169.4, F37.4), and a work item's session log's opens it (F69):
  * off a phone a popover over the tab showing, the one the line showed last, as its own address
  * draws it (F69.1); a done work item's debrief's, under it, opens the debrief there (F26.9), and
- * its full debrief's, under that, the full debrief in the debrief's place (F26.10).
+ * its full debrief's, under that, the full debrief in the debrief's place (F26.10). A
+ * conversation's opens its transcript where the session log opens (F150.24).
  * Another project's address closes them. A draft has its
  * definition chat in the timeline's place (F46.1), once the head says it is one, Create project at
  * its end once the project can be created (D119). Off a phone, what opens as a document is a tab
@@ -39,6 +40,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createFileRoute, redirect, useMatches, useNavigate, useRouter } from '@tanstack/react-router';
 import { ProjectChat } from '@/components/chat/project-chat';
 import { ItemAttachmentOverlay, ProjectAttachmentOverlay } from '@/components/overlay/attachment-overlay';
+import { ConversationOverlay } from '@/components/overlay/conversation-overlay';
 import { DebriefOverlay } from '@/components/overlay/debrief-overlay';
 import { DocumentOverlay } from '@/components/overlay/document-overlay';
 import { ItemOverlay } from '@/components/overlay/item-overlay';
@@ -109,9 +111,9 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   }, [named, address, projectId, router]);
   // The matches' address: the router takes a new location a render before the matches it draws.
   const at = useMatches({ select: (matches) => matches.at(-1)!.pathname });
-  const { route: logRoute, sessionId } = shownAt(router, at);
-  // Off a phone the session log's address names no tab: the one under it is the line's last.
-  const under = phone || sessionId === undefined ? null : tabLeftOn(projectId);
+  const { route: logRoute, sessionId, conversationId } = shownAt(router, at);
+  // Off a phone the session log's address, and a conversation's, names no tab: the one under it is the line's last.
+  const under = phone || (sessionId === undefined && conversationId === undefined) ? null : tabLeftOn(projectId);
   const pathname = under === null ? at : addressUnder(address, under.path);
   const { route, itemId, blockId, documentId, attachmentId } = shownAt(router, pathname);
   const addressed = useTimelineItem(projectId, blockId === undefined ? undefined : itemId);
@@ -142,14 +144,16 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   );
   const full = logRoute === '/_shell/projects/$address/sessions/$sessionId/debrief/full';
   const log =
-    sessionId === undefined ? null : full || logRoute === '/_shell/projects/$address/sessions/$sessionId/debrief' ? (
+    conversationId !== undefined ? (
+      <ConversationOverlay projectId={projectId} conversationId={conversationId} />
+    ) : sessionId === undefined ? null : full || logRoute === '/_shell/projects/$address/sessions/$sessionId/debrief' ? (
       <DebriefOverlay projectId={projectId} sessionId={sessionId} full={full} />
     ) : (
       <SessionLogOverlay projectId={projectId} sessionId={sessionId} />
     );
   if (phone) {
     const overlaid =
-      opened !== null || attached !== null || loose !== null || alone !== null || handbook || journal || projectDocument || sessionId !== undefined;
+      opened !== null || attached !== null || loose !== null || alone !== null || handbook || journal || projectDocument || log !== null;
     return (
       <ShownProjectContext.Provider value={shown}>
         <Estimates projectId={projectId} />
@@ -203,7 +207,7 @@ interface DeskProjectProps {
   /** The tab the address shows, or the session log's popover lies over, none for the timeline. */
   tab: DocTab | null;
   goneTo: { item: string; block: string | null } | null;
-  /** The session log, or a done work item's debrief, the address opens in its popover, or none. */
+  /** The session log, a done work item's debrief or a conversation's transcript, the address opens in its popover, or none. */
   log: ReactNode | null;
   /** What the tab showing shows. */
   children: ReactNode;
@@ -300,8 +304,8 @@ function DeskProject({ projectId, project: data, tab, goneTo, log, children }: D
 /** What an address of the project shows: its route, by its id, and its params. */
 function shownAt(router: ReturnType<typeof useRouter>, pathname: string) {
   const [routes, params] = router.getMatchedRoutes(pathname);
-  const { itemId, blockId, documentId, attachmentId, sessionId } = params as Partial<Record<string, string>>;
-  return { route: routes.at(-1)!.id, itemId, blockId, documentId, attachmentId, sessionId };
+  const { itemId, blockId, documentId, attachmentId, sessionId, conversationId } = params as Partial<Record<string, string>>;
+  return { route: routes.at(-1)!.id, itemId, blockId, documentId, attachmentId, sessionId, conversationId };
 }
 
 /** The document a block's address opens, at the block: its item, where it is a card. */

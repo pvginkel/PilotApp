@@ -9,10 +9,10 @@
  * Whether the project has had one says whether its Conversations tab shows, the panel's and the
  * phone's: unknown until the list is read.
  *
- * The tab's one write (F44): the Stop of Pilot's answer in a conversation, by any person. Its
- * answer says at once that Pilot no longer answers there, into the list as read; then every screen
- * reads again. A refusal is the query client's toast, the API's words. Its form events are
- * `conversation.stop`'s.
+ * The one write on a conversation (F44): the Stop of Pilot's answer in it, by any person, the tab's
+ * and its transcript's (conversation-overlay.tsx). Its answer says at once that Pilot no longer
+ * answers there, into the list and the timeline as read; then every screen reads again. A refusal
+ * is the query client's toast, the API's words. Its form events are `conversation.stop`'s.
  */
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,11 +23,13 @@ import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/fo
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
 type ConversationList = components['schemas']['ProjectConversationListSchema.de6f08c'];
+type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
 export type Conversation = ConversationList['conversations'][number];
 
 type ConversationsRead = ConversationList | 'pending' | 'failed';
 
 const conversationsOf = (projectId: string) => ['getProjectsConversationsByProjectId', { path: { project_id: projectId } }];
+const timelineOf = (projectId: string) => ['getProjectsTimelineByProjectId', { path: { project_id: projectId } }];
 
 /** The project's conversations as read. */
 export function useProjectConversations(projectId: string): ConversationsRead {
@@ -62,6 +64,24 @@ export function useStopConversation(projectId: string, conversationId: string) {
         trackFormSuccess('conversation.stop', fields);
         patchQueryData<ConversationList>(queryClient, conversationsOf(projectId), (list) =>
           list === undefined ? undefined : { conversations: list.conversations.map((each) => (each.id === stopped.id ? stopped : each)) },
+        );
+        patchQueryData<Timeline>(queryClient, timelineOf(projectId), (timeline) =>
+          timeline === undefined
+            ? undefined
+            : {
+                ...timeline,
+                conversations: timeline.conversations.map((each) =>
+                  each.id === stopped.id
+                    ? {
+                        ...each,
+                        answering: stopped.answering,
+                        answering_since: stopped.answering ? each.answering_since : null,
+                        closed_at: stopped.closed_at,
+                        close_cause: stopped.close_cause,
+                      }
+                    : each,
+                ),
+              },
         );
       },
       () => trackFormError('conversation.stop', fields),
