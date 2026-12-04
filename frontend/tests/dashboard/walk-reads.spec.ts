@@ -3,7 +3,7 @@
  * tab in view's rows and its quick filters' counts, once each, and nothing else, no tab out of sight,
  * no By's counts, no label and no normal form; an open filter's pane its values beside them; nothing
  * while the browser page is hidden, the same two as it shows; the walk's reads a change of state
- * supersedes cancelled. A write through a generated mutation hook reads none of the engine's. The
+ * supersedes cancelled, the counts' task once its start has answered. A write through a generated mutation hook reads none of the engine's. The
  * timing report prices each read (`backend/tools/timing/report.md`, "One walk"). The figures are the
  * tally's, on projects of the spec's own.
  */
@@ -143,7 +143,7 @@ test.describe('One walk', () => {
     expect(reads().map(pathOf).sort()).toEqual([COUNTS, ROWS]);
   });
 
-  test('’s reads a change of state supersedes are cancelled, the rows’ and the counts’, and the new state’s read', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('’s reads a change of state supersedes are cancelled, the rows’ and the counts’ task, and the new state’s read', async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     const { first, chip, more } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&${chip}`;
     const other = `t=all&by=project&m=cost.sum&${chip}`;
@@ -163,15 +163,20 @@ test.describe('One walk', () => {
       if (ENGINE.includes(new URL(request.url()).pathname)) cancelled.push(`${new URL(request.url()).pathname} ${request.failure()?.errorText}`);
     });
     const reads = dashboard.dashboardReads();
+    const cancels = dashboard.cancels();
     await more();
     const restore = await slowNetwork(page, 2000);
     const underWay = Promise.all([page.waitForRequest(isAt(ROWS)), page.waitForRequest(isAt(COUNTS))]);
+    const started = page.waitForResponse((response) => isAt(COUNTS)(response.request()));
     expect((await collection.walk()).announced).toBe(true);
     await underWay;
 
     await dashboard.go(dashboardAddress(other));
 
-    await expect.poll(() => [...cancelled].sort()).toEqual([`${COUNTS} net::ERR_ABORTED`, `${ROWS} net::ERR_ABORTED`]);
+    // The counts' start is answered, so that its task is known, and the task cancelled.
+    const task = ((await (await started).json()) as { task_id: string }).task_id;
+    await expect.poll(() => cancels()).toEqual([task]);
+    expect(cancelled).toEqual([`${ROWS} net::ERR_ABORTED`]);
     await restore();
     await expect(dashboard.rows).toHaveCount(4);
     await fetches.landed();

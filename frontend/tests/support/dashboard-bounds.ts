@@ -19,7 +19,7 @@ export class DashboardBounds {
     private readonly backendUrl: string,
   ) {}
 
-  /** The engine's timeout, left out the one the backend booted with; and its hold, By's counts waiting after their first fact until the next `set`. */
+  /** The engine's timeout, left out the one the backend booted with; and its hold, By's counts waiting after their first statement until the next `set`. */
   async set(bounds: Bounds): Promise<void> {
     const response = await this.page.request.put(`${this.backendUrl}/api/testing/dashboard-bounds`, { data: bounds });
     expect(response.status(), await response.text()).toBe(200);

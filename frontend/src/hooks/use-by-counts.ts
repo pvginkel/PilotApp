@@ -1,97 +1,72 @@
 /**
- * By's counts (F163.2, F154.6): each dimension's count of values in the view's scope, asked as By's
- * panel opens, a task whose events come over the stream: each progress update carries one fact's
- * counts, shown as they arrive, and the result all of them. They are kept for the scope they count,
- * the view's time, drill, chips and quick filters, under `FIGURES` and by no query's read
- * (`byCountsKey`): an opening in a scope counted already asks nothing, and the walk's event leaves
- * them stale, asking nothing while the panel is open, so that the next opening asks them again; the
- * counts held stay drawn until the new arrive. A count that fails stands in the banner with its
- * Retry while the panel is open. A count is asked on the stream the page holds, where it holds one,
- * and the server cancels it when that stream ends.
+ * By's counts in the page (`by-counts.ts`): asked as By's panel opens (`useByCounts`), and kept and
+ * followed by the dashboard (`useByCountTasks`), each count under way over the stream by a follower
+ * of its own (`useCountFollowed`), so that a count outlives the panel that asked it. A count that
+ * fails stands in the banner with its Retry while the panel is open.
  */
 
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { ReadFailures } from '@/hooks/use-dashboard-view';
 import { useSSETask } from '@/hooks/use-sse-task';
-import { toApiError } from '@/lib/api/api-error';
-import { api } from '@/lib/api/client';
-import { byCountsKey, KEPT_FROM_WRITES } from '@/lib/dashboard/queries';
+import { ByCountTasks, byCountsQuery, scopeOf, type Count } from '@/lib/dashboard/by-counts';
 import { withoutLook, type ViewState } from '@/lib/dashboard/state';
 
-/** The counts kept for a scope, and whether the task that counted them ended. */
-interface Counted {
-  counts: Readonly<Record<string, number>>;
-  done: boolean;
-}
+/** The dashboard's By's counts under way, for By's panel. */
+export const ByCounts = createContext<ByCountTasks | null>(null);
 
-/** A progress update's data and the task's result (`backend/app/schemas/dashboard.py`, `AttributeCountsSchema`). */
-interface CountsAnswer {
-  counts: { dimension: string; count: number }[];
-}
-
-/** What a view's By counts are counted in. */
-const scopeOf = (state: ViewState) => JSON.stringify([state.time, state.levels, state.chips, state.quickFilters]);
-
-/** By's counts of the view `state`, those come so far, by dimension. */
-export function useByCounts(state: ViewState): ReadonlyMap<string, number> {
+/** The dashboard's By's counts under way, each asked again on the stream as it comes back up. */
+export function useByCountTasks(): ByCountTasks {
   const queryClient = useQueryClient();
+  const [tasks] = useState(() => new ByCountTasks(queryClient));
+  useEffect(() => tasks.watch(), [tasks]);
+  const { isConnected, requestId } = useSseContext();
+  // Whether the stream stood at its last change.
+  const standing = useRef(isConnected);
+  useEffect(() => {
+    const cameUp = isConnected && !standing.current;
+    standing.current = isConnected;
+    if (cameUp) tasks.askAgain(requestId);
+  }, [tasks, isConnected, requestId]);
+  return tasks;
+}
+
+/** The count `count` followed over the stream, from its task's id on, until it ends or the dashboard drops it. */
+export function useCountFollowed(tasks: ByCountTasks, count: Count): void {
+  const onProgress = useCallback((_message: string, _percentage?: number, data?: Record<string, unknown> | null) => tasks.take(count, data, false), [tasks, count]);
+  const onResult = useCallback((data: unknown) => tasks.take(count, data, true), [tasks, count]);
+  const onError = useCallback((message: string) => tasks.failed(count, new Error(message)), [tasks, count]);
+  const { subscribeToTask, unsubscribe } = useSSETask({ onProgress, onResult, onError });
+  useEffect(() => {
+    if (count.task === null) return;
+    subscribeToTask(count.task);
+    return unsubscribe;
+  }, [count.task, subscribeToTask, unsubscribe]);
+}
+
+/** By's counts of the view `state`, those come so far, by dimension, asked as By's panel opens. */
+export function useByCounts(state: ViewState): ReadonlyMap<string, number> {
+  const tasks = useContext(ByCounts)!;
   const stand = useContext(ReadFailures)!;
   const reader = useId();
   const scope = scopeOf(state);
-  const written = withoutLook(state);
-  const held = useQuery<Counted>({ queryKey: byCountsKey(scope), queryFn: skipToken, enabled: false, meta: KEPT_FROM_WRITES }).data;
-  // Raised by the banner's Retry, which asks again whatever is held.
-  const [asked, setAsked] = useState(0);
-  // The stream a count is asked on, read as it is asked: a new stream asks nothing again.
+  // The view's state and the stream the page holds, read as a count is asked: a change of By, the
+  // measures or the sort, or a new stream, asks nothing.
   const { isConnected, requestId } = useSseContext();
+  const written = useRef('');
   const stream = useRef<string | null>(null);
   useLayoutEffect(() => {
+    written.current = withoutLook(state);
     stream.current = isConnected ? requestId : null;
   });
-
-  const take = useCallback(
-    (answer: unknown, done: boolean) => {
-      const key = byCountsKey(scope);
-      // A walk's event while the task ran leaves what it counted stale.
-      const stale = queryClient.getQueryState(key)?.isInvalidated === true;
-      const counts = Object.fromEntries(((answer as CountsAnswer | null)?.counts ?? []).map((each) => [each.dimension, each.count]));
-      queryClient.setQueryData<Counted>(key, (was) => ({ counts: { ...was?.counts, ...counts }, done }));
-      if (stale) void queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' });
-    },
-    [queryClient, scope],
+  const held = useQuery(byCountsQuery(scope)).data;
+  useEffect(() => tasks.open(scope, written.current, stream.current), [tasks, scope]);
+  const failure = held?.failure ?? null;
+  useEffect(
+    () => stand(reader, failure === null ? null : { ...failure, retry: () => tasks.ask(scope, written.current, stream.current) }),
+    [stand, reader, failure, tasks, scope],
   );
-  const fail = useCallback(
-    // eslint-disable-next-line no-restricted-properties -- a real timestamp: when the count failed, set against the banner's other failures
-    (error: Error) => stand(reader, { error, at: Date.now(), retry: () => setAsked((times) => times + 1) }),
-    [stand, reader],
-  );
-  // Each kept as it is, so that the task's subscription and the effect asking it stand as they are.
-  const onProgress = useCallback((_message: string, _percentage?: number, data?: Record<string, unknown> | null) => take(data, false), [take]);
-  const onResult = useCallback((data: unknown) => take(data, true), [take]);
-  const onError = useCallback((message: string) => fail(new Error(message)), [fail]);
-  const { subscribeToTask } = useSSETask({ onProgress, onResult, onError });
-
-  useEffect(() => {
-    const key = byCountsKey(scope);
-    const kept = queryClient.getQueryState<Counted>(key);
-    if (asked === 0 && kept?.data?.done === true && !kept.isInvalidated) return;
-    stand(reader, null);
-    queryClient.setQueryData<Counted>(key, (was) => ({ counts: was?.counts ?? {}, done: false }));
-    const controller = new AbortController();
-    void (async () => {
-      const { data, error, response } = await api.POST('/api/dashboard/counts/attributes', {
-        params: { query: { state: written, request_id: stream.current } },
-        signal: controller.signal,
-      });
-      if (error !== undefined) throw toApiError(error, response.status);
-      subscribeToTask(data.task_id);
-    })().catch((error: Error) => {
-      if (!controller.signal.aborted) fail(error);
-    });
-    return () => controller.abort();
-  }, [queryClient, stand, reader, scope, written, asked, subscribeToTask, fail]);
   useEffect(() => () => stand(reader, null), [stand, reader]);
 
   return useMemo(() => new Map(Object.entries(held?.counts ?? {})), [held]);

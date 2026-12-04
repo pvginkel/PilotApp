@@ -4,7 +4,8 @@
  * with a badge in its middle: the loader before "Connecting…", or "Retrying…" once an attempt to
  * open the stream has failed. It lifts at once when the connection is back, and the stream's
  * return reads everything again. Down is the live stream gone for more than 3 s after it stood, or
- * the browser offline; slow, a request under way for more than 8 s. The stream is opened again for
+ * the browser offline; slow, a request but the analysis dashboard's under way for more than 8 s, the
+ * dashboard's reads running up to its engine's timeout. The stream is opened again for
  * as long as it takes, at most 5 s apart and at once when the browser is back online, and no toast
  * asks for a reload (F112). The server's heartbeat, every 5 s, is an event the page times: a
  * stream that has heard nothing for two beats died without saying so, and is opened again, so that
@@ -20,7 +21,9 @@ import { test, expect } from '../support/fixtures';
 import { firstMoment, pageNow, pressLandsOn, stream, watchConnection } from '../support/connection';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
-import { slowNetwork } from '../support/network';
+import { PageFetches, slowNetwork } from '../support/network';
+import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { projectAddress } from '../support/projects';
 
 const NOTICE = 'The site opens in May.\n';
 
@@ -276,5 +279,27 @@ test.describe('A dropped connection', () => {
     await restore();
     await expect(shell.connection).toHaveCount(0);
     await expect(notice.root).toHaveAttribute('data-state', 'done');
+  });
+
+  test('leaves the page untinted while a read of the analysis dashboard has been under way for more than 8 s', async ({ page, people, projects, shell, dashboard }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Slow'), members: [me.handle!] });
+    const fetches = new PageFetches(page);
+    await shell.open(`${projectAddress(project)}${dashboardAddress('t=all&by=project&m=cost.sum')}`);
+    await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
+    await fetches.landed();
+    const moments = await watchConnection(page);
+
+    // The pane's values take 12 s, until the network is restored.
+    const restore = await slowNetwork(page, 12_000);
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/dashboard/values');
+    const pressedAt = await pageNow(page);
+    await dashboard.addFilter.click();
+    await dashboard.filterGroup('Parts').getByText('Pilot session', { exact: true }).click();
+    await answered;
+
+    expect((await pageNow(page)) - pressedAt).toBeGreaterThanOrEqual(8_000);
+    expect((await moments()).filter((moment) => moment.at >= pressedAt && moment.badge !== null)).toEqual([]);
+    await restore();
   });
 });

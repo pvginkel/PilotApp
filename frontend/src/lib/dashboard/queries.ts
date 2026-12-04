@@ -6,9 +6,10 @@
  * They are kept until the walk's event, never stale by age.
  *
  * The quick filters' counts and amounts are a task's answer over the stream (`task.ts`), read as a
- * figure is: a walk asks them again with the view's rows. By's counts are a task's too, which By's
- * panel follows as it opens (`use-by-counts.ts`), kept under `FIGURES` by no query's read: a walk
- * leaves them stale and asks nothing.
+ * figure is: a walk asks them again with the view's rows, and a read superseded or dropped cancels
+ * its task. By's counts are a task's too, asked as By's panel opens and followed by the dashboard
+ * (`by-counts.ts`), kept with their tab under `FIGURES` by no query's read: a walk leaves them stale
+ * and asks nothing.
  *
  * A state from outside the page, a link opened cold, is read through the server's normal form
  * first (`GET /api/dashboard/address`), since the page reads the server's forms alone: the
@@ -63,8 +64,6 @@ interface QuickFilterCounts {
 const ADDRESS = 'dashboard.address';
 
 const COUNTS = 'quick-filters';
-
-const BY_COUNTS = 'by-counts';
 
 const CATALOGUE = 'dashboard.catalogue';
 
@@ -138,7 +137,8 @@ export function valuesQuery(scope: string, dimension: string, search: string) {
  * The quick filters' counts and amounts in a view's scope, `key` its state in its normal form without
  * its look-only parts, under the quick filters that are on: each one's count of what it keeps and its
  * figure's sum over it. Asked on the stream `stream`, where the page holds one, which the server
- * cancels the task with when it ends.
+ * cancels the task with when it ends. A read cancelled cancels its task once the start has answered,
+ * so the start is never cancelled itself: its task's id is always known.
  */
 export function quickFilterCountsQuery(key: string, listen: Listen, stream: string | null) {
   return queryOptions({
@@ -147,7 +147,6 @@ export function quickFilterCountsQuery(key: string, listen: Listen, stream: stri
       taskAnswer<QuickFilterCounts>(listen, signal, async () => {
         const { data, error, response } = await api.POST('/api/dashboard/counts/quick-filters', {
           params: { query: { state: key, request_id: stream } },
-          signal,
         });
         if (error !== undefined) throw toApiError(error, response.status);
         return data.task_id;
@@ -174,9 +173,6 @@ export function ratioChanged(queryClient: QueryClient, key: string): Promise<voi
 export function quickFiltersChanged(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: [FIGURES, COUNTS] });
 }
-
-/** Where By's counts in `scope` are kept, which `use-by-counts.ts` writes and no read fetches. */
-export const byCountsKey = (scope: string) => [FIGURES, BY_COUNTS, scope] as const;
 
 /** A value's text as a state writes it, decoded; none for the value with none. */
 export const valueText = (key: Values['values'][number]['key']): string | null => (key === null ? null : String(key));

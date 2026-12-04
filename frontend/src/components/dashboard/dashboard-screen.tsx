@@ -19,15 +19,18 @@
  * holds the view's time after the one view's tab (`time-picker.tsx`), its right Reset and Save
  * view, and no Refresh (F160.7): the screen reads again by itself.
  *
- * Each tab's answers are kept for as long as the tab (F160.6): a tab out of sight holds its view's
- * queries without reading them, so that the walk's event leaves them stale and they are read
- * again as the tab is brought into view. Its scroll is kept with it in the browser (F160.10): the
- * main area's, or the table's where it shows one.
+ * Each tab's answers are kept for as long as the tab (F160.6), By's counts among them: a tab out of
+ * sight holds its view's queries without reading them, so that the walk's event leaves them stale
+ * and they are read again as the tab is brought into view. By's counts under way are the screen's,
+ * each followed over the stream until it ends or no tab stands in its scope (`by-counts.ts`). A
+ * tab's scroll is kept with it in the browser (F160.10): the main area's, or the table's where it
+ * shows one.
  */
 
-import { useCallback, useState, type RefCallback } from 'react';
+import { useCallback, useState, useSyncExternalStore, type RefCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
+import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
 import { ReadFailures, useDashboardView, type Failure } from '@/hooks/use-dashboard-view';
 import { useMeasureHeads } from '@/hooks/use-measure-heads';
 import { ScreenInView } from '@/hooks/use-screens';
@@ -35,6 +38,7 @@ import { keepScroll, scrollOf, useViewTabMoves, useViewTabs, useViewTabsAt, type
 import { useValueLabels } from '@/hooks/use-value-labels';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
+import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
 import { addressQuery, catalogueQuery, knowLabel, quickFilterCountsQuery, rowsQuery, stateOf } from '@/lib/dashboard/queries';
 import { drilled, drills, valuesNamed } from '@/lib/dashboard/scope';
 import { settle } from '@/lib/dashboard/sorts';
@@ -54,6 +58,8 @@ import './dashboard.css';
 
 export function DashboardScreen({ shown }: { shown: boolean }) {
   useWalkReads();
+  const byCounts = useByCountTasks();
+  const counting = useSyncExternalStore(byCounts.subscribe, byCounts.underWay);
   useViewTabsAt(shown);
   const { tabs, at } = useViewTabs();
   const moves = useViewTabMoves();
@@ -79,17 +85,22 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
         {/* eslint-disable-next-line no-restricted-properties -- a real timestamp: when the write failed, set against a read's errorUpdatedAt */}
         <WriteFailures.Provider value={(error) => setFailed({ error, at: Date.now() })}>
           <ReadFailures.Provider value={stand}>
-            {at !== null && (
-              <>
-                {tabs.length > 1 && <ViewTabLine tabs={tabs} at={at} moves={moves} />}
-                {at.now === null ? (
-                  <ViewsPanel key={at.id} tab={at} moves={moves} wrote={wrote} />
-                ) : (
-                  <View key={at.id} tab={at} now={at.now} one={tabs.length === 1} moves={moves} wrote={wrote} reads={[...reads.values()]} />
-                )}
-                {tabs.map((tab) => tab !== at && tab.now !== null && <KeptView key={tab.id} now={tab.now} />)}
-              </>
-            )}
+            <ByCounts.Provider value={byCounts}>
+              {at !== null && (
+                <>
+                  {tabs.length > 1 && <ViewTabLine tabs={tabs} at={at} moves={moves} />}
+                  {at.now === null ? (
+                    <ViewsPanel key={at.id} tab={at} moves={moves} wrote={wrote} />
+                  ) : (
+                    <View key={at.id} tab={at} now={at.now} one={tabs.length === 1} moves={moves} wrote={wrote} reads={[...reads.values()]} />
+                  )}
+                  {tabs.map((tab) => tab !== at && tab.now !== null && <KeptView key={tab.id} now={tab.now} />)}
+                </>
+              )}
+              {counting.map((count) => (
+                <FollowedCount key={count.serial} tasks={byCounts} count={count} />
+              ))}
+            </ByCounts.Provider>
           </ReadFailures.Provider>
         </WriteFailures.Provider>
       </section>
@@ -114,6 +125,8 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
   const { rows, state } = view;
   const dimensions = useQuery(catalogueQuery('dimensions')).data;
   const scope = state === null ? null : withoutLook(state);
+  // By's counts in the view's scope, kept while the tab stands there, its panel open or not.
+  useQuery(byCountsQuery(state === null ? '' : scopeOf(state)));
   const label = useValueLabels(state === null ? [] : valuesNamed(state));
   // The answer's window, where the answer drawn is of the time shown.
   const window = rows !== undefined && state !== null && JSON.stringify(readState(stateOf(rows.address)).time) === JSON.stringify(state.time) ? rows.window : undefined;
@@ -206,7 +219,7 @@ function useKeptScroll(id: string): RefCallback<HTMLDivElement> {
   }, [id]);
 }
 
-/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its values' labels and its quick filters' counts with them. */
+/** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
   const { addEventListener, isConnected, requestId } = useSseContext();
@@ -215,6 +228,13 @@ function KeptView({ now }: { now: string }) {
   const key = state === null ? '' : withoutLook(state);
   useQuery({ ...rowsQuery(key), enabled: false });
   useQuery({ ...quickFilterCountsQuery(key, addEventListener, isConnected ? requestId : null), enabled: false });
+  useQuery(byCountsQuery(state === null ? '' : scopeOf(state)));
   useValueLabels(state === null ? [] : valuesNamed(state), false);
+  return null;
+}
+
+/** By's count `count` followed over the stream while it is under way. */
+function FollowedCount({ tasks, count }: { tasks: ByCountTasks; count: Count }) {
+  useCountFollowed(tasks, count);
   return null;
 }

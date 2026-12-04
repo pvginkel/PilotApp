@@ -462,18 +462,25 @@ export class DashboardPage {
     return this.reads('/api/dashboard/counts/quick-filters');
   }
 
-  /**
-   * The states whose By's counts the server started from the call on, each a task, a request the
-   * page cancelled left out, as the dev server's second mount of the list cancels the first's; read
-   * by the answer.
-   */
-  byCountsAnswered(): () => string[] {
-    const states: string[] = [];
-    this.page.on('requestfinished', (request) => {
-      const url = new URL(request.url());
-      if (url.pathname === '/api/dashboard/counts/attributes') states.push(url.searchParams.get('state') ?? '');
+  /** The states the page asks By's counts of from the call on, each a task started; read by the answer. */
+  byCountsReads(): () => string[] {
+    return this.reads('/api/dashboard/counts/attributes');
+  }
+
+  /** The id of the next task of By's counts the page starts, as the server answers it. */
+  async byCountsStarted(): Promise<string> {
+    const response = await this.page.waitForResponse((each) => new URL(each.url()).pathname === '/api/dashboard/counts/attributes');
+    return ((await response.json()) as { task_id: string }).task_id;
+  }
+
+  /** The tasks the page cancels from the call on, by their ids, each `POST /api/tasks/<id>/cancel`; read by the answer. */
+  cancels(): () => string[] {
+    const tasks: string[] = [];
+    this.page.on('request', (request) => {
+      const cancel = /^\/api\/tasks\/([^/]+)\/cancel$/.exec(new URL(request.url()).pathname);
+      if (cancel !== null && request.method() === 'POST') tasks.push(cancel[1]);
     });
-    return () => states;
+    return () => tasks;
   }
 
   /** The states the page asks the normal form of from the call on; read by the answer. */

@@ -2,8 +2,10 @@
  * The view's card's head (F163.1 to F163.3, F163.7): By, the presentation; at the right Color,
  * Relative and the table's Copy and CSV; no Options, Items or Discuss, which later slices bring.
  * By's list holds the parts and the attributes, each its count of values in scope, asked as the list
- * opens, a task's progress updates bringing each fact's (F154.6), once for a scope, a walk asking
- * nothing while it is open; those with one value or none behind "n hidden", unfolded muted; a search;
+ * opens, a task's progress updates bringing each statement's (F154.6), once for a scope, a walk asking
+ * nothing while it is open; a close and a reopen while they run taking the count under way, kept
+ * with their tab, cancelled once no tab stands in their scope or the page goes, asked again as the
+ * stream comes back up (F154.11); those with one value or none behind "n hidden", unfolded muted; a search;
  * a star, the person's favorite rising to Favorites. Color's list is By's with None and Token kind
  * under a rule. A By, a presentation or a color picked is a new entry, Relative the entry in place
  * (F160.4). The table draws the By's rows under the All row, each measure's figure and n, the share
@@ -17,7 +19,8 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { allowClipboard, copied } from '../support/clipboard';
 import { TALLY, type Collection } from '../support/collection';
-import { makeUnique } from '../support/helpers';
+import { NONE_LEFT } from '../support/dashboard-bounds';
+import { expectConsoleError, makeUnique } from '../support/helpers';
 import { extractSseData, waitForSseEvent } from '../support/helpers/test-events';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -88,14 +91,14 @@ test.describe('By', () => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(2);
-    const asked = dashboard.byCountsAnswered();
+    const asked = dashboard.byCountsReads();
     await testEvents.clearEvents();
-    // The engine holds By's counts after their first fact: the task stands between that fact's progress update and its end.
+    // The engine holds By's counts after their first statement: the task stands between that statement's progress update and its end.
     await dashboardBounds.set({ hold: true });
 
     await dashboard.by.click();
 
-    // Each progress update carries one fact's counts, drawn as it comes, the facts after it counting none yet.
+    // Each progress update carries one statement's counts, drawn as it comes, the statements after it counting none yet.
     const update = await waitForSseEvent(page, { streamId: 'task', event: 'progress_update' });
     const counted = extractSseData<{ data: { counts: { dimension: string; count: number }[] } }>(update)!.data.counts;
     expect(counted).toEqual(expect.arrayContaining([{ dimension: 'project', count: 2 }, { dimension: 'call', count: TALLY.calls }]));
@@ -211,7 +214,7 @@ test.describe('By', () => {
     const { recipeBox, chip, more } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(2);
-    const asked = dashboard.byCountsAnswered();
+    const asked = dashboard.byCountsReads();
     const rowsAsked = dashboard.rowsReads();
     await dashboard.by.click();
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
@@ -229,6 +232,163 @@ test.describe('By', () => {
     await dashboard.by.click();
     await expect.poll(() => asked().length).toBe(2);
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+  });
+
+  test('’s list closed and opened again while its counts run takes the count under way, and a By picked asks nothing', async ({
+    page,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+  }) => {
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await expect(dashboard.rows).toHaveCount(2);
+    const asked = dashboard.byCountsReads();
+    // The engine holds By's counts after their first statement.
+    await dashboardBounds.set({ hold: true });
+    await dashboard.by.click();
+    await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
+    await dashboard.by.click();
+    await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+    await dashboardBounds.set({});
+
+    await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');
+    expect(asked()).toHaveLength(1);
+    await dashboard.entry('by', 'Conversation').pick.click();
+    await expect(dashboard.byWords).toHaveText('Conversation');
+    await dashboard.by.click();
+    await counted(dashboard, page);
+    await expect(dashboard.entry('by', 'Pilot turn').count).toHaveText(String(TALLY.turns));
+    expect(asked()).toHaveLength(1);
+  });
+
+  test('’s counts stay with their tab after the list closes, past the five minutes a query no one reads is kept for', async ({
+    page,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+  }) => {
+    await page.clock.install();
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await expect(dashboard.rows).toHaveCount(2);
+    await dashboard.by.click();
+    await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
+
+    // Past the five minutes, the engine refusing every read from then on.
+    await page.clock.fastForward('06:00');
+    await expectConsoleError(page, /409/);
+    await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
+    await dashboard.by.click();
+
+    await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');
+    await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+  });
+
+  test('’s count under way is cancelled once no tab stands in its scope: the view moved out of it, or its tab closed', async ({
+    page,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+  }) => {
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await expect(dashboard.rows).toHaveCount(2);
+    const cancels = dashboard.cancels();
+    // The engine holds By's counts after their first statement: each count stands under way.
+    await dashboardBounds.set({ hold: true });
+
+    // Its list closed, the count runs on; the view moved to another time, it is cancelled.
+    let started = dashboard.byCountsStarted();
+    await dashboard.by.click();
+    const left = await started;
+    await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
+    let cancelled = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/tasks/${left}/cancel`);
+    expect(cancels()).not.toContain(left);
+    await dashboard.go(dashboardAddress(`t=qw&by=project&m=cost.sum&${chip}`));
+    expect((await cancelled).status()).toBe(200);
+
+    // Its tab closed, the count of the scope it stood in is cancelled.
+    started = dashboard.byCountsStarted();
+    await dashboard.by.click();
+    const closed = await started;
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
+    cancelled = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/tasks/${closed}/cancel`);
+    await dashboard.tabClose.click();
+    expect((await cancelled).status()).toBe(200);
+  });
+
+  test('’s count under way is cancelled as the page goes away, whatever stream stands for the person’s other tabs', async ({
+    page,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+  }) => {
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await expect(dashboard.rows).toHaveCount(2);
+    await dashboardBounds.set({ hold: true });
+    const started = dashboard.byCountsStarted();
+    await dashboard.by.click();
+    const task = await started;
+    await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+    const cancelled = page.waitForRequest((request) => new URL(request.url()).pathname === `/api/tasks/${task}/cancel`);
+
+    await page.goto('about:blank');
+
+    expect((await cancelled).method()).toBe('POST');
+  });
+
+  test('’s count under way as the stream comes back up is asked again on it, the list drawing every count', async ({
+    page,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+    deploymentSse,
+    outage,
+  }) => {
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await deploymentSse.ensureConnected();
+    await expect(dashboard.rows).toHaveCount(2);
+    const asked = dashboard.byCountsReads();
+    await dashboardBounds.set({ hold: true });
+    await dashboard.by.click();
+    await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
+
+    // The stream's end cancels the count on the server, whose answer would never come.
+    await outage.drop();
+    await outage.end();
+    await deploymentSse.ensureConnected();
+    await expect.poll(() => asked().length).toBe(2);
+    await dashboardBounds.set({});
+
+    await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');
+    await counted(dashboard, page);
+    expect(asked()[1]).toBe(asked()[0]);
   });
 });
 

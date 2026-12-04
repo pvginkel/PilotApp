@@ -4,8 +4,9 @@
  * every click, with a badge in its middle: Lucide's loader turning before "Connecting…", or
  * "Retrying…" once an attempt to open the stream has failed. Down is the live stream gone for
  * more than DOWN_AFTER after it stood or not up DOWN_AFTER after the launch, or the browser
- * offline; slow, a request under way for more than 8 s (`fetch-extensions.ts`). It lifts at once
- * when the connection is back, and the stream's return reads everything again
+ * offline; slow, a request but the analysis dashboard's under way for more than 8 s
+ * (`fetch-extensions.ts`), the dashboard's reads running up to its engine's timeout by design. It
+ * lifts at once when the connection is back, and the stream's return reads everything again
  * (`use-project-events.ts`). The stream retries for as long as it takes
  * (`sse-context-provider.tsx`).
  */
