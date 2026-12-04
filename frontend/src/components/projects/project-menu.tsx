@@ -1,14 +1,14 @@
 /**
  * The project's menu, at the end of its head (F2.4): Join or Leave, each at once with its toast
- * (F127); Finish or Reopen, and Archive, each asking first in a dialog (F5.1, F6, F128.1), Finish's
- * and Archive's naming the running sessions they stop; on an archived project only Bring back,
- * which asks too (F128.3, D012). An adopted project, which is never brought back and takes no
- * member, has no menu (F152.8). What follows a write, the toast or the dialog's closing, comes
- * once the list and the head show the new standing.
+ * (F127); Finish or Reopen, Take the project over while it is unattended, and Archive, each asking
+ * first in a dialog (F5.1, F6, F151.1, F128.1), Finish's and Archive's naming the running sessions
+ * they stop; on an archived project only Bring back, which asks too (F128.3, D012). An adopted
+ * project, which is never brought back and takes no member, has no menu (F152.8). What follows a
+ * write, the toast or the dialog's closing, comes once the list and the head show the new standing.
  */
 
 import { useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Ellipsis, Flag, RotateCcw, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, BotOff, Ellipsis, Flag, RotateCcw, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/dialog';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Menu, MenuItem } from '@/components/shared/menu';
@@ -25,12 +25,13 @@ import { UNTIL_READ } from '@/lib/api/until-read';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 
 type Kind = components['schemas']['TransitionRequestSchema.e86ccd6']['kind'];
-type Ask = 'finish' | 'reopen' | 'archive' | 'bring-back';
+type Ask = 'finish' | 'reopen' | 'take-over' | 'archive' | 'bring-back';
 
 interface Question {
   kind: Kind;
-  /** The title is "<verb> <name>?". */
+  /** The title is "<verb> <name>?", or "<verb> <name> <particle>?". */
   verb: string;
+  particle?: string;
   lines: string[];
   note?: string;
   act: { label: string; icon: LucideIcon };
@@ -71,6 +72,14 @@ function question(ask: Ask, project: Project): Question {
         verb: 'Reopen',
         lines: ['Pilot takes the plan up where it stood.', 'Auto pilot stays off until you turn it on.'],
         act: { label: 'Reopen project', icon: RotateCcw },
+      };
+    case 'take-over':
+      return {
+        kind: 'unattended_off',
+        verb: 'Take',
+        particle: 'over',
+        lines: ['From now on you create, finish and archive it; Pilot no longer does.'],
+        act: { label: 'Take it over', icon: BotOff },
       };
     case 'archive':
       return {
@@ -193,6 +202,11 @@ export function ProjectMenu({ project }: { project: Project }) {
                 Reopen the project
               </MenuItem>
             )}
+            {project.unattended && (
+              <MenuItem icon={BotOff} onSelect={() => setAsking('take-over')} testId="project.menu.take-over">
+                Take the project over
+              </MenuItem>
+            )}
             <MenuItem icon={Archive} onSelect={() => setAsking('archive')} testId="project.menu.archive">
               Archive the project
             </MenuItem>
@@ -203,7 +217,8 @@ export function ProjectMenu({ project }: { project: Project }) {
         <ConfirmDialog
           title={
             <>
-              {asked.verb} <LinkedText text={name} />?
+              {asked.verb} <LinkedText text={name} />
+              {asked.particle && ` ${asked.particle}`}?
             </>
           }
           lines={asked.lines}

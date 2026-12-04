@@ -3,14 +3,16 @@
  * Documents or handbook button (F2.3); the step button and the plan popover (F2.2, F3); the plan's
  * notes and a step's (F2.7, F3.6); the members (F2.5); the auto pilot switch, the Finished chip in
  * its place (F2.6, F4.1); a draft's head, its menu its one control (F46.2; its panel in
- * draft-panel.spec.ts), and an archived project's head (D012); a tight head
+ * draft-panel.spec.ts), and an archived project's head (D012); the unattended flag's icon just
+ * before the step button, a draft's before its members (F151.1); a tight head
  * beside the side panel giving way in one order, the repo, the name, the step's name to its floor,
  * then the members folding to a count, then standing in two rows, its menu clear of the panel,
  * a tab open or not;
  * everything it opens closed on another project (F1.6); on a phone one line (F2.8): no ticket, the
  * switch without its label, the donut alone showing the Plan tab (F3.7), the members two circles at
  * most, level, the name giving way, a draft's, a finished and an archived project's, their chips
- * their icon alone. The head stands on the project list's tint, its members ringed in it.
+ * their icon alone, the unattended icon just before the donut, a draft's before its members. The
+ * head stands on the project list's tint, its members ringed in it.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -28,8 +30,10 @@ import { heardClicks, scrolled, underMiddle } from '../support/steps';
 
 type Status = 'pending' | 'in_progress' | 'done';
 type Note = { id: string; summary: string; content: string };
+type Spec = Partial<Parameters<Projects['make']>[0]>;
 
 const note = (id: string): Note => ({ id, summary: `Summary ${id}`, content: `Content ${id}` });
+const UNATTENDED = 'Unattended: Pilot creates, finishes and archives this project itself';
 const step = (id: string, status: Status, notes: Note[] = []) => ({ id, title: `Step ${id}`, status, notes });
 
 test.describe('The head', () => {
@@ -688,6 +692,54 @@ test.describe('An archived project’s head', () => {
   });
 });
 
+test.describe('The unattended flag', () => {
+  test('is an icon in the primary’s blue just before the step button, in every standing while it is on, its tooltip saying what it means, never a control; an attended project has none', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    const parts = { members: [me.handle!], tasks: [step('a', 'in_progress')], notes: [note('one')] };
+    const cases: [Spec, string[]][] = [
+      [{}, ['project.autopilot', 'project.step', 'project.notes.button', 'project.menu.button']],
+      [{ autopilot: true, paused: true }, ['project.autopilot', 'project.step', 'project.notes.button', 'project.menu.button']],
+      [{ state: 'finished' }, ['project.step', 'project.notes.button', 'project.menu.button']],
+      [{ archived: true }, ['project.autopilot', 'project.step', 'project.notes.button', 'project.menu.button']],
+    ];
+    for (const [spec, controls] of cases) {
+      await projectHead.open(await projects.make({ name: makeUnique('Unattended'), unattended: true, ...parts, ...spec }));
+      await expect(projectHead.unattended).toHaveAttribute('title', UNATTENDED);
+      await expect(projectHead.unattended).toHaveAccessibleName(UNATTENDED);
+      await expect(projectHead.unattended).toHaveText('');
+      await expect(projectHead.unattended).toHaveCSS('color', await cssColour(page, 'hsl(var(--primary))'));
+      await expect(projectHead.unattended.locator('svg.lucide-bot')).toBeVisible();
+      expect(await projectHead.controls()).toEqual(controls);
+      // In one row or two (an archived head's at this width), the icon stands just before the step
+      // button, nothing between them but the row's gap, level with its ring.
+      const [icon, step, ring] = await Promise.all([projectHead.unattended, projectHead.step, projectHead.ring].map(boxOf));
+      expect(step.x - (icon.x + icon.width)).toBeCloseTo(12, 0);
+      expect(icon.y + icon.height / 2).toBeCloseTo(ring.y + ring.height / 2, 0);
+    }
+
+    await projectHead.open(await projects.make({ name: makeUnique('Attended'), ...parts }));
+    await expect(projectHead.step).toBeVisible();
+    await expect(projectHead.unattended).toHaveCount(0);
+  });
+
+  test('a draft’s icon stands in the step button’s place, just before its members, its menu still its one control', async ({ people, projects, projectHead }) => {
+    const me = await people.signIn();
+    await projectHead.open(await projects.make({ name: makeUnique('Unattended draft'), state: 'draft', unattended: true, members: [me.handle!] }));
+
+    await expect(projectHead.unattended).toHaveAttribute('title', UNATTENDED);
+    expect(await projectHead.controls()).toEqual(['project.menu.button']);
+    const [chip, icon, members] = await Promise.all([projectHead.draft, projectHead.unattended, projectHead.members].map(boxOf));
+    expect(icon.x).toBeGreaterThan(chip.x + chip.width);
+    expect(members.x - (icon.x + icon.width)).toBeCloseTo(12, 0);
+    expect(icon.y + icon.height / 2).toBeCloseTo(members.y + members.height / 2, 0);
+  });
+});
+
 test.describe('A tight head beside the side panel', () => {
   const LONG_STEP = { id: 'a', title: 'A step whose title runs on well past what the head has room for', status: 'in_progress' as const, notes: [] };
   // The step's name gives way down to this width (steps-button.tsx).
@@ -1313,6 +1365,34 @@ test.describe('The head on a phone', () => {
     await draftChipAgainstShared(people, projects, projectHead, timeline);
   });
 
+  test('the unattended icon stands between the switch and the donut, a draft’s between its Draft chip and its members, level with the rest, its tooltip saying what it means', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    const open = await projects.make({ name: makeUnique('Unattended'), unattended: true, members: [me.handle!, 'ada'], tasks: [step('a', 'in_progress')] });
+    const draft = await projects.make({ name: makeUnique('Unattended draft'), state: 'draft', unattended: true, members: [me.handle!] });
+
+    for (const [id, before, after] of [
+      [open, projectHead.autopilot, projectHead.donut],
+      [draft, projectHead.draft, projectHead.members],
+    ] as const) {
+      await projectHead.open(id);
+      await expect(projectHead.unattended).toHaveAttribute('title', UNATTENDED);
+      await expect(projectHead.unattended).toHaveAccessibleName(UNATTENDED);
+      await expect(projectHead.unattended).toHaveCSS('color', await cssColour(page, 'hsl(var(--primary))'));
+      const head = await boxOf(projectHead.root);
+      expect(head.height).toBe(52);
+      const [left, icon, right, menu] = await Promise.all([before, projectHead.unattended, after, projectHead.menuButton].map(boxOf));
+      expect(icon.x).toBeGreaterThanOrEqual(left.x + left.width);
+      expect(right.x).toBeGreaterThanOrEqual(icon.x + icon.width);
+      expect(icon.y + icon.height / 2).toBeCloseTo(head.y + head.height / 2, -1);
+      expect(menu.x + menu.width).toBeLessThanOrEqual(390);
+    }
+  });
+
   test('a draft’s is its arrow to the home, its name and Draft chip, its members and its menu', async ({ people, projects, projectHead, shell }) => {
     const me = await people.signIn();
     const name = makeUnique('Draft');
@@ -1354,17 +1434,20 @@ test.describe('The head on a phone', () => {
     expect((await boxOf(projectHead.archived)).x).toBeGreaterThan((await boxOf(projectHead.name)).x);
   });
 
-  test('an archived and a finished head with three members and the notes’ button hold one line, the menu inside the head', async ({
+  test('an archived and a finished head with three members and the notes’ button hold one line, the menu inside the head, the unattended icon among them or not', async ({
     people,
     projects,
     projectHead,
   }) => {
     const me = await people.signIn();
     const parts = { members: [me.handle!, 'ada', 'ben'], tasks: [step('a', 'done')], notes: [note('one')] };
-    const archived = await projects.make({ name: makeUnique('Shelved'), archived: true, ...parts });
-    const finished = await projects.make({ name: makeUnique('Ended'), state: 'finished', ...parts });
+    const ids: string[] = [];
+    for (const unattended of [false, true]) {
+      ids.push(await projects.make({ name: makeUnique('Shelved'), archived: true, unattended, ...parts }));
+      ids.push(await projects.make({ name: makeUnique('Ended'), state: 'finished', unattended, ...parts }));
+    }
 
-    for (const id of [archived, finished]) {
+    for (const id of ids) {
       await projectHead.open(id);
       await expect(projectHead.menuButton).toBeVisible();
       await expect(projectHead.notesButton).toBeVisible();

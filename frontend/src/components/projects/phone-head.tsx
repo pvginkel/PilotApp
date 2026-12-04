@@ -3,9 +3,10 @@
  * with no ticket and no repo; after the name the badge of the time its running work still takes,
  * its alert's sentence spanning the page under the head (F156.8); the auto pilot switch without its label, its warning triangle after
  * it (F4.3), or the Finished chip in its place, the Archived and Finished chips their icon alone,
- * their word the tooltip's and a screen reader's; the plan's donut alone, a tap on it showing the Plan
- * tab (F3.7); the members, two circles at most (F2.5); the plan's notes button while it shows (F2.7);
- * the project's menu (F2.4). A draft's has its name, the Draft chip, its members and its menu. The
+ * their word the tooltip's and a screen reader's; while the project is unattended, its icon (F151.1);
+ * the plan's donut alone, a tap on it showing the Plan tab (F3.7); the members, two circles at most
+ * (F2.5); the plan's notes button while it shows (F2.7); the project's menu (F2.4). A draft's has its
+ * name, the Draft chip, the unattended icon, its members and its menu. The
  * project's chat and documents, and a draft's Draft, are tabs at the bottom (`phone-project.tsx`),
  * the Documents tab listing the handbook. A tight head gives way in the name alone, cut to nothing
  * (D073).
@@ -14,7 +15,7 @@
 import { Archive } from 'lucide-react';
 import { PlanDonut } from '@/components/projects/plan-popover';
 import { NotesButton } from '@/components/projects/plan-notes';
-import { Autopilot, HeadEta } from '@/components/projects/project-head';
+import { Autopilot, HeadEta, Unattended } from '@/components/projects/project-head';
 import { ProjectMenu } from '@/components/projects/project-menu';
 import { Avatar } from '@/components/shared/avatar';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -51,6 +52,7 @@ export function PhoneHead({ project, onHome, onPlan }: PhoneHeadProps) {
       )}
       <div className="grow" />
       {!draft && <Autopilot project={project} phone />}
+      <Unattended project={project} />
       {!draft && <PlanDonut tasks={project.tasks} onShow={onPlan} />}
       <Members members={project.members} />
       {!draft && <NotesButton notes={project.notes} />}

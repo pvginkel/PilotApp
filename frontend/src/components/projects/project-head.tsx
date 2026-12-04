@@ -2,26 +2,27 @@
  * A project's head (F2): its name, ticket and repo, linked (F2.1); auto pilot's switch, asking in
  * its dialog as it turns on while confirmations it would take are open (F4.2), its warning
  * triangle while work briefed under the other setting runs (F4.3), or the Finished chip
- * once finished (F2.6, F4.1); the step button and its plan (F2.2, F3); the members
- * (F2.5); the plan's notes (F2.7); the project's menu (F2.4). Right after its name stands the badge
+ * once finished (F2.6, F4.1); while the project is unattended, its icon (F151.1); the step button
+ * and its plan (F2.2, F3); the members (F2.5); the plan's notes (F2.7); the project's menu (F2.4).
+ * Right after its name stands the badge
  * of the time its running work still takes (F156.8), the one of its work items' the server picks,
  * whose alert's sentence names that work item. The side panel beside it is always
  * open, and nothing in the head toggles it (F2.3): the chat is its Chat tab, the documents and the
  * handbook its Documents tab. A draft, which has no handbook (F129.2), has in its head its name,
- * the Draft chip, its members and its menu (F46.2); its Create project stands at its definition
- * chat's end (`create-project.tsx`). An archived project's reads as it was left, marked archived,
+ * the Draft chip, the unattended icon, its members and its menu (F46.2); its Create project stands
+ * at its definition chat's end (`create-project.tsx`). An archived project's reads as it was left, marked archived,
  * its switch not to be flipped (D012). A phone's head is `phone-head.tsx`'s.
  *
  * In a tight head its parts give way in one order: the repo, the name down to its floor, 250px or
  * its own width where it is narrower, the step's name down to its floor, then the members, folding
  * to the first avatars and a count; the badge, the ticket, the chips, auto pilot and the icons keep their size,
  * and the step button stands no wider than 350px. Where they still run past the head, it stands in
- * its two rows: the name and auto pilot, the name taking what its row leaves, then the step, the
- * members and the icons.
+ * its two rows: the name and auto pilot, the name taking what its row leaves, then the unattended
+ * icon, the step, the members and the icons.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Archive, Flag, TriangleAlert } from 'lucide-react';
+import { Archive, Bot, Flag, TriangleAlert } from 'lucide-react';
 import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
 import { NotesButton } from '@/components/projects/plan-notes';
 import { StepButton } from '@/components/projects/plan-popover';
@@ -86,6 +87,7 @@ export function ProjectHead({ project, ref }: ProjectHeadProps) {
         {!draft && <Autopilot project={project} />}
       </div>
       <div className="head-row">
+        <Unattended project={project} />
         {!draft && <StepButton tasks={project.tasks} />}
         <Members members={project.members} />
         {!draft && <NotesButton notes={project.notes} />}
@@ -102,6 +104,21 @@ export function HeadEta({ project }: { project: Project }) {
   // A head's read names one of its own running work; an estimate read since may name one started after it.
   const title = project.running_work.find((work) => work.id === estimate.item_id)?.title ?? null;
   return <EtaBadge estimate={estimate} title={title} testId="project.eta" />;
+}
+
+const UNATTENDED = 'Unattended: Pilot creates, finishes and archives this project itself';
+
+/**
+ * The unattended flag (F151.1) while it is on, in any state: an icon, never a switch. Nothing here
+ * switches it on; the menu's Take the project over switches it off.
+ */
+export function Unattended({ project }: { project: Project }) {
+  if (!project.unattended) return null;
+  return (
+    <span className="unattended" role="img" aria-label={UNATTENDED} title={UNATTENDED} data-testid="project.unattended">
+      <Bot className="icon" aria-hidden="true" />
+    </span>
+  );
 }
 
 const AUTOPILOT_FORM = 'project.autopilot';

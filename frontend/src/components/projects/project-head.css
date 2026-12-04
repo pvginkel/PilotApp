@@ -48,6 +48,9 @@
   .members .avatar { box-shadow: 0 0 0 2px hsl(var(--side)); }
   .members .avatar + .avatar { margin-left: -2px; }
 
+  /* The unattended flag (F151.1), in the primary's blue, just before the plan's step or donut. */
+  .feed-head .unattended { flex: none; display: flex; align-self: center; font-size: var(--text-lg); color: hsl(var(--primary)); }
+
   /* Beside the switch while work briefed under its other setting runs (F4.3). */
   .switch-warning { flex: none; margin-left: -6px; font-size: var(--text-sm); color: hsl(var(--warning-text)); }
 

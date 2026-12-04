@@ -4,13 +4,13 @@ import { waitForUiState, waitTestEvent } from '../helpers';
 import { projectAddress } from '../projects';
 import { etaPopParts } from './timeline-page';
 
-type Act = 'join' | 'leave' | 'finish' | 'reopen' | 'archive' | 'bring-back';
+type Act = 'join' | 'leave' | 'finish' | 'reopen' | 'take-over' | 'archive' | 'bring-back';
 type Ask = Exclude<Act, 'join' | 'leave'>;
 
 /**
  * A project's head (F2), auto pilot's switch, its dialog and its warning triangle (F4), the plan popover its
  * step button opens (F3), the plan's notes (F2.7), the members and the count they fold to in a
- * tight head (F2.5), the badge of the time its running work still takes (F156.8), and the project's menu and the dialogs it opens (F2.4). On a phone the head is
+ * tight head (F2.5), the badge of the time its running work still takes (F156.8), the unattended flag's icon (F151.1), and the project's menu and the dialogs it opens (F2.4). On a phone the head is
  * one line, its donut alone standing for the step button (F2.8, F3.7).
  */
 export class ProjectHeadPage {
@@ -26,6 +26,8 @@ export class ProjectHeadPage {
   readonly finished: Locator;
   readonly autopilot: Locator;
   readonly autopilotWarning: Locator;
+  /** The unattended flag's icon (F151.1). */
+  readonly unattended: Locator;
   /** The switch's question as it turns on while confirmations it would take are open (F4.2). */
   readonly autopilotDialog: { root: Locator; backdrop: Locator; title: Locator; lines: Locator; note: Locator; no: Locator; yes: Locator };
   readonly step: Locator;
@@ -58,6 +60,7 @@ export class ProjectHeadPage {
     this.finished = page.getByTestId('project.finished');
     this.autopilot = page.getByTestId('project.autopilot');
     this.autopilotWarning = page.getByTestId('project.autopilot.warning');
+    this.unattended = page.getByTestId('project.unattended');
     this.autopilotDialog = {
       root: page.getByTestId('project.autopilot-dialog'),
       backdrop: page.getByTestId('project.autopilot-dialog.backdrop'),

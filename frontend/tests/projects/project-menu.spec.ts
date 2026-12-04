@@ -2,7 +2,9 @@
  * The project's menu at the end of its head (F2.4): what each standing offers, an archived
  * project only Bring back (D012); Join and Leave at once, each with its toast (F127, D011);
  * Finish, Reopen, Archive and Bring back, each asking first in a dialog with D010's texts,
- * Finish's and Archive's naming the running sessions they stop, no toast after (F5.1, F6, F128); the list and the head showing the new standing; the dialog
+ * Finish's and Archive's naming the running sessions they stop, no toast after (F5.1, F6, F128);
+ * Take the project over while it is unattended and not archived, asking first, switching the flag
+ * off and nothing else (F151.1); the list and the head showing the new standing; the dialog
  * taking the focus to Cancel, holding it, and giving it back to the menu's button; everything
  * closed on another project (F1.6).
  */
@@ -15,6 +17,7 @@ type Spec = Omit<Parameters<Projects['make']>[0], 'name'>;
 
 const PILOT_LINE = 'Pilot starts nothing more, and auto pilot’s permissions end with the project.';
 const ARCHIVE_LINE = 'It leaves the project list for Archived, in the menu beside the list’s head.';
+const TAKE_OVER = 'Take the project over';
 
 test.describe('The menu', () => {
   test('offers Join or Leave, Finish or Reopen, and Archive by the project’s standing; an archived project only Bring back', async ({
@@ -34,6 +37,25 @@ test.describe('The menu', () => {
     for (const [spec, items] of cases) {
       await projectHead.open(await projects.make({ name: makeUnique('Menu'), ...spec }));
       await expect(projectHead.menu).toHaveCount(0);
+      await projectHead.menuButton.click();
+      await expect(projectHead.menuItems).toHaveText(items);
+    }
+  });
+
+  test('offers Take the project over while the project is unattended, between Finish or Reopen and Archive; an archived one only Bring back', async ({
+    people,
+    projects,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    const cases: [Spec, string[]][] = [
+      [{ members: [me.handle!] }, ['Leave the project', 'Finish the project…', TAKE_OVER, 'Archive the project']],
+      [{ members: ['ada'], state: 'draft' }, ['Join the project', TAKE_OVER, 'Archive the project']],
+      [{ members: [me.handle!], state: 'finished' }, ['Leave the project', 'Reopen the project', TAKE_OVER, 'Archive the project']],
+      [{ members: [me.handle!], archived: true }, ['Bring back']],
+    ];
+    for (const [spec, items] of cases) {
+      await projectHead.open(await projects.make({ name: makeUnique('Menu'), unattended: true, ...spec }));
       await projectHead.menuButton.click();
       await expect(projectHead.menuItems).toHaveText(items);
     }
@@ -303,6 +325,85 @@ test.describe('Archive', () => {
   });
 });
 
+test.describe('Take the project over', () => {
+  test('asks in a dialog, the name linked; Esc, Cancel and a click beside it cancel, the flag left on', async ({ page, people, projects, projectHead }) => {
+    const me = await people.signIn();
+    const name = `${makeUnique('Unattended')} for pvginkel/Example`;
+    const id = await projects.make({ name, members: [me.handle!], unattended: true });
+    await projectHead.open(id);
+    const dialog = projectHead.dialog('take-over');
+
+    await projectHead.choose('take-over');
+    await expect(dialog.title).toHaveText(`Take ${name} over?`);
+    await expect(dialog.title.getByRole('link', { name: 'pvginkel/Example' })).toHaveAttribute('href', 'https://github.com/pvginkel/Example');
+    await expect(dialog.lines).toHaveText(['From now on you create, finish and archive it; Pilot no longer does.']);
+    await expect(dialog.note).toHaveCount(0);
+    await expect(dialog.cancel).toHaveText('Cancel');
+    await expect(dialog.confirm).toHaveText('Take it over');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog.root).toHaveCount(0);
+    await projectHead.choose('take-over');
+    await dialog.cancel.click();
+    await expect(dialog.root).toHaveCount(0);
+    await projectHead.choose('take-over');
+    await dialog.backdrop.click({ position: { x: 5, y: 5 } });
+    await expect(dialog.root).toHaveCount(0);
+    await expect(projectHead.unattended).toBeVisible();
+    expect((await projects.head(id)).unattended).toBe(true);
+  });
+
+  test('confirmed, switches the flag off and nothing else: the icon goes, the option with it, the project where it stood, no toast', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+    projectList,
+  }) => {
+    const me = await people.signIn();
+    const cases: Spec[] = [
+      { members: [me.handle!, 'ada'], autopilot: true, paused: true },
+      { members: [me.handle!], state: 'draft' },
+    ];
+    for (const spec of cases) {
+      const name = makeUnique('Taken over');
+      const id = await projects.make({ name, unattended: true, ...spec });
+      await projectList.open(id);
+      const before = await projects.head(id);
+      await expect(projectHead.unattended).toBeVisible();
+
+      await projectHead.choose('take-over');
+      await projectHead.confirm('take-over');
+      await expect(projectHead.dialog('take-over').root).toHaveCount(0);
+      await expect(projectHead.unattended).toHaveCount(0);
+      const after = await projects.head(id);
+      expect(after).toEqual({ ...before, unattended: false });
+      await expect(projectList.tab(name, projectList.mine)).toBeVisible();
+      await projectHead.menuButton.click();
+      await expect(projectHead.menuItem('take-over')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
+    }
+  });
+
+  test('refused, shows the reason and stays open', async ({ page, people, projects, projectHead }) => {
+    const me = await people.signIn();
+    const name = makeUnique('Raced');
+    const id = await projects.make({ name, members: [me.handle!], unattended: true });
+    await projectHead.open(id);
+    const dialog = projectHead.dialog('take-over');
+
+    await projectHead.choose('take-over');
+    await projects.transition(id, 'unattended_off');
+    await dialog.confirm.click();
+    await expect(page.getByTestId('app-shell.toast.item').filter({ hasText: `Cannot take over ${name} because it is not unattended` })).toBeVisible();
+    await expect(dialog.root).toBeVisible();
+    await expect(dialog.confirm).toBeEnabled();
+    await dialog.cancel.click();
+    await expect(dialog.root).toHaveCount(0);
+  });
+});
+
 test.describe('The running sessions', () => {
   test('Finish’s and Archive’s dialogs name the work items whose sessions they stop, a held one among them; confirmed, none runs', async ({
     page,
@@ -386,10 +487,16 @@ test.describe('Bring back', () => {
 });
 
 test.describe('The dialog’s focus', () => {
-  test('chosen with Enter, Finish, Archive, Reopen and Bring back each put the focus on Cancel', async ({ page, people, projects, projectHead }) => {
+  test('chosen with Enter, Finish, Archive, Reopen, Take the project over and Bring back each put the focus on Cancel', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+  }) => {
     const me = await people.signIn();
-    const cases: [Spec, ('finish' | 'archive' | 'reopen' | 'bring-back')[]][] = [
+    const cases: [Spec, ('finish' | 'archive' | 'reopen' | 'take-over' | 'bring-back')[]][] = [
       [{ members: [me.handle!] }, ['finish', 'archive']],
+      [{ members: [me.handle!], unattended: true }, ['take-over']],
       [{ members: [me.handle!], state: 'finished' }, ['reopen']],
       [{ members: [me.handle!], archived: true }, ['bring-back']],
     ];
