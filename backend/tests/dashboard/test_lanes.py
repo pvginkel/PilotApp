@@ -780,7 +780,7 @@ class TestReadAtTheFirstResolution:
     ) -> None:
         # Two days after the record, a second of Opus at 0.5, then a run of
         # two Sonnet Calls a second apart, short, at 0.25 and 0.28125: 0.53125,
-        # just more than its segment's cost before it, and more than any
+        # just more than its segment's cost before it, and less than any
         # bound but that one, counting the run's own first Call or not.
         transcripts.reference(session, models.Model, SONNET)
         at = STARTED + timedelta(days=2)
