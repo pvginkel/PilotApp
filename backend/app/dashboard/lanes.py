@@ -36,6 +36,16 @@ the chips as they take them, with what a lane draws besides.
   lies between them; two events of a kind where less than it lies between
   the first of them and the next. A merged one says how many it holds, and
   an event that holds more than one no detail.
+- Past it, the runs are **read at the first resolution**, so that the
+  database hands over about what is drawn. A lane's segment runs from a run
+  that is its first, comes after a wait or lasts the first resolution or
+  more, to the next. Any other run is shorter than every resolution, so
+  each merge merges it into the run before it; one that costs nothing, or
+  less than the runs before it in its segment, also costs less than that
+  merged run and leaves it its value and thread. Those come summed with
+  their like next to them, a **filler**, which the merge merges into the
+  run before it as they would be: the merge draws what it draws from every
+  run.
 - The **kinds** are those the lanes hold, as the strip names them.
 - Times are instants, which the page writes: the span, a lane's moments,
   each run's, wait's and event's, and each quota week that starts within the
@@ -50,7 +60,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy.orm import Session
 
@@ -107,6 +117,19 @@ class Run:
     conversation: uuid.UUID | None
     n: int
     cost: float | None
+
+
+@dataclass(frozen=True)
+class Filler:
+    """A lane's consecutive runs that no merge keeps apart from the run
+    before them, nor gives their value and thread: `n` their rows, `cost`
+    theirs, `runs` how many they are."""
+
+    starts_at: datetime
+    ends_at: datetime
+    n: int
+    cost: float | None
+    runs: int
 
 
 @dataclass(frozen=True)
@@ -233,16 +256,15 @@ class LanesService:
             }
             members = sorted(spans, key=lambda key: (spans[key][0], _order(key)))
             shown = members[:LANES]
+            starts_at = min((spans[key][0] for key in shown), default=None)
+            ends_at = max((spans[key][1] for key in shown), default=None)
             runs: dict[Value, list[Any]] = {key: [] for key in shown}
             waits: dict[Value, list[Wait]] = {key: [] for key in shown}
             events: dict[Value, list[LaneEvent]] = {key: [] for key in shown}
+            values: list[Any] = []
             colored = run_dimension(found, catalogue)
             if shown:
                 laned = replace(narrowed, rows=tuple(shown))
-                for row in db.execute(
-                    statement.runs(laned, catalogue, CALL, colored, WAIT).select
-                ):
-                    runs[row.b].append(row)
                 for row in db.execute(
                     statement.waits(laned, catalogue, CALL, WAIT).select
                 ):
@@ -250,6 +272,22 @@ class LanesService:
                 if catalogue.offered(EVENT_KIND)[0] in catalogue.offered(found.by):
                     for row in db.execute(statement.happened(laned, catalogue).select):
                         events[row.b].append(_event(row))
+                span = _span(starts_at, ends_at)
+                for row in db.execute(
+                    statement.runs(
+                        laned,
+                        catalogue,
+                        CALL,
+                        colored,
+                        WAIT,
+                        first=0.0 if span is None else span / RESOLUTION,
+                        room=MARKS - _count(waits, events),
+                    ).select
+                ):
+                    if row.kind == "value":
+                        values.append(row)
+                    else:
+                        runs[row.b].append(row)
         names = {
             value.code: value.name
             for value in catalogue.dimension(EVENT_KIND).values or ()
@@ -261,12 +299,13 @@ class LanesService:
                 totals[event.kind] = totals.get(event.kind, 0) + 1
                 if event.is_error:
                     errors.add(event.kind)
-        run_color, places = _run_color(colored, runs)
-        laid = {key: _runs_of(held, places) for key, held in runs.items()}
-        starts_at = min((spans[key][0] for key in shown), default=None)
-        ends_at = max((spans[key][1] for key in shown), default=None)
+        run_color, places = _run_color(colored, values)
         resolution, waits, events, laid = merged(
-            waits, events, laid, starts_at, ends_at
+            waits,
+            events,
+            {key: [_laid(row, places) for row in held] for key, held in runs.items()},
+            starts_at,
+            ends_at,
         )
         return Lanes(
             address=view.address,
@@ -319,7 +358,7 @@ def run_dimension(found: Plan, catalogue: Catalogue) -> Dimension:
 def merged(
     waits: dict[Value, list[Wait]],
     events: dict[Value, list[LaneEvent]],
-    runs: dict[Value, list[Run]],
+    runs: dict[Value, list[Run | Filler]],
     starts_at: datetime | None,
     ends_at: datetime | None,
 ) -> tuple[
@@ -329,33 +368,57 @@ def merged(
     dict[Value, list[Run]],
 ]:
     """The lanes' waits, events and runs, merged where they are more than
-    `MARKS` in all, with the resolution they were merged at, none where they
-    were not."""
-
-    def count(*marks: dict[Value, list[Any]]) -> int:
-        return sum(len(held) for each in marks for held in each.values())
-
-    if count(waits, events, runs) <= MARKS or starts_at is None or ends_at is None:
-        return None, waits, events, runs
-    span = (ends_at - starts_at).total_seconds()
-    if span <= 0:
-        return None, waits, events, runs
+    `MARKS` in all, a filler counting as the runs it holds, with the
+    resolution they were merged at, none where they were not."""
+    span = _span(starts_at, ends_at)
+    held = _count(waits, events) + sum(
+        run.runs if isinstance(run, Filler) else 1
+        for each in runs.values()
+        for run in each
+    )
+    if held <= MARKS or span is None:
+        # The runs' statement reads a filler only past the bound, and only
+        # where the span has a length.
+        return None, waits, events, cast(dict[Value, list[Run]], runs)
     resolution = span / RESOLUTION
     while True:
-        joined = {key: _waits(held, resolution) for key, held in waits.items()}
-        folded = {key: _events(held, resolution) for key, held in events.items()}
-        ran = {key: _runs(held, resolution) for key, held in runs.items()}
-        if count(joined, folded, ran) <= MARKS or resolution >= span:
+        joined = {key: _waits(each, resolution) for key, each in waits.items()}
+        folded = {key: _events(each, resolution) for key, each in events.items()}
+        ran = {key: _runs(each, resolution) for key, each in runs.items()}
+        if _count(joined, folded, ran) <= MARKS or resolution >= span:
             return resolution, joined, folded, ran
         resolution *= 2
 
 
-def _runs(runs: Sequence[Run], resolution: float) -> list[Run]:
+def _span(starts_at: datetime | None, ends_at: datetime | None) -> float | None:
+    """The seconds from `starts_at` to `ends_at`, none where they are none
+    or no time lies between them."""
+    if starts_at is None or ends_at is None:
+        return None
+    span = (ends_at - starts_at).total_seconds()
+    return span if span > 0 else None
+
+
+def _count(*marks: dict[Value, list[Any]]) -> int:
+    return sum(len(held) for each in marks for held in each.values())
+
+
+def _runs(runs: Sequence[Run | Filler], resolution: float) -> list[Run]:
     """The runs merged at `resolution`; a merge into the costlier that
     leaves the merged run of the value and the thread of the run before it,
-    which it abuts, merges the two as well."""
+    which it abuts, merges the two as well. A filler merges into the run
+    before it, whose value and thread it leaves."""
     joined: list[Run] = []
     for run in runs:
+        if isinstance(run, Filler):
+            before = joined[-1]
+            joined[-1] = replace(
+                before,
+                ends_at=run.ends_at,
+                n=before.n + run.n,
+                cost=_added(before.cost, run.cost),
+            )
+            continue
         last = joined[-1] if joined else None
         if (
             last is not None
@@ -456,18 +519,15 @@ def _events(events: Sequence[LaneEvent], resolution: float) -> list[LaneEvent]:
 
 
 def _run_color(
-    dimension: Dimension, runs: dict[Value, list[Any]]
+    dimension: Dimension, values: Sequence[Any]
 ) -> tuple[Color, dict[Value, int]]:
-    """The runs' color, from the runs as the statement gives them, and each
-    value's place among its values, a value folded the place of the one
-    they are folded into."""
-    totals: dict[Value, float | None] = {}
-    names: dict[Value, Any] = {}
-    for held in runs.values():
-        for row in held:
-            totals[row.v] = _added(totals.get(row.v), _number(row.cost))
-            if "name" in row._fields:
-                names[row.v] = row.name
+    """The runs' color, from each value of the runs' statement with its
+    runs' cost, and each value's place among its values, a value folded the
+    place of the one they are folded into."""
+    totals: dict[Value, float | None] = {row.v: _number(row.cost) for row in values}
+    names: dict[Value, Any] = {
+        row.v: row.name for row in values if "name" in row._fields
+    }
     if dimension.key == SEGMENT_KIND:
         place = {
             value.code: index for index, value in enumerate(dimension.values or ())
@@ -488,7 +548,7 @@ def _run_color(
         kept, rest = ordered[:COLORS], ordered[COLORS:]
         if len(rest) == 1:
             kept, rest = ordered, []
-    values = [
+    listed = [
         ColorValue(
             value, value_label(dimension, value, names.get(value)), totals[value]
         )
@@ -496,7 +556,7 @@ def _run_color(
     ]
     places = {value: index for index, value in enumerate(kept)}
     if rest:
-        values.append(
+        listed.append(
             ColorValue(
                 None,
                 f"{len(rest)} other values",
@@ -505,23 +565,27 @@ def _run_color(
             )
         )
         places |= dict.fromkeys(rest, len(kept))
-    return Color(dimension.key, dimension.label, tuple(values)), places
+    return Color(dimension.key, dimension.label, tuple(listed)), places
 
 
-def _runs_of(rows: Sequence[Any], places: dict[Value, int]) -> list[Run]:
-    """A lane's runs from the statement's rows, in time order: each runs on
-    to the next one's first moment, unless a wait opens that one."""
-    return [
-        Run(
-            starts_at=row.first,
-            ends_at=row.last if after is None or after.waited else after.first,
-            color=places[row.v],
-            conversation=row.transcript_id,
+def _laid(row: Any, places: dict[Value, int]) -> Run | Filler:
+    """A run or a filler of the runs' statement."""
+    if row.kind == "filler":
+        return Filler(
+            starts_at=row.starts_at,
+            ends_at=row.ends_at,
             n=row.n,
             cost=_number(row.cost),
+            runs=row.runs,
         )
-        for row, after in zip(rows, [*rows[1:], None], strict=True)
-    ]
+    return Run(
+        starts_at=row.starts_at,
+        ends_at=row.ends_at,
+        color=places[row.v],
+        conversation=row.transcript_id,
+        n=row.n,
+        cost=_number(row.cost),
+    )
 
 
 def _wait(row: Any) -> Wait:
@@ -575,7 +639,7 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
         "run_color": colored.key,
         "spans": statement.read_described(statement.spans(found, catalogue, CALL)),
         "runs": statement.read_described(
-            statement.runs(found, catalogue, CALL, colored, WAIT)
+            statement.runs(found, catalogue, CALL, colored, WAIT, first=0.0, room=MARKS)
         ),
         "waits": statement.read_described(
             statement.waits(found, catalogue, CALL, WAIT)

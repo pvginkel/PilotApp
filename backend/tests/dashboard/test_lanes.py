@@ -1,7 +1,8 @@
 """A view's lanes (F164.6, F164.8): a lane per row of the By that holds
 Calls, the earliest first, its runs of calls by the view's color or their
 Segment's kind, its waits and its events in time order, each event with its
-detail (D6), merged past a bound at the whole span's resolution.
+detail (D6), merged past a bound at the whole span's resolution, the runs
+read at the merge's first resolution.
 
 The record is `tests.support.dashboard.record`'s: on 12 November 2026 the
 work item's thread calls at 09:31, 09:32 and 09:33 and its sub-agent at
@@ -9,22 +10,35 @@ work item's thread calls at 09:31, 09:32 and 09:33 and its sub-agent at
 calls the next day at 09:30.
 """
 
+import random
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import Any
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard import lanes as lanes_module
+from app.dashboard import statements
 from app.dashboard.items import Detail
-from app.dashboard.lanes import LaneEvent, Lanes, LanesService, Run, Wait, merged
+from app.dashboard.lanes import (
+    Filler,
+    LaneEvent,
+    Lanes,
+    LanesService,
+    Run,
+    Wait,
+    merged,
+)
 from app.exceptions import StateRefusedException
 from app.models import Project, Segment, SegmentKind, User
 from app.services.container import ServiceContainer
+from tests.support import transcripts
 from tests.support.dashboard import Record, record
 from tests.support.labels import declared
-from tests.support.transcripts import OPUS, SONNET, STARTED
+from tests.support.transcripts import HAIKU, OPUS, SONNET, STARTED
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -524,6 +538,42 @@ class TestMergedRuns:
 
         assert [(run.n, run.cost) for run in ran["lane"]] == [(2, None)]
 
+    def test_a_filler_merges_into_the_run_before_it_leaving_its_value(
+        self,
+    ) -> None:
+        # The filler costs more than the run, and still takes neither its
+        # value nor its thread; the run after it, of the run's value and
+        # thread, then merges with them.
+        runs: dict[Any, list[Run | Filler]] = {
+            "lane": [
+                _run(0, 10, 0, 1.0),
+                Filler(_at(10), _at(10.5), n=3, cost=5.0, runs=2),
+                _run(10.5, 20, 0, 0.5),
+            ]
+        }
+
+        resolution, _, _, ran = merged({}, {}, runs, _at(0), _at(4_000))
+
+        assert resolution == 60
+        assert ran == {"lane": [Run(_at(0), _at(20), 0, _thread(1), 5, 6.5)]}
+
+    def test_a_filler_counts_as_the_runs_it_holds(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Two marks as read, four runs.
+        monkeypatch.setattr(lanes_module, "MARKS", 3)
+        runs: dict[Any, list[Run | Filler]] = {
+            "lane": [
+                _run(0, 10, 0, 1.0),
+                Filler(_at(10), _at(10.5), n=3, cost=None, runs=3),
+            ]
+        }
+
+        resolution, _, _, ran = merged({}, {}, runs, _at(0), _at(4_000))
+
+        assert resolution == 60
+        assert ran == {"lane": [Run(_at(0), _at(10.5), 0, _thread(1), 4, 1.0)]}
+
 
 class TestMerged:
     """Past the bound, the runs, the waits and the events merge at the whole
@@ -630,3 +680,105 @@ class TestMerged:
         _, _, folded, _ = merged({}, events, {}, _at(0), _at(2))
 
         assert [(event.n, event.cost) for event in folded["lane"]] == [(3, 0.75)]
+
+
+COSTS = (None, "0", "0.0078125", "0.015625", "0.0625", "0.25", "0.5", "1", "2")
+"""The generated Calls' costs, each a binary fraction, so that a sum of them
+is the same whatever order it is taken in."""
+
+GAPS = (1, 4, 15, 40, 55, 59, 75, 900)
+"""The seconds between the generated Calls: past a minute a wait, and over
+the generated record's span some fifty seconds the first resolution."""
+
+
+@pytest.fixture
+def busy(session: DbSession, worked: Record) -> Record:
+    """Two hundred more Calls of the work item, two days after the record's,
+    each on its thread or its sub-agent, of one of three models, after one
+    of `GAPS` and at one of `COSTS`, drawn from one seed."""
+    drawn = random.Random(69)
+    transcripts.reference(session, models.Model, HAIKU)
+    at = STARTED + timedelta(days=2)
+    for position in range(1_000, 1_200):
+        at += timedelta(seconds=drawn.choice(GAPS))
+        cost = drawn.choice(COSTS)
+        transcripts.call(
+            session,
+            drawn.choice((worked.thread, worked.sub_agent)),
+            position,
+            completed_at=at,
+            launch_id=worked.calls[0].launch_id,
+            model_code=drawn.choice((OPUS, SONNET, HAIKU)),
+            cost=None if cost is None else Decimal(cost),
+            rewind=False,
+            cache_miss=False,
+            past_ttl=False,
+        )
+    return worked
+
+
+class TestReadAtTheFirstResolution:
+    """Past the bound the runs' statement reads the runs at the merge's
+    first resolution, a lane's runs that no merge keeps apart from the run
+    before them, nor gives their value and thread, summed as fillers; the
+    merge draws what it draws from every run."""
+
+    WRITTEN = "t=all&p=lanes&col=model"
+
+    @pytest.fixture
+    def read(self, monkeypatch: pytest.MonkeyPatch) -> list[dict[Any, Any]]:
+        """The runs each answer's merge took."""
+        taken: list[dict[Any, Any]] = []
+        merging = lanes_module.merged
+
+        def spied(
+            waits: Any, events: Any, runs: Any, starts_at: Any, ends_at: Any
+        ) -> Any:
+            taken.append(runs)
+            return merging(waits, events, runs, starts_at, ends_at)
+
+        monkeypatch.setattr(lanes_module, "merged", spied)
+        return taken
+
+    @pytest.mark.usefixtures("busy")
+    @pytest.mark.parametrize("marks", [5, 30, 60, 120])
+    def test_the_runs_merge_as_every_run_would(
+        self,
+        service: LanesService,
+        monkeypatch: pytest.MonkeyPatch,
+        read: list[dict[Any, Any]],
+        marks: int,
+    ) -> None:
+        monkeypatch.setattr(lanes_module, "MARKS", marks)
+
+        found = _lanes(service, self.WRITTEN)
+        every = statements.runs
+        monkeypatch.setattr(
+            statements,
+            "runs",
+            lambda *read, first, room: every(*read, first=0.0, room=room),
+        )
+        from_every_run = _lanes(service, self.WRITTEN)
+
+        assert found.resolution is not None
+        assert found == from_every_run
+        held = [run for runs in read[0].values() for run in runs]
+        # Fewer handed over than the runs they hold.
+        assert len(held) < sum(
+            run.runs if isinstance(run, Filler) else 1 for run in held
+        )
+        assert not any(
+            isinstance(run, Filler) for runs in read[1].values() for run in runs
+        )
+
+    @pytest.mark.usefixtures("busy")
+    def test_within_the_bound_every_run_is_read(
+        self, service: LanesService, read: list[dict[Any, Any]]
+    ) -> None:
+        found = _lanes(service, self.WRITTEN)
+
+        assert found.resolution is None
+        assert all(isinstance(run, Run) for runs in read[0].values() for run in runs)
+        assert sum(len(lane.runs) for lane in found.lanes) == sum(
+            len(runs) for runs in read[0].values()
+        )

@@ -56,10 +56,14 @@ The lanes read, each a statement of one fact: **the spans**, by the By its
 rows' first and last moment; **the waits**, each row that comes a gap or
 more after the one before it of its value of the By, with that one's moment,
 a window's lag; **the runs**, by the By the stretches of consecutive rows of
-one value of a dimension and one thread with no such gap in them, each with
-its first and last moment, its rows, their cost and whether a gap opens it,
-a window's lag and a running count of where one opens; and **the events**, by
-the By in time order, each with its detail. The items read, by index of the
+one value of a dimension and one thread with no such gap in them, each from
+its first moment to the next one's first, or to its own last where a gap or
+the lane's end follows it, with its rows and their cost, a window's lag and
+a running count of where one opens; past the lanes' bound read at the
+merge's first resolution, the runs that no merge keeps apart from the run
+before them nor gives their value and thread summed, and each value's runs'
+cost beside them; and **the events**, by the By in time order, each with its
+detail. The items read, by index of the
 thing they are about: **a part's items**, by each item its first and last
 moment and each figure taken together, the earliest first, with the count
 of all; **a fact's own rows as items**, each with the dimensions shown on
@@ -99,6 +103,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     ColumnElement,
     Double,
     Select,
@@ -117,6 +122,7 @@ from sqlalchemy import (
     select,
     true,
     tuple_,
+    union_all,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.sql.functions import FunctionElement
@@ -1087,7 +1093,7 @@ class _Builder:
             .order_by(rows.c.b, rows.c.at, rows.c.call_id)
         )
 
-    def runs(self, dimension: Dimension, least: float) -> Read:
+    def runs(self, dimension: Dimension, least: float, first: float, room: int) -> Read:
         columns = [
             self.by().path(self.row).label("b"),
             dimension.path(self.row).label("v"),
@@ -1125,16 +1131,17 @@ class _Builder:
             lag.v.is_distinct_from(lag.was),
             lag.transcript_id.is_distinct_from(lag.thread_was),
         )
+        named = "name" in lag
         numbered = select(
             *(lag[name] for name in ("b", "v", "transcript_id", "at", "cost")),
-            *([lag.name] if "name" in lag else []),
+            *([lag.name] if named else []),
             waited.label("waited"),
             func.sum(case((opens, 1), else_=0))
             .over(partition_by=lag.b, order_by=lag.i, rows=(None, 0))
             .label("run"),
         ).subquery("n")
         n = numbered.c
-        return self.read(
+        grouped = (
             select(
                 n.b,
                 n.run,
@@ -1145,11 +1152,96 @@ class _Builder:
                 func.count().label("n"),
                 func.sum(n.cost).label("cost"),
                 func.bool_or(n.waited).label("waited"),
-                *([func.max(n.name).label("name")] if "name" in n else []),
+                *([func.max(n.name).label("name")] if named else []),
             )
             .group_by(n.b, n.run, n.v, n.transcript_id)
-            .order_by(n.b, n.run)
+            .subquery("g")
         )
+        g = grouped.c
+
+        def along(runs: Any, value: FunctionElement[Any]) -> ColumnElement[Any]:
+            return value.over(partition_by=runs.b, order_by=runs.run)
+
+        after = along(g, func.lead(g.first))
+        ended = select(
+            *g,
+            case(
+                (or_(after.is_(None), along(g, func.lead(g.waited))), g.last),
+                else_=after,
+            ).label("ends_at"),
+            (
+                along(g, func.sum(func.coalesce(g.cost, 0))) - func.coalesce(g.cost, 0)
+            ).label("spent"),
+        ).subquery("e")
+        e = ended.c
+        opens_segment = or_(
+            e.run == 1,
+            e.waited,
+            func.extract("epoch", e.ends_at - e.first) >= first,
+        )
+        segmented = select(
+            *e,
+            opens_segment.label("opens"),
+            # A run's cost is never negative, so the latest opening's spent
+            # is the largest so far.
+            along(e, func.max(case((opens_segment, e.spent)))).label("since"),
+        ).subquery("s")
+        s = segmented.c
+        cost = func.coalesce(s.cost, 0)
+        passes = or_(s.opens, and_(cost > 0, cost >= s.spent - s.since))
+        kept = select(
+            *s,
+            passes.label("passes"),
+            along(s, func.sum(case((passes, 1), else_=0))).label("held"),
+        ).cte("k")
+        k = kept.c
+        whole = select((func.count() <= room).label("every")).select_from(kept).cte("w")
+        every = select(whole.c.every).scalar_subquery()
+        answered = union_all(
+            select(
+                literal("run").label("kind"),
+                k.b,
+                k.run.label("at"),
+                k.v,
+                k.transcript_id,
+                k.first.label("starts_at"),
+                k.ends_at,
+                k.n,
+                k.cost,
+                literal(1).label("runs"),
+                *([k.name] if named else []),
+            ).where(or_(k.passes, every)),
+            select(
+                literal("filler"),
+                k.b,
+                func.min(k.run),
+                null(),
+                null(),
+                func.min(k.first),
+                func.max(k.ends_at),
+                cast(func.sum(k.n), BigInteger),
+                func.sum(k.cost),
+                func.count(),
+                *([null()] if named else []),
+            )
+            .where(not_(k.passes), not_(every))
+            .group_by(k.b, k.held),
+            select(
+                literal("value"),
+                null(),
+                null(),
+                k.v,
+                null(),
+                null(),
+                null(),
+                cast(func.sum(k.n), BigInteger),
+                func.sum(k.cost),
+                func.count(),
+                *([func.max(k.name)] if named else []),
+            ).group_by(k.v),
+        ).subquery("a")
+        a = answered.c
+        return self.read(select(*a).order_by(a.b, a.at))
 
     def happened(self) -> Read:
         """The events of the lanes, each with its detail and the cost of
@@ -1506,14 +1598,29 @@ def waits(found: Plan, catalogue: Catalogue, fact: str, least: float) -> Read:
 
 
 def runs(
-    found: Plan, catalogue: Catalogue, fact: str, dimension: Dimension, least: float
+    found: Plan,
+    catalogue: Catalogue,
+    fact: str,
+    dimension: Dimension,
+    least: float,
+    first: float,
+    room: int,
 ) -> Read:
-    """By the By, the runs of the rows of `fact` the plan reads: each
-    stretch of consecutive rows of one value of `dimension` and one thread
-    with no gap of `least` seconds or more in it, in time order, with its
-    first and last moment, its rows, their cost, its value's name where the
-    dimension has one, and whether such a gap comes before it."""
-    return _Builder(found, catalogue, fact).runs(dimension, least)
+    """By the By, the runs of the rows of `fact` the plan reads, in time
+    order: each stretch of consecutive rows of one value of `dimension` and
+    one thread with no gap of `least` seconds or more in it, from its first
+    moment to the next run's first, or to its own last where such a gap or
+    the lane's end follows it, with its rows, their cost and its value's
+    name where the dimension has one.
+
+    Where the runs are more than `room`, a lane's segments are read: each
+    from a run that is the lane's first, comes after such a gap or lasts
+    `first` seconds or more, to the next. A run of a segment but its first
+    that costs nothing, or less than the runs before it in its segment, comes
+    summed with the runs of that kind next to it, as one `filler` with the
+    count of those it holds. Each value of `dimension` comes as a `value`,
+    with its runs' rows and cost, their count, and its name."""
+    return _Builder(found, catalogue, fact).runs(dimension, least, first, room)
 
 
 def grouped(
