@@ -143,11 +143,12 @@ quick filters'. The global toolbar holds the view's time after the one view's ta
   answer lacks one the line lists, which another person made meanwhile. A press puts it in the
   view's `b=` or takes it out, filtering or marking as it was made, with no chip shown; one that is
   on narrows the others' counts; one off that counts nothing is muted and takes no press; its × on
-  hover removes it for everyone after a dialog. The counts are a task's answer over the stream (`taskAnswer`,
-  `lib/dashboard/task.ts`), heard before the task starts, a superseded read ceasing to listen while
-  the task runs on, and never retried by itself. "Add as quick filter", at a dimension's pane's
-  foot or an each-item threshold's, names one, its name filled with the chip's words, and makes it
-  for everyone with the cost as its amount; the scope keeps no chip of it.
+  hover removes it for everyone after a dialog. The counts are a task's answer over the stream
+  (`taskAnswer`, `lib/dashboard/task.ts`), heard before the task starts, a superseded read
+  cancelling its task once the start has answered its id, and never retried by itself. "Add as
+  quick filter", at a dimension's pane's foot or an each-item threshold's, names one, its name
+  filled with the chip's words, and makes it for everyone with the cost as its amount; the scope
+  keeps no chip of it.
 
 ## The card
 
@@ -156,12 +157,17 @@ and Table; at the right + Measure, Color, Relative and, with a table, Copy and C
 another presentation, In order, Over time or Lanes, is drawn as its rows, neither pressed.
 
 - **By** opens the parts and the attributes the catalogue gives, each with its count of values in
-  the view's scope, asked as the list opens and each fact's counts shown as they arrive
-  (`use-by-counts.ts`), those with one value or none behind "n hidden", which unfolds them muted,
-  the By at hand and a favorite never hidden; a search; a star on hover, a favorite rising to
-  Favorites at the top in the list's own order; one scrollbar, the search above it. The counts are
-  kept for the scope they count, the time, the drill, the chips and the quick filters, so a By, a
-  measure or a color changed asks none again.
+  the view's scope, each statement's counts shown as they arrive (`use-by-counts.ts`), those with
+  one value or none behind "n hidden", which unfolds them muted, the By at hand and a favorite never
+  hidden; a search; a star on hover, a favorite rising to Favorites at the top in the list's own
+  order; one scrollbar, the search above it. The counts are kept for the scope they count, the
+  time, the drill, the chips and the quick filters, for as long as a tab in that scope stands, in
+  sight or not (`lib/dashboard/by-counts.ts`). The list asks them as it opens only where they are
+  neither counted nor being counted, or a walk's event has left them stale: a close and a reopen
+  while they are being counted takes the count under way, and a By, a measure, a sort or a color
+  changed asks nothing. A count under way is the screen's, not the list's: it runs on as the list
+  closes, and is cancelled once no tab stands in its scope, or a count asked again for the scope
+  supersedes it; one under way as the stream comes back up is asked again on it.
 - **Color** is By's list with no counts and none hidden, None and Token kind under a rule after it.
 - **Relative** draws each figure as a multiple of its column's median among its peers, a look that
   asks nothing; greyed with a table.
@@ -189,7 +195,9 @@ The measures are the view's columns, with no chip (`measure-heads.tsx`, `use-mea
   inside it, the last measure having no ×, the name cut short of them. The menu's sign opens its
   panel: the aggregate and the grain of a figure's measure, a ratio's sides, Filter… and, on a
   person's ratio, Edit…; a change leaves it open, and its ×, Esc or a press outside closes it. A
-  heading is dragged to move its column, a line marking the drop and Esc putting it back.
+  heading is dragged to move its column, a line marking the drop and Esc putting it back; its name
+  and the line are drawn by hand into a node React renders empty (`DragLayer`, F164.1), so that a
+  move renders nothing: the card renders as a heading lifts and as its drag ends.
 - **+ Measure** leads the head's right group: each fact's figures under the fact's label, then
   Ratios, the built-in ones, then the stored, a person's with a pencil and a × on hover, one loaded
   from the workflow's file with neither, and New ratio… last. A measure picked is the last column.
@@ -231,7 +239,9 @@ tab brings them into view; a browser page that is hidden reads nothing until it 
 under way as the event comes lands, and is read again then, so walks closer together than a read
 never keep one from landing; a figure never answered waits for its Retry. As the stream comes back
 up the figures are read again as on the event, and a task's read under way is asked again at once,
-since its answer sent while no stream stood never lands. One walk so reads, once each, the tab in
+since its answer sent while no stream stood never lands. As the page goes away (`pagehide`) it
+cancels every count it still waits on, By's and the quick filters', since the stream they were
+asked on may stand on for another of the person's tabs. One walk so reads, once each, the tab in
 view's rows and its quick filters' counts, and an open filter's pane's values with them; nothing of
 a tab out of sight, no By's counts, which the next opening of the list asks again, no label and no
 normal form (D288; `frontend/tests/dashboard/walk-reads.spec.ts`, priced in the engine's timing,

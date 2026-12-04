@@ -131,7 +131,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   tick ([`usage.md`](usage.md)).
 - `sessions`: a run of a Claude Code conversation in one environment, none while its start has not
   provided one, for one project, of a session kind, in a state (`held`, `starting`, `running`, `idle`, `stopped`, `ended`, `failed`), the held
-  ones indexed by `created_at`, the gate's order:
+  ones indexed by `created_at`, the gate's order, and all of them (`ix_sessions_created_at`), the
+  order a dashboard series finds them in before its range ([`dashboard.md`](dashboard.md#the-answers)):
   `controller_session` names its headless session at the controller and `conversation_id` its
   Claude conversation; `current_line`, a JSON object, says what its turn in flight is doing, and is
   null while none is ([`sessions.md`](sessions.md)). `token_hash` is unique, so a bearer token
@@ -232,7 +233,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   the `error` of a turn that failed, and its own `cost`, from its `result` line, `numeric`, in US
   dollars ([`usage.md`](usage.md)); and `cause_code`, why Pilot sent it, its Turn Cause, given at the
   write and never changed: `person` exactly on a Turn with an author (`ck_turns_cause`)
-  ([`sessions.md`](sessions.md#a-turns-cause)).
+  ([`sessions.md`](sessions.md#a-turns-cause)). `started_at` is indexed (`ix_turns_started_at`),
+  for a dashboard series' Turns before its range.
 - `token_counts`: the tokens of one Token Kind a Turn used, `tokens`, summed over every model its
   run called, the turn's own: one per turn and kind, of the four kinds within none (`input`,
   `cache_write`, `cache_read`, `output`, `ck_token_counts_kind`), never negative
@@ -311,7 +313,8 @@ reaches a person or a member from
   version (`ck_transcripts_records_stamp`) ([`collection.md`](collection.md#the-labels)). No key
   holds `read_under_id` or `labelled_under_id` to its Component: the publication's write names it.
   `first_call_at` and `last_call_at`, caches, are the `completed_at` of its first and its last Call
-  by `position`, both none while it has no Call.
+  by `position`, both none while it has no Call; `first_call_at` is indexed
+  (`ix_transcripts_first_call_at`), for a dashboard series' conversations before its range.
 - `launches`: a run of Claude Code on a main thread, as its transcript's file shows it, from the
   file's first line with a time, the first such line after a cost line, or where a line names
   another version of Claude Code than the run's
@@ -343,7 +346,9 @@ reaches a person or a member from
   `output_tokens`; `context_tokens`, the sum of the input and cache kinds', a generated column
   PostgreSQL stores; and the caches the publication derives ([below](#the-caches)): `cost`,
   `waited_seconds`, `rewind`, `cache_miss`, `past_ttl` and `launch_id`, the Launch it was made in,
-  set null when that Launch goes (`ix_calls_launch_id`). Its labels are `wait_cause_code`,
+  set null when that Launch goes (`ix_calls_launch_id`). `completed_at` is indexed, a plain B-tree
+  (`ix_calls_completed_at`), for the dashboard's reads bounded in time, a quota week's among them;
+  not a BRIN index, the rows lying in no time order on disk. Its labels are `wait_cause_code`,
   `call_class_code`, `avoidable_kind_code` and `segment_position`, the Segment it falls in by that
   Segment's place, under a key to `segments (transcript_id, position)` checked at each statement, so
   that a Segment a Call names cannot go.
@@ -388,7 +393,8 @@ labels.
   `work_unit_kind_nestings (inner_code, outer_code)` lets a unit sit only where a nesting pairs the
   two kinds, both deferrable so that a write that gives units other kinds checks them once its units
   stand. No unit is part of or occasioned by itself (`ck_work_units_not_itself`); through others,
-  the writer's to keep.
+  the writer's to keep. `started_at` is indexed (`ix_work_units_started_at`), for a dashboard
+  series' units before its range.
 - `work_unit_measures`: a figure the labeller read for one Work Unit, of one Unit Measure, its
   `amount` `numeric` in that measure's unit, the unit and the measure the key; written with its
   unit.

@@ -162,7 +162,9 @@ place, on Back into such an entry too, and the module is never loaded.
   in the primary before "Connecting…", or "Retrying…" once an attempt to open the stream has failed.
   Down is the live stream gone for more than 3 s since it stood, or not up 3 s after the launch, or
   the browser offline; slow is a request of the generated client under way for more than 8 s
-  (`lateRequest`, `src/lib/api/fetch-extensions.ts`, the fetch `generate-api.js` gives the client).
+  (`lateRequest`, `src/lib/api/fetch-extensions.ts`, the fetch `generate-api.js` gives the client),
+  but the analysis dashboard's, under `/api/dashboard/`, whose reads run up to its engine's timeout
+  by design ([`dashboard.md`](dashboard.md#the-bounds)).
   The tint lifts at once when the connection is back, and the stream's return reads everything again
   ([`timeline.md`](timeline.md)). The stream is opened again for as long as it takes, and a stream
   that died silently is found by its heartbeat ([`sign-in.md`](sign-in.md)). The gold bar is the
@@ -640,7 +642,8 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
   without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which
   `DELETE /api/testing/sse/outage` ends after the spec ([`sign-in.md`](sign-in.md)); `tests/shell/connection.spec.ts` pins the tint, its
   SharedWorker cases under the `@preview` tag, which run on the build alone. A spec that
-  holds a request for more than 8 s tints the page, and a press under the tint lands on it.
+  holds a request for more than 8 s tints the page, and a press under the tint lands on it; one
+  that holds a read of the dashboard as long leaves it untinted.
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
   `tests/shell/scrollbar.spec.ts` pinning it; a popover's scroll is read in its body,
   `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button and

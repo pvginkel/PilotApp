@@ -50,10 +50,17 @@ the workflow's kinds of work it holds one rule for every kind and names none.
   fact's dimension keeps none of its rows (`statements._threaded`). A Call's and an Event's row
   carry the Work Unit their Launch carried out, the lowest, and the Call's Segment.
 - **The joins** reach the record from a fact's row, all of them many to one, so that a row is never
-  lost or doubled. A Call's work item and project are reached through its Launch's Session; a row's
-  Work Unit through `unit` and each unit above it through `unit_1`, `unit_2`… (`facts.unit_joins`),
-  as many steps as the longest chain of the declared nestings; a Call's Segment through `segment`;
-  and a unit's figure of a Unit Measure through `measure_<code>`.
+  lost or doubled. A Call's work item is reached through its Launch's Session. A row's project, work
+  type and source are read from two sets each statement resolves, nothing stored (D299):
+  `by_session`, each Session's project, work type and source, on the row's Session, a Call's its
+  Launch's and a stand-in's and a Turn's their own; and `by_thread`, each thread's main thread and
+  that main thread's adopted project, which gives a row with no Session of Pilot's its project.
+  Both are derived tables of the statement, never a sub-select run once a row. A row's quota week
+  is the week whose start is the latest at or before its moment, found among the weeks' starts read
+  once a statement, and whose end is after it. A row's Work Unit is reached through `unit` and each
+  unit above it through `unit_1`, `unit_2`… (`facts.unit_joins`), as many steps as the longest
+  chain of the declared nestings; a Call's Segment through `segment`; and a unit's figure of a Unit
+  Measure through `measure_<code>`.
 - **The dimensions** (`dimensions.py`) are what a view is By, filtered on and colored by: the parts
   `project`, `psession` (a Session of Pilot's), `pturn`, `sitting`, `conversation`, `call` and
   `work_unit` (a Call's the lowest Work Unit its Launch carried out), and a part per Work Unit
@@ -195,9 +202,10 @@ entry carries.
 
 Each answer route takes the state as `state` and runs the path above, the planner
 (`planner.py`) reading the facts the measures need, the joins the By, the color, the drill and the
-chips name, and each measure's grain, and the statements (`statements.py`) one grouped scan per
-fact, never a distinct count by a sort. Every answer carries `address`, `look` and `notes`, and its
-times as instants with the engine's zone beside them, never text: the page writes them.
+chips name, and each measure's grain, and the statements (`statements.py`) reading what the answer
+needs, the process rolling up the rest ([below](#how-a-statement-is-built)). Every answer carries
+`address`, `look` and `notes`, and its times as instants with the engine's zone beside them, never
+text: the page writes them.
 
 | Route | Answers |
 |---|---|
@@ -222,23 +230,33 @@ times as instants with the engine's zone beside them, never text: the page write
   whose measure passes its number, and `@outliers` the rows whose first measure is an outlier among
   them, above Q3 + 1.5·IQR and at least twice the median, none among fewer than five values or on a
   median of zero or less (`outliers.py`). Both are judged on every row before any is dropped, and
-  the All row is answered again from the rows kept. They narrow the items, the lanes and the series
-  to the rows they keep, and never By's counts or a filter's pane, which keep the scope before them
-  (D273). A chip on each item, `@items`, keeps the rows of the items of its measure's grain whose
-  figure over all their rows passes, or with `!` fails, its measure a plain one. A ratio's threshold is on the By's rows alone, an
-  item having no ratio of its own (D290). A row is marked where every mark on the view holds.
+  the All row is then the rows kept's ([below](#how-a-statement-is-built)). They narrow the items,
+  the lanes and the series to the rows they keep, and never By's counts or a filter's pane, which
+  keep the scope before them (D273). A chip on each item, `@items`, keeps the rows of the items of
+  its measure's grain whose figure over all their rows passes, or with `!` fails, its measure a
+  plain one. A ratio's threshold is on the By's rows alone, an item having no ratio of its own
+  (D290). A row is marked where every mark on the view holds.
 - **The series** takes the By's order dimension in order, the grain over time, the By then playing
   no part. A sum or a count is a column per point, stacked by the color; a measure over the items of
   a part other than the points' is the items' dots, at most 4,000; any other one dot a point. The
   band is the rolling median and its quartiles over `roll`'s items, warmed on the members or items
-  before the window under the scope alone. A panel's outliers, its points' in order and its dots',
+  before the window under the scope alone, the latest first (`series.before`). A value whose part
+  has a start of its own, a Pilot session's creation, a Pilot turn's start, a Work Unit's start or
+  a conversation's first Call, is placed at that start and found by it (D311): a few at a time, the
+  latest first, through the index on the start, twice as many each round until enough have rows,
+  their figures read for those found alone. A value with none, a unit with no start or a
+  conversation with no Call, and every value of a part that has no start, the project, the sitting
+  and the Call, is found among the rows of the values with none. So a conversation stands at its
+  first Call whatever a filter keeps of it. A panel's outliers, its points' in order and its dots',
   are judged by the outlier rows' rule above among the items every row of which carries one
   `role`, the rest together, and over time the points all together (`series._outlying`). The
   markers are the latest 24 of a kind within the axis: a version first seen, with the one it
   followed, or a `Shift` of the marker `model`, where a Work Unit's model and effort, those of its
   first Call on a main thread, differ from those of the unit of the same role before it, under the
   scope over all time, at the unit's start, else its first Call's moment, with its `role`, the
-  configuration it ran on and the one before (`statements.shifts`).
+  configuration it ran on and the one before. Every marker is read in one statement on the Calls
+  (`statements.markers`), the Calls grouped first by Launch, thread, model and effort, then those
+  few rows by a grouping set a marker.
 - **The lanes**, at most 200, the earliest first: a wait is a gap of 60 s or more between a lane's
   rows, past the cache's lifetime where the Call ending it waited past it; an event carries its
   thread, the Call it is held on and that Call's cost, and its detail (D274). A run is a stretch of
@@ -253,7 +271,12 @@ times as instants with the engine's zone beside them, never text: the page write
   the span over 4,000, doubled until they fit: two abutting runs where either is shorter than the
   resolution, or both are of one value and one thread, into one of the costlier's value and thread
   holding both's rows and cost; a merged wait or event says how many it holds, and an event of more
-  than one carries no detail.
+  than one carries no detail. Past that bound the runs' statement reads a lane's runs at the first
+  resolution, so that the database hands over about what is drawn: a run that opens a segment, the
+  lane's first, one after a wait or one lasting the resolution or more, comes as it is, and so does
+  one that costs more than nothing and at least the runs before it in its segment; the others come
+  summed with their like next to them as a filler (`lanes.Filler`), which the merge merges into the
+  run before it and counts as the runs it holds, so that it draws what it would from every run.
 - **The items** are those of the state's `ig`, else the first measure's grain, else the
   conversations; with an item opened (`it`) its calls; at most 2,000, the earliest first, with the
   count of all. Each carries the figures the catalogue gives its grain, and an item that is one row
@@ -263,6 +286,37 @@ times as instants with the engine's zone beside them, never text: the page write
   Call's sending to its completion, none where Claude Code recorded no sending time (D275);
   *Waited* is the Call's `waited_seconds`, from its predecessor's completion to its own sending, or
   to its completion where it has no sending time, so the two never overlap.
+
+### How a statement is built
+
+Each statement reads what its answer needs and no more, and the process does what adds up from
+the rows it hands over:
+
+- **A fact's union is merged into the statement.** The branches of the Call fact's union, and of
+  the Event fact's, take one type per column, so that PostgreSQL merges the union into each
+  statement and each branch hands on only the columns the statement reads. A stand-in reads its
+  Turn's token counts by their key, a join a kind. Each kind of event joins its own Call inside its
+  branch and takes its moment from its own row, so that a conversation's or a window's condition
+  bounds the scan of each kind's own rows; a read bounded in time reaches the Calls, and a Call's
+  own occurrences, by their completion (`ix_calls_completed_at`).
+- **Each scan is grouped once**, by the By, or by the By and the color where a measure stacks: one
+  grouped scan a fact a measure is answered from, each measure over the fact's own rows a part that
+  rolls up, a sum, a count or a largest value, a mean as its sum and its count. The process sums a
+  By's row from its rows by the color, and the All row from the By's rows, those a threshold or the
+  outlier rows' chip keeps where they keep fewer.
+- **A measure over items** is one statement a fact and grain: each item's figure by the By, then,
+  over those few rows, each item whole across the By's rows for the All row, and the aggregate
+  across the items. **A median or a P90 of a fact's own rows** is a statement of the rows by the By
+  and for the All row, in one grouping of two sets. Where a threshold or the outlier rows' chip
+  keeps fewer rows, these statements alone run again, narrowed to the rows kept, for the All row no
+  sum of the kept rows gives.
+- **A read of a few values** of a Pilot session, a Pilot turn, a conversation, a Work Unit or a
+  Work Unit Kind's part, such as a series' members before its range, their roles or their dots,
+  also bounds the fact's own column by those values, the rows' Session, the Turns' Sessions, the
+  thread, or the Work Units and those sitting in them, which PostgreSQL reads by an index.
+
+No statement takes a distinct count, which PostgreSQL takes by a sort, and the By's values a read
+is narrowed to are one array, bound once whatever their number.
 
 ## The bounds
 
@@ -279,16 +333,33 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   `/api/` wait for an answer. Both are per transaction, as the pooler in transaction mode requires
   ([`deployment.md`](deployment.md#the-database)).
 - **`work_mem` is never raised**: every statement runs at the cluster's own.
+- **A view's reads parallel, a count's serial**: a view's read, the one a person waits on, runs at
+  the cluster's own parallel workers; a count task's read at none, `max_parallel_workers_per_gather`
+  set to 0 as it opens, its numbers coming after the view's.
 - **Statements at once**: each read holds one of `DASHBOARD_STATEMENTS_AT_ONCE` slots, which must
   be fewer than the app's pool holds, its size and its overflow, else the engine's first read fails
-  on the setting (`ConfigurationError`); so a
-  burst from several tabs leaves the pool to the rest of the app, and the slots cap the disk a
-  burst's temporary files can take.
+  on the setting (`ConfigurationError`); so a burst from several tabs leaves the pool to the rest of
+  the app, and the slots cap the disk a burst's temporary files can take. The count tasks' reads,
+  all of them together, hold one slot fewer, a count's read taking one of theirs before one of the
+  engine's, so that a view's read always finds one. A slot that frees goes to the read that has
+  waited longest, so that a task reading statement after statement takes its next slot behind the
+  reads already waiting.
+- **A read stops once whoever asked for it is gone**: a view's read once its request's client has
+  closed the connection, as Waitress, which serves both stages, tells while the request runs
+  (`waitress.client_disconnected`; Werkzeug, under the local dev stack and the Playwright backends,
+  tells nothing, and a read there runs on), and a count's read once its task is cancelled
+  ([below](#the-two-counts)). The read checks before it waits, while it waits for a slot, before
+  each statement, and every 0.1 s while one runs, which it then cancels through the database's
+  cancel request; it sends no further statement, frees its slot and is refused, `409`
+  `READ_STOPPED`.
 - **A refusal with a reason**, `409`, told apart by PostgreSQL's error code: `QUERY_TIMEOUT`, a read
   past the deadline, "its read ran past the engine's timeout of 45 s: a shorter time range or a
   narrower scope reads less", which a read that starts with nothing left of it gets at once;
   `QUERY_TEMP_FILE_LIMIT`, a statement the cluster ended at its `temp_file_limit`; and
-  `QUERY_BUSY`, no slot freed within what was left.
+  `QUERY_BUSY`, the engine busy: no slot freed within what was left, the refusal saying that none
+  ended or that those that did went to reads that had waited longer; or a statement past the
+  deadline of a read whose wait for its slot took longer than its statements then ran, the refusal
+  naming the wait.
 
 The engine's statements run longer than the suite's statement cap and declare their own bound
 ([`slice-test-plan.md`](slice-test-plan.md)).
@@ -296,7 +367,7 @@ The engine's statements run longer than the suite's statement cap and declare th
 | Setting | Default | |
 |---|---|---|
 | `DASHBOARD_STATEMENT_TIMEOUT_SECONDS` | 45 | one answer's reads, the wait for a slot and every statement together; above 0 |
-| `DASHBOARD_STATEMENTS_AT_ONCE` | 2 | the engine's reads at once, each a connection of the pool; above 0 and below the pool's size with its overflow |
+| `DASHBOARD_STATEMENTS_AT_ONCE` | 2 | the engine's reads at once, each a connection of the pool, the count tasks' together one fewer; at least 2 and below the pool's size with its overflow |
 
 ## The two counts
 
@@ -304,13 +375,20 @@ The counts that would slow every view are tasks (`counts.py`, `tasks.py`), on th
 the route checks the state, starts the task and answers `202` at once, `{task_id, status, address,
 look, notes}`, running no statement but an entry's; the task's events go over the stream the page
 holds, to the caller alone, as `task_event`. A task is held to the engine's timeout one read at a
-time, never whole, so no count is refused for the task's length.
+time, never whole, so no count is refused for the task's length. Both POSTs take `request_id`, the
+stream the page asks on: the task is cancelled once that stream ends, nobody then listening for its
+answer, and a stream this process does not hold is a `409` `NOT_CONNECTED`. Its caller cancels it
+too, `POST /api/tasks/<task_id>/cancel`. A cancelled task stops at the statement it runs, reads no
+further and never answers; one cancelled before a worker takes it never runs.
 
 - **By's counts**, `POST /api/dashboard/counts/attributes`, asked when By's panel opens: each
   dimension's count of values in the view's scope, none counting as one, under every chip, its own
-  included, so that a drilled project reads one; an order dimension counts as its part. Each fact
-  is counted in a read of its own, and its counts come as a `progress_update` whose `data` holds
-  that fact's counts alone, then every count as the task's result.
+  included, so that a drilled project reads one; an order dimension counts as its part. Each
+  dimension is counted on the first fact that offers it: one whose values are open in a statement
+  and a read of its own, so that no grouping needs more temporary disk than the database allows a
+  statement, those with a closed list together, and a fact's own part with its first statement.
+  Each statement's counts come as a `progress_update` whose `data` holds them alone, then every
+  count as the task's result.
 - **The quick filters' counts and amounts**, `POST /api/dashboard/counts/quick-filters`, asked with
   the view: each quick filter's count of what it keeps and its amount's figure summed over it, in
   the view's scope and under the quick filters that are on, so that one that is on narrows the
@@ -447,29 +525,51 @@ a view's band as its state writes it; a part of a view's state a read drops is a
 
 ## The timing
 
-`backend/tools/timing/` times every part of the engine on a generated history, at production's
-database settings: `instance.py` makes a PostgreSQL of its own in the prd cluster's `development`
-namespace (`instance.yaml`, run in `cexec iac`) and keeps it between timings, `stop` ending one with
-the database's volume kept and `down` removing it all; `history.py` writes a history of a given
-number of Calls in the scenario's invented words, a day of `pilot_scenario.history`'s at a time,
-through the app's own publication, each conversation labelled by the stub labeller and its
-vocabularies declared first, ending yesterday and skipping a day already written, so that on a kept
-database it writes only the days since the last timing's and those before them stay. Over each day
-it draws Work Units from a seed of their own (`draw`): each work session of Pilot's carries out a
-leg of its project's errand of the day in one of three roles (`ROLES`), under six kinds nested as
-the workflow's labeller nests its own (`KINDS`, `NESTING`), a role's model drawn again every four
-weeks (`configured`) and a later round now and then work done again. `parts.py` reads each part
-through the app as the page reads it, over all time and over a quota week, a collector's call under
-the collector's bearer, and runs each statement again under `EXPLAIN (ANALYZE, BUFFERS)`, writing
-the file its `--out` names: `results/<calls>.json` for the engine's parts,
-`results/labeller/<calls>.json` for those the labels give and the inventory, timed with `--only` and
-so with no burst. `report.py` prints the report's tables from two results, a table with no row left
-out: `report.md` holds the engine's, and in § The labeller's part the labeller's part's. The report
-gives each part's time at both sizes, the size at which it passes two seconds, the record's size on
-disk and the burst where one was read, and the engine's two defaults above are read off it. Its *One
-walk* prices what the walk's event makes one page with the dashboard open read again, the view in
-view's rows and its quick filters' counts
-([`dashboard-screen.md`](dashboard-screen.md#kept-current)), summed from the parts at both sizes
+`backend/tools/timing/` times every part of the engine at production's database settings, on two
+records: a copy of production's and a generated history. `instance.py` makes a PostgreSQL of its
+own in the prd cluster's `development` namespace (`instance.yaml`, run in `cexec iac`) and keeps it
+between timings, `stop` ending one with the database's volume kept and `down` removing it all; it
+holds both records, the history's database `pilot` and the copy's `production`.
+
+- **The copy** (`production.py`) is production's record dumped through its read-only login and
+  restored over the copy before it, then vacuumed and analysed. A restore is written dense, without
+  the dead rows and free space production's updates leave, so the copy's read times leave
+  production's churn out, and production's own size on disk and bytes per Call are read from
+  production at the copy (D310): `results/production/copy.json`, with the settings read on both.
+- **The history** (`history.py`) is a given number of Calls in the scenario's invented words, a day
+  of `pilot_scenario.history`'s at a time, through the app's own publication, each conversation
+  labelled by the stub labeller and its vocabularies declared first, ending yesterday and skipping a
+  day already written, so that on a kept database it writes only the days since the last timing's
+  and those before them stay. Over each day it draws Work Units from a seed of their own (`draw`):
+  each work session of Pilot's carries out a leg of its project's errand of the day in one of three
+  roles (`ROLES`), under six kinds nested as the workflow's labeller nests its own (`KINDS`,
+  `NESTING`), a role's model drawn again every four weeks (`configured`) and a later round now and
+  then work done again.
+- **The parts** (`parts.py`) are read through the app as the page reads them, over all time and
+  over a quota week, a count's task through the service it runs and a collector's call under the
+  collector's bearer: a read to warm, then three, or one where the first took longer than 20 s,
+  their median the part's time. Each part is read once more with every read statement explained
+  where it is sent, `EXPLAIN (ANALYZE, BUFFERS, SETTINGS)` on the read's own connection, so that
+  the plan is made under what the read set; of each plan the timing keeps what went to disk, the
+  widest row, the widest a union handed on, the parallel workers planned and launched and a
+  sub-select's loops.
+  Every read's answer is digested, its numbers at ten significant digits, and a part keeps the
+  digest and whether every read gave it. A record is read at one instant, its last Call unless
+  `--at` names another; `--before`, a timing of the same record before, gives the instant and the
+  thresholds and has each part say whether its answer is the one before, and `--answers` keeps each
+  answer in a folder outside every repo, to be read against the one before where it moved. A
+  results file holds figures and digests alone, a statement by its head with its string literals
+  blanked, and the settings the database was read at, so that a timing of production's copy can be
+  committed: `results/production/` and `results/3000000/`, each a `before.json` and an
+  `after.json`. A burst reads the Projects view over all time from one to four clients at once.
+
+`report.py` prints the report's tables from the four timings, each record's before and after,
+`--copy` giving production's own size on disk; `report.md` holds them. The report gives each
+part's time on both records before and after, whether its answer after is the one before, the size
+at which it passes two seconds, the plans, the record's size on disk and the burst, and the
+engine's two defaults above are read off it. Its *One walk* prices what the walk's event makes one
+page with the dashboard open read again, the view in view's rows and its quick filters' counts
+([`dashboard-screen.md`](dashboard-screen.md#kept-current)), summed from the parts on both records
 against the walk's 30 s, with an open filter's pane's values beside them (D288); no bar is set for
 it. `tests/tools/` pins the tools.
 
@@ -490,15 +590,19 @@ on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A t
 plan reads it on a clone of the run's template, as the rows earlier tests rolled back on a worker's
 database weigh in the planner's estimates. The refusals' texts are pinned in
 `tests/dashboard/test_refusal.py` and the file of states, and the tally's figures
-([`collection.md`](collection.md#testing-it)) in `tests/dashboard/test_tally.py`.
+([`collection.md`](collection.md#testing-it)) in `tests/dashboard/test_tally.py`. A read's stop is
+proved on the suite's PostgreSQL, a statement held running behind a table's lock
+(`tests/support/dashboard.py`, `locked`), a view's read under Waitress serving the app, its client
+gone.
 
 **The bounds on a running backend.** `PUT /api/testing/dashboard-bounds` `{timeout_seconds?, hold?}`,
 in testing mode alone (`backend/app/api/testing_dashboard_bounds.py`), sets the engine's timeout
 for the reads that start from then on, the one the app booted with where it is left out, and,
-with `hold`, has By's counts wait after their first fact until the next `PUT` or their deadline, so that a spec sees
-the task between its first progress update and its end. The Playwright fixture `dashboardBounds`
-(`frontend/tests/support/dashboard-bounds.ts`) sets it and gives the backend its own back after the
-spec; `NONE_LEFT` has the engine refuse every read at its start, `QUERY_TIMEOUT`.
+with `hold`, has By's counts wait after their first statement until the next `PUT` or their
+deadline, so that a spec sees the task between its first progress update and its end. The
+Playwright fixture `dashboardBounds` (`frontend/tests/support/dashboard-bounds.ts`) sets it and
+gives the backend its own back after the spec; `NONE_LEFT` has the engine refuse every read at its
+start, `QUERY_TIMEOUT`.
 
 **The fake collector** (`backend/app/services/fake_collector.py`, `FakeCollector`) serves the
 collector's readings route as the collector does, its bearer, its version's `426`, `404`
