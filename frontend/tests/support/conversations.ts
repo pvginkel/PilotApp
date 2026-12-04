@@ -6,8 +6,8 @@
  * does (POST /api/conversations), sends its next message and ends it. A conversation's session
  * runs in the store's fake environment as a chat's does (chats.ts): `start()` answers its name
  * there once it works on its first turn, and the spec plays its turns through `controller`.
- * `list()` and `stop()` are the signed-in person's read of the project's conversations and their
- * Stop of Pilot's answer in one.
+ * `idle()` reads the project's conversations where the signed-in person reads them, on its
+ * timeline (F150.24).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -17,7 +17,7 @@ import type { Chats } from './chats';
 import { makeUniqueToken } from './helpers';
 
 type Conversation = components['schemas']['ConversationSchema.38a7d5c'];
-type ConversationList = components['schemas']['ProjectConversationListSchema.de6f08c'];
+type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
 
 /** A conversation a caller opened, and its session's name in the store. */
 interface Started {
@@ -93,16 +93,14 @@ export class Conversations {
     return { caller, environment };
   }
 
-  /** The project's conversations, as the signed-in person reads them. */
-  async list(projectId: string): Promise<ConversationList> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/projects/${projectId}/conversations`);
-    expect(response.status(), await response.text()).toBe(200);
-    return (await response.json()) as ConversationList;
-  }
-
-  /** Returns once Pilot no longer answers in the conversation. */
+  /** Returns once Pilot no longer answers in the conversation, as the project's timeline reads it. */
   async idle(projectId: string, conversationId: string): Promise<void> {
-    await expect.poll(async () => (await this.list(projectId)).conversations.find((each) => each.id === conversationId)?.answering).toBe(false);
+    const answering = async () => {
+      const response = await this.page.request.get(`${this.backendUrl}/api/projects/${projectId}/timeline`);
+      expect(response.status(), await response.text()).toBe(200);
+      return ((await response.json()) as Timeline).conversations.find((each) => each.id === conversationId)?.answering;
+    };
+    await expect.poll(answering).toBe(false);
   }
 
   async dispose(): Promise<void> {

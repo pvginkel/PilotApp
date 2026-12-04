@@ -1,7 +1,7 @@
 /**
  * A line of a scrolling transcript kept where it stands in the view while what stands above it
  * grows: a chat loaded above by "Load previous", whose records land after the click, or the
- * message *In the chat* went to (project-chat.tsx, project-conversations.tsx). The line is one of
+ * message *In the chat* went to (project-chat.tsx). The line is one of
  * the things standing in the transcript's wrapper, or something inside one. Each change of the
  * wrapper's size moves the scroll by as much as the line moved. The reader's own input lets go of
  * it, and so does a view pinned to its end again, where the end rules.

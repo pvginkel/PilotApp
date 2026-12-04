@@ -14,10 +14,10 @@ every Turn the server sent after it, the follow-up of a save still held
 `running` while a Turn is in flight, as a message's refusal reads that
 (`in_flight`), and is read as it stands, with no wait.
 
-A project's people read every Conversation of the project (`of_project`,
-`one_of_project`; F150.12), whoever opened it: each with the Environment it
-was opened from, by its name, and whether Pilot is answering in it, its
-Session in a state a person's Stop ends (F44).
+A project's people read any Conversation of the project (`one_of_project`;
+F44), whoever opened it, as their Stop of Pilot's answer in it answers it: with
+the Environment it was opened from, by its name, and whether Pilot is answering
+in it, its Session in a state a person's Stop ends.
 """
 
 import uuid
@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.engine.views import pilot_text
 from app.exceptions import RecordNotFoundException
-from app.models import Conversation, Environment, Project, Turn, User
+from app.models import Conversation, Environment, Turn, User
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
 from app.services.conversation_service import in_flight
@@ -164,24 +164,6 @@ class ConversationReadService:
             _listed(conversation, session)
             for conversation, session in self.db.execute(
                 opened.order_by(AgentSession.created_at, Conversation.id)
-            )
-        ]
-
-    def of_project(self, project_id: uuid.UUID) -> list[ProjectConversation]:
-        """The project's Conversations, open and closed, whoever opened
-        them, in the order they opened.
-
-        Raises:
-            RecordNotFoundException: No project has the id
-        """
-        if self.db.get(Project, project_id) is None:
-            raise RecordNotFoundException("Project", str(project_id))
-        return [
-            ProjectConversation(*row)
-            for row in self.db.execute(
-                _of_project(project_id).order_by(
-                    AgentSession.created_at, Conversation.id
-                )
             )
         ]
 

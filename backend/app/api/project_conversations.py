@@ -1,7 +1,7 @@
-"""A project's conversations as its people read them (F150.12): the calling
-sessions' conversations with Pilot about the project, listed, each by the
-environment and the session that opened it, and Pilot's answer in one stopped
-(F44). A conversation's records are its session's.
+"""Pilot's answer stopped in one of a project's conversations by any of its
+people (F44): the calling sessions' conversations with Pilot about the project,
+which its timeline shows (F150.24; `projects.py`). A conversation's records are
+its session's.
 
 No person writes into a conversation: its messages are its caller's, through
 the routes a service user alone calls (`conversations.py`).
@@ -19,10 +19,7 @@ from spectree import Response as SpectreeResponse
 from app.api.caller import caller
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.links import EnvironmentNameSchema
-from app.schemas.project_conversations import (
-    ProjectConversationListSchema,
-    ProjectConversationSchema,
-)
+from app.schemas.project_conversations import ProjectConversationSchema
 from app.services.container import ServiceContainer
 from app.services.conversation_read_service import (
     ConversationReadService,
@@ -35,40 +32,6 @@ from app.utils.spectree_config import api
 project_conversations_bp = Blueprint(
     "project_conversations", __name__, url_prefix="/projects"
 )
-
-
-@project_conversations_bp.route("/<uuid:project_id>/conversations", methods=["GET"])
-@api.validate(
-    resp=SpectreeResponse(
-        HTTP_200=ProjectConversationListSchema,
-        HTTP_401=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-        HTTP_404=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def list_project_conversations(
-    project_id: uuid.UUID,
-    conversation_read_service: ConversationReadService = Provide[
-        ServiceContainer.conversation_read_service
-    ],
-) -> Any:
-    """Read the project's conversations, whoever opened them, in the order
-    they opened, each open or closed with its cause, and whether Pilot is
-    answering in it.
-
-    Returns:
-        200: The project's conversations
-        401: No one is signed in
-        403: The caller lacks the editor role
-        404: No project has the id
-    """
-    return ProjectConversationListSchema(
-        conversations=[
-            _conversation(entry)
-            for entry in conversation_read_service.of_project(project_id)
-        ]
-    ).model_dump(mode="json")
 
 
 @project_conversations_bp.route(

@@ -7,8 +7,9 @@
  * named one and "Open" or "Closed", and Stop while Pilot answers, taken at once with no question
  * first; never Discuss. Its body is the transcript as a chat's, streamed: the caller's messages on
  * the right under the environment's name, Pilot's replies with the cue, the phantom and each
- * reply's end, ending on "Conversation closed · <time>". An address that names no conversation of
- * the project reads "The conversation did not load".
+ * reply's end, ending on "Conversation closed · <time>", and stays at the end of a reply longer than
+ * its view as it comes in. An address that names no conversation of the project reads "The
+ * conversation did not load".
  */
 
 import { randomUUID } from 'node:crypto';
@@ -32,6 +33,9 @@ const blockStart = () =>
   line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
 const delta = (words: string) =>
   line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } }, parent_tool_use_id: null });
+
+// A reply longer than the popover's view.
+const LONG = ['The fix, step by step:', '', ...Array.from({ length: 80 }, (_, index) => `${index + 1}. Step ${index + 1}, by the lake.`)].join('\n');
 
 test.describe('A conversation’s transcript', () => {
   // Tall enough that the popover stands at its full height.
@@ -167,6 +171,28 @@ test.describe('A conversation’s transcript', () => {
     await chats.working(session);
     await controller.finish(chats.store, session, 'success', 'Done.');
     await expect(conversation.stop).toHaveCount(0);
+  });
+
+  test('stays at the end of a reply longer than its view as the reply comes in, the caller’s message scrolled away above', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    conversations,
+    conversation,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Long'), members: [me.handle!] });
+    const { caller } = await conversations.caller('RecipeBox-2');
+    const { conversation: id, session } = await caller.start(project, 'Walk me through the fix.');
+    await conversation.open(project, id);
+    await expect(conversation.messageTexts.first()).toBeInViewport();
+
+    await controller.play(chats.store, session, [text('long', LONG)]);
+    await expect(conversation.texts).toHaveCount(1);
+    await expect(conversation.texts.getByText('Step 80, by the lake.', { exact: true })).toBeInViewport();
+    await expect(conversation.messageTexts.first()).not.toBeInViewport();
+    await controller.finish(chats.store, session, 'success', 'Done.');
   });
 
   test('at an address that names no conversation of the project reads “The conversation did not load”', async ({

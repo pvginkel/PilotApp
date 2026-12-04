@@ -7,7 +7,8 @@
  * plan popover's content as a page, its rows a thumb's height (F3.7). A draft's tabs are Chat, the
  * definition chat in the timeline's place with Create project at its end, Draft and Documents.
  * Every project opens on its Timeline, and a draft on its Chat, whatever panel the browser keeps for
- * it, which the phone neither reads nor changes. Discuss and *In the chat* show the Chat tab, a
+ * it, which the phone neither reads nor changes. A conversation with Pilot about the project adds no
+ * tab, the timeline showing it (F150.24). Discuss and *In the chat* show the Chat tab, a
  * draft's its Chat, a view taken off; an ask of the draft gone to shows the Draft tab at it.
  * Back (F98.5): leaving the Timeline is one entry, a change between the other tabs none, so Back
  * from any of them shows the Timeline and Back there shows the home, the head's arrow showing it
@@ -336,6 +337,37 @@ test.describe('The tabs at the bottom on a phone', () => {
     await phoneTabs.tab('timeline').tap();
     await expect(panel.root).toHaveCount(0);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pilot')!).panels)).toEqual(kept);
+  });
+
+  test('stay four on a project a conversation with Pilot has opened on, which the timeline shows, and an entry the browser kept on the Conversations tab shows the Timeline', async ({
+    page,
+    people,
+    projects,
+    controller,
+    timeline,
+    panel,
+    phoneTabs,
+    chats,
+    conversations,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Talk'), members: [me.handle!] });
+    await timeline.open(id);
+    const { caller } = await conversations.caller('RecipeBox-2');
+    const { conversation, session } = await caller.start(id, 'How is the fix going?');
+    await expect(timeline.conversation(conversation).root).toBeVisible();
+    await expect(phoneTabs.tabs).toHaveText(['Timeline', 'Chat', 'Plan', 'Documents']);
+
+    // An entry kept on the Conversations tab, which the phone no longer has.
+    await phoneTabs.tab('documents').tap();
+    await expect(phoneTabs.tab('documents')).toHaveAttribute('aria-selected', 'true');
+    await page.evaluate(() => history.replaceState({ ...(history.state as object), phoneTab: 'conversations' }, ''));
+    await page.reload();
+    await waitForUiState(page, 'project.head', 'ready');
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.root).toHaveCount(0);
+    await expect(phoneTabs.tabs).toHaveText(['Timeline', 'Chat', 'Plan', 'Documents']);
+    await controller.finish(chats.store, session, 'success', 'Done.');
   });
 
   test('Discuss on an item, and in a view, shows the Chat tab with the quote in its composer, the view taken off', async ({

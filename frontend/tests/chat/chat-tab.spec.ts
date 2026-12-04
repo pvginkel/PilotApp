@@ -1,6 +1,8 @@
 /**
  * The side panel's Chat tab (F38, F40, F44, F130.1), on 008's rendering of a reply. The panel opens
- * on it, the first of its two tabs, until the person picks another (F38.1). It shows the project's
+ * on it, the first of its two tabs, until the person picks another (F38.1), and on it where the
+ * panel was left on the Conversations tab it no longer has (F150.24). It reads the project's chats
+ * alone, never a conversation with Pilot about the project, which the timeline shows. It shows the project's
  * latest chat, streamed: each person's message on the right in the primary's tint, its time and
  * avatar under it and another person's name before the time (F38.2; the chat mockup's decision 13),
  * a quote it opens with over it and one inside it a chip, each going to what it quotes (F39.3);
@@ -121,6 +123,51 @@ test.describe('The Chat tab', () => {
     await chat.tab.click();
     await expect(chat.empty).toHaveText(EMPTY);
     expect((await kept())[project]).toEqual({ tab: 'chat' });
+  });
+
+  test('reads the project’s chats alone: a conversation with Pilot about the project, which the timeline shows, adds no tab, and the Chat tab shows no chat, takes a message, offers no Stop while Pilot answers it and carries no dot for its reply; a panel left on the Conversations tab opens on Chat', async ({
+    page,
+    people,
+    projects,
+    controller,
+    timeline,
+    panel,
+    chat,
+    chats,
+    conversations,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Talk'), members: [me.handle!] });
+    const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
+    const { conversation, session } = await caller.start(project, 'How is the fix going?');
+    await timeline.open(project);
+    // The panel left on the Conversations tab, which it no longer has.
+    await page.evaluate((id) => {
+      const saved = JSON.parse(localStorage.getItem('pilot') ?? '{}') as { panels?: Record<string, unknown> };
+      localStorage.setItem('pilot', JSON.stringify({ ...saved, panels: { ...saved.panels, [id]: { tab: 'conversations' } } }));
+    }, project);
+    const read = chat.read();
+    await timeline.open(project);
+    await read;
+
+    await expect(timeline.conversation(conversation).root).toBeVisible();
+    await expect(panel.head.getByRole('tab')).toHaveText(['Chat', 'Documents']);
+    await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
+    await expect(chat.empty).toHaveText(EMPTY);
+    await expect(chat.messages).toHaveCount(0);
+    await expect(chat.stop).toHaveCount(0);
+    await expect(chat.send).toBeVisible();
+    expect((await chats.list(project)).chats).toEqual([]);
+
+    // Pilot's reply in the conversation leaves no dot.
+    await controller.play(chats.store, session, [text('one', 'Two tests to go.')]);
+    await controller.finish(chats.store, session, 'success', 'Two tests to go.');
+    await conversations.idle(project, conversation);
+    await timeline.refocus();
+    await expect(timeline.conversation(conversation).stop).toHaveCount(0);
+    await expect(chat.tabDot).toHaveCount(0);
+    await expect(panel.head.getByRole('tab')).toHaveText(['Chat', 'Documents']);
+    expect((await chats.list(project)).unread).toBe(false);
   });
 
   test('streams a chat that opens while it shows: the person’s message on the right under the day, the server’s lines in the cue alone, the phantom, then the reply bare in the column over its time and Pilot’s avatar', async ({

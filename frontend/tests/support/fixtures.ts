@@ -12,8 +12,8 @@
  * the side panel beside it, `chat` its Chat tab,
  * `phoneTabs` a phone's tabs at the bottom and the page over them,
  * `chats` puts a project's chats in the store's fake environment and sends their messages,
- * `conversations` a calling session's conversations with Pilot there, `conversationsTab` is
- * the Conversations tab that shows them, and `conversation` one's transcript in the overlay,
+ * `conversations` a calling session's conversations with Pilot there, and `conversation` one's
+ * transcript in the overlay,
  * `browserPush` gives the spec's browser its notifications permission and a push subscription from
  * the worker's fake push service, `device` the page as its device: the pushes its service worker
  * shows, the notifications standing there and the page's visibility,
@@ -45,7 +45,6 @@ import { HaltSettings } from './halt-settings';
 import { Links } from './links';
 import { ChatPage } from './page-objects/chat-page';
 import { ConversationPage } from './page-objects/conversation-page';
-import { ConversationsPage } from './page-objects/conversations-page';
 import { DashboardPage } from './page-objects/dashboard-page';
 import { DocTabsPage } from './page-objects/doc-tabs-page';
 import { HandleStepPage } from './page-objects/handle-step-page';
@@ -88,7 +87,6 @@ interface DomainFixtures {
   chat: ChatPage;
   definitionChat: ChatPage;
   chats: Chats;
-  conversationsTab: ConversationsPage;
   conversations: Conversations;
   conversation: ConversationPage;
   browserPush: BrowserPush;
@@ -210,9 +208,6 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const chats = new Chats(page, backendUrl, controller, playwright);
     await use(chats);
     await chats.dispose();
-  },
-  conversationsTab: async ({ page }, use) => {
-    await use(new ConversationsPage(page));
   },
   conversation: async ({ page }, use) => {
     await use(new ConversationPage(page));

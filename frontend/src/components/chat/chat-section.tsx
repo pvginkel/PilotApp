@@ -9,7 +9,7 @@
  * with no fade.
  * Asked to go to one of its records, it finds the message of the turn holding it once its stream has
  * read that far: the latest message at or before it (F42.3).
- * A conversation of a calling session's reads so too (F150.12; project-conversations.tsx): its
+ * A conversation of a calling session's reads so too (F150.24; conversation-overlay.tsx): its
  * caller's messages, Pilot's replies, and the line where it closed, "Conversation closed".
  */
 

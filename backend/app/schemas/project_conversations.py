@@ -1,6 +1,6 @@
-"""Schemas for a project's conversations as its people read them (F150.12):
-the calling sessions' conversations with Pilot about the project, each by the
-environment and the session that opened it."""
+"""Schemas for one of a project's conversations as a person's Stop of Pilot's
+answer in it answers it (F44): a calling session's conversation with Pilot
+about the project, by the environment and the session that opened it."""
 
 import uuid
 from datetime import datetime
@@ -43,16 +43,5 @@ class ProjectConversationSchema(BaseModel):
             "the gate or under way, or a turn of it running, which the "
             "conversation's Stop stops; false once that ends, however it ends, "
             "and for a closed conversation. A move of it raises `project_changed`"
-        )
-    )
-
-
-class ProjectConversationListSchema(BaseModel):
-    """A project's conversations."""
-
-    conversations: list[ProjectConversationSchema] = Field(
-        description=(
-            "The project's conversations, open and closed, whoever opened them, "
-            "in the order they opened, the latest last"
         )
     )
