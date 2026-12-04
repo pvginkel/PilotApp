@@ -5823,7 +5823,7 @@ class TestClose:
         assert _done(session, run.id) == (False, None, None, None)
 
     @pytest.mark.parametrize("pilots", [False, True], ids=["a person's", "Pilot's"])
-    def test_a_failed_one_keeps_its_resume(
+    def test_a_failed_one_is_closed_as_it_stands(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -5832,17 +5832,73 @@ class TestClose:
         person: User,
         pilots: bool,
     ) -> None:
+        """DB 345, 347: its Session stays `failed`, its error as the failure
+        wrote it, and no Turn is sent to it."""
         failed = _failed_before_its_first_line(starts, fake, session, project)
+        error = failed.error
+        turns = len(_turns(session, failed.id))
         user = session.get_one(User, _pilot_id(session)) if pilots else person
+        reason = REASON if pilots else None
 
-        with pytest.raises(InvalidOperationException) as raised:
-            starts.close(session, failed.id, user, reason=REASON if pilots else None)
+        closed = starts.close(session, failed.id, user, reason=reason)
 
-        assert raised.value.message == (
-            "Cannot close Renaming the badge because it has failed, and keeps its"
-            " Resume"
+        assert _done(session, failed.id) == (True, "cancelled", user.id, reason)
+        assert (closed.state_code, closed.error, closed.stopped_by_user_id) == (
+            SessionState.FAILED,
+            error,
+            None,
         )
-        assert _done(session, failed.id) == (False, None, None, None)
+        assert len(_turns(session, failed.id)) == turns
+        assert "_LoopStart" not in _callbacks()
+
+    def test_one_failed_at_the_quota_wall_is_owed_its_nudge_no_more(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """DB 347: the close clears the nudge its wall owed it, and ends the
+        Hold its rest had; the nudge loop then sends it nothing."""
+        walled = _walled_end(starts, fake, session, project, week=1.0)
+        assert _kinds(session, walled.id) == [(HoldKind.WEEK_HALT, True)]
+
+        closed = starts.close(session, walled.id, person)
+        _usage(session, week=0.5, five_hour=0.1)
+        _nudge(starts)
+
+        assert (closed.state_code, closed.nudge_owed_at) == (SessionState.FAILED, None)
+        assert _kinds(session, walled.id) == [(HoldKind.WEEK_HALT, False)]
+        assert len(_turns(session, walled.id)) == 1
+        assert _done(session, walled.id) == (True, "cancelled", person.id, None)
+
+    def test_the_documents_a_failed_run_registered_are_read_once_it_commits(
+        self,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """DB 349: a run that failed has read nothing, and the close is the
+        end of its run."""
+        run = _running(starts, session, project)
+        _named(fake, run)
+        registered = (
+            container.document_service()
+            .register(project, run, "/work/Example/docs/refinement.md")
+            .item
+        )
+        _turn_ends(starts, fake, run, "error")
+        assert _read(session, run.id).state_code == SessionState.FAILED
+        clear_after_commit_callbacks()
+
+        starts.close(session, run.id, person)
+
+        assert "_ReadStart" in _callbacks()
+        assert registered.done_at is None
 
     def test_pilots_close_of_one_whose_turn_ended_is_refused(
         self,

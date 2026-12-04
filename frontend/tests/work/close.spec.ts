@@ -1,11 +1,11 @@
 /**
- * A stopped work item closed for good (DB decision 78; slice 042's D1): Close stands beside Resume
- * in a stopped item's row, never a failed one's, and asks first in the row's place, as Stop does,
+ * A stopped or failed work item closed for good (DB decision 78; slice 042's D1; DB 345): Close stands
+ * beside Resume in a stopped or failed item's row, and asks first in the row's place, as Stop does,
  * Cancel taking the focus, Esc and Cancel dismissing the question with the focus back on Close.
  * Close it closes the item for good: done, cancelled by the person, its quiet line led by the
  * cancelled mark, its kind's icon in the time's grey with a small cross at its foot (F13.1), with
  * no Undo and no Resume; it waits on nobody, so the badge loses it; and the server refuses a
- * Resume of it. It closes no document: one its stopped run registered, Pilot's line until then,
+ * Resume of it; a failed one's session stays failed. It closes no document: one its stopped run registered, Pilot's line until then,
  * is read at the close and is the person's, open with its text, and no job follows. Pilot's `stop_work` with a reason stops a running item and closes it in the same
  * act, its line carrying the reason under its title, live. Close stands disabled while the project
  * is archived.
@@ -190,17 +190,40 @@ test.describe('Close', () => {
     ]);
   });
 
-  test('is not offered on a failed item, which keeps Resume alone', async ({ people, projects, controller, timeline }) => {
-    const { project } = await setUp({ people, projects });
+  test('stands beside Resume on a failed item with no environment, and closes it for good, its session staying failed', async ({
+    people,
+    projects,
+    controller,
+    timeline,
+    deploymentSse,
+  }) => {
+    const { me, project } = await setUp({ people, projects });
     // The node at its cap refuses the create: the start fails with no environment.
     await controller.capped();
     const failed = await startIn(projects, project, 'failed');
     await controller.capped(false);
     await timeline.open(project);
-    const item = timeline.item(failed).work;
+    await deploymentSse.ensureConnected();
+    const tile = timeline.item(failed);
+    const item = tile.work;
+    await expect(item.row).toHaveText('ResumeClose');
 
-    await expect(item.row).toHaveText('Resume');
+    await item.close.click();
+    await expect(item.closeConfirm.text).toHaveText(QUESTION);
+    await item.closeConfirm.yes.click();
+
+    await expect(tile.root).toHaveAttribute('data-state', 'done');
+    await expect(tile.lineKind).toHaveClass('kind-icon cancelled');
+    await expect(item.resume).toHaveCount(0);
     await expect(item.close).toHaveCount(0);
+    const closed = await projects.item(project, failed);
+    expect([closed.done?.cause, closed.done?.by?.handle, closed.done?.undo, closed.work?.state, closed.work?.environment]).toEqual([
+      'cancelled',
+      me.handle,
+      false,
+      'failed',
+      null,
+    ]);
   });
 
   test('stands disabled on the item Archive stopped, as Resume does, until Bring back', async ({ people, projects, timeline, deploymentSse }) => {

@@ -1596,26 +1596,31 @@ class TestPilotStoreServiceStopWork:
         )
         assert session.get_one(Item, work.id).done_at is None
 
-    def test_with_a_reason_a_failed_one_is_refused_and_records_nothing(
+    def test_with_a_reason_a_failed_one_is_closed_as_it_stands(
         self,
         session: DbSession,
         container: ServiceContainer,
         project: Project,
         environment: Environment,
     ) -> None:
+        """DB 345, 347, 350: its Session stays `failed`, and the call's one
+        Effect is of kind `stopped`."""
         run = _brain(session, project, environment)
         work = _work(session, container, project, SessionState.FAILED)
+        pilot = _pilot(session)
 
-        with pytest.raises(InvalidOperationException) as refused:
-            _service(container).stop_work(
-                _admitted(run), work.id, TOOL_USE_ID, reason=CLOSE_REASON
-            )
-
-        assert refused.value.message == (
-            "Cannot close Pitching the tent because it has failed, and keeps its Resume"
+        line = _service(container).stop_work(
+            _admitted(run), work.id, TOOL_USE_ID, reason=CLOSE_REASON
         )
-        assert session.get_one(Item, work.id).done_at is None
-        assert _effects(session) == []
+        clear_after_commit_callbacks()
+
+        assert (work.state_code, work.stopped_by_user_id) == (SessionState.FAILED, None)
+        item = session.get_one(Item, work.id)
+        assert (item.done_cause_code, item.done_by_user_id) == ("cancelled", pilot.id)
+        assert session.get_one(Work, work.id).done_note == CLOSE_REASON
+        assert (line.verb, line.label) == ("Closed", "Pitching the tent")
+        [effect] = _effects(session)
+        assert (effect.kind_code, effect.item_id) == (EffectKind.STOPPED, work.id)
 
     def test_with_a_reason_an_item_that_is_no_work_item_is_refused(
         self,

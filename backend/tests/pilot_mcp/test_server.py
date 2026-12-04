@@ -1228,15 +1228,14 @@ STORE_SURFACE = {
         " shows it stopped by Pilot, and a person can resume it. With `reason`,"
         " the work item is closed for good in the same act: one you replaced with"
         " another, or one a person dropped with nothing in its place, their words"
-        " the reason, which nobody is to resume. It is stopped where it was not, one"
-        " stopped earlier included, and done as cancelled, by you: its line shows"
-        " the cancelled mark and your reason, it waits on nobody, and it takes no"
-        " Resume and no undo. The documents its run put to a person stay open. An"
-        " item not of your project, one that is no work item, a job of yours, or"
-        " one whose session is none of these is refused with the reason; so is,"
-        " with `reason`, one that is done, one that failed, which keeps its Resume,"
-        " and one of an archived project. Answers `{effect}`, the call's effect"
-        " line.",
+        " the reason, which nobody is to resume. One of these is stopped first, and"
+        " one stopped earlier or one that failed is closed as it stands; it is done"
+        " as cancelled, by you: its line shows the cancelled mark and your reason,"
+        " it waits on nobody, and it takes no Resume and no undo. The documents its"
+        " run put to a person stay open. An item not of your project, one that is"
+        " no work item, a job of yours, or one whose session is none of these is"
+        " refused with the reason; so is, with `reason`, one that is done and one"
+        " of an archived project. Answers `{effect}`, the call's effect line.",
     ),
     "finish": (
         {

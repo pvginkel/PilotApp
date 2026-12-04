@@ -938,10 +938,11 @@ class TestStopSession:
 
 
 class TestCloseSession:
-    """`POST /api/sessions/<id>/close`: a stopped work item closed for good
-    (DB 345 to 350)."""
+    """`POST /api/sessions/<id>/close`: a stopped or failed work item closed
+    for good (DB 345 to 350)."""
 
-    def test_it_closes_the_stopped_work_item_for_good_and_answers_its_status(
+    @pytest.mark.parametrize("state", [SessionState.STOPPED, SessionState.FAILED])
+    def test_it_closes_the_work_item_for_good_and_answers_its_status_as_it_stands(
         self,
         client: FlaskClient,
         container: ServiceContainer,
@@ -949,17 +950,16 @@ class TestCloseSession:
         person: User,
         project: Project,
         project_session: models.Session,
+        state: SessionState,
     ) -> None:
-        run = _work_item(
-            container, session, project, project_session, SessionState.STOPPED
-        )
+        run = _work_item(container, session, project, project_session, state)
         sign_in(client, SUBJECT)
 
         response = client.post(f"/api/sessions/{run.id}/close")
 
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
-        assert (body["state"], body["note"]) == ("stopped", None)
+        assert (body["state"], body["note"]) == (state.value, None)
         item = session.get_one(Item, run.id, populate_existing=True)
         assert (item.done_cause_code, item.done_by_user_id) == ("cancelled", person.id)
         entry = next(
@@ -983,10 +983,10 @@ class TestCloseSession:
                 SessionState.HELD,
                 "its start waits at the gate, and its Stop comes first",
             ),
-            (SessionState.FAILED, "it has failed, and keeps its Resume"),
+            (SessionState.ENDED, "its session has ended"),
         ],
     )
-    def test_a_work_item_that_is_not_stopped_is_409(
+    def test_a_work_item_neither_stopped_nor_failed_is_409(
         self,
         client: FlaskClient,
         container: ServiceContainer,

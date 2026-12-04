@@ -914,7 +914,7 @@ class TestStopWork:
     ) -> None:
         _brain(session, project, environment)
         work = _work(session, container, project)
-        work.state_code = SessionState.FAILED
+        work.state_code = SessionState.ENDED
         # Committed, so that the refused call's rollback keeps it.
         session.commit()
 
@@ -926,7 +926,7 @@ class TestStopWork:
 
         assert response.status_code == 409
         assert _error(response) == (
-            "Cannot close Pitching the tent because it has failed, and keeps its Resume"
+            "Cannot close Pitching the tent because its session has ended"
         )
 
     @pytest.mark.parametrize(

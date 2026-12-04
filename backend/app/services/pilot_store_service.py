@@ -651,8 +651,9 @@ class PilotStoreService:
         stops it (F86.4, F67.1). The call `tool_use_id`'s effect is "Stopped ·
         <title>". With `reason`, the work item is closed for good in the same
         act, by Pilot, `reason` on its done line (DB 345, 346): one stopped
-        already as it stands, one a Stop takes stopped first. Its effect is
-        "Closed · <title>", of kind `stopped` as the stop's is (DB 350).
+        or failed already as it stands, one a Stop takes stopped first. Its
+        effect is "Closed · <title>", of kind `stopped` as the stop's is (DB
+        350).
 
         Raises:
             RecordNotFoundException: the item is not of the brain's project.
@@ -660,7 +661,7 @@ class PilotStoreService:
                 Pilot's own (F26.3), or its Session is neither running,
                 starting, held nor idle with its nudge owed; with `reason`,
                 it is done, its project is archived, or its Session is none
-                of those nor stopped.
+                of those nor stopped nor failed.
         """
         self._project(brain)
         item = self._item(brain, item_id)

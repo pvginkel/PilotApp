@@ -267,22 +267,23 @@ def close_session(
     timeline_service: TimelineService = Provide[ServiceContainer.timeline_service],
     db: Session = Provide[ServiceContainer.db_session],
 ) -> Any:
-    """Close the stopped work item for good, as the signed-in person: its
-    item is done, cancelled by them, with no Undo, and it takes no Resume
-    again. Its session stays stopped and holds its environment no more.
-    Nothing continues its conversation, and its run holds no block. The
-    documents its run put to a person stay open; those it registered before
-    it stopped are read once the request commits, and are then theirs.
+    """Close the stopped or failed work item for good, as the signed-in
+    person: its item is done, cancelled by them, with no Undo, and it takes
+    no Resume again. Its session stays stopped or failed and holds its
+    environment no more. Nothing continues its conversation, and its run
+    holds no block. The documents its run put to a person stay open; those it
+    registered before it stopped or failed are read once the request
+    commits, and are then theirs.
 
     Returns:
-        200: The work item's status, stopped
+        200: The work item's status, stopped or failed
         401: No one is signed in
         403: The caller lacks the editor role
         404: No session has the id
         409: The caller has not chosen a handle; the session is no work
             item's or is Pilot's own; its item is done; its project is
-            archived; or it is not stopped: it runs, starts or is held, its
-            turn has ended, or it has failed, which keeps its Resume
+            archived; or it is neither stopped nor failed: it runs, starts or
+            is held, its turn has ended, or its session has ended
     """
     record_service.require_session(session_id)
     person = people_service.require_person(caller(), f"close work item {session_id}")

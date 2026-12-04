@@ -222,7 +222,7 @@ test.describe('The progress button', () => {
     ]);
   });
 
-  test('stays on a turn ended in error, beside Resume', async ({ people, projects, controller, timeline, deploymentSse }) => {
+  test('stays on a turn ended in error, beside Resume and Close', async ({ people, projects, controller, timeline, deploymentSse }) => {
     const { project, work } = await running({ people, projects });
     const environment = await projects.environment(project, work);
     await timeline.open(project);
@@ -233,7 +233,7 @@ test.describe('The progress button', () => {
 
     await controller.finish(environment.id, 'claude-1', 'error', 'The model is overloaded.');
     await expect(item.line).toHaveAttribute('data-state', 'failed');
-    expect(await rowButtons(item.row)).toEqual(['timeline.work.progress', 'timeline.work.resume']);
+    expect(await rowButtons(item.row)).toEqual(['timeline.work.progress', 'timeline.work.resume', 'timeline.work.close']);
     await expect(item.progress).toHaveText('Step a');
   });
 

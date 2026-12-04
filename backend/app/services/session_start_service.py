@@ -300,10 +300,9 @@ _CLOSE_REFUSALS = {
     SessionState.RUNNING: "it is running, and its Stop comes first",
     SessionState.IDLE: "its turn has ended",
     SessionState.ENDED: "its session has ended",
-    SessionState.FAILED: "it has failed, and keeps its Resume",
 }
-"""Why a work item that is not `stopped` takes no close for good (DB 345);
-Pilot's close meets the last three alone, stopping what a Stop takes."""
+"""Why a work item neither `stopped` nor `failed` takes no close for good (DB
+345); Pilot's close meets the last two alone, stopping what a Stop takes."""
 
 _RESUMABLE = (SessionState.STOPPED, SessionState.FAILED)
 
@@ -1267,13 +1266,13 @@ class SessionStartService:
     ) -> AgentSession:
         """A work item's close for good, in the caller's transaction (DB 345
         to 350): a person's Close, taken while its Session is `stopped`,
-        whoever stopped it; or, with `reason`, Pilot's, which closes one
-        stopped already as it stands and first stops, by Pilot, one its Stop
-        takes (`stop`). The item is done `cancelled` by `user`, with `reason`
-        its Work's `done_note` (`RecordService.close_work`). The Session
-        stays `stopped`, its stop as it was written, owed its nudge no more,
-        its Hold ended, and holds its environment no more
-        (`EnvironmentService`). A Block its run held until this close is
+        whoever stopped it, or `failed`; or, with `reason`, Pilot's, which
+        closes one stopped or failed already as it stands and first stops, by
+        Pilot, one its Stop takes (`stop`). The item is done `cancelled` by
+        `user`, with `reason` its Work's `done_note`
+        (`RecordService.close_work`). The Session stays `stopped` or
+        `failed`, as it was written, owed its nudge no more, its Hold ended,
+        and holds its environment no more (`EnvironmentService`). A Block its run held until this close is
         handed to the person at it (`hand_over`). The
         documents it registered are read once this commits, or once its
         stopped turn has ended (`TurnEndReadService.run_closed`).
@@ -1284,14 +1283,14 @@ class SessionStartService:
         interleave.
 
         Returns:
-            The Session, `stopped`
+            The Session, `stopped` or `failed`
 
         Raises:
             RecordNotFoundException: No Session has the id
             InvalidOperationException: The Session is no work item's or is a
                 job's, Pilot's own (F26.3); its item is done; its project is
-                archived; or it is not stopped, and `reason` is none or its
-                Stop would not take it: it failed, its turn ended, or its
+                archived; or it is neither stopped nor failed, and `reason`
+                is none or its Stop would not take it: its turn ended, or its
                 session ended
         """
         operation = f"close {_work_named(db, session_id)}"
@@ -1312,7 +1311,7 @@ class SessionStartService:
         before = session.state_code
         at = datetime.now(UTC)
         handing = sides(db, project.id)
-        if before != SessionState.STOPPED:
+        if before not in _RESUMABLE:
             if reason is not None and before in STOPPABLE:
                 self._stop(db, session, user, at)
             elif (

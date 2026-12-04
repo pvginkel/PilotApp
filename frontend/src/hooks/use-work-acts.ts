@@ -3,7 +3,7 @@
  * start held or under way included, and one idle with its nudge owed is owed it no more (D169);
  * Resume carries a stopped or failed one on through the gate. A job of Pilot's own takes neither;
  * Retry places a fresh job for a stopped or failed one's trigger, at the project's next place, and
- * marks the one retried. Close closes a stopped worker's item for good: done, cancelled by the
+ * marks the one retried. Close closes a stopped or failed worker's item for good: done, cancelled by the
  * person, with no Undo and no Resume (D1 of slice 042). The answer, the item's session as it stands, goes into its project's
  * timeline as read; then every screen reads again. Each is a press that writes, one at a time across the app
  * (use-press.ts). A refusal is the query client's toast, the
@@ -47,9 +47,6 @@ const STOPPED_FROM: readonly State[] = [...STOPPABLE, 'idle'];
  * whose turn died at the quota wall is not at its end until its nudge's run ends (D078).
  */
 export const offersRetry = (work: Work) => RESUMABLE.includes(work.state) && work.retried === null && !work.nudge_owed;
-
-/** Whether a worker's item offers Close beside Resume: stopped, whoever stopped it; a failed one keeps Resume alone. */
-export const offersClose = (work: Work) => !work.pilots_own && work.state === 'stopped';
 
 type Mutation =
   | ReturnType<typeof usePostSessionsStopBySessionId>

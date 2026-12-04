@@ -18,7 +18,7 @@
  * F141.3). Session log, in every state, opens the session's records in the overlay (F26.3, F69).
  * Stop, while it runs, starts or is held, or idle with its nudge owed (D169), asks first in the row
  * under the line, Esc dismissing the question; Resume, in that row once it stopped or failed, carries it on (F67), disabled while the
- * project is archived, as its head's switch is (D012). Close stands beside Resume on a stopped item, never a failed one's: it closes
+ * project is archived, as its head's switch is (D012). Close stands beside every Resume, a stopped item's or a failed one's: it closes
  * the item for good, cancelled by the person, and asks first in the row's place, as Stop does, Close it and Cancel, Cancel focused as
  * the question opens and Esc dismissing it, the focus back on Close once cancelled; closed, the item's line stands for it under the
  * cancelled mark (item.tsx). Pilot's own work, the setup, the one job
@@ -51,7 +51,7 @@ import { useNow } from '@/hooks/use-now';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived } from '@/hooks/use-projects';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
-import { offersClose, offersRetry, offersStop, RESUMABLE, useClose, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
+import { offersRetry, offersStop, RESUMABLE, useClose, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
 import type { components } from '@/lib/api/generated/types';
 import { useEscape } from '@/lib/keys';
 import { CLOSE_QUESTION, progressStepMark, stopQuestion, workLine } from '@/lib/utils/status-labels';
@@ -91,7 +91,7 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
   useEffect(() => {
     if (asking) cancelButton.current?.focus();
   }, [asking]);
-  const closes = actions === 'resume' && offersClose(work);
+  const closes = actions === 'resume';
   const [closeAsked, setCloseAsked] = useState(false);
   // The question goes with Close, whichever browser's act took Close away.
   if (closeAsked && !closes) setCloseAsked(false);
