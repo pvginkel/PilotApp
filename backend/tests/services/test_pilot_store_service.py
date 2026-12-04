@@ -1914,6 +1914,74 @@ class TestPilotStoreServiceFinish:
         assert project.archived is False
         assert _archived_by(session, project) == []
 
+    def test_an_unattended_project_is_archived_with_it_all_by_pilot(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """Without `archive`: `finished`, then at its instant the
+        `autopilot_off` and `resumed` it puts and `archived`, each Pilot's, and
+        no archive question (F151.5; DB 343; V14)."""
+        opened = _opened(session, project)
+        opened.unattended = opened.autopilot = opened.paused = True
+        session.flush()
+        run = _brain(session, project, environment)
+        pilot = _pilot(session)
+
+        line = _service(container).finish(_admitted(run), TOOL_USE_ID)
+        clear_after_commit_callbacks()
+
+        written = session.execute(
+            select(
+                ProjectTransition.kind_code,
+                ProjectTransition.by_user_id,
+                ProjectTransition.at,
+            )
+            .where(ProjectTransition.project_id == project.id)
+            .order_by(ProjectTransition.id)
+        ).all()
+        at = written[0].at
+        assert [tuple(row) for row in written] == [
+            (TransitionKind.FINISHED, pilot.id, at),
+            (TransitionKind.AUTOPILOT_OFF, pilot.id, at),
+            (TransitionKind.RESUMED, pilot.id, at),
+            (TransitionKind.ARCHIVED, pilot.id, at),
+        ]
+        assert (project.state_code, project.archived, project.unattended) == (
+            ProjectState.FINISHED,
+            True,
+            True,
+        )
+        assert _archive_questions(session, project) == []
+        assert (line.verb, line.label) == ("Finished and archived", "Camp")
+        assert _effect_record(session, run) == {
+            "type": "effect",
+            "toolUseId": TOOL_USE_ID,
+            "effect": {"verb": "Finished and archived", "label": "Camp"},
+        }
+
+    def test_an_unattended_projects_archive_is_pilots_whoever_the_call_acts_for(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        _opened(session, project).unattended = True
+        session.flush()
+        job = _job_after_close(session, container, project, environment)
+
+        line = _service(container).finish(_admitted(job), TOOL_USE_ID, archive=True)
+        clear_after_commit_callbacks()
+
+        assert (project.state_code, project.archived) == (ProjectState.FINISHED, True)
+        assert _archived_by(session, project) == [_pilot(session).id]
+        assert _archive_questions(session, project) == []
+        assert line.verb == "Finished and archived"
+
 
 def _job_after_close(
     db: DbSession,

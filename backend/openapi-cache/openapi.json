@@ -42937,7 +42937,7 @@
             "description": "Conflict"
           }
         },
-        "summary": "`finish(archive)` (F86.5, F5.4): the session's project finished by Pilot as Finish finishes it, its own turn stopped with every other once this commits. With `archive` it is archived in the same act, the archive the person's whose word the call carries out, and no archive question is placed.",
+        "summary": "`finish(archive)` (F86.5, F5.4): the session's project finished by Pilot as Finish finishes it, its own turn stopped with every other once this commits. With `archive` it is archived in the same act, the archive the person's whose word the call carries out, and no archive question is placed; an unattended project is archived so whatever `archive` says, the archive Pilot's.",
         "tags": []
       }
     },

@@ -798,22 +798,26 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
                 description=(
                     "True on the operator's Finish and archive: the project is"
                     " archived with the finish. Without it, the app asks them"
-                    " whether to archive it"
+                    " whether to archive it; an unattended project is archived"
+                    " either way"
                 ),
             ),
         ] = False,
     ) -> Recorded:
         """Finish the project, as the project menu's Finish does: only on the
         operator's Finish, or Finish and archive, on the decision you asked
-        once the plan's last task was done. Every open item is closed unanswered, auto pilot is switched off
+        once the plan's last task was done; on an unattended project, as your
+        brief says it is, instead of asking that decision, once your sweep is
+        clean. Every open item is closed unanswered, auto pilot is switched off
         and a pause lifted, and every session of the project that runs, is
         starting or is held is stopped, this one's turn among them once the
         call is recorded. The app then asks the operator whether to archive
         the project. With `archive`, only where they chose Finish and archive
         on that decision, the project is archived in the same act, as their
-        Archive, and that question is not asked. A project that is a draft,
-        finished or archived is refused with the reason. Answers `{effect}`,
-        the call's effect line."""
+        Archive, and that question is not asked. An unattended project is
+        archived in the same act whatever `archive` says, by Pilot, and nobody
+        is asked. A project that is a draft, finished or archived is refused
+        with the reason. Answers `{effect}`, the call's effect line."""
         return await api.finish(_authorization(ctx), _tool_use_id(ctx), archive=archive)
 
     @mcp.tool(meta=LOADED_UP_FRONT)

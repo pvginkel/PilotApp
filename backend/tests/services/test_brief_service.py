@@ -5094,3 +5094,171 @@ class TestOfferTaken:
             '\nYour offer: "I can make room in the cellar."'
             "\nTaken by ada at 2026-10-26T09:31:02Z."
         )
+
+
+UNATTENDED_SWITCH = (
+    "Auto pilot: off — the granted column asks for this session"
+    " (rules/grants.md).\n"
+    "Unattended: Pilot finishes and archives this project itself; nobody is"
+    " asked whether to finish it."
+)
+"""The switch's group of an unattended project's brief, auto pilot off."""
+
+
+class TestUnattendedProject:
+    """Every brief that carries the switch says, on the line after it, that
+    the project is unattended while it is: every job's kind, the project
+    chat's and a conversation's (design 3 §5.3, the plan skill under the
+    unattended flag; F151.4; D241; V13). An attended project's says nothing of
+    it, as every other test of this module pins."""
+
+    @pytest.fixture
+    def unattended(self, session: DbSession, opened: Project) -> Project:
+        opened.unattended = True
+        session.flush()
+        return opened
+
+    def test_the_project_chats_says_it(
+        self, briefs: BriefService, unattended: Project, person: User
+    ) -> None:
+        assert briefs.project_chat(unattended, person, "What next?", AT) == (
+            f"{HEAD}\n\n"
+            f"{UNATTENDED_SWITCH}\n\n"
+            "The message, from ada (not a member):\n"
+            "What next?"
+        )
+
+    def test_a_conversations_says_it(
+        self, briefs: BriefService, unattended: Project, caller: Environment
+    ) -> None:
+        assert briefs.conversation(
+            unattended, caller, "ui-sweep-triage", "How is the fix going?", AT
+        ) == (
+            f"{CONVERSATION_HEAD}\n\n"
+            f"{UNATTENDED_SWITCH}\n\n"
+            "The message, from the session in RecipeBox-2:\n"
+            "How is the fix going?"
+        )
+
+    def test_the_setups_says_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        unattended: Project,
+        person: User,
+    ) -> None:
+        container.document_service().bear_opening(
+            unattended, "Ada Example started this project", person, "Soup?"
+        )
+        setup = _setup(session, container, unattended)
+
+        assert briefs.job(unattended, setup, AT, AT).split("\n\n")[2] == (
+            UNATTENDED_SWITCH
+        )
+
+    def test_the_job_after_a_workers_turn_says_it_before_the_pause(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        unattended: Project,
+        person: User,
+    ) -> None:
+        run = _worker_run(session, container, unattended, None)
+        _turn_ended(session, container, run, LAST_WORDS)
+        job = _after(session, container, run)
+        _transition(session, unattended, person, TransitionKind.PAUSED, PAUSED_AT)
+        _transition(session, unattended, person, TransitionKind.RESUMED, RESUMED_AT)
+
+        assert briefs.job(unattended, job, AT, LATER).split("\n\n")[2] == (
+            f"{UNATTENDED_SWITCH}\n{PAUSE_LINE}"
+        )
+
+    def test_the_job_after_the_writer_answered_says_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        unattended: Project,
+    ) -> None:
+        answered = TestWriterAnswered()
+        asking, _ = answered._asked(session, container, unattended, {}, [])
+        clarifying = answered._clarifying(
+            session, container, unattended, asking, None, "Clarify cut-over.md"
+        )
+        job = _after(session, container, clarifying)
+
+        assert briefs.job(unattended, job, AT, LATER).split("\n\n")[2] == (
+            UNATTENDED_SWITCH
+        )
+
+    def test_the_job_after_an_items_close_says_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        unattended: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        item = container.document_service().bear_item(
+            unattended, "action", "Stir the pot", project_session, CHORE
+        )
+        container.record_service().done_action(
+            session.get_one(Document, item.id), "A1", person, note="Twice"
+        )
+        job = _closing(session, container, item)
+
+        assert briefs.job(unattended, job, AT, LATER).split("\n\n")[2] == (
+            UNATTENDED_SWITCH
+        )
+
+    def test_a_waits_run_says_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        unattended: Project,
+        project_session: models.Session,
+    ) -> None:
+        waits = container.wait_service()
+        wait = waits.add_card_wait(
+            unattended,
+            project_session,
+            "Slice 058 completes",
+            ["ANS-312"],
+            ["Done"],
+            None,
+        )
+        assert waits.fire_transition(TRANSITION) == 1
+        job = _wait_run(session, container, unattended, wait)
+
+        assert briefs.job(unattended, job, AT, LATER).split("\n\n")[2] == (
+            UNATTENDED_SWITCH
+        )
+
+    def test_the_job_an_offers_taking_placed_says_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        unattended: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        _, note = TestOfferTaken()._taken(
+            session,
+            container,
+            unattended,
+            project_session,
+            person,
+            "A2",
+            OFFERED.replace("step: fix\n", ""),
+            offer="I can make room in the cellar.",
+        )
+        job = _offered(session, container, note)
+
+        assert briefs.job(unattended, job, AT, LATER).split("\n\n")[2] == (
+            UNATTENDED_SWITCH
+        )

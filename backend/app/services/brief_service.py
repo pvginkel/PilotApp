@@ -143,6 +143,14 @@ UNATTENDED_DRAFT = (
 """The line of an unattended draft's definition chat's brief, in its draft's
 group (§5.3, under the unattended flag; F151.2)."""
 
+UNATTENDED_PROJECT = (
+    "Unattended: Pilot finishes and archives this project itself; nobody is"
+    " asked whether to finish it."
+)
+"""The line after the switch's in every brief that carries the switch, while
+the project is unattended (§5.3, the plan skill under the unattended flag;
+F151.4, D241)."""
+
 CREATE_REFUSED = (
     "The server tried to create the project at your turn's end, and Create was refused:"
 )
@@ -230,7 +238,7 @@ class BriefService:
         else:
             kind, standing = (
                 "the project's chat",
-                [_switch(project), self._pause(project)],
+                [_switch(project), _unattended(project), self._pause(project)],
             )
         return _frame(
             CHAT_SKILL,
@@ -279,7 +287,7 @@ class BriefService:
             kind,
             project,
             at,
-            [_switch(project), self._pause(project)],
+            [_switch(project), _unattended(project), self._pause(project)],
             *self._state(project),
             message,
         )
@@ -448,7 +456,11 @@ class BriefService:
             "a wait fired",
             project,
             at,
-            [_switch(project), self._trigger_paused(project, triggered)],
+            [
+                _switch(project),
+                _unattended(project),
+                self._trigger_paused(project, triggered),
+            ],
             lines,
             *self._state(project, work, _task_of(item)),
         )
@@ -499,7 +511,7 @@ class BriefService:
             "the setup",
             project,
             at,
-            [_switch(project), self._create_paused(project)],
+            [_switch(project), _unattended(project), self._create_paused(project)],
             [
                 f"The project was created {utc_time(triggered)} from"
                 f" {draft_folder(project)}; its folder is now"
@@ -550,7 +562,11 @@ class BriefService:
             "a worker's turn ended",
             project,
             at,
-            [_switch(project), self._trigger_paused(project, triggered)],
+            [
+                _switch(project),
+                _unattended(project),
+                self._trigger_paused(project, triggered),
+            ],
             lines,
             *self._state(project, work),
         )
@@ -599,7 +615,11 @@ class BriefService:
             "the writer answered",
             project,
             at,
-            [_switch(project), self._trigger_paused(project, triggered)],
+            [
+                _switch(project),
+                _unattended(project),
+                self._trigger_paused(project, triggered),
+            ],
             lines,
             *self._state(project, work),
         )
@@ -751,7 +771,11 @@ class BriefService:
             "an item of yours is done",
             project,
             at,
-            [_switch(project), self._trigger_paused(project, triggered)],
+            [
+                _switch(project),
+                _unattended(project),
+                self._trigger_paused(project, triggered),
+            ],
             [self._closed(item)],
             *self._state(project, work, _task_of(item)),
         )
@@ -777,7 +801,11 @@ class BriefService:
             OFFER_TAKEN_KIND,
             project,
             at,
-            [_switch(project), self._trigger_paused(project, triggered)],
+            [
+                _switch(project),
+                _unattended(project),
+                self._trigger_paused(project, triggered),
+            ],
             self._taken(note, item),
             *self._state(project, work, _task_of(item)),
         )
@@ -2011,6 +2039,11 @@ def topic_branch(project: Project, task: PlanTask | None, title: str) -> str | N
         else "-".join(re.findall(r"[^\W_]+", title.lower()))
     )
     return f"pilot/{folder(project)}/{name}" if name else None
+
+
+def _unattended(project: Project) -> str | None:
+    """`UNATTENDED_PROJECT` while the project is unattended (F151.4)."""
+    return UNATTENDED_PROJECT if project.unattended else None
 
 
 def _switch(project: Project) -> str:

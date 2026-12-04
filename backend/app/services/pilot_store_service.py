@@ -695,23 +695,26 @@ class PilotStoreService:
         in the same act and no archive question is placed, the finish Pilot's
         still and the archive the person's the call acts for (`_acts_for`),
         Pilot's where there is none, and the effect reads "Finished and
-        archived · <name>".
+        archived · <name>". An unattended project is finished and archived so
+        whatever `archive` says, its archive Pilot's too (F151.5; DB 343).
 
         Raises:
             InvalidOperationException: the project is a draft, finished or
                 archived.
         """
         project = self._project(brain)
+        archives = archive or project.unattended
         line = EffectLine(
-            FINISHED_AND_ARCHIVED if archive else FINISHED, project_name(project)
+            FINISHED_AND_ARCHIVED if archives else FINISHED, project_name(project)
         )
         self.effect_service.record(
             brain.session_id, tool_use_id, line, [Change(EffectKind.FINISHED)]
         )
         pilot = self._pilot()
-        if archive:
+        if archives:
+            archiver = pilot if project.unattended else self._acts_for(brain)
             self.project_service.finish_and_archive(
-                pilot, self._acts_for(brain) or pilot, project.id
+                pilot, archiver or pilot, project.id
             )
         else:
             self.project_service.transition_as(

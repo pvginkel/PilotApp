@@ -372,7 +372,8 @@ def finish(
     Pilot as Finish finishes it, its own turn stopped with every other once
     this commits. With `archive` it is archived in the same act, the archive
     the person's whose word the call carries out, and no archive question is
-    placed.
+    placed; an unattended project is archived so whatever `archive` says, the
+    archive Pilot's.
 
     Returns:
         200: The call's effect line

@@ -1724,6 +1724,28 @@ class TestFinish:
         session.refresh(project)
         assert (project.state_code, project.archived) == (ProjectState.FINISHED, True)
 
+    async def test_an_unattended_project_is_archived_with_it_without_archive(
+        self,
+        mcp_app: Starlette,
+        routes: ApiRoutes,
+        session: DbSession,
+        project: models.Project,
+        brain: models.Session,
+    ) -> None:
+        project.state_code = ProjectState.OPEN
+        project.slug = "camp"
+        project.name = "Camp"
+        project.unattended = True
+        session.commit()
+
+        result = await call(mcp_app, "finish", {}, path=STORE_PATH)
+
+        assert result.structuredContent == {"effect": "Finished and archived · Camp"}
+        [(request, _)] = routes.calls
+        assert json.loads(request.content) == {"archive": False}
+        session.refresh(project)
+        assert (project.state_code, project.archived) == (ProjectState.FINISHED, True)
+
 
 @pytest.mark.anyio
 class TestAskWriter:
