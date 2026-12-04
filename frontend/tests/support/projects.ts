@@ -91,6 +91,8 @@ export class Projects {
    */
   readonly repo = `example/${makeUnique('Example')}`;
 
+  private readonly started: string[] = [];
+
   constructor(
     private readonly page: Page,
     private readonly backendUrl: string,
@@ -269,7 +271,20 @@ export class Projects {
       data: { ...spec, repo: this.repo },
     });
     expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { id: string }).id;
+    const id = ((await response.json()) as { id: string }).id;
+    this.started.push(id);
+    return id;
+  }
+
+  /**
+   * Stops the work items the spec started that still run, so that the worker's database keeps none
+   * for a later spec's usage hard stop to stop first, in created order, ahead of that spec's own.
+   * What cannot be stopped (already ended, its person signed out) is left as it is.
+   */
+  async settle(): Promise<void> {
+    for (const id of this.started.splice(0)) {
+      await this.page.request.post(`${this.backendUrl}/api/sessions/${id}/stop`).catch(() => undefined);
+    }
   }
 
   /**
