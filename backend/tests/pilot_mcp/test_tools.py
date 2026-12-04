@@ -1807,6 +1807,108 @@ class TestAskWriter:
         )
 
 
+def _going(
+    session: DbSession,
+    container: ServiceContainer,
+    project: models.Project,
+    state: SessionState = SessionState.RUNNING,
+) -> models.Session:
+    """A worker's run in `state`, its bearer none of the caller's,
+    committed."""
+    run = models.Session(
+        project_id=project.id,
+        kind_code="work",
+        cwd="/work/Example",
+        token_hash="5" * 64,
+        state_code=state,
+    )
+    session.add(run)
+    session.flush()
+    container.record_service().place_work(project, run, "Building the runner image")
+    session.commit()
+    return run
+
+
+@pytest.mark.anyio
+class TestAddResearches:
+    async def test_a_run_going_is_named_and_answers_the_blocks_it_is_named_for(
+        self,
+        mcp_app: Starlette,
+        routes: ApiRoutes,
+        session: DbSession,
+        container: ServiceContainer,
+        project: models.Project,
+        environment: Environment,
+    ) -> None:
+        item = _registered_document(session, container, project, environment)
+        run = _going(session, container, project)
+        job = _job(session, container, project, environment)
+        blocks = [f"{item.id}/Q2", f"{item.id}/Q1"]
+
+        result = await call(
+            mcp_app,
+            "add_researches",
+            {"item": str(run.id), "blocks": blocks},
+            path=STORE_PATH,
+        )
+
+        assert result.structuredContent == {
+            "blocks": [f"{item.id}/Q1", f"{item.id}/Q2"]
+        }
+        [(request, _)] = routes.calls
+        assert str(request.url) == f"{API_URL}/tools/pilot-store/researches"
+        assert json.loads(request.content) == {"item": str(run.id), "blocks": blocks}
+        assert read_records(session, job.id, limit=10) == []
+
+    async def test_a_run_not_going_is_the_routes_refusal(
+        self,
+        mcp_app: Starlette,
+        routes: ApiRoutes,
+        session: DbSession,
+        container: ServiceContainer,
+        project: models.Project,
+        environment: Environment,
+    ) -> None:
+        item = _registered_document(session, container, project, environment)
+        run = _going(session, container, project, SessionState.STOPPED)
+        _job(session, container, project, environment)
+
+        result = await call(
+            mcp_app,
+            "add_researches",
+            {"item": str(run.id), "blocks": [f"{item.id}/Q1"]},
+            path=STORE_PATH,
+        )
+
+        assert routes.calls[-1][1].status_code == 409
+        assert error_text(result) == (
+            "Error executing tool add_researches: Cannot name blocks to Building"
+            " the runner image because it is not going on: its session is stopped"
+        )
+
+    async def test_no_block_is_refused_before_the_api(
+        self,
+        mcp_app: Starlette,
+        routes: ApiRoutes,
+        session: DbSession,
+        container: ServiceContainer,
+        project: models.Project,
+        environment: Environment,
+    ) -> None:
+        run = _going(session, container, project)
+        _job(session, container, project, environment)
+
+        result = await call(
+            mcp_app,
+            "add_researches",
+            {"item": str(run.id), "blocks": []},
+            path=STORE_PATH,
+        )
+
+        assert result.isError
+        assert routes.calls == []
+
+
 _LINES = "The third slice in a row whose test phase waited on the suite lock."
 
 

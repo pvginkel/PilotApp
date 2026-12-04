@@ -70,6 +70,7 @@ from pilot_mcp.api import (
     Recorded,
     RegisteredDebrief,
     RegisteredDocument,
+    Researched,
     SeededStepTimings,
     SentMessage,
     Standing,
@@ -797,6 +798,42 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
         the call's effect line."""
         return await api.stop_work(
             _authorization(ctx), _tool_use_id(ctx), item=item, reason=reason
+        )
+
+    @mcp.tool(meta=LOADED_UP_FRONT)
+    async def add_researches(
+        item: Annotated[
+            uuid.UUID,
+            Field(description="The work item's id, a worker's run already going"),
+        ],
+        blocks: Annotated[
+            list[Annotated[str, Field(pattern=BLOCK_ID)]],
+            Field(
+                min_length=1,
+                description=(
+                    "The blocks of workers' documents you left unanswered, by their"
+                    " ids, `<item id>/<local id>`"
+                ),
+            ),
+        ],
+        ctx: Call,
+    ) -> Researched:
+        """Name blocks you left unanswered to a work item already going, as
+        `add_item`'s `researches` names them for a new one: a worker's run
+        that checks a fact their answers rest on, or whose change the run
+        that asked them needs before it resumes, an image built or its
+        environment restarted onto it. Each block's line names this work
+        item, the latest that names it, and the block is held through its
+        run as a researched block is; the job after its turn gives them to
+        you to route. Nothing holds the asking run's resume but the blocks
+        you leave unanswered. A work item not of your project, one that is no
+        work item, a job of yours, one that is done or not going on, a block
+        that is answered or not in an open registered document of your
+        project, one named twice, or one this work item names already is
+        refused with the reason, and nothing is named. Answers `{blocks}`,
+        every block whose line names this work item."""
+        return await api.add_researches(
+            _authorization(ctx), _tool_use_id(ctx), item=item, blocks=blocks
         )
 
     @mcp.tool(meta=LOADED_UP_FRONT)

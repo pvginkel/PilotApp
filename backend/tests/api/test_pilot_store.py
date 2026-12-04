@@ -66,6 +66,7 @@ WRITER_QUESTIONS = "/tools/pilot-store/writer-questions"
 NOTES = "/tools/pilot-store/notes"
 NOTABLE = "/tools/pilot-store/notable"
 ALERTS = "/tools/pilot-store/alerts"
+RESEARCHES = "/tools/pilot-store/researches"
 
 TOKEN = "brain-token"
 
@@ -232,7 +233,7 @@ def _error(response: Any) -> str:
 
 
 class TestPilotStoreRoutes:
-    def test_the_surface_is_eleven_routes_outside_the_api(self, app: Flask) -> None:
+    def test_the_surface_is_twelve_routes_outside_the_api(self, app: Flask) -> None:
         routes = sorted(
             (rule.rule, sorted(rule.methods - {"HEAD", "OPTIONS"}))
             for rule in app.url_map.iter_rules()
@@ -249,6 +250,7 @@ class TestPilotStoreRoutes:
             (MARKS, ["POST"]),
             (NOTABLE, ["POST"]),
             (NOTES, ["POST"]),
+            (RESEARCHES, ["POST"]),
             (STOPS, ["POST"]),
             (WRITER_QUESTIONS, ["POST"]),
         ]
@@ -275,7 +277,9 @@ class TestPilotStoreRoutes:
 
 
 class TestTheGate:
-    @pytest.mark.parametrize("route", [ANSWERS, MARKS, STOPS, FINISH, WRITER_QUESTIONS])
+    @pytest.mark.parametrize(
+        "route", [ANSWERS, MARKS, STOPS, FINISH, WRITER_QUESTIONS, RESEARCHES]
+    )
     def test_no_bearer_is_401_before_the_body_is_read(
         self, client: FlaskClient, route: str
     ) -> None:
@@ -1187,6 +1191,102 @@ class TestAskWriter:
         assert _error(again).endswith(
             "because its writer was asked about block Q1 already"
         )
+
+
+class TestAddResearches:
+    """`POST /tools/pilot-store/researches`: `add_researches(item, blocks)`, a
+    worker's run already going named for blocks (F65.5; DB 292, 293)."""
+
+    def test_a_run_going_is_named_201_with_every_block_it_is_named_for(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _brain(session, project, environment, "job")
+        document = _registered(session, container, project, environment)
+        run = _work(session, container, project)
+
+        response = client.post(
+            RESEARCHES,
+            json={"item": str(run.id), "blocks": [f"{document.id}/Q1"]},
+            headers=_bearer(),
+        )
+
+        assert response.status_code == 201
+        assert response.get_json() == {"blocks": [f"{document.id}/Q1"]}
+        [assignment] = session.scalars(select(ResearchAssignment)).all()
+        assert assignment.work_id == run.id
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"item": "{run}", "blocks": []},
+            {"item": "{run}", "blocks": ["Q1"]},
+            {"blocks": ["{item}/Q1"]},
+            {"item": "{run}", "blocks": ["{item}/Q1"], "reason": "Waits on it"},
+        ],
+        ids=["no-block", "a-local-id", "no-item", "a-stray-key"],
+    )
+    def test_a_body_that_is_not_an_item_and_its_blocks_is_400(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        body: dict[str, Any],
+    ) -> None:
+        _brain(session, project, environment, "job")
+        document = _registered(session, container, project, environment)
+        run = _work(session, container, project)
+
+        def filled(value: Any) -> Any:
+            if isinstance(value, list):
+                return [filled(each) for each in value]
+            return value.format(run=run.id, item=document.id)
+
+        response = client.post(
+            RESEARCHES,
+            json={key: filled(value) for key, value in body.items()},
+            headers=_bearer(),
+        )
+
+        assert response.status_code == 400
+
+    def test_a_block_the_document_lacks_is_404_and_a_stopped_run_409(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _brain(session, project, environment, "job")
+        document = _registered(session, container, project, environment)
+        run = _work(session, container, project)
+        # Committed, so that a refused call's rollback keeps it.
+        session.commit()
+
+        def name(local_id: str) -> Any:
+            return client.post(
+                RESEARCHES,
+                json={"item": str(run.id), "blocks": [f"{document.id}/{local_id}"]},
+                headers=_bearer(),
+            )
+
+        assert name("Q9").status_code == 404
+        run.state_code = SessionState.STOPPED
+        session.commit()
+        stopped = name("Q1")
+        assert stopped.status_code == 409
+        assert _error(stopped) == (
+            "Cannot name blocks to Pitching the tent because it is not going on:"
+            " its session is stopped"
+        )
+        assert session.scalars(select(ResearchAssignment)).all() == []
 
 
 LINES = "The third slice in a row whose test phase waited on the suite lock."

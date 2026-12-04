@@ -258,7 +258,7 @@ def _any(condition: ColumnElement[bool]) -> ColumnElement[bool]:
     return func.coalesce(func.bool_or(condition), false())
 
 
-_HOLDING_LENGTH = 5_500
+_HOLDING_LENGTH = 5_600
 """The longest `_holding()` compiles to for PostgreSQL: the one statement of
 the reading over 2,000 characters, kept whole so that every hold is read at
 once."""

@@ -260,6 +260,27 @@ class WriterQuestionRequestSchema(BaseModel):
     )
 
 
+class ResearchesRequestSchema(BaseModel):
+    """A worker's run already going and the blocks it is named for, as
+    `add_item`'s `researches` names them for a new one (F65.5)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item: uuid.UUID = Field(
+        description="The work item's id, a worker's run in flight",
+        examples=["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"],
+    )
+    blocks: list[BlockId] = Field(
+        min_length=1,
+        description=(
+            "The blocks it is named for, by their ids: unanswered blocks of open"
+            " registered documents of the project that it names not yet"
+            " (DB 292, 293)"
+        ),
+        examples=[["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1"]],
+    )
+
+
 class NoteRequestSchema(BaseModel):
     """Pilot's note on a block of an open prose item, or on the item as a
     whole; a call that gives none of the four takes the standing one off."""
@@ -611,4 +632,16 @@ class WriterQuestionsSchema(BaseModel):
     blocks: list[str] = Field(
         description="Their local ids, in their order in the document",
         examples=[["D2", "D4"]],
+    )
+
+
+class ResearchesSchema(BaseModel):
+    """The blocks the work item is named for."""
+
+    blocks: list[str] = Field(
+        description=(
+            "The ids of every block whose latest naming names it, the call's"
+            " among them, in timeline order and each document's order"
+        ),
+        examples=[["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1"]],
     )

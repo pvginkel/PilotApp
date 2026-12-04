@@ -20430,6 +20430,68 @@
         "title": "ReadFileChangeSchema",
         "type": "object"
       },
+      "ResearchesRequestSchema.4ff8b5e": {
+        "additionalProperties": false,
+        "description": "A worker's run already going and the blocks it is named for, as\n`add_item`'s `researches` names them for a new one (F65.5).",
+        "properties": {
+          "blocks": {
+            "description": "The blocks it is named for, by their ids: unanswered blocks of open registered documents of the project that it names not yet (DB 292, 293)",
+            "examples": [
+              [
+                "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1"
+              ]
+            ],
+            "items": {
+              "description": "The block's id, `<item id>/<local id>` (TD §4.9)",
+              "examples": [
+                "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Blocks",
+            "type": "array"
+          },
+          "item": {
+            "description": "The work item's id, a worker's run in flight",
+            "examples": [
+              "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"
+            ],
+            "format": "uuid",
+            "title": "Item",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "blocks"
+        ],
+        "title": "ResearchesRequestSchema",
+        "type": "object"
+      },
+      "ResearchesSchema.4ff8b5e": {
+        "description": "The blocks the work item is named for.",
+        "properties": {
+          "blocks": {
+            "description": "The ids of every block whose latest naming names it, the call's among them, in timeline order and each document's order",
+            "examples": [
+              [
+                "0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15/D1"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocks"
+        ],
+        "title": "ResearchesSchema",
+        "type": "object"
+      },
       "RowsResponseSchema.b67cf98": {
         "description": "A view's rows.",
         "properties": {
@@ -43303,6 +43365,87 @@
           }
         },
         "summary": "`note(item, block?, text?, suggested_answer?, suggested_note?, offer?)` (F86.10, F168): Pilot's note on a block of an open prose item, or on the item as a whole, recorded with the session's turn; a later one in the same place replaces the one standing, and a call that gives none of the four takes it off.",
+        "tags": []
+      }
+    },
+    "/tools/pilot-store/researches": {
+      "post": {
+        "description": "Returns:     201: The blocks whose latest naming names the work item     400: The body is not a work item's id and one or more blocks' ids     401: No bearer, or one no session has     403: The bearer's session is not a chat's or a job's, or has no turn         running     404: The item, or a block's item, is not of the session's project, or         that block's document has no such block     409: The item is no work item, is Pilot's own, is done, or is not         going on; a block is answered or not in an open registered         document, is named twice, or is named to the work item already:         the reason",
+        "operationId": "post__tools_pilot-store_researches",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchesRequestSchema.4ff8b5e"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchesSchema.4ff8b5e"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "`add_researches(item, blocks)` (F65.5; DB 292, 293): a worker's run already going named for blocks of the project's open registered documents, as `add_item`'s `researches` names them for a new one, each held through that run, the latest naming standing; no effect.",
         "tags": []
       }
     },

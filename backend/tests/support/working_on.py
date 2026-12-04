@@ -219,9 +219,13 @@ class Camp:
         self.session.flush()
 
     def research(self, document: Item, local_id: str, work: models.Session) -> None:
+        """The work item named for the block as `add_item` names it, at its
+        Item's `created_at` (DB 292)."""
         self.session.add(
             ResearchAssignment(
-                work_id=work.id, block_id=self.block(document, local_id).id
+                work_id=work.id,
+                block_id=self.block(document, local_id).id,
+                named_at=self.session.get_one(Item, work.id).created_at,
             )
         )
         self.session.flush()

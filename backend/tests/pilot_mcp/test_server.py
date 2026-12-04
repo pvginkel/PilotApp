@@ -1263,6 +1263,60 @@ STORE_SURFACE = {
         " documents open; and one of an archived project. Answers `{effect}`, the"
         " call's effect line.",
     ),
+    "add_researches": (
+        {
+            "properties": {
+                "item": {
+                    **_ITEM,
+                    "description": "The work item's id, a worker's run already going",
+                },
+                "blocks": {
+                    "description": (
+                        "The blocks of workers' documents you left unanswered, by"
+                        " their ids, `<item id>/<local id>`"
+                    ),
+                    "items": {"pattern": r"^[0-9A-Fa-f-]{36}/\S+$", "type": "string"},
+                    "minItems": 1,
+                    "title": "Blocks",
+                    "type": "array",
+                },
+            },
+            "required": ["item", "blocks"],
+            "title": "add_researchesArguments",
+            "type": "object",
+        },
+        {
+            "description": "The blocks the work item is named for.",
+            "properties": {
+                "blocks": {
+                    "description": (
+                        "Their ids, `<item id>/<local id>`: every block whose line"
+                        " names the work item, the latest that names it, this call's"
+                        " among them, in timeline order"
+                    ),
+                    "items": {"type": "string"},
+                    "title": "Blocks",
+                    "type": "array",
+                }
+            },
+            "required": ["blocks"],
+            "title": "Researched",
+            "type": "object",
+        },
+        "Name blocks you left unanswered to a work item already going, as"
+        " `add_item`'s `researches` names them for a new one: a worker's run that"
+        " checks a fact their answers rest on, or whose change the run that asked"
+        " them needs before it resumes, an image built or its environment"
+        " restarted onto it. Each block's line names this work item, the latest"
+        " that names it, and the block is held through its run as a researched"
+        " block is; the job after its turn gives them to you to route. Nothing"
+        " holds the asking run's resume but the blocks you leave unanswered. A"
+        " work item not of your project, one that is no work item, a job of"
+        " yours, one that is done or not going on, a block that is answered or not"
+        " in an open registered document of your project, one named twice, or one"
+        " this work item names already is refused with the reason, and nothing is"
+        " named. Answers `{blocks}`, every block whose line names this work item.",
+    ),
     "finish": (
         {
             "properties": {
@@ -1566,7 +1620,7 @@ class TestTheSurface:
         pinned: dict[str, Any],
         instructions: str,
     ) -> None:
-        """Each of `pilot-store`'s eleven tools carries the `_meta` on which
+        """Each of `pilot-store`'s twelve tools carries the `_meta` on which
         Claude Code loads a tool with no ToolSearch before it, and no tool of
         the worker's carries any (P-403)."""
         async with mcp_session(mcp_app, path=path) as (session, _):
@@ -1574,7 +1628,7 @@ class TestTheSurface:
 
         mark = {"anthropic/alwaysLoad": True} if path == STORE_PATH else None
         assert {tool.name: tool.meta for tool in tools} == dict.fromkeys(pinned, mark)
-        assert len(STORE_SURFACE) == 11
+        assert len(STORE_SURFACE) == 12
 
     @pytest.mark.parametrize(("path", "pinned", "instructions"), _SURFACES)
     async def test_the_server_is_pilot_with_its_instructions(

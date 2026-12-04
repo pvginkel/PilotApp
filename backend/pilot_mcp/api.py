@@ -408,6 +408,18 @@ class Asked(BaseModel):
     )
 
 
+class Researched(BaseModel):
+    """The blocks the work item is named for."""
+
+    blocks: list[str] = Field(
+        description=(
+            "Their ids, `<item id>/<local id>`: every block whose line names the"
+            " work item, the latest that names it, this call's among them, in"
+            " timeline order"
+        )
+    )
+
+
 class Standing(BaseModel):
     """What the call did to the note or the alert standing in its place."""
 
@@ -1376,6 +1388,18 @@ class PilotStoreApi(_Routes):
         body = {"item": str(item)} | _given(reason=reason)
         answer = await self._post("stops", authorization, tool_use_id, body)
         return Recorded.model_validate(answer)
+
+    async def add_researches(
+        self,
+        authorization: str,
+        tool_use_id: str | None,
+        *,
+        item: uuid.UUID,
+        blocks: list[str],
+    ) -> Researched:
+        body = {"item": str(item), "blocks": blocks}
+        answer = await self._post("researches", authorization, tool_use_id, body)
+        return Researched.model_validate(answer)
 
     async def finish(
         self, authorization: str, tool_use_id: str | None, *, archive: bool

@@ -304,14 +304,17 @@ class DebriefEntry(db.Model):  # type: ignore[name-defined]
 
 class ResearchAssignment(db.Model):  # type: ignore[name-defined]
     """One naming of a Block by the Work that checks a fact its answer rests
-    on, written when `add_item` adds the Work and never changed (DB decision
-    71). Of a Block's namings, the one whose Work's Item has the highest `seq`
-    stands (DB 292).
+    on, or whose run the resume of the Block's run waits on, written when
+    `add_item` adds the Work or when `add_researches` names it already going,
+    and never changed (DB decisions 71, 90). `named_at` is the call's time,
+    an `add_item`'s its Work's Item's `created_at`. Of a Block's namings, the
+    one with the latest `named_at` stands, of namings at one instant the one
+    whose Work's Item has the highest `seq` (DB 292).
 
-    That the Work is a worker's run of the Block's Project, and the Block
-    unanswered in an open registered document of it (DB 293), is the
-    server's check at the `add_item`: no key reaches the Block's Project from
-    this row.
+    That the Work is a worker's run of the Block's Project, in flight at a
+    naming of work already going, and the Block unanswered in an open
+    registered document of it (DB 293), is the server's check at the call:
+    no key reaches the Block's Project from this row.
     """
 
     __tablename__ = "research_assignments"
@@ -324,6 +327,7 @@ class ResearchAssignment(db.Model):  # type: ignore[name-defined]
     block_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("blocks.id"), primary_key=True
     )
+    named_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ClarificationRun(db.Model):  # type: ignore[name-defined]

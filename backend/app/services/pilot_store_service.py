@@ -5,8 +5,9 @@ writes as the record's own writes do, Pilot the actor where it acts for itself
 and the person `for` names where it acts on their behalf. Each call that
 changed the record writes its Effect (F41); `ask_writer` writes its Writer
 Question in place of one (DB decision 59), `note` and `alert` their Pilot
-Note and Send Alert (DB decision 84), and `write_notable` Pilot's lines on a
-debrief (DB decision 85).
+Note and Send Alert (DB decision 84), `write_notable` Pilot's lines on a
+debrief (DB decision 85), and `add_researches` its Research Assignments (DB
+decision 90).
 
 Every write locks the Project's row first and the Session's for its effect
 after, the order Finish takes, which locks the project's Sessions before their
@@ -28,6 +29,7 @@ from prometheus_client import Counter
 from sqlalchemy import exists, literal, select
 from sqlalchemy.orm import Session
 
+from app.engine import researches
 from app.engine.attachments import (
     MAX_CALL_FILES,
     MAX_CALL_SIZE,
@@ -103,11 +105,11 @@ from app.services.pilot_server import bearer_session, no_turn, turn_running
 from app.services.pilot_work_service import ATTACHED, attached_label, material
 from app.services.project_service import ProjectService, project_name
 from app.services.session_scope import GRANTS_FILE, project_folder
-from app.services.session_start_service import SessionStartService
+from app.services.session_start_service import PILOTS_OWN, SessionStartService
 from app.services.start_gate import Held
 from app.services.timeline_service import writer_asked
 from app.services.wait_service import CARD_WAIT, TIMED_WAIT, WAITS, WaitService
-from app.services.working_on import Reading, run_of
+from app.services.working_on import Reading, in_flight, run_of
 
 JOB = "job"
 """The Session Kind of the server's jobs, the pre-ruling pass among them."""
@@ -706,6 +708,71 @@ class PilotStoreService:
             [Change(EffectKind.STOPPED, item_id=item.id)],
         )
         return line
+
+    def add_researches(
+        self, brain: Brain, item_id: uuid.UUID, block_ids: Sequence[str]
+    ) -> list[str]:
+        """The worker's run `item_id`, already going, named for the Blocks
+        `block_ids`, each `<item id>/<local id>`, as `add_item`'s
+        `researches` names them for a new one: each held through that run as
+        a researched Block is, its line naming it, the latest naming standing
+        (F65.5; DB 292, 295). The run is in flight at the call (DB 293, 294);
+        the server holds no resume of it. No Effect: the call changes no ask,
+        and the Blocks' lines show it.
+
+        Returns:
+            The ids of every Block whose standing naming names the run, this
+            call's among them, in timeline order and each document's order
+
+        Raises:
+            RecordNotFoundException: the item, or a block's item, is not of
+                the brain's project, or its document has no such block.
+            InvalidOperationException: the item is no work item, is a job of
+                Pilot's own (F26.3), or is not in flight: done, or stopped or
+                failed where nothing goes on with it; a block the record
+                refuses (`RecordService.researchable`), or one the run names
+                already.
+        """
+        project = self._project(brain)
+        item = self._item(brain, item_id)
+        operation = f"name blocks to {self._title(item)}"
+        work = self.db.get(Work, item.id)
+        if work is None:
+            raise InvalidOperationException(operation, "it is no work item")
+        if work.session_kind_code == JOB:
+            raise InvalidOperationException(operation, PILOTS_OWN)
+        if item.done_at is not None:
+            raise InvalidOperationException(operation, "it is done")
+        if not self.db.scalar(
+            select(
+                exists().where(
+                    Work.id == item.id,
+                    Item.id == Work.id,
+                    AgentSession.id == Work.id,
+                    in_flight(Item, AgentSession, Work),
+                )
+            )
+        ):
+            state = self.db.get_one(AgentSession, item.id).state_code
+            raise InvalidOperationException(
+                operation, f"it is not going on: its session is {state.value}"
+            )
+        blocks = self.record_service.researchable(project, block_ids, operation)
+        handing = sides(self.db, project.id)
+        now = datetime.now(UTC)
+        self.record_service.research_going(project, work, blocks, now, operation)
+        hand_over(self.db, handing, now)
+        named = researches.standing().subquery()
+        return [
+            f"{document_id}/{local_id}"
+            for document_id, local_id in self.db.execute(
+                select(Block.document_id, Block.local_id)
+                .join(named, named.c.block_id == Block.id)
+                .join(Item, Item.id == Block.document_id)
+                .where(named.c.work_id == work.id)
+                .order_by(Item.seq, Block.position)
+            )
+        ]
 
     def finish(
         self, brain: Brain, tool_use_id: str | None, *, archive: bool = False

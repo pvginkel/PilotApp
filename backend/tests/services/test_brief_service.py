@@ -2335,6 +2335,7 @@ class TestWorkerTurnEnded:
                         Block.document_id == review.id, Block.local_id == "D1"
                     )
                 ).one(),
+                named_at=AT,
             )
         )
         session.flush()
@@ -2772,10 +2773,14 @@ class TestWorkerTurnEnded:
         session.add_all(
             [
                 *(
-                    ResearchAssignment(work_id=run.id, block_id=blocks[local_id])
+                    ResearchAssignment(
+                        work_id=run.id, block_id=blocks[local_id], named_at=AT
+                    )
                     for local_id in ("D1", "Q1", "Q2", "A1")
                 ),
-                ResearchAssignment(work_id=again.id, block_id=blocks["Q2"]),
+                ResearchAssignment(
+                    work_id=again.id, block_id=blocks["Q2"], named_at=LATER
+                ),
             ]
         )
         session.flush()
@@ -2852,6 +2857,7 @@ class TestWorkerTurnEnded:
                             Block.document_id == review.id, Block.local_id == "D1"
                         )
                     ).one(),
+                    named_at=AT,
                 ),
             ]
         )

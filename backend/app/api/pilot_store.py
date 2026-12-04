@@ -28,6 +28,8 @@ from app.schemas.pilot_store import (
     NotableSchema,
     NoteRequestSchema,
     RecordedSchema,
+    ResearchesRequestSchema,
+    ResearchesSchema,
     StandingSchema,
     StopRequestSchema,
     WriterQuestionRequestSchema,
@@ -351,6 +353,48 @@ def stop_work(
         reason=body.reason,
     )
     return _recorded(line), 200
+
+
+@pilot_store_bp.route("/researches", methods=["POST"])
+@public
+@api.validate(
+    json=ResearchesRequestSchema,
+    resp=SpectreeResponse(
+        HTTP_201=ResearchesSchema,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_404=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def add_researches(
+    pilot_store_service: PilotStoreService = Provide[
+        ServiceContainer.pilot_store_service
+    ],
+) -> Any:
+    """`add_researches(item, blocks)` (F65.5; DB 292, 293): a worker's run
+    already going named for blocks of the project's open registered
+    documents, as `add_item`'s `researches` names them for a new one, each
+    held through that run, the latest naming standing; no effect.
+
+    Returns:
+        201: The blocks whose latest naming names the work item
+        400: The body is not a work item's id and one or more blocks' ids
+        401: No bearer, or one no session has
+        403: The bearer's session is not a chat's or a job's, or has no turn
+            running
+        404: The item, or a block's item, is not of the session's project, or
+            that block's document has no such block
+        409: The item is no work item, is Pilot's own, is done, or is not
+            going on; a block is answered or not in an open registered
+            document, is named twice, or is named to the work item already:
+            the reason
+    """
+    body = ResearchesRequestSchema.model_validate(request.get_json())
+    blocks = pilot_store_service.add_researches(g.brain, body.item, body.blocks)
+    return ResearchesSchema(blocks=blocks).model_dump(mode="json"), 201
 
 
 @pilot_store_bp.route("/finish", methods=["POST"])

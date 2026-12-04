@@ -1174,16 +1174,64 @@ class RecordService:
             self.view_service.timeline_moved(project)
 
     def research(self, project: Project, work: Work, blocks: Sequence[Block]) -> None:
-        """The work item `work` named for the Blocks `blocks` whose facts it
-        checks, which `researchable` gave, one Research Assignment each, never
+        """The work item `work`, which `add_item` adds, named for the Blocks
+        `blocks` whose facts it checks, which `researchable` gave, one
+        Research Assignment each, named at its Item's `created_at` and never
         changed: of a Block's namings the latest stands, the earlier kept (DB
         292)."""
+        if blocks:
+            named_at = self.db.get_one(Item, work.id).created_at
+            self._research(project, work, blocks, named_at)
+
+    def research_going(
+        self,
+        project: Project,
+        work: Work,
+        blocks: Sequence[Block],
+        at: datetime,
+        operation: str,
+    ) -> None:
+        """The work item `work`, already going, named at `at` for the Blocks
+        `blocks`, which `researchable` gave, one Research Assignment each,
+        never changed, standing over every earlier naming of them (F65.5; DB
+        292). That `work` is a worker's run in flight (DB 293, 294) is the
+        caller's check.
+
+        Raises:
+            InvalidOperationException: `work` names one of the Blocks
+                already.
+        """
+        named = set(
+            self.db.scalars(
+                select(ResearchAssignment.block_id).where(
+                    ResearchAssignment.work_id == work.id,
+                    ResearchAssignment.block_id.in_([block.id for block in blocks]),
+                )
+            )
+        )
+        for block in blocks:
+            if block.id in named:
+                document = self.db.get_one(Document, block.document_id)
+                raise InvalidOperationException(
+                    operation,
+                    f"it names block {block.local_id} of"
+                    f" {tree_path(project, document.path)} already",
+                )
+        self._research(project, work, blocks, at)
+
+    def _research(
+        self,
+        project: Project,
+        work: Work,
+        blocks: Sequence[Block],
+        named_at: datetime,
+    ) -> None:
         self.db.add_all(
-            ResearchAssignment(work_id=work.id, block_id=block.id) for block in blocks
+            ResearchAssignment(work_id=work.id, block_id=block.id, named_at=named_at)
+            for block in blocks
         )
         self.db.flush()
-        if blocks:
-            self.view_service.timeline_moved(project)
+        self.view_service.timeline_moved(project)
 
     def work_done(self, work_id: uuid.UUID, at: datetime) -> None:
         """The work item done at `at`, its turn's end, by no one, its Done
