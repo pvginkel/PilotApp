@@ -1,16 +1,16 @@
 /**
  * A conversation with Pilot on its project's timeline (F150.24), where it opened and never moving:
- * no item, but among the rows, starting no step divider and splitting a run of work items it stands
- * in; before one of Pilot's jobs, which is no line, where that job falls among the lines; on a
- * finished project above the Finished divider when it opened before the finish, under the archive
- * question when after it. While open, a box as a running work item's: the phone-incoming icon and
- * "Conversation", the caller's environment linked, the session, the pulse with the running time and
- * Stop while Pilot answers, Stop taken at once, and the title under the head, moving with each
- * message; it comes in at the foot, flashing, and follows each move live. Once closed, a done
- * item's line, never quiet: its icon, its title and the time it closed, Open under the mouse. Its
- * title and Open open its transcript; on a phone Open leaves the line and a tap on it opens the
- * transcript. It never folds, carries no Discuss and no Undo, and is never an ask: no count in the
- * badge or in "N open above".
+ * no item, but among the rows, starting no step divider and ending no step, and splitting a run of
+ * work items it stands in; before one of Pilot's jobs, which is no line, where that job falls among
+ * the lines; on a finished project above the Finished divider when it opened before the finish,
+ * under the archive question when after it. While open, a box as a running work item's: the
+ * phone-incoming icon and "Conversation", the caller's environment linked, the session, the pulse
+ * with the running time and Stop while Pilot answers, Stop taken at once, and the title under the
+ * head, moving with each message; it comes in at the foot, flashing, and follows each move live.
+ * Once closed, a done item's line, never quiet: its icon, its title and the time it closed, Open
+ * under the mouse. Its title and Open open its transcript; on a phone Open leaves the line and a
+ * tap on it opens the transcript. It never folds, carries no Discuss and no Undo, and is never an
+ * ask: no count in the badge or in "N open above".
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -158,7 +158,7 @@ test.describe('A conversation on the timeline', () => {
     await expect(conversation.state).toHaveText('· Closed');
   });
 
-  test('stands where it opened among the rows, starting no step divider and splitting a run of work items it stands in', async ({
+  test('stands where it opened among the rows, starting no step divider and ending no step, and splitting a run of work items it stands in', async ({
     people,
     projects,
     timeline,
@@ -182,6 +182,8 @@ test.describe('A conversation on the timeline', () => {
     await caller.start(project, 'Is the build green?');
     const shipping = await projects.startWork(project, { title: 'Shipping', step: 'ship', ...brief });
     await expect.poll(async () => (await projects.work(project, shipping)).state).toBe('running');
+    // Between two lines of one step: the line after it starts no step divider.
+    await caller.start(project, 'Is it out yet?');
     await projects.place(project, { kind: 'notice', title: 'Shipped', text: '---\nstep: ship\n---\n\nTwo.\n' });
     await timeline.open(project);
 
@@ -192,6 +194,7 @@ test.describe('A conversation on the timeline', () => {
       ['timeline.conversation', expect.stringContaining('Is the build green?')],
       ['timeline.divider.step', 'Ship it'],
       ['timeline.item', expect.stringContaining('Shipping')],
+      ['timeline.conversation', expect.stringContaining('Is it out yet?')],
       ['timeline.item', expect.stringContaining('Shipped')],
     ]);
   });
