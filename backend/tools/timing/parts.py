@@ -16,9 +16,9 @@ sent (`explaining`): under `EXPLAIN (ANALYZE, BUFFERS, SETTINGS)`, on the
 read's own connection and in its own transaction, so that the plan is made
 under whatever the read set as it opened. Of each plan the timing keeps a
 sort, a hashed grouping, a hash or a window that went to disk at the
-cluster's `work_mem`, the widest row a node handed on, the parallel workers
-planned and launched, and the loops of each sub-select run inside an
-expression, which a correlated one runs once a row.
+cluster's `work_mem`, the widest row a node handed on, the widest a union
+handed on, the parallel workers planned and launched, and the loops of each
+sub-select run inside an expression, which a correlated one runs once a row.
 
 Every read of a part is digested (`digest`), and the part keeps the first
 read's digest and whether every read gave it. A record is read at one
@@ -101,6 +101,9 @@ last bits hang on the order its rows were added in, which a parallel plan
 does not fix."""
 
 EXPLAIN = "EXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) "
+
+UNIONS = ("Append", "Merge Append")
+"""The kinds of node a `UNION ALL` is planned as."""
 
 READS = ("SELECT", "WITH")
 """The first words of a statement `explaining` explains: a read, which
@@ -306,8 +309,12 @@ class Statement:
     """A statement of a part's read as `EXPLAIN (ANALYZE, BUFFERS, SETTINGS)`
     ran it where it was sent: its head, its string literals blanked; its
     time; the temporary blocks it wrote and the nodes that went to disk; the
-    widest row a node handed on, in bytes, and that node's kind; the
-    parallel workers its gathers planned and launched; the loops of each
+    widest row a node handed on, in bytes, and that node's kind; the widest
+    row an `Append` or a `Merge Append`, a union, handed on, 0 where it has
+    none: a half of the Call fact's union is planned with the columns the
+    statement does not read as `NULL` constants, and counts them in its
+    width, which the union's own leaves out; the parallel workers its
+    gathers planned and launched; the loops of each
     sub-select run inside an expression, once a row where it is correlated;
     and the settings it was planned under that differ from PostgreSQL's
     own."""
@@ -318,6 +325,7 @@ class Statement:
     spills: list[str]
     width: int
     widest: str
+    union_width: int
     workers_planned: int
     workers_launched: int
     subplans: list[int]
@@ -419,6 +427,14 @@ def reading(statement: str, plan: dict[str, Any]) -> Statement:
         spills=spilled,
         width=widest.get("Plan Width", 0),
         widest=widest["Node Type"],
+        union_width=max(
+            (
+                node.get("Plan Width", 0)
+                for node in nodes
+                if node["Node Type"] in UNIONS
+            ),
+            default=0,
+        ),
         workers_planned=sum(node.get("Workers Planned", 0) for node in nodes),
         workers_launched=sum(node.get("Workers Launched", 0) for node in nodes),
         subplans=[

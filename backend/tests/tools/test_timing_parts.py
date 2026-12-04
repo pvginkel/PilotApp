@@ -2,7 +2,7 @@
 on a day of the history over each of its ranges, its answer digested alike
 read twice; a statement is explained where its read sends it, under the
 settings the read set, and read for what went to disk, its widest row, its
-workers and its sub-selects; and a timing reads its record at one instant,
+union's, its workers and its sub-selects; and a timing reads its record at one instant,
 keeping figures and digests alone."""
 
 import json
@@ -199,6 +199,25 @@ class TestExplaining:
 
         assert (found[0].width, found[0].widest) == (16, "Function Scan")
 
+    def test_a_unions_width_is_read_from_its_append(self, session: DbSession) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(
+                text(
+                    "SELECT g::bigint FROM generate_series(1, 10) AS g "
+                    "UNION ALL SELECT g::bigint FROM generate_series(1, 10) AS g"
+                )
+            )
+
+        assert found[0].union_width == 8
+
+    def test_a_statement_with_no_union_reads_a_union_width_of_none(
+        self, session: DbSession
+    ) -> None:
+        with explaining(session.get_bind()) as found:
+            session.execute(text("SELECT g FROM generate_series(1, 10) AS g"))
+
+        assert found[0].union_width == 0
+
     def test_a_string_literal_is_blanked_in_its_head(self, session: DbSession) -> None:
         with explaining(session.get_bind()) as found:
             session.execute(text("SELECT 'a name of the record''s' AS name"))
@@ -246,6 +265,31 @@ def test_the_workers_of_every_gather_are_summed() -> None:
     found = reading("SELECT 1", plan)
 
     assert (found.workers_planned, found.workers_launched, found.subplans) == (4, 3, [])
+
+
+def test_a_unions_width_is_its_widest_appends_not_its_widest_halfs() -> None:
+    plan: dict[str, Any] = {
+        "Execution Time": 1.0,
+        "Plan": {
+            "Node Type": "Aggregate",
+            "Plan Width": 40,
+            "Plans": [
+                {
+                    "Node Type": "Append",
+                    "Plan Width": 79,
+                    "Plans": [
+                        {"Node Type": "Hash Join", "Plan Width": 380},
+                        {"Node Type": "Nested Loop", "Plan Width": 120},
+                    ],
+                },
+                {"Node Type": "Merge Append", "Plan Width": 24},
+            ],
+        },
+    }
+
+    found = reading("SELECT 1", plan)
+
+    assert (found.width, found.widest, found.union_width) == (380, "Hash Join", 79)
 
 
 class TestTiming:
