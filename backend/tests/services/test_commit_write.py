@@ -622,6 +622,46 @@ class TestReplayedAtRest:
             " file_edits 1"
         ]
 
+    def test_an_edit_it_removes_is_logged_with_the_transcript(
+        self,
+        session: DbSession,
+        publications: PublicationService,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The appended call left the Edit with a File Edit the file read
+        whole does not give it."""
+        publications.publish(_camp(calls=[call(1, tool_calls=[_commit_call(1)])]))
+        publications.publish(
+            appended(
+                call=2,
+                repository="RecipeBox",
+                calls=[call(2, tool_calls=[_edit_call(2)])],
+            )
+        )
+
+        with caplog.at_level(logging.WARNING, "app.services.publication_service"):
+            publications.publish(
+                _camp(
+                    file_size=61_000,
+                    file_modified_at=(STARTED + timedelta(minutes=30)).isoformat(),
+                    calls=[
+                        call(1, tool_calls=[_commit_call(1)]),
+                        call(2, tool_calls=[_edit_call(2, file_edits=[])]),
+                    ],
+                )
+            )
+
+        assert [
+            record.getMessage()
+            for record in caplog.records
+            if record.name == "app.services.publication_service"
+        ] == [
+            f"The replay at rest of transcript {CAMP}, 12888 of its 61000 bytes"
+            " taken in parts, wrote rows that differ from what Pilot held:"
+            " file_edits 1"
+        ]
+        assert _edits(session) == []
+
     def test_a_hash_it_gives_a_held_commit_is_logged_with_the_transcript(
         self,
         session: DbSession,

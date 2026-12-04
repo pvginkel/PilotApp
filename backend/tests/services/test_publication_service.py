@@ -3133,6 +3133,31 @@ class TestReplayedAtRest:
             " calls 1, prompts 1",
         ]
 
+    def test_a_component_it_removes_is_logged_too(
+        self,
+        session: DbSession,
+        publications: PublicationService,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The appended call left the second Launch with the plugin the file
+        read whole does not name for it."""
+        publications.publish(_camp())
+        publications.publish(_grown())
+
+        with caplog.at_level(logging.WARNING, LOGGER):
+            publications.publish(
+                self._replay(
+                    launches=[_first_launch(), _second_launch(components=[CLAUDE_CODE])]
+                )
+            )
+
+        assert self._logged(caplog) == [
+            f"The replay at rest of transcript {CAMP}, 12888 of its 61000 bytes"
+            " taken in parts, wrote rows that differ from what Pilot held:"
+            " launch_components 1"
+        ]
+        assert _count(session, LaunchComponent) == 3
+
     def test_a_sub_agents_is_logged_with_its_thread(
         self,
         session: DbSession,
