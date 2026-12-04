@@ -42,8 +42,9 @@ YESTERDAY = _latest_day_with_work()
 
 @pytest.fixture
 def written(session: DbSession, container: ServiceContainer) -> str:
-    """A day of the history ending yesterday, with the each-item quick
-    filter; the transcript with the most Calls."""
+    """A day of the history ending on the latest day, yesterday or before,
+    whose draw has a session of Pilot's, with the each-item quick filter;
+    the transcript with the most Calls."""
     _Writer(container, session).write(draw(YESTERDAY, 400))
     container.dashboard_store_service().add_quick_filter(
         "Costly conversations", EACH_ITEM, "cost", None
