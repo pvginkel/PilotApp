@@ -24518,6 +24518,14 @@
             "description": "The archive question the project's latest finish placed, which stands under its end divider (F5.6); null unless the project is finished, and where that finish placed none, as a Finish and archive places none (F5.4)",
             "title": "Archive Question"
           },
+          "conversations": {
+            "description": "Every conversation of the project, open and closed, whoever opened it, in the order they opened: beside the items, never among them. A move of one raises `project_changed`: its opening, a message, its send's failure included, a turn's start and end, a Stop and its close",
+            "items": {
+              "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.TimelineConversationSchema"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
           "finished_at": {
             "anyOf": [
               {
@@ -24565,6 +24573,7 @@
           "finished_at",
           "archive_question",
           "items",
+          "conversations",
           "ready_after",
           "unhung_attachments"
         ],
@@ -25239,6 +25248,19 @@
         ],
         "title": "ClarificationSchema",
         "type": "object"
+      },
+      "TimelineSchema.1fdd8ae.CloseCause": {
+        "description": "A kind of way a Chat or a Conversation closed: `created` a Chat's\nalone, `ended`, its caller's end, a Conversation's alone (DB decision\n77).",
+        "enum": [
+          "timeout",
+          "created",
+          "finished",
+          "reopened",
+          "archived",
+          "ended"
+        ],
+        "title": "CloseCause",
+        "type": "string"
       },
       "TimelineSchema.1fdd8ae.ConfirmationReasonSchema": {
         "description": "The ground on which a confirmation asks (F22.1).",
@@ -26375,6 +26397,113 @@
           "research"
         ],
         "title": "TakenBackSchema",
+        "type": "object"
+      },
+      "TimelineSchema.1fdd8ae.TimelineConversationSchema": {
+        "description": "A conversation with Pilot about the project, from a session outside it,\nas its box, its line and its transcript's head draw it (F150.24): no item,\nbut placed among them (DB 641).",
+        "properties": {
+          "answering": {
+            "description": "Whether Pilot is answering in it: its start held at the gate or under way, or a turn of it running, which the conversation's Stop stops; false once that ends, however it ends, and for a closed conversation",
+            "title": "Answering",
+            "type": "boolean"
+          },
+          "answering_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the turn Pilot is answering began, which its running time counts from; null unless `answering`",
+            "title": "Answering Since"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item it stands before: the first of `items`, in their order, born after it opened; null where none was, and it stands after the last. Conversations before the same item, or after the last, stand in the order they opened. An item born later never moves it",
+            "title": "Before"
+          },
+          "close_cause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.CloseCause"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the conversation closed: `ended` by its caller, `timeout` after its last turn, `finished` at Finish, `reopened` at Reopen, `archived` at Archive, and never `created`; null while it is open"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the conversation closed; null while it is open",
+            "title": "Closed At"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.EnvironmentNameSchema",
+            "description": "The environment whose session opened it"
+          },
+          "id": {
+            "description": "The conversation's id, its session's, whose records the session's records route reads",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "opened_at": {
+            "description": "When the conversation opened",
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the session that opened it; null where it named none",
+            "title": "Session"
+          },
+          "title": {
+            "description": "Its title, by Claude Code's session-title rule as KubeCoder copies it, read from its caller's messages and never from Pilot's brief: the newest that resolves, line breaks to spaces and trimmed, one naming a slash command or opening with an XML-like tag or an interrupt marker passed over, cut at 200 UTF-16 code units and ended in \"…\"; where none resolves, the first slash command one names, else the environment's name and the session's",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "before",
+          "opened_at",
+          "title",
+          "environment",
+          "session",
+          "answering",
+          "answering_since",
+          "closed_at",
+          "close_cause"
+        ],
+        "title": "TimelineConversationSchema",
         "type": "object"
       },
       "TimelineSchema.1fdd8ae.TimelineItemSchema": {

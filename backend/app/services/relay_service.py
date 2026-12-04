@@ -103,6 +103,7 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
+from app.engine.bus import ProjectChanged
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Chat, Environment, Project, Turn, Work
@@ -148,7 +149,7 @@ from app.services.session_record_service import (
 )
 from app.services.session_scope import scoped_create
 from app.services.session_stream_service import SessionStreamService
-from app.services.start_gate import JOB_KIND, WORK_KIND, WorkSlots
+from app.services.start_gate import CONVERSATION_KIND, JOB_KIND, WORK_KIND, WorkSlots
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.token_counts import count_tokens
 from app.services.turn_end_read_service import TurnEndReadService
@@ -960,6 +961,10 @@ class RelayService:
             turn_id=turn.id,
         )
         _refresh_turns(db, session, turn)
+        if session.kind_code == CONVERSATION_KIND:
+            # A conversation's title on the timeline reads every Turn's words,
+            # this one's among them (DB 641).
+            self._container.engine_bus().emit(ProjectChanged(session.project_id))
 
     def _stopped_under_send(
         self, db: Session, session: AgentSession, turn: Turn

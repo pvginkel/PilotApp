@@ -94,7 +94,7 @@ from app.services.timeline_service import Badge, waiting_on_a_member, work_statu
 from app.services.usage_halts import UsageHalts
 from app.services.wait_service import ReportedTransition
 from app.services.working_on import Reading
-from tests.support.chats import ChatWriter, open_chat
+from tests.support.chats import ChatWriter, open_chat, open_conversation
 from tests.support.debriefs import pass_ended
 from tests.support.estimates import ESTIMATES, listed, timed
 from tests.support.parses import parses
@@ -2458,6 +2458,83 @@ class TestTimeline:
         assert project.autopilot is False
         assert briefed_on.work is not None and briefed_off.work is not None
         assert (briefed_on.work.autopilot, briefed_off.work.autopilot) == (True, False)
+
+
+def _born(session: DbSession, item: Item, at: datetime) -> Item:
+    item.created_at = at
+    session.flush()
+    return item
+
+
+@pytest.mark.usefixtures("person")
+class TestConversations:
+    """The conversations stand beside the items and are placed over every
+    one of them, those the screen draws apart from its rows included
+    (F150.24; DB 641)."""
+
+    def test_they_stand_beside_the_items_never_among_them(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        project = _make(container)
+        run = open_conversation(session, project, environment)
+
+        timeline = container.timeline_service().timeline(project.id)
+
+        assert [item.kind for item in timeline.items] == ["opening"]
+        assert [conversation.id for conversation in timeline.conversations] == [run.id]
+
+    def test_one_of_pilots_jobs_born_after_it_opened_is_the_item_it_stands_before(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        project = _make(container)
+        (opening,) = session.scalars(select(Item).where(Item.project_id == project.id))
+        _born(session, opening, ASKED - timedelta(hours=1))
+        job = _born(
+            session, _job(session, project, environment, SessionState.IDLE), REPLIED
+        )
+        open_conversation(session, project, environment, opened_at=ASKED)
+
+        timeline = container.timeline_service().timeline(project.id)
+
+        assert [item.id for item in timeline.items] == [opening.id, job.id]
+        assert [each.before for each in timeline.conversations] == [job.id]
+
+    def test_on_a_finished_project_the_archive_question_is_one_it_stands_before(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        project = _make(container)
+        container.project_service().transition(ADA, project.id, TransitionKind.FINISHED)
+        *earlier, question = session.scalars(
+            select(Item).where(Item.project_id == project.id).order_by(Item.seq)
+        ).all()
+        for item in earlier:
+            _born(session, item, ASKED - timedelta(hours=1))
+        before_finish = open_conversation(
+            session, project, environment, opened_at=ASKED
+        )
+        after_finish = open_conversation(
+            session,
+            project,
+            environment,
+            opened_at=question.created_at + timedelta(minutes=1),
+        )
+
+        timeline = container.timeline_service().timeline(project.id)
+
+        assert timeline.archive_question == question.id
+        assert [(each.id, each.before) for each in timeline.conversations] == [
+            (before_finish.id, question.id),
+            (after_finish.id, None),
+        ]
 
 
 def _wait_run(

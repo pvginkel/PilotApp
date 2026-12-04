@@ -135,6 +135,7 @@ from app.schemas.timeline import (
 )
 from app.services.clarification_service import Clarification, on_documents
 from app.services.controller_outage import ControllerOutage
+from app.services.conversation_timeline import on_timeline
 from app.services.people_service import initials
 from app.services.relay_service import ENVIRONMENT_STOPPED
 from app.services.session_record_service import last_record, read_records
@@ -661,8 +662,9 @@ class TimelineService:
 
     def timeline(self, project_id: uuid.UUID) -> TimelineSchema:
         """The project's every item in order, as its line and its open form
-        show it, and the attachments hung on none, a draft's (F36.6). A prose
-        item's text is the one last published, a held save's never (F78).
+        show it, its conversations placed among them (F150.24), and the
+        attachments hung on none, a draft's (F36.6). A prose item's text is
+        the one last published, a held save's never (F78).
 
         Raises:
             RecordNotFoundException: no project has the id.
@@ -676,11 +678,10 @@ class TimelineService:
             .order_by(Item.seq)
         ).all()
         finished_at = self._finished_at(project)
+        items = [item for item, _, _ in rows]
         return TimelineSchema(
             finished_at=finished_at,
-            archive_question=self._archive_question(
-                project, finished_at, [item for item, _, _ in rows]
-            ),
+            archive_question=self._archive_question(project, finished_at, items),
             ready_after=self._ready_after(project),
             items=self._items(
                 project,
@@ -693,6 +694,7 @@ class TimelineService:
                     and document.published_text is not None
                 },
             ),
+            conversations=on_timeline(self.db, project.id, items),
             unhung_attachments=[
                 _attachment(attachment)
                 for attachment in self.db.scalars(

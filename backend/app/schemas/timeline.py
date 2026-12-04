@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.models.reference import (
     AnswerChannel,
     BlockKind,
+    CloseCause,
     FiringCause,
     SessionState,
     UserKind,
@@ -1425,6 +1426,68 @@ class TimelineItemSchema(BaseModel):
     )
 
 
+class TimelineConversationSchema(BaseModel):
+    """A conversation with Pilot about the project, from a session outside it,
+    as its box, its line and its transcript's head draw it (F150.24): no item,
+    but placed among them (DB 641)."""
+
+    id: uuid.UUID = Field(
+        description=(
+            "The conversation's id, its session's, whose records the session's "
+            "records route reads"
+        )
+    )
+    before: uuid.UUID | None = Field(
+        description=(
+            "The item it stands before: the first of `items`, in their order, "
+            "born after it opened; null where none was, and it stands after the "
+            "last. Conversations before the same item, or after the last, stand "
+            "in the order they opened. An item born later never moves it"
+        )
+    )
+    opened_at: datetime = Field(description="When the conversation opened")
+    title: str = Field(
+        description=(
+            "Its title, by Claude Code's session-title rule as KubeCoder copies "
+            "it, read from its caller's messages and never from Pilot's brief: "
+            "the newest that resolves, line breaks to spaces and trimmed, one "
+            "naming a slash command or opening with an XML-like tag or an "
+            "interrupt marker passed over, cut at 200 UTF-16 code units and "
+            'ended in "…"; where none resolves, the first slash command one '
+            "names, else the environment's name and the session's"
+        )
+    )
+    environment: EnvironmentNameSchema = Field(
+        description="The environment whose session opened it"
+    )
+    session: str | None = Field(
+        description="The name of the session that opened it; null where it named none"
+    )
+    answering: bool = Field(
+        description=(
+            "Whether Pilot is answering in it: its start held at the gate or under "
+            "way, or a turn of it running, which the conversation's Stop stops; "
+            "false once that ends, however it ends, and for a closed conversation"
+        )
+    )
+    answering_since: datetime | None = Field(
+        description=(
+            "When the turn Pilot is answering began, which its running time counts "
+            "from; null unless `answering`"
+        )
+    )
+    closed_at: datetime | None = Field(
+        description="When the conversation closed; null while it is open"
+    )
+    close_cause: CloseCause | None = Field(
+        description=(
+            "Why the conversation closed: `ended` by its caller, `timeout` after "
+            "its last turn, `finished` at Finish, `reopened` at Reopen, "
+            "`archived` at Archive, and never `created`; null while it is open"
+        )
+    )
+
+
 class TimelineSchema(BaseModel):
     """A project's timeline, whole."""
 
@@ -1443,6 +1506,14 @@ class TimelineSchema(BaseModel):
         )
     )
     items: list[TimelineItemSchema] = Field(description="The items, in their order")
+    conversations: list[TimelineConversationSchema] = Field(
+        description=(
+            "Every conversation of the project, open and closed, whoever opened "
+            "it, in the order they opened: beside the items, never among them. A "
+            "move of one raises `project_changed`: its opening, a message, its "
+            "send's failure included, a turn's start and end, a Stop and its close"
+        )
+    )
     ready_after: uuid.UUID | None = Field(
         description=(
             "The setup's work item while the ready box, with its Resume, stands "

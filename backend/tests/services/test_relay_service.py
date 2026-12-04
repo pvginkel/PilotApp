@@ -112,7 +112,10 @@ from app.services.token_counts import CACHE_READ, CACHE_WRITE, INPUT, OUTPUT
 from app.services.turn_end_read_service import READ_JOB, TurnEndReadService
 from app.services.usage_halts import UsageHalts
 from app.utils import after_commit as after_commit_module
-from app.utils.after_commit import clear_after_commit_callbacks
+from app.utils.after_commit import (
+    clear_after_commit_callbacks,
+    run_after_commit_callbacks,
+)
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support import publications
 from tests.support.debriefs import give_debrief
@@ -539,6 +542,40 @@ class TestSend:
         )
         assert idle.turns == 1
         assert _row(session).stop_due_at == due
+
+    @pytest.mark.parametrize(
+        ("kind", "moved"), [("conversation", True), ("chat", False), ("work", False)]
+    )
+    def test_a_conversations_failed_send_moves_its_title_on_the_timeline(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        project: Project,
+        idle: models.Session,
+        person: User,
+        engine_events: list[EngineEvent],
+        kind: str,
+        moved: bool,
+    ) -> None:
+        """A conversation's title reads every Turn's words, a failed send's
+        among them (DB 641): the open timelines read it again."""
+        idle.kind_code = kind
+        session.flush()
+        fake_controller.unreachable(ENV)
+
+        turn = relays.send(
+            session,
+            idle.id,
+            "Book the hall",
+            TurnCause.PERSON,
+            words=Words(person.id, "Book the hall"),
+        )
+        run_after_commit_callbacks()
+
+        assert turn.error is not None
+        assert (ProjectChanged(project.id) in engine_events) is moved
 
     def test_a_send_while_the_controller_has_a_turn_is_refused_and_writes_nothing(
         self,

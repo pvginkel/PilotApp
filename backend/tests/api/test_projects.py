@@ -51,6 +51,7 @@ from app.services.controller_client import ControllerClient
 from app.services.job_service import SETUP_TITLE
 from app.services.session_scope import STORE_REPO
 from tests.support.adoption import FIRST_MENUS
+from tests.support.chats import open_conversation
 from tests.support.estimates import listed, timed
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
@@ -1230,9 +1231,58 @@ class TestGetTimeline:
                     "send_alert": None,
                 },
             ],
+            "conversations": [],
             "ready_after": None,
             "unhung_attachments": [],
         }
+
+    def test_its_conversations_stand_beside_its_items_never_among_them(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: Session,
+        service_user: User,
+    ) -> None:
+        camp = session.get_one(Project, _make(container, name="Camp"))
+        caller = Environment(
+            id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
+        )
+        session.add(caller)
+        session.flush()
+        (opening,) = session.scalars(select(Item).where(Item.project_id == camp.id))
+        run = open_conversation(
+            session,
+            camp,
+            caller,
+            caller_session="monday",
+            opened_at=datetime(2020, 1, 1, tzinfo=UTC),
+            state=SessionState.RUNNING,
+            opener=service_user,
+        )
+        run.turn_started_at = datetime(2020, 1, 1, 0, 1, tzinfo=UTC)
+        session.flush()
+        _sign_in(client)
+
+        body = client.get(f"{PROJECTS}/{camp.id}/timeline").get_json()
+
+        assert [item["id"] for item in body["items"]] == [str(opening.id)]
+        assert body["conversations"] == [
+            {
+                "id": str(run.id),
+                "before": str(opening.id),
+                "opened_at": "2020-01-01T00:00:00Z",
+                "title": "Hello.",
+                "environment": {
+                    "id": "example-recipebox-1a2b3c",
+                    "name": "RecipeBox-2",
+                },
+                "session": "monday",
+                "answering": True,
+                "answering_since": "2020-01-01T00:01:00Z",
+                "closed_at": None,
+                "close_cause": None,
+            }
+        ]
 
     def test_a_work_items_entry_carries_its_session(
         self,
