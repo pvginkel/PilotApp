@@ -1366,10 +1366,10 @@ class BriefService:
     def _item_lines(self, *where: ColumnElement[bool]) -> list[str]:
         """The items `where` holds for, in timeline order, each as `pilot.py
         items list` prints it from `timeline.json` (`ViewService.timeline`):
-        seq, kind, title, open or its close, its addressee and its step,
-        urgent, a wait's watch and firings, a closed wait's or work item's
-        note, its document's path, none before its text is read, and its
-        id."""
+        seq, kind, title, open or its close, an open work item's Session's
+        state, its addressee and its step, urgent, a wait's watch and firings,
+        a closed wait's or work item's note, its document's path, none before
+        its text is read, and its id."""
         closer = aliased(User)
         rows = self.db.execute(
             select(
@@ -1380,12 +1380,14 @@ class BriefService:
                 closer.handle,
                 Wait,
                 Work.done_note,
+                AgentSession.state_code,
             )
             .outerjoin(Document, Document.id == Item.id)
             .outerjoin(User, User.id == Item.for_user_id)
             .outerjoin(closer, closer.id == Item.done_by_user_id)
             .outerjoin(Wait, Wait.id == Item.id)
             .outerjoin(Work, Work.id == Item.id)
+            .outerjoin(AgentSession, AgentSession.id == Work.id)
             .where(*where)
             .order_by(Item.seq)
         ).all()
@@ -1406,10 +1408,12 @@ class BriefService:
             )
         }
         lines = []
-        for item, path, published, handle, done_by, wait, work_note in rows:
+        for item, path, published, handle, done_by, wait, work_note, state in rows:
             parts = [str(item.seq), item.kind_code, item.title or "(no title)"]
             if item.done_at is None:
                 parts.append("open")
+                if state is not None:
+                    parts.append(state.value)
             else:
                 by = "" if done_by is None else f" by {done_by}"
                 parts.append(

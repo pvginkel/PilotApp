@@ -861,6 +861,46 @@ class TestQuoted:
             f" · {item.id}",
         ]
 
+    @pytest.mark.parametrize(
+        "state", [SessionState.HELD, SessionState.STOPPED, SessionState.FAILED]
+    )
+    def test_an_open_work_items_line_carries_its_state_after_open(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        opened: Project,
+        state: SessionState,
+    ) -> None:
+        """F74.1: as `pilot.py items list` prints it, the Session's state as
+        the record holds it."""
+        run = _worker_run(session, container, opened, None)
+        run.state_code = state
+        session.flush()
+        seq = session.get_one(Item, run.id).seq
+
+        assert briefs.quoted(run.id, None) == [
+            QUOTED,
+            f"{seq} · work · Fixing the stock · open · {state.value} · no document"
+            f" · {run.id}",
+        ]
+
+    def test_a_done_work_items_line_carries_no_state(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        opened: Project,
+    ) -> None:
+        run = _worker_run(session, container, opened, None)
+        _turn_ended(session, container, run, "Fixed.")
+        seq = session.get_one(Item, run.id).seq
+
+        assert briefs.quoted(run.id, None)[1] == (
+            f"{seq} · work · Fixing the stock · done 2026-10-26T09:29:50Z"
+            f" (turn_ended) · no document · {run.id}"
+        )
+
     def test_a_closed_wait_has_its_note_and_no_pending_firing(
         self,
         session: DbSession,
@@ -1738,7 +1778,7 @@ class TestSetup:
             f"{opening.seq} · opening · Ada Example started this project · open ·"
             f" {opening_path} · {opening.id}\n"
             f"{_seq(session, setup)} · work · Setting up the project · open ·"
-            f" no document · {setup.id}"
+            f" starting · no document · {setup.id}"
         )
 
     def test_under_creates_pause_it_says_what_it_adds_is_held(
@@ -2115,7 +2155,7 @@ class TestWorkerTurnEnded:
             f"{stock.seq} · review · The stock · open · {stock_path} · {stock.id}\n"
             f"{notes.seq} · review · (no title) · open · no document · {notes.id}\n"
             f"{_seq(session, job)} · work · Deciding what is next · open ·"
-            f" no document · {job.id}\n\n"
+            f" starting · no document · {job.id}\n\n"
             f"{PLAN_NOTES}\n"
             f"{HOMELESS}\n"
             f"- {deferring.id}/D1 in {path} (Soup chores), to: fix\n"
@@ -2144,7 +2184,7 @@ class TestWorkerTurnEnded:
             f" trigger names, seq {_seq(session, run)}.",
             f"{ITEMS}\n"
             f"{_seq(session, job)} · work · Deciding what is next · open ·"
-            f" no document · {job.id}",
+            f" starting · no document · {job.id}",
         ]
 
     def test_a_run_with_nothing_to_pre_rule_opens_on_plan(
@@ -3084,9 +3124,9 @@ class TestWriterAnswered:
             f"{cut_over.seq} · document · The cut-over · open · {path} ·"
             f" {cut_over.id}\n"
             f"{_seq(session, asking)} · work · Pre-ruling soup-club/2 · open ·"
-            f" no document · {asking.id}\n"
+            f" idle · no document · {asking.id}\n"
             f"{_seq(session, job)} · work · Deciding what is next · open ·"
-            f" no document · {job.id}\n\n"
+            f" starting · no document · {job.id}\n\n"
             f"{PLAN_NOTES}"
         )
 
@@ -3555,7 +3595,7 @@ class TestItemDone:
         assert items == (
             f"{ITEMS}\n"
             f"{_seq(session, job)} · work · Deciding what is next · open ·"
-            f" no document · {job.id}"
+            f" starting · no document · {job.id}"
         )
         path = f"soup-club/{session.get_one(Document, deferring.id).path}"
         assert notes == (
@@ -4756,7 +4796,7 @@ class TestWaitFired:
             " on ANS-312, ANS-313 for Done, Won't fix · 3 firings, 1 pending ·"
             f" no document · {wait.id}\n"
             f"{_seq(session, work)} · work · Checking the wait · open ·"
-            f" no document · {work.id}"
+            f" starting · no document · {work.id}"
         )
         assert notes == (
             f"{PLAN_NOTES}\n"
@@ -5058,7 +5098,7 @@ class TestOfferTaken:
             f"{item.seq} · document · Store the stock · open · step fix · {path} ·"
             f" {item.id}\n"
             f"{_seq(session, job)} · work · Starting the work offered on A1 · open ·"
-            f" no document · {job.id}\n\n"
+            f" starting · no document · {job.id}\n\n"
             f"{PLAN_NOTES}\n"
             "Your return list, the open notes of task fix and the plan's own:"
             " n1, n2."

@@ -3383,12 +3383,15 @@ class TestRelayWorkItem:
         timeline = container.view_service().timeline(project)
         [row] = json.loads(timeline.text)["items"]
         assert row["session"] == work_item.controller_session
+        # The re-create leaves it idle and the resume runs it again, each
+        # telling the hash it leaves: the last is the file's as committed.
         assert [
             event
             for event in engine_events
             if isinstance(event, TreeHashMoved)
             and event.path == tree_path(project, TIMELINE)
-        ] == [TreeHashMoved(tree_path(project, TIMELINE), timeline.hash)]
+        ][-1:] == [TreeHashMoved(tree_path(project, TIMELINE), timeline.hash)]
+        assert row["state"] == "running"
 
     @pytest.mark.parametrize(
         ("restart", "kinds", "result", "done"),

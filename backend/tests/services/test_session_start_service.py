@@ -12524,9 +12524,12 @@ def _owed_timeline_moves(project: Project) -> list[str]:
 
 
 class TestTheTimelineFollowsTheRun:
-    """A work item's or a job's row in `timeline.json` names its environment
-    and its controller session: each write that gives its run one, or clears
-    or replaces one, moves the timeline's hash once it commits."""
+    """A work item's or a job's row in `timeline.json` names its environment,
+    its controller session and its Session's state (F74.1): each write that
+    gives its run one, or clears or replaces one, or moves its state, moves
+    the timeline's hash once it commits, the last hash told the file's as
+    committed. A transaction that moves the state as well tells a hash for
+    each move, in its order."""
 
     def test_the_environment_its_start_creates_and_its_session_each_move_it(
         self,
@@ -12550,7 +12553,7 @@ class TestTheTimelineFollowsTheRun:
         started, rows = _timeline(container, project)
         assert run.controller_session is not None
         assert _ran_in(rows, run.id) == (run.environment_id, run.controller_session)
-        assert _timeline_moves(engine_events[heard:], project) == [started]
+        assert _timeline_moves(engine_events[heard:], project)[-1:] == [started]
 
     def test_a_free_environment_its_start_takes_moves_it(
         self,
@@ -12624,7 +12627,7 @@ class TestTheTimelineFollowsTheRun:
         started, rows = _timeline(container, project)
         assert job.controller_session is not None
         assert _ran_in(rows, job.id) == (STORE_ENVIRONMENT_ID, job.controller_session)
-        assert _timeline_moves(engine_events[heard:], project) == [started]
+        assert _timeline_moves(engine_events[heard:], project)[-1:] == [started]
 
     @pytest.mark.parametrize("leaving", [False, True])
     def test_a_fresh_resume_moves_it_with_its_write(
@@ -12648,7 +12651,7 @@ class TestTheTimelineFollowsTheRun:
 
         resumed, rows = _timeline(container, project)
         assert _ran_in(rows, failed.id) == (None if leaving else env_id, None)
-        assert _owed_timeline_moves(project) == [resumed]
+        assert _owed_timeline_moves(project)[-1:] == [resumed]
 
     def test_a_gone_session_its_resume_gives_up_and_the_new_one_each_move_it(
         self,
@@ -12683,4 +12686,44 @@ class TestTheTimelineFollowsTheRun:
         resumed, rows = _timeline(container, project)
         assert run.controller_session is not None
         assert _ran_in(rows, run.id) == (env_id, run.controller_session)
-        assert _timeline_moves(engine_events[heard:], project) == [resumed]
+        assert _timeline_moves(engine_events[heard:], project)[-1:] == [resumed]
+
+    def test_a_stop_moves_it_with_the_state(
+        self,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        run = _running(starts, session, project)
+        _, rows = _timeline(container, project)
+        assert rows[run.id]["state"] == "running"
+
+        starts.stop(session, run.id, person)
+
+        stopped, rows = _timeline(container, project)
+        assert rows[run.id]["state"] == "stopped"
+        assert _owed_timeline_moves(project)[-1:] == [stopped]
+
+    def test_a_turn_ended_in_error_moves_it_with_the_state_alone(
+        self,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        """The relay's write: the Session `failed`, its work item still open,
+        so nothing else of the row moves."""
+        run = _running(starts, session, project)
+        _named(fake, run)
+        heard = len(engine_events)
+
+        _turn_ends(starts, fake, run, "error")
+
+        failed, rows = _timeline(container, project)
+        assert (rows[run.id]["state"], rows[run.id]["done"]) == ("failed", None)
+        assert _timeline_moves(engine_events[heard:], project)[-1:] == [failed]

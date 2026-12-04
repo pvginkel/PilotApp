@@ -2485,6 +2485,8 @@ class SessionStartService:
 
     def _moved(self, session: AgentSession, *, state: bool = False) -> None:
         work_moved(self._container.engine_bus(), session, state=state)
+        if state:
+            self._run_moved(session)
 
     def _run_moved(self, session: AgentSession) -> None:
         self._container.view_service().run_moved(session)

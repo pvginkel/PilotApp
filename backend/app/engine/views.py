@@ -164,8 +164,8 @@ class ViewService:
         Item's row with Pilot's lines on the debrief of each Work it carries,
         in the Works' order, as `notable`, and no debrief (DB 611, 328); a prose
         item with Pilot's notes and alert standing on it (F74.2); a work item,
-        a job's among them, with its run's facts as the record holds them
-        (`_run`) and its brief's path (`_briefs`)."""
+        a job's among them, with its run's facts and its Session's state as
+        the record holds them (`_run`) and its brief's path (`_briefs`)."""
         rows = self.db.execute(
             select(
                 Item,
@@ -296,13 +296,13 @@ class ViewService:
         self.engine_bus.emit(ProjectChanged(project.id))
 
     def run_moved(self, session: AgentSession) -> None:
-        """The Session's environment or controller session was set or
-        cleared: when it is a work item's or a job's, tell the bus its
-        project's timeline, whose row names both, has a new hash, once the
-        transaction commits. Called after the write: the hash is the
-        timeline's as the transaction has it at the call. What the screens
-        show of the run moves through `work_moved`, so no `ProjectChanged`
-        goes with it."""
+        """The Session's state moved, or its environment or controller
+        session was set or cleared: when it is a work item's or a job's, tell
+        the bus its project's timeline, whose row names all three, has a new
+        hash, once the transaction commits. Called after the write: the hash
+        is the timeline's as the transaction has it at the call. What the
+        screens show of the run moves through `work_moved`, so no
+        `ProjectChanged` goes with it."""
         if session.kind_code in (WORK_KIND, JOB_KIND):
             self._timeline_hash_moved(self.db.get_one(Project, session.project_id))
 
@@ -626,14 +626,18 @@ def _item(
 def _run(work: Work, run: AgentSession) -> dict[str, Any]:
     """A work item's run as the record holds it, none where it holds none:
     the repository it was placed by, the environment's id, the model and the
-    effort its placement named, under `add_item`'s names, and its controller
-    session's name. Nothing is derived from them."""
+    effort its placement named, under `add_item`'s names, its controller
+    session's name, its Session's state, a done run's too, and its Session
+    Kind, `job` for a job of Pilot's and `work` for a worker's run (F74.1).
+    Nothing is derived from them."""
     return {
         "repo": work.repo,
         "environment": run.environment_id,
         "model": run.model,
         "reasoning_effort": run.reasoning_effort,
         "session": run.controller_session,
+        "state": run.state_code.value,
+        "session_kind": run.kind_code,
     }
 
 

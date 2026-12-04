@@ -8,7 +8,9 @@ which moves the line on most records it writes. A move of the state, which
 moves the project's tab and head too, a badge's count among them, carries
 `ProjectChanged` with it. A Chat's Session has no work item, but its state's
 move is the project's too: the project's status reads every `running`
-Session (DB 228).
+Session (DB 228). A work item's row in `timeline.json` carries its Session's
+state (F74.1), so a writer that moves it moves that file's hash too, after the
+write (`ViewService.run_moved`).
 """
 
 from app.engine.bus import EngineBus, ProjectChanged, WorkMoved

@@ -952,6 +952,8 @@ class TestViewService:
             "model": "opus",
             "reasoning_effort": "xhigh",
             "session": "camp-1",
+            "state": "running",
+            "session_kind": "work",
             "brief": None,
         }
 
@@ -987,6 +989,8 @@ class TestViewService:
             "model": "opus",
             "reasoning_effort": "high",
             "session": "pilotprojects-3",
+            "state": "running",
+            "session_kind": "job",
             "brief": None,
         }
 
@@ -1020,8 +1024,45 @@ class TestViewService:
             "model": None,
             "reasoning_effort": None,
             "session": None,
+            "state": "starting",
+            "session_kind": "work",
             "brief": None,
         }
+
+    @pytest.mark.parametrize("state", list(SessionState))
+    def test_a_rows_state_is_its_sessions_as_the_record_holds_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        state: SessionState,
+    ) -> None:
+        """F74.1: the state as stored, with nothing derived from it."""
+        container.record_service().place_work(project, project_session, "Pitch it")
+        project_session.state_code = state
+        session.flush()
+
+        [entry] = _json(container.view_service().timeline(project))["items"]
+
+        assert entry["state"] == state.value
+
+    def test_a_done_rows_state_stays_its_sessions(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        records = container.record_service()
+        records.place_work(project, project_session, "Pitch the tent")
+        project_session.state_code = SessionState.IDLE
+        records.work_done(project_session.id, datetime.now(UTC))
+
+        [entry] = _json(container.view_service().timeline(project))["items"]
+
+        assert entry["done"]["cause"] == "turn_ended"
+        assert (entry["state"], entry["session_kind"]) == ("idle", "work")
 
     def test_a_workers_run_names_its_brief_and_a_later_run_its_conversations_first(
         self,
@@ -1121,7 +1162,16 @@ class TestViewService:
         ]
 
 
-_RUN_FACTS = ("repo", "environment", "model", "reasoning_effort", "session", "brief")
+_RUN_FACTS = (
+    "repo",
+    "environment",
+    "model",
+    "reasoning_effort",
+    "session",
+    "state",
+    "session_kind",
+    "brief",
+)
 """The keys of a work item's run in its row."""
 
 _COMMENT = f"<!-- {READONLY} -->"

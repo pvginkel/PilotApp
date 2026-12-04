@@ -704,7 +704,7 @@ class RelayService:
             session.state_code = SessionState.RUNNING
             session.current_line = at_send(None, turn.started_at)
             _refresh_turns(db, session, turn)
-            self._moved(session)
+            self._moved(session, state=True)
 
     def _carrying_on(
         self, db: Session, session: AgentSession, opening: _Opening
@@ -752,7 +752,6 @@ class RelayService:
             turn.ended_at = now
         session.controller_session = created.name
         session.token_hash = injected.token_hash
-        self._container.view_service().run_moved(session)
         if session.state_code == SessionState.RUNNING:
             session.state_code = SessionState.IDLE
             session.current_line = None
@@ -764,6 +763,8 @@ class RelayService:
             if latest is not None:
                 _refresh_turns(db, session, latest)
             self._moved(session, state=True)
+        else:
+            self._container.view_service().run_moved(session)
         db.flush()
         logger.info(
             "Session %s lost controller session %s; resumed as %s in environment %s",
@@ -1357,6 +1358,8 @@ class RelayService:
 
     def _moved(self, session: AgentSession, *, state: bool = False) -> None:
         work_moved(self._container.engine_bus(), session, state=state)
+        if state:
+            self._container.view_service().run_moved(session)
 
     def _records(self, db: Session) -> SessionRecordService:
         return SessionRecordService(
