@@ -1465,6 +1465,35 @@ class TestRetrySession:
         )
         assert session.get_one(models.Session, retry).state_code is SessionState.HELD
         assert session.get_one(models.Item, retry).title == "Setting up the project"
+        retried = session.get_one(models.Item, job.id, populate_existing=True)
+        assert (
+            retried.done_at,
+            retried.done_cause_code,
+            retried.done_by_user_id,
+        ) == (
+            session.get_one(models.Session, retry).created_at,
+            "cancelled",
+            person.id,
+        )
+
+    def test_a_caller_without_a_handle_is_409(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        job = _job(container, session, project, project_session, SessionState.FAILED)
+        sign_in(client, "subject-newcomer")
+
+        response = client.post(f"/api/sessions/{job.id}/retry")
+
+        assert response.status_code == 409
+        assert "you have not chosen your handle yet" in response.get_json()["error"]
+        assert session.get_one(models.Work, job.id).retried_by_id is None
+        assert session.get_one(Item, job.id, populate_existing=True).done_at is None
 
     @pytest.mark.parametrize(
         ("state", "refusal"),

@@ -27,9 +27,9 @@ firings, the batcher's (`WaitBatcher`; F136.4), which the job takes at its
 brief (DB 196), and whose close withdraws it until then; and a member's
 taking of the offer of a Pilot Note (F168.7; DB 629, 630), which nothing
 withdraws. A job that failed or stopped takes a person's Retry, a fresh
-job for the same trigger; the server retries none on its own, but each job the
-store's update stopped, once, at its lift, through the same Retry (D078; DB
-281).
+job for the same trigger, which closes it in the same act (DB 278); the server
+retries none on its own, but each job the store's update stopped, once, at its
+lift, through the same Retry, by Pilot (D078; DB 281).
 """
 
 import uuid
@@ -40,9 +40,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.engine.bus import EngineBus
-from app.engine.record import WITHDRAWN, RecordService
+from app.engine.record import CANCELLED, WITHDRAWN, RecordService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
-from app.models import Block, Document, Item, PilotNote, Project, Work
+from app.models import Block, Document, Item, PilotNote, Project, User, Work
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState, WorkTrigger
 from app.services.handing import hand_over, sides
@@ -245,17 +245,19 @@ class JobService:
         line.done_at = at
         line.done_cause_code = WITHDRAWN
 
-    def retry(self, session_id: uuid.UUID) -> Work:
-        """A person's Retry of the job `session_id`, failed or stopped, its
-        work item open, or the store's update's of a job it stopped, at its
-        lift (DB 281), in the caller's transaction: a fresh job for the
-        same trigger and trigger item, or Pilot Note (DB 630), titled as it
-        is, placed at the press's
-        instant at the project's next place, behind every job of the project
-        already waiting, and briefed from the record as it stands when it
-        starts (`_place`). The job retried is marked retried by it, which
-        takes Retry from its line and its line from the badge (F94.5). A Block
-        the Retry makes Pilot's again has no `handed_at` (`hand_over`).
+    def retry(self, session_id: uuid.UUID, by: User) -> Work:
+        """`by`'s Retry of the job `session_id`, failed or stopped, its work
+        item open: a person's, or Pilot's at the store's update's lift, of a
+        job it stopped (DB 281), in the caller's transaction: a fresh job for
+        the same trigger and trigger item, or Pilot Note (DB 630), titled as
+        it is, placed at the press's instant at the project's next place,
+        behind every job of the project already waiting, and briefed from the
+        record as it stands when it starts (`_place`). The job retried is
+        marked retried by it and closed at that instant, before the brief,
+        done `cancelled` by `by`, with no Undo and no note, its Session's
+        state as it stands (DB 278, 346, 347): Retry leaves its line, and its
+        line the badge and every count of what is open (F26.16, F94.5). A
+        Block the Retry makes Pilot's again has no `handed_at` (`hand_over`).
 
         The project's row is locked before the job's Session, the order a
         placement keeps, so that two Retries of one job, a Finish or an
@@ -267,8 +269,8 @@ class JobService:
         Raises:
             RecordNotFoundException: No Session has the id
             InvalidOperationException: The Session is no work item's, is a
-                worker's run, is done (an Undo's withdrawal among it), was
-                retried already, waits for its nudge at the quota wall, is
+                worker's run, was retried already, is done (an Undo's
+                withdrawal among it), waits for its nudge at the quota wall, is
                 neither failed nor stopped, has its stopped turn still ending,
                 follows an item open again, a wait that is done or a wait
                 with another run in flight; its project is finished or
@@ -309,7 +311,7 @@ class JobService:
             operation,
             trigger_item_id=work.trigger_item_id,
             trigger_note_id=work.trigger_note_id,
-            retried=work,
+            retried=(work, by),
         )
         hand_over(self.db, handing, datetime.now(UTC))
         work_moved(self.engine_bus, job)
@@ -346,15 +348,16 @@ class JobService:
         *,
         trigger_item_id: uuid.UUID | None = None,
         trigger_note_id: int | None = None,
-        retried: Work | None = None,
+        retried: tuple[Work, User] | None = None,
     ) -> Work:
         """A job of `trigger` titled `title`, placed at `at`, taken under the
         project's row: its trigger's instant, which the pause's transitions
         are read against (`BriefService.job`), or a Retry's; its trigger item
         `trigger_item_id`, the Item whose event triggered it, or an offer's
-        Pilot Note `trigger_note_id`. A Retry's marks
-        the job it retries, `retried`, before it starts, so that its brief
-        reads the trigger's instant as that job's chain has it."""
+        Pilot Note `trigger_note_id`. A Retry's marks the job it retries, the
+        first of `retried`, before it starts, so that its brief reads the
+        trigger's instant as that job's chain has it, and closes it at `at`
+        by the second (DB 278), so that the brief lists it open no more."""
         session = AgentSession(
             project_id=project.id,
             kind_code=JOB_KIND,
@@ -376,7 +379,12 @@ class JobService:
             trigger_note_id=trigger_note_id,
         )
         if retried is not None:
-            retried.retried_by_id = work.id
+            job, by = retried
+            job.retried_by_id = work.id
+            line = self.db.get_one(Item, job.id)
+            line.done_at = at
+            line.done_cause_code = CANCELLED
+            line.done_by_user_id = by.id
             self.db.flush()
         self.session_start_service.start_brain(self.db, project, session, operation)
         return work
@@ -388,12 +396,13 @@ def retry_refusal(
     """Why the job takes no Retry now; None while it does."""
     if job.kind_code != JOB_KIND:
         return "it is a worker's run, which Resume carries on"
+    # Before the done ones: its Retry closed it (DB 278).
+    if work.retried_by_id is not None:
+        return "it was retried already"
     if line.done_at is not None:
         if line.done_cause_code == WITHDRAWN:
             return "an Undo withdrew it before its brief went out"
         return "it is done"
-    if work.retried_by_id is not None:
-        return "it was retried already"
     if job.nudge_owed_at is not None:
         # Dead at the quota wall: not at its end until the run its nudge
         # continues ends (D078).

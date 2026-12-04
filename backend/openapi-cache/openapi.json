@@ -8034,7 +8034,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who did it; null when the server did, at a turn's end, or on the Undo that withdrew a job before its brief went out"
+            "description": "Who did it; null when the server did, at a turn's end, on the Undo that withdrew a job before its brief went out, or for a job retried before its Retry closed it"
           },
           "cause": {
             "description": "How it came to be done",
@@ -25413,7 +25413,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who did it; null when the server did, at a turn's end, or on the Undo that withdrew a job before its brief went out"
+            "description": "Who did it; null when the server did, at a turn's end, on the Undo that withdrew a job before its brief went out, or for a job retried before its Retry closed it"
           },
           "cause": {
             "description": "How it came to be done",
@@ -37526,7 +37526,7 @@
     },
     "/api/sessions/{session_id}/retry": {
       "post": {
-        "description": "Returns:     200: The retried job's status, naming the new job     401: No one is signed in     403: The caller lacks the editor role     404: No session has the id     409: The session is no work item's, is a worker's run, is done or         was withdrawn by an Undo, was retried already, is neither failed         nor stopped, has its stopped turn still ending, or follows an         item open again; its project is finished or archived; or no         controller or no store environment is configured",
+        "description": "Returns:     200: The retried job's status, naming the new job     401: No one is signed in     403: The caller lacks the editor role     404: No session has the id     409: The caller has not chosen a handle; the session is no work         item's, is a worker's run, was retried already, is done or was         withdrawn by an Undo, is neither failed nor stopped, has its         stopped turn still ending, or follows an item open again; its         project is finished or archived; or no controller or no store         environment is configured",
         "operationId": "post__api_sessions_{session_id}_retry",
         "parameters": [
           {
@@ -37607,7 +37607,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Retry the failed or stopped job of Pilot's own: a fresh job for the same trigger, in a fresh conversation, at the project's next place, behind the project's jobs already waiting, its brief composed from the record as it stands when it starts. The job retried stays on the timeline with its session log, marked retried by the new one.",
+        "summary": "Retry the failed or stopped job of Pilot's own, as the signed-in person: a fresh job for the same trigger, in a fresh conversation, at the project's next place, behind the project's jobs already waiting, its brief composed from the record as it stands when it starts. The job retried is done at the retry, cancelled by them, with no Undo, and stays on the timeline with its session log, marked retried by the new one.",
         "tags": [],
         "x-required-role": "editor"
       }

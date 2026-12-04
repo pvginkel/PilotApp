@@ -311,13 +311,18 @@ def close_session(
 @inject
 def retry_session(
     session_id: uuid.UUID,
+    record_service: SessionRecordService = Provide[
+        ServiceContainer.session_record_service
+    ],
+    people_service: PeopleService = Provide[ServiceContainer.people_service],
     job_service: JobService = Provide[ServiceContainer.job_service],
     timeline_service: TimelineService = Provide[ServiceContainer.timeline_service],
 ) -> Any:
-    """Retry the failed or stopped job of Pilot's own: a fresh job for the
-    same trigger, in a fresh conversation, at the project's next place,
-    behind the project's jobs already waiting, its brief composed from the
-    record as it stands when it starts. The job retried stays on the
+    """Retry the failed or stopped job of Pilot's own, as the signed-in
+    person: a fresh job for the same trigger, in a fresh conversation, at the
+    project's next place, behind the project's jobs already waiting, its brief
+    composed from the record as it stands when it starts. The job retried is
+    done at the retry, cancelled by them, with no Undo, and stays on the
     timeline with its session log, marked retried by the new one.
 
     Returns:
@@ -325,11 +330,14 @@ def retry_session(
         401: No one is signed in
         403: The caller lacks the editor role
         404: No session has the id
-        409: The session is no work item's, is a worker's run, is done or
-            was withdrawn by an Undo, was retried already, is neither failed
-            nor stopped, has its stopped turn still ending, or follows an
-            item open again; its project is finished or archived; or no
-            controller or no store environment is configured
+        409: The caller has not chosen a handle; the session is no work
+            item's, is a worker's run, was retried already, is done or was
+            withdrawn by an Undo, is neither failed nor stopped, has its
+            stopped turn still ending, or follows an item open again; its
+            project is finished or archived; or no controller or no store
+            environment is configured
     """
-    job_service.retry(session_id)
+    record_service.require_session(session_id)
+    person = people_service.require_person(caller(), f"retry work item {session_id}")
+    job_service.retry(session_id, person)
     return timeline_service.work(session_id).model_dump(mode="json")

@@ -11,8 +11,8 @@
  * asked about its block carries the block's mark in its head (F52.2; writer-asked.tsx).
  * Its attachments follow its text (F17.5). An urgent one is tinted (F10.1), and one
  * whose latest save is held shows its last published text with a dashed border, a concept (F78). A
- * work item open is its session's (work.tsx, F26); a job retried, the setup's, stays open on the
- * record (D078) and reads as its line, quiet as a done work item's, an orange triangle its icon,
+ * work item open is its session's (work.tsx, F26); a job retried, the setup's, done at its retry
+ * (F26.16), reads as its retry's line, quiet as a done work item's, an orange triangle its icon,
  * when it was retried its time (F26.4). An item Pilot is working on is one line in its
  * place, its kind's icon a dashed circle, what Pilot does on it its button, its actions as a done
  * line's (F13.7, F12.1, F24.1). Done, an item is its line (F13.1, F13.2), its
@@ -105,7 +105,7 @@ export function Item({ item, fresh, onFlashed }: ItemProps) {
   const pilots = item.pilots_work;
   const retried = retriedOf(item) !== null;
   const open = !done && !retried && pilots === null;
-  const { root, lineFocus } = useLineFocus(done ? item.done!.cause : retried ? 'retried' : null);
+  const { root, lineFocus } = useLineFocus(retried ? 'retried' : done ? item.done!.cause : null);
   const folds = useFolds();
   const folded = folds !== null && open && item.folded;
   useFoldFocus(root, item.id, folded);
@@ -135,7 +135,7 @@ export function Item({ item, fresh, onFlashed }: ItemProps) {
       data-testid="timeline.item"
       data-item-id={item.id}
       data-kind={item.kind}
-      data-state={done ? 'done' : retried ? 'retried' : pilots !== null ? 'pilots' : 'open'}
+      data-state={retried ? 'retried' : done ? 'done' : pilots !== null ? 'pilots' : 'open'}
       data-actionable={isActionable(item)}
       data-concept={item.concept}
       data-folded={folded}
@@ -427,8 +427,8 @@ function Line({ item, lineFocus, onTap }: LineProps) {
   const title = titleOf(item);
   const said = saidIn(item);
   const place = inChatOf(item);
-  // The line is drawn for an item done, or for a job retried.
-  const at = item.done?.at ?? retriedOf(item)!.at;
+  // A job retried is drawn from its retry; every other line is done.
+  const at = retriedOf(item)?.at ?? item.done!.at;
   const job = item.job;
   const ended = job !== null && jobForm(job.work) === 'ended';
   const note = item.wait?.note ?? item.work?.note ?? null;

@@ -176,6 +176,9 @@ test.describe('Pilot’s job on a line', () => {
     await expect(timeline.item(failedId).root).toHaveCount(0);
     await expect(timeline.item(retryId).root).toHaveCount(0);
     expect((await projects.work(project, failedId)).retried?.id).toBe(retryId);
+    // The job retried is done at the retry, cancelled by whoever retried it, with no Undo (F26.16).
+    const failed = await projects.item(project, failedId);
+    expect([failed.done?.cause, failed.done?.by?.handle, failed.done?.undo]).toEqual(['cancelled', me.handle, false]);
   });
 
   test('a Retry the API refuses, pressed from the keyboard, has the focus back once it is enabled again, and the failed job stands as it stood', async ({

@@ -176,8 +176,9 @@ class DoneSchema(BaseModel):
     cause: DoneCauseCode = Field(description="How it came to be done")
     by: UserSchema | None = Field(
         description=(
-            "Who did it; null when the server did, at a turn's end, or on the "
-            "Undo that withdrew a job before its brief went out"
+            "Who did it; null when the server did, at a turn's end, on the "
+            "Undo that withdrew a job before its brief went out, or for a job "
+            "retried before its Retry closed it"
         )
     )
     undo: bool = Field(

@@ -115,6 +115,11 @@ def starts(container: ServiceContainer, supervise: Supervise) -> SessionStartSer
     return configured_starts(container, supervise, project_max=1)
 
 
+def _ada(db: DbSession) -> User:
+    """Ada, the person who created the project, who retries its jobs here."""
+    return db.scalars(select(User).where(User.handle == "ada")).one()
+
+
 def _jobs(container: ServiceContainer, starts: SessionStartService) -> JobService:
     service: JobService = container.job_service(session_start_service=starts)
     return service
@@ -1376,7 +1381,7 @@ def _retry(
     container: ServiceContainer, starts: SessionStartService, job: models.Session
 ) -> models.Session:
     """A person's Retry of the job; the new job's Session."""
-    work = _jobs(container, starts).retry(job.id)
+    work = _jobs(container, starts).retry(job.id, _ada(container.db_session()))
     return container.db_session().get_one(models.Session, work.id)
 
 
@@ -1393,6 +1398,7 @@ class TestRetry:
         starts: SessionStartService,
         opened: Project,
         opening: Item,
+        person: User,
     ) -> None:
         failed = _ended(session, container, _setup(container, starts, opened))
         before = datetime.now(UTC)
@@ -1421,7 +1427,35 @@ class TestRetry:
         assert retry.state_code is SessionState.STARTING
         assert session.get_one(Work, failed.id).retried_by_id == retry.id
         assert failed.state_code is SessionState.FAILED
-        assert session.get_one(Item, failed.id).done_at is None
+        retried = session.get_one(Item, failed.id)
+        assert (
+            retried.done_at,
+            retried.done_cause_code,
+            retried.done_by_user_id,
+        ) == (retry.created_at, "cancelled", person.id)
+
+    def test_the_job_retried_is_closed_before_its_retrys_brief(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        starts: SessionStartService,
+        opened: Project,
+        opening: Item,
+    ) -> None:
+        """F26.16, DB 278: done in the Retry's act, with no note, its fold
+        cleared (DB 318), and the retry's brief lists it open no more."""
+        failed = _ended(session, container, _setup(container, starts, opened))
+        records = container.record_service()
+        records.fold(opened, session.get_one(Item, failed.id), True)
+
+        retry = _retry(container, starts, failed)
+
+        assert session.get_one(Item, failed.id).folded is False
+        assert session.get_one(Work, failed.id).done_note is None
+        assert records.offers_undo(session.get_one(Item, failed.id)) is False
+        brief = _brief(container, retry).message
+        assert f"{SETUP_TITLE} · open · starting · no document · {retry.id}" in brief
+        assert str(failed.id) not in brief
 
     def test_its_brief_is_composed_as_it_starts_its_triggers_instant_the_first_jobs(
         self,
@@ -1663,7 +1697,7 @@ class TestRetryRefused:
         db = container.db_session()
         jobs = db.scalar(select(func.count()).select_from(Work))
         with pytest.raises(InvalidOperationException) as raised:
-            _jobs(container, starts).retry(job_id)
+            _jobs(container, starts).retry(job_id, _ada(container.db_session()))
         assert db.scalar(select(func.count()).select_from(Work)) == jobs
         return raised.value.message
 
@@ -1874,12 +1908,12 @@ class TestRetryRefused:
         )
 
     def test_an_unknown_session_is_not_found(
-        self, container: ServiceContainer, starts: SessionStartService
+        self, container: ServiceContainer, starts: SessionStartService, person: User
     ) -> None:
         unknown = uuid.uuid4()
 
         with pytest.raises(RecordNotFoundException) as raised:
-            _jobs(container, starts).retry(unknown)
+            _jobs(container, starts).retry(unknown, person)
 
         assert raised.value.message == f"Session {unknown} was not found"
 
@@ -1898,7 +1932,9 @@ class TestRetryRefused:
         )
 
         with pytest.raises(InvalidOperationException) as raised:
-            _jobs(container, unconfigured).retry(failed.id)
+            _jobs(container, unconfigured).retry(
+                failed.id, _ada(container.db_session())
+            )
 
         assert raised.value.message == (
             f"Cannot retry {SETUP_TITLE} because no controller is configured"
@@ -1926,7 +1962,9 @@ class TestRetryAcrossTransactions:
         def first() -> uuid.UUID:
             """A Retry, its commit held until the second waits for it."""
             with scoped_session(container):
-                work = _jobs(container, starts).retry(job.id)
+                work = _jobs(container, starts).retry(
+                    job.id, _ada(container.db_session())
+                )
                 retried.set()
                 assert waited.wait(WAIT_SECONDS)
                 return work.id
@@ -1936,7 +1974,7 @@ class TestRetryAcrossTransactions:
                 scoped_session(container),
                 pytest.raises(InvalidOperationException) as raised,
             ):
-                _jobs(container, starts).retry(job.id)
+                _jobs(container, starts).retry(job.id, _ada(container.db_session()))
             return raised.value.message
 
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -2155,7 +2193,7 @@ class TestWaitFiredRetry:
         )
 
         with pytest.raises(InvalidOperationException) as raised:
-            _jobs(container, starts).retry(failed.id)
+            _jobs(container, starts).retry(failed.id, _ada(container.db_session()))
 
         assert raised.value.message == (
             'Cannot retry Checking "Slice 058 completes" because the wait it'
@@ -2186,7 +2224,7 @@ class TestWaitFiredRetry:
         assert (held.state_code, held.turns) == (SessionState.HELD, 0)
 
         with pytest.raises(InvalidOperationException) as raised:
-            jobs.retry(failed.id)
+            jobs.retry(failed.id, _ada(container.db_session()))
 
         assert raised.value.message == (
             'Cannot retry Checking "Slice 058 completes" because another run of'

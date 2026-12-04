@@ -25,17 +25,18 @@ is asked (`lift_requested_at`):
 3. `reconciled_at`, the sync's (`reconciled`): the loop ends here, and runs
    again at that commit or when the timer finds it written.
 4. `lifted_at`, after each job the update stopped whose item is open and
-   which no Work retries is retried once, through a person's Retry, in the
-   order the jobs were made, each in a transaction of its own under the row's
-   lock (DB 281): its retry placed held behind its project's held jobs, or a
-   refusal's transaction rolled back, what the Retry wrote and the events it
-   queued with it, then the refusal logged and the job's Retry left to a
-   person. A stopped turn still ending, which that Retry refuses too, holds
-   the lift to a later run. Once `lifted_at` commits, the held starts are
-   released, the nudges sent, the conditions told, and each project of a job
-   left to a person's Retry changed, its pass's documents the person's, the
-   debrief's notice of the run a pass so left followed placed in that
-   transaction (DB 609). The server retries no other job (D078).
+   which no Work retries is retried once, through a person's Retry, by Pilot,
+   which closes the job it retries (DB 278), in the order the jobs were made,
+   each in a transaction of its own under the row's lock (DB 281): its retry
+   placed held behind its project's held jobs, or a refusal's transaction
+   rolled back, what the Retry wrote and the events it queued with it, then
+   the refusal logged and the job's Retry left to a person. A stopped turn
+   still ending, which that Retry refuses too, holds the lift to a later run.
+   Once `lifted_at` commits, the held starts are released, the nudges sent,
+   the conditions told, and each project of a job left to a person's Retry
+   changed, its pass's documents the person's, the debrief's notice of the
+   run a pass so left followed placed in that transaction (DB 609). The
+   server retries no other job (D078).
 
 A lift asked goes to 4 from wherever the sequence stands. The job's reconcile
 at STARTUP and the timer `store-update`, on every tick, run the loop while an
@@ -64,9 +65,9 @@ from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import ProjectChanged
 from app.exceptions import InvalidOperationException
-from app.models import Item, Project, StoreUpdate, Work
+from app.models import Item, Project, StoreUpdate, User, Work
 from app.models import Session as AgentSession
-from app.models.reference import SessionState
+from app.models.reference import SessionState, UserKind
 from app.services.advisory_turn import advisory_turn
 from app.services.controller_client import ControllerUnreachable
 from app.services.environment_service import EnvironmentService
@@ -345,7 +346,7 @@ class StoreUpdater:
 
     def _retry(self, db: Session, update: StoreUpdate, job_id: uuid.UUID) -> None:
         """Under the update's lock, while the job is one to retry still: a
-        person's Retry of it.
+        person's Retry of it, by Pilot (DB 278).
 
         Raises:
             InvalidOperationException: The Retry refused, its stopped turn
@@ -358,7 +359,8 @@ class StoreUpdater:
             is None
         ):
             return
-        self._container.job_service().retry(job_id)
+        pilot = db.scalars(select(User).where(User.kind_code == UserKind.AGENT)).one()
+        self._container.job_service().retry(job_id, pilot)
         logger.info("The store's update %s: retried %s", update.id, job_id)
 
     def _lifted(self) -> None:

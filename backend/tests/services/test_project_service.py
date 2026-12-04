@@ -2253,7 +2253,9 @@ class TestCreateProjectPaused:
         session.flush()
         assert _ready_after(container, draft) is None
 
-        retried = container.job_service(session_start_service=starts).retry(failed.id)
+        retried = container.job_service(session_start_service=starts).retry(
+            failed.id, person
+        )
 
         retry = session.get_one(models.Session, retried.id)
         assert (retry.state_code, draft.paused) == (SessionState.STARTING, True)

@@ -601,6 +601,10 @@ test.describe('The setup', () => {
     const { retried } = await projects.work(id, setupId);
     expect(retried!.id).toBe(retryId);
     await expect(setup.lineTime).toHaveText(await clock(page, retried!.at));
+    // Done at the retry, cancelled by whoever retried it, with no Undo, it keeps its line as it
+    // was drawn while it stayed open (F26.16).
+    const { done } = items.find((item) => item.id === setupId)!;
+    expect([done?.cause, done?.by?.handle, done?.undo]).toEqual(['cancelled', me.handle, false]);
     const retry = timeline.item(retryId);
     await expect(retry.title).toHaveText(SETUP);
     await expect(retry.root).toHaveAttribute('data-state', 'open');

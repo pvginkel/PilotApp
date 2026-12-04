@@ -647,6 +647,14 @@ def _retry_of(db: DbSession, job: models.Session) -> uuid.UUID | None:
     return db.get_one(Work, job.id, populate_existing=True).retried_by_id
 
 
+def _closed(
+    db: DbSession, item_id: uuid.UUID
+) -> tuple[datetime | None, str | None, uuid.UUID | None]:
+    """When the Item was done, how and by whom."""
+    item = db.get_one(Item, item_id, populate_existing=True)
+    return (item.done_at, item.done_cause_code, item.done_by_user_id)
+
+
 def _retry(db: DbSession, job: models.Session) -> models.Session:
     """The job a Retry placed for `job`."""
     retry_id = _retry_of(db, job)
@@ -707,6 +715,10 @@ class TestLift:
 
         retries = [_retry(session, job) for job in (first, second, third)]
         assert [retry.state_code for retry in retries] == [SessionState.HELD] * 3
+        # Each job retried closed at its retry, by Pilot (DB 278).
+        assert [_closed(session, job.id) for job in (first, second, third)] == [
+            (retry.created_at, "cancelled", _pilot_id(session)) for retry in retries
+        ]
         assert retries[0].created_at < retries[1].created_at < retries[2].created_at
         seqs = [session.get_one(Item, retry.id).seq for retry in retries[::2]]
         assert session.get_one(Item, waiting.id).seq < seqs[0] < seqs[1]
@@ -762,6 +774,7 @@ class TestLift:
         _run(updater)
 
         assert _retry_of(session, left) is None
+        assert _closed(session, left.id) == (None, None, None)
         assert _jobs(session) == jobs
         assert not [
             event for event in engine_events if isinstance(event, TreeHashMoved)
