@@ -9,10 +9,11 @@
  * Whether the project has had one says whether its Conversations tab shows, the panel's and the
  * phone's: unknown until the list is read.
  *
- * The one write on a conversation (F44): the Stop of Pilot's answer in it, by any person, the tab's
- * and its transcript's (conversation-overlay.tsx). Its answer says at once that Pilot no longer
- * answers there, into the list and the timeline as read; then every screen reads again. A refusal
- * is the query client's toast, the API's words. Its form events are `conversation.stop`'s.
+ * The one write on a conversation (F44): the Stop of Pilot's answer in it, by any person, the tab's,
+ * its box's on the timeline (conversation.tsx) and its transcript's (conversation-overlay.tsx). Its
+ * answer says at once that Pilot no longer answers there, into the list and the timeline as read;
+ * then every screen reads again. A refusal is the query client's toast, the API's words. Its form
+ * events are `conversation.stop`'s.
  */
 
 import { useQueryClient } from '@tanstack/react-query';

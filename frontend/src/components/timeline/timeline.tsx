@@ -11,7 +11,9 @@
  * (F10.2). While items that can be acted on (use-timeline.ts `isActionable`) are scrolled out
  * above, a chip under the banner counts them and scrolls to the nearest (F11). A finished project's timeline ends in
  * "Finished · <stamp>", every item but the opening done by Finish (F5.3), and under it the archive
- * question its latest finish put, open or as its done line (F5.6). A new project paused by its
+ * question its latest finish put, open or as its done line (F5.6). Each conversation with Pilot
+ * stands among the rows where it opened, never moving, and one opened after a finish under the
+ * archive question (rows.ts, conversation.tsx, F150.24). A new project paused by its
  * Create has, once its setup is done, the ready box at its foot, gone at the resume (F48.3,
  * project-ready.tsx).
  *
@@ -33,12 +35,13 @@ import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
 import { LinkedText } from '@/components/shared/linked-text';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { Time } from '@/components/shared/time';
+import { ConversationItem } from '@/components/timeline/conversation';
 import { blockKey, FlashContext, GoToContext } from '@/components/timeline/flash';
 import { FoldsContext, useTimelineFolds } from '@/components/timeline/fold';
 import { Item } from '@/components/timeline/item';
 import { Opening } from '@/components/timeline/opening';
 import { ProjectReady } from '@/components/timeline/project-ready';
-import { rowsOf, type Row } from '@/components/timeline/rows';
+import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
 import { SectionsContext, useSections } from '@/components/timeline/sections';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
@@ -70,13 +73,14 @@ interface TimelineProps {
 export function Timeline({ projectId, address, inert }: TimelineProps) {
   const { data, refetch, isFetching } = useTimeline(projectId);
   const items = useMemo(() => data?.items.filter(isLine), [data]);
+  const placed = useMemo(() => data && placedOf(data.items, data.conversations, data.archive_question), [data]);
+  const drawn = useMemo(() => data && [...data.items.filter(isLine), ...data.conversations].map((each) => each.id), [data]);
   const finishedAt = data?.finished_at ?? null;
   const ready = (data?.ready_after ?? null) !== null;
   const question = items?.find((item) => item.id === data?.archive_question);
-  const placed = question === undefined ? items : items?.filter((item) => item !== question);
   const urgent =
     finishedAt === null ? (items ?? []).filter((item) => item.urgent && item.done === null && item.pilots_work === null) : [];
-  const { fresh, flashed, flash } = useFresh(items);
+  const { fresh, flashed, flash } = useFresh(drawn);
   const folds = useTimelineFolds(projectId);
   const sections = useSections(address === null || address.block === null ? null : blockKey(address.item, address.block));
   const feed = useRef<HTMLDivElement>(null);
@@ -244,7 +248,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
             <GoToContext.Provider value={goToBlock}>
               <SectionsContext.Provider value={sections}>
                 <FoldsContext.Provider value={folds}>
-                  {placed && rowsOf(placed).map((row) => <TimelineRow key={row.key} row={row} fresh={fresh} flashed={flashed} />)}
+                  {placed && rowsOf(placed.rows).map((row) => <TimelineRow key={row.key} row={row} fresh={fresh} flashed={flashed} />)}
                   {ready && <ProjectReady projectId={projectId} />}
                   {finishedAt !== null && (
                     <div className="divider finished" data-testid="timeline.divider.finished">
@@ -255,6 +259,14 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
                     </div>
                   )}
                   {question && <Item item={question} fresh={fresh.has(question.id)} onFlashed={() => flashed(question.id)} />}
+                  {placed?.under.map((conversation) => (
+                    <ConversationItem
+                      key={conversation.id}
+                      conversation={conversation}
+                      fresh={fresh.has(conversation.id)}
+                      onFlashed={() => flashed(conversation.id)}
+                    />
+                  ))}
                 </FoldsContext.Provider>
               </SectionsContext.Provider>
             </GoToContext.Provider>
@@ -317,6 +329,10 @@ function TimelineRow({ row, fresh, flashed }: TimelineRowProps) {
       </div>
     );
   }
+  if (row.type === 'conversation') {
+    const { conversation } = row;
+    return <ConversationItem conversation={conversation} fresh={fresh.has(conversation.id)} onFlashed={() => flashed(conversation.id)} />;
+  }
   return row.item.kind === 'opening' ? (
     <Opening item={row.item} fresh={fresh.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
   ) : (
@@ -325,22 +341,23 @@ function TimelineRow({ row, fresh, flashed }: TimelineRowProps) {
 }
 
 interface Seen {
-  items: TimelineItem[] | undefined;
+  drawn: string[] | undefined;
   fresh: ReadonlySet<string>;
 }
 
 /**
- * The items that arrived since the timeline was first read, and the items and blocks flashed on
- * purpose, until each has flashed. The first read flashes nothing.
+ * The items and conversations that arrived since the timeline was first read, among those it
+ * draws, `drawn`, by id, and the items and blocks flashed on purpose, until each has flashed. The
+ * first read flashes nothing.
  */
-function useFresh(items: TimelineItem[] | undefined) {
-  const [seen, setSeen] = useState<Seen>({ items: undefined, fresh: new Set() });
-  if (items !== undefined && seen.items === undefined) {
-    setSeen({ items, fresh: seen.fresh });
-  } else if (items !== undefined && seen.items !== undefined && !same(ids(items), ids(seen.items))) {
-    const known = new Set(ids(seen.items));
-    const arrived = ids(items).filter((id) => !known.has(id));
-    setSeen({ items, fresh: new Set([...seen.fresh, ...arrived]) });
+function useFresh(drawn: string[] | undefined) {
+  const [seen, setSeen] = useState<Seen>({ drawn: undefined, fresh: new Set() });
+  if (drawn !== undefined && seen.drawn === undefined) {
+    setSeen({ drawn, fresh: seen.fresh });
+  } else if (drawn !== undefined && seen.drawn !== undefined && !same(drawn, seen.drawn)) {
+    const known = new Set(seen.drawn);
+    const arrived = drawn.filter((id) => !known.has(id));
+    setSeen({ drawn, fresh: new Set([...seen.fresh, ...arrived]) });
   }
   const flashed = (key: string) =>
     setSeen((current) => ({ ...current, fresh: new Set([...current.fresh].filter((other) => other !== key)) }));
@@ -353,8 +370,6 @@ function useFresh(items: TimelineItem[] | undefined) {
   };
   return { fresh: seen.fresh, flashed, flash };
 }
-
-const ids = (items: TimelineItem[]) => items.map((item) => item.id);
 
 function same(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);

@@ -156,7 +156,7 @@ export function ItemHead({ item, because = null, mayTake = false, asked = false,
 }
 
 /** A part of the head behind its dot, the two one group that the head's wrap never parts. */
-function Dotted({ children }: { children: ReactNode }) {
+export function Dotted({ children }: { children: ReactNode }) {
   return (
     <span className="dotted">
       <span className="sep">·</span>

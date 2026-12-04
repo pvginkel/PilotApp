@@ -26,11 +26,12 @@ import { projectAddress } from '../projects';
  * opens (F27, F13.9). A debrief's notice open shows the work items it carries, each with its
  * stage's time, Pilot's lines, and under Details each work item's head, its debrief, Full debrief
  * and Session log (F26.13). Pilot's job on an item stands in its line or its
- * head (F59.1).
+ * head (F59.1). A conversation with Pilot stands among them, its box while open and its line once
+ * closed (F150.24).
  */
 export class TimelinePage {
   readonly root: Locator;
-  /** The dividers, the opening and the items, in their order. */
+  /** The dividers, the opening, the items and the conversations, in their order. */
   readonly rows: Locator;
   readonly items: Locator;
   readonly opening: Locator;
@@ -295,6 +296,32 @@ export class TimelinePage {
         open: root.getByTestId('timeline.item.open'),
         reviewed: root.getByTestId('timeline.item.reviewed'),
       },
+    };
+  }
+
+  /**
+   * The conversation `id` (F150.24): open, its box, its head with the icon and "Conversation", the
+   * environment's link and the session, the pulse and the running time while Pilot answers, Stop,
+   * and its title, the link to its transcript; closed, its line, its icon, its title, Open under the
+   * mouse and the time it closed.
+   */
+  conversation(id: string) {
+    const root = this.root.locator(`[data-testid="timeline.conversation"][data-conversation-id="${id}"]`);
+    return {
+      root,
+      head: root.getByTestId('timeline.conversation.head'),
+      kind: root.getByTestId('timeline.conversation.kind'),
+      environment: root.getByTestId('timeline.conversation.environment'),
+      session: root.getByTestId('timeline.conversation.session'),
+      live: root.getByTestId('timeline.conversation.live'),
+      running: root.getByTestId('timeline.conversation.running'),
+      stop: root.getByTestId('timeline.conversation.stop'),
+      title: root.getByTestId('timeline.conversation.title'),
+      line: root.getByTestId('timeline.conversation.line'),
+      lineKind: root.getByTestId('timeline.conversation.line.kind'),
+      lineTitle: root.getByTestId('timeline.conversation.line.title'),
+      open: root.getByTestId('timeline.conversation.line.open'),
+      lineTime: root.getByTestId('timeline.conversation.line.time'),
     };
   }
 

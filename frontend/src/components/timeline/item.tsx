@@ -58,6 +58,7 @@ import { useFolds } from '@/components/timeline/fold';
 import { ItemHead } from '@/components/timeline/item-head';
 import { JobButton, JobMark, JobMenuRow } from '@/components/timeline/job';
 import { isOneAsk, kindOf } from '@/components/timeline/kinds';
+import { onControl } from '@/components/timeline/line-tap';
 import { PilotsButton } from '@/components/timeline/pilots';
 import { DocumentNote } from '@/components/timeline/pilots-note';
 import { SendAlert } from '@/components/timeline/send-alert';
@@ -363,9 +364,6 @@ function DoneLine({ item }: { item: TimelineItem }) {
  * (F26.13, X6).
  */
 const hasBehind = (item: TimelineItem) => item.form === 'prose' || item.form === 'work';
-
-/** Whether a tap on a line fell on a control of its own, which acts alone. */
-const onControl = (event: MouseEvent) => (event.target as Element).closest('a, button, [role="menu"]') !== null;
 
 interface MenuLineProps {
   item: TimelineItem;

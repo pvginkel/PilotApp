@@ -14,11 +14,12 @@
  */
 
 import { useMemo, useRef, type RefObject } from 'react';
-import { PhoneIncoming, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { ChatSection } from '@/components/chat/chat-section';
 import type { ChatPeople } from '@/components/chat/people';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { EnvironmentLink } from '@/components/shared/linked-text';
+import { CONVERSATION } from '@/components/timeline/kinds';
 import { useStopConversation } from '@/hooks/use-conversations';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
@@ -26,6 +27,8 @@ import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 
 type Conversation = components['schemas']['TimelineSchema.1fdd8ae.TimelineConversationSchema'];
+
+const { icon: Icon, label } = CONVERSATION;
 
 interface ConversationOverlayProps {
   projectId: string;
@@ -61,7 +64,7 @@ function Titles({ conversation }: { conversation: Conversation }) {
   return (
     <>
       <h2 title={`Conversation ${conversation.id}`} data-testid="overlay.title">
-        <PhoneIncoming className="icon" aria-hidden="true" /> Conversation
+        <Icon className="icon" aria-hidden="true" /> {label}
       </h2>
       <div className="sub" data-testid="overlay.sub">
         <EnvironmentLink environment={conversation.environment} testId="conversation.environment" />

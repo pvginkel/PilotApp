@@ -3,7 +3,8 @@
  * action, a notice, work, the card wait (a ticket) and the timed wait (the hourglass); a shield for
  * a confirmation, a book for a review, a speech bubble for the opening, the archive box for the
  * archive question (F5.6) and the Debrief's notebook for the debrief's notice, "Notice" its word, as
- * it behaves (F26.12). A document carries its most common block's icon and "Document · N".
+ * it behaves (F26.12). A document carries its most common block's icon and "Document · N". A
+ * conversation, which is no item, has an incoming call's phone of its own (F150.24).
  */
 
 import {
@@ -16,6 +17,7 @@ import {
   MessageCircleQuestion,
   MessageSquare,
   NotebookPen,
+  PhoneIncoming,
   Shield,
   Terminal,
   Ticket,
@@ -43,6 +45,9 @@ const KINDS: Record<TimelineItem['kind'], Kind> = {
   card_wait: { label: 'Wait', icon: Ticket },
   timed_wait: { label: 'Wait', icon: Hourglass },
 };
+
+/** A conversation's icon and word, its box's head's and its line's (F150.24). */
+export const CONVERSATION: Kind = { label: 'Conversation', icon: PhoneIncoming };
 
 const BLOCK_KINDS: Record<Block['kind'], Kind> = {
   decision: KINDS.decision,

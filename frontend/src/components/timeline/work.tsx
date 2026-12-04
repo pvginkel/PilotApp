@@ -108,7 +108,7 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
       <ItemHead item={item}>
         {/* A job's environment is the store's once its start takes it. */}
         {!work.pilots_own && work.environment !== null && <EnvironmentChip name={work.environment.name} />}
-        {underWay(work) && <Live since={work.state === 'running' ? work.started_at : null} />}
+        {underWay(work) && <Live since={work.state === 'running' ? work.started_at : null} scope="timeline.work" />}
         {work.estimate !== null && <Eta estimate={work.estimate} />}
         <SessionLog item={item} />
         {actions === 'stop' && (
@@ -442,21 +442,25 @@ function Retry({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
 const underWay = (work: Work) =>
   work.state === 'starting' || work.state === 'running' || (work.state === 'held' && work.held_reason === null);
 
-/** The run under way: a pulse, and beside it the running time once `since`, when its run began. */
-function Live({ since }: { since: string | null }) {
+/**
+ * A run under way, a work item's or Pilot's answer in a conversation (conversation.tsx): a pulse,
+ * and beside it the running time once `since`, when its run began; its test ids `<scope>.live` and
+ * `<scope>.running`.
+ */
+export function Live({ since, scope }: { since: string | null; scope: string }) {
   return (
-    <span className="work-live" data-testid="timeline.work.live">
+    <span className="work-live" data-testid={`${scope}.live`}>
       <span className="pulse" aria-hidden="true" />
-      {since !== null && <Running since={since} />}
+      {since !== null && <Running since={since} testId={`${scope}.running`} />}
     </span>
   );
 }
 
 /** The running time from when its run began, the figure alone, "17m"; "Running for 17m" its tooltip and its accessible name. */
-function Running({ since }: { since: string }) {
+function Running({ since, testId }: { since: string; testId: string }) {
   const figure = span(useNow(TICK) - Date.parse(since));
   return (
-    <span role="timer" title={`Running for ${figure}`} aria-label={`Running for ${figure}`} data-testid="timeline.work.running">
+    <span role="timer" title={`Running for ${figure}`} aria-label={`Running for ${figure}`} data-testid={testId}>
       {figure}
     </span>
   );

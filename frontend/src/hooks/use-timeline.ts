@@ -12,6 +12,8 @@ import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 type Schemas = components['schemas'];
 export type TimelineItem = Schemas['TimelineSchema.1fdd8ae.TimelineItemSchema'];
 export type TimelineUser = Schemas['TimelineSchema.1fdd8ae.UserSchema'];
+/** A conversation with Pilot about the project, which the timeline draws among its items and is none of them (F150.24). */
+export type TimelineConversation = Schemas['TimelineSchema.1fdd8ae.TimelineConversationSchema'];
 export type Block = Schemas['TimelineSchema.1fdd8ae.BlockSchema'];
 export type BodyPart = NonNullable<TimelineItem['body']>[number];
 export type Attachment = Schemas['TimelineSchema.1fdd8ae.AttachmentSchema'];
