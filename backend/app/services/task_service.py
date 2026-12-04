@@ -344,9 +344,6 @@ class TaskService:
 
                     logger.info(f"Task {task_id} completed successfully")
 
-                    # Check if this was the last task during shutdown
-                    self._check_tasks_complete()
-
         except Exception as e:
             # Task failed
             error_msg = str(e)
@@ -370,7 +367,9 @@ class TaskService:
             )
             self._send_task_event(failure_event, target)
 
-            # Check if this was the last task during shutdown
+        finally:
+            # On every way out, a cancelled task's included: a shutdown
+            # waits for the last task's end
             self._check_tasks_complete()
 
     def _cleanup_worker(self) -> None:

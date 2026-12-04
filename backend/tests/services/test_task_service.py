@@ -1,8 +1,12 @@
 """A task's progress update, with what the task has answered so far, so
-that a page shows a task's answer as it comes; and a task cancelled before a
-worker takes it, which never runs."""
+that a page shows a task's answer as it comes; and a task cancelled, which
+never runs where no worker has taken it yet, and ends a shutdown's wait for
+it."""
 
 import json
+import logging
+import threading
+import time
 from collections.abc import Iterator
 from queue import Empty
 from typing import Any
@@ -12,8 +16,14 @@ import pytest
 from app.schemas.task_schema import TaskStatus
 from app.services.base_task import SubProgressHandle
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection, Target
-from app.services.task_service import TaskProgressHandle
+from app.services.sse_connection_manager import (
+    SSEConnection,
+    SSEConnectionManager,
+    Target,
+)
+from app.services.task_service import TaskProgressHandle, TaskService
+from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.dashboard import WATCHED
 from tests.support.tasks import Held, after, holding
 
 SUBJECT = "ada"
@@ -72,6 +82,29 @@ class TestTaskService:
         assert [
             event for event in _task_events(ada) if event["task_id"] == started.task_id
         ] == []
+
+    def test_a_shutdown_ends_once_the_task_it_waits_for_ends_cancelled(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger="app.services.task_service")
+        # A process of its own: the shutdown ends the services it holds.
+        lifecycle = LifecycleCoordinator(graceful_shutdown_timeout=600)
+        tasks = TaskService(lifecycle, SSEConnectionManager(lifecycle))
+        held = Held()
+        started = tasks.start_task(held)
+        assert held.ran.wait(WATCHED)
+
+        shutdown = threading.Thread(target=lifecycle.shutdown, daemon=True)
+        shutdown.start()
+        until = time.monotonic() + WATCHED
+        while "Waiting for 1 active tasks" not in caplog.text:
+            assert time.monotonic() < until
+            time.sleep(0.01)
+        assert tasks.cancel_task(started.task_id)
+        held.free.set()
+        shutdown.join(WATCHED)
+
+        assert not shutdown.is_alive()
 
 
 class TestTaskProgressHandle:
