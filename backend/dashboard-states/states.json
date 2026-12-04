@@ -968,10 +968,10 @@
             ],
             "fact": "call",
             "joins": [
-              "unit",
               "by_session",
               "by_thread",
               "project",
+              "unit",
               "thread"
             ]
           },

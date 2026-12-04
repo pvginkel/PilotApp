@@ -56,6 +56,8 @@ class WorkUnit(db.Model):  # type: ignore[name-defined]
     __table_args__ = (
         # What a unit's key to the unit it sits in references.
         UniqueConstraint("id", "kind_code"),
+        # A series finds the units before its range by where each starts.
+        Index("ix_work_units_started_at", "started_at"),
         ForeignKeyConstraint(
             ["part_of_id", "part_of_kind_code"],
             ["work_units.id", "work_units.kind_code"],

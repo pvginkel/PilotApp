@@ -113,6 +113,26 @@ class Row:
 
 Path = Callable[[Row], ColumnElement[Any]]
 
+Narrows = Callable[[Row, ColumnElement[Any]], ColumnElement[bool]]
+"""A condition on a fact's own columns that every row of the values given,
+one array, passes."""
+
+
+@dataclass(frozen=True)
+class Start:
+    """Where each value of a part, or of a part along its order, starts by
+    itself. `path` reads it from a row, none where the row's value has none;
+    `key` and `at` are a value and its start on the values' own table, which
+    an index on `at` reads latest first, `kept` the rows of that table that
+    are the dimension's values; `whole` whether every value a fact has rows
+    of has a start."""
+
+    path: Path
+    key: ColumnElement[Any]
+    at: ColumnElement[Any]
+    kept: ColumnElement[bool] | None = None
+    whole: bool = True
+
 
 @dataclass(frozen=True)
 class Value:
@@ -170,6 +190,15 @@ class Dimension:
     at: Path | None = None
     """A part's alone: the instant one of its values is at, the same on
     every row of it, which its row of the By carries beside its name."""
+    start: Start | None = None
+    """A part's or an order's: where each of its values starts by itself, by
+    which a series finds its values before its range, latest first; none
+    where its values have no start of their own."""
+    narrows: Narrows | None = None
+    """A part's or an order's: a condition on the fact's own columns that
+    every row of the values given passes, which PostgreSQL reads by an index
+    where the path reads another table, so that a read narrowed to a few
+    values reads only their rows."""
 
 
 @dataclass(frozen=True)

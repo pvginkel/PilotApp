@@ -40,7 +40,7 @@ them, with what a series draws besides.
 from __future__ import annotations
 
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -458,15 +458,22 @@ class _Drawer:
     def items_before(
         self, planned: Planned, start: datetime, dots: Sequence[Dot]
     ) -> list[float]:
-        found = self.ran(
-            statement.items_before(
+        assert planned.grain is not None
+        excluded = tuple(dict.fromkeys(dot.key for dot in dots))
+        found = self.before(
+            self.catalogue.dimension(planned.grain),
+            start,
+            excluded,
+            lambda among, startless: statement.items_before(
                 self.plan,
                 self.catalogue,
                 planned,
                 start,
-                tuple(dict.fromkeys(dot.key for dot in dots)),
+                excluded,
                 self.reach(),
-            )
+                among,
+                startless,
+            ),
         )
         return [_number(row.v) for row in reversed(found)]
 
@@ -488,17 +495,23 @@ class _Drawer:
         )
         if not rolled or fact is None:
             return {}
+        excluded = tuple(key for key in read if key is not None)
         keys = tuple(
             row.b
-            for row in self.ran(
-                statement.members_before(
+            for row in self.before(
+                self.by,
+                start,
+                excluded,
+                lambda among, startless: statement.members_before(
                     self.plan,
                     self.catalogue,
                     fact,
                     start,
-                    tuple(key for key in read if key is not None),
+                    excluded,
                     self.reach(),
-                )
+                    among,
+                    startless,
+                ),
             )
         )
         if not keys:
@@ -521,6 +534,42 @@ class _Drawer:
     def reach(self) -> int:
         """The values before the range the band reads at most."""
         return max(self.state.roll.read, self.state.roll.before)
+
+    def before(
+        self,
+        dimension: Dimension,
+        start: datetime,
+        excluded: Sequence[Value],
+        read: Callable[[Sequence[Value] | None, bool], Read],
+    ) -> list[Any]:
+        """The values of `dimension` placed before `start`, `excluded` aside,
+        at most the band's reach, the latest first, each a row of `read`
+        with its `place`. A value with a start of its own is found by it,
+        the latest first: `read` among a few at a time, twice as many each
+        time, until enough have rows; one with none, by `read` over the
+        values with none, where any is."""
+        most = self.reach()
+        own = dimension.start
+        if own is None:
+            return list(self.ran(read(None, False)))
+        found: list[Any] = []
+        skipped, size = 0, most
+        while len(found) < most:
+            among = tuple(
+                self.db.scalars(
+                    statement.started_before(own, start, excluded, size, skipped)
+                )
+            )
+            if among:
+                found += self.ran(read(among, False))
+            if len(among) < size:
+                break
+            skipped, size = skipped + size, size * 2
+        if not own.whole and self.db.scalar(statement.startless(own)):
+            found += self.ran(read(None, True))
+        found.sort(key=lambda row: row[0])
+        found.sort(key=lambda row: row.place, reverse=True)
+        return found[:most]
 
     # ------------------------------------------------------------ the markers
 

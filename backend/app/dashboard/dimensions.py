@@ -41,6 +41,7 @@ from sqlalchemy import (
     Date,
     Integer,
     Text,
+    any_,
     case,
     cast,
     extract,
@@ -48,9 +49,23 @@ from sqlalchemy import (
     literal,
 )
 
-from app.dashboard.catalogue import Dimension, Marker, Path, Row, Value
-from app.dashboard.facts import BY_SESSION, unit_join, version_join
-from app.models import Component, WorkUnitKind
+from app.dashboard.catalogue import (
+    Dimension,
+    Marker,
+    Narrows,
+    Path,
+    Row,
+    Start,
+    Value,
+)
+from app.dashboard.facts import (
+    BY_SESSION,
+    subtree,
+    turn_sessions,
+    unit_join,
+    version_join,
+)
+from app.models import Component, Session, Transcript, Turn, WorkUnit, WorkUnitKind
 from app.models.reference import ChatKind, TurnCause, WorkTrigger
 
 _CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took")
@@ -92,6 +107,48 @@ WORK_TYPES = (
 )
 
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+_SESSIONS = Session.__table__
+_TURNS = Turn.__table__
+_THREADS = Transcript.__table__
+_UNITS = WorkUnit.__table__
+
+_SESSION_START = Start(
+    path=lambda row: row.to("session").c.created_at,
+    key=_SESSIONS.c.id,
+    at=_SESSIONS.c.created_at,
+)
+"""A Session of Pilot's starts where it was created."""
+
+_TURN_START = Start(
+    path=lambda row: row.to("turn").c.started_at,
+    key=_TURNS.c.id,
+    at=_TURNS.c.started_at,
+)
+
+_THREAD_START = Start(
+    path=lambda row: row.to("thread").c.first_call_at,
+    key=_THREADS.c.id,
+    at=_THREADS.c.first_call_at,
+)
+"""A conversation starts at its first Call; one with none has no rows."""
+
+
+def _of_sessions(row: Row, sessions: ColumnElement[Any]) -> ColumnElement[bool]:
+    return row["session_id"] == any_(sessions)
+
+
+def _of_turns(row: Row, turns: ColumnElement[Any]) -> ColumnElement[bool]:
+    return row["session_id"] == any_(turn_sessions(turns))
+
+
+def _of_threads(row: Row, threads: ColumnElement[Any]) -> ColumnElement[bool]:
+    return row["transcript_id"] == any_(threads)
+
+
+def _of_units(row: Row, units: ColumnElement[Any]) -> ColumnElement[bool]:
+    return row["work_unit_id"] == any_(units)
+
 
 ROLE = "role"
 """The dimension of the role a Work Unit was carried out in: a series'
@@ -188,6 +245,8 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             path=lambda row: row["session_id"],
             name=_session_name,
             at=lambda row: row.to("session").c.started_at,
+            start=_SESSION_START,
+            narrows=_of_sessions,
             null="(No Pilot session)",
             one="Pilot session",
             many="Pilot sessions",
@@ -204,6 +263,8 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             path=lambda row: row.to("turn").c.id,
             name=_turn_name,
             at=lambda row: row.to("turn").c.started_at,
+            start=_TURN_START,
+            narrows=_of_turns,
             null="(No Pilot turn)",
             one="Pilot turn",
             many="Pilot turns",
@@ -233,6 +294,8 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             path=lambda row: row["transcript_id"],
             name=_conversation_name,
             at=lambda row: row.to("thread").c.first_call_at,
+            start=_THREAD_START,
+            narrows=_of_threads,
             null="(No transcript)",
             one="conversation",
             many="conversations",
@@ -271,6 +334,13 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             ),
             path=lambda row: row["work_unit_id"],
             name=lambda row: row.to("unit").c.title,
+            start=Start(
+                path=lambda row: row.to("unit").c.started_at,
+                key=_UNITS.c.id,
+                at=_UNITS.c.started_at,
+                whole=False,
+            ),
+            narrows=_of_units,
             null="(No work unit)",
             one="work unit",
             many="work units",
@@ -610,6 +680,8 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             null="(No Pilot session)",
             base="psession",
             axis=lambda row: row.to("session").c.created_at,
+            start=_SESSION_START,
+            narrows=_of_sessions,
             next="pturn",
         ),
         Dimension(
@@ -621,6 +693,8 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             null="(No Pilot turn)",
             base="pturn",
             axis=lambda row: row.to("turn").c.started_at,
+            start=_TURN_START,
+            narrows=_of_turns,
             next="conversation",
         ),
     )
@@ -733,6 +807,8 @@ def kind_dimension(kind: WorkUnitKind, key: str, below: str, hops: int) -> Dimen
         line=kind.description,
         path=_level(kind.code, hops, "id"),
         name=_level(kind.code, hops, "title"),
+        start=_kind_start(kind.code, hops),
+        narrows=_within(hops),
         null=f"(No {kind.name})",
         one=kind.name,
         many=kind.name,
@@ -758,8 +834,32 @@ def kind_order(kind: WorkUnitKind, key: str, part: Dimension, hops: int) -> Dime
         null=part.null,
         base=part.key,
         axis=lambda row: func.coalesce(started(row), row["at"]),
+        start=part.start,
+        narrows=part.narrows,
         next=part.next,
     )
+
+
+def _kind_start(code: str, hops: int) -> Start:
+    """A unit of the kind `code` starts where its work began; one with no
+    start is placed by its first moment."""
+    return Start(
+        path=_level(code, hops, "started_at"),
+        key=_UNITS.c.id,
+        at=_UNITS.c.started_at,
+        kept=_UNITS.c.kind_code == code,
+        whole=False,
+    )
+
+
+def _within(hops: int) -> Narrows:
+    """The rows of the units given, of a kind up to `hops` steps up from a
+    row's own: those whose own Work Unit is one of them or sits in one."""
+
+    def narrows(row: Row, units: ColumnElement[Any]) -> ColumnElement[bool]:
+        return row["work_unit_id"] == any_(subtree(units, hops))
+
+    return narrows
 
 
 def _level(code: str, hops: int, column: str) -> Path:

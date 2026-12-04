@@ -51,6 +51,8 @@ class Session(db.Model):  # type: ignore[name-defined]
     __tablename__ = "sessions"
     __table_args__ = (
         Index("ix_sessions_state_code", "state_code"),
+        # A series finds the Sessions before its range by where each starts.
+        Index("ix_sessions_created_at", "created_at"),
         # What a Work's key references, so its Session is of its Project and
         # its Session Kind is one the Work's checks read.
         UniqueConstraint("project_id", "id", "kind_code"),
@@ -121,6 +123,8 @@ class Turn(db.Model):  # type: ignore[name-defined]
         # What a Session Record's key to its Turn references, so the Turn is
         # of the record's own Session.
         UniqueConstraint("session_id", "id"),
+        # A series finds the Turns before its range by where each starts.
+        Index("ix_turns_started_at", "started_at"),
         CheckConstraint("seq >= 1", name="ck_turns_seq"),
         # An Item or a Block, never both (DB assertion 159).
         CheckConstraint(

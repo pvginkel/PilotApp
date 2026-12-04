@@ -39,14 +39,16 @@ from sqlalchemy import (
     Text,
     Uuid,
     and_,
+    any_,
     case,
     cast,
     column,
     func,
+    or_,
     select,
     text,
 )
-from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.expression import FromClause
 from sqlalchemy.types import TypeEngine
@@ -61,6 +63,7 @@ from app.models import (
     ComponentVersion,
     Environment,
     Item,
+    Launch,
     LaunchComponent,
     Project,
     QuotaWeek,
@@ -682,6 +685,53 @@ def _up(hop: int) -> Join:
         return Join(table.name, table, lambda row: table.c.id == row["work_unit_id"])
     below = unit_join(hop - 1)
     return Join(table.name, table, lambda row: table.c.id == row.to(below).c.part_of_id)
+
+
+def subtree(units: ColumnElement[Any], hops: int) -> ColumnElement[Any]:
+    """The Work Units that are one of `units`, one array, or sit in one up to
+    `hops` steps up, one array: a read the statement runs once, so that a
+    condition on a row's own Work Unit among them is read by an index."""
+    steps = [WorkUnit.__table__.alias(f"within_{hop}") for hop in range(hops + 1)]
+    source: FromClause = steps[0]
+    for below, above in zip(steps, steps[1:], strict=False):
+        source = source.outerjoin(above, above.c.id == below.c.part_of_id)
+    return _array(
+        select(func.array_agg(steps[0].c.id))
+        .select_from(source)
+        .where(or_(*(step.c.id == any_(units) for step in steps)))
+        .scalar_subquery(),
+        steps[0].c.id.type,
+    )
+
+
+def turn_sessions(turns: ColumnElement[Any]) -> ColumnElement[Any]:
+    """The Sessions of the Turns `turns`, one array: a read the statement
+    runs once, so that a condition on a row's Session among them is read by
+    an index."""
+    table = Turn.__table__.alias("turned")
+    return _array(
+        select(func.array_agg(table.c.session_id))
+        .where(table.c.id == any_(turns))
+        .scalar_subquery(),
+        table.c.session_id.type,
+    )
+
+
+def _array(read: ColumnElement[Any], of: TypeEngine[Any]) -> ColumnElement[Any]:
+    """`read`, a sub-select of one array, as an expression: `ANY` over a
+    bare sub-select compares with each of its rows, not each element."""
+    return cast(read, ARRAY(of))
+
+
+def launched(rows: FromClause, name: str) -> FromClause:
+    """`rows`, each holding a Call's `launch_id`, with its Launch's
+    `work_unit_id`: the Launch read once a row of `rows`, not once a Call."""
+    launches = Launch.__table__.alias("launched")
+    return (
+        select(*rows.c, launches.c.work_unit_id)
+        .select_from(rows.join(launches, launches.c.id == rows.c.launch_id))
+        .subquery(name)
+    )
 
 
 def measure_join(measure_code: str) -> str:

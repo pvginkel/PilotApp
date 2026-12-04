@@ -35,16 +35,20 @@ A series reads more, each a statement of one fact (`Read`):
 - **the members before the range**, in order: the last of the By's values
   whose place on the axis is before the window, under the scope over all
   time; and **the items before the range** of a measure drawn as its items'
-  dots, the last to start before the window, each item's figure over all
-  its rows;
+  dots, the last placed before the window, each item's figure over all its
+  rows. A value whose part has a start of its own is placed at it and found
+  by it: a few at a time, the latest first, by the index on its start, and
+  then read among those alone (`started_before`), the rows of a few values
+  narrowed by a condition on the fact's own columns, which PostgreSQL reads
+  by an index; a value with none, among the rows of the values with none;
 - **the markers**, one statement on the Calls under the scope over all
-  time, which reads them once: grouped once by every marker's dimension and
-  by each Work Unit with a role, its model and effort, its rows on a main
-  thread alone; then over those few rows by a grouping set apiece, each
-  dimension's values with their first moment, and each unit at its start,
-  else its first Call's, its model and effort those of its first Call,
-  where they differ from those of the unit of the same role before it, by a
-  window's lag;
+  time, which reads them once: the rows grouped first by Launch, thread,
+  model and effort, each group's first moment; then, over those few rows
+  with their Launch's versions, unit and thread, by a grouping set apiece,
+  each dimension's values with their first moment, and each Work Unit with
+  a role at its start, else its first Call's, its model and effort those of
+  its first Call on a main thread, where they differ from those of the unit
+  of the same role before it, by a window's lag;
 - **the events by bucket**: by the By and the event's kind, their count and
   whether the kind counts as an error.
 
@@ -103,6 +107,7 @@ from sqlalchemy import (
     any_,
     case,
     cast,
+    exists,
     false,
     func,
     literal,
@@ -117,9 +122,17 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.sql.functions import FunctionElement
 
 from app.dashboard.assembly import EVENT_KIND
-from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Marker, Row
+from app.dashboard.catalogue import (
+    COUNT,
+    Catalogue,
+    Dimension,
+    Figure,
+    Marker,
+    Row,
+    Start,
+)
 from app.dashboard.dimensions import ROLE
-from app.dashboard.facts import CALL, DETAIL
+from app.dashboard.facts import CALL, DETAIL, launched
 from app.dashboard.planner import (
     Kept,
     Plan,
@@ -342,7 +355,23 @@ class _Builder:
         rows = self.plan.rows
         if rows is not None:
             scoped.append(self.holds(self.plan.by, lambda path: _among(path, rows)))
+            scoped += self.narrowed(self.by(), rows)
         return scoped
+
+    def narrowed(
+        self, dimension: Dimension, values: Sequence[Value]
+    ) -> list[ColumnElement[bool]]:
+        """What `dimension.narrows` asks of the rows of `values`, where the
+        fact has the dimension and none of `values` is none: a superset of
+        their rows, which PostgreSQL reads by an index."""
+        if (
+            dimension.narrows is None
+            or None in values
+            or self.row.fact.key not in self.catalogue.offered(dimension.key)
+        ):
+            return []
+        array = literal(list(values), ARRAY(dimension.path(self.row).type))
+        return [dimension.narrows(self.row, array)]
 
     def kept(self, condition: Kept | Filter) -> ColumnElement[bool]:
         """Whether the row passes `condition`."""
@@ -699,11 +728,16 @@ class _Builder:
 
     # ------------------------------------------------------------ a series'
 
-    def read(self, statement: Select[Any], length: int = LENGTH) -> Read:
+    def read(
+        self,
+        statement: Select[Any],
+        length: int = LENGTH,
+        joins: tuple[str, ...] | None = None,
+    ) -> Read:
         return Read(
             fact=self.row.fact.key,
             select=statement.execution_options(max_statement_length=length),
-            joins=self.row.taken,
+            joins=self.row.taken if joins is None else joins,
             through=tuple(self.through.items()),
         )
 
@@ -762,12 +796,20 @@ class _Builder:
         )
 
     def members_before(
-        self, start: datetime, excluded: Sequence[Value], most: int
+        self,
+        start: datetime,
+        excluded: Sequence[Value],
+        most: int,
+        startless: bool,
     ) -> Read:
-        b = self.by().path(self.row)
+        by = self.by()
+        b = by.path(self.row)
         where = [*self.scoped(), b.is_not(None)]
         if excluded:
             where.append(not_(_among(b, excluded)))
+        if startless:
+            assert by.start is not None
+            where.append(by.start.path(self.row).is_(None))
         rows = (
             select(b.label("b"), self.place().label("place"))
             .select_from(self.row.source())
@@ -776,7 +818,7 @@ class _Builder:
         )
         place = func.min(rows.c.place)
         return self.read(
-            select(rows.c.b)
+            select(rows.c.b, place.label("place"))
             .group_by(rows.c.b)
             .having(place < start)
             .order_by(place.desc(), rows.c.b)
@@ -784,27 +826,42 @@ class _Builder:
         )
 
     def items_before(
-        self, planned: Planned, start: datetime, excluded: Sequence[Value], most: int
+        self,
+        planned: Planned,
+        start: datetime,
+        excluded: Sequence[Value],
+        most: int,
+        among: Sequence[Value] | None,
+        startless: bool,
     ) -> Read:
         assert planned.grain is not None
-        item = self.catalogue.dimension(planned.grain).path(self.row)
+        grain = self.catalogue.dimension(planned.grain)
+        item = grain.path(self.row)
         where = [*self.scoped(), item.is_not(None)]
         if excluded:
             where.append(not_(_among(item, excluded)))
+        if among is not None:
+            where += [_among(item, among), *self.narrowed(grain, among)]
+        place = self.row["at"]
+        if grain.start is not None:
+            own = grain.start.path(self.row)
+            place = func.coalesce(own, place)
+            if startless:
+                where.append(own.is_(None))
         rows = (
             select(
                 item.label("item"),
                 self.value(planned).label("v"),
-                self.row["at"].label("at"),
+                place.label("place"),
             )
             .select_from(self.row.source())
             .where(*where)
             .subquery("r")
         )
         value = _within(self.catalogue.figure(planned.answered.figure), rows.c.v)
-        first = func.min(rows.c.at)
+        first = func.min(rows.c.place)
         return self.read(
-            select(rows.c.item, value.label("v"))
+            select(rows.c.item, value.label("v"), first.label("place"))
             .group_by(rows.c.item)
             .having(and_(first < start, value.is_not(None)))
             .order_by(first.desc(), rows.c.item)
@@ -826,76 +883,79 @@ class _Builder:
         )
 
     def markers(self, markers: Sequence[Marker]) -> Read:
-        role = self.catalogue.dimension(ROLE).path(self.row)
+        names = ("launch_id", "transcript_id", "model_code", "effort")
+        held = [self.row[name] for name in names]
+        where = [*self.scoped(), self.row["launch_id"].is_not(None)]
+        firsts = (
+            select(
+                *(column.label(name) for column, name in zip(held, names, strict=True)),
+                func.min(self.row["at"]).label("at"),
+            )
+            .select_from(self.row.source())
+            .where(*where)
+            .group_by(*held)
+            .subquery("g")
+        )
+        row = self.catalogue.row(
+            replace(self.row.fact, source=launched(firsts, "by_launch"))
+        )
+        role = self.catalogue.dimension(ROLE).path(row)
         values = {
-            index: self.catalogue.dimension(marker.dimension).path(self.row)
+            index: self.catalogue.dimension(marker.dimension).path(row)
             for index, marker in enumerate(markers)
             if marker.dimension is not None
         }
         shifts = any(marker.dimension is None for marker in markers)
-        scoped = self.scoped()
         columns = [value.label(f"m{index}") for index, value in values.items()]
         kept: list[ColumnElement[bool]] = [
             value.is_not(None) for value in values.values()
         ]
         if shifts:
-            model = self.row["model_code"]
+            model = row["model_code"]
             ran = and_(
                 role.is_not(None),
                 model.is_not(None),
-                self.row.to("thread").c.agent_id.is_(None),
+                row.to("thread").c.agent_id.is_(None),
             )
             columns += [
                 case((ran, value)).label(name)
                 for name, value in (
-                    ("unit", self.row["work_unit_id"]),
+                    ("unit", row["work_unit_id"]),
                     ("role", role),
                     ("model", model),
-                    ("effort", self.row["effort"]),
-                    ("started", self.row.to("unit").c.started_at),
+                    ("effort", row["effort"]),
+                    ("started", row.to("unit").c.started_at),
                 )
             ]
             kept.append(ran)
         rows = (
-            select(*columns, self.row["at"].label("at"))
-            .select_from(self.row.source())
-            .where(*scoped, or_(*kept))
+            select(*columns, row["at"].label("at"))
+            .select_from(row.source())
+            .where(or_(*kept))
             .subquery("r")
         )
-        seen = [rows.c[f"m{index}"] for index in values]
-        run = [rows.c.unit, rows.c.role, rows.c.model, rows.c.effort] if shifts else []
-        grouped = (
-            select(
-                *seen,
-                *run,
-                func.min(rows.c.at).label("first"),
-                *([func.max(rows.c.started).label("started")] if shifts else []),
-            )
-            .group_by(*seen, *run)
-            .subquery("g")
-        )
-        flagged = [grouped.c[f"m{index}"] for index in values]
+        flagged = [rows.c[f"m{index}"] for index in values]
         if shifts:
-            flagged.append(grouped.c.unit)
+            flagged.append(rows.c.unit)
         flag = func.grouping(*flagged)
         every = (1 << len(flagged)) - 1
         alone = {
             index: every - (1 << (len(flagged) - 1 - place))
             for place, index in enumerate(values)
         }
-        first = func.min(grouped.c.first)
-        sets = [tuple_(grouped.c[f"m{index}"]) for index in values]
-        held = [
-            and_(flag == alone[index], grouped.c[f"m{index}"].is_not(None))
+        first = func.min(rows.c.at)
+        sets = [tuple_(rows.c[f"m{index}"]) for index in values]
+        held_sets = [
+            and_(flag == alone[index], rows.c[f"m{index}"].is_not(None))
             for index in values
         ]
         moment: ColumnElement[Any] = first
+        unit = (rows.c.unit, rows.c.role, rows.c.model, rows.c.effort)
         if shifts:
-            unit = (grouped.c.unit, grouped.c.role, grouped.c.model, grouped.c.effort)
             sets.append(tuple_(*unit))
-            held.append(and_(flag == every - 1, grouped.c.unit.is_not(None)))
+            held_sets.append(and_(flag == every - 1, rows.c.unit.is_not(None)))
             moment = case(
-                (flag == every - 1, func.coalesce(func.max(grouped.c.started), first)),
+                (flag == every - 1, func.coalesce(func.max(rows.c.started), first)),
                 else_=first,
             )
         marker = (
@@ -906,17 +966,18 @@ class _Builder:
         found = (
             select(
                 marker.label("marker"),
-                *(grouped.c[f"m{index}"] for index in values),
+                *(rows.c[f"m{index}"] for index in values),
                 *(unit if shifts else ()),
                 moment.label("at"),
                 first.label("first"),
             )
             .group_by(func.grouping_sets(*sets))
-            .having(or_(*held))
+            .having(or_(*held_sets))
             .subquery("s")
         )
+        joins = tuple(dict.fromkeys((*self.row.taken, *row.taken)))
         if not shifts:
-            return self.read(select(*found.c).order_by(found.c.at))
+            return self.read(select(*found.c).order_by(found.c.at), joins=joins)
         ranked = select(
             *found.c,
             func.row_number()
@@ -957,7 +1018,8 @@ class _Builder:
                     ),
                 )
             )
-            .order_by(followed.c.at, followed.c.role)
+            .order_by(followed.c.at, followed.c.role),
+            joins=joins,
         )
 
     def counted(self, kind: Dimension, error: Dimension) -> Read:
@@ -1532,12 +1594,17 @@ def members_before(
     start: datetime,
     excluded: Sequence[Value],
     most: int,
+    among: Sequence[Value] | None = None,
+    startless: bool = False,
 ) -> Read:
     """The last `most` of the By's values with rows of `fact` whose place on
-    the By's axis is before `start`, `excluded` aside, under the plan's
-    scope over all time, the latest first."""
-    return _Builder(_all_time(found), catalogue, fact).members_before(
-        start, excluded, most
+    the By's axis, `place`, is before `start`, `excluded` aside, under the
+    plan's scope over all time, the latest first: among the values `among`
+    where it names them, and those whose own start is none where
+    `startless` holds."""
+    plan = replace(found, window=None, rows=None if among is None else tuple(among))
+    return _Builder(plan, catalogue, fact).members_before(
+        start, excluded, most, startless
     )
 
 
@@ -1548,13 +1615,49 @@ def items_before(
     start: datetime,
     excluded: Sequence[Value],
     most: int,
+    among: Sequence[Value] | None = None,
+    startless: bool = False,
 ) -> Read:
-    """The last `most` items of the measure's grain to start before `start`,
+    """The last `most` items of the measure's grain placed before `start`,
     `excluded` aside, each with its figure over all its rows, under the
-    plan's scope over all time, the latest first."""
+    plan's scope over all time, the latest first: an item placed at its own
+    start where its grain has one, else at its first moment, `place`; among
+    the items `among` where it names them, and those whose own start is
+    none where `startless` holds."""
     return _Builder(_all_time(found), catalogue, planned.fact).items_before(
-        planned, start, excluded, most
+        planned, start, excluded, most, among, startless
     )
+
+
+def started_before(
+    start: Start,
+    instant: datetime,
+    excluded: Sequence[Value],
+    most: int,
+    skipped: int,
+) -> Select[Any]:
+    """The values that start before `instant` by their own start, `excluded`
+    aside, the latest first: `most` of them after the first `skipped`."""
+    where: list[ColumnElement[bool]] = [start.at < instant]
+    if start.kept is not None:
+        where.append(start.kept)
+    if excluded:
+        where.append(not_(_among(start.key, excluded)))
+    return (
+        select(start.key)
+        .where(*where)
+        .order_by(start.at.desc(), start.key)
+        .offset(skipped)
+        .limit(most)
+    )
+
+
+def startless(start: Start) -> Select[Any]:
+    """Whether a value has no start of its own."""
+    where: list[ColumnElement[bool]] = [start.at.is_(None)]
+    if start.kept is not None:
+        where.append(start.kept)
+    return select(exists().where(*where))
 
 
 def roles(found: Plan, catalogue: Catalogue, fact: str) -> Read:

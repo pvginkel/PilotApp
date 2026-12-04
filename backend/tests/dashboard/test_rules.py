@@ -32,7 +32,9 @@ from app.dashboard.series import (
     SeriesService,
     Shift,
     described,
+    rolling,
 )
+from app.dashboard.state import Roll
 from app.models import (
     Call,
     ComponentVersion,
@@ -196,6 +198,81 @@ class TestTheUnitsOfOneParentInTheOrderOfTheirStart:
             _day(1) + timedelta(hours=2),
             _day(2),
         ]
+
+
+class TestTheValuesBeforeTheRange:
+    def test_the_band_reads_units_by_their_start_else_by_their_first_moment(
+        self,
+        session: DbSession,
+        menu: WorkUnit,
+        series: Callable[[str], Series],
+    ) -> None:
+        for number, cost in ((0, "1"), (1, "2"), (3, "4"), (5, "6"), (6, "7")):
+            unit = course(session, menu, f"Course {number}", _day(number))
+            carried(session, unit, _day(number) + timedelta(hours=1), cost=cost)
+        unstarted = course(session, menu, "Unstarted", None)
+        carried(session, unstarted, _day(2), cost="9")
+
+        found = series("t=c,2026-10-06,2026-10-07&by=course&p=order&roll=2,3")
+
+        assert [point.label for point in found.points] == ["Course 5", "Course 6"]
+        panel = found.panels[0]
+        assert panel.before == 3
+        assert panel.band == rolling([6.0, 7.0], Roll(2, 3), [2.0, 9.0, 4.0])
+
+    def test_those_a_filter_keeps_are_read_past_the_latest_it_drops(
+        self,
+        session: DbSession,
+        menu: WorkUnit,
+        series: Callable[[str], Series],
+    ) -> None:
+        for number in range(6):
+            unit = course(
+                session,
+                menu,
+                f"Course {number}",
+                _day(number),
+                role="cook" if number in (0, 1, 5) else "taster",
+            )
+            carried(
+                session, unit, _day(number) + timedelta(hours=1), cost=str(number + 1)
+            )
+
+        found = series(
+            "t=c,2026-10-06,2026-10-06&by=course&p=order&roll=2,3&c=role:cook"
+        )
+
+        assert [point.label for point in found.points] == ["Course 5"]
+        panel = found.panels[0]
+        assert panel.before == 2
+        assert panel.band == rolling([6.0], Roll(2, 3), [1.0, 2.0])
+
+    def test_a_conversation_stands_at_its_first_call_whatever_the_filter_keeps(
+        self,
+        session: DbSession,
+        menu: WorkUnit,
+        series: Callable[[str], Series],
+    ) -> None:
+        # The first conversation's first Call, on Opus, falls before the
+        # second's, and its one Call on Sonnet after it.
+        first = course(session, menu, "Course 2", _day(2))
+        first_thread = carried(session, first, _day(2), cost="3")
+        later_call(session, first_thread, _day(4), SONNET, "high")
+        second = course(session, menu, "Course 3", _day(3))
+        carried(session, second, _day(3), cost="5", model=SONNET)
+        shown = course(session, menu, "Course 6", _day(6))
+        carried(session, shown, _day(6), cost="7", model=SONNET)
+
+        found = series(
+            "t=c,2026-10-07,2026-10-07&by=course&p=order"
+            f"&m=cost.max.conversation&roll=1,1&c=model:{SONNET}"
+        )
+
+        panel = found.panels[0]
+        assert panel.dots is not None
+        assert [dot.value for dot in panel.dots] == [7]
+        assert panel.before == 1
+        assert panel.band == rolling([7.0], Roll(1, 1), [5.0])
 
 
 class TestAMarkerWhereARolesConfigurationChanged:

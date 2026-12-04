@@ -132,6 +132,9 @@ class Transcript(db.Model):  # type: ignore[name-defined]
             "(first_call_at IS NULL) = (last_call_at IS NULL)",
             name="ck_transcripts_call_times",
         ),
+        # A series finds the conversations before its range by their first
+        # Call.
+        Index("ix_transcripts_first_call_at", "first_call_at"),
         CheckConstraint(
             "records_stamp IS NULL OR labelled_under_id IS NOT NULL",
             name="ck_transcripts_records_stamp",
