@@ -6,18 +6,21 @@ import { projectAddress } from '../projects';
 /**
  * A conversation's transcript in the overlay (F150.24), at its own address: off a phone the session
  * log's popover over the tab showing, a dialog, on a phone a view. Its head with "Conversation", the
- * conversation's id its tooltip, over the environment's link, the session where the call named one
- * and "Open" or "Closed", Stop while Pilot answers, off a phone the cross; its body the transcript
- * as a chat's, the caller's messages under the environment's name and Pilot's replies with their
- * cue, phantom and end, and the line where it closed.
+ * conversation's id its tooltip, over the environment's chip, a work item's, with its icon and
+ * popover, the session where the call named one and "Open" or "Closed", Stop while Pilot answers,
+ * off a phone the cross; its body the transcript as a chat's, the caller's messages under the
+ * environment's name and Pilot's replies with their cue, phantom and end, and the line where it
+ * closed.
  */
 export class ConversationPage {
   readonly overlay: Locator;
   readonly head: Locator;
   readonly title: Locator;
-  /** The line under the title: the environment's link, the session, "Open" or "Closed". */
+  /** The line under the title: the environment's chip, the session, "Open" or "Closed". */
   readonly sub: Locator;
   readonly environment: Locator;
+  readonly environmentIcon: Locator;
+  readonly environmentPopover: Locator;
   readonly session: Locator;
   readonly state: Locator;
   readonly stop: Locator;
@@ -40,6 +43,8 @@ export class ConversationPage {
     this.title = this.overlay.getByTestId('overlay.title');
     this.sub = this.overlay.getByTestId('overlay.sub');
     this.environment = this.head.getByTestId('conversation.environment');
+    this.environmentIcon = this.head.getByTestId('conversation.environment.icon');
+    this.environmentPopover = this.head.getByTestId('conversation.environment.popover');
     this.session = this.head.getByTestId('conversation.session');
     this.state = this.head.getByTestId('conversation.state');
     this.stop = this.head.getByTestId('conversation.stop');

@@ -358,6 +358,13 @@ In `src/components/shared/`:
   (`src/lib/utils/time-format.ts`), for a string such as a `title`, and `clockFormat(at, today)`
   picks `clock` for a time on the viewer's `today` and `dated` for an earlier day's. The record and
   the API hold times in UTC.
+- `EnvironmentChip({name, testId})` (`environment-chip.tsx`): the env chip, a work item's on the
+  timeline and a conversation's on its box and its transcript's head (D168, D312;
+  [`work.md`](work.md), [`conversations.md`](conversations.md)): the environment's name in the mono
+  face, going nowhere, its full name its tooltip; at 600px and below its server icon alone, a button
+  named after the environment, whose tap opens a `Popover` under it with the full name, dropped from
+  the icon's left edge and wrapped short of the screen's (`shared.css`). Its popover and its icon
+  take `testId` with `.popover` and `.icon`.
 - `LinkedText` and `EnvironmentLink`: below.
 - `Markdown({text, className?, deltas?, documentLink?})`: GFM (react-markdown with remark-gfm)
   inside `.prose`, only a double `~` striking text out, a single one drawn as written
@@ -562,7 +569,7 @@ the tracker (D182, [`projects.md`](projects.md)).
 **`<EnvironmentLink environment={{id, name}} />`** is an environment by its name, linked by its id
 to `<base>/environments/<id>/ssh/open`, "Open <name> in VS Code", while the base is set, and plain
 text, the name its tooltip, while it is unset or not yet read: the session log's head's. A work
-item's env chip links nowhere (D168, [`work.md`](work.md)).
+item's env chip, and a conversation's, link nowhere (`EnvironmentChip`, above; D168, D312).
 
 ## The PWA
 

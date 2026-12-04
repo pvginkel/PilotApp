@@ -114,7 +114,7 @@ follows from ([below](#pilots-own-work)):
 
 - **Its head**, an item's head ([`timeline.md`](timeline.md)), with the env chip once its start has
   an environment, but for Pilot's own work: the environment's name in the mono face, going nowhere,
-  its full name the tooltip (D168); at 600px and below its server icon alone, a button named after
+  its full name the tooltip (D168; `EnvironmentChip`, a conversation's too, D312); at 600px and below its server icon alone, a button named after
   the environment, whose tap opens the shared `Popover` under it with the full name, closed by a tap
   outside it, which does nothing else ([`ui.md`](ui.md)), Esc or the icon. Then, while its run is under way, `starting`, `running`, or `held`
   with nothing holding it any more, a pulse, from its start, while it says "Preparing

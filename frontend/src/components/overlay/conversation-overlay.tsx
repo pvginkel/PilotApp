@@ -2,8 +2,8 @@
  * A conversation's transcript in the overlay (F150.24), at its own address, by its id, where a work
  * item's session log opens (F69.1): off a phone the session log's popover over the tab showing, on
  * a phone a view pushed over the tabs (F98.4). Its head is "Conversation" under the conversation's
- * icon, the conversation's id its tooltip, over the caller's environment, linked as an environment
- * is (F93), the session where the call named one, and "Open" or "Closed"; while Pilot answers it
+ * icon, the conversation's id its tooltip, over the caller's environment in a work item's env chip
+ * (environment-chip.tsx), the session where the call named one, and "Open" or "Closed"; while Pilot answers it
  * carries Stop, a chat's, any person's and taken at once with no question first (F44). It never
  * carries Discuss. Its body is the transcript as a chat's (`ChatSection`), streamed from the first
  * record while it is open: the caller's messages on the right under the environment's name,
@@ -18,7 +18,7 @@ import { Square } from 'lucide-react';
 import { ChatSection } from '@/components/chat/chat-section';
 import type { ChatPeople } from '@/components/chat/people';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
-import { EnvironmentLink } from '@/components/shared/linked-text';
+import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { CONVERSATION } from '@/components/timeline/kinds';
 import { useStopConversation } from '@/hooks/use-conversations';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
@@ -67,7 +67,7 @@ function Titles({ conversation }: { conversation: Conversation }) {
         <Icon className="icon" aria-hidden="true" /> {label}
       </h2>
       <div className="sub" data-testid="overlay.sub">
-        <EnvironmentLink environment={conversation.environment} testId="conversation.environment" />
+        <EnvironmentChip name={conversation.environment.name} testId="conversation.environment" />
         {conversation.session !== null && (
           <span className="min-w-0 truncate" title={conversation.session} data-testid="conversation.session">
             · {conversation.session}

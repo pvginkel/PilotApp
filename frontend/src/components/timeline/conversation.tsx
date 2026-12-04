@@ -3,9 +3,9 @@
  * Pilot about the project, standing where it opened, never moving (rows.ts). It is no item and
  * never an ask: it counts in no badge and in no "N open above", and has no Undo. While it is open
  * it is a box as a running work item's (work.tsx): its head the conversation's icon and
- * "Conversation", the caller's environment linked as an environment is (F93), the session where
- * the call named one, and while Pilot answers the pulse with the running time of the turn it
- * answers and Stop, a chat's, any person's and taken at once with no question first (F44); its
+ * "Conversation", the caller's environment in a work item's env chip (environment-chip.tsx), the
+ * session where the call named one, and while Pilot answers the pulse with the running time of the
+ * turn it answers and Stop, a chat's, any person's and taken at once with no question first (F44); its
  * title under the head. Once closed it is a done item's line (F13.1), never a quiet one: its icon,
  * its title and the time it closed, Open under the mouse (F13.8). Its title and Open open its
  * transcript at its address (conversation-overlay.tsx); on a phone Open leaves the line, and a tap
@@ -17,7 +17,8 @@ import type { AnimationEvent, MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ScrollText, Square } from 'lucide-react';
 import { BusyIcon } from '@/components/shared/busy-icon';
-import { EnvironmentLink, LinkedText } from '@/components/shared/linked-text';
+import { EnvironmentChip } from '@/components/shared/environment-chip';
+import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { Dotted } from '@/components/timeline/item-head';
 import { CONVERSATION } from '@/components/timeline/kinds';
@@ -63,9 +64,7 @@ function Box({ conversation }: { conversation: TimelineConversation }) {
           <Icon className="icon" aria-hidden="true" />
           {label}
         </span>
-        <Dotted>
-          <EnvironmentLink environment={conversation.environment} testId="timeline.conversation.environment" />
-        </Dotted>
+        <EnvironmentChip name={conversation.environment.name} testId="timeline.conversation.environment" />
         {conversation.session !== null && (
           <Dotted>
             <span className="min-w-0 truncate" title={conversation.session} data-testid="timeline.conversation.session">

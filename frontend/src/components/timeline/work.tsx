@@ -37,12 +37,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CircleAlert, Play, RotateCw, ScrollText, Server, Square, X } from 'lucide-react';
+import { CircleAlert, Play, RotateCw, ScrollText, Square, X } from 'lucide-react';
 import { WorkingCue } from '@/components/chat/working-cue';
 import { BusyIcon } from '@/components/shared/busy-icon';
+import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { EtaBadge } from '@/components/shared/eta-badge';
 import { LinkedText } from '@/components/shared/linked-text';
-import { Popover } from '@/components/shared/popover';
 import { StepsButton } from '@/components/shared/steps-button';
 import { Time } from '@/components/shared/time';
 import { ItemHead } from '@/components/timeline/item-head';
@@ -107,7 +107,7 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
     <div className="item-body">
       <ItemHead item={item}>
         {/* A job's environment is the store's once its start takes it. */}
-        {!work.pilots_own && work.environment !== null && <EnvironmentChip name={work.environment.name} />}
+        {!work.pilots_own && work.environment !== null && <EnvironmentChip name={work.environment.name} testId="timeline.work.environment" />}
         {underWay(work) && <Live since={work.state === 'running' ? work.started_at : null} scope="timeline.work" />}
         {work.estimate !== null && <Eta estimate={work.estimate} />}
         <SessionLog item={item} />
@@ -156,40 +156,6 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
         />
       )}
     </div>
-  );
-}
-
-/**
- * The env chip: the environment's name, its full name its tooltip, going nowhere. On a phone it is
- * its icon alone, which nothing hovers: a button named after the environment, whose tap shows the
- * full name in a popover under it, closed by a tap outside it, Esc or the icon (timeline.css).
- */
-function EnvironmentChip({ name }: { name: string }) {
-  return (
-    <span className="chip mono env" title={name} data-testid="timeline.work.environment">
-      <span className="chip-label">{name}</span>
-      <Popover
-        label={name}
-        anchorClassName="env-anchor"
-        className="env-pop"
-        testId="timeline.work.environment.popover"
-        trigger={({ open, toggle }) => (
-          <button
-            type="button"
-            className="env-icon"
-            onClick={toggle}
-            aria-label={name}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            data-testid="timeline.work.environment.icon"
-          >
-            <Server className="icon" aria-hidden="true" />
-          </button>
-        )}
-      >
-        {name}
-      </Popover>
-    </span>
   );
 }
 

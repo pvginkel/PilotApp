@@ -4,8 +4,9 @@
  * work items it stands in; before one of Pilot's jobs, which is no line, where that job falls among
  * the lines; on a finished project above the Finished divider when it opened before the finish,
  * under the archive question when after it. While open, a box as a running work item's: the
- * phone-incoming icon and "Conversation", the caller's environment linked, the session, the pulse
- * with the running time and Stop while Pilot answers, Stop taken at once, and the title under the
+ * phone-incoming icon and "Conversation", the caller's environment in a work item's env chip, going
+ * nowhere, on a phone its icon alone with its popover, the session, the pulse with the running time
+ * and Stop while Pilot answers, Stop taken at once, and the title under the
  * head, moving with each message; it comes in at the foot, flashing, and follows each move live.
  * Once closed, a done item's line, never quiet: its icon, its title and the time it closed, Open
  * under the mouse. Its title and Open open its transcript; on a phone Open leaves the line and a
@@ -58,7 +59,7 @@ async function idle(projects: Projects, project: string, conversationId: string)
 }
 
 test.describe('A conversation on the timeline', () => {
-  test('comes in at the foot as a box, flashing — the icon and Conversation, the environment’s link, the session, the pulse with its running time and Stop, its title opening its transcript — never folding, with no Discuss and no count in the badge; its Stop is taken at once, its title moves with each message, and closed it is a done item’s line, never quiet, Open under the mouse', async ({
+  test('comes in at the foot as a box, flashing — the icon and Conversation, the environment’s chip going nowhere, the session, the pulse with its running time and Stop, its title opening its transcript — never folding, with no Discuss and no count in the badge; its Stop is taken at once, its title moves with each message, and closed it is a done item’s line, never quiet, Open under the mouse', async ({
     page,
     people,
     projects,
@@ -80,7 +81,7 @@ test.describe('A conversation on the timeline', () => {
     await deploymentSse.ensureConnected();
     await expect(projectList.badge(name)).toHaveText('1');
 
-    const { caller, environment } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
+    const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
     const { conversation: id, session } = await caller.start(project, 'How is the fix going?');
     const box = timeline.conversation(id);
     await expect(box.root).toHaveClass(/\bfresh\b/);
@@ -89,8 +90,12 @@ test.describe('A conversation on the timeline', () => {
     await expect(box.root).toHaveClass(/\bopen\b/);
     await expect(box.kind).toHaveText('Conversation');
     await expect(box.kind.locator('svg.lucide-phone-incoming')).toHaveCount(1);
+    // A work item's env chip, its name and its tooltip, going nowhere though environments link (F93).
     await expect(box.environment).toHaveText('RecipeBox-2');
-    await expect(box.environment).toHaveAttribute('href', `${KUBECODER}/environments/${environment}/ssh/open`);
+    await expect(box.environment).toHaveAttribute('title', 'RecipeBox-2');
+    await expect(box.environment).toHaveClass(/\bchip\b.*\benv\b/);
+    await expect(box.head.locator('a, [role="link"]')).toHaveCount(0);
+    await expect(box.environmentIcon).toBeHidden();
     await expect(box.session).toHaveText('ui-sweep-triage');
     await expect(box.live.locator('.pulse')).toBeVisible();
     await expect(box.running).toHaveText('0m');
@@ -296,6 +301,45 @@ test.describe('A conversation on a short timeline', () => {
 
 test.describe('A conversation on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('open, its box shows the environment as a work item’s env chip does: its icon alone, a button named after the environment that links nowhere, whose tap shows the full name in a popover under it, closed by Esc', async ({
+    page,
+    people,
+    projects,
+    links,
+    timeline,
+    conversations,
+  }) => {
+    await links.set({ environment_link_base_url: KUBECODER });
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Phone'), members: [me.handle!] });
+    const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
+    const { conversation: id } = await caller.start(project, 'How is the fix going?');
+    await timeline.open(project);
+    const { head, environment: chip, environmentIcon: icon, environmentPopover: popover } = timeline.conversation(id);
+
+    await expect(icon.locator('svg')).toBeVisible();
+    await expect(icon).toHaveAccessibleName('RecipeBox-2');
+    await expect(icon).toHaveAttribute('aria-expanded', 'false');
+    await expect(head.locator('a, [role="link"]')).toHaveCount(0);
+    await expect(chip.locator('.chip-label')).toBeHidden();
+    expect((await chip.boundingBox())!.width).toBeLessThan(30);
+
+    await expect(popover).toHaveCount(0);
+    await icon.tap();
+    await expect(popover).toHaveText('RecipeBox-2');
+    await expect(popover).toHaveAccessibleName('RecipeBox-2');
+    await expect(icon).toHaveAttribute('aria-expanded', 'true');
+    // Under the icon, and on the screen.
+    const [under, pop] = await Promise.all([icon.boundingBox(), popover.boundingBox()]);
+    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
+    expect(pop!.x).toBeGreaterThanOrEqual(0);
+    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
+    expect(page.context().pages()).toHaveLength(1);
+
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+  });
 
   test('closed, its line has no Open, and a tap on it opens its transcript as a view', async ({
     page,

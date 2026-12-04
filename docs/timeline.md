@@ -378,9 +378,10 @@ timeline's place ([`chats.md`](chats.md)).
   jobs, which draw none, and after the last line when it is placed after the last item; one placed
   after the archive question, opened after the finish that put it, stands under the question, with
   no day divider. Open, it is a box as a running work item's (`.item.open`): its head the incoming
-  call's phone (`PhoneIncoming`, `CONVERSATION` in `kinds.ts`) and "Conversation", then, each
-  behind its dot, the caller's environment, linked as an environment is ([`ui.md`](ui.md)), and the
-  session where the call named one, and while Pilot answers the pulse, with its running time once
+  call's phone (`PhoneIncoming`, `CONVERSATION` in `kinds.ts`) and "Conversation", then the
+  caller's environment in a work item's env chip, going nowhere, at 600px and below its icon alone
+  with its popover (`EnvironmentChip`, [`ui.md`](ui.md), D312), and behind its dot the session
+  where the call named one, and while Pilot answers the pulse, with its running time once
   the turn it answers has begun, and Stop at the head's end in a work item's Stop's red, taken at
   once with no question first ([`conversations.md`](conversations.md#its-stop)); under the head
   its title, a link to its transcript, underlined under the mouse. The head has no time. Closed, it
@@ -798,7 +799,7 @@ below, sets its parts 4px apart, a work item's running time 8px from what preced
 phone, Urgent shows its triangle alone, at the chip's size and centred on the capitals of the
 head's text as the kind's icon is, and *Edited* a pencil in place of
 its word, Pilot's mark and the time staying, in an opened document's head too, the words again left to a
-screen reader; a work item's env chip is its icon ([`work.md`](work.md)). At 390px a document's head
+screen reader; a work item's env chip, and an open conversation's, is its icon ([`work.md`](work.md)). At 390px a document's head
 with Urgent, *Edited* and its count, and a work item's with its env chip, its running time and
 Session log's and Stop's icons, each hold one line.
 

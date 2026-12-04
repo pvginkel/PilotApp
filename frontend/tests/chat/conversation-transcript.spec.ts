@@ -3,8 +3,8 @@
  * opens (F69.1): off a phone the session log's popover over the timeline, in its place and of its
  * size, closed by its cross with no entry in the history; on a phone a view pushed over the tabs
  * (F98.4), Back showing the Timeline. Its head is "Conversation", the conversation's id its
- * tooltip, over the caller's environment, linked as an environment is, the session where the call
- * named one and "Open" or "Closed", and Stop while Pilot answers, taken at once with no question
+ * tooltip, over the caller's environment in a work item's env chip, going nowhere, on a phone its
+ * icon alone with its popover, the session where the call named one and "Open" or "Closed", and Stop while Pilot answers, taken at once with no question
  * first; never Discuss. Its body is the transcript as a chat's, streamed: the caller's messages on
  * the right under the environment's name, Pilot's replies with the cue, the phantom and each
  * reply's end, ending on "Conversation closed · <time>", and stays at the end of a reply longer than
@@ -42,7 +42,7 @@ test.describe('A conversation’s transcript', () => {
   // Tall enough that the popover stands at its full height.
   test.use({ viewport: { width: 1280, height: 1200 } });
 
-  test('opens at its address in the session log’s popover over the timeline, in its place and of its size; its head is Conversation over the environment’s link, the session and Open, with no Discuss, and its cross closes it with no entry in the history', async ({
+  test('opens at its address in the session log’s popover over the timeline, in its place and of its size; its head is Conversation over the environment’s chip going nowhere, the session and Open, with no Discuss, and its cross closes it with no entry in the history', async ({
     page,
     people,
     projects,
@@ -56,7 +56,7 @@ test.describe('A conversation’s transcript', () => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Transcript'), members: [me.handle!] });
     const work = await projects.startWork(project, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
-    const { caller, environment } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
+    const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
     const { conversation: id } = await caller.start(project, 'How is the fix going?');
 
     // The session log's popover, for its place and its size.
@@ -71,14 +71,20 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.title).toHaveText('Conversation');
     await expect(conversation.title).toHaveAttribute('title', `Conversation ${id}`);
     await expect(conversation.title.locator('svg.lucide-phone-incoming')).toHaveCount(1);
+    // A work item's env chip, its name and its tooltip, going nowhere though environments link (F93).
     await expect(conversation.environment).toHaveText('RecipeBox-2');
-    await expect(conversation.environment).toHaveAttribute('href', `${KUBECODER}/environments/${environment}/ssh/open`);
+    await expect(conversation.environment).toHaveAttribute('title', 'RecipeBox-2');
+    await expect(conversation.environment).toHaveClass(/\bchip\b.*\benv\b/);
+    await expect(conversation.sub.locator('a, [role="link"]')).toHaveCount(0);
+    await expect(conversation.environmentIcon).toBeHidden();
     await expect(conversation.session).toHaveText('· ui-sweep-triage');
     await expect(conversation.state).toHaveText('· Open');
     await expect(conversation.sub).toHaveText('RecipeBox-2· ui-sweep-triage· Open');
     await expect(conversation.head.getByRole('button', { name: 'Discuss' })).toHaveCount(0);
     await expect(conversation.messageTexts).toHaveText(['How is the fix going?']);
     await expect(conversation.names).toHaveText(['RecipeBox-2']);
+    // The caller's name over their messages is the sender's name, plain text, no chip and no link.
+    await expect(conversation.names.locator('a, [role="link"], .chip')).toHaveCount(0);
     // Read-only: no field, no Send.
     await expect(conversation.overlay.getByRole('textbox')).toHaveCount(0);
 
@@ -259,7 +265,7 @@ test.describe('A conversation’s transcript', () => {
 test.describe('A conversation’s transcript on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('is a view pushed over the tabs, its arrow back and no cross, its head and transcript as off a phone and its Stop at once; Back shows the Timeline', async ({
+  test('is a view pushed over the tabs, its arrow back and no cross, its head and transcript as off a phone but for the environment’s chip, its icon alone whose tap shows the full name in a popover, and its Stop at once; Back shows the Timeline', async ({
     people,
     projects,
     controller,
@@ -290,6 +296,18 @@ test.describe('A conversation’s transcript on a phone', () => {
     await expect(conversation.head.getByRole('button', { name: 'Discuss' })).toHaveCount(0);
     await expect(conversation.messageTexts).toHaveText(['How is the fix going?']);
     await expect(conversation.names).toHaveText(['RecipeBox-2']);
+
+    // The environment's chip is its icon alone, as a work item's on a phone; its tap shows the full name under it, on the screen.
+    await expect(conversation.environment.locator('.chip-label')).toBeHidden();
+    await expect(conversation.environmentIcon).toHaveAccessibleName('RecipeBox-2');
+    await conversation.environmentIcon.tap();
+    await expect(conversation.environmentPopover).toHaveText('RecipeBox-2');
+    const [under, pop] = await Promise.all([conversation.environmentIcon.boundingBox(), conversation.environmentPopover.boundingBox()]);
+    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
+    expect(pop!.x).toBeGreaterThanOrEqual(0);
+    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
+    await conversation.environmentIcon.tap();
+    await expect(conversation.environmentPopover).toHaveCount(0);
 
     await controller.play(chats.store, session, [text('one', 'Two tests to go.')]);
     await expect(conversation.texts).toHaveText(['Two tests to go.']);

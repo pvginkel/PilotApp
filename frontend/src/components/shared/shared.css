@@ -437,6 +437,19 @@
   .popover-body { padding: 10px 0; overflow-y: auto; }
   .popover h3 { margin: 0 0 6px; padding: 0 14px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
 
+  /* ---- The env chip (environment-chip.tsx): a work item's and a conversation's ------------- */
+
+  /* The environment's name; on a phone its icon alone, a button which a screen reader names after
+     the environment, whose popover drops from its left edge and wraps short of the screen's. */
+  .chip.env .env-anchor { display: none; }
+  .env-icon { display: inline-flex; align-items: baseline; color: inherit; cursor: pointer; }
+  .popover.env-pop { left: 0; right: auto; width: max-content; max-width: min(320px, calc(100vw - 160px)); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .env-pop > .popover-body { padding: 6px 12px; }
+  @media (max-width: 600px) {
+    .chip.env .chip-label { display: none; }
+    .chip.env .env-anchor { display: inline-flex; }
+  }
+
   /* ---- Steps behind a button (steps-button.tsx): the plan's donut and the plan popover
      (PilotAppSpecs design/mockup/style.css) ------------------------------------------------ */
 

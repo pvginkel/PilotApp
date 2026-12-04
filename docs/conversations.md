@@ -242,8 +242,9 @@ conversation from the timeline's read, so it moves as the timeline does, and an 
 no conversation of the project, or a read that failed, reads "The conversation did not load."
 
 - **Its head**: the conversation's icon and "Conversation", `Conversation <id>` its tooltip, over
-  the caller's environment, linked as an environment is (`EnvironmentLink`, [`ui.md`](ui.md)),
-  ` · <session>` where the call named one, and " · Open" or " · Closed"; while Pilot answers, Stop.
+  the caller's environment in a work item's env chip, going nowhere, at 600px and below its icon
+  alone with its popover (`EnvironmentChip`, [`ui.md`](ui.md), D312), ` · <session>` where the
+  call named one, and " · Open" or " · Closed"; while Pilot answers, Stop.
   It has no Discuss.
 - **Its body** is the transcript as a chat's (`ChatSection`, [`chats.md`](chats.md#the-chat-tab)),
   streamed from its first record: the caller's messages on the right under the environment's name,

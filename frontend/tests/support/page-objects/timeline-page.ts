@@ -301,8 +301,8 @@ export class TimelinePage {
 
   /**
    * The conversation `id` (F150.24): open, its box, its head with the icon and "Conversation", the
-   * environment's link and the session, the pulse and the running time while Pilot answers, Stop,
-   * and its title, the link to its transcript; closed, its line, its icon, its title, Open under the
+   * environment's chip, a work item's, with its icon and popover, and the session, the pulse and the
+   * running time while Pilot answers, Stop, and its title, the link to its transcript; closed, its line, its icon, its title, Open under the
    * mouse and the time it closed.
    */
   conversation(id: string) {
@@ -312,6 +312,8 @@ export class TimelinePage {
       head: root.getByTestId('timeline.conversation.head'),
       kind: root.getByTestId('timeline.conversation.kind'),
       environment: root.getByTestId('timeline.conversation.environment'),
+      environmentIcon: root.getByTestId('timeline.conversation.environment.icon'),
+      environmentPopover: root.getByTestId('timeline.conversation.environment.popover'),
       session: root.getByTestId('timeline.conversation.session'),
       live: root.getByTestId('timeline.conversation.live'),
       running: root.getByTestId('timeline.conversation.running'),
