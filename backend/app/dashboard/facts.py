@@ -192,31 +192,27 @@ _UNCOLLECTED = """NOT EXISTS (
 )"""
 """Whether the conversation of `s`, a Session, has no Transcript."""
 
-# A stand-in reads its own Turn's token counts through the Turn: a join to
-# every Turn's totals, grouped, is read again for each stand-in where the
-# plan loops over them.
+# A stand-in reads its own Turn's token counts by their key, a Turn's one
+# row of each kind: a lateral sub-select is parallel-restricted, which keeps
+# every statement that reads tokens on one process, and a join to every
+# Turn's totals, grouped, is read again for each stand-in where the plan
+# loops over them.
 _CALL = f"""
 SELECT calls.*, calls.completed_at AS at, false AS estimate FROM ({_CALLS}) AS calls
 UNION ALL
 SELECT NULL, NULL, NULL, t.session_id, t.seq, coalesce(t.ended_at, t.started_at),
     NULL, NULL, NULL, NULL, NULL, NULL, false, false, false, NULL,
-    CAST(coalesce(k.input_tokens, 0) AS bigint),
-    CAST(coalesce(k.cache_write_tokens, 0) AS bigint),
-    CAST(coalesce(k.cache_read_tokens, 0) AS bigint),
-    CAST(coalesce(k.output_tokens, 0) AS bigint), NULL, t.cost, NULL,
+    coalesce(ki.tokens, 0), coalesce(kw.tokens, 0), coalesce(kr.tokens, 0),
+    coalesce(ko.tokens, 0), NULL, t.cost, NULL,
     NULL, NULL, NULL, NULL, NULL, coalesce(t.ended_at, t.started_at), true
 FROM turns AS t
 JOIN sessions AS s ON s.id = t.session_id
-LEFT JOIN LATERAL (
-    SELECT
-        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'input') AS input_tokens,
-        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'cache_write')
-            AS cache_write_tokens,
-        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'cache_read') AS cache_read_tokens,
-        sum(n.tokens) FILTER (WHERE n.token_kind_code = 'output') AS output_tokens
-    FROM token_counts AS n
-    WHERE n.turn_id = t.id
-) AS k ON true
+LEFT JOIN token_counts AS ki ON ki.turn_id = t.id AND ki.token_kind_code = 'input'
+LEFT JOIN token_counts AS kw
+    ON kw.turn_id = t.id AND kw.token_kind_code = 'cache_write'
+LEFT JOIN token_counts AS kr
+    ON kr.turn_id = t.id AND kr.token_kind_code = 'cache_read'
+LEFT JOIN token_counts AS ko ON ko.turn_id = t.id AND ko.token_kind_code = 'output'
 WHERE {_UNCOLLECTED}
 """
 

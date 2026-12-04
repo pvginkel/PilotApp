@@ -246,8 +246,9 @@ class TestCallPlan:
     def test_a_stand_in_reads_its_own_turns_token_counts(
         self, session: DbSession, held: Record
     ) -> None:
-        """Through its Turn, never grouped from every Turn's, which a plan
-        that loops over the stand-ins reads again for each."""
+        """By their key, a Turn's one row of each kind, never grouped from
+        every Turn's, which a plan that loops over the stand-ins reads again
+        for each."""
         explained = _explained(session, "t=all&by=project&m=tokens.sum")
 
         reads = [
@@ -255,12 +256,37 @@ class TestCallPlan:
             for node in _nodes(explained)
             if node.get("Relation Name") == "token_counts"
         ]
-        assert reads
-        for node in reads:
-            bounds = [
-                node.get(key, "") for key in ("Index Cond", "Recheck Cond", "Filter")
-            ]
-            assert any("t.id" in bound for bound in bounds), node
+        assert len(reads) == 4
+        (union,) = [node for node in _nodes(explained) if node["Node Type"] == "Append"]
+        assert not [node for node in _nodes(union) if node["Node Type"] == "Aggregate"]
+
+    def test_a_scan_reading_tokens_reads_its_rows_across_the_workers(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """The stand-ins' token counts read by their key: a lateral sub-select
+        is parallel-restricted, and keeps the whole statement on one
+        process."""
+        for setting in (
+            "parallel_setup_cost = 0",
+            "parallel_tuple_cost = 0",
+            "min_parallel_table_scan_size = 0",
+            "min_parallel_index_scan_size = 0",
+        ):
+            session.connection().exec_driver_sql(f"SET LOCAL {setting}")
+
+        explained = _explained(session, "t=all&by=project&m=tokens.sum")
+
+        (union,) = [node for node in _nodes(explained) if node["Node Type"] == "Append"]
+        assert union["Parallel Aware"]
+
+    def test_a_statement_reading_no_tokens_joins_no_token_counts(
+        self, session: DbSession, held: Record
+    ) -> None:
+        explained = _explained(session, "t=all&by=project&m=cost.sum")
+
+        assert "token_counts" not in {
+            node.get("Relation Name") for node in _nodes(explained)
+        }
 
     @pytest.mark.parametrize(
         "written",
