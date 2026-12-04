@@ -49,7 +49,7 @@ from sqlalchemy.orm import Session, aliased
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.documents import awaiting_read, awaits_read, listed
-from app.engine.record import CANCELLED, TURN_ENDED
+from app.engine.record import CANCELLED, TURN_ENDED, ended_its_turn
 from app.engine.views import ViewService
 from app.models import Document, Item, Project
 from app.models import Session as AgentSession
@@ -345,11 +345,14 @@ class TurnEndReadService:
 
     def _settled(self, db: Session, project: Project, session_id: uuid.UUID) -> None:
         """Under the project's row, a document of the Session's run read: once
-        none awaits its read, the job after its turn placed (D2), and none
-        after a run closed for good (DB 348)."""
+        none awaits its read, the job after its turn placed (D2), its run
+        closed for good since while it waited on its documents among them (DB
+        651), and none after a run closed for good while open (DB 348)."""
         if _owed(db, session_id):
             return
-        if db.get_one(Item, session_id).done_cause_code == TURN_ENDED:
+        if ended_its_turn(
+            db.get_one(Item, session_id), db.get_one(AgentSession, session_id)
+        ):
             self._container.job_service().worker_turn_ended(project, session_id)
 
     def _client(self) -> ControllerClient:

@@ -776,15 +776,19 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
         resume it. With `reason`, the work item is closed for good in the same
         act: one you replaced with another, or one a person dropped with
         nothing in its place, their words the reason, which nobody is to
-        resume. One of these is stopped first, and one stopped earlier or one
-        that failed is closed as it stands; it is done as cancelled, by you:
-        its line shows the cancelled mark and your reason, it waits on nobody,
-        and it takes no Resume and no undo. The documents its run put to a
-        person stay open. An item not of your project, one that is no work
-        item, a job of yours, or one whose session is none of these is
-        refused with the reason; so is, with `reason`, one that is done and
-        one of an archived project. Answers `{effect}`, the call's effect
-        line."""
+        resume. One of these is stopped first; one stopped earlier, one that
+        failed, and one whose turn ended waiting on its documents, the latest
+        run of its conversation while a document of that conversation is
+        open, are closed as they stand. It is done as cancelled, by you: its
+        line shows the cancelled mark and your reason, it waits on nobody, and
+        it takes no Resume and no undo. The documents its run put to a person
+        stay open, and their answers continue nothing. An item not of your
+        project, one that is no work item, a job of yours, or one whose
+        session is none of these is refused with the reason; so is, with
+        `reason`, one done otherwise: closed already, done any other way, its
+        conversation gone on to a later run, or none of its conversation's
+        documents open; and one of an archived project. Answers `{effect}`,
+        the call's effect line."""
         return await api.stop_work(
             _authorization(ctx), _tool_use_id(ctx), item=item, reason=reason
         )

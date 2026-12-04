@@ -36,14 +36,15 @@ an Undo after it (D225, D226), as after a brief; a notice's Read keeps its Undo.
 """
 
 import uuid
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import cache
 from typing import Protocol
 
 import pilot_dsl as dsl
-from sqlalchemy import ColumnElement, Select, and_, exists, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Select, and_, bindparam, exists, select
+from sqlalchemy.orm import Session, aliased
 
 from app.engine.bus import EngineBus, ProjectChanged, WriteBackOwed
 from app.engine.debriefs import awaiting_notice
@@ -83,6 +84,7 @@ from app.models import Session as AgentSession
 from app.models.reference import (
     AnswerChannel,
     ProjectState,
+    SessionState,
     Surface,
     UserKind,
     VersionCause,
@@ -126,6 +128,14 @@ REGISTERED_CANCEL = (
 CLOSED_FOR_GOOD = "it is closed for good"
 """Why a work item closed for good takes no Resume and no second close (DB
 347)."""
+
+GONE_ON = "its conversation has gone on"
+"""Why a work item done at its turn's end that is not the latest of its
+conversation takes no close for good (DB 345)."""
+
+NONE_OPEN = "no document of its conversation is open"
+"""Why a work item done at its turn's end with no document of its
+conversation open takes no close for good (DB 345)."""
 
 YES = "Yes"
 
@@ -849,30 +859,36 @@ class RecordService:
     ) -> None:
         """A work item's close for good (DB 345 to 350), in the caller's
         transaction, which holds the project's row exclusively and the work
-        item's Session, `stopped`: the item done at once by `user`, its Done
-        Cause `cancelled`, which offers no undo, and `note`, Pilot's reason,
-        its Work's `done_note`, none for a person's Close, with the debrief's
-        notice, which the close places, no pass following it
-        (`_place_debrief_notice`). No document is
-        closed, no job is placed and nothing continues its conversation
-        (`_release`).
+        item's Session, `stopped` or `failed` while its item is open, or
+        whatever its state where the item waits on its documents
+        (`close_refusal`): the item done at once by `user`, its done state
+        written anew where its turn's end wrote one (DB 651), its Done Cause
+        `cancelled`, which offers no undo, and `note`, Pilot's reason, its
+        Work's `done_note`, none for a person's Close. An open one has the
+        debrief's notice, which the close places, no pass following it
+        (`_place_debrief_notice`); one whose turn had ended has its notice
+        from the end of the pass after that turn, and the close places none.
+        No document is closed, no job is placed and nothing continues its
+        conversation (`_release`).
 
         Raises:
             InvalidOperationException: the project is archived, or the item
-                is done.
+                is done and does not wait on its documents.
         """
         _not_archived(project, operation)
         item = self.db.get_one(
             Item, work_id, with_for_update=True, populate_existing=True
         )
-        refusal = done_refusal(item)
+        refusal = close_refusal(self.db, item)
         if refusal is not None:
             raise InvalidOperationException(operation, refusal)
+        open_ = item.done_at is None
         item.done_at = _now()
         item.done_cause_code = CANCELLED
         item.done_by_user_id = user.id
         self.db.get_one(Work, work_id).done_note = note
-        self._place_debrief_notice(project, item)
+        if open_:
+            self._place_debrief_notice(project, item)
         self.view_service.timeline_moved(project)
 
     def close_archive_question(
@@ -1581,6 +1597,118 @@ def closed_for_good(db: Session, run_id: uuid.UUID) -> bool:
     return latest == CANCELLED
 
 
+def _latest_of_conversation() -> ColumnElement[bool]:
+    """On a query of a worker's run's Item joined to its Session: no worker's
+    run of its conversation has a higher `seq` (DB 183, 348)."""
+    later = aliased(Item)
+    later_session = aliased(AgentSession)
+    later_work = aliased(Work)
+    return ~(
+        select(later.id)
+        .join(later_session, later_session.id == later.id)
+        .join(later_work, later_work.id == later.id)
+        .where(
+            later_work.session_kind_code == WORKERS_RUN,
+            later_session.conversation_id == AgentSession.conversation_id,
+            later.seq > Item.seq,
+        )
+        .correlate(Item, AgentSession)
+        .exists()
+    )
+
+
+def _documents_open() -> ColumnElement[bool]:
+    """On a query of a worker's run's Session: a registered document that a
+    Work of its conversation registered is open (DB 345)."""
+    document = aliased(Item)
+    author = aliased(AgentSession)
+    return (
+        select(document.id)
+        .join(Document, Document.id == document.id)
+        .join(author, author.id == document.created_by_session_id)
+        .where(
+            author.conversation_id == AgentSession.conversation_id,
+            Document.source_path.is_not(None),
+            document.done_at.is_(None),
+        )
+        .correlate(AgentSession)
+        .exists()
+    )
+
+
+def waiting_on_documents(db: Session, run_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The ids of the work items among `run_ids` that wait on their
+    documents, which a person's Close and Pilot's close take (DB 345, 651):
+    a worker's run of a project not archived, done at its turn's end, the
+    latest Work of its conversation, while a registered document that a
+    Work of that conversation registered is open. `close_refusal` says why
+    another done one takes no close."""
+    if not run_ids:
+        return set()
+    return set(db.scalars(_waiting(), {"ids": list(run_ids)}))
+
+
+@cache
+def _waiting() -> Select[uuid.UUID]:
+    """`waiting_on_documents`'s statement, built once, of the work items
+    bound as `ids`."""
+    return (
+        select(Item.id)
+        .join(AgentSession, AgentSession.id == Item.id)
+        .join(Work, Work.id == Item.id)
+        .join(Project, Project.id == Item.project_id)
+        .where(
+            Item.id.in_(bindparam("ids", expanding=True)),
+            Work.session_kind_code == WORKERS_RUN,
+            Project.archived.is_(False),
+            Item.done_cause_code == TURN_ENDED,
+            _latest_of_conversation(),
+            _documents_open(),
+        )
+    )
+
+
+def close_refusal(db: Session, item: Item) -> str | None:
+    """Why the worker's run `item` takes no close for good as its Item stands
+    (DB 345): None while it is open, its Session's state deciding then, and
+    while it waits on its documents (`waiting_on_documents`), its project's
+    standing apart; else that it is done, closed for good or otherwise, that
+    its conversation has gone on, or that no document of it is open."""
+    if item.done_cause_code != TURN_ENDED:
+        return done_refusal(item)
+    latest, open_ = db.execute(_waiting_parts(), {"id": item.id}).one()
+    if not latest:
+        return GONE_ON
+    if not open_:
+        return NONE_OPEN
+    return None
+
+
+@cache
+def _waiting_parts() -> Select[bool, bool]:
+    """`close_refusal`'s statement, built once, of the work item bound as
+    `id`: whether it is the latest of its conversation, and whether a
+    document of that conversation is open."""
+    return (
+        select(_latest_of_conversation(), _documents_open())
+        .select_from(Item)
+        .join(AgentSession, AgentSession.id == Item.id)
+        .where(Item.id == bindparam("id"))
+    )
+
+
+def ended_its_turn(item: Item, session: AgentSession) -> bool:
+    """Whether the worker's run `item`, its Session `session`, is done at its
+    turn's end: done `turn_ended`, or closed for good since, while it waited
+    on its documents, its Session `idle` or `ended` as its turn's end left it
+    (DB 347, 651). One closed for good while open is `stopped` or `failed`,
+    and its turn's end owes no job (DB 348)."""
+    return item.done_cause_code == TURN_ENDED or (
+        item.done_cause_code == CANCELLED
+        and session.state_code in (SessionState.IDLE, SessionState.ENDED)
+    )
+
+
 def close_starts_work(
     db: Session, project: Project, items: Sequence[tuple[Item, Document | None]]
 ) -> set[uuid.UUID]:
@@ -1671,8 +1799,9 @@ def _continuing(db: Session, registered: list[Item]) -> set[uuid.UUID]:
 
 
 def done_refusal(item: Item) -> str | None:
-    """Why a work item takes no Resume and no close: it is done, closed for
-    good or otherwise (DB 347); None while it is open."""
+    """Why a work item takes no Resume: it is done, closed for good or
+    otherwise (DB 347); None while it is open. A close reads it for one done
+    any way but at its turn's end (`close_refusal`)."""
     if item.done_at is None:
         return None
     if item.done_cause_code == CANCELLED:

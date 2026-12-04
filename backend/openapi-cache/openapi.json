@@ -9400,6 +9400,11 @@
               }
             ],
             "description": "Why it stopped, which its stopped line and its session log's tail say: its environment stopped under it, a stop made elsewhere, stopped, being deleted, gone, or in error; or a usage halt's hard stop, by Pilot, its nudge owed, the halt that holds it now, the week's or the five-hour's, or `usage_limit` once neither does; or a job's stop by Pilot at the store's update, `store_update`; null when someone stopped it otherwise, and unless `state` is `stopped` (F26.1, F69.2, F71, F135.6, F144.4)"
+          },
+          "waiting_on_documents": {
+            "description": "Whether it is done at its turn's end and waits on its documents: a worker's run, the latest of its conversation, while a document a run of that conversation registered is open, in a project not archived. Its done line's Close closes it for good, as the server takes it, the documents staying open and continuing nothing; false while it is open, once closed for good, and for a job (F26.8, DB 345, 651)",
+            "title": "Waiting On Documents",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9414,6 +9419,7 @@
           "held_reason",
           "held_running",
           "note",
+          "waiting_on_documents",
           "stopped_at",
           "stopped_by",
           "stopped_cause",
@@ -27296,6 +27302,11 @@
               }
             ],
             "description": "Why it stopped, which its stopped line and its session log's tail say: its environment stopped under it, a stop made elsewhere, stopped, being deleted, gone, or in error; or a usage halt's hard stop, by Pilot, its nudge owed, the halt that holds it now, the week's or the five-hour's, or `usage_limit` once neither does; or a job's stop by Pilot at the store's update, `store_update`; null when someone stopped it otherwise, and unless `state` is `stopped` (F26.1, F69.2, F71, F135.6, F144.4)"
+          },
+          "waiting_on_documents": {
+            "description": "Whether it is done at its turn's end and waits on its documents: a worker's run, the latest of its conversation, while a document a run of that conversation registered is open, in a project not archived. Its done line's Close closes it for good, as the server takes it, the documents staying open and continuing nothing; false while it is open, once closed for good, and for a job (F26.8, DB 345, 651)",
+            "title": "Waiting On Documents",
+            "type": "boolean"
           }
         },
         "required": [
@@ -27310,6 +27321,7 @@
           "held_reason",
           "held_running",
           "note",
+          "waiting_on_documents",
           "stopped_at",
           "stopped_by",
           "stopped_cause",
@@ -28610,6 +28622,11 @@
               }
             ],
             "description": "Why it stopped, which its stopped line and its session log's tail say: its environment stopped under it, a stop made elsewhere, stopped, being deleted, gone, or in error; or a usage halt's hard stop, by Pilot, its nudge owed, the halt that holds it now, the week's or the five-hour's, or `usage_limit` once neither does; or a job's stop by Pilot at the store's update, `store_update`; null when someone stopped it otherwise, and unless `state` is `stopped` (F26.1, F69.2, F71, F135.6, F144.4)"
+          },
+          "waiting_on_documents": {
+            "description": "Whether it is done at its turn's end and waits on its documents: a worker's run, the latest of its conversation, while a document a run of that conversation registered is open, in a project not archived. Its done line's Close closes it for good, as the server takes it, the documents staying open and continuing nothing; false while it is open, once closed for good, and for a job (F26.8, DB 345, 651)",
+            "title": "Waiting On Documents",
+            "type": "boolean"
           }
         },
         "required": [
@@ -28624,6 +28641,7 @@
           "held_reason",
           "held_running",
           "note",
+          "waiting_on_documents",
           "stopped_at",
           "stopped_by",
           "stopped_cause",
@@ -37213,7 +37231,7 @@
     },
     "/api/sessions/{session_id}/close": {
       "post": {
-        "description": "Returns:     200: The work item's status, stopped or failed     401: No one is signed in     403: The caller lacks the editor role     404: No session has the id     409: The caller has not chosen a handle; the session is no work         item's or is Pilot's own; its item is done; its project is         archived; or it is neither stopped nor failed: it runs, starts or         is held, its turn has ended, or its session has ended",
+        "description": "Returns:     200: The work item's status, as it stands     401: No one is signed in     403: The caller lacks the editor role     404: No session has the id     409: The caller has not chosen a handle; the session is no work         item's or is Pilot's own; its item is done and does not wait on         its documents: closed for good, done otherwise than at its turn's         end, its conversation gone on, or no document of it open; its         project is archived; or its item is open and it is neither         stopped nor failed: it runs, starts or is held, its turn has         ended, or its session has ended",
         "operationId": "post__api_sessions_{session_id}_close",
         "parameters": [
           {
@@ -37294,7 +37312,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Close the stopped or failed work item for good, as the signed-in person: its item is done, cancelled by them, with no Undo, and it takes no Resume again. Its session stays stopped or failed and holds its environment no more. Nothing continues its conversation, and its run holds no block. The documents its run put to a person stay open; those it registered before it stopped or failed are read once the request commits, and are then theirs.",
+        "summary": "Close the work item for good, as the signed-in person: one stopped or failed, or one whose turn ended that waits on its documents, the latest run of its conversation while a document of that conversation is open. Its item is done, cancelled by them, at the close, with no Undo, and it takes no Resume again. Its session stays as it stands and holds its environment no more. Nothing continues its conversation, and its run holds no block once the job after its turn, if one is to come or in flight, has ended. The documents its run put to a person stay open; those a stopped or failed one registered are read once the request commits, and are then theirs, and those one whose turn ended registered were read at that end.",
         "tags": [],
         "x-required-role": "editor"
       }

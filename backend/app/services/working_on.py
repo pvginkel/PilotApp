@@ -258,22 +258,23 @@ def _any(condition: ColumnElement[bool]) -> ColumnElement[bool]:
     return func.coalesce(func.bool_or(condition), false())
 
 
-_HOLDING_LENGTH = 5_400
+_HOLDING_LENGTH = 5_500
 """The longest `_holding()` compiles to for PostgreSQL: the one statement of
 the reading over 2,000 characters, kept whole so that every hold is read at
 once."""
 
 
 @cache
-def _holding() -> Select[int, uuid.UUID, bool, bool, bool, bool]:
+def _holding() -> Select[int, uuid.UUID, bool, bool, bool, bool, bool]:
     """Each standing naming that still applies, with what its run makes of
     its Block, one row per Block: `holding`, the run neither handing it back,
     nor done with it, nor ended by a Cancel (DB 299); `going_on`, something
     of the run in flight, a document of it awaiting its read among them, the
     job after its turn placed once it is read; `pulse`, a Session of the run,
     a Work's or the latest job's after one of their turns, queued or held,
-    starting or running. Its length's bound rides on it as the execution
-    option `max_statement_length`."""
+    starting or running; `closed`, a Work of the run closed for good. Its
+    length's bound rides on it as the execution option
+    `max_statement_length`."""
     standing = _standing()
     named = aliased(AgentSession)
     member = _Rows.new()
@@ -311,6 +312,9 @@ def _holding() -> Select[int, uuid.UUID, bool, bool, bool, bool]:
         select(closed.id)
         .where(
             closed.created_by_session_id == member.work.id,
+            # A work item's Item is created by its own Session; its close
+            # for good is `closed`'s.
+            closed.id != member.work.id,
             closed.done_cause_code == CANCELLED,
         )
         .correlate_except(closed)
@@ -334,6 +338,7 @@ def _holding() -> Select[int, uuid.UUID, bool, bool, bool, bool]:
                 _any(member.session.state_code.in_(_PULSING)),
                 _any(job.session.state_code.in_(_PULSING)),
             ).label("pulse"),
+            _any(member.item.done_cause_code == CANCELLED).label("closed"),
         )
         .select_from(standing)
         .join(named, named.id == standing.c.work_id)
@@ -544,13 +549,16 @@ class Reading:
     @cached_property
     def namings(self) -> tuple[Naming, ...]:
         """Every standing naming that still applies, as its run makes of its
-        Block."""
+        Block. A run one of whose Works was closed for good holds it no more
+        once nothing of it is going on: a Work whose turn had ended holds it
+        through the read of its documents and the job after its turn (DB
+        348, 651); one closed while open hands it back already."""
         return tuple(
             Naming(
                 block_id=row.block_id,
                 work_id=row.work_id,
                 research=row.research,
-                holding=row.holding,
+                holding=row.holding and (row.going_on or not row.closed),
                 going_on=row.going_on,
                 pulse=row.pulse,
             )

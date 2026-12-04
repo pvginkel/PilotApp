@@ -267,23 +267,30 @@ def close_session(
     timeline_service: TimelineService = Provide[ServiceContainer.timeline_service],
     db: Session = Provide[ServiceContainer.db_session],
 ) -> Any:
-    """Close the stopped or failed work item for good, as the signed-in
-    person: its item is done, cancelled by them, with no Undo, and it takes
-    no Resume again. Its session stays stopped or failed and holds its
+    """Close the work item for good, as the signed-in person: one stopped or
+    failed, or one whose turn ended that waits on its documents, the latest
+    run of its conversation while a document of that conversation is open.
+    Its item is done, cancelled by them, at the close, with no Undo, and it
+    takes no Resume again. Its session stays as it stands and holds its
     environment no more. Nothing continues its conversation, and its run
-    holds no block. The documents its run put to a person stay open; those it
-    registered before it stopped or failed are read once the request
-    commits, and are then theirs.
+    holds no block once the job after its turn, if one is to come or in
+    flight, has ended. The documents its run put to a person stay open;
+    those a stopped or failed one registered are read once the request
+    commits, and are then theirs, and those one whose turn ended registered
+    were read at that end.
 
     Returns:
-        200: The work item's status, stopped or failed
+        200: The work item's status, as it stands
         401: No one is signed in
         403: The caller lacks the editor role
         404: No session has the id
         409: The caller has not chosen a handle; the session is no work
-            item's or is Pilot's own; its item is done; its project is
-            archived; or it is neither stopped nor failed: it runs, starts or
-            is held, its turn has ended, or its session has ended
+            item's or is Pilot's own; its item is done and does not wait on
+            its documents: closed for good, done otherwise than at its turn's
+            end, its conversation gone on, or no document of it open; its
+            project is archived; or its item is open and it is neither
+            stopped nor failed: it runs, starts or is held, its turn has
+            ended, or its session has ended
     """
     record_service.require_session(session_id)
     person = people_service.require_person(caller(), f"close work item {session_id}")

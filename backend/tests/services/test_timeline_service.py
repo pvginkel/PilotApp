@@ -2244,6 +2244,7 @@ class TestTimeline:
             "held_reason": None,
             "held_running": None,
             "note": None,
+            "waiting_on_documents": False,
             "stopped_at": None,
             "stopped_by": None,
             "stopped_cause": None,
@@ -2755,6 +2756,56 @@ class TestWorkStatus:
 
         assert list(found) == [work.id]
         assert found[work.id].state == SessionState.RUNNING
+
+    def test_a_run_whose_turn_ended_on_its_open_documents_waits_on_them(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+    ) -> None:
+        """DB 345, 651: the latest run of its conversation, done at its turn's
+        end, while a document of that conversation is open, a clarification
+        run that is the latest for the first run's documents; not the first
+        run once its conversation goes on, nor one closed for good, one with
+        no document open, a job, or one of an archived project."""
+        camp = Camp(container, session)
+        writer = camp.worker(conversation="conversation-1")
+        camp.registered(writer, QUESTION)
+        camp.ended(writer)
+        pass_ = camp.job_after(writer)
+        camp.ended(pass_)
+        idle = camp.worker(conversation="conversation-2")
+        camp.ended(idle)
+
+        def waiting(*runs: models.Session) -> list[bool]:
+            found = work_status(
+                session,
+                [run.id for run in runs],
+                unreachable=False,
+                halts=HALTS,
+                slots=SLOTS,
+                estimates=ESTIMATES,
+            )
+            return [found[run.id].waiting_on_documents for run in runs]
+
+        assert waiting(writer, pass_, idle) == [True, False, False]
+
+        clarifying = camp.clarification(pass_, writer)
+        assert waiting(writer, clarifying) == [False, False]
+        camp.ended(clarifying)
+        assert waiting(writer, clarifying) == [False, True]
+
+        camp.project.archived = True
+        session.flush()
+        assert waiting(clarifying) == [False]
+        camp.project.archived = False
+        session.flush()
+
+        container.record_service().close_work(
+            camp.project, clarifying.id, person, "close the run"
+        )
+        session.flush()
+        assert waiting(writer, clarifying) == [False, False]
 
     def test_no_ids_read_nothing(self, session: DbSession) -> None:
         with sent(session) as each:

@@ -23,6 +23,7 @@ from app.models import (
     Item,
     Project,
     Turn,
+    User,
     Work,
     WriterQuestion,
 )
@@ -473,6 +474,38 @@ class TestPassEnded:
         work = session.get_one(Work, clarifying.id)
         # The pass is its role's (DB decision 63).
         assert (work.trigger_code, work.trigger_item_id) == (None, None)
+
+    def test_a_pass_whose_run_was_closed_for_good_places_its_notice_and_no_run(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        """DB 348, 651: its run closed for good while it ran, the notice that
+        run's turn's end owed is placed at its end, and its questions resume
+        no conversation the close ended."""
+        run = _run(session, container, project, environment)
+        give_debrief(session, run)
+        cut_over = _registered(
+            session, container, project, run, CUT_OVER, CUT_OVER_TEXT
+        )
+        asking, turn = _job(
+            session, container, project, WorkTrigger.WORKER_TURN_ENDED, run
+        )
+        _ask(session, turn, cut_over, "D1", "Which Friday?")
+        container.record_service().close_work(
+            project, run.id, person, "close Cutting over"
+        )
+        assert _notices(session, project) == []
+
+        _service(container).pass_ended(asking)
+
+        [notice] = _notices(session, project)
+        assert session.get_one(Work, run.id).debrief_notice_id == notice.id
+        assert _clarifying(session, asking.id) == []
+        assert cut_over.done_at is None
 
     @pytest.mark.parametrize(
         "trigger",

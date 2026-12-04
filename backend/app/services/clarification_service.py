@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
-from app.engine.record import RecordService
+from app.engine.record import RecordService, closed_for_good
 from app.engine.views import ViewService
 from app.models import (
     Block,
@@ -366,17 +366,19 @@ class ClarificationService:
         has the debrief's notice of the run whose turn it took placed now (DB
         609), and, where its Turns asked the writer, every question put to
         the writer by one clarification run placed after it, on that run's
-        conversation (DB 254). A stopped end never reaches it."""
+        conversation (DB 254), unless that run was closed for good since,
+        which ends its conversation (DB 348, 651). A stopped end never
+        reaches it."""
         work = self.db.get_one(Work, session.id)
         if work.trigger_code is not WorkTrigger.WORKER_TURN_ENDED:
             return
         project = self.db.get_one(Project, session.project_id)
         self.record_service.debrief_notice_after_pass(project, work)
         questions = asked(self.db, session.id)
-        if not questions:
-            return
         # The job after a worker's turn names the run.
         assert work.trigger_item_id is not None
+        if not questions or closed_for_good(self.db, work.trigger_item_id):
+            return
         self.session_start_service.clarify(
             self.db,
             project,

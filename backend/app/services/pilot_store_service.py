@@ -650,8 +650,9 @@ class PilotStoreService:
         """The work item's Session stopped by Pilot where it is, as a Stop
         stops it (F86.4, F67.1). The call `tool_use_id`'s effect is "Stopped ·
         <title>". With `reason`, the work item is closed for good in the same
-        act, by Pilot, `reason` on its done line (DB 345, 346): one stopped
-        or failed already as it stands, one a Stop takes stopped first. Its
+        act, by Pilot, `reason` on its done line (DB 345, 346, 651): one
+        stopped or failed already, or one done at its turn's end that waits
+        on its documents, as it stands; one a Stop takes stopped first. Its
         effect is "Closed · <title>", of kind `stopped` as the stop's is (DB
         350).
 
@@ -660,8 +661,9 @@ class PilotStoreService:
             InvalidOperationException: it is no work item, it is a job of
                 Pilot's own (F26.3), or its Session is neither running,
                 starting, held nor idle with its nudge owed; with `reason`,
-                it is done, its project is archived, or its Session is none
-                of those nor stopped nor failed.
+                it is done and does not wait on its documents, its project is
+                archived, or it is open and its Session is none of those nor
+                stopped nor failed.
         """
         self._project(brain)
         item = self._item(brain, item_id)

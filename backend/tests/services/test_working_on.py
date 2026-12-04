@@ -740,6 +740,49 @@ class TestACancel:
         assert found == {asked.id: Cancel(doing.id, (), False, False)}
         assert not found[asked.id].offered
 
+    def test_a_close_of_the_run_waiting_on_its_documents_holds_through_its_job(
+        self, camp: Camp, person: User
+    ) -> None:
+        """DB 348, 651: the run whose turn ended closed for good holds its
+        claim through the job after its turn, the person's once that ends;
+        the document it put to them stays open."""
+        cut_over, doing, asked = self._asking(camp)
+        camp.ended(doing)
+        job = camp.job_after(doing)
+
+        camp.container.record_service().close_work(
+            camp.project, doing.id, person, "close the run"
+        )
+        camp.session.flush()
+
+        claim = camp.block(cut_over, "A1").id
+        assert camp.of(cut_over) == PilotsWork(Doing.DOING, doing.id, True, None)
+        assert holds(Reading(camp.session), [cut_over.id]).held.keys() == {claim}
+
+        camp.ended(job)
+
+        assert (camp.line(doing).done_cause_code, asked.done_at) == ("cancelled", None)
+        assert camp.of(cut_over) is None
+        assert holds(Reading(camp.session), [cut_over.id]).undone == {claim}
+
+    def test_a_close_of_the_run_waiting_on_its_documents_hands_the_claim_back(
+        self, camp: Camp, person: User
+    ) -> None:
+        """DB 348: the job after its turn over, the run held its claim while
+        it waited on the person; the close ends that hold."""
+        cut_over, doing, _ = self._asking(camp)
+        self._waits(camp, doing)
+        claim = camp.block(cut_over, "A1").id
+        assert holds(Reading(camp.session), [cut_over.id]).held.keys() == {claim}
+
+        camp.container.record_service().close_work(
+            camp.project, doing.id, person, "close the run"
+        )
+        camp.session.flush()
+
+        assert camp.of(cut_over) is None
+        assert holds(Reading(camp.session), [cut_over.id]).undone == {claim}
+
     def test_a_researched_block_whose_work_asked_first_is_open_again(
         self, camp: Camp, person: User
     ) -> None:

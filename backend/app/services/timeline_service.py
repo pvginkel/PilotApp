@@ -38,6 +38,7 @@ from app.engine.record import (
     TURN_ENDED,
     RecordService,
     close_starts_work,
+    waiting_on_documents,
 )
 from app.engine.references import Reason, References
 from app.exceptions import RecordNotFoundException
@@ -271,15 +272,16 @@ def _work_rows() -> Select[
     Work,
     bool,
     User,
-    uuid.UUID,
     datetime,
+    bool,
     bool,
 ]:
     """`work_status`'s rows, built once, of the work items bound as `ids`:
     each Session with its Environment's id and name, its Work, its Project's
-    pause, the User who stopped it, the id and creation of the job its
-    Retry placed, and whether its item is done with a debrief. The Work's
-    debrief is left unread: the line shows none of it."""
+    pause, the User who stopped it, the creation of the job its Retry
+    placed, whether its item is done with a debrief, and whether it is done
+    at its turn's end. The Work's debrief is left unread: the line shows
+    none of it."""
     stopper = aliased(User)
     retry = aliased(AgentSession)
     return (
@@ -290,9 +292,9 @@ def _work_rows() -> Select[
             Work,
             Project.paused,
             stopper,
-            retry.id,
             retry.created_at,
             and_(Item.done_at.is_not(None), Work.debrief.is_not(None)),
+            Item.done_cause_code == TURN_ENDED,
         )
         .join(Work, Work.id == AgentSession.id)
         .join(Item, Item.id == AgentSession.id)
@@ -336,7 +338,9 @@ def work_status(
     Retries' the setup (F49); a retried one's names the job its Retry
     placed, created at the press. Its progress is its list of
     steps, in order, each with its why (F145.1). One Pilot closed for good has
-    its reason as its note (DB 346). One done whose session gave its debrief
+    its reason as its note (DB 346). One done at its turn's end that waits on
+    its documents says so, which its done line's Close takes (DB 345, 651;
+    `waiting_on_documents`). One done whose session gave its debrief
     says so, and one still open never does (DB 329). One that runs has the
     time it still takes as it reads now (`estimates`), read for those that
     run alone (F156.8)."""
@@ -425,6 +429,9 @@ def work_status(
         )
     )
     filled = slots.filled(db, waiting) if waiting else {}
+    on_documents = waiting_on_documents(
+        db, [session.id for session, *_, turn_ended in rows if turn_ended]
+    )
     left = estimates.of(
         db,
         [
@@ -500,6 +507,7 @@ def work_status(
             held_reason=held[session.id].reason if session.id in held else None,
             held_running=held[session.id].running if session.id in held else None,
             note=work.done_note,
+            waiting_on_documents=session.id in on_documents,
             stopped_at=(
                 session.stopped_at
                 if session.state_code is SessionState.STOPPED
@@ -517,7 +525,9 @@ def work_status(
                 else session.nudge_owed_at is not None
             ),
             retried=(
-                None if retry_id is None else RetriedSchema(id=retry_id, at=retried_at)
+                None
+                if work.retried_by_id is None
+                else RetriedSchema(id=work.retried_by_id, at=retried_at)
             ),
             progress=progress.get(session.id, []),
             debriefed=debriefed,
@@ -534,9 +544,9 @@ def work_status(
             work,
             _,
             stopped_by,
-            retry_id,
             retried_at,
             debriefed,
+            _,
         ) in rows
     }
 

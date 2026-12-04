@@ -135,7 +135,7 @@ from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.chats import ChatWriter, open_chat
-from tests.support.debriefs import give_debrief
+from tests.support.debriefs import give_debrief, pass_after
 from tests.support.estimates import ESTIMATES
 from tests.support.fake_controller import (
     FAKE_CONTROLLER_TOKEN,
@@ -5921,7 +5921,8 @@ class TestClose:
             )
 
         assert raised.value.message == (
-            "Cannot close Renaming the badge because it is done"
+            "Cannot close Renaming the badge because no document of its"
+            " conversation is open"
         )
 
     def test_one_closed_already_is_refused(
@@ -8464,6 +8465,228 @@ class TestContinueRun:
 
 
 @pytest.mark.usefixtures("continues")
+def _waiting_run(
+    db: DbSession, container: ServiceContainer, fake: _Recording, project: Project
+) -> tuple[models.Session, Item, Item]:
+    """A work item's run whose turn ended on its conversation and waits on its
+    two documents, read at its end and open (DB 345): the run, its
+    refinement and its survey."""
+    run = _ended_run(db, container, fake, project)
+    refinement = _read_at_its_end(
+        db, container, fake, project, run, REFINEMENT, REFINEMENT_TEXT
+    )
+    survey = _read_at_its_end(db, container, fake, project, run, SURVEY, SURVEY_TEXT)
+    clear_after_commit_callbacks()
+    return run, refinement, survey
+
+
+def _later_run(
+    db: DbSession,
+    container: ServiceContainer,
+    project: Project,
+    run: models.Session,
+) -> models.Session:
+    """The clarification run of the pass after `run`'s turn, on its
+    conversation, its own turn ended and its work item done (DB 254)."""
+    pass_ = pass_after(db, container, project, run)
+    container.record_service().work_done(pass_.id, datetime.now(UTC))
+    later = models.Session(
+        project_id=project.id,
+        environment_id=run.environment_id,
+        kind_code="work",
+        conversation_id=run.conversation_id,
+        cwd=CWD,
+        agent="writer",
+        token_hash=uuid.uuid4().hex,
+        state_code=SessionState.IDLE,
+        turns=1,
+    )
+    db.add(later)
+    db.flush()
+    records = container.record_service()
+    records.place_work(project, later, "Clarify refinement.md", repo=REPO)
+    db.add(ClarificationRun(id=later.id, pass_id=pass_.id))
+    records.work_done(later.id, datetime.now(UTC))
+    db.flush()
+    return later
+
+
+@pytest.mark.usefixtures("continues")
+class TestCloseOfARunWaitingOnItsDocuments:
+    """The close for good of a work item whose turn ended, the latest run of
+    its conversation, while a document of that conversation is open (DB 345,
+    347 to 349, 651; the requirements' D1, "Close on its line")."""
+
+    def test_a_persons_close_takes_it_as_it_stands_and_makes_nothing_again(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """DB 651: its done state is written anew at the close; its read, the
+        job after its turn and its debrief's notice are its turn's end's, and
+        the close makes none of them."""
+        run, refinement, survey = _waiting_run(session, container, fake, project)
+        give_debrief(session, run)
+        before = datetime.now(UTC)
+
+        closed = container.session_start_service().close(session, run.id, person)
+
+        item = session.get_one(Item, run.id)
+        assert _done(session, run.id) == (True, "cancelled", person.id, None)
+        assert item.done_at is not None
+        assert item.done_at >= before.replace(microsecond=0)
+        assert closed.state_code == SessionState.IDLE
+        assert (refinement.done_at, survey.done_at) == (None, None)
+        assert "_ReadStart" not in _callbacks()
+        assert _jobs_after(session, run.id) == []
+        assert session.get_one(Work, run.id).debrief_notice_id is None
+
+    def test_pilots_close_takes_it_with_its_reason(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        run, _, _ = _waiting_run(session, container, fake, project)
+        pilot = session.get_one(User, _pilot_id(session))
+
+        container.session_start_service().close(session, run.id, pilot, reason=REASON)
+
+        assert _done(session, run.id) == (True, "cancelled", pilot.id, REASON)
+        assert _read(session, run.id).state_code == SessionState.IDLE
+
+    def test_its_documents_answered_afterwards_continue_nothing(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """DB 348, 651: no close of a document of its conversation continues
+        it; each owes its write-back as any other."""
+        run, refinement, survey = _waiting_run(session, container, fake, project)
+        container.session_start_service().close(session, run.id, person)
+
+        records = container.record_service()
+        records.answer(_document(session, refinement), "D1", person, "The lake")
+        records.reviewed(survey, person)
+
+        assert (refinement.done_at is not None, survey.done_at is not None) == (
+            True,
+            True,
+        )
+        assert (
+            session.scalars(
+                select(Work).where(Work.trigger_item_id.in_([refinement.id, survey.id]))
+            ).all()
+            == []
+        )
+        assert (refinement.consumed_at, survey.consumed_at) == (None, None)
+
+    def test_a_clarification_run_that_is_the_latest_takes_it_for_the_first_runs(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """DB 345: the first run's documents keep its conversation waiting on
+        the latest run, which takes the close; the first one's conversation
+        has gone on."""
+        run, refinement, survey = _waiting_run(session, container, fake, project)
+        later = _later_run(session, container, project, run)
+        starts = container.session_start_service()
+
+        with pytest.raises(InvalidOperationException) as refused:
+            starts.close(session, run.id, person)
+        starts.close(session, later.id, person)
+
+        assert refused.value.message == (
+            "Cannot close Refining the camp because its conversation has gone on"
+        )
+        assert _done(session, later.id) == (True, "cancelled", person.id, None)
+        records = container.record_service()
+        records.answer(_document(session, refinement), "D1", person, "The lake")
+        records.reviewed(survey, person)
+        assert (
+            session.scalars(
+                select(Work).where(Work.trigger_item_id.in_([refinement.id, survey.id]))
+            ).all()
+            == []
+        )
+
+    def test_one_its_conversation_has_gone_on_from_is_refused(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        run, _, _ = _answered_and_reviewed(session, container, fake, project, person)
+        continuation = _continuation(session, run)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            container.session_start_service().close(session, run.id, person)
+
+        assert refused.value.message == (
+            "Cannot close Refining the camp because its conversation has gone on"
+        )
+        assert _done(session, run.id) == (True, "turn_ended", None, None)
+        assert _read(session, continuation.id).state_code == SessionState.STARTING
+
+    def test_one_of_an_archived_project_is_refused(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        run, _, _ = _waiting_run(session, container, fake, project)
+        project.archived = True
+        session.flush()
+
+        with pytest.raises(InvalidOperationException) as refused:
+            container.session_start_service().close(session, run.id, person)
+
+        assert refused.value.message == (
+            "Cannot close Refining the camp because its project is archived"
+        )
+        assert _done(session, run.id) == (True, "turn_ended", None, None)
+
+    def test_one_closed_already_is_refused(
+        self,
+        container: ServiceContainer,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        run, _, _ = _waiting_run(session, container, fake, project)
+        starts = container.session_start_service()
+        starts.close(session, run.id, person)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            starts.close(
+                session,
+                run.id,
+                session.get_one(User, _pilot_id(session)),
+                reason=REASON,
+            )
+
+        assert refused.value.message == (
+            "Cannot close Refining the camp because it is closed for good"
+        )
+        assert _done(session, run.id) == (True, "cancelled", person.id, None)
+
+
 class TestRunContinuation:
     """A continuation's start writes back what the documents it carries owe
     before it brings the run's environment up, never resets it, and sends its

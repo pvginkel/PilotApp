@@ -938,8 +938,8 @@ class TestStopSession:
 
 
 class TestCloseSession:
-    """`POST /api/sessions/<id>/close`: a stopped or failed work item closed
-    for good (DB 345 to 350)."""
+    """`POST /api/sessions/<id>/close`: a stopped or failed work item, or one
+    waiting on its documents, closed for good (DB 345 to 350, 651)."""
 
     @pytest.mark.parametrize("state", [SessionState.STOPPED, SessionState.FAILED])
     def test_it_closes_the_work_item_for_good_and_answers_its_status_as_it_stands(
@@ -1037,6 +1037,74 @@ class TestCloseSession:
         )
         assert again.get_json()["error"] == (
             "Cannot close Build the camp because it is closed for good"
+        )
+
+    def test_one_waiting_on_its_documents_is_closed_and_its_timeline_says_so(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        """DB 345, 651: its turn ended, the latest of its conversation, a
+        document of it open; its line offers the Close until it is taken."""
+        run = _work_item(
+            container, session, project, project_session, SessionState.IDLE
+        )
+        run.conversation_id = "conversation-camp"
+        registered = (
+            container.document_service()
+            .register(project, run, "/work/Example/docs/camp.md")
+            .item
+        )
+        container.record_service().work_done(run.id, datetime.now(UTC))
+        session.flush()
+        sign_in(client, SUBJECT)
+
+        def line() -> dict[str, Any]:
+            items = client.get(f"/api/projects/{project.id}/timeline").get_json()
+            return next(entry for entry in items["items"] if entry["id"] == str(run.id))
+
+        assert line()["work"]["waiting_on_documents"] is True
+
+        response = client.post(f"/api/sessions/{run.id}/close")
+
+        assert response.status_code == 200, response.get_json()
+        body = response.get_json()
+        assert (body["state"], body["waiting_on_documents"]) == ("idle", False)
+        entry = line()
+        assert (entry["done"]["cause"], entry["done"]["by"]["handle"]) == (
+            "cancelled",
+            "ada",
+        )
+        assert entry["work"]["waiting_on_documents"] is False
+        assert session.get_one(Item, registered.id).done_at is None
+
+    def test_one_done_with_no_document_open_is_409(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        run = _work_item(
+            container, session, project, project_session, SessionState.IDLE
+        )
+        run.conversation_id = "conversation-camp"
+        container.record_service().work_done(run.id, datetime.now(UTC))
+        session.flush()
+        sign_in(client, SUBJECT)
+
+        response = client.post(f"/api/sessions/{run.id}/close")
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot close Build the camp because no document of its conversation"
+            " is open"
         )
 
     def test_a_session_with_no_work_item_is_409(

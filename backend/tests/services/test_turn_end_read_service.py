@@ -865,6 +865,45 @@ class TestTurnEndReadServiceRunClosed:
         assert block.handed_at is not None and block.handed_at >= before
 
 
+class TestTurnEndReadServiceRunClosedWaiting:
+    """A run closed for good while its documents awaited the read its turn's
+    end owed (DB 345, 651)."""
+
+    def test_it_has_its_read_and_the_job_after_its_turn_with_its_last(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        reads: TurnEndReadService,
+        fake_controller: ServedFakeController,
+        project: Project,
+        person: User,
+        run: models.Session,
+    ) -> None:
+        """The close is no turn's end: what that end owed is made as it owes
+        it, after the close."""
+        fake_controller.put_file(ENV, OTHER, SURVEY.encode())
+        run.conversation_id = "conv-camp"
+        first = _register(container, project, run)
+        second = _register(container, project, run, OTHER)
+        _end(session, container, run)
+        # The relay's end of the turn writes its time on the Session.
+        run.turn_ended_at = datetime.now(UTC)
+        container.record_service().close_work(
+            project, run.id, person, "close Refining the camp"
+        )
+        session.flush()
+
+        _read(reads, run.id)
+
+        assert _document(session, first).published_text == TEXT
+        assert _document(session, second).published_text == SURVEY
+        assert (first.done_at, second.done_at) == (None, None)
+        places = [
+            _place(item, _document(session, item).path) for item in (first, second)
+        ]
+        assert _jobs_after(session, run) == [f"Pre-ruling {places[0]} and {places[1]}"]
+
+
 def _pending() -> set[str]:
     """The kinds of the after-commit callbacks the transaction holds."""
     return {

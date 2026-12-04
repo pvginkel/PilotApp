@@ -64,7 +64,7 @@ from app.services.session_scope import STORE_REPO
 from app.services.timeline_service import waiting_on
 from app.services.working_on import Reading
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.debriefs import pass_after, placed_notice
+from tests.support.debriefs import give_debrief, pass_after, placed_notice
 from tests.support.fake_sidecar import FakeSidecar
 from tests.support.locks import in_thread, lock_waits
 from tests.support.pilot_notes import a_turn, noted
@@ -4432,7 +4432,10 @@ class TestRecordServiceCloseWork:
 
     @pytest.mark.parametrize(
         ("closed", "reason"),
-        [("for good", "it is closed for good"), ("at its turn's end", "it is done")],
+        [
+            ("for good", "it is closed for good"),
+            ("at its turn's end", "no document of its conversation is open"),
+        ],
     )
     def test_a_done_one_is_refused_and_stays_as_it_was_closed(
         self,
@@ -4532,6 +4535,108 @@ class TestRecordServiceCloseWork:
 
         (work,) = _continuations(session, project)
         assert session.get_one(models.Session, work.id).conversation_id == "conv-1"
+
+
+class TestRecordServiceCloseOfARunWaitingOnItsDocuments:
+    """The close for good of a work item done at its turn's end, the latest
+    of its conversation, while a document of that conversation is open (DB
+    345, 651)."""
+
+    REASON = "Replaced by the refining that takes the hill in"
+
+    def test_its_done_state_is_written_anew_by_its_closer(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        """DB 346, 651: `done_at` the close's time, `cancelled`, by Pilot,
+        its reason its note; its document stays open."""
+        run = _ended_run(container, project, project_session)
+        decision, _ = _registered(session, container, project, run, DECISION)
+        turned = session.get_one(Item, run.id).done_at
+        pilot = _agent(session)
+
+        container.record_service().close_work(
+            project, run.id, pilot, "close Refining", note=self.REASON
+        )
+
+        item = session.get_one(Item, run.id)
+        assert item.done_at is not None and turned is not None
+        assert item.done_at >= turned.replace(microsecond=0)
+        assert _done(item) == (item.done_at, "cancelled", pilot.id)
+        assert session.get_one(Work, run.id).done_note == self.REASON
+        assert decision.done_at is None
+
+    def test_its_document_closed_afterwards_continues_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        project_session: models.Session,
+        person: User,
+    ) -> None:
+        """DB 348, 651: the close is its conversation's end; the document's
+        close owes its write-back as any other."""
+        run = _ended_run(container, project, project_session)
+        decision, document = _registered(session, container, project, run, DECISION)
+        records = container.record_service()
+        records.close_work(project, run.id, person, "close Refining")
+
+        with scoped_session(container):
+            records.answer(document, "D1", person, "Tunnel")
+
+        assert decision.done_cause_code == "answered"
+        assert _owed_events(engine_events) == [WriteBackOwed(run.id)]
+        assert _continuations(session, project) == []
+        assert decision.consumed_at is None
+
+    def test_it_places_no_debrief_notice_its_pass_places_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        person: User,
+    ) -> None:
+        """DB 609, 651: the notice its turn's end owed is the pass's to place,
+        before the close or after it, and the close places none."""
+        run = _ended_run(container, project, project_session)
+        _registered(session, container, project, run, DECISION)
+        give_debrief(session, run)
+        records = container.record_service()
+
+        records.close_work(project, run.id, person, "close Refining")
+
+        assert _notices(session, project) == []
+        _pass_ends(session, container, project, run, datetime.now(UTC))
+        [(_, carried)] = _notices(session, project)
+        assert carried == {run.id}
+
+    def test_one_its_conversation_has_gone_on_from_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        run = _ended_run(container, project, project_session)
+        _registered(session, container, project, run, DECISION)
+        later = _stopped_work(session, container, project, environment, "conv-1")
+        records = container.record_service()
+        records.work_done(later.id, datetime.now(UTC))
+
+        with pytest.raises(InvalidOperationException) as refused:
+            records.close_work(project, run.id, person, "close Refining")
+
+        assert refused.value.message == (
+            "Cannot close Refining because its conversation has gone on"
+        )
+        assert _done(session.get_one(Item, run.id))[1:] == ("turn_ended", None)
 
 
 def _debriefed_run(

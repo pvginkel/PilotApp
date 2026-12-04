@@ -1333,6 +1333,7 @@ class TestGetTimeline:
             "held_reason": None,
             "held_running": None,
             "note": None,
+            "waiting_on_documents": False,
             "stopped_at": None,
             "stopped_by": None,
             "stopped_cause": None,

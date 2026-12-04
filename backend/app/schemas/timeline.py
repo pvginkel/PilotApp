@@ -949,6 +949,17 @@ class WorkSchema(BaseModel):
         ),
         examples=["Replaced by the filing that takes P-191 in"],
     )
+    waiting_on_documents: bool = Field(
+        description=(
+            "Whether it is done at its turn's end and waits on its documents: "
+            "a worker's run, the latest of its conversation, while a document "
+            "a run of that conversation registered is open, in a project not "
+            "archived. Its done line's Close closes it for good, as the server "
+            "takes it, the documents staying open and continuing nothing; "
+            "false while it is open, once closed for good, and for a job "
+            "(F26.8, DB 345, 651)"
+        )
+    )
     stopped_at: datetime | None = Field(
         description=(
             'When it was stopped, its "Stopped · <time>"; null unless `state` is '

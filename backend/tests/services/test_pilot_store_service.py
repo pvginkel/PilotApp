@@ -1622,6 +1622,68 @@ class TestPilotStoreServiceStopWork:
         [effect] = _effects(session)
         assert (effect.kind_code, effect.item_id) == (EffectKind.STOPPED, work.id)
 
+    def test_with_a_reason_one_waiting_on_its_documents_is_closed_as_it_stands(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """DB 345, 350, 651: done at its turn's end, the latest of its
+        conversation, a document of it open: its Session stays as that end
+        left it, the document open, and the call's one Effect is of kind
+        `stopped`."""
+        run = _brain(session, project, environment)
+        work = _work(session, container, project, SessionState.IDLE)
+        work.environment_id = environment.id
+        work.conversation_id = "conversation-tent"
+        session.flush()
+        registered = (
+            container.document_service()
+            .register(project, work, "/work/Example/docs/tent.md")
+            .item
+        )
+        container.record_service().work_done(work.id, datetime.now(UTC))
+        pilot = _pilot(session)
+
+        line = _service(container).stop_work(
+            _admitted(run), work.id, TOOL_USE_ID, reason=CLOSE_REASON
+        )
+        clear_after_commit_callbacks()
+
+        assert work.state_code == SessionState.IDLE
+        item = session.get_one(Item, work.id)
+        assert (item.done_cause_code, item.done_by_user_id) == ("cancelled", pilot.id)
+        assert session.get_one(Work, work.id).done_note == CLOSE_REASON
+        assert registered.done_at is None
+        assert (line.verb, line.label) == ("Closed", "Pitching the tent")
+        [effect] = _effects(session)
+        assert (effect.kind_code, effect.item_id) == (EffectKind.STOPPED, work.id)
+
+    def test_with_a_reason_one_done_with_no_document_open_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        run = _brain(session, project, environment)
+        work = _work(session, container, project, SessionState.IDLE)
+        work.conversation_id = "conversation-tent"
+        container.record_service().work_done(work.id, datetime.now(UTC))
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _service(container).stop_work(
+                _admitted(run), work.id, TOOL_USE_ID, reason=CLOSE_REASON
+            )
+
+        assert refused.value.message == (
+            "Cannot close Pitching the tent because no document of its"
+            " conversation is open"
+        )
+        assert session.get_one(Item, work.id).done_cause_code == "turn_ended"
+        assert _effects(session) == []
+
     def test_with_a_reason_an_item_that_is_no_work_item_is_refused(
         self,
         session: DbSession,

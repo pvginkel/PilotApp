@@ -121,8 +121,9 @@ class JobService:
         """The job after the turn of the worker's run `run_id` (design 3 §5.3,
         D2), in the caller's transaction, which holds the project's row
         exclusively, read as the lock found it, and in which the run is done
-        `turn_ended` and no document it registered awaits its read: placed
-        now, its trigger item the run, titled by the documents the run
+        `turn_ended`, or closed for good since while it waited on its
+        documents (DB 651), and no document it registered awaits its read:
+        placed now, its trigger item the run, titled by the documents the run
         registered. None in a project finished or archived, or for a run whose
         job was placed already: one per run.
 

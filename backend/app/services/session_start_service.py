@@ -142,7 +142,7 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.engine.record import ARCHIVED, done_refusal
+from app.engine.record import ARCHIVED, close_refusal, done_refusal
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
@@ -301,8 +301,9 @@ _CLOSE_REFUSALS = {
     SessionState.IDLE: "its turn has ended",
     SessionState.ENDED: "its session has ended",
 }
-"""Why a work item neither `stopped` nor `failed` takes no close for good (DB
-345); Pilot's close meets the last two alone, stopping what a Stop takes."""
+"""Why an open work item neither `stopped` nor `failed` takes no close for
+good (DB 345); Pilot's close meets the last two alone, stopping what a Stop
+takes."""
 
 _RESUMABLE = (SessionState.STOPPED, SessionState.FAILED)
 
@@ -1266,16 +1267,22 @@ class SessionStartService:
     ) -> AgentSession:
         """A work item's close for good, in the caller's transaction (DB 345
         to 350): a person's Close, taken while its Session is `stopped`,
-        whoever stopped it, or `failed`; or, with `reason`, Pilot's, which
-        closes one stopped or failed already as it stands and first stops, by
-        Pilot, one its Stop takes (`stop`). The item is done `cancelled` by
-        `user`, with `reason` its Work's `done_note`
-        (`RecordService.close_work`). The Session stays `stopped` or
-        `failed`, as it was written, owed its nudge no more, its Hold ended,
-        and holds its environment no more (`EnvironmentService`). A Block its run held until this close is
-        handed to the person at it (`hand_over`). The
-        documents it registered are read once this commits, or once its
-        stopped turn has ended (`TurnEndReadService.run_closed`).
+        whoever stopped it, or `failed`, or while it waits on its documents,
+        done at its turn's end, the latest of its conversation, a document of
+        that conversation open (`close_refusal`); or, with `reason`, Pilot's,
+        which takes those as they stand and first stops, by Pilot, one its
+        Stop takes (`stop`). The item is done `cancelled` by `user`, with
+        `reason` its Work's `done_note` (`RecordService.close_work`). The
+        Session stays as it stands, `stopped` or `failed`, or `idle` or
+        `ended` where its turn had ended, owed its nudge no more, its Hold
+        ended, and holds its environment no more (`EnvironmentService`). A
+        Block its run held until this close is handed to the person at it
+        (`hand_over`), but through the job after its turn while that is to
+        come or in flight. The documents an open one registered are read once
+        this commits, or once its stopped turn has ended
+        (`TurnEndReadService.run_closed`); one whose turn had ended had its
+        read, the job after its turn and its debrief's notice from that end,
+        and the close makes none of them again (DB 651).
 
         The project's row is locked exclusively, as an item's close locks it,
         so the close and a Resume, an Archive, or the close of a document of
@@ -1283,15 +1290,17 @@ class SessionStartService:
         interleave.
 
         Returns:
-            The Session, `stopped` or `failed`
+            The Session, as it stands
 
         Raises:
             RecordNotFoundException: No Session has the id
             InvalidOperationException: The Session is no work item's or is a
-                job's, Pilot's own (F26.3); its item is done; its project is
-                archived; or it is neither stopped nor failed, and `reason`
-                is none or its Stop would not take it: its turn ended, or its
-                session ended
+                job's, Pilot's own (F26.3); its item is done and does not
+                wait on its documents: closed for good, done otherwise than
+                at its turn's end, its conversation gone on, or no document
+                of it open; its project is archived; or its item is open, it
+                is neither stopped nor failed, and `reason` is none or its
+                Stop would not take it: its turn ended, or its session ended
         """
         operation = f"close {_work_named(db, session_id)}"
         records = self._records(db)
@@ -1303,15 +1312,17 @@ class SessionStartService:
             raise InvalidOperationException(operation, "it is no work item")
         if session.kind_code == JOB_KIND:
             raise InvalidOperationException(operation, PILOTS_OWN)
-        refusal = done_refusal(db.get_one(Item, session_id, populate_existing=True))
+        item = db.get_one(Item, session_id, populate_existing=True)
+        refusal = close_refusal(db, item)
         if refusal is None and project.archived:
             refusal = ARCHIVED
         if refusal is not None:
             raise InvalidOperationException(operation, refusal)
+        waiting = item.done_at is not None
         before = session.state_code
         at = datetime.now(UTC)
         handing = sides(db, project.id)
-        if before not in _RESUMABLE:
+        if not waiting and before not in _RESUMABLE:
             if reason is not None and before in STOPPABLE:
                 self._stop(db, session, user, at)
             elif (
@@ -1328,9 +1339,14 @@ class SessionStartService:
         session.nudge_owed_at = None
         turn_hold(db, session, None, at)
         hand_over(db, handing, at)
-        self._container.turn_end_read_service().run_closed(db, session)
+        if not waiting:
+            self._container.turn_end_read_service().run_closed(db, session)
         logger.info(
-            "Session %s closed for good by %s, %s", session_id, user.handle, before
+            "Session %s closed for good by %s, %s%s",
+            session_id,
+            user.handle,
+            before,
+            ", waiting on its documents" if waiting else "",
         )
         return session
 
