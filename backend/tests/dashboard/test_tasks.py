@@ -8,6 +8,7 @@ import json
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from queue import Empty
 from typing import Any
 
 import pytest
@@ -36,6 +37,7 @@ from tests.support.dashboard import (
     record,
     waiting,
 )
+from tests.support.tasks import after, holding
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -265,6 +267,40 @@ class TestCountsStarter:
                 assert read.execute(text("SELECT 1")).scalar_one() == 1
 
         found = container.task_service().get_task_status(started.task_id)
+        assert found is not None
+        assert found.status == TaskStatus.CANCELLED
+
+    def test_a_task_whose_stream_ended_before_it_ran_never_answers(
+        self,
+        committed: Flask,
+        streams: dict[str, SSEConnection],
+        bounds: Bounds,
+    ) -> None:
+        container = committed.container
+        tasks = container.task_service()
+        manager = container.sse_connection_manager()
+        view = _view(committed)
+
+        with holding(tasks) as held:
+            started = container.counts_starter().start(
+                container.attribute_counts_task(), "ada", "ada-1", view=view, now=NOW
+            )
+            manager.on_disconnect(streams["ada-1"])
+            again = manager.on_connect("ada-1", "ada")
+            after(tasks, held)
+
+        frames: list[str] = []
+        try:
+            while True:
+                frame = again.next_frame(timeout=0)
+                assert frame is not None
+                frames.append(frame)
+        except Empty:
+            pass
+        finally:
+            manager.on_disconnect(again)
+        assert [frame for frame in frames if started.task_id in frame] == []
+        found = tasks.get_task_status(started.task_id)
         assert found is not None
         assert found.status == TaskStatus.CANCELLED
 
