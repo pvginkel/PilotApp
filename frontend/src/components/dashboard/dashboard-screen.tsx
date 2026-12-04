@@ -178,7 +178,7 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
           </div>
         </section>
       </div>
-      <DragLayer heads={heads} />
+      {heads !== null && <DragLayer layer={heads.layer} />}
     </>
   );
 }

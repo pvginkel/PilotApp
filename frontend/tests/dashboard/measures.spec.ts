@@ -4,13 +4,13 @@
  * largest first and then the other way, with the arrow of the sort and at its right, under the
  * pointer, the menu's sign and a ×, the last measure having none; its panel holds the aggregate and
  * the grain, staying open over a change; a heading dragged moves its column, a line marking the
- * drop, Esc putting it back, the walk's event leaving a drag under way alone; + Measure leads the
- * head's right group, the catalogue's measures in their groups; where the By refuses a measure the
- * card says which. A sort and a change of the measures replace the entry (F160.4). Within a tab a
- * By's sort is kept through a drill down and up and a By picked, the link's the first it remembers,
- * one on a measure hidden forgotten, a sort following its column through a change of aggregate or
- * grain; the tab keeps them in the browser (F161.1). The figures are the tally's (`TALLY`), on two
- * projects of the spec's own.
+ * drop, Esc putting it back, the walk's event leaving a drag under way alone, the name and the line
+ * drawn by hand as each move is handled (F164.1); + Measure leads the head's right group, the
+ * catalogue's measures in their groups; where the By refuses a measure the card says which. A sort
+ * and a change of the measures replace the entry (F160.4). Within a tab a By's sort is kept through
+ * a drill down and up and a By picked, the link's the first it remembers, one on a measure hidden
+ * forgotten, a sort following its column through a change of aggregate or grain; the tab keeps them
+ * in the browser (F161.1). The figures are the tally's (`TALLY`), on two projects of the spec's own.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -265,6 +265,45 @@ test.describe('A measure’s heading', () => {
     await expect(dashboard.dropMark).toBeVisible();
     await page.mouse.up();
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Pilot turns', 'Calls']);
+  });
+
+  test('dragged, draws its name at the pointer and the drop’s line by hand as each move is handled, not in a render after it (F164.1)', async ({
+    page,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+  }) => {
+    const { recipeBox, chip } = await tally(people, projects, collection);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&m=turns.count&${chip}&col=none`)}`);
+    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Calls', 'Pilot turns']);
+    const grip = (await dashboard.measure('Pilot turns').head.boundingBox())!;
+    const from = await middle(dashboard.measure('Pilot turns').sort);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 12, from.y, { steps: 3 });
+    await expect(dashboard.dragGhost).toHaveText('Pilot turns');
+
+    // A listener added after the drag's own runs after it within each move, and reads what that move drew.
+    await page.evaluate(() => {
+      const seen: { x: number; ghost: number; mark: boolean }[] = [];
+      window.addEventListener('pointermove', (move) => {
+        const ghost = document.querySelector('[data-testid="dashboard.drag-ghost"]')!.getBoundingClientRect();
+        seen.push({ x: move.clientX, ghost: ghost.left, mark: document.querySelector('[data-testid="dashboard.drop-mark"]') !== null });
+      });
+      (window as unknown as { seen: typeof seen }).seen = seen;
+    });
+    const cost = (await dashboard.measure('Cost').head.boundingBox())!;
+    await page.mouse.move(cost.x + 2, from.y, { steps: 8 });
+
+    const seen = await page.evaluate(() => (window as unknown as { seen: { x: number; ghost: number; mark: boolean }[] }).seen);
+    expect(seen.length).toBeGreaterThan(1);
+    for (const each of seen) expect(Math.abs(each.x - each.ghost - (from.x - grip.x))).toBeLessThan(1);
+    expect(seen.at(-1)!.mark).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Calls', 'Pilot turns']);
   });
 
   test('stays in sight while the rows scroll', async ({ page, people, shell, dashboard }) => {

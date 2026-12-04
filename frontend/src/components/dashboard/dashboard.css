@@ -549,6 +549,7 @@
 
   /* A heading dragged: its name following the pointer, and a line in the primary, a dot at each
      end, where it would drop. */
+  .dash .dash-draglayer { display: contents; }
   .dash .dash-dragghost { position: fixed; z-index: 30; padding: 1px 8px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--card)); box-shadow: var(--shadow-lg); font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; }
   .dash .dash-dropmark { position: fixed; z-index: 29; width: 2px; background: hsl(var(--primary)); pointer-events: none; }
   .dash .dash-dropmark::before, .dash .dash-dropmark::after { content: ""; position: absolute; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--primary)); }

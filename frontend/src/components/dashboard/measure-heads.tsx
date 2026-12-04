@@ -66,7 +66,7 @@ export function MeasureHead({ heads, j, cut }: MeasureHeadProps) {
   return (
     <div
       ref={anchor}
-      className={cn('dash-mhead', sorted !== null && 'on', open && 'open', answered.refused !== null && 'refused', heads.drag?.from === j && 'dragging')}
+      className={cn('dash-mhead', sorted !== null && 'on', open && 'open', answered.refused !== null && 'refused', heads.dragged === j && 'dragging')}
       onPointerDown={(event) => heads.press(j, event)}
       onPointerEnter={() => setPointed(true)}
       onPointerLeave={() => setPointed(false)}
@@ -230,18 +230,12 @@ function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefO
   );
 }
 
-/** A heading dragged: its name following the pointer, and the line marking where it would drop. */
-export function DragLayer({ heads }: { heads: Heads | null }) {
-  const drag = heads?.drag;
-  if (drag == null) return null;
-  return (
-    <>
-      <div className="dash-dragghost" style={{ left: drag.left, top: drag.top }} data-testid="dashboard.drag-ghost">
-        {drag.name}
-      </div>
-      {drag.mark !== null && <div className="dash-dropmark" style={drag.mark} data-testid="dashboard.drop-mark" />}
-    </>
-  );
+/**
+ * The node a heading's drag draws into by hand, its name following the pointer and the line marking
+ * where it would drop: rendered empty, with no children for React to reconcile (F164.1).
+ */
+export function DragLayer({ layer }: { layer: Heads['layer'] }) {
+  return <div ref={layer} className="dash-draglayer" />;
 }
 
 /** + Measure, which leads the card head's right group: the catalogue's measures in their groups, one picked joining the columns at their end. */

@@ -11,12 +11,14 @@
  * moves it; a release there moves it, Esc or a release on its own place leaves it, and the
  * release's click sorts nothing. What a drag holds is the page's, read on each move from the
  * columns' extents the presentation marks with `data-slot`, the measure's place: the walk's event
- * reading the rows again under it leaves it as it is. Where the rows keep the first measure's sort
- * by default, a move pins it to that measure, which would otherwise hand it to the new first one.
- * Each of these moves replaces the entry (F160.4), the mockup's.
+ * reading the rows again under it leaves it as it is. Its name and the line are drawn by hand into
+ * the node `DragLayer` renders empty (F164.1), so that a move renders nothing; the card renders as
+ * a heading lifts and as its drag ends. Where the rows keep the first measure's sort by default, a
+ * move pins it to that measure, which would otherwise hand it to the new first one. Each of these
+ * moves replaces the entry (F160.4), the mockup's.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { useViewWords } from '@/hooks/use-view-words';
 import type { Words } from '@/lib/dashboard/describe';
 import { changed, measureNames, moved, removed } from '@/lib/dashboard/measures';
@@ -33,18 +35,6 @@ type Place = (state: ViewState, replace?: boolean) => void;
 /** The pointer's travel that lifts a heading, in pixels. */
 const LIFT = 4;
 
-/** A heading lifted and dragged. */
-interface Drag {
-  /** Its measure's place among the columns, and its name. */
-  from: number;
-  name: string;
-  /** Where its name is drawn, following the pointer. */
-  left: number;
-  top: number;
-  /** The line marking the drop, where it moves the column. */
-  mark: { left: number; top: number; height: number } | null;
-}
-
 /** The headings of the view drawn: what they read and what they do. */
 export interface Heads {
   state: ViewState;
@@ -57,7 +47,10 @@ export interface Heads {
   open: number | null;
   toggle: (j: number) => void;
   close: () => void;
-  drag: Drag | null;
+  /** The heading lifted and dragged, by its measure's place. */
+  dragged: number | null;
+  /** The node its name and the drop line are drawn into, which `DragLayer` renders empty. */
+  layer: RefObject<HTMLDivElement | null>;
   sort: (j: number) => void;
   remove: (j: number) => void;
   press: (j: number, event: ReactPointerEvent<HTMLElement>) => void;
@@ -92,7 +85,8 @@ function slotsOf(chart: Element): { left: number; right: number; top: number }[]
 export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined, place: Place): Heads | null {
   const words = useViewWords();
   const [open, setOpen] = useState<number | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [dragged, setDragged] = useState<number | null>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const names = rows === undefined ? [] : measureNames(rows, words);
   const latest = useRef({ state, rows, place, names });
   useLayoutEffect(() => {
@@ -111,7 +105,19 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
     const chart = head.closest('.dash-chart')!;
     const start = { x: event.clientX, y: event.clientY };
     const grip = head.getBoundingClientRect();
-    const name = now.names[j];
+    // The heading's name following the pointer, and the line marking the drop while there is one.
+    const ghost = document.createElement('div');
+    ghost.className = 'dash-dragghost';
+    ghost.dataset.testid = 'dashboard.drag-ghost';
+    ghost.textContent = now.names[j];
+    const mark = document.createElement('div');
+    mark.className = 'dash-dropmark';
+    mark.dataset.testid = 'dashboard.drop-mark';
+    const lower = () => {
+      ghost.remove();
+      mark.remove();
+      setDragged(null);
+    };
     let lifted = false;
     let off = false;
     let at: number | null = null;
@@ -122,12 +128,16 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
         if ((Math.abs(moving.clientX - start.x) < LIFT && Math.abs(moving.clientY - start.y) < LIFT) || slots.length < 2) return;
         lifted = true;
         setOpen(null);
+        setDragged(j);
+        layer.current!.append(ghost);
         if (head.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       }
+      ghost.style.left = `${moving.clientX - (start.x - grip.left)}px`;
+      ghost.style.top = `${moving.clientY - (start.y - grip.top)}px`;
       // The drop's place: the number of columns whose middle the pointer is past.
       const k = slots.filter((slot) => (slot.left + slot.right) / 2 < moving.clientX).length;
       at = k === j || k === j + 1 ? null : k;
-      let mark: Drag['mark'] = null;
+      let line: { left: number; top: number; height: number } | null = null;
       if (at !== null) {
         const gap = (slots[1].left - slots[0].right) / 2;
         const edges = [slots[0].left - gap, ...slots.slice(1).map((slot, index) => (slots[index].right + slot.left) / 2), slots[slots.length - 1].right + gap];
@@ -136,9 +146,16 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
         const top = Math.max(Math.min(...slots.map((slot) => slot.top)), main.top, bounds.top);
         const bottom = Math.min(bounds.bottom, main.bottom);
         const x = edges[at];
-        if (x >= Math.max(main.left, bounds.left) && x <= Math.min(main.right, bounds.right)) mark = { left: x - 1, top, height: Math.max(0, bottom - top) };
+        if (x >= Math.max(main.left, bounds.left) && x <= Math.min(main.right, bounds.right)) line = { left: x - 1, top, height: Math.max(0, bottom - top) };
       }
-      setDrag({ from: j, name, left: moving.clientX - (start.x - grip.left), top: moving.clientY - (start.y - grip.top), mark });
+      if (line === null) {
+        mark.remove();
+        return;
+      }
+      mark.style.left = `${line.left}px`;
+      mark.style.top = `${line.top}px`;
+      mark.style.height = `${line.height}px`;
+      if (!mark.isConnected) ghost.after(mark);
     };
     const end = () => {
       window.removeEventListener('pointermove', onMove);
@@ -146,7 +163,7 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
       window.removeEventListener('pointercancel', end);
       window.removeEventListener('keydown', onKey, true);
       ending.current = null;
-      setDrag(null);
+      if (lifted && !off) lower();
     };
     const onUp = () => {
       end();
@@ -170,7 +187,7 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
       key.preventDefault();
       off = true;
       at = null;
-      setDrag(null);
+      lower();
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -193,7 +210,8 @@ export function useMeasureHeads(state: ViewState | null, rows: Rows | undefined,
     open,
     toggle: (j) => setOpen((was) => (was === j ? null : j)),
     close,
-    drag,
+    dragged,
+    layer,
     sort: (j) => {
       const column = rows.measures[j].key;
       if (state.measures.some((measure) => measureKey(measure) === column)) place({ ...state, sort: sortedBy(rows.sort, column) }, true);
