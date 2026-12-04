@@ -1159,6 +1159,7 @@ class TestDataService:
                 environment,
                 title=title,
                 brief=brief,
+                message=brief,
                 cwd=cwd,
                 plan_task_id=step,
             )
@@ -1171,6 +1172,7 @@ class TestDataService:
                 repo,
                 title=title,
                 brief=brief,
+                message=brief,
                 cwd=cwd,
                 plan_task_id=step,
             )

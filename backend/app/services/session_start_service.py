@@ -508,6 +508,7 @@ class SessionStartService:
         *,
         title: str,
         brief: str,
+        message: str,
         cwd: str,
         plan_task_id: str | None = None,
         agent: str | None = None,
@@ -517,10 +518,11 @@ class SessionStartService:
         """Place a work item titled `title` on the project's timeline, by the
         repository `repo`, on the plan's task `plan_task_id` when given, and
         write its `work` Session's start, in the caller's transaction: its
-        Item, its Work, which keeps `repo`, and its Session one id (DB Work,
-        decision 3), its first Turn the brief. The repository, `cwd`, and the
-        agent, model and effort where given are taken as the placement gives
-        them (F61.1). The Session has no
+        Item, its Work, which keeps `repo` and `brief`, the brain's text (DB
+        652), and its Session one id (DB Work, decision 3), its first Turn
+        `message`, the brief with the server's trailer. The repository,
+        `cwd`, and the agent, model and effort where given are taken as the
+        placement gives them (F61.1). The Session has no
         Environment until its start provides one (DB 107), and the hash of a
         token no one holds until its create mints the one its controller
         session carries (`run`). It passes the gate (§13.4): `held` while
@@ -550,6 +552,7 @@ class SessionStartService:
             environment_id=None,
             title=title,
             brief=brief,
+            message=message,
             cwd=cwd,
             plan_task_id=plan_task_id,
             agent=agent,
@@ -609,6 +612,7 @@ class SessionStartService:
         *,
         title: str,
         brief: str,
+        message: str,
         cwd: str,
         plan_task_id: str | None = None,
         agent: str | None = None,
@@ -645,6 +649,7 @@ class SessionStartService:
             environment_id=environment_id,
             title=title,
             brief=brief,
+            message=message,
             cwd=cwd,
             plan_task_id=plan_task_id,
             agent=agent,
@@ -662,6 +667,7 @@ class SessionStartService:
         environment_id: str | None,
         title: str,
         brief: str,
+        message: str,
         cwd: str,
         plan_task_id: str | None,
         agent: str | None,
@@ -700,14 +706,14 @@ class SessionStartService:
             Turn(
                 session_id=session.id,
                 seq=1,
-                message=brief,
+                message=message,
                 started_at=now,
                 cause_code=TurnCause.BRIEF,
             )
         )
         db.flush()
         work = self._container.record_service().place_work(
-            project, session, title, plan_task_id, repo=repo
+            project, session, title, plan_task_id, repo=repo, brief=brief
         )
         if held is None:
             self._begin(db, session)

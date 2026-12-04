@@ -46,7 +46,7 @@ import pilot_dsl as dsl
 from sqlalchemy import ColumnElement, Select, and_, bindparam, exists, select
 from sqlalchemy.orm import Session, aliased
 
-from app.engine.bus import EngineBus, ProjectChanged, WriteBackOwed
+from app.engine.bus import EngineBus, ProjectChanged, TreeHashMoved, WriteBackOwed
 from app.engine.debriefs import awaiting_notice
 from app.engine.documents import (
     ARCHIVE,
@@ -61,7 +61,7 @@ from app.engine.documents import (
     DocumentService,
     awaits_read,
 )
-from app.engine.paths import tree_path
+from app.engine.paths import brief_path, sha256_hex, tree_path
 from app.engine.pilot_notes import differs, standing_notes
 from app.engine.references import References
 from app.engine.views import ViewService
@@ -975,6 +975,7 @@ class RecordService:
         trigger: WorkTrigger | None = None,
         trigger_item_id: uuid.UUID | None = None,
         trigger_note_id: int | None = None,
+        brief: str | None = None,
     ) -> Work:
         """A work item of `session`, one identity with it (DB Work, decision
         3): its Item of kind `work` at the project's next place on the
@@ -986,7 +987,10 @@ class RecordService:
         `trigger_item_id` is the one whose event triggered it (decision 5), a
         run's that continues a conversation after Done the one whose close
         released it (decision 44); an offer's job names the Pilot Note
-        `trigger_note_id` whose offer was taken, and no Item (DB 630).
+        `trigger_note_id` whose offer was taken, and no Item (DB 630). A
+        worker's run `add_item` added keeps `brief`, the brain's text, whose
+        file in the project's folder the bus is told of with the timeline
+        (DB 652).
 
         Raises:
             RecordNotFoundException: the project's plan has no task
@@ -994,17 +998,16 @@ class RecordService:
         """
         if plan_task_id is not None and not self.in_the_plan(project, plan_task_id):
             raise RecordNotFoundException("Plan task", f"{project.id}/{plan_task_id}")
-        self.db.add(
-            Item(
-                id=session.id,
-                project_id=project.id,
-                seq=self.document_service.next_seq(project),
-                kind_code=WORK,
-                title=title,
-                plan_task_id=plan_task_id,
-                created_by_session_id=session.id,
-            )
+        item = Item(
+            id=session.id,
+            project_id=project.id,
+            seq=self.document_service.next_seq(project),
+            kind_code=WORK,
+            title=title,
+            plan_task_id=plan_task_id,
+            created_by_session_id=session.id,
         )
+        self.db.add(item)
         self.db.flush()
         work = Work(
             id=session.id,
@@ -1015,9 +1018,14 @@ class RecordService:
             trigger_item_id=trigger_item_id,
             trigger_note_id=trigger_note_id,
             autopilot=project.autopilot,
+            brief=brief,
         )
         self.db.add(work)
         self.db.flush()
+        if brief is not None:
+            self.engine_bus.emit(
+                TreeHashMoved(tree_path(project, brief_path(item)), sha256_hex(brief))
+            )
         self.view_service.timeline_moved(project)
         return work
 

@@ -404,6 +404,7 @@ def _start_work(
         repo,
         title="Renaming the badge",
         brief=BRIEF,
+        message=BRIEF,
         cwd=CWD,
         plan_task_id=plan_task_id,
     )
@@ -564,6 +565,32 @@ def _job(
 
 
 class TestStartWork:
+    def test_its_work_keeps_the_brief_and_its_first_turn_sends_the_message(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        """DB 652: the brain's text on the Work, the brief with the server's
+        trailer as the Turn's."""
+        message = f"{BRIEF}\n\nFrom Pilot:\n- Auto pilot is off."
+
+        work = starts.start_work(
+            session,
+            project.id,
+            REPO,
+            title="Renaming the badge",
+            brief=BRIEF,
+            message=message,
+            cwd=CWD,
+        )
+        clear_after_commit_callbacks()
+
+        assert session.get_one(Work, work.id).brief == BRIEF
+        (turn,) = _turns(session, work.id)
+        assert (turn.message, turn.cause_code) == (message, TurnCause.BRIEF)
+
     def test_it_places_the_work_item_by_repository_and_writes_its_start_with_no_environment(
         self,
         starts: SessionStartService,
@@ -624,6 +651,7 @@ class TestStartWork:
             REPO,
             title="Renaming the badge",
             brief=BRIEF,
+            message=BRIEF,
             cwd=CWD,
             agent="reviewer",
             model="sonnet",
@@ -653,6 +681,7 @@ class TestStartWork:
             "example/Ansible",
             title="Renaming the badge",
             brief=BRIEF,
+            message=BRIEF,
             cwd="/work/DockerImages",
         )
         clear_after_commit_callbacks()
@@ -710,7 +739,13 @@ class TestStartWork:
     ) -> None:
         with pytest.raises(RecordNotFoundException, match="Project"):
             starts.start_work(
-                session, uuid.uuid4(), REPO, title="Renaming", brief=BRIEF, cwd=CWD
+                session,
+                uuid.uuid4(),
+                REPO,
+                title="Renaming",
+                brief=BRIEF,
+                message=BRIEF,
+                cwd=CWD,
             )
 
         assert session.scalars(select(models.Session)).all() == []
@@ -1997,7 +2032,13 @@ def _place_in(
     one: the environment's row made, then the placing."""
     starts.named_environment(db, env_id)
     work = starts.start_work_in(
-        db, project.id, env_id, title="Renaming the badge", brief=BRIEF, cwd=CWD
+        db,
+        project.id,
+        env_id,
+        title="Renaming the badge",
+        brief=BRIEF,
+        message=BRIEF,
+        cwd=CWD,
     )
     clear_after_commit_callbacks()
     return _read(db, work.id)
@@ -2170,6 +2211,7 @@ class TestStartWorkIn:
             NAMED,
             title="Renaming the badge",
             brief=BRIEF,
+            message=BRIEF,
             cwd=CWD,
             agent="reviewer",
             model="opus",
@@ -2188,6 +2230,7 @@ class TestStartWorkIn:
             None,
             project.autopilot,
         )
+        assert work.brief == BRIEF
         assert (run.state_code, run.environment_id, run.kind_code, run.cwd) == (
             SessionState.STARTING,
             NAMED,
@@ -2226,6 +2269,7 @@ class TestStartWorkIn:
                 NAMED,
                 title="Renaming the badge",
                 brief=BRIEF,
+                message=BRIEF,
                 cwd=CWD,
                 plan_task_id="nope",
             )
@@ -2303,6 +2347,7 @@ class TestStartWorkIn:
                 STORE_ENVIRONMENT_ID,
                 title="Renaming the badge",
                 brief=BRIEF,
+                message=BRIEF,
                 cwd=CWD,
             )
 
@@ -2344,6 +2389,7 @@ class TestStartWorkIn:
                 NAMED,
                 title="Renaming the badge",
                 brief=BRIEF,
+                message=BRIEF,
                 cwd=CWD,
             )
 
@@ -2368,6 +2414,7 @@ class TestStartWorkIn:
                 NAMED,
                 title="Renaming the badge",
                 brief=BRIEF,
+                message=BRIEF,
                 cwd=CWD,
             )
 
@@ -2384,6 +2431,7 @@ class TestStartWorkIn:
                 NAMED,
                 title="Renaming the badge",
                 brief=BRIEF,
+                message=BRIEF,
                 cwd=CWD,
             )
 
@@ -3504,7 +3552,7 @@ def _committed_work(
     commits, where a supervisor runs."""
     with scoped_session(container) as db:
         return starts.start_work(
-            db, project_id, REPO, title="Renaming", brief=BRIEF, cwd=CWD
+            db, project_id, REPO, title="Renaming", brief=BRIEF, message=BRIEF, cwd=CWD
         ).id
 
 
@@ -4245,7 +4293,13 @@ class TestHeldLoop:
 
         with scoped_session(container) as db:
             run_id = starts.start_work(
-                db, project_id, REPO, title="Renaming", brief=BRIEF, cwd=CWD
+                db,
+                project_id,
+                REPO,
+                title="Renaming",
+                brief=BRIEF,
+                message=BRIEF,
+                cwd=CWD,
             ).id
             # The controller answering again before this write's commit: the
             # release its off opened found nothing held. The pause cannot
@@ -7594,7 +7648,13 @@ class TestSlotOpens:
         opened = _opened(starts)
 
         starts.start_work(
-            session, project.id, REPO, title="Renaming", brief=BRIEF, cwd=CWD
+            session,
+            project.id,
+            REPO,
+            title="Renaming",
+            brief=BRIEF,
+            message=BRIEF,
+            cwd=CWD,
         )
         assert opened in after_commit_module._callbacks.get()
         clear_after_commit_callbacks()
@@ -7714,7 +7774,13 @@ class TestHeldLines:
 
         site = _project_named(session, person, "site")
         slotted.start_work(
-            session, site.id, REPO, title="Renaming", brief=BRIEF, cwd=CWD
+            session,
+            site.id,
+            REPO,
+            title="Renaming",
+            brief=BRIEF,
+            message=BRIEF,
+            cwd=CWD,
         )
         assert opened in after_commit_module._callbacks.get()
         clear_after_commit_callbacks()
@@ -7906,7 +7972,13 @@ class TestLockOrder:
             with scoped_session(container) as db:
                 starts.named_environment(db, FREE)
                 work_id = starts.start_work_in(
-                    db, project_id, FREE, title="Renaming", brief=BRIEF, cwd=CWD
+                    db,
+                    project_id,
+                    FREE,
+                    title="Renaming",
+                    brief=BRIEF,
+                    message=BRIEF,
+                    cwd=CWD,
                 ).id
                 clear_after_commit_callbacks()
                 placed.set()
@@ -7971,7 +8043,13 @@ class TestLockOrder:
         def first_start() -> uuid.UUID:
             with scoped_session(container) as db:
                 run_id = starts.start_work(
-                    db, project_id, REPO, title="Renaming", brief=BRIEF, cwd=CWD
+                    db,
+                    project_id,
+                    REPO,
+                    title="Renaming",
+                    brief=BRIEF,
+                    message=BRIEF,
+                    cwd=CWD,
                 ).id
                 counted.set()
                 assert proceed.wait(WAIT_SECONDS)
@@ -8017,7 +8095,13 @@ class TestLockOrder:
                 db.execute(text("SET LOCAL lock_timeout = '200ms'"))
                 if asked == "start":
                     starts.start_work(
-                        db, project_id, REPO, title="Renaming", brief=BRIEF, cwd=CWD
+                        db,
+                        project_id,
+                        REPO,
+                        title="Renaming",
+                        brief=BRIEF,
+                        message=BRIEF,
+                        cwd=CWD,
                     )
                 else:
                     starts.resume(db, stopped_id)

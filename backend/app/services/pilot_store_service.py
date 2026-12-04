@@ -277,7 +277,8 @@ class PilotStoreService:
         facts — `step`, `urgent`, `for`, `summary` — in the front matter
         where its Markdown gives none of its own, empty without Markdown
         (F29.2, F86.6). A work item is started on add by its repository, as
-        every work item's start is, its brief followed by the server's trailer
+        every work item's start is, its brief, kept as given for its file in
+        the project's folder (DB 652), followed by the server's trailer
         (F66, §5.4), which carries the grants text the project's switch
         selects, read from the store's checkout at the add, the work's topic
         branch written in (`BriefService.work_item`), on the brain's
@@ -1258,14 +1259,17 @@ class PilotStoreService:
                 "its title holds no letter or digit to name its topic branch by,"
                 " and it serves no task: give it a title in words, or its `step`",
             )
-        brief = self.brief_service.work_item(project, item.brief, task, granted, branch)
+        message = self.brief_service.work_item(
+            project, item.brief, task, granted, branch
+        )
         if item.environment is not None:
             work = self.session_start_service.start_work_in(
                 self.db,
                 project.id,
                 item.environment,
                 title=item.title,
-                brief=brief,
+                brief=item.brief,
+                message=message,
                 cwd=item.cwd,
                 plan_task_id=item.step,
                 agent=item.agent,
@@ -1280,7 +1284,8 @@ class PilotStoreService:
                 project.id,
                 item.repo,
                 title=item.title,
-                brief=brief,
+                brief=item.brief,
+                message=message,
                 cwd=item.cwd,
                 plan_task_id=item.step,
                 agent=item.agent,

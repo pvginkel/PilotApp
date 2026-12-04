@@ -18,6 +18,7 @@ from app.engine.paths import (
     CHAT,
     TIMELINE,
     attachment_path,
+    brief_path,
     folder,
     sha256_hex,
     tree_path,
@@ -164,7 +165,7 @@ class ViewService:
         in the Works' order, as `notable`, and no debrief (DB 611, 328); a prose
         item with Pilot's notes and alert standing on it (F74.2); a work item,
         a job's among them, with its run's facts as the record holds them
-        (`_run`)."""
+        (`_run`) and its brief's path (`_briefs`)."""
         rows = self.db.execute(
             select(
                 Item,
@@ -211,6 +212,7 @@ class ViewService:
                 .where(Work.project_id == project.id)
             )
         }
+        briefs = _briefs([item for item, _, _, _, _ in rows], works)
         notable: dict[uuid.UUID, list[str]] = {}
         for item, _, _, _, _ in rows:
             if item.id not in works:
@@ -266,6 +268,7 @@ class ViewService:
                         waits.get(item.id),
                         firings.get(item.id, []),
                         works.get(item.id),
+                        briefs.get(item.id),
                     )
                     | (
                         _notes(notes.get(item.id, []), alerts.get(item.id))
@@ -584,6 +587,7 @@ def _item(
     wait: Wait | None,
     firings: list[tuple[WaitFiring, CardTransition | None]],
     work: tuple[Work, AgentSession] | None,
+    brief: str | None,
 ) -> dict[str, Any]:
     done: dict[str, Any] | None = None
     if item.done_at is not None:
@@ -615,7 +619,7 @@ def _item(
     if wait is not None:
         entry |= _wait(wait, firings, handles)
     if work is not None:
-        entry |= _run(*work)
+        entry |= _run(*work) | {"brief": brief}
     return entry
 
 
@@ -631,6 +635,30 @@ def _run(work: Work, run: AgentSession) -> dict[str, Any]:
         "reasoning_effort": run.reasoning_effort,
         "session": run.controller_session,
     }
+
+
+def _briefs(
+    items: Sequence[Item], works: dict[uuid.UUID, tuple[Work, AgentSession]]
+) -> dict[uuid.UUID, str]:
+    """The path of the brief file each worker's run among `items`, in `seq`
+    order, shows (DB 652): its own brief's, and on a later run its
+    conversation's first run's, the lowest `seq` sharing its
+    `conversation_id`; none where that run keeps no brief, and none for a
+    job."""
+    firsts: dict[str, Item] = {}
+    shown: dict[uuid.UUID, str] = {}
+    for item in items:
+        if item.id not in works:
+            continue
+        work, run = works[item.id]
+        if work.session_kind_code != WORK_KIND:
+            continue
+        first = item
+        if run.conversation_id is not None:
+            first = firsts.setdefault(run.conversation_id, item)
+        if works[first.id][0].brief is not None:
+            shown[item.id] = brief_path(first)
+    return shown
 
 
 def _notes(notes: list[StandingNote], alert: StandingAlert | None) -> dict[str, Any]:

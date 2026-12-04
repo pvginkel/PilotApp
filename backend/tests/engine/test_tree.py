@@ -18,6 +18,7 @@ from app.models.reference import (
     ProgressState,
     ProjectState,
     SessionState,
+    WorkTrigger,
 )
 from app.schemas.pilot_work import (
     DebriefEntryRequestSchema,
@@ -452,6 +453,176 @@ class TestTreeServiceManifest:
             for entry in tree.manifest()
             if entry.path != "reference.json"
         }
+
+
+BRIEF = "Rename the badge.\n\nKeep its colour.\n"
+
+
+def _worker(
+    session: DbSession,
+    container: ServiceContainer,
+    project: Project,
+    environment: Environment,
+    title: str,
+    *,
+    brief: str | None = None,
+    conversation: str | None = None,
+    kind_code: str = "work",
+) -> models.Session:
+    """A run of `kind_code` placed as `title`, on `conversation`, keeping
+    `brief`."""
+    run = models.Session(
+        project_id=project.id,
+        environment_id=environment.id,
+        kind_code=kind_code,
+        conversation_id=conversation,
+        cwd="/work/Example",
+        token_hash=sha256_hex(title),
+        state_code=SessionState.IDLE,
+    )
+    session.add(run)
+    session.flush()
+    container.record_service().place_work(
+        project,
+        run,
+        title,
+        trigger=WorkTrigger.SETUP if kind_code == "job" else None,
+        brief=brief,
+    )
+    return run
+
+
+class TestTreeServiceBriefs:
+    """A worker's run's brief, a read-only file of its project's folder named
+    as the run's item's file is (F74; DB 652)."""
+
+    def test_a_workers_brief_is_a_read_only_file_of_its_folder(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _worker(
+            session, container, project, environment, "Renaming the badge", brief=BRIEF
+        )
+        path = f"draft-{project.number}/briefs/1-renaming-the-badge.md"
+        tree = container.tree_service()
+
+        assert ManifestEntry(path, sha256_hex(BRIEF), True) in tree.manifest()
+        assert path in tree.paths()
+        assert tree.hashes(project)[path] == sha256_hex(BRIEF)
+        assert tree.resolve(path) == TreeFile(BRIEF.encode(), sha256_hex(BRIEF))
+        assert tree.read(path) == TreeFile(BRIEF.encode(), sha256_hex(BRIEF))
+
+    def test_a_later_run_and_a_job_have_no_file_of_their_own(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _worker(
+            session,
+            container,
+            project,
+            environment,
+            "Renaming the badge",
+            brief=BRIEF,
+            conversation="c-1",
+        )
+        _worker(
+            session,
+            container,
+            project,
+            environment,
+            "Its follow-up",
+            conversation="c-1",
+        )
+        _worker(session, container, project, environment, "Setting up", kind_code="job")
+        folder = f"draft-{project.number}"
+        tree = container.tree_service()
+
+        assert [path for path in tree.paths() if "/briefs/" in path] == [
+            f"{folder}/briefs/1-renaming-the-badge.md"
+        ]
+        assert [
+            entry.path for entry in tree.manifest() if "/briefs/" in entry.path
+        ] == [f"{folder}/briefs/1-renaming-the-badge.md"]
+
+    def test_a_title_with_no_letter_names_the_file_by_its_seq(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _worker(session, container, project, environment, "…", brief=BRIEF)
+        path = f"draft-{project.number}/briefs/1.md"
+
+        assert container.tree_service().paths()[0] == path
+        assert container.tree_service().resolve(path) == TreeFile(
+            BRIEF.encode(), sha256_hex(BRIEF)
+        )
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "briefs/1-renaming.md",
+            "briefs/2-its-follow-up.md",
+            "briefs/3-setting-up.md",
+            "briefs/4-renaming-the-badge.md",
+            "briefs/99999999999-renaming-the-badge.md",
+            "briefs/renaming-the-badge.md",
+        ],
+    )
+    def test_a_brief_path_no_worker_s_brief_has_is_not_found(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        path: str,
+    ) -> None:
+        _worker(
+            session,
+            container,
+            project,
+            environment,
+            "Renaming the badge",
+            brief=BRIEF,
+            conversation="c-1",
+        )
+        _worker(
+            session,
+            container,
+            project,
+            environment,
+            "Its follow-up",
+            conversation="c-1",
+        )
+        _worker(session, container, project, environment, "Setting up", kind_code="job")
+
+        with pytest.raises(RecordNotFoundException):
+            container.tree_service().resolve(f"draft-{project.number}/{path}")
+
+    def test_an_archived_projects_brief_is_no_path(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        _worker(
+            session, container, project, environment, "Renaming the badge", brief=BRIEF
+        )
+        project.archived = True
+        session.flush()
+        tree = container.tree_service()
+
+        assert tree.paths() == ["reference.json"]
+        with pytest.raises(RecordNotFoundException):
+            tree.resolve(f"draft-{project.number}/briefs/1-renaming-the-badge.md")
 
 
 class TestTreeServicePaths:

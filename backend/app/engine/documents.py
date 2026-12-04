@@ -5,8 +5,6 @@ versioned at a turn's end (TD §7.1.3, §7.1.8, DB §7.4, design 1 §7).
 an agent's merged save and the record's own writes go through it.
 """
 
-import re
-import unicodedata
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -18,7 +16,14 @@ from sqlalchemy import ColumnElement, and_, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.engine.bus import EngineBus, ProjectChanged, TreeHashMoved
-from app.engine.paths import DRAFT, HANDBOOK, JOURNAL, sha256_hex, tree_path
+from app.engine.paths import (
+    DRAFT,
+    HANDBOOK,
+    JOURNAL,
+    item_file,
+    sha256_hex,
+    tree_path,
+)
 from app.engine.tree import TreeService
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException
@@ -48,8 +53,6 @@ CONFIRMATION = "confirmation"
 DOCUMENT = "document"
 REVIEW = "review"
 PROSE = "prose"
-
-_FILE_SLUG_LENGTH = 60
 
 ARCHIVE_TITLE = "Archive the project?"
 ARCHIVE = "Archive"
@@ -200,7 +203,7 @@ class DocumentService:
         self.db.add(
             Document(
                 id=item.id,
-                path=_path("inbox", seq, PurePosixPath(source_path).stem),
+                path=item_file("inbox", seq, PurePosixPath(source_path).stem),
                 source_environment_id=session.environment_id,
                 source_path=source_path,
             )
@@ -426,7 +429,7 @@ class DocumentService:
         item.id = uuid.uuid4()
         item.project_id = project.id
         item.seq = seq
-        document = Document(id=item.id, path=_path("items", seq, title))
+        document = Document(id=item.id, path=item_file("items", seq, title))
         parsed = self._read(project, item, document, text)
         self.db.add(item)
         self._bear(project, item, document, text, parsed, session_id)
@@ -656,15 +659,3 @@ def listed(faults: Iterable[dsl.Fault]) -> str:
         else fault.message
         for fault in faults
     )
-
-
-def _path(folder: str, seq: int, name: str) -> str:
-    """`<folder>/<seq>-<slug>.md`, the number as written (DB decision 35), the
-    slug `name`'s ASCII letters and digits: `items/` by the title Pilot's own
-    was added with, `inbox/` by a registered document's file name."""
-    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
-    if len(slug) > _FILE_SLUG_LENGTH:
-        cut = slug[: _FILE_SLUG_LENGTH + 1]
-        slug = cut.rsplit("-", 1)[0] if "-" in cut else slug[:_FILE_SLUG_LENGTH]
-    return f"{folder}/{seq}-{slug}.md" if slug else f"{folder}/{seq}.md"

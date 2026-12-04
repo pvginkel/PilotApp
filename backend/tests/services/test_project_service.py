@@ -2104,6 +2104,7 @@ def _placed(starts: SessionStartService, db: DbSession, project: Project) -> Wor
         "example/Camp",
         title="Pitching the tents",
         brief="Pitch the tents.",
+        message="Pitch the tents.",
         cwd="/work/Camp",
     )
 

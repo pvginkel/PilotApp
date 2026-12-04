@@ -68,6 +68,11 @@ class Work(db.Model):  # type: ignore[name-defined]
     reaches a Debrief Notice. That the notice is of the Work's Project and
     carries one subject (DB 610) is the server's.
 
+    `brief` is the brain's text `add_item` gave for a worker's run, as given,
+    without the server's trailer its first Turn's `message` has after it; set
+    with the Work and never changed (DB 652). That only a Work `add_item`
+    added has one, never a later run on its conversation, is the server's.
+
     `debrief_figures` is the loop's figures as the workflow gives them, given
     with the debrief and never changed (DB 635). `debrief_notable` is Pilot's
     lines on the debrief, written by the pass after the Work's turn, a later
@@ -121,6 +126,10 @@ class Work(db.Model):  # type: ignore[name-defined]
         ),
         # A retry retries one job.
         Index("uq_work_retried_by_id", "retried_by_id", unique=True),
+        # Only a worker's run has a brief (DB 652).
+        CheckConstraint(
+            "session_kind_code = 'work' OR brief IS NULL", name="ck_work_brief"
+        ),
         # Only a worker's run has a debrief (DB 323).
         CheckConstraint(
             "session_kind_code = 'work' OR debrief IS NULL", name="ck_work_debrief"
@@ -172,6 +181,7 @@ class Work(db.Model):  # type: ignore[name-defined]
     autopilot: Mapped[bool] = mapped_column(Boolean)
     retried_by_id: Mapped[uuid.UUID | None]
     done_note: Mapped[str | None] = mapped_column(Text)
+    brief: Mapped[str | None] = mapped_column(Text)
     debrief: Mapped[str | None] = mapped_column(Text)
     debrief_subject: Mapped[str | None] = mapped_column(Text)
     debrief_completes: Mapped[bool | None] = mapped_column(Boolean)

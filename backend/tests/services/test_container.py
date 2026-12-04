@@ -1221,6 +1221,7 @@ class TestSessionStartWiring:
                     title="Renaming the badge",
                     cwd="/work/Example",
                     brief="Rename the badge.",
+                    message="Rename the badge.",
                 ).id
             wait_until(
                 lambda: _state(container, run_id) == SessionState.RUNNING,
@@ -1268,6 +1269,7 @@ class TestSessionStartWiring:
                     title="Renaming the badge",
                     cwd="/work/Example",
                     brief="Rename the badge.",
+                    message="Rename the badge.",
                 ).id
             wait_until(
                 lambda: _state(container, run_id) == SessionState.RUNNING,

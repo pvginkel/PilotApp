@@ -3,8 +3,9 @@
 
 import hashlib
 import re
+import unicodedata
 
-from app.models import Attachment, Project
+from app.models import Attachment, Item, Project
 
 DRAFT = "project.md"
 HANDBOOK = "handbook.md"
@@ -12,6 +13,8 @@ JOURNAL = "journal.md"
 PLAN = "plan.json"
 TIMELINE = "timeline.json"
 CHAT = "chat.md"
+BRIEFS = "briefs"
+"""The folder of a project's worker's runs' briefs (F74; DB 652)."""
 REFERENCE = "reference.json"
 """At the tree's root, beside the projects' folders (DB decision 34)."""
 DRAFT_FOLDER = re.compile(r"draft-(?P<number>[1-9][0-9]*)")
@@ -20,6 +23,8 @@ DRAFT_FOLDER = re.compile(r"draft-(?P<number>[1-9][0-9]*)")
 DRAFT_NUMBER_MAX = 2**31 - 1
 """The largest `projects.number`, a PostgreSQL `integer`: a draft's name past
 it is no project's, and comparing the column to it raises."""
+FILE_SLUG_LENGTH = 60
+"""The longest slug an item's file name takes, cut at a hyphen."""
 
 
 def folder(project: Project) -> str:
@@ -43,6 +48,27 @@ def tree_path(project: Project, path: str) -> str:
 def attachment_path(attachment: Attachment) -> str:
     """Where an attachment is in its project's folder (DB decision 39)."""
     return f"attachments/{attachment.batch}/{attachment.filename}"
+
+
+def item_file(folder: str, seq: int, name: str) -> str:
+    """`<folder>/<seq>-<slug>.md`, the number as written (DB decision 35), the
+    slug `name`'s ASCII letters and digits: `items/` by the title Pilot's own
+    was added with, `inbox/` by a registered document's file name, `briefs/`
+    by the title of the work item whose brief it holds."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+    if len(slug) > FILE_SLUG_LENGTH:
+        cut = slug[: FILE_SLUG_LENGTH + 1]
+        slug = cut.rsplit("-", 1)[0] if "-" in cut else slug[:FILE_SLUG_LENGTH]
+    return f"{folder}/{seq}-{slug}.md" if slug else f"{folder}/{seq}.md"
+
+
+def brief_path(item: Item) -> str:
+    """Where the brief of the work item `item` is in its project's folder,
+    named as an item's file is, by its `seq` and its title (F74)."""
+    # A work item is placed with its title (`RecordService.place_work`).
+    assert item.title is not None
+    return item_file(BRIEFS, item.seq, item.title)
 
 
 def sha256_hex(text: str) -> str:

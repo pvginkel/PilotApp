@@ -4174,6 +4174,54 @@ class TestRecordServicePlaceWork:
             ("work", "Renaming")
         ]
 
+    def test_a_worker_s_run_keeps_its_brief_and_moves_its_file_before_the_timeline(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """The brief as given, its file born with the run (DB 652)."""
+        run = _work_session(session, project, environment)
+        brief = "Rename the badge.\n\nKeep the colour.\n"
+
+        with scoped_session(container):
+            work = container.record_service().place_work(
+                project, run, "Renaming the badge", brief=brief
+            )
+
+        assert work.brief == brief
+        assert engine_events == [
+            TreeHashMoved(
+                f"draft-{project.number}/briefs/1-renaming-the-badge.md",
+                sha256_hex(brief),
+            ),
+            TreeHashMoved(
+                f"draft-{project.number}/timeline.json",
+                container.view_service().timeline(project).hash,
+            ),
+            ProjectChanged(project.id),
+        ]
+
+    def test_a_run_placed_with_no_brief_keeps_none_and_has_no_file(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        run = _work_session(session, project, environment)
+
+        with scoped_session(container):
+            work = container.record_service().place_work(project, run, "Renaming")
+
+        assert work.brief is None
+        assert [
+            event.path for event in engine_events if isinstance(event, TreeHashMoved)
+        ] == [f"draft-{project.number}/timeline.json"]
+
 
 class TestRecordServiceWorkDone:
     AT = datetime(2026, 10, 23, 9, 30, 0, tzinfo=UTC)

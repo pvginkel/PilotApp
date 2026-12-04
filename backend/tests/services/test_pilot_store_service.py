@@ -5,6 +5,7 @@ project, each call that changed the record writing its Effect (F41),
 their Pilot Note and Send Alert (DB decision 84)."""
 
 import functools
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -3858,7 +3859,7 @@ class TestPilotStoreServiceAddWork:
             "Renaming the badge",
             "badge",
         )
-        assert (work.repo, work.autopilot) == (REPO, True)
+        assert (work.repo, work.autopilot, work.brief) == (REPO, True, BRIEF)
         assert (
             started.state_code,
             started.cwd,
@@ -3880,6 +3881,48 @@ class TestPilotStoreServiceAddWork:
         assert added.line.label == "Work · Renaming the badge"
         [effect] = _effects(session)
         assert (effect.kind_code, effect.item_id) == (EffectKind.ADDED, added.item.id)
+
+    def test_its_brief_is_kept_as_given_in_a_read_only_file_its_row_names(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """DB 652: the brain's text whole, with no trailer, where its first
+        Turn's message has the brief cut at its end and the trailer after."""
+        opened = _opened(session, project)
+        run = _brain(session, opened, environment)
+        brief = "Rename the badge.\n\nKeep its colour.\n\n"
+
+        added = _starting(container, starts).add_item(
+            _admitted(run),
+            _added(
+                kind="work",
+                title="Renaming the badge",
+                repo=REPO,
+                cwd="/work/Example",
+                brief=brief,
+            ),
+            TOOL_USE_ID,
+        )
+        clear_after_commit_callbacks()
+
+        assert session.get_one(Work, added.item.id).brief == brief
+        [turn] = session.scalars(select(Turn).where(Turn.session_id == added.item.id))
+        assert turn.message.startswith("Rename the badge.\n\nKeep its colour.\n\nFrom")
+        path = f"briefs/{added.item.seq}-renaming-the-badge.md"
+        tree = container.tree_service()
+        assert tree.read(tree_path(opened, path)).content == brief.encode()
+        [row] = [
+            item
+            for item in json.loads(tree.read(tree_path(opened, TIMELINE)).content)[
+                "items"
+            ]
+            if item["id"] == str(added.item.id)
+        ]
+        assert row["brief"] == path
 
     def test_one_that_serves_no_task_takes_its_branch_from_its_title(
         self,

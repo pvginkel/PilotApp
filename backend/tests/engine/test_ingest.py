@@ -440,6 +440,39 @@ class TestIngestServicePaths:
         )
         assert _errors(session) == []
 
+    def test_a_brief_is_answered_with_its_file(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+        project_session: models.Session,
+    ) -> None:
+        """A worker's run's brief is read-only, as the views are (DB 652)."""
+        brief = "Rename the badge.\n"
+        container.record_service().place_work(
+            project, project_session, "Renaming the badge", brief=brief
+        )
+
+        answer = _ingest(
+            container,
+            f"draft-{project.number}/briefs/1-renaming-the-badge.md",
+            "Rename it all.\n",
+            environment,
+            base=sha256_hex(brief),
+        )
+
+        assert answer == Ingested(
+            kind=PathKind.VIEW,
+            content=brief.encode(),
+            hash=sha256_hex(brief),
+            stale=False,
+            held=False,
+            faults=(),
+        )
+        assert session.get_one(Work, project_session.id).brief == brief
+        assert _errors(session) == []
+
     def test_an_attachment_is_answered_with_its_copy(
         self,
         session: DbSession,

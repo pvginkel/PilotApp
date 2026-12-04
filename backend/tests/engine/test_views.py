@@ -952,6 +952,7 @@ class TestViewService:
             "model": "opus",
             "reasoning_effort": "xhigh",
             "session": "camp-1",
+            "brief": None,
         }
 
     def test_a_jobs_row_carries_them_with_no_repository(
@@ -986,6 +987,7 @@ class TestViewService:
             "model": "opus",
             "reasoning_effort": "high",
             "session": "pilotprojects-3",
+            "brief": None,
         }
 
     def test_a_run_not_yet_started_is_null_but_its_repository_and_no_other_kind_has_them(
@@ -1018,7 +1020,57 @@ class TestViewService:
             "model": None,
             "reasoning_effort": None,
             "session": None,
+            "brief": None,
         }
+
+    def test_a_workers_run_names_its_brief_and_a_later_run_its_conversations_first(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """DB 652: every run of a conversation shows the brief its first run
+        was given, a run not yet on a conversation its own, a job none."""
+        records = container.record_service()
+
+        def run(title: str, conversation: str | None, kind: str = "work") -> None:
+            placed = models.Session(
+                project_id=project.id,
+                environment_id=environment.id,
+                kind_code=kind,
+                conversation_id=conversation,
+                cwd="/work/Example",
+                token_hash=hashlib.sha256(title.encode()).hexdigest(),
+                state_code=SessionState.IDLE,
+            )
+            session.add(placed)
+            session.flush()
+            records.place_work(
+                project,
+                placed,
+                title,
+                trigger=WorkTrigger.SETUP if kind == "job" else None,
+                brief=None if title.startswith("Its") or kind == "job" else "Do it.",
+            )
+
+        run("Pitch the tent", "c-1")
+        run("Setting up", None, kind="job")
+        run("Fold the chairs", None)
+        run("Its follow-up", "c-1")
+        run("Its clarification", "c-1")
+        run("Its own run", "c-2")
+
+        items = _json(container.view_service().timeline(project))["items"]
+
+        assert [(item["title"], item["brief"]) for item in items] == [
+            ("Pitch the tent", "briefs/1-pitch-the-tent.md"),
+            ("Setting up", None),
+            ("Fold the chairs", "briefs/3-fold-the-chairs.md"),
+            ("Its follow-up", "briefs/1-pitch-the-tent.md"),
+            ("Its clarification", "briefs/1-pitch-the-tent.md"),
+            ("Its own run", None),
+        ]
 
     def test_run_moved_tells_the_bus_of_a_work_items_timeline_alone(
         self,
@@ -1069,7 +1121,7 @@ class TestViewService:
         ]
 
 
-_RUN_FACTS = ("repo", "environment", "model", "reasoning_effort", "session")
+_RUN_FACTS = ("repo", "environment", "model", "reasoning_effort", "session", "brief")
 """The keys of a work item's run in its row."""
 
 _COMMENT = f"<!-- {READONLY} -->"

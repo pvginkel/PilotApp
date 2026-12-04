@@ -100,6 +100,39 @@ class TestWork:
         assert session.get_one(Item, work_id).project_id == project.id
         assert session.get_one(Session, work_id).project_id == project.id
 
+    def test_a_workers_run_keeps_its_brief(
+        self,
+        session: DbSession,
+        project: Project,
+        environment: Environment,
+        project_session: Session,
+    ) -> None:
+        work_id = uuid.uuid4()
+        session.add_all(
+            [
+                _entry(project, project_session, work_id, seq=2),
+                _run(project, environment, work_id),
+                _work(project, work_id, brief="Fix the client for v4."),
+            ]
+        )
+        session.flush()
+        session.expire_all()
+
+        assert session.get_one(Work, work_id).brief == "Fix the client for v4."
+
+    def test_only_a_workers_run_has_a_brief(
+        self,
+        session: DbSession,
+        project: Project,
+        environment: Environment,
+        project_session: Session,
+    ) -> None:
+        """DB 652: a job's brief is the server's composition, kept nowhere."""
+        job = _job(session, project, environment, project_session, seq=3)
+        session.get_one(Work, job).brief = "Set the project up."
+
+        assert violated_constraint(session) == "ck_work_brief"
+
     def test_a_workers_run_is_placed_in_a_repository(
         self,
         session: DbSession,

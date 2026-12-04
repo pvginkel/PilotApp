@@ -2,6 +2,7 @@
 path names, the bytes it must hold, and their tree hash."""
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, and_, exists, or_, select
@@ -16,17 +17,22 @@ from app.engine.paths import (
     REFERENCE,
     TIMELINE,
     attachment_path,
+    brief_path,
+    sha256_hex,
     tree_path,
 )
 from app.engine.plan import PlanService
 from app.engine.views import Rendering, ViewService
 from app.exceptions import RecordNotFoundException
-from app.models import Attachment, Document, Item, Project, SaveError
+from app.models import Attachment, Document, Item, Project, SaveError, Work
 from app.models.reference import ErrorKind
 
 _ATTACHMENT = re.compile(r"attachments/(?P<batch>[1-9][0-9]*)/(?P<filename>.+)")
 """An attachment's path; a folder's filename keeps its slashes (DB decision
 39)."""
+_BRIEF = re.compile(r"briefs/(?P<seq>[1-9][0-9]{0,8})[-.].*")
+"""A brief's path, `briefs/<seq>-<slug>.md` or `briefs/<seq>.md`, its `seq`
+within a PostgreSQL `integer`'s range (F74)."""
 _SYNCING = Project.archived.is_(False)
 """The projects whose folders the store syncs (design 1 §5.5)."""
 _HAS_TEXT = Document.published_hash.is_not(None)
@@ -119,6 +125,13 @@ class TreeService:
                 ).one_or_none()
                 if copy is not None:
                     return TreeFile(self.attachment_store.get(copy), copy.sha256)
+            brief = _BRIEF.fullmatch(rest)
+            if brief is not None:
+                for brief_file, text in self._briefs(
+                    project, Item.seq == int(brief["seq"])
+                ):
+                    if brief_file == rest:
+                        return TreeFile(text.encode(), sha256_hex(text))
             found = self.db.execute(
                 select(Document, Item)
                 .outerjoin(Item, Item.id == Document.id)
@@ -215,13 +228,23 @@ class TreeService:
                             )
                         )
                     ),
+                    *(
+                        brief_path(item)
+                        for item in self.db.scalars(
+                            select(Item)
+                            .join(Work, Work.id == Item.id)
+                            .where(
+                                Item.project_id == project.id, Work.brief.is_not(None)
+                            )
+                        )
+                    ),
                 )
             )
         return sorted(paths)
 
     def _folder(self, project: Project) -> list[ManifestEntry]:
         """Every path of the project's folder, from the tree's root, in path
-        order; its `timeline.json`, `chat.md` and attachments are
+        order; its `timeline.json`, `chat.md`, attachments and briefs are
         read-only."""
         documents = {
             tree_path(project, document.path): document
@@ -266,7 +289,26 @@ class TreeService:
                 select(Attachment).where(Attachment.project_id == project.id)
             )
         )
+        entries.extend(
+            ManifestEntry(tree_path(project, path), sha256_hex(text), True)
+            for path, text in self._briefs(project)
+        )
         return sorted(entries, key=lambda entry: entry.path)
+
+    def _briefs(
+        self, project: Project, *where: ColumnElement[bool]
+    ) -> Iterator[tuple[str, str]]:
+        """The brief files of the project's folder that `where` keeps, each
+        path within the folder with its text: one per worker's run that keeps
+        a brief (DB 652)."""
+        for item, brief in self.db.execute(
+            select(Item, Work.brief)
+            .join(Work, Work.id == Item.id)
+            .where(Item.project_id == project.id, Work.brief.is_not(None), *where)
+        ):
+            # Selected for its brief.
+            assert brief is not None
+            yield brief_path(item), brief
 
     def project_in(self, folder: str) -> Project | None:
         """The syncing project whose folder is `folder`, a name at the tree's
