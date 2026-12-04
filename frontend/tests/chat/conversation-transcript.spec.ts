@@ -9,12 +9,13 @@
  * the right under the environment's name, Pilot's replies with the cue, the phantom and each
  * reply's end, ending on "Conversation closed · <time>", and stays at the end of a reply longer than
  * its view as it comes in. An address that names no conversation of the project reads "The
- * conversation did not load".
+ * conversation did not load", and so does the transcript whose timeline read fails, until a later
+ * read lands (F113).
  */
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
+import { expectConsoleError, makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 import { conversationAddress } from '../support/page-objects/conversation-page';
 
@@ -217,6 +218,41 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.failed).toHaveText('The conversation did not load.');
     await expect(conversation.transcript).toHaveCount(0);
     await controller.finish(chats.store, session, 'success', 'Simmering.');
+  });
+
+  test('says “The conversation did not load.” where the timeline’s read fails under it, and draws the transcript again once a later read lands', async ({
+    page,
+    people,
+    projects,
+    controller,
+    timeline,
+    chats,
+    conversations,
+    conversation,
+  }) => {
+    const subject = makeUnique('subject');
+    const me = await people.signIn({ subject });
+    const project = await projects.make({ name: makeUnique('Failed'), members: [me.handle!] });
+    const { caller } = await conversations.caller('RecipeBox-2');
+    const { conversation: id, session } = await caller.start(project, 'Is the stock on?');
+    await controller.play(chats.store, session, [text('stock', 'Simmering.')]);
+    await controller.finish(chats.store, session, 'success', 'Simmering.');
+    await conversations.idle(project, id);
+    await conversation.open(project, id);
+    await expect(conversation.texts).toHaveText(['Simmering.']);
+
+    // The browser's session now lacks the editor role, and the API refuses the timeline's next read.
+    await expectConsoleError(page, /403/);
+    await people.withoutRole({ subject });
+    await timeline.refocus();
+    await expect(conversation.failed).toHaveText('The conversation did not load.');
+    await expect(conversation.transcript).toHaveCount(0);
+
+    await people.firstSignIn({ subject });
+    await timeline.refocus();
+    await expect(conversation.failed).toHaveCount(0);
+    await expect(conversation.texts).toHaveText(['Simmering.']);
+    await expect(conversation.state).toHaveText('· Open');
   });
 });
 
