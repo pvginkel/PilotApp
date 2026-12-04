@@ -38659,7 +38659,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Set the engine's timeout; left out, the one the app booted with. The reads that start from here on take it. And its hold: held, By's counts wait after their first fact until the next PUT; left out, none waits.",
+        "summary": "Set the engine's timeout; left out, the one the app booted with. The reads that start from here on take it. And its hold: held, By's counts wait after their first statement until the next PUT; left out, none waits.",
         "tags": [],
         "x-required-role": "editor"
       }

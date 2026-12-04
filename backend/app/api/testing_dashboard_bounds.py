@@ -1,8 +1,8 @@
 """A testing endpoint that sets the dashboard engine's timeout (F154.5) on
 the running app, so that a spec meets the engine's refusal of a read: outside
 the tests only its environment sets it, at boot (TEST-6). It also holds By's
-counts after their first fact, so that a spec sees the task between its
-progress and its end."""
+counts after their first statement, so that a spec sees the task between
+its progress and its end."""
 
 from typing import Any
 
@@ -45,7 +45,8 @@ def put_dashboard_bounds(
 ) -> Any:
     """Set the engine's timeout; left out, the one the app booted with. The
     reads that start from here on take it. And its hold: held, By's counts
-    wait after their first fact until the next PUT; left out, none waits.
+    wait after their first statement until the next PUT; left out, none
+    waits.
 
     Returns:
         200: The engine's timeout and hold as the app now holds them
