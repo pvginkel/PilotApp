@@ -19,10 +19,11 @@ The collector takes that package by path, and its tests take the invented scenar
 ## The process
 
 `python -m pilot_collector`, the script `pilot-collector` (`__main__.py`), walks the home on its
-main thread and serves the readings on a thread beside it. It runs until SIGTERM or SIGINT, which a
-walk obeys before its next publication. It logs "The readings are served on port <port>" before its
-first walk. A setting that does not validate ends it at its start, as does a port that is taken, and
-a home with no `projects` folder ends it at its first walk.
+main thread, reading the next batch ahead on a thread of its own ([below](#the-walk)), and serves
+the readings on a thread beside them. It runs until SIGTERM or SIGINT, which a walk obeys before its
+next reading and its next publication, dropping the batch being read ahead. It logs "The readings
+are served on port <port>" before its first walk. A setting that does not validate ends it at its
+start, as does a port that is taken, and a home with no `projects` folder ends it at its first walk.
 
 | Setting | Default | |
 |---|---|---|
@@ -73,26 +74,32 @@ two turns, one call a transcript:
    stamp than the one it would give now ([below](#the-labeller)). A transcript is due its replay at
    rest where its `replayed_size` is short of its `file_size`, appended publications having been
    taken since its last whole one, and its file has not changed for the settling time. This turn
-   too goes the most recently changed first. Each of its batches is begun only while the walk's
-   interval has not passed since the walk began; the rest wait for the next walk.
+   too goes the most recently changed first. Each of its batches is published only while the walk's
+   interval has not passed since the walk began; the rest wait for the next walk. One that only the
+   labeller makes differ is published as its labels alone ([below](#the-labeller)).
 
 Each turn is published in batches of at most 64 transcripts, and past 32,000,000 bytes of files of
 its first alone (`_BATCH`, `_BATCH_BYTES`), a batch labelled in one call where a labeller answers
-([below](#the-labeller)).
+([below](#the-labeller)). A walk publishes one transcript at a time, on the walker's thread, while
+the next batch, the changed turn's and then the behind turn's, is read, and labelled, on a thread of
+its own, `read-ahead`: at most one batch is read ahead. How each transcript of a batch is read,
+whole, from its carry's boundary or not at all, is decided on the walker's thread before the batch
+is read. A batch of the behind turn read ahead publishes nothing where the interval has passed by
+its turn, and its transcripts wait for the next walk, their carries as they were.
 
 A file's time is compared cut to the microsecond, as Pilot holds it. A transcript Pilot holds and
 the home lacks is left alone, and so is what Pilot holds of it. After its last publication the walk
 tells Pilot it ended, `POST /api/collector/walks`, whether it published or not
-([`collection.md`](collection.md#a-walks-end)). Walks run one after another on one thread, so no two
-walk at a time. A walk starts the interval after the start of the one before, or at once after a
-walk that took longer; before a first inventory has given the interval, it is 30 s.
+([`collection.md`](collection.md#a-walks-end)). Walks run one after another on the walker's thread,
+so no two walk at a time. A walk starts the interval after the start of the one before, or at once
+after a walk that took longer; before a first inventory has given the interval, it is 30 s.
 
 **A walk that ends early.** A `401` or a `426` from Pilot is logged at `ERROR`, "The walk ended
-early: <why>". No answer, a `409` of another code than `PUBLICATION_NOT_APPENDABLE`,
-`TRANSCRIPT_NOT_ADOPTABLE` and `NO_SERVICE_USER`, and any other status the route's table does not
-name, a `500` among them, are logged the same at `WARNING`. Each ends the walk where it stands, its
-end untold, and the next walk starts over from the inventory. A call waits 10 s to connect and 300 s
-for each part of an answer.
+early: <why>". No answer, a `409` of another code than `PUBLICATION_NOT_APPENDABLE` on a
+publication or `LABELS_NOT_ALONE` on labels alone, `TRANSCRIPT_NOT_ADOPTABLE` and `NO_SERVICE_USER`,
+and any other status the route's table does not name, a `500` among them, are logged the same at
+`WARNING`. Each ends the walk where it stands, its end untold, and the next walk starts over from
+the inventory. A call waits 10 s to connect and 300 s for each part of an answer.
 
 **What it sets aside.** Some transcripts are logged at `WARNING` and set aside: one it cannot read,
 whatever its read raises, and one Pilot refuses with `400`, `413` or `409` `NO_SERVICE_USER`. A main
@@ -112,9 +119,11 @@ walk logs it at `DEBUG`:
 A walk over 22874 transcripts: 12 published, 9 of them appended and 12 labelled, 0 set aside, 0 left for the next walk, in 0.9 s; the labeller 1.0.1's stamps took 0.45 s
 ```
 
-It ends "; no labeller's stamps" where no labeller answered them, and then "; Pilot was not told it
-ended" where the walk's end was not told. The walk's interval, which bounds its behind turn, leaves
-out the time the stamps and their declaration took. After its end a walk reads the clones and has
+A transcript published as its labels alone counts among the published and the labelled; Pilot's
+own line of each publication names its form ([`collection.md`](collection.md#the-door)). It ends
+"; no labeller's stamps" where no labeller answered them, and then "; Pilot was not told it ended"
+where the walk's end was not told. The walk's interval, which bounds its behind turn, leaves out the
+time the stamps and their declaration took. After its end a walk reads the clones and has
 the Files classed ([below](#the-clones)).
 
 ## A transcript's lines
@@ -421,6 +430,8 @@ there, the carry holds:
   time;
 - the commits made before it whose hash no line has shown, each its making call's id, its
   Repository and its subject, which a later call's `git log` gives a hash;
+- the Repository and the hash of every other commit made before it, a hash a later line showed
+  included, against which a hash a `git log` from the boundary on shows is checked;
 - where the labeller labelled it, the checkpoint it handed back: the labeller's version and the
   stamp its labels were given under, its boundary's Call and the byte that Call's first line starts
   at, the checkpoint's text, which the collector never reads, that Call's place among the Calls the
@@ -466,7 +477,7 @@ whole instead, in the same walk, logs a line at `INFO`: "The transcript <session
   that started it", where the carry was read with no line of it;
 - "reading it from its boundary on raised <the error's type>: <its message>";
 - "a call shows the hash of a commit made before its boundary", a `git log` from the boundary's
-  byte on that names a commit the carry holds with no hash;
+  byte on that gives a commit the carry holds with no hash a hash no commit the reading holds has;
 - "Pilot refused it appended: <Pilot's reasons>", a `409` `PUBLICATION_NOT_APPENDABLE`, or "Pilot
   refused it appended with <status>: <its answer>", a `400` or a `413`;
 - where a labeller answers: "the labeller handed back no checkpoint of its last reading", "Pilot
@@ -483,18 +494,22 @@ whole once the rest of its batch is published.
 
 **The bound.** The carries are kept up to `COLLECTOR_CARRY_TRANSCRIPTS` transcripts and
 `COLLECTOR_CARRY_BYTES` of memory, a carry counted at about 1.5 KB and more for each id, request,
-Event, Prompt, Hook Run, file, part, plugin and commit with no hash it holds, and for its
-checkpoint. Past either, the carry of the transcript
+Event, Prompt, Hook Run, file, part, plugin, commit with no hash and commit's hash it holds, and for
+its checkpoint. Past either, the carry of the transcript
 whose file changed longest ago is forgotten first, and that transcript's next growth costs one
 whole publication. A carry stays through a walk Pilot stopped answering, and goes when its
-transcript is set aside. The carries are the walker's, read and written on its thread alone.
+transcript is set aside. The carries are the walker's, looked up and kept on its thread alone: a
+batch read ahead is handed the carry each transcript is read from.
 
 ## The labeller
 
 The labels are the workflow's labeller's, a command the collector runs (`labeller.py`, `Labeller`):
 `COLLECTOR_LABELLER` with each call's verb appended, one JSON request on its stdin and one answer on
-its stdout, under the labeller's contract 1, each call cut at `COLLECTOR_LABELLER_SECONDS`.
-`{install_path}` in the command is the folder of the first `dev@aiworkflow` copy the home's
+its stdout, under the labeller's contract 1, each call cut at `COLLECTOR_LABELLER_SECONDS`. It is
+called one call at a time, whichever thread calls it, so a batch's `label` call read ahead and the
+walker's own calls take turns. A labeller that hangs costs each walk that limit at its `stamps`
+call, and the walk then publishes as it would with none: no walk skips the labeller after a cut
+(D302). `{install_path}` in the command is the folder of the first `dev@aiworkflow` copy the home's
 `plugins/installed_plugins.json` names, its path's last four parts,
 `cache/<marketplace>/<plugin>/<version>`, taken under the home's `plugins`; a command that names no
 `{install_path}` reads no such file. Nothing of the workflow is in the image: the labeller runs from
@@ -511,9 +526,9 @@ and its `plugins`. Four verbs are called:
 - **`vocabularies`**, which the collector declares to Pilot, `PUT /api/collector/vocabularies`
   ([`collection.md`](collection.md#the-labellers-vocabularies)), once after it starts and again
   whenever the stamps come from another version or name another digest of the declarations than
-  those it last declared, and before it publishes labels under another version than the one last
-  declared. It keeps the labeller's groups, of which a main thread's publication takes the one its
-  labels name as its `group`.
+  those it last declared, before it publishes labels under another version than the one last
+  declared, and once after Pilot refuses labels (below). It keeps the labeller's groups, of which a
+  main thread's publication takes the one its labels name as its `group`.
 - **`label`**, over a batch: each transcript handed as `stamps` hands it, with its file's path, its
   Launches and the Calls the labeller reads in it, to label whole, or from the boundary of the
   checkpoint its carry holds, with that checkpoint ([above](#whole-or-appended)). The answer is a
@@ -526,40 +541,50 @@ refusal (exit 2, an `{"error": {"code", "detail"}}` on stdout), a crash (exit 1)
 the time, or an answer that is not the call's. A `label` call cut short keeps the lines it gave
 before the cut.
 
-**The stamps and a relabel.** The stamps are asked after the listing and before the walk's plan,
-and a transcript whose labels Pilot holds under another stamp than the one now, or under another
-major of the labeller's version than the one answering, is behind and is labelled again whole
-(D292): a conversation is relabelled whole only where the labeller's own major version, or its
-stamp, differs from what its labels were written under. A minor or a patch of the labeller keeps
-the labels Pilot holds, and what is labelled after it is labelled under the new version, which
-`labelled_under` holds whole; a plugin release that leaves the labeller's version alone relabels
-nothing. The labeller's version is its own, not its plugin's. A walk the labeller does not answer,
-or whose vocabularies Pilot refuses, publishes as it would with none, logged at `WARNING` where the
-reason is new, "The walk has no labeller's stamps, and publishes no label: <why>", and at `INFO`
-"The labeller 1.0.1 answers again" once it does. A sub-agent's `agent_type` is kept by its record's
-size, time and inode, so an unchanged record costs a `stat` a walk.
+**The stamps and a relabel.** The stamps are asked after the listing and before the walk's plan, and
+a transcript whose labels Pilot holds under another stamp than the one now, or under another major
+of the labeller's version than the one answering, is behind and is labelled again whole (D292): a
+conversation is relabelled whole only where the labeller's own major version, or its stamp, differs
+from what its labels were written under. A minor or a patch of the labeller keeps the labels Pilot
+holds, and what is labelled after it is labelled under the new version, which `labelled_under` holds
+whole; a plugin release that leaves the labeller's version alone relabels nothing. The labeller's
+version is its own, not its plugin's. A transcript behind for its labels alone, held at its file's
+size and time, read under the collector's version and not due its replay at rest, is read and
+labelled whole, its carry kept as a whole publication's, and only its labels are sent,
+`POST /api/collector/labels`, built on its file as the reading read it
+([`collection.md`](collection.md#a-publication)). Pilot refusing them as not building on what it
+holds, or not fitting it, `409` `LABELS_NOT_ALONE`, the same reading and labels are published whole
+in the same walk, logged at `INFO`, "The transcript <session_id>[/<agent_id>], <file>, is published
+whole, not its labels alone: Pilot refused its labels alone: <Pilot's reasons>". A walk the labeller
+does not answer, or whose vocabularies Pilot refuses, publishes as it would with none, logged at
+`WARNING` where the reason is new, "The walk has no labeller's stamps, and publishes no label:
+<why>", and at `INFO` "The labeller 1.0.1 answers again" once it does. A sub-agent's `agent_type` is
+kept by its record's size, time and inode, so an unchanged record costs a `stat` a walk.
 
 **A batch's labels.** Where the stamps answered, each transcript of a batch the labeller gave a
-stamp is read, whole or appended, and the batch is labelled in one `label` call. Each transcript is
-published with the labels of the rows its publication holds, the Calls of its own with their Tool
-Calls and the Segments they fall in, renumbered from where Pilot holds the first, and of a main
-thread its adopted group, under the version the answer names. A reading holds its file's bytes and
-where it stood at each Call until its batch is published. A transcript the labeller gives no labels,
-an error line or one a cut answer lacks, is logged, "The labeller gave the transcript
+stamp is read, whole or appended, and the batch is labelled in one `label` call, while the batch
+before it publishes ([above](#the-walk)). Each transcript is published with the labels of the rows
+its publication holds, the Calls of its own with their Tool Calls and the Segments they fall in,
+renumbered from where Pilot holds the first, and of a main thread its adopted group, under the
+version the answer names. A reading holds its file's bytes and where it stood at each Call until its
+batch is published. A transcript the labeller gives no labels, an error line or one a cut answer
+lacks, is logged, "The labeller gave the transcript
 <session_id>[/<agent_id>], <file>, no labels: <why>", and published with its facts alone where its
 file, the collector's version or the replay at rest made it differ, and left for the next walk,
 among those the walk's line counts as left, where only the labeller did. A call that gives no
 answer, or is cut short, labels nothing further in the walk, "The labeller labels nothing further in
 this walk: <why>".
 
-**Labels Pilot refuses.** Pilot refusing a transcript's labels has the vocabularies declared again,
-once a walk, and the labels given again; refused once more, the transcript is published with its
-facts alone, logged at `WARNING`, "Pilot refused the labels of the transcript
-<session_id>[/<agent_id>], <file>, which are not given again until its file, the labeller's version
-or its stamp changes: <why>", and its labels are held back until one of the three changes. Where
-that walk's declaration failed, a refused transcript is published with its facts alone and its labels
-are not held back: the line leaves out what it waits on. What is refused is in the collector's memory
-alone.
+**Labels Pilot refuses.** Pilot refusing a transcript's labels has the vocabularies declared again
+and the labels given again, once for the labeller's version and the digest of its declarations,
+across walks: a refusal under a version and digest Pilot was declared again already declares
+nothing. Refused once more, or refused once that declaration was made, the transcript is published
+with its facts alone, or not at all where only the labeller made it differ, logged at `WARNING`,
+"Pilot refused the labels of the transcript <session_id>[/<agent_id>], <file>, which are not given
+again until its file, the labeller's version or its stamp changes: <why>", and its labels are held
+back until one of the three changes. Where the walk's declaration failed, a refused transcript goes
+the same way, but its labels are not held back: the line leaves out what it waits on, and the walk
+declares nothing more. What is refused is in the collector's memory alone.
 
 ## The clones
 
@@ -694,6 +719,7 @@ backend's dev group takes the collector by path, so that a walk publishes into a
 per test. Pilot is served by werkzeug's `make_server` on `committed_app`, and the walk runs over the
 invented scenario's files written to a home of the test's
 ([`collection.md`](collection.md#testing-it)), with the stub labeller as its labeller and a folder
-of the home's as its mirror, so that a walk's publications carry the builder's labels and group. A
+of the home's as its mirror, so that a walk's publications carry the builder's labels and group;
+the stub notes each of its calls (`--calls`), so the read-ahead's order is pinned there. A
 dependency the collector gains is locked twice, in `collector/` and in `backend/`, whose lock names
 the collector's dependencies: the backend's `uv sync --locked` fails until both are.

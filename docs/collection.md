@@ -17,12 +17,14 @@ everyone signed in, the operator's own sessions included.
 
 ## The door
 
-The collector's routes are eight, under `/api/collector` (`backend/app/api/collector.py`):
+The collector's routes are nine, under `/api/collector` (`backend/app/api/collector.py`):
 
 - **`GET /api/collector/inventory`**, what Pilot holds, which a walk asks for as it starts
   ([below](#the-inventory));
 - **`POST /api/collector/publications`**, one transcript's publication, written in the request's
   transaction (`PublicationService.publish` in `backend/app/services/publication_service.py`);
+- **`POST /api/collector/labels`**, one transcript's labels alone, written the same way
+  (`PublicationService.publish_labels`, [below](#a-publication));
 - **`PUT /api/collector/vocabularies`**, the labeller's lists ([below](#the-labellers-vocabularies));
 - **`GET /api/collector/repositories`** and **`POST /api/collector/commits`**, the cursor of the
   repositories' histories and one read of them ([below](#a-repositorys-commits));
@@ -38,15 +40,16 @@ passes `PublicationService.admit` first, the blueprint's `before_request`:
 - **The bearer.** `Authorization: Bearer <token>`, the setting `COLLECTOR_TOKEN`, compared in
   constant time. While the setting is empty every call is refused.
 - **The protocol version.** The call names the version it speaks in `X-Pilot-Collector-Protocol`;
-  the server takes `COLLECTOR_PROTOCOL_MIN` to `COLLECTOR_PROTOCOL_MAX`, 1 to 2 today, and the
-  collector speaks 2. A collector of version 1 sends no labelling, which the server takes as a call
+  the server takes `COLLECTOR_PROTOCOL_MIN` to `COLLECTOR_PROTOCOL_MAX`, 1 to 3 today, and the
+  collector speaks 3. A collector of version 1 sends no labelling, which the server takes as a call
   with none. A change to a request or response shape of the collector's routes bumps the maximum,
   and the minimum with it where the server cannot serve the old collector.
 
 The bearer is asked for before the version, and both before the body is read. Past them the
 inventory and the repositories answer `200` and a walk's end `204`, with no other answer. A call
 that writes, a publication, a declaration, a read or a classing, is one transaction, its answer the
-call's outcome, and every answer but `204` leaves the record as it was. A publication's are:
+call's outcome, and every answer but `204` leaves the record as it was. A publication's, whole,
+appended or its labels alone, are:
 
 | Answer | When | Then |
 |---|---|---|
@@ -55,6 +58,7 @@ call's outcome, and every answer but `204` leaves the record as it was. A public
 | `426` `{min, max}` | the version is outside the range, or the call names none | no call is taken until the collector speaks a version in the range |
 | `400` | the call does not validate, every fault named at once | the same call is refused again; the collector's other transcripts are not |
 | `409` `PUBLICATION_NOT_APPENDABLE` | an appended call does not continue what Pilot holds, its facts or its labels (below), the reasons in `error` | the collector publishes the transcript whole |
+| `409` `LABELS_NOT_ALONE` | a call of labels alone does not build on what Pilot holds, or its labels do not fit the rows Pilot holds (below), the reasons in `error` | the collector publishes the transcript whole |
 | `409` `TRANSCRIPT_NOT_ADOPTABLE` | the call names a `group` for a transcript a Session of Pilot's ran (below) | the same call is refused again, and the call without its `group` is taken |
 | `409` `NO_SERVICE_USER` | the call names a `group` no project holds yet, and the stage has no service user to make its project | the same call is taken once the stage has one |
 | `413` | the body is over `MAX_UPLOAD_SIZE_MB`, the app's cap on every request, 50 by default | the same call is refused again |
@@ -64,6 +68,27 @@ Pydantic's list of errors, each with its `loc`; a call that contradicts itself o
 rules for a transcript is answered with the app's envelope, `code` `VALIDATION_FAILED`, its faults
 joined in `error`. The count of the calls a whole publication lost is not on the wire: it is the
 server's log line (below).
+
+**A publication's line.** Each publication's call the gate lets through logs one line at `INFO` on
+`app.services.publication_clock` (`PublicationClock`, `backend/app/services/publication_clock.py`):
+after its commit where it was answered `204`, at once where it was answered otherwise.
+
+```
+Publication of transcript <session_id>[/<agent_id>], whole with labels, 412 calls: 204 in 264 ms (body 12, checks 3, turns 1, facts 205, labels 31, placing 4, commit 8)
+```
+
+The form is `whole` or `appended`, `with labels` or `without labels`, or `labels alone`, and the
+calls are those the call carries, or on a call of labels alone those its labelling labels. The
+figures are in milliseconds, each phase's in the order it first ran, a phase run again adding to
+its figure: `body`, from the gate to the write, the body read and validated; `checks`, what the
+write checks before it writes; `turns`, the advisory locks it takes; `facts`; `labels`, only on a
+call that carries a labelling, and its Segments written before the facts among them; `placing`,
+the Launches' placing and the joins after the write; and `commit`, the request's commit at its
+teardown. A call answered otherwise has no `commit`, its figures run to its refusal, and its line
+ends ", nothing committed"; one whose body is not the call's shape reads "Publication of a body not
+read: 400 in …". A call the gate refuses, `401` or `426`, logs none, nor does any other route of
+the collector's. The request-duration metric every route has leaves the commit out; this line holds
+it.
 
 | Setting | Default | |
 |---|---|---|
@@ -79,10 +104,11 @@ transcripts, conversations}` (`InventorySchema` in `pilot_collection.inventory`,
 holds, in one read, ordered by `session_id`, a main thread before its sub-agents'. Each transcript is
 `{session_id, agent_id, file_size, file_modified_at, replayed_size, collector, labeller, stamp}`.
 `agent_id` is null on a main thread. `file_size`, `file_modified_at` and `collector`, the version's
-string, are its last publication's, which an appended call's `builds_on` names. `file_modified_at`
-is as Pilot holds it, to the microsecond. `labeller` is the labeller's version its labels were
-written under, none while no labelling was published for it, and `stamp` the stamp handed back with
-them, none where its last publication carried no labelling ([below](#the-labels)). A transcript the
+string, are its last publication's of facts, which the `builds_on` of an appended call and of a call
+of its labels alone names. `file_modified_at` is as Pilot holds it, to the microsecond. `labeller`
+is the labeller's version its labels were written under, none while no labelling was published for
+it, and `stamp` the stamp handed back with them, none where its last publication carried no
+labelling ([below](#the-labels)). A transcript the
 home has and the inventory lacks, or holds at another size, time or version, is one for the
 collector to publish. One whose `replayed_size` is short of its `file_size`, its file unchanged for
 `settling_seconds`, is due its replay at rest, a whole publication once
@@ -151,20 +177,22 @@ Call's, a Tool Call by its `tool_use_id`, and a Prompt and a Compaction a Call f
 place among the transcript's, from 1, the Prompts counted through the Launches in order. A Call's
 `position` is its place among the transcript's Calls.
 
-**A whole call** is the file as it stands. Pilot then holds what the call says of the transcript
-and nothing else, and writes only the rows that differ: a republish of an unchanged file writes
-the Transcript's row alone. A row keeps its identity, and whatever Pilot set on it, wherever the
-call names the same fact again: a Call by its `message_id`, a Tool Call by its `tool_use_id`, a
-Launch by its place among the transcript's Launches, a Prompt, a Hook Run, a Compaction, an Event
-and a Context Part by their place under their parent. What Pilot holds that the call no longer
-names goes, with what hangs on it: a Call of another `message_id` with its Tool Calls, Events and
-Context Parts, a Launch past the call's last with its versions, Prompts and Hook Runs, and every
-other row past the last under its parent. Pilot follows the file, a rewritten one included, and
-a whole call that loses Calls is logged at `WARNING`, "Transcript <session_id>[/<agent_id>] no
-longer has <n> of the calls Pilot held". No call removes a Transcript, an Environment, a
-Repository, a File, a Component Version or a reference code: a transcript whose file is gone from
-the home stays as Pilot holds it. After a whole call the Transcript's `replayed_size` is its
-`file_size`.
+**A whole call** is the file as it stands. Pilot then holds what the call says of the transcript and
+nothing else, and writes only the rows that differ: a republish of an unchanged file writes the
+Transcript's row alone. Each table's rows are compared with what Pilot holds in the statement that
+writes them, given as one array a column (`backend/app/services/bulk_write.py`), so that a held row
+is read as its id alone and none is loaded to be compared. A row keeps its identity, and whatever
+Pilot set on it, wherever the call names the same fact again: a Call by its `message_id`, a Tool
+Call by its `tool_use_id`, a Launch by its place among the transcript's Launches, a Prompt, a Hook
+Run, a Compaction, an Event and a Context Part by their place under their parent. What Pilot holds
+that the call no longer names goes, with what hangs on it: a Call of another `message_id` with its
+Tool Calls, Events and Context Parts, a Launch past the call's last with its versions, Prompts and
+Hook Runs, and every other row past the last under its parent. Pilot follows the file, a rewritten
+one included, and a whole call that loses Calls is logged at `WARNING`, "Transcript
+<session_id>[/<agent_id>] no longer has <n> of the calls Pilot held". No call removes a Transcript,
+an Environment, a Repository, a File, a Component Version or a reference code: a transcript whose
+file is gone from the home stays as Pilot holds it. After a whole call the Transcript's
+`replayed_size` is its `file_size`.
 
 **An appended call**, one with `appended`, is a file that grew and nothing else. `builds_on` names
 the file's size, its time and the collector's version as the publication before it read them, and
@@ -186,6 +214,21 @@ call's first was begun at <UTC ISO time>", and the same for `prompt` with "recei
 `compaction` with "made". So an appended write removes nothing but what hangs on a Call or a Prompt
 it carries again, and a time the collector reads must read the same at every walk of a file that
 only grew, or each growth costs a whole publication.
+
+**A call of its labels alone**, `POST /api/collector/labels` (`LabelsPublicationSchema` in
+`pilot_collection.publication`), is a transcript Pilot holds as the collector read it, that only the
+labeller's version or stamp makes differ: its `session_id` and `agent_id`, `builds_on` as an
+appended call's, its `labelling`, the labeller's labels of the whole transcript, and a main thread's
+`group`, and no fact. Pilot then holds its labels as a whole call with that labelling leaves them,
+every label it held replaced ([below](#the-labels)), and the Transcript takes the labelling's
+version and stamp, the adoption its `group` gives and a new `collected_at`; its facts stand, but for
+the carve, and so does `replayed_size`. It is a `409` `LABELS_NOT_ALONE` where Pilot does not hold
+the transcript, holds it at another size, time or collector's version than the call builds on, or
+the labels do not fit the rows Pilot holds, their reasons among "launch 3: Pilot holds 2 launches",
+"call `msg_0009`: no call Pilot holds" and "tool call `toolu_04`: no tool call Pilot holds", a run
+of Segments that does not cover its Calls in their order, and labelled parts a Call's opening prompt
+cannot hold. What the labelling gets wrong whatever rows it labels is a `400`, as on a whole call
+([below](#the-labels)).
 
 **The replay at rest** is a whole call of the file Pilot holds, at the `file_size`,
 `file_modified_at` and collector's version Pilot holds, part of it taken in appended calls since the
@@ -286,14 +329,17 @@ held on, a Document by the id the inventory handed. Its lists:
 A main thread's `group` rides with a labelling alone ([below](#the-adopted-project)).
 
 **A whole call's labelling** replaces every label Pilot holds of the transcript together, and writes
-only the rows that differ (`LabelWrite.write`, `backend/app/services/label_write.py`), in the
-publication's transaction after its facts: the label columns of its Launches, Calls and Tool Calls,
-its Segments, Rule Breaches, labelled Events and Context Parts, Test Runs with their Test Failures,
-CI Waits, and on a main thread its Documents' Ask Category. Work Units with their measures, Test
-Suites, Tests and CI Builds are written by their keys and never removed: no one transcript's labels
-own them. A labelled Event or Context Part keeps its row by its place among its Call's labelled ones,
-and a Test Run by its place among its transcript's. The Transcript holds the version as
-`labelled_under`, a version of the Component `labeller`, and the stamp as `records_stamp`.
+only the rows that differ, compared as the facts are (`LabelWrite`,
+`backend/app/services/label_write.py`): the label columns of its Launches, Calls and Tool Calls, its
+Segments, Rule Breaches, labelled Events and Context Parts, Test Runs with their Test Failures, CI
+Waits, and on a main thread its Documents' Ask Category. It writes in the publication's transaction,
+its Segments before the facts and the rest after them, so that a Call Pilot did not hold is written
+once, its labels with it, and one it held takes an update where they differ. Work Units with their
+measures, Test Suites, Tests and CI Builds are written by their keys and never removed: no one
+transcript's labels own them. A labelled Event or Context Part keeps its row by its place among its
+Call's labelled ones, and a Test Run by its place among its transcript's. The Transcript holds the
+version as `labelled_under`, a version of the Component `labeller`, and the stamp as
+`records_stamp`.
 
 **Facts and labels apart.** An Event or a Context Part is the collector's or the labeller's,
 `labelled`, and a publication's facts are the collector's rows alone, so that its facts never remove
@@ -415,8 +461,8 @@ transcript's `session_id`, under the one whose Turn was sent last at or before t
 and under that Turn where it was in flight then. A Launch started after that Turn's end has the
 Session and no Turn; one started before every Turn of the conversation has neither. The two facts
 arrive in either order, each in a transaction of its own, and both writers place under the
-conversation's turn: every publication of a main thread as its write ends, whole or appended, and
-the relay when a Session's first line gives it its `conversation_id`
+conversation's turn: every publication of a main thread as its write ends, whole, appended or its
+labels alone, and the relay when a Session's first line gives it its `conversation_id`
 ([`sessions.md`](sessions.md)). A Launch a Turn started is placed once and keeps what it was placed
 under; a Launch the file lost goes with it. A transcript is on a project through its Launches'
 Sessions and holds no project of its own.
@@ -503,8 +549,8 @@ query ([`dashboard.md`](dashboard.md#the-answers)).
 A main thread's `group`, `{key, name, summary}`, is the workflow's label of the group of work run
 before Pilot that the transcript belongs to, given with a labelling alone: its key never changes,
 and its name and summary are as they now stand. The transcript is then adopted by the group's
-adopted project, and by none where its labelling names no group, whole or appended: the label is
-the labeller's (`backend/app/services/adoption_service.py`, `AdoptionService.adopt`). A call with
+adopted project, and by none where its labelling names no group, whole, appended or alone: the label
+is the labeller's (`backend/app/services/adoption_service.py`, `AdoptionService.adopt`). A call with
 no labelling keeps the adoption as it stands ([above](#the-labels)).
 
 - **Its birth.** Pilot makes the project the first time a publication names the group: in the
@@ -597,9 +643,11 @@ The files are generated when a suite runs and never committed.
 command a suite's collector names in place of the workflow's labeller, which no suite reaches:
 `labeller.command(*options)`, the verb appended. It speaks the labeller's contract 1, the verbs
 `info`, `vocabularies`, `stamps`, `label`, whole and appended, and `classes`, with the contract's
-refusals, exit codes and error lines, and writes nothing. Its options are `--version` (default
-`VERSION`, `1.0.0`), `--speaks`, the contract it speaks, and `--pause`, the seconds it takes before
-each transcript's line of a `label` answer. Its lists, units, file classes and rules are the
+refusals, exit codes and error lines, and writes nothing but the file `--calls` names. Its options
+are `--version` (default `VERSION`, `1.0.0`), `--speaks`, the contract it speaks, `--pause`, the
+seconds it takes before each transcript's line of a `label` answer, and `--calls`, a file it
+appends a line to as a call begins, its process's id, the verb and the time, and another as it
+ends, so that a suite sees when its calls ran. Its lists, units, file classes and rules are the
 scenario's, each a few lines over what a file, the run records and what Pilot handed say, with no
 word of the workflow: its Segment Kinds `prep`, `cook` and `simmer`, its six File Classes `recipe`,
 `tasting`, `note` and `menu`, counted, and `printout` and `logbook`, not. Its run records are
@@ -648,9 +696,10 @@ a transcript in a test is generated when the suite runs, and the six invented st
 JSON Lines file the tree holds.
 
 The door and its routes are pinned in `backend/tests/api/test_collector.py` and
-`tests/api/test_collector_repositories.py`, the write in
-`tests/services/test_publication_service.py`, the labels in
-`tests/services/test_publication_labels.py`, the vocabularies in
+`tests/api/test_collector_repositories.py`, a publication's line in
+`tests/services/test_publication_clock.py` and `test_collector.py`, the write in
+`tests/services/test_publication_service.py`, its statements in `tests/services/test_bulk_write.py`,
+the labels, alone among them, in `tests/services/test_publication_labels.py`, the vocabularies in
 `tests/services/test_vocabulary_service.py`, what the labeller is handed in
 `tests/services/test_labeller_context.py`, the commits and edits in
 `tests/services/test_commit_write.py`, the tie in `tests/services/test_commit_tie.py`, a read and
@@ -665,15 +714,15 @@ the walks' testing route in `tests/api/test_testing_record.py`. The package `pil
 `pilot-scenario`'s `tests/test_builder.py`, its files in `tests/test_transcript.py`, the tally and
 the history in `tests/test_tally.py` and `tests/test_history.py`, and the stub labeller in
 `tests/test_labeller.py`. A collector's walk against these routes is `tests/collector/test_walk.py`
-([`collector.md`](collector.md#testing-it)).
-`tests/support/publications.py` makes a call (`whole()`, `sub_agent()`, `appended()`,
-`collector_headers()`), `tests/support/transcripts.py` the rows, `tests/support/vocabularies.py` and
-`labels.py` a declaration and labelled rows in a kitchen's words, `tests/support/repositories.py` a
-read, and `writes()` in `tests/support/database.py` counts the rows a block writes, by table. The
-cost and the caches are pinned in `tests/services/test_price_service.py`,
-`tests/services/test_call_caches.py` and `tests/services/test_quota_week_service.py`, with their
-revisions' tests in `tests/migrations/`. The adopted project's row and head are pinned in
-`frontend/tests/projects/adopted-project.spec.ts`. A Playwright backend's `COLLECTOR_TOKEN` is the
-fake collector's it serves itself ([`dashboard.md`](dashboard.md#testing-it)), so the door takes a
-call that carries it; no collector walks there, so its readiness check `collector` reads as it does
-where no walk has ended lately ([above](#a-walks-end)).
+([`collector.md`](collector.md#testing-it)). `tests/support/publications.py` makes a call
+(`whole()`, `sub_agent()`, `appended()`, `labels_alone()`, `collector_headers()`),
+`tests/support/transcripts.py` the rows, `tests/support/vocabularies.py` and `labels.py` a
+declaration and labelled rows in a kitchen's words, `tests/support/repositories.py` a read, and
+`writes()` in `tests/support/database.py` counts the rows a block writes, by table. The cost and the
+caches are pinned in `tests/services/test_price_service.py`, `tests/services/test_call_caches.py`
+and `tests/services/test_quota_week_service.py`, with their revisions' tests in `tests/migrations/`.
+The adopted project's row and head are pinned in `frontend/tests/projects/adopted-project.spec.ts`.
+A Playwright backend's `COLLECTOR_TOKEN` is the fake collector's it serves itself
+([`dashboard.md`](dashboard.md#testing-it)), so the door takes a call that carries it; no collector
+walks there, so its readiness check `collector` reads as it does where no walk has ended lately
+([above](#a-walks-end)).
