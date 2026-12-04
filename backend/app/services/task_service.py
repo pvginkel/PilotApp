@@ -302,11 +302,12 @@ class TaskService:
         """Execute a task in a background thread."""
         target = task_event_target(caller_subject)
         try:
-            # Update status to running
+            # A task cancelled before a worker took it never runs
             with self._lock:
                 task_info = self._tasks.get(task_id)
-                if task_info:
-                    task_info.status = TaskStatus.RUNNING
+                if task_info is None or task_info.status == TaskStatus.CANCELLED:
+                    return
+                task_info.status = TaskStatus.RUNNING
 
             # Send task started event
             start_event = TaskEvent(

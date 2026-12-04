@@ -1,5 +1,6 @@
 """A task's progress update, with what the task has answered so far, so
-that a page shows a task's answer as it comes."""
+that a page shows a task's answer as it comes; and a task cancelled before a
+worker takes it, which never runs."""
 
 import json
 from collections.abc import Iterator
@@ -8,10 +9,12 @@ from typing import Any
 
 import pytest
 
+from app.schemas.task_schema import TaskStatus
 from app.services.base_task import SubProgressHandle
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection, Target
 from app.services.task_service import TaskProgressHandle
+from tests.support.tasks import Held, after, holding
 
 SUBJECT = "ada"
 
@@ -36,6 +39,39 @@ def _progress(connection: SSEConnection) -> list[dict[str, Any]]:
         assert envelope["type"] == "task_event"
         assert envelope["payload"]["event_type"] == "progress_update"
         queued.append(envelope["payload"]["data"])
+
+
+def _task_events(connection: SSEConnection) -> list[dict[str, Any]]:
+    queued = []
+    while True:
+        try:
+            frame = connection.next_frame(timeout=0)
+        except Empty:
+            return queued
+        assert frame is not None
+        queued.append(json.loads(frame.removeprefix("data: "))["payload"])
+
+
+class TestTaskService:
+    def test_a_task_cancelled_before_a_worker_takes_it_never_runs(
+        self, container: ServiceContainer, ada: SSEConnection
+    ) -> None:
+        tasks = container.task_service()
+
+        with holding(tasks) as held:
+            pending = Held()
+            pending.free.set()
+            started = tasks.start_task(pending, caller_subject=SUBJECT)
+            assert tasks.cancel_task(started.task_id)
+            after(tasks, held)
+
+        assert not pending.ran.is_set()
+        found = tasks.get_task_status(started.task_id)
+        assert found is not None
+        assert (found.status, found.result) == (TaskStatus.CANCELLED, None)
+        assert [
+            event for event in _task_events(ada) if event["task_id"] == started.task_id
+        ] == []
 
 
 class TestTaskProgressHandle:
