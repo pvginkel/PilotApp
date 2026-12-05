@@ -907,16 +907,15 @@ class ServiceContainer(containers.DeclarativeContainer):
         sse_connection_manager=sse_connection_manager,
     )
     register_for_background_startup(lambda c: c.condition_service())
-    # The alarms, a push to a person offline when a condition that alarms has
-    # begun since they were last shown the conditions (F142); its jobs and
-    # timer register on the supervisor, and it hears the conditions and the
-    # pages, when built, before STARTUP.
+    # The alarms, a push to a person for each condition that alarms, begun
+    # since they were last alerted of the conditions (F142); its jobs and
+    # timer register on the supervisor, and it hears the conditions, when
+    # built, before STARTUP.
     alarm_service = providers.Singleton(
         AlarmService,
         container=__self__,
         supervisor=supervisor,
         condition_service=condition_service,
-        app_page_service=app_page_service,
         web_push_service=web_push_service,
         base_url=config.provided.baseurl,
         outage_after_seconds=app_config.provided.outage_alarm_after_seconds,

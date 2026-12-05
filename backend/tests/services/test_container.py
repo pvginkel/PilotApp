@@ -48,7 +48,7 @@ from app.models.reference import (
     UserKind,
     WorkTrigger,
 )
-from app.services.alarm_service import ALARM_DUE_TIMER, ALARM_TAG, AlarmService
+from app.services.alarm_service import ALARM_DUE_TIMER, AlarmService
 from app.services.app_page_service import EXPIRY_SECONDS, AppPageService
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import (
@@ -1399,12 +1399,15 @@ class TestNotificationReconcileWiring:
 
 
 class TestAlarmWiring:
-    def test_with_a_key_the_outage_alarms_an_offline_persons_browser_after_its_time(
+    def test_with_a_key_the_outage_alarms_a_persons_browser_online_or_not(
         self,
         committed_app: Flask,
         fake_push_service: ServedFakePushService,
         vapid_key: str,
     ) -> None:
+        """After its time, under its own `tag`: Ada's going offline, her last
+        page's away, writes nothing first, and a page of hers counts when the
+        outage comes due."""
         container = committed_app.container
         container.app_config.override(
             AppSettings(
@@ -1427,9 +1430,18 @@ class TestAlarmWiring:
             PushSubscriptionService(db).subscribe(
                 person, browser.endpoint, browser.keys.p256dh, browser.keys.auth
             )
+            person_id = person.id
         service = container.alarm_service()
         assert isinstance(service, AlarmService)
         assert service is container.alarm_service()
+        pages = container.app_page_service()
+        with scoped_session(container) as db:
+            gone = pages.begin(db, db.get_one(User, person_id), None)
+        with scoped_session(container) as db:
+            pages.away(db, db.get_one(User, person_id), gone)
+        with scoped_session(container) as db:
+            assert db.get_one(User, person_id).alarm_seen_at is None
+            pages.begin(db, db.get_one(User, person_id), None)
         outage = container.controller_outage()
         ticks = _alarm_ticks()
         coordinator = container.lifecycle_coordinator()
@@ -1441,7 +1453,7 @@ class TestAlarmWiring:
             wait_until(
                 lambda: (
                     [push.tag for push in fake_push_service.pushes(browser.endpoint)]
-                    == [ALARM_TAG]
+                    == ["outage"]
                 ),
                 "the outage's alarm pushed",
             )
@@ -1455,20 +1467,17 @@ class TestAlarmWiring:
         container.app_config.override(AppSettings())
         supervisor = container.supervisor()
         conditions = container.condition_service()
-        pages = container.app_page_service()
 
         with (
             patch.object(supervisor, "register_job") as register_job,
             patch.object(supervisor, "register_timer") as register_timer,
             patch.object(conditions, "subscribe") as hear_conditions,
-            patch.object(pages, "subscribe") as hear_pages,
         ):
             container.alarm_service()
 
         register_job.assert_not_called()
         register_timer.assert_not_called()
         hear_conditions.assert_not_called()
-        hear_pages.assert_not_called()
 
 
 def _alarm_ticks() -> float:

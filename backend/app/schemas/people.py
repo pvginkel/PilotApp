@@ -40,8 +40,8 @@ class SelfResponseSchema(BaseModel):
     alarms: bool | None = Field(
         description=(
             "The alarms switch (F142.1): on, the conditions that alarm are pushed "
-            "to the person's browsers while they are offline; on by default; null "
-            "until the handle is chosen, and for a service user"
+            "to the person's browsers, online or not; on by default; null until "
+            "the handle is chosen, and for a service user"
         ),
         examples=[True, None],
     )
@@ -72,8 +72,8 @@ class AlarmsSwitchSchema(BaseModel):
 
     alarms: bool = Field(
         description=(
-            "On: a condition that comes to hold alarms the person's browsers "
-            "while they are offline; off: no alarm is pushed to them"
+            "On: a condition that comes to hold alarms the person's browsers, "
+            "online or not; off: no alarm is pushed to them"
         ),
         examples=[False],
     )

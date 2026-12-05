@@ -1,39 +1,31 @@
-"""The alarms (F142; DB 238; DB decisions 70 and 74): a push to every browser
-of a person's, alerting, when a condition that alarms has begun since they
-were last shown the conditions (`User.alarm_seen_at`), while they are offline
-and their switch is on.
+"""The alarms (F142; DB 238; DB decisions 70, 74 and 88): a notification of
+its own for each condition that alarms, pushed to every browser of a
+person's, alerting, online or not, while their switch is on, once the
+condition has begun after they were last alerted of the conditions
+(`User.alarm_seen_at`).
 
 Two conditions alarm: the controller unreachable, once it has held
 `outage_after_seconds` from its `since`, so that a shorter blip buzzes nobody
 (F142.2), and the week's usage halt, at once. Which hold is the conditions
 service's, by their codes; the five-hour halt and the store's update alarm
-nobody. The text is the titles of those due, the latest begun first, the
-first alone or followed by ", <n> more" counting the others, under the one `tag`
-`alarms`, which the app closes wherever a page of Pilot opens. The outage is
-each process's own and off at a start.
+nobody. Each condition's push has its code as its `tag` and its title as its
+text. The outage is each process's own and off at a start.
 
-A person's `alarm_seen_at` only moves forward. An alarm push moves it to when
-the latest begun of the conditions it named began, whether a browser took the
-push or not, so none of them is pushed again (DB 314); a condition begun after
-that, while the push was in flight too, alerts in a push of its own. Their
-going offline moves it to when they went offline, their last page's away or
-its beat plus ninety seconds, not the sweep's moment, every condition holding
-having shown on the gold bar while they were online, so an outage begun before
-it does not alarm when it comes due after. A page that expired and is not yet
-swept says that moment to the reconcile (`AppPageService.online_until`). A
-condition's end pushes nothing, and nothing is ever dismissed by push. The
-switch writes nothing else: it is turned on a page of Pilot, whose going
-offline counts what holds then as shown, so on alarms on the next condition
-that comes to hold (F142.1).
+A person's `alarm_seen_at` only moves forward, and only an alarm push moves
+it: to when the latest begun of the conditions it named began, whether a
+browser took the push or not, so none of them is pushed again (DB 314). A
+condition begun after that, while the push was in flight too, alerts in a
+push of its own; one begun before it does not, among them an outage that
+comes due after a week's halt begun later alerted. A condition's end pushes
+nothing, and nothing is ever closed by push. Nothing here reads a person's
+pages: going offline, the switch and a browser's subscription write nothing.
 
 The reconcile is the one loop of the job `alarm`: each person with the switch
-on and a browser subscribed, in their turn, pushed when a condition due began
-after their `alarm_seen_at` and no page of theirs counts (`AppPageService`).
-The conditions service asks for it at each turn of a condition, STARTUP once,
-and the timer `alarm-due` when the conditions due differ from those the last
-reconcile read, as they do once the outage has held its time. A person's
-going offline is written in the transaction that takes them offline
-(`AppPageService.on_going_offline`).
+on and a browser subscribed, in their turn, pushed each condition due that
+began after their `alarm_seen_at`. The conditions service asks for it at each
+turn of a condition, STARTUP once, and the timer `alarm-due` when the
+conditions due differ from those the last reconcile read, as they do once the
+outage has held its time.
 
 A person's pushes take turns under an advisory lock, so that two processes
 during a roll alert them once: the read, the push and the write in the turn's
@@ -57,7 +49,6 @@ from app.models import PushSubscription, User
 from app.models.reference import UserKind
 from app.schemas.conditions import ConditionCode
 from app.services.advisory_turn import advisory_turn, let_go, turn_key
-from app.services.app_page_service import AppPageService
 from app.services.condition_service import ConditionService
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.web_push import Push, WebPushService
@@ -72,54 +63,41 @@ ALARM_LOCK = 238
 """The first key of a person's alarm turn (`advisory_turn`); the second is
 drawn from the person's id."""
 
-ALARM_TAG = "alarms"
-"""The `tag` of every person's alarm push, the one the app closes wherever a
-page of Pilot opens (`frontend/src/hooks/use-app-page.ts`)."""
-
 ALARM_TITLE = "Pilot"
 
 ALARM_TITLES: dict[ConditionCode, str] = {
     ConditionCode.OUTAGE: "The controller has been unreachable",
     ConditionCode.WEEK_HALT: "The week's usage halt",
 }
-"""The conditions that alarm, each by its part of the text."""
+"""The conditions that alarm, each by its title, its push's text."""
 
 type _Due = tuple[tuple[ConditionCode, datetime], ...]
-"""The conditions that alarm now, each with when it began, the latest begun
-first."""
-
-
-def _text(due: _Due) -> str:
-    """The alarm's text for the conditions `due`, one at least."""
-    first = ALARM_TITLES[due[0][0]]
-    return first if len(due) == 1 else f"{first}, {len(due) - 1} more"
+"""The conditions that alarm now, each with when it began, in the order they
+began."""
 
 
 class AlarmService:
-    """Pushes each person the conditions that alarm, begun since they were
-    last shown them, while they are offline."""
+    """Pushes each person each condition that alarms, begun since they were
+    last alerted of the conditions."""
 
     def __init__(
         self,
         container: "ServiceContainer",
         supervisor: Supervisor,
         condition_service: ConditionService,
-        app_page_service: AppPageService,
         web_push_service: WebPushService,
         base_url: str,
         outage_after_seconds: float,
     ) -> None:
         """Register the `alarm` job, whose reconcile runs at STARTUP, and the
-        timer, hear the conditions, and write each going offline the pages
-        take; where the deployment pushes nothing, none of them.
+        timer, and hear the conditions; where the deployment pushes nothing,
+        none of them.
 
         Args:
             container: Gives each transaction its database session
             supervisor: Runs the reconciles and the timer
             condition_service: Says which conditions hold, and tells of each
                 turn
-            app_page_service: Says until when a person is online, and takes
-                their going offline
             web_push_service: Pushes to a person's browsers; with no key,
                 nothing alarms
             base_url: The app's public address, the push's `url`
@@ -128,7 +106,6 @@ class AlarmService:
         self._container = container
         self._supervisor = supervisor
         self._conditions = condition_service
-        self._pages = app_page_service
         self._web_push = web_push_service
         self._url = f"{base_url}/"
         self._outage_after = timedelta(seconds=outage_after_seconds)
@@ -141,7 +118,6 @@ class AlarmService:
         )
         supervisor.register_timer(ALARM_DUE_TIMER, self.tick, needs_controller=False)
         condition_service.subscribe(self._start)
-        app_page_service.on_going_offline(_seen)
 
     def holding(self) -> dict[ConditionCode, datetime]:
         """The conditions that hold now, each with when it began to hold."""
@@ -160,9 +136,8 @@ class AlarmService:
     ) -> None:
         """With `holding` the conditions that hold, each since when: each
         person with the switch on and a browser subscribed, in their turn,
-        pushed the conditions due when one began after their `alarm_seen_at`
-        and they are offline. Returns once each is, or when the loop is told
-        to stop."""
+        pushed each condition due that began after their `alarm_seen_at`.
+        Returns once each is, or when the loop is told to stop."""
         due = self._due(holding)
         with self._lock:
             self._reconciled = due
@@ -193,8 +168,8 @@ class AlarmService:
         self._supervisor.start_loop(ALARM_JOB, self.reconcile, again=again)
 
     def _due(self, holding: Mapping[ConditionCode, datetime]) -> _Due:
-        """The conditions of `holding` that alarm now, the latest begun
-        first."""
+        """The conditions of `holding` that alarm now, in the order they
+        began."""
         now = datetime.now(UTC)
         alarming = [
             (condition, holding[condition])
@@ -205,39 +180,35 @@ class AlarmService:
                 or now - holding[condition] >= self._outage_after
             )
         ]
-        alarming.sort(key=lambda pair: pair[1], reverse=True)
+        alarming.sort(key=lambda pair: pair[1])
         return tuple(alarming)
 
     def _alarm(self, person_id: uuid.UUID, due: _Due) -> None:
-        latest = due[0][1]
         with self._turn(person_id) as db:
             with let_go(db):
-                # Their pages read before their row: a sweep committed between
-                # the two wrote the going offline of the pages it deleted.
-                until = self._pages.online_until(db, person_id)
                 person = db.get_one(User, person_id)
-                # Past `until` they went offline then, shown every condition
-                # begun by it, as the sweep's going offline writes.
-                seen = max(filter(None, (person.alarm_seen_at, until)), default=None)
-                if (
-                    not person.alarms
-                    or (seen is not None and latest <= seen)
-                    or (until is not None and until > datetime.now(UTC))
-                ):
+                seen = person.alarm_seen_at
+                fresh = [
+                    (condition, since)
+                    for condition, since in due
+                    if seen is None or since > seen
+                ]
+                if not person.alarms or not fresh:
                     return
             self._web_push.push(
                 person_id,
                 [
                     Push(
                         title=ALARM_TITLE,
-                        body=_text(due),
-                        tag=ALARM_TAG,
+                        body=ALARM_TITLES[condition],
+                        tag=condition.value,
                         url=self._url,
                     )
+                    for condition, _ in fresh
                 ],
                 db,
             )
-            _seen(db, person_id, latest)
+            _seen(db, person_id, fresh[-1][1])
 
     def _turn(self, person_id: uuid.UUID) -> AbstractContextManager[Session]:
         """The person's turn to be alarmed, until the block ends."""
@@ -261,8 +232,8 @@ def _alarmed(db: Session) -> Sequence[uuid.UUID]:
 
 
 def _seen(db: Session, person_id: uuid.UUID, at: datetime) -> None:
-    """The person shown every condition begun by `at`: their `alarm_seen_at`
-    moved to it, unless it stands there or later."""
+    """The person alerted of every condition begun by `at`: their
+    `alarm_seen_at` moved to it, unless it stands there or later."""
     db.execute(
         update(User)
         .where(
