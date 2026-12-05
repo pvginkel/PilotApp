@@ -12,21 +12,44 @@ self.addEventListener('fetch', (e) => {
     { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
 });
 
-// A push shows under its `tag`, replacing what stands there: the server's JSON, `renotify` true
-// for an alert. `renotify` false keeps quiet only a notification that replaces another, so an
-// update is `silent` too, for where nothing stands under its tag any more, swiped or closed by the
-// app. Nothing is pushed to dismiss: the app closes its notifications where it opens.
+// A push shows under its `tag`, replacing what stands there, alerting, with Pilot's logo (F94.1):
+// the server's JSON, `standing` the tags that may stand on the person's devices and `read_at` when
+// they were read, which the notification keeps. Before it shows, it closes every notification on
+// this device that is not on its list and was pushed before the list was read (`pushedBefore`); a
+// push whose payload had no room for the list closes nothing. Nothing is pushed only to close.
+// The pushes are taken one after another, the next waiting for this one, failed or not: a failure
+// is its own push event's.
+let taken = Promise.resolve();
 self.addEventListener('push', (e) => {
-  const { title, body, tag, url, renotify } = e.data.json();
-  e.waitUntil(self.registration.showNotification(title, {
-    body, tag, renotify, silent: !renotify, data: { url },
-  }));
+  const push = e.data.json();
+  const shown = taken.then(() => show(push));
+  taken = shown.catch(() => undefined);
+  e.waitUntil(shown);
 });
 
-// A tap brings the window last focused to the push's `url`, else opens the app there. The window
-// is focused first, while the tap's permission to focus one lasts.
+async function show({ title, body, tag, url, read_at, standing }) {
+  if (standing !== undefined) {
+    for (const notification of await self.registration.getNotifications()) {
+      if (!standing.includes(notification.tag) && pushedBefore(notification, read_at)) notification.close();
+    }
+  }
+  await self.registration.showNotification(title, {
+    body, tag, renotify: true, icon: '/icon-192.png', data: { url, read_at },
+  });
+}
+
+// Whether the notification was pushed before `readAt`, by the `read_at` its push carried, compared
+// as times: one with none, pushed before decision 88, before any. The page's closing
+// (`use-notification-closing.ts`) holds to the same.
+function pushedBefore(notification, readAt) {
+  const pushed = notification.data.read_at;
+  return pushed === undefined || Date.parse(pushed) < Date.parse(readAt);
+}
+
+// A tap brings the window last focused to the push's `url`, else opens the app there, and closes
+// nothing: a notification goes once what it shows no longer waits (F94.2). The window is focused
+// first, while the tap's permission to focus one lasts.
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close();
   e.waitUntil(openAt(new URL(e.notification.data.url, self.location.origin).href));
 });
 

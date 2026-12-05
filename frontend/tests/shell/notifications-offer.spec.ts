@@ -20,7 +20,7 @@ test.describe("The notifications' offer", () => {
 
     await expect(shell.offer).toHaveAccessibleName('Notifications');
     await expect(shell.offer).toContainText(
-      'Turn on notifications on this device? Pilot tells you here what waits on you in your projects, while you are not in Pilot.',
+      'Turn on notifications on this device? Pilot tells you here what waits on you in your projects.',
     );
     await expect(shell.offerOn).toHaveText('Turn on');
     await expect(shell.offerNotNow).toHaveText('Not now');

@@ -23,7 +23,7 @@ export function NotificationsOffer({ handle }: { handle: string }) {
         <div className="gold-body">
           <p>
             <strong>Turn on notifications on this device?</strong> Pilot tells you here what waits on you in your
-            projects, while you are not in Pilot.
+            projects.
           </p>
           <div className="gold-actions">
             <button

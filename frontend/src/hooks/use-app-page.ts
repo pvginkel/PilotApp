@@ -1,34 +1,23 @@
 /**
- * This page of Pilot in front of its person (F94.3, F142, F147; DB 312, 314).
- *
- * Nothing is dismissed by push: the page closes, on its own device, the notifications of what it
- * shows. While it is visible a page of a project closes that project's notification, under the
- * project's id, as it comes to show the project; and any page of Pilot closes the alarms', on a
- * fresh load and on coming back to the foreground.
+ * This page of Pilot in front of its person (F147; DB 312): its beat says its person is online,
+ * and the project it shows.
  *
  * A page at any of a project's addresses shows it, by its id (`use-project-address.ts`), while the
  * Projects screen shows: behind the dashboard it shows none (F160.5).
  *
- * Its beat says its person is online: every thirty seconds while the page is visible and has had a
- * key, a pointer, a touch or a scroll in the last two minutes, and at once when the project it
- * shows changes. Hidden, or two minutes without input, it sends its away, by beacon, so that it
- * gets out as the page hides; the server's ninety seconds end a page whose away is lost. Only a
- * person with a handle beats: the server refuses a page before it. Its ui state, `shell.app-page`,
- * is ready once the page hears its person's input; `shell.closing` is loading while the page reads
- * its device's notifications to close them, each reading's loading naming the tags it reads, and
- * ready once it reads none, each under the page's load, `performance.timeOrigin`: Chromium drops a
- * push it is displaying as a page reads them.
+ * The page beats every thirty seconds while it is visible and has had a key, a pointer, a touch or
+ * a scroll in the last two minutes, and at once when the project it shows changes. Hidden, or two
+ * minutes without input, it sends its away, by beacon, so that it gets out as the page hides; the
+ * server's ninety seconds end a page whose away is lost. Only a person with a handle beats: the
+ * server refuses a page before it. Its ui state, `shell.app-page`, is ready once the page hears its
+ * person's input.
  */
 
 import { useEffect, useRef } from 'react';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
 import { isPerson, type Self } from '@/hooks/use-self';
 import { api } from '@/lib/api/generated/client';
-import { emitTestEvent } from '@/lib/test/event-emitter';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
-
-/** The `tag` the server pushes every person's alarms under (F142). */
-const ALARMS_TAG = 'alarms';
 
 const BEAT_MS = 30_000;
 const IDLE_MS = 120_000;
@@ -39,34 +28,8 @@ const IDLE_MS = 120_000;
  */
 const INPUTS = ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel'] as const;
 
-/** Notifications on this device: absent outside a secure context, as on the dev server reached by its address. */
-const NOTIFIES = 'serviceWorker' in navigator && 'Notification' in window;
-
 function visible(): boolean {
   return document.visibilityState === 'visible';
-}
-
-/** The closings in flight. */
-let closing = 0;
-
-/** Loading as each closing starts, with the tags it reads; ready once none is in flight. */
-function closingState(phase: 'loading' | 'ready', tags?: readonly string[]): void {
-  emitTestEvent({ kind: 'ui_state', scope: 'shell.closing', phase, metadata: { load: performance.timeOrigin, ...(tags && { tags }) } });
-}
-
-/** Closes this device's notifications under `tags`; none stands before the service worker is registered. */
-async function closeNotifications(tags: readonly string[]): Promise<void> {
-  closing++;
-  closingState('loading', tags);
-  try {
-    const registration = await navigator.serviceWorker.getRegistration();
-    if (registration === undefined) return;
-    for (const tag of tags) {
-      for (const notification of await registration.getNotifications({ tag })) notification.close();
-    }
-  } finally {
-    if (--closing === 0) closingState('ready');
-  }
 }
 
 /** The page's beat and its away, while it is mounted for a person with a handle. */
@@ -179,10 +142,7 @@ class AppPage {
   }
 }
 
-/**
- * This page in front of `self`, under the shell: the notifications it closes and its beat, the
- * project at its address shown while `projectsShown`.
- */
+/** This page's beat in front of `self`, under the shell, the project at its address shown while `projectsShown`. */
 export function useAppPage(self: Self | undefined, projectsShown: boolean): void {
   const atAddress = useProjectOnScreen() ?? null;
   const projectId = projectsShown ? atAddress : null;
@@ -192,20 +152,8 @@ export function useAppPage(self: Self | undefined, projectsShown: boolean): void
 
   useEffect(() => {
     shown.current = projectId;
-    if (NOTIFIES && projectId !== null && visible()) void closeNotifications([projectId]);
     page.current?.show(projectId);
   }, [projectId]);
-
-  useEffect(() => {
-    if (!NOTIFIES) return;
-    // A fresh load's project is closed above, as it comes to show.
-    if (visible()) void closeNotifications([ALARMS_TAG]);
-    const foreground = () => {
-      if (visible()) void closeNotifications(shown.current === null ? [ALARMS_TAG] : [ALARMS_TAG, shown.current]);
-    };
-    document.addEventListener('visibilitychange', foreground);
-    return () => document.removeEventListener('visibilitychange', foreground);
-  }, []);
 
   useEffect(() => {
     if (!person) return;

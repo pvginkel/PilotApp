@@ -8,8 +8,9 @@
  * first names it, its code loaded then, and never taken down: neither the router nor a change of
  * frame takes it down. The screen out of sight lies under the one that shows, in the same box,
  * out of the flow, its visibility off and inert, so that its place and its scroll are kept.
- * The page closes the notifications of what it shows on its device and beats while its person is
- * active in it (`use-app-page.ts`), the Projects screen behind the dashboard showing nothing.
+ * The page closes, on its device, the notifications that may no longer stand
+ * (`use-notification-closing.ts`), and beats while its person is active in it (`use-app-page.ts`),
+ * the Projects screen behind the dashboard showing nothing.
  * On a phone a dashboard address shows the app, its hash taken off (`use-screens.ts`).
  * Every text under the side column and the centre links through the link settings read here.
  * Once it shows, a route keeps the screen showing while it reads its own (`screen-reads.ts`).
@@ -25,6 +26,7 @@ import { PhoneFrame } from '@/components/shell/phone-frame';
 import { useAppPage } from '@/hooks/use-app-page';
 import { useConditions } from '@/hooks/use-conditions';
 import { useNarrow } from '@/hooks/use-narrow';
+import { useNotificationClosing } from '@/hooks/use-notification-closing';
 import { usePhone } from '@/hooks/use-phone';
 import { useProjectEvents } from '@/hooks/use-project-events';
 import { useScreens } from '@/hooks/use-screens';
@@ -50,6 +52,7 @@ function Shell() {
   const narrow = useNarrow();
   const screens = useScreens(phone, self !== undefined && isPerson(self));
   useAppPage(self, screens.shown === 'projects');
+  useNotificationClosing(self);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // The drawer is open on the page it was opened on, and going elsewhere closes it: coming back
   // to that page, by Back or a link, finds it closed.

@@ -56,7 +56,7 @@ test.describe("The profile page's notifications switch", () => {
     await expect(profile.device).toHaveAttribute('aria-checked', 'false');
     await expect(profile.device).toBeEnabled();
     await expect(profile.deviceNote).toHaveText(
-      'A notification on this device of what waits on you in your projects, and of the alarms, while you are not in Pilot.',
+      'A notification on this device of what waits on you in your projects, and of the alarms.',
     );
     expect(await browserPush.prompts()).toBe(0);
 

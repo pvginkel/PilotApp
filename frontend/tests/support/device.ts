@@ -9,17 +9,20 @@
  */
 
 import { expect, type CDPSession, type Page } from '@playwright/test';
-import { screenOf } from '@/lib/screens';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { getTestEventBuffer } from './helpers/test-events';
 
-/** A push as the server sends it (`backend/app/services/web_push.py`, `Push`). */
+/** A push as the server sends it (`backend/app/services/web_push.py`, `Push.payload()`). */
 export interface Push {
   title: string;
   body: string;
   tag: string;
   url: string;
-  renotify: boolean;
+  renotify: true;
+  /** When `standing` was read, ISO 8601; none in a push from before decision 88. */
+  read_at?: string;
+  /** The tags that may stand on the person's devices; none where the payload had no room for them. */
+  standing?: string[];
 }
 
 /** A notification standing on the device. */
@@ -31,6 +34,8 @@ interface Shown {
   silent: boolean | null;
   icon: string;
   url: string;
+  /** The `read_at` of the push that showed it; null where it carried none. */
+  read_at: string | null;
 }
 
 export class Device {
@@ -41,8 +46,8 @@ export class Device {
   /**
    * Hands `push` to the page's service worker, resolving once it stands on the device. Headless
    * Chromium drops a notification `getNotifications()` reads while it is being displayed, so it
-   * goes once the page reads none to close them (`closed()`), and nothing reads before DevTools
-   * tells it displayed, under its tag.
+   * goes once the page reads none to close them (`closed()`), the worker's own read at the push
+   * comes before it shows, and nothing reads before DevTools tells it displayed, under its tag.
    */
   async deliver(push: Push): Promise<void> {
     const { session, registrationId } = await (this.cdp ??= this.attach());
@@ -63,41 +68,24 @@ export class Device {
     });
     await displayed;
     const shown = async () =>
-      (await this.notifications()).some((each) => each.tag === push.tag && each.body === push.body && each.renotify === push.renotify);
+      (await this.notifications()).some((each) => each.tag === push.tag && each.body === push.body && each.read_at === (push.read_at ?? null));
     await expect.poll(shown, { message: `the push under ${push.tag} shows` }).toBe(true);
   }
 
   /**
-   * Resolves once the page, as loaded, reads none of its notifications to close them: the last of
-   * its `shell.closing` states is ready (`use-app-page.ts`), each visible load closing the alarms'
-   * as it starts. A visible page at a project's address closes the project's too, but only once it
-   * has resolved the address, which can come after the alarms' are closed: a closing that read the
-   * project's tag must have started. Behind the dashboard it shows no project (F160.5).
+   * Resolves once the page, as loaded, reads none of its notifications to close them: it has
+   * closed at least once, as every load of a person's page with the permission granted does, and
+   * the last of its `shell.closing` states is ready (`use-notification-closing.ts`).
    */
   private async closed(): Promise<void> {
-    const { load, visible } = await this.page.evaluate(() => ({ load: performance.timeOrigin, visible: document.visibilityState === 'visible' }));
-    const behind = screenOf(new URL(this.page.url()).hash) === 'dashboard';
-    const project = visible && !behind ? await this.projectAt() : undefined;
+    const load = await this.page.evaluate(() => performance.timeOrigin);
     const buffer = getTestEventBuffer(this.page);
-    const state = () => {
-      const states = buffer
+    const state = () =>
+      buffer
         .snapshot(0)
-        .events.filter((event): event is UiStateTestEvent => event.kind === 'ui_state' && event.scope === 'shell.closing' && event.metadata?.load === load);
-      if (project !== undefined && !states.some((each) => (each.metadata?.tags as string[] | undefined)?.includes(project))) return 'unread';
-      return states.at(-1)?.phase;
-    };
+        .events.filter((event): event is UiStateTestEvent => event.kind === 'ui_state' && event.scope === 'shell.closing' && event.metadata?.load === load)
+        .at(-1)?.phase;
     await expect.poll(state, { message: 'the page reads none of its notifications to close them' }).toBe('ready');
-  }
-
-  /** The id of the project at the page's address, as the page resolves it; none off a project's address or where none is. */
-  private async projectAt(): Promise<string | undefined> {
-    const url = new URL(this.page.url());
-    const address = /^\/projects\/([^/]+)/.exec(url.pathname)?.[1];
-    if (address === undefined) return undefined;
-    const response = await this.page.request.get(new URL('/api/projects/lookup', url).href, { params: { address: decodeURIComponent(address) } });
-    if (response.status() === 404) return undefined;
-    expect(response.status(), await response.text()).toBe(200);
-    return ((await response.json()) as { id: string }).id;
   }
 
   /** The notifications standing on the device, in the order they first showed. */
@@ -112,6 +100,7 @@ export class Device {
         silent: notification.silent,
         icon: notification.icon,
         url: (notification.data as { url: string }).url,
+        read_at: (notification.data as { read_at?: string }).read_at ?? null,
       }));
     });
   }

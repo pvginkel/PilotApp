@@ -22,7 +22,7 @@ export function DeviceSwitch() {
         ? 'This browser cannot show Pilot’s notifications.'
         : blocked
           ? 'This browser blocks Pilot’s notifications: its site settings for Pilot unblock them.'
-          : 'A notification on this device of what waits on you in your projects, and of the alarms, while you are not in Pilot.';
+          : 'A notification on this device of what waits on you in your projects, and of the alarms.';
 
   return (
     <>

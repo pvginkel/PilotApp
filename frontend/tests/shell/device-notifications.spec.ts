@@ -1,11 +1,12 @@
 /**
- * A device's notifications (F94.1 to F94.3, F142): the service worker shows each push under its
- * `tag`, an alert renotifying and an update replacing silently, silent too where nothing stands
- * under its tag any more; and the app closes them where it opens, nothing being dismissed by push:
- * a page of a project closes the project's notification as it comes to show the project, none
- * behind the dashboard (F160.5), and any page of Pilot the alarms', on a fresh load and on coming
- * back to the foreground. Run in Chromium's full build with the notifications permission granted,
- * where a push shows.
+ * A device's notifications (F94.1 to F94.3, F142; `database.md` assertion 642): the service worker
+ * shows each push under its `tag`, alerting, with Pilot's logo, and before it shows closes every
+ * notification on the device that is not on the push's list of what may stand and was pushed before
+ * that list was read. A page of Pilot closes the same by what may stand as it reads it: when it
+ * loads, when it comes back to the foreground and when it hears that what waits on its person
+ * changed. Nothing closes for being shown. A notification from before decision 88, under a project's
+ * id or `alarms`, carries no `read_at` and goes at the first check. Run in Chromium's full build with
+ * the notifications permission granted, where a push shows.
  */
 
 import { randomUUID } from 'crypto';
@@ -17,11 +18,22 @@ import { projectAddress } from '../support/projects';
 
 test.use({ channel: 'chromium', permissions: ['notifications'] });
 
-/** The `tag` every person's alarms are pushed under. */
+const QUESTION = '```question id=Q1\n```\n';
+
+/** The `tag` every person's alarms were pushed under before decision 88. */
 const ALARMS = 'alarms';
 
+/** When a list was read, before and after any a spec's page reads, in the server's form. */
+const EARLIER = '2000-01-01T00:00:00.000001+00:00';
+const LATER = '2100-01-01T00:00:00.000001+00:00';
+
 function pushUnder(page: Page, tag: string, change: Partial<Push> = {}): Push {
-  return { title: 'Tents', body: 'Which tent?, 1 more', tag, url: new URL(`/projects/${tag}`, page.url()).href, renotify: true, ...change };
+  return { title: 'Tents', body: 'Which tent?', tag, url: new URL(`/projects/${tag}`, page.url()).href, renotify: true, read_at: EARLIER, ...change };
+}
+
+/** A push as the server sent it before decision 88: no `read_at` and no list. */
+function pushBefore88(page: Page, tag: string): Push {
+  return { ...pushUnder(page, tag), read_at: undefined };
 }
 
 test.describe("A device's notifications", () => {
@@ -31,7 +43,7 @@ test.describe("A device's notifications", () => {
       await shell.open('/profile');
     });
 
-    test('shows a push under its tag, an alert renotifying', async ({ page, device }) => {
+    test('shows a push under its tag, alerting, with Pilot’s logo, keeping when its list was read', async ({ page, device }) => {
       const push = pushUnder(page, randomUUID());
 
       await device.deliver(push);
@@ -45,138 +57,141 @@ test.describe("A device's notifications", () => {
             tag: push.tag,
             renotify: true,
             silent: false,
-            icon: '',
+            icon: new URL('/icon-192.png', page.url()).href,
             url: push.url,
+            read_at: EARLIER,
           },
         ]);
     });
 
-    test('an update replaces the notification under its tag, silently', async ({ page, device }) => {
+    test('a second push under its tag replaces the first, alerting', async ({ page, device }) => {
       const tag = randomUUID();
       await device.deliver(pushUnder(page, tag));
-      await expect.poll(() => device.tags()).toEqual([tag]);
 
-      await device.deliver(pushUnder(page, tag, { body: 'Which stove?', renotify: false }));
+      await device.deliver(pushUnder(page, tag, { body: 'Which stove?', read_at: LATER }));
 
       await expect
         .poll(() => device.notifications())
-        .toEqual([expect.objectContaining({ tag, body: 'Which stove?', renotify: false, silent: true })]);
+        .toEqual([expect.objectContaining({ tag, body: 'Which stove?', renotify: true, silent: false, read_at: LATER })]);
     });
 
-    test('an update shows silently where nothing stands under its tag any more', async ({ page, device }) => {
-      const tag = randomUUID();
-      await device.deliver(pushUnder(page, tag));
-      await expect.poll(() => device.tags()).toEqual([tag]);
-      // Swiped away.
-      await page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).forEach((each) => each.close()));
-      await expect.poll(() => device.tags()).toEqual([]);
-
-      await device.deliver(pushUnder(page, tag, { body: 'Which stove?', renotify: false }));
-
-      await expect
-        .poll(() => device.notifications())
-        .toEqual([expect.objectContaining({ tag, body: 'Which stove?', renotify: false, silent: true })]);
-    });
-
-    test('a push under another tag stands beside the first', async ({ page, device }) => {
+    test('a push with no list closes nothing: one under another tag stands beside the first', async ({ page, device }) => {
       const [first, second] = [randomUUID(), randomUUID()];
       await device.deliver(pushUnder(page, first));
       await device.deliver(pushUnder(page, second));
 
       await expect.poll(() => device.tags()).toEqual([first, second].sort());
     });
+
+    test("a push's list closes every notification not on it pushed before the list was read, one from before decision 88 among them", async ({ page, device }) => {
+      const [listed, unlisted, later, pushed] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      for (const push of [
+        pushUnder(page, listed, { read_at: '2026-01-01T10:00:00.250000+00:00' }),
+        pushUnder(page, unlisted, { read_at: '2026-01-01T10:00:00.250000+00:00' }),
+        pushBefore88(page, ALARMS),
+        pushUnder(page, later, { read_at: '2026-01-01T10:00:02.750000+00:00' }),
+      ]) {
+        await device.deliver(push);
+      }
+      await expect.poll(() => device.tags()).toEqual([listed, unlisted, ALARMS, later].sort());
+
+      await device.deliver(pushUnder(page, pushed, { read_at: '2026-01-01T10:00:01.500000+00:00', standing: [listed, pushed, 'outage'] }));
+
+      await expect.poll(() => device.tags()).toEqual([listed, later, pushed].sort());
+    });
   });
 
   test.describe('the closing', () => {
-    test("a page of a project closes the project's notification as it comes to show it, and no other", async ({ page, people, projects, shell, projectList, device }) => {
-      const me = await people.signIn();
-      const name = makeUnique('Opened');
-      const opened = await projects.make({ name, members: [me.handle!] });
-      const other = await projects.make({ name: makeUnique('Other'), members: [me.handle!] });
-      await shell.open('/profile');
-      for (const tag of [opened, other, ALARMS]) await device.deliver(pushUnder(page, tag));
-      await expect.poll(() => device.tags()).toEqual([opened, other, ALARMS].sort());
-
-      await projectList.tab(name).click();
-
-      await expect.poll(() => device.tags()).toEqual([other, ALARMS].sort());
-    });
-
-    test("any page of Pilot closes the alarms' on a fresh load", async ({ page, people, shell, device }) => {
-      await people.signIn();
-      const project = randomUUID();
-      await shell.open('/profile');
-      for (const tag of [project, ALARMS]) await device.deliver(pushUnder(page, tag));
-      await expect.poll(() => device.tags()).toEqual([project, ALARMS].sort());
-
-      await shell.open('/profile');
-
-      await expect.poll(() => device.tags()).toEqual([project]);
-    });
-
-    test("coming back to the foreground closes the alarms' and the project's it shows", async ({ page, people, projects, projectList, device }) => {
-      const me = await people.signIn();
-      const shown = await projects.make({ name: makeUnique('Shown'), members: [me.handle!] });
-      const other = randomUUID();
-      await projectList.open(shown);
-      await device.hide();
-      for (const tag of [shown, other, ALARMS]) await device.deliver(pushUnder(page, tag));
-      await expect.poll(() => device.tags()).toEqual([shown, other, ALARMS].sort());
-
-      await device.foreground();
-
-      await expect.poll(() => device.tags()).toEqual([other]);
-    });
-
-    test("behind the dashboard a project's page closes none of the project's, coming back to the foreground the alarms' alone, and the project's as Projects shows it", async ({
+    test("a page's load closes what may no longer stand, read before it; a page of the project closes nothing for being shown", async ({
       page,
       people,
       projects,
       shell,
-      dashboard,
       device,
     }) => {
       const me = await people.signIn();
-      const behind = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
-      await shell.open(`${projectAddress(behind)}#dash`);
-      await expect(dashboard.screen).toBeVisible();
-      for (const tag of [behind, ALARMS]) await device.deliver(pushUnder(page, tag));
-      await expect.poll(() => device.tags()).toEqual([behind, ALARMS].sort());
+      const project = await projects.makeWithSession({ name: makeUnique('Lake'), members: [me.handle!] });
+      const waits = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
+      const [handled, later] = [randomUUID(), randomUUID()];
+      await shell.open('/profile');
+      for (const push of [
+        pushUnder(page, waits),
+        pushUnder(page, handled),
+        pushBefore88(page, project),
+        pushBefore88(page, ALARMS),
+        pushUnder(page, later, { read_at: LATER }),
+      ]) {
+        await device.deliver(push);
+      }
+      await expect.poll(() => device.tags()).toEqual([waits, handled, project, ALARMS, later].sort());
 
+      await shell.open(projectAddress(project));
+
+      await expect.poll(() => device.tags()).toEqual([waits, later].sort());
+    });
+
+    test('coming back to the foreground closes what may no longer stand', async ({ page, people, projects, shell, device }) => {
+      const me = await people.signIn();
+      const project = await projects.makeWithSession({ name: makeUnique('Lake'), members: [me.handle!] });
+      const waits = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
+      const handled = randomUUID();
+      await shell.open(projectAddress(project));
       await device.hide();
+      for (const push of [pushUnder(page, waits), pushUnder(page, handled), pushBefore88(page, ALARMS)]) await device.deliver(push);
+      await expect.poll(() => device.tags()).toEqual([waits, handled, ALARMS].sort());
+
       await device.foreground();
-      await expect.poll(() => device.tags()).toEqual([behind]);
 
-      await shell.projectsTab.click();
-      await expect.poll(() => device.tags()).toEqual([]);
+      await expect.poll(() => device.tags()).toEqual([waits]);
     });
 
-    test("a push on a project's page just after its load stands, the page's closing of the project done before it", async ({ page, people, projects, shell, device }) => {
+    test("hearing that what waits on its person changed closes what no longer stands: an answered ask's", async ({
+      page,
+      people,
+      projects,
+      shell,
+      deploymentSse,
+      device,
+    }) => {
       const me = await people.signIn();
-      const shown = await projects.make({ name: makeUnique('Shown'), members: [me.handle!] });
-      const other = randomUUID();
-      // The device set up before the load, so that a deliver goes as soon as the page lets it.
+      const project = await projects.makeWithSession({ name: makeUnique('Lake'), members: [me.handle!] });
+      const answered = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
+      const open = await projects.place(project, { kind: 'question', title: 'Which month?', text: QUESTION });
       await shell.open('/profile');
-      await device.deliver(pushUnder(page, other));
+      await deploymentSse.ensureConnected();
+      for (const tag of [answered, open]) await device.deliver(pushUnder(page, tag));
+      await expect.poll(() => device.tags()).toEqual([answered, open].sort());
 
-      await shell.open(projectAddress(shown));
-      await device.deliver(pushUnder(page, shown));
+      await projects.answer(answered, 'Q1', 'Lake Bled');
 
-      await expect.poll(() => device.tags()).toEqual([shown, other].sort());
+      await expect.poll(() => device.tags()).toEqual([open]);
     });
 
-    test("opening Pilot lands on the project last open, closing its notification", async ({ page, people, projects, projectList, shell, device }) => {
-      const me = await people.signIn();
-      const last = await projects.make({ name: makeUnique('Last'), members: [me.handle!] });
-      await projectList.open(last);
+    test("a Quota Overrule closes the week's halt's as the conditions change; the outage's stands", async ({
+      page,
+      people,
+      shell,
+      controller,
+      deploymentSse,
+      device,
+      backendUrl,
+    }) => {
+      await people.signIn();
+      await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
       await shell.open('/profile');
-      await device.deliver(pushUnder(page, last));
-      await expect.poll(() => device.tags()).toEqual([last]);
+      await deploymentSse.ensureConnected();
+      for (const tag of ['week_halt', 'outage']) await device.deliver(pushUnder(page, tag, { title: 'Pilot', url: new URL('/', page.url()).href }));
+      await expect.poll(() => device.tags()).toEqual(['outage', 'week_halt']);
 
-      await shell.open('/');
+      const made = await page.request.post(`${backendUrl}/api/quota-overrules`, { data: { kind: 'allowance' } });
+      expect(made.status(), await made.text()).toBe(201);
 
-      await expect(page).toHaveURL(new RegExp(`${projectAddress(last)}$`));
-      await expect.poll(() => device.tags()).toEqual([]);
+      try {
+        await expect.poll(() => device.tags()).toEqual(['outage']);
+      } finally {
+        // The overrule spent at its target, 5% over the share, so that the worker's next spec can make one.
+        await controller.usage({ seven_day: 0.97, five_hour: 0.1 });
+      }
     });
   });
 });
