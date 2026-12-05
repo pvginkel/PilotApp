@@ -72,6 +72,6 @@ test.describe("A member's notifications", () => {
     await expect
       .poll(() => browserPush.pushes())
       .toEqual([pushOf(name, projectId, tent, 'Which tent?'), pushOf(name, projectId, site, 'Which site?')]);
-    expect(await projects.sightings(projectId, me.handle!)).toEqual([tent, site].sort());
+    await expect.poll(() => projects.sightings(projectId, me.handle!)).toEqual([tent, site].sort());
   });
 });
