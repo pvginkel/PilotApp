@@ -16,6 +16,7 @@ import logging
 import os
 import time
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import cast
@@ -164,10 +165,14 @@ class WebPushService:
         None where the deployment pushes nothing."""
         return None if self._key is None else self._key.public_key
 
-    def push(self, user_id: uuid.UUID, push: Push, db: Session) -> bool:
-        """Push `push` to every subscription of the person's, one after the
-        other; delete each one its push service answered gone. Whether any of
-        them took it: False with none, or with no key.
+    def push(
+        self, user_id: uuid.UUID, pushes: Sequence[Push], db: Session
+    ) -> list[bool]:
+        """Push each of `pushes`, in order, to every subscription of the
+        person's, one after the other; a subscription its push service
+        answered gone is pushed no more, and deleted after the last call.
+        Whether any subscription took each push: False with none, or with no
+        key.
 
         In `db`'s transaction, a turn's (`advisory_turn`): the read of the
         subscriptions let go before the push services' calls (`let_go`), so
@@ -175,7 +180,7 @@ class WebPushService:
         after them, committed with it.
         """
         if self._key is None:
-            return False
+            return [False] * len(pushes)
         with let_go(db):
             targets = [
                 _Target(row.id, row.endpoint, row.p256dh, row.auth)
@@ -185,14 +190,23 @@ class WebPushService:
                     .order_by(PushSubscription.id)
                 )
             ]
-        payload = push.payload()
-        outcomes = [
-            (target, self._send(self._key, user_id, target, payload))
-            for target in targets
-        ]
-        gone = [
-            target.id for target, outcome in outcomes if outcome is PushOutcome.GONE
-        ]
+        took = []
+        gone = []
+        for push in pushes:
+            payload = push.payload()
+            outcomes = [
+                (target, self._send(self._key, user_id, target, payload))
+                for target in targets
+            ]
+            gone += [
+                target.id for target, outcome in outcomes if outcome is PushOutcome.GONE
+            ]
+            targets = [
+                target
+                for target, outcome in outcomes
+                if outcome is not PushOutcome.GONE
+            ]
+            took.append(any(outcome is PushOutcome.SENT for _, outcome in outcomes))
         if gone:
             # By the person too: a row another person's write took over since
             # the read is theirs now.
@@ -202,7 +216,7 @@ class WebPushService:
                     PushSubscription.user_id == user_id,
                 )
             )
-        return any(outcome is PushOutcome.SENT for _, outcome in outcomes)
+        return took
 
     def _send(
         self,

@@ -44,6 +44,12 @@ ALERT = Push(
     tag=PROJECT_ID,
     url=URL,
 )
+SECOND = Push(
+    title="Garden sensors",
+    body="Which site?",
+    tag="0d6c2b8e-7f41-4a95-b3e2-9c18f5a7d046",
+    url=URL,
+)
 
 # RFC 8291 Appendix A, its published example: the inputs and the shared
 # secret it derives, with neither private key.
@@ -232,7 +238,7 @@ class TestWebPushService:
         _subscribe(session, person, desktop)
         sent = _sends(PushOutcome.SENT)
 
-        assert web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [True]
 
         assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT)]
         assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT)]
@@ -249,7 +255,7 @@ class TestWebPushService:
         hers = fake_push_service.browser(web_push_service.public_key or "")
         _subscribe(session, bea, hers)
 
-        assert not web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [False]
 
         assert fake_push_service.pushes(hers.endpoint) == []
 
@@ -258,7 +264,7 @@ class TestWebPushService:
     ) -> None:
         sent = _sends(PushOutcome.SENT)
 
-        assert not web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [False]
 
         assert _sends(PushOutcome.SENT) == sent
 
@@ -275,7 +281,7 @@ class TestWebPushService:
         service = WebPushService(None, "http://localhost:3500")
 
         assert service.public_key is None
-        assert not service.push(person.id, ALERT, session)
+        assert service.push(person.id, [ALERT], session) == [False]
 
         assert fake_push_service.pushes(phone.endpoint) == []
 
@@ -295,12 +301,57 @@ class TestWebPushService:
         gone = _sends(PushOutcome.GONE)
 
         with caplog.at_level(logging.INFO, logger="app.services.web_push"):
-            assert web_push_service.push(person.id, ALERT, session)
+            assert web_push_service.push(person.id, [ALERT], session) == [True]
 
         assert _holders(session) == {desktop.endpoint: person.id}
         assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT)]
         assert _sends(PushOutcome.GONE) == gone + 1
         assert "gone (410); it is deleted" in caplog.text
+
+    def test_each_push_goes_in_turn_and_a_browser_answered_gone_is_pushed_no_more(
+        self,
+        session: Session,
+        person: User,
+        web_push_service: WebPushService,
+        fake_push_service: ServedFakePushService,
+    ) -> None:
+        phone = fake_push_service.browser(web_push_service.public_key or "")
+        desktop = fake_push_service.browser(web_push_service.public_key or "")
+        _subscribe(session, person, phone)
+        _subscribe(session, person, desktop)
+        fake_push_service.fail(phone.endpoint, "gone")
+        gone = _sends(PushOutcome.GONE)
+
+        assert web_push_service.push(person.id, [ALERT, SECOND], session) == [
+            True,
+            True,
+        ]
+
+        assert fake_push_service.pushes(desktop.endpoint) == [
+            _pushed(ALERT),
+            _pushed(SECOND),
+        ]
+        assert _sends(PushOutcome.GONE) == gone + 1
+        assert _holders(session) == {desktop.endpoint: person.id}
+
+    def test_whether_a_browser_took_it_is_answered_for_each_push(
+        self,
+        session: Session,
+        person: User,
+        web_push_service: WebPushService,
+        fake_push_service: ServedFakePushService,
+    ) -> None:
+        phone = fake_push_service.browser(web_push_service.public_key or "")
+        _subscribe(session, person, phone)
+        fake_push_service.fail(phone.endpoint, "error")
+        fake_push_service.on_push = lambda: fake_push_service.fail(phone.endpoint, None)
+
+        assert web_push_service.push(person.id, [ALERT, SECOND], session) == [
+            False,
+            True,
+        ]
+
+        assert fake_push_service.pushes(phone.endpoint) == [_pushed(SECOND)]
 
     def test_an_unknown_endpoint_is_gone_too(
         self,
@@ -313,7 +364,7 @@ class TestWebPushService:
         _subscribe(session, person, phone)
         fake_push_service.reset()
 
-        assert not web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [False]
 
         assert _holders(session) == {}
 
@@ -330,7 +381,7 @@ class TestWebPushService:
         fake_push_service.fail(phone.endpoint, "gone")
         fake_push_service.on_push = lambda: _subscribe(session, bea, phone)
 
-        assert not web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [False]
 
         assert _holders(session) == {phone.endpoint: bea.id}
 
@@ -359,14 +410,14 @@ class TestWebPushService:
         failed = _sends(outcome)
 
         with caplog.at_level(logging.WARNING, logger="app.services.web_push"):
-            assert not web_push_service.push(person.id, ALERT, session)
+            assert web_push_service.push(person.id, [ALERT], session) == [False]
 
         assert _sends(outcome) == failed + 1
         assert logged in caplog.text
         assert _holders(session) == {phone.endpoint: person.id}
         fake_push_service.fail(phone.endpoint, None)
         assert fake_push_service.pushes(phone.endpoint) == []
-        assert web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [True]
         assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT)]
 
     def test_a_push_one_browser_took_went_out(
@@ -382,7 +433,7 @@ class TestWebPushService:
         _subscribe(session, person, desktop)
         fake_push_service.fail(phone.endpoint, "error")
 
-        assert web_push_service.push(person.id, ALERT, session)
+        assert web_push_service.push(person.id, [ALERT], session) == [True]
 
     def test_a_browser_subscribed_with_another_key_refuses_the_push(
         self,
@@ -397,6 +448,6 @@ class TestWebPushService:
         other = web_push_of(container, mint_vapid_key())
         refused = _sends(PushOutcome.REFUSED)
 
-        assert not other.push(person.id, ALERT, session)
+        assert other.push(person.id, [ALERT], session) == [False]
 
         assert _sends(PushOutcome.REFUSED) == refused + 1

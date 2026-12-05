@@ -248,10 +248,13 @@ class NotificationReconcileService:
                 after = due.last_push + self._spacing
                 if after > self._clock():
                     return after
+            pushed = self._web_push.push(
+                person_id, [notification.push() for notification in due.unsighted], db
+            )
             took = [
                 notification.item_id
-                for notification in due.unsighted
-                if self._web_push.push(person_id, notification.push(), db)
+                for notification, taken in zip(due.unsighted, pushed, strict=True)
+                if taken
             ]
             db.execute(
                 update(ProjectMember)

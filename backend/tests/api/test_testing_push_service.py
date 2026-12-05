@@ -75,7 +75,7 @@ class TestTestingPushServiceApi:
         )
         push = Push("Garden sensors", "Pick the board", "project-1", backend_url)
 
-        assert web_push_service.push(person.id, push, session)
+        assert web_push_service.push(person.id, [push], session) == [True]
 
         assert mounted.pushes(browser.endpoint) == [
             FakePush(

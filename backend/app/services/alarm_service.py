@@ -227,12 +227,14 @@ class AlarmService:
                     return
             self._web_push.push(
                 person_id,
-                Push(
-                    title=ALARM_TITLE,
-                    body=_text(due),
-                    tag=ALARM_TAG,
-                    url=self._url,
-                ),
+                [
+                    Push(
+                        title=ALARM_TITLE,
+                        body=_text(due),
+                        tag=ALARM_TAG,
+                        url=self._url,
+                    )
+                ],
                 db,
             )
             _seen(db, person_id, latest)

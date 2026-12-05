@@ -26,7 +26,14 @@ from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineBus, ProjectChanged, WorkMoved
 from app.engine.paths import folder
-from app.models import AppPage, ItemSighting, Project, ProjectMember, User
+from app.models import (
+    AppPage,
+    ItemSighting,
+    Project,
+    ProjectMember,
+    PushSubscription,
+    User,
+)
 from app.models.reference import (
     ProgressState,
     SessionState,
@@ -412,6 +419,19 @@ def _push(
         urgency="high",
         ttl=86400,
     )
+
+
+def _subscribed(container: ServiceContainer, handle: str) -> list[str]:
+    """The endpoints of the person's browsers, in the order subscribed."""
+    with scoped_session(container) as db:
+        return list(
+            db.scalars(
+                select(PushSubscription.endpoint)
+                .join(User, User.id == PushSubscription.user_id)
+                .where(User.handle == handle)
+                .order_by(PushSubscription.id)
+            )
+        )
 
 
 def _pushes(fake: ServedFakePushService, browser: FakeSubscription) -> list[FakePush]:
@@ -1570,6 +1590,38 @@ class TestNotificationReconcileServiceConnections:
         assert holders == [("idle in transaction", [])]
         assert _pushes(fake_push_service, browsers["ada"])
         assert _seen(container, project_id)
+
+    def test_across_each_of_its_pushes_it_holds_no_table_a_browser_gone_or_not(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+    ) -> None:
+        """Two items pushed in one turn, Ada's first browser answering the
+        first push gone: across every call, the second push's too, the turn
+        holds its lock alone, and the gone browser is deleted after them and
+        pushed no more."""
+        project_id = _project(container)
+        asks = {_ask(container, project_id), _ask(container, project_id, "Which site?")}
+        desktop = _subscribe(container, fake_push_service, web_push_service, "ada")
+        fake_push_service.fail(browsers["ada"].endpoint, "gone")
+        built = _service(container, supervise, web_push_service)
+        holders: list[tuple[str, list[str]]] = []
+
+        def every_push() -> None:
+            holders.extend(turn_holders(container, NOTIFICATION_LOCK))
+            fake_push_service.on_push = every_push
+
+        fake_push_service.on_push = every_push
+
+        _reconcile(built, project_id)
+
+        assert holders == [("idle in transaction", [])] * 3
+        assert _bodies(fake_push_service, desktop) == ["Which tent?", "Which site?"]
+        assert _subscribed(container, "ada") == [desktop.endpoint]
+        assert _seen(container, project_id) == asks
 
     def test_more_turns_at_once_than_the_pool_holds_each_complete(
         self,
