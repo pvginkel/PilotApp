@@ -17,8 +17,9 @@ browser took the push or not, so none of them is pushed again (DB 314). A
 condition begun after that, while the push was in flight too, alerts in a
 push of its own; one begun before it does not, among them an outage that
 comes due after a week's halt begun later alerted. A condition's end pushes
-nothing, and nothing is ever closed by push. Nothing here reads a person's
-pages: going offline, the switch and a browser's subscription write nothing.
+nothing, and no push is sent only to close a notification. Nothing here reads
+a person's pages: going offline, the switch and a browser's subscription write
+nothing.
 
 The reconcile is the one loop of the job `alarm`: each person with the switch
 on and a browser subscribed, in their turn, pushed each condition due that
