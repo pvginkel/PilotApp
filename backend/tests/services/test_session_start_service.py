@@ -8602,7 +8602,6 @@ class TestContinueRun:
         assert fake.calls == []
 
 
-@pytest.mark.usefixtures("continues")
 def _waiting_run(
     db: DbSession,
     container: ServiceContainer,
@@ -8836,6 +8835,7 @@ class TestCloseOfARunWaitingOnItsDocuments:
         assert _done(session, run.id) == (True, "cancelled", person.id, None)
 
 
+@pytest.mark.usefixtures("continues")
 class TestRunContinuation:
     """A continuation's start writes back what the documents it carries owe
     before it brings the run's environment up, never resets it, and sends its
