@@ -127,14 +127,16 @@ class TestStanding:
         project: Project,
         project_session: models.Session,
     ) -> None:
+        """The lower `seq` is written first, so the row the query meets first
+        is not the one that stands: only the tie-break picks `again`."""
         item = _registered(session, container, project, project_session)
         d1 = _block(session, item, "D1")
         first = _work(session, container, project, "Checking which hosts take it")
         again = _work(session, container, project, "Trying the rotation on one host")
         session.add_all(
             [
-                ResearchAssignment(work_id=again.id, block_id=d1.id, named_at=FIRST),
                 ResearchAssignment(work_id=first.id, block_id=d1.id, named_at=FIRST),
+                ResearchAssignment(work_id=again.id, block_id=d1.id, named_at=FIRST),
             ]
         )
         session.flush()
