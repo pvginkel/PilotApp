@@ -78,7 +78,8 @@ test.describe("A device's notifications", () => {
     test('a push with no list closes nothing: one under another tag stands beside the first', async ({ page, device }) => {
       const [first, second] = [randomUUID(), randomUUID()];
       await device.deliver(pushUnder(page, first));
-      await device.deliver(pushUnder(page, second));
+      // Read after the first was pushed, so that only the missing list keeps the first standing.
+      await device.deliver(pushUnder(page, second, { read_at: LATER }));
 
       await expect.poll(() => device.tags()).toEqual([first, second].sort());
     });
