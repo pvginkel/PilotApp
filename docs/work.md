@@ -30,7 +30,7 @@ for the live event:
   ([`sessions.md`](sessions.md)) with every key present, null where it leaves one out, `step`
   `{tool, input}`, `agent` `{type, description}` and `task`, the background task a `background`
   line waits on, `{type, description}`; null while no turn is in flight;
-- `environment`: `{id, name}`, the env chip and the session log's link, as the Environment's row stands: null
+- `environment`: `{id, name}`, the env chip, on the item and its session log's head, as the Environment's row stands: null
   until its start has one; a done item's names the project that took the environment after it, or
   its id while it is free ([`controller.md`](controller.md));
 - `started_at`: the Session's, when the controller confirmed its session or a Resume's turn was
@@ -119,7 +119,7 @@ follows from ([below](#pilots-own-work)):
 
 - **Its head**, an item's head ([`timeline.md`](timeline.md)), with the env chip once its start has
   an environment, but for Pilot's own work: the environment's name in the mono face, going nowhere,
-  its full name the tooltip (D168; `EnvironmentChip`, a conversation's too, D312); at 600px and below its server icon alone, a button named after
+  its full name the tooltip (D168; `EnvironmentChip`, its session log's head's too, D320, and a conversation's, D312); at 600px and below its server icon alone, a button named after
   the environment, whose tap opens the shared `Popover` under it with the full name, closed by a tap
   outside it, which does nothing else ([`ui.md`](ui.md)), Esc or the icon. Then, while its run is under way, `starting`, `running`, or `held`
   with nothing holding it any more, a pulse, from its start, while it says "Preparing
@@ -859,7 +859,9 @@ goes to, replacing the entry, the focus going back to what opened it without scr
 phone** it is a view pushed over the tabs, or over the view it opened from.
 
 - **Its head**: "Session log", the session's id its tooltip (`Session <id>`), over the item's title
-  and, but for Pilot's own work, a dot and its environment's link once its start has one (D147). A
+  and, but for Pilot's own work, a dot and its environment in the item's env chip once its start
+  has one, going nowhere, on a phone its icon alone with its popover ([above](#on-the-timeline);
+  D147, D320). A
   worker's run's head carries the job after its turn, its `after_turn`, in whichever form it stands
   ([above](#pilots-own-work)), and that job's log then takes its place, on a phone pushed over it.
   The popover has no Discuss; the view on a phone has, quoting the work item into the chat

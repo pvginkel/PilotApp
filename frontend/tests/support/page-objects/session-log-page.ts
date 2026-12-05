@@ -6,8 +6,9 @@ import { projectAddress } from '../projects';
 /**
  * A work item's session log in the overlay (F69), at its own address: off a phone its popover over
  * the tab showing, a dialog, on a phone a view. Its head with "Session log", the session's id its
- * tooltip, the item's title and the environment's link, a worker's run's Pilot's job after its
- * turn, on a phone the Debrief and Discuss, off one the cross; its
+ * tooltip, the item's title and the environment's chip, a work item's, with its icon and popover,
+ * a worker's run's Pilot's job after its turn, on a phone the Debrief and Discuss, off one the
+ * cross; its
  * body with a reply per turn — text, a run of calls, a sub-agent's card, the phantom, a failure, the
  * server's word on a file the session registered, a call's effects in its place and an effect whose
  * call no record shows in its own — each ended one closing on its time, and before it what the
@@ -18,10 +19,12 @@ export class SessionLogPage {
   readonly overlay: Locator;
   readonly head: Locator;
   readonly title: Locator;
-  /** The line under the title: the item's title, the dot and the environment's link. */
+  /** The line under the title: the item's title, the dot and the environment's chip. */
   readonly sub: Locator;
   readonly item: Locator;
   readonly environment: Locator;
+  readonly environmentIcon: Locator;
+  readonly environmentPopover: Locator;
   /** A worker's run's: Pilot's job after its turn in its head (F59.1), `data-form` and `data-state` on its root. */
   readonly job: { root: Locator; pulse: Locator; retry: Locator };
   readonly close: Locator;
@@ -66,6 +69,8 @@ export class SessionLogPage {
     this.sub = this.overlay.getByTestId('overlay.sub');
     this.item = this.overlay.getByTestId('session-log.item');
     this.environment = this.overlay.getByTestId('session-log.environment');
+    this.environmentIcon = this.overlay.getByTestId('session-log.environment.icon');
+    this.environmentPopover = this.overlay.getByTestId('session-log.environment.popover');
     this.job = {
       root: this.head.getByTestId('overlay.job'),
       pulse: this.head.getByTestId('overlay.job.pulse'),

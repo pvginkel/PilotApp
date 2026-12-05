@@ -444,7 +444,7 @@ test.describe('Views on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
   });
 
-  test('a work item’s session log is a view over the Timeline, keeping its Discuss, which shows the Chat tab with the item quoted', async ({
+  test('a work item’s session log is a view over the Timeline, its environment’s chip its icon alone whose tap shows the full name in a popover, keeping its Discuss, which shows the Chat tab with the item quoted', async ({
     page,
     people,
     projects,
@@ -464,6 +464,20 @@ test.describe('Views on a phone', () => {
     await expect(sessionLog.title).toHaveText('Session log');
     await expect(overlay.back).toBeVisible();
     await expect(overlay.close).toHaveCount(0);
+
+    // The environment's chip is its icon alone, as a work item's on a phone; its tap shows the full name under it, on the screen.
+    const { name } = await projects.environment(id, work);
+    await expect(sessionLog.environment.locator('.chip-label')).toBeHidden();
+    await expect(sessionLog.environmentIcon).toHaveAccessibleName(name);
+    await sessionLog.environmentIcon.tap();
+    await expect(sessionLog.environmentPopover).toHaveText(name);
+    const [under, pop] = await Promise.all([sessionLog.environmentIcon.boundingBox(), sessionLog.environmentPopover.boundingBox()]);
+    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
+    expect(pop!.x).toBeGreaterThanOrEqual(0);
+    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
+    await sessionLog.environmentIcon.tap();
+    await expect(sessionLog.environmentPopover).toHaveCount(0);
+
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');

@@ -1,10 +1,10 @@
 /**
  * A work item's session log in the overlay (F69), at its own address, by the item's id, which is
  * its session's (F97): off a phone its popover over the tab showing, on a phone a view. Its head is
- * "Session log", the session's id its tooltip, over the item's title and its environment's link
- * once its start has one, none for Pilot's own work (F26.3); a worker's run's carries Pilot's job
- * after its turn, in whichever form it stands, whose log then takes its place, on a phone pushed
- * over it (F59.1); on a phone the Debrief, where the item has one, opening the debrief over it
+ * "Session log", the session's id its tooltip, over the item's title and its environment in a work
+ * item's env chip (environment-chip.tsx), going nowhere, once its start has one, none for Pilot's
+ * own work (F26.3); a worker's run's carries Pilot's job after its turn, in whichever form it
+ * stands, whose log then takes its place, on a phone pushed over it (F59.1); on a phone the Debrief, where the item has one, opening the debrief over it
  * (F26.6), and Discuss, quoting the item (F69.1, D127). Its body is the session's records rendered
  * as the chat renders a reply — the runs of calls, the sub-agents' cards, the phantom — streamed
  * from the first record while it is open (F40.3), one reply per turn, each ended one closing on
@@ -33,9 +33,10 @@ import { WorkingCue } from '@/components/chat/working-cue';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { Avatar } from '@/components/shared/avatar';
 import { Clamp } from '@/components/shared/clamp';
+import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { DebriefButton } from '@/components/timeline/debrief-button';
 import { JobOn } from '@/components/timeline/job';
-import { EnvironmentLink, LinkedText } from '@/components/shared/linked-text';
+import { LinkedText } from '@/components/shared/linked-text';
 import { Time } from '@/components/shared/time';
 import { useSseContext } from '@/contexts/sse-context';
 import { useChatStream } from '@/hooks/use-chat-stream';
@@ -109,11 +110,11 @@ function Titles({ item, work }: { item: TimelineItem; work: Work }) {
         <span data-testid="session-log.item">
           <LinkedText text={titleOf(item)} />
         </span>
-        {/* The dot goes with the link, so that no line ends on it. */}
+        {/* The dot goes with the chip, so that no line ends on it. */}
         {!work.pilots_own && work.environment !== null && (
           <span className="log-env">
             <span>·</span>
-            <EnvironmentLink environment={work.environment} testId="session-log.environment" />
+            <EnvironmentChip name={work.environment.name} testId="session-log.environment" />
           </span>
         )}
       </div>

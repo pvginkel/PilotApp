@@ -158,7 +158,7 @@
   /* That it was retried, under how it ended. */
   .log-tail + .log-tail { margin-top: 2px; }
   .log-cue { margin-top: 6px; }
-  /* The head's environment link and the dot before it, on one line. */
+  /* The head's env chip and the dot before it, on one line. */
   .log-env { display: inline-flex; align-items: baseline; gap: inherit; }
 
   /* The debrief's way to the full one, in its head (the mockup's `.debrief-more`). */

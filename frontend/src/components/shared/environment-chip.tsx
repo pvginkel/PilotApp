@@ -1,9 +1,10 @@
 /**
- * The env chip, a work item's on the timeline (work.tsx) and a conversation's on its box and its
- * transcript's head (conversation.tsx, conversation-overlay.tsx): the environment's name, its full
- * name its tooltip, going nowhere. On a phone it is its icon alone, which nothing hovers: a button
- * named after the environment, whose tap shows the full name in a popover under it, closed by a tap
- * outside it, Esc or the icon (shared.css).
+ * The env chip, a work item's on the timeline (work.tsx) and its session log's head
+ * (session-log-overlay.tsx), and a conversation's on its box and its transcript's head
+ * (conversation.tsx, conversation-overlay.tsx): the environment's name, its full name its tooltip,
+ * going nowhere. On a phone it is its icon alone, which nothing hovers: a button named after the
+ * environment, whose tap shows the full name in a popover under it, closed by a tap outside it, Esc
+ * or the icon (shared.css).
  */
 
 import { Server } from 'lucide-react';

@@ -46,7 +46,7 @@ const environmentName = (name: string) =>
   /-\d+$/.test(name) ? String.raw`\b${quote(name)}\b` : String.raw`\b${quote(name)}(?= environments?\b)`;
 
 /** An environment's KubeCoder Open, by its id, under the deployment's base URL, `name` naming it in the title. */
-export function environmentLink(base: string, id: string, name: string): Link {
+function environmentLink(base: string, id: string, name: string): Link {
   return { href: `${base}/environments/${encodeURIComponent(id)}/ssh/open`, title: `Open ${name} in VS Code`, kind: 'environment' };
 }
 

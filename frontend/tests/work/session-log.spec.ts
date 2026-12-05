@@ -2,7 +2,8 @@
  * A work item's session log (F69): at its own address, off a phone a popover over the tab showing,
  * in one place and of one size, closed by its cross, Esc, a press outside it or its own button,
  * with no Discuss (F69.1); its head "Session log", the session's id its tooltip, over the item's
- * title and its environment's link once its start has one, a dot between them alone; its
+ * title and its environment in a work item's env chip, going nowhere, once its start has one, a
+ * dot between them alone; its
  * body the session's records as the chat renders a reply — a run of calls, a sub-agent's card,
  * the phantom fading in and gone at its record, a quote a chip once its tag has closed, each effect
  * of a call as its line where the call ran (F41) — streamed while it is open; its tail the working
@@ -102,8 +103,12 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.title).toHaveText('Session log');
     await expect(sessionLog.title).toHaveAttribute('title', `Session ${work}`);
     await expect(sessionLog.item).toHaveText(TITLE);
+    // A work item's env chip, its name and its tooltip, going nowhere though environments link (F93).
     await expect(sessionLog.environment).toHaveText(name);
-    await expect(sessionLog.environment).toHaveAttribute('href', `${KUBECODER}/environments/${environment}/ssh/open`);
+    await expect(sessionLog.environment).toHaveAttribute('title', name);
+    await expect(sessionLog.environment).toHaveClass(/\bchip\b.*\benv\b/);
+    await expect(sessionLog.sub.locator('a, [role="link"]')).toHaveCount(0);
+    await expect(sessionLog.environmentIcon).toBeHidden();
     await expect(sessionLog.sub).toHaveText(`${TITLE}·${name}`);
     // The server's lines while the session comes up show in the cue alone, its dots dancing.
     await expect(sessionLog.cue).toHaveText('Creating the session');

@@ -437,7 +437,7 @@
   .popover-body { padding: 10px 0; overflow-y: auto; }
   .popover h3 { margin: 0 0 6px; padding: 0 14px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
 
-  /* ---- The env chip (environment-chip.tsx): a work item's and a conversation's ------------- */
+  /* ---- The env chip (environment-chip.tsx): a work item's, its session log's, a conversation's */
 
   /* The environment's name; on a phone its icon alone, a button which a screen reader names after
      the environment, whose popover drops from its left edge and wraps short of the screen's. */
