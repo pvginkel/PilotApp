@@ -503,6 +503,12 @@ export const stopQuestion = (work: Work) =>
 export const CLOSE_QUESTION = 'Close it for good? It takes no Resume afterwards, and what it put to you stays open.';
 
 /**
+ * Close's question on the done line of a run waiting on its documents, which never shows Resume: the
+ * close takes away the run its documents' answers would otherwise carry on (DB 651).
+ */
+export const LINE_CLOSE_QUESTION = 'Close it for good? What it put to you stays open, and answering it no longer carries this run on.';
+
+/**
  * A work item's one line (F26.1, F26.2): why the gate holds its start; the current line as the
  * chat words its cue, the call it runs alone in the phase's place and Thinking or Writing with
  * nothing after it (D167), or that it starts, or waits for Pilot, before its session gives one;

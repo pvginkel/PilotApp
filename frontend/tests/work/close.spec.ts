@@ -9,10 +9,11 @@
  * is read at the close and is the person's, open with its text, and no job follows. Pilot's `stop_work` with a reason stops a running item and closes it in the same
  * act, its line carrying the reason under its title, live. Close stands disabled while the project
  * is archived. A worker's run whose turn ended while a document it registered is open has Close
- * among its done line's actions, kept on a phone, its question under the line's title, the row's
- * words and focus, a tap on it there opening nothing; confirmed, the line stands under the cancelled
- * mark, done anew by the person, the focus on its title, its document open. Close leaves the line
- * when Pilot closes the run with a reason and once no document of the run is open, live.
+ * among its done line's actions, kept on a phone, its question under the line's title, in words of
+ * its own, that answering its documents no longer carries the run on, with the row's focus, a tap
+ * on it there opening nothing; confirmed, the line stands under the cancelled mark, done anew by
+ * the person, the focus on its title, its document open. Close leaves the line when Pilot closes the
+ * run with a reason and once no document of the run is open, live.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,7 @@ import { projectAddress, type Projects } from '../support/projects';
 
 const TITLE = 'Surveying the stylesheets';
 const QUESTION = 'Close it for good? It takes no Resume afterwards, and what it put to you stays open.';
+const LINE_QUESTION = 'Close it for good? What it put to you stays open, and answering it no longer carries this run on.';
 const REASON = 'Replaced by the survey that takes the print sheets in';
 const PITCH_PATH = '/work/Example/pitch.md';
 const PITCH = '# Where do we pitch?\n\nThe lake or the hill.\n\n```question id=Q1\n```\n';
@@ -336,7 +338,7 @@ test.describe('A run waiting on its documents', () => {
     await expect(tile.lineClose.locator('svg')).toHaveClass(/\blucide-x\b/);
 
     await tile.lineClose.click();
-    await expect(item.closeConfirm.text).toHaveText(QUESTION);
+    await expect(item.closeConfirm.text).toHaveText(LINE_QUESTION);
     await expect(item.closeConfirm.yes).toHaveText('Close it');
     await expect(item.closeConfirm.cancel).toHaveText('Cancel');
     await expect(item.closeConfirm.cancel).toBeFocused();

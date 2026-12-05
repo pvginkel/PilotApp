@@ -222,13 +222,15 @@ close: one its Retry replaces is closed by the Retry ([below](#pilots-own-work))
 **The done line's Close** (`LineClose`, `work.tsx`) stands among the actions of a worker's run's
 done line wherever the timeline marks it `waiting_on_documents`, after Undo: an X icon, "Close" its
 tooltip and its accessible name, shown under the mouse as the line's other actions are, and kept on
-a phone, as Undo is. It asks first with the row's question and its Close it and Cancel, in a row of
-its own inside the line under the title; Cancel takes the focus, and Esc or Cancel gives it back to
-Close. On a phone a tap on the question opens nothing. Once the close lands, the read that follows
-draws the line under the cancelled mark, and the focus that was on Close it goes to its title. Close
-and its question leave the line once the flag turns false, Pilot's close or the last document's
-close taking it. The row's Close and the line's share `useCloseAsk`
-(`frontend/src/hooks/use-work-acts.ts`).
+a phone, as Undo is. It asks first with a question of its own, "Close it for good? What it put to
+you stays open, and answering it no longer carries this run on." (`LINE_CLOSE_QUESTION`): such a run
+never shows Resume, and what its close takes away is the continuation its documents' answers would
+start. The question and its Close it and Cancel stand in a row of their own inside the line under
+the title; Cancel takes the focus, and Esc or Cancel gives it back to Close. On a phone a tap on the
+question opens nothing. Once the close lands, the read that follows draws the line under the
+cancelled mark, and the focus that was on Close it goes to its title. Close and its question leave
+the line once the flag turns false, Pilot's close or the last document's close taking it. The row's
+Close and the line's share `useCloseAsk` (`frontend/src/hooks/use-work-acts.ts`).
 
 **A retried setup**, done `cancelled` at its Retry ([below](#pilots-own-work)), reads as its line
 (D190) (`DoneLine`, `item.tsx`), drawn from its retry and never as a cancelled line, quiet as a done

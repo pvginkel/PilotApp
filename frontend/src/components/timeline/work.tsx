@@ -23,8 +23,8 @@
  * the question opens and Esc dismissing it, the focus back on Close once cancelled; closed, the item's line stands for it under the
  * cancelled mark (item.tsx). A worker's run whose turn ended while a document of its conversation is open, which the
  * timeline says it takes (`waiting_on_documents`), has that Close on its done line, among the line's actions, an icon
- * named Close, kept on a phone as Undo is; its question stands under the line's title and takes the row's words and
- * focus, and once it lands the focus is on the line's title, the line under the cancelled mark. Pilot's own work, the setup, the one job
+ * named Close, kept on a phone as Undo is; its question stands under the line's title, in words of its own, that answering
+ * the run's documents no longer carries it on, and takes the row's focus, and once it lands the focus is on the line's title, the line under the cancelled mark. Pilot's own work, the setup, the one job
  * drawn here (every other shows on the item it follows from, job.tsx), has no env chip and no Stop
  * or Resume (F26.3, F59.1), and Retry where Resume is once it stopped or failed: a fresh job for
  * the same trigger at the project's next place, disabled while the project is archived. Retried, it
@@ -57,7 +57,7 @@ import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import { offersRetry, offersStop, RESUMABLE, useClose, useCloseAsk, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
 import type { components } from '@/lib/api/generated/types';
 import { useEscape } from '@/lib/keys';
-import { CLOSE_QUESTION, progressStepMark, stopQuestion, workLine } from '@/lib/utils/status-labels';
+import { CLOSE_QUESTION, LINE_CLOSE_QUESTION, progressStepMark, stopQuestion, workLine } from '@/lib/utils/status-labels';
 
 type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 
@@ -274,7 +274,7 @@ interface CloseQuestionProps {
 
 /**
  * Close's question, in the row's place under the line, as Stop's stands there, or under a done
- * line's title: Close it closes the item for good; Cancel, focused as the question opens so that
+ * line's title, with a question of its own (`inLine`): Close it closes the item for good; Cancel, focused as the question opens so that
  * Enter pressed again cancels, and Esc dismiss it. Once a done line's close lands the line is drawn
  * anew, under the cancelled mark, and `focus` has the focus onto its title (item.tsx).
  */
@@ -289,7 +289,7 @@ export function CloseQuestion({ item, focus, onCancel, inLine = false }: CloseQu
   return (
     <div className={inLine ? 'item-actions confirm line-confirm' : 'item-actions confirm'} data-testid="timeline.work.close-confirm">
       <span className="confirm-text" data-testid="timeline.work.close-confirm.text">
-        {CLOSE_QUESTION}
+        {inLine ? LINE_CLOSE_QUESTION : CLOSE_QUESTION}
       </span>
       <button
         type="button"
