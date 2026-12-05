@@ -43,7 +43,6 @@ ALERT = Push(
     body="Pick the board, 1 more",
     tag=PROJECT_ID,
     url=URL,
-    renotify=True,
 )
 
 # RFC 8291 Appendix A, its published example: the inputs and the shared
@@ -77,10 +76,10 @@ def _size(fields: dict[str, object]) -> int:
     return len(json.dumps(fields, ensure_ascii=False, separators=(",", ":")).encode())
 
 
-def _pushed(push: Push, urgency: str) -> FakePush:
-    return FakePush(
-        push.title, push.body, push.tag, push.url, push.renotify, urgency, 86400
-    )
+def _pushed(push: Push) -> FakePush:
+    """`push` as its browser decrypts it: every push alerts at high
+    urgency."""
+    return FakePush(push.title, push.body, push.tag, push.url, True, "high", 86400)
 
 
 def _sends(outcome: PushOutcome) -> float:
@@ -114,7 +113,7 @@ def _holders(session: Session) -> dict[str, object]:
 
 
 class TestPushPayload:
-    def test_it_carries_the_five_fields_as_json(self) -> None:
+    def test_it_carries_the_five_fields_as_json_renotifying(self) -> None:
         assert _payload(ALERT) == {
             "title": "Garden sensors",
             "body": "Pick the board, 1 more",
@@ -124,14 +123,14 @@ class TestPushPayload:
         }
 
     def test_the_text_is_plain_with_no_markdown_escape(self) -> None:
-        push = Push("A_b *c*", "Review [the plan] #1, 2 more", "t", URL, False)
+        push = Push("A_b *c*", "Review [the plan] #1, 2 more", "t", URL)
 
         assert _payload(push)["title"] == "A_b *c*"
         assert _payload(push)["body"] == "Review [the plan] #1, 2 more"
 
     def test_a_text_that_fits_is_not_cut(self) -> None:
-        overhead = len(Push("T", "", "t", URL, True).payload())
-        push = Push("T", "x" * (MAX_PLAINTEXT - overhead), "t", URL, True)
+        overhead = len(Push("T", "", "t", URL).payload())
+        push = Push("T", "x" * (MAX_PLAINTEXT - overhead), "t", URL)
 
         assert len(push.payload()) == MAX_PLAINTEXT
         assert _payload(push)["body"] == "x" * (MAX_PLAINTEXT - overhead)
@@ -140,7 +139,7 @@ class TestPushPayload:
         "body", ["x" * 5000, "ë" * 3000, "Ask 🌱, " * 1000, '"\\' * 2000]
     )
     def test_a_longer_text_is_cut_to_fit_with_an_ellipsis(self, body: str) -> None:
-        push = Push("Garden sensors", body, PROJECT_ID, URL, True)
+        push = Push("Garden sensors", body, PROJECT_ID, URL)
 
         cut = _payload(push)["body"]
 
@@ -235,24 +234,9 @@ class TestWebPushService:
 
         assert web_push_service.push(person.id, ALERT, session)
 
-        assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT, "high")]
-        assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT, "high")]
+        assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT)]
+        assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT)]
         assert _sends(PushOutcome.SENT) == sent + 2
-
-    def test_a_silent_update_goes_at_normal_urgency(
-        self,
-        session: Session,
-        person: User,
-        web_push_service: WebPushService,
-        fake_push_service: ServedFakePushService,
-    ) -> None:
-        phone = fake_push_service.browser(web_push_service.public_key or "")
-        _subscribe(session, person, phone)
-        update = Push("Garden sensors", "Pick the board", PROJECT_ID, URL, False)
-
-        assert web_push_service.push(person.id, update, session)
-
-        assert fake_push_service.pushes(phone.endpoint) == [_pushed(update, "normal")]
 
     def test_it_pushes_no_other_persons_browser(
         self,
@@ -314,7 +298,7 @@ class TestWebPushService:
             assert web_push_service.push(person.id, ALERT, session)
 
         assert _holders(session) == {desktop.endpoint: person.id}
-        assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT, "high")]
+        assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT)]
         assert _sends(PushOutcome.GONE) == gone + 1
         assert "gone (410); it is deleted" in caplog.text
 
@@ -383,7 +367,7 @@ class TestWebPushService:
         fake_push_service.fail(phone.endpoint, None)
         assert fake_push_service.pushes(phone.endpoint) == []
         assert web_push_service.push(person.id, ALERT, session)
-        assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT, "high")]
+        assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT)]
 
     def test_a_push_one_browser_took_went_out(
         self,

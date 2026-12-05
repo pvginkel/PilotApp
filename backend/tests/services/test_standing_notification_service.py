@@ -1,5 +1,6 @@
-"""The notification each member of a project should see (F94.1, F94.2,
-F94.5; DB 224 to 226; D145): the asks that wait on them alone, plain."""
+"""The notifications each member of a project should see (F94.1, F94.2,
+F94.5; DB 224 to 226): one for each item that waits on them, plain, under the
+item's id."""
 
 import uuid
 from datetime import UTC, datetime
@@ -52,7 +53,7 @@ def _ben(container: ServiceContainer) -> User:
 
 def _should_see(
     container: ServiceContainer, session: DbSession, project: Project
-) -> dict[str, StandingNotification | None]:
+) -> dict[str, tuple[StandingNotification, ...]]:
     """What each membership of `project` should see, by its person's handle."""
     memberships = session.scalars(
         select(ProjectMember).where(ProjectMember.project_id == project.id)
@@ -64,15 +65,14 @@ def _should_see(
     }
 
 
-def _seen(
+def _bodies(
     container: ServiceContainer,
     session: DbSession,
     project: Project,
     handle: str = "ada",
-) -> StandingNotification:
-    notification = _should_see(container, session, project)[handle]
-    assert notification is not None
-    return notification
+) -> list[str]:
+    """The texts of what the person should see, in the order placed."""
+    return [n.body for n in _should_see(container, session, project)[handle]]
 
 
 def _timeline(container: ServiceContainer, project: Project) -> str:
@@ -184,7 +184,7 @@ def _decision(
 
 @pytest.mark.usefixtures("person")
 class TestWhoShouldSeeOne:
-    def test_a_member_sees_what_waits_on_them(
+    def test_a_member_sees_one_for_each_item_that_waits_on_them(
         self,
         container: ServiceContainer,
         session: DbSession,
@@ -193,14 +193,22 @@ class TestWhoShouldSeeOne:
     ) -> None:
         project = _make(container)
         tent = _decision(container, session, project, environment)
+        site = _decision(container, session, project, environment, "Which site?")
 
         assert _should_see(container, session, project) == {
-            "ada": StandingNotification(
-                tag=str(project.id),
-                title="Camp",
-                body="Which tent?",
-                url=f"{_timeline(container, project)}/items/{tent.id}",
-                items=frozenset({tent.id}),
+            "ada": (
+                StandingNotification(
+                    item_id=tent.id,
+                    title="Camp",
+                    body="Which tent?",
+                    url=f"{_timeline(container, project)}/items/{tent.id}",
+                ),
+                StandingNotification(
+                    item_id=site.id,
+                    title="Camp",
+                    body="Which site?",
+                    url=f"{_timeline(container, project)}/items/{site.id}",
+                ),
             )
         }
 
@@ -229,9 +237,9 @@ class TestWhoShouldSeeOne:
         _wait(session, project, environment, "The site opens")
         _work(session, project, environment, SessionState.RUNNING)
 
-        assert _should_see(container, session, project) == {"ada": None}
+        assert _should_see(container, session, project) == {"ada": ()}
 
-    def test_every_open_member_sees_it_whatever_their_browsers(
+    def test_every_open_member_sees_them_whatever_their_browsers(
         self,
         container: ServiceContainer,
         session: DbSession,
@@ -246,7 +254,7 @@ class TestWhoShouldSeeOne:
 
         seen = _should_see(container, session, project)
 
-        assert seen["ada"] is not None and seen["ada"].items == {tent.id}
+        assert [n.item_id for n in seen["ada"]] == [tent.id]
         assert seen["ben"] == seen["ada"]
 
     def test_an_archived_project_shows_none(
@@ -261,7 +269,7 @@ class TestWhoShouldSeeOne:
         project.archived = True
         session.flush()
 
-        assert _should_see(container, session, project) == {"ada": None}
+        assert _should_see(container, session, project) == {"ada": ()}
 
     def test_a_closed_membership_shows_none(
         self,
@@ -280,20 +288,20 @@ class TestWhoShouldSeeOne:
 
         seen = _should_see(container, session, project)
 
-        assert seen["ada"] is not None
-        assert seen["ben"] is None
+        assert len(seen["ada"]) == 1
+        assert seen["ben"] == ()
 
-    def test_a_draft_holds_one_titled_as_its_tab_until_its_draft_names_it(
+    def test_a_draft_holds_them_titled_as_its_tab_until_its_draft_names_it(
         self, container: ServiceContainer, session: DbSession, person: User
     ) -> None:
         project = _make(container, state="draft", name=None)
-        assert _should_see(container, session, project) == {"ada": None}
+        assert _should_see(container, session, project) == {"ada": ()}
 
         container.test_data_service().item(
             project.id, "question", "Where?", QUESTION, by_pilot=True
         )
 
-        seen = _seen(container, session, project)
+        [seen] = _should_see(container, session, project)["ada"]
 
         assert (seen.title, seen.body) == ("New project", "Where?")
 
@@ -304,13 +312,16 @@ class TestWhoShouldSeeOne:
         project = _make(container, state="finished")
         question = container.document_service().bear_archive_question(project)
 
-        assert _seen(container, session, project) == StandingNotification(
-            tag=str(project.id),
-            title="Camp",
-            body="Archive the project?",
-            url=f"{_timeline(container, project)}/items/{question.id}",
-            items=frozenset({question.id}),
-        )
+        assert _should_see(container, session, project) == {
+            "ada": (
+                StandingNotification(
+                    item_id=question.id,
+                    title="Camp",
+                    body="Archive the project?",
+                    url=f"{_timeline(container, project)}/items/{question.id}",
+                ),
+            )
+        }
 
     def test_only_the_memberships_asked_for_are_answered(
         self,
@@ -342,7 +353,7 @@ class TestWhatWaits:
     ) -> None:
         project = _make(container)
         _work(session, project, environment, SessionState.STOPPED)
-        assert _seen(container, session, project).body == "Build the camp"
+        assert _bodies(container, session, project) == ["Build the camp"]
 
         _bear(
             container,
@@ -353,9 +364,9 @@ class TestWhatWaits:
             "A storm comes.\n",
             urgent="true",
         )
-        assert _seen(container, session, project).body == "Storm, 1 more"
+        assert _bodies(container, session, project) == ["Build the camp", "Storm"]
 
-    def test_an_item_for_one_member_waits_on_them_alone_and_is_not_counted_for_another(
+    def test_an_item_for_one_member_waits_on_them_alone(
         self,
         container: ServiceContainer,
         session: DbSession,
@@ -375,16 +386,16 @@ class TestWhatWaits:
             **{"for": "ben"},
         )
 
-        seen = _should_see(container, session, project)
-
-        assert seen["ada"] is None
-        assert seen["ben"] is not None and seen["ben"].body == "Your boots?"
+        assert _bodies(container, session, project) == []
+        assert _bodies(container, session, project, "ben") == ["Your boots?"]
 
         _bear(container, project, run, "decision", "Which tent?", DECISION)
-        seen = _should_see(container, session, project)
 
-        assert seen["ada"] is not None and seen["ada"].body == "Which tent?"
-        assert seen["ben"] is not None and seen["ben"].body == "Which tent?, 1 more"
+        assert _bodies(container, session, project) == ["Which tent?"]
+        assert _bodies(container, session, project, "ben") == [
+            "Your boots?",
+            "Which tent?",
+        ]
 
     def test_a_document_whose_claims_a_running_work_item_holds_waits_on_no_one(
         self,
@@ -411,23 +422,27 @@ class TestWhatWaits:
         )
         session.flush()
 
-        assert _should_see(container, session, project) == {"ada": None}
+        assert _should_see(container, session, project) == {"ada": ()}
 
         session.get_one(models.Session, doing.id).state_code = SessionState.FAILED
         session.flush()
 
-        assert _seen(container, session, project).body == "Build the camp, 1 more"
+        assert [n.item_id for n in _should_see(container, session, project)["ada"]] == [
+            item.id,
+            doing.id,
+        ]
 
 
 @pytest.mark.usefixtures("person")
-class TestMessage:
-    def test_the_latest_ask_first_and_a_count_of_the_others(
+class TestText:
+    def test_each_item_stands_alone_in_the_order_placed(
         self,
         container: ServiceContainer,
         session: DbSession,
         environment: Environment,
         person: User,
     ) -> None:
+        """No "<n> more": every item is a notification of its own."""
         project = _make(
             container,
             tasks=[{"id": "t1", "title": "Pitch the tent", "status": "in_progress"}],
@@ -439,7 +454,11 @@ class TestMessage:
             _bear(container, project, run, "question", title, QUESTION)
 
         # No plan step, no status line, nothing running and no open wait.
-        assert _seen(container, session, project).body == "Which tent?, 2 more"
+        assert _bodies(container, session, project) == [
+            "Where?",
+            "Which stove?",
+            "Which tent?",
+        ]
 
     def test_a_pause_changes_nothing(
         self,
@@ -451,7 +470,7 @@ class TestMessage:
         project = _make(container, paused=True)
         _decision(container, session, project, environment)
 
-        assert _seen(container, session, project).body == "Which tent?"
+        assert _bodies(container, session, project) == ["Which tent?"]
 
     def test_an_untitled_item_reads_by_its_kind(
         self,
@@ -464,7 +483,7 @@ class TestMessage:
         _decision(container, session, project, environment)
         _work(session, project, environment, SessionState.STOPPED, None)
 
-        assert _seen(container, session, project).body == "Work, 1 more"
+        assert _bodies(container, session, project) == ["Which tent?", "Work"]
 
     def test_the_records_texts_read_as_they_are_written(
         self,
@@ -473,7 +492,7 @@ class TestMessage:
         environment: Environment,
         person: User,
     ) -> None:
-        """Plain text, with no Markdown escape (V12)."""
+        """Plain text, with no Markdown escape."""
         project = _make(container, name="Camp *2026*")
         _work(
             session,
@@ -483,7 +502,7 @@ class TestMessage:
             "1. Set up `ci` & [deploy]_now_, 2) ship",
         )
 
-        seen = _seen(container, session, project)
+        [seen] = _should_see(container, session, project)["ada"]
 
         assert seen.title == "Camp *2026*"
         assert seen.body == "1. Set up `ci` & [deploy]_now_, 2) ship"
@@ -500,7 +519,7 @@ class TestMessage:
         project = _make(container, name="N" * 300)
         _work(session, project, environment, SessionState.STOPPED, "x" * 5000)
 
-        seen = _seen(container, session, project)
+        [seen] = _should_see(container, session, project)["ada"]
 
         assert seen.title == "N" * 249 + "…"
         assert seen.body == "x" * 5000
@@ -508,33 +527,22 @@ class TestMessage:
 
 @pytest.mark.usefixtures("person")
 class TestUrl:
-    def test_the_one_item_waiting_on_the_member_else_the_timeline(
+    def test_each_is_its_items_permalink_however_many_wait(
         self,
         container: ServiceContainer,
         session: DbSession,
         environment: Environment,
         person: User,
     ) -> None:
-        _ben(container)
-        project = _make(container, members=["ada", "ben"])
+        project = _make(container)
         run = _run(session, project, environment)
-        _bear(
-            container,
-            project,
-            run,
-            "question",
-            "Your boots?",
-            QUESTION,
-            **{"for": "ben"},
-        )
         decision = _bear(container, project, run, "decision", "Which tent?", DECISION)
-        assert (
-            _seen(container, session, project).url
-            == f"{_timeline(container, project)}/items/{decision.id}"
-        )
+        question = _bear(container, project, run, "question", "Where?", QUESTION)
 
-        _bear(container, project, run, "question", "Where?", QUESTION)
-        assert _seen(container, session, project).url == _timeline(container, project)
+        assert [n.url for n in _should_see(container, session, project)["ada"]] == [
+            f"{_timeline(container, project)}/items/{decision.id}",
+            f"{_timeline(container, project)}/items/{question.id}",
+        ]
 
     @pytest.mark.parametrize("state", ["open", "draft"])
     def test_the_project_is_named_by_its_address(
@@ -550,26 +558,25 @@ class TestUrl:
         question = _bear(container, project, run, "question", "Where?", QUESTION)
 
         address = f"draft-{project.number}" if state == "draft" else project.slug
-        assert _seen(container, session, project).url == (
+        [seen] = _should_see(container, session, project)["ada"]
+        assert seen.url == (
             f"{container.config().baseurl}/projects/{address}/items/{question.id}"
         )
 
 
 class TestPush:
-    def test_an_alert_renotifies_and_an_update_does_not(self) -> None:
+    def test_it_is_pushed_under_the_items_id(self) -> None:
+        item_id = uuid.uuid4()
         notification = StandingNotification(
-            tag="the-project",
+            item_id=item_id,
             title="Camp",
-            body="Which tent?, 1 more",
-            url="https://pilot.example.com/projects/the-project",
-            items=frozenset({uuid.uuid4(), uuid.uuid4()}),
+            body="Which tent?",
+            url=f"https://pilot.example.com/projects/camp/items/{item_id}",
         )
 
-        assert notification.push(alert=True) == Push(
+        assert notification.push() == Push(
             title="Camp",
-            body="Which tent?, 1 more",
-            tag="the-project",
-            url="https://pilot.example.com/projects/the-project",
-            renotify=True,
+            body="Which tent?",
+            tag=str(item_id),
+            url=f"https://pilot.example.com/projects/camp/items/{item_id}",
         )
-        assert notification.push(alert=False).renotify is False

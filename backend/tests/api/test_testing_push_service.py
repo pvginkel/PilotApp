@@ -73,7 +73,7 @@ class TestTestingPushServiceApi:
         PushSubscriptionService(session).subscribe(
             person, browser.endpoint, browser.keys.p256dh, browser.keys.auth
         )
-        push = Push("Garden sensors", "Pick the board", "project-1", backend_url, True)
+        push = Push("Garden sensors", "Pick the board", "project-1", backend_url)
 
         assert web_push_service.push(person.id, push, session)
 

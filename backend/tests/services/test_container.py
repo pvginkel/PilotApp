@@ -1294,7 +1294,7 @@ class TestSessionStartWiring:
 
 
 class TestNotificationReconcileWiring:
-    def test_with_a_key_a_commit_pushes_an_offline_members_browser(
+    def test_with_a_key_a_commit_pushes_a_members_browser_the_item(
         self,
         committed_app: Flask,
         fake_push_service: ServedFakePushService,
@@ -1369,13 +1369,13 @@ class TestNotificationReconcileWiring:
                     )
                 )
                 container.engine_bus().emit(ProjectChanged(project.id))
-                project_id = str(project.id)
+                item_id = str(run.id)
             wait_until(
                 lambda: (
                     [push.tag for push in fake_push_service.pushes(browser.endpoint)]
-                    == [project_id]
+                    == [item_id]
                 ),
-                "the project's notification pushed",
+                "the item's notification pushed",
             )
         finally:
             coordinator.shutdown()
@@ -1387,18 +1387,15 @@ class TestNotificationReconcileWiring:
         container.app_config.override(AppSettings())
         supervisor = container.supervisor()
         bus = container.engine_bus()
-        pages = container.app_page_service()
 
         with (
             patch.object(supervisor, "register_job") as register_job,
             patch.object(bus, "subscribe") as hear_bus,
-            patch.object(pages, "subscribe") as hear_pages,
         ):
             container.notification_reconcile_service()
 
         register_job.assert_not_called()
         hear_bus.assert_not_called()
-        hear_pages.assert_not_called()
 
 
 class TestAlarmWiring:

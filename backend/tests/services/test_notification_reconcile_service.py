@@ -1,8 +1,7 @@
-"""A member's notification of a project (F94, F147; DB 157, 224 to 226, 307
-to 315, 633; DB decision 74; V09 to V12, V14): a push to every browser of theirs,
-under the project's id, while they are offline, alerting for an item that
-waits on them they have not been shown and silent once one they were shown
-stopped waiting, on the fake push service.
+"""A member's notifications of a project (F94, F147; DB 157, 224 to 226, 307
+to 315, 633; DB decisions 74 and 88): one push for each item that waits on
+them, under the item's id, to every browser of theirs, online or not,
+alerting once, on the fake push service.
 
 Every test is on a database of its own: a member's turn is an advisory lock on
 a connection of its own, which reads committed rows alone. A loop's run is
@@ -37,14 +36,13 @@ from app.models.reference import (
 from app.schemas.pilot_work import ProgressStepRequestSchema
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.advisory_turn import turn_key
-from app.services.app_page_service import EXPIRY_SECONDS, AppPageService
+from app.services.app_page_service import AppPageService
 from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
 from app.services.fake_push_service import FakePush, FakeSubscription
 from app.services.notification_reconcile_service import (
     NOTIFICATION_JOB,
     NOTIFICATION_LOCK,
-    NOTIFICATION_PERSON_JOB,
     NotificationReconcileService,
 )
 from app.services.pilot_work_service import Worker
@@ -82,6 +80,7 @@ class _Built:
     supervisor: Supervisor
     coordinator: LifecycleCoordinator
     pages: AppPageService
+    """The pages on the same supervisor, which the reconcile does not read."""
 
 
 @pytest.fixture(autouse=True)
@@ -147,7 +146,6 @@ def _service(
         container=container,
         supervisor=supervisor,
         engine_bus=EngineBus() if engine_bus is None else engine_bus,
-        app_page_service=pages,
         web_push_service=web_push_service,
         **given,
     )
@@ -156,12 +154,6 @@ def _service(
 
 def _reconcile(built: _Built, project_id: uuid.UUID) -> None:
     built.service.reconcile(project_id, LoopHandle("test"))
-
-
-def _reconcile_person(
-    container: ServiceContainer, built: _Built, handle: str = "ada"
-) -> None:
-    built.service.reconcile_person(_person_id(container, handle), LoopHandle("test"))
 
 
 def _person(container: ServiceContainer, handle: str) -> User:
@@ -331,29 +323,18 @@ def _transition(
 
 
 def _page(
-    container: ServiceContainer,
-    handle: str = "ada",
-    project_id: uuid.UUID | None = None,
-    *,
-    beat_at: datetime | None = None,
-) -> uuid.UUID:
-    """A page of the person's on `project_id`, or on none, its beat `beat_at`,
-    now by default, committed with nothing told; its id."""
+    container: ServiceContainer, handle: str, project_id: uuid.UUID | None
+) -> None:
+    """A page of the person's on `project_id`, or on none, beating now,
+    committed with nothing told."""
     with scoped_session(container) as db:
-        page = AppPage(
-            user_id=_person(container, handle).id,
-            project_id=project_id,
-            beat_at=beat_at or datetime.now(UTC),
+        db.add(
+            AppPage(
+                user_id=_person(container, handle).id,
+                project_id=project_id,
+                beat_at=datetime.now(UTC),
+            )
         )
-        db.add(page)
-        db.flush()
-        return page.id
-
-
-def _gone(container: ServiceContainer, page_id: uuid.UUID) -> None:
-    """The page deleted, with nothing told."""
-    with scoped_session(container) as db:
-        db.delete(db.get_one(AppPage, page_id))
 
 
 def _begin(
@@ -396,7 +377,7 @@ def _memberships(
 def _seen(
     container: ServiceContainer, project_id: uuid.UUID, handle: str = "ada"
 ) -> set[uuid.UUID]:
-    """The items the person's memberships of the project were shown."""
+    """The items the person's memberships of the project were alerted of."""
     with scoped_session(container) as db:
         return set(
             db.scalars(
@@ -414,37 +395,31 @@ def _sent_at(
     return _memberships(container, project_id, handle)[-1].notification_sent_at
 
 
-def _timeline(container: ServiceContainer, project_id: uuid.UUID) -> str:
-    """The project's timeline at its address (`StandingNotificationService`)."""
+def _push(
+    container: ServiceContainer, project_id: uuid.UUID, item_id: uuid.UUID, body: str
+) -> FakePush:
+    """The push of the item, its text `body`, as the browser decrypts it:
+    under the item's id, at its permalink, alerting at high urgency."""
     with scoped_session(container):
         project = container.db_session().get_one(Project, project_id)
-        return f"{container.config().baseurl}/projects/{folder(project)}"
-
-
-def _push(
-    container: ServiceContainer,
-    project_id: uuid.UUID,
-    body: str,
-    item_id: uuid.UUID | None = None,
-    *,
-    alert: bool = True,
-) -> FakePush:
-    """The project's push carrying `body`, as the browser decrypts it: its
-    `url` the item's, else the timeline."""
-    timeline = _timeline(container, project_id)
+        timeline = f"{container.config().baseurl}/projects/{folder(project)}"
     return FakePush(
         title="Camp",
         body=body,
-        tag=str(project_id),
-        url=timeline if item_id is None else f"{timeline}/items/{item_id}",
-        renotify=alert,
-        urgency="high" if alert else "normal",
+        tag=str(item_id),
+        url=f"{timeline}/items/{item_id}",
+        renotify=True,
+        urgency="high",
         ttl=86400,
     )
 
 
 def _pushes(fake: ServedFakePushService, browser: FakeSubscription) -> list[FakePush]:
     return fake.pushes(browser.endpoint)
+
+
+def _bodies(fake: ServedFakePushService, browser: FakeSubscription) -> list[str]:
+    return [push.body for push in fake.pushes(browser.endpoint)]
 
 
 def _checked_out(container: ServiceContainer) -> int:
@@ -520,7 +495,7 @@ def _started(built: _Built, log: LogWaiter, *project_ids: uuid.UUID) -> None:
 
 
 class TestNotificationReconcileServiceReconcile:
-    def test_an_item_waiting_unshown_alerts_every_member_with_a_browser(
+    def test_an_item_waiting_unsighted_alerts_every_member_with_a_browser(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -538,16 +513,16 @@ class TestNotificationReconcileServiceReconcile:
         tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
         _reconcile(built, project_id)
 
-        alert = _push(container, project_id, "Which tent?", tent)
+        alert = _push(container, project_id, tent, "Which tent?")
         assert _pushes(fake_push_service, browsers["ada"]) == [alert]
         assert _pushes(fake_push_service, browsers["ben"]) == [alert]
         assert _seen(container, project_id) == {tent}
         assert _sent_at(container, project_id) is not None
-        # Cal, a member with no browser: nothing pushed, nothing shown.
+        # Cal, a member with no browser: nothing pushed, nothing sighted.
         assert _seen(container, project_id, "cal") == set()
         assert _sent_at(container, project_id, "cal") is None
 
-    def test_what_they_were_shown_is_not_pushed_again(
+    def test_an_item_alerted_is_not_pushed_again(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -566,7 +541,7 @@ class TestNotificationReconcileServiceReconcile:
         assert len(_pushes(fake_push_service, browsers["ada"])) == 1
         assert _sent_at(container, project_id) == sent_at
 
-    def test_each_item_come_to_wait_alerts_naming_the_latest(
+    def test_each_item_come_to_wait_is_a_push_of_its_own_urgent_or_not(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -587,13 +562,13 @@ class TestNotificationReconcileServiceReconcile:
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, project_id, "Which tent?", tent),
-            _push(container, project_id, "Which site?, 1 more"),
-            _push(container, project_id, "Storm shelter?, 2 more"),
+            _push(container, project_id, tent, "Which tent?"),
+            _push(container, project_id, site, "Which site?"),
+            _push(container, project_id, storm, "Storm shelter?"),
         ]
         assert _seen(container, project_id) == {tent, site, storm}
 
-    def test_one_they_were_shown_stopping_with_another_waiting_updates_silently(
+    def test_items_come_to_wait_together_go_out_a_push_each_in_the_order_placed(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -603,18 +578,36 @@ class TestNotificationReconcileServiceReconcile:
     ) -> None:
         project_id = _project(container)
         built = _service(container, supervise, web_push_service)
+        tent = _ask(container, project_id)
+        site = _ask(container, project_id, "Which site?")
+
+        _reconcile(built, project_id)
+
+        assert _pushes(fake_push_service, browsers["ada"]) == [
+            _push(container, project_id, tent, "Which tent?"),
+            _push(container, project_id, site, "Which site?"),
+        ]
+        assert _seen(container, project_id) == {tent, site}
+
+    def test_an_item_that_stops_waiting_pushes_nothing_and_is_forgotten(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+    ) -> None:
+        """D157: its sighting goes, another item still waiting."""
+        project_id = _project(container)
+        built = _service(container, supervise, web_push_service)
         tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
         site = _bear(container, project_id, "decision", "Which site?", DECISION)
         _reconcile(built, project_id)
 
-        # The member's own answer updates it, silently.
         _answer(container, "ada", tent, "Dome")
         _reconcile(built, project_id)
 
-        assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, project_id, "Which site?, 1 more"),
-            _push(container, project_id, "Which site?", site, alert=False),
-        ]
+        assert len(_pushes(fake_push_service, browsers["ada"])) == 2
         assert _seen(container, project_id) == {site}
 
     def test_the_last_answered_pushes_nothing_and_the_next_alerts_anew(
@@ -640,7 +633,7 @@ class TestNotificationReconcileServiceReconcile:
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ada"])[1:] == [
-            _push(container, project_id, "Which site?", site)
+            _push(container, project_id, site, "Which site?")
         ]
 
     def test_an_item_that_stops_waiting_and_comes_to_wait_again_alerts_again(
@@ -651,10 +644,12 @@ class TestNotificationReconcileServiceReconcile:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """A work item stopped waits; retried and running, it waits on no
-        one; stopped again, it waits again."""
+        """D157: a work item stopped waits; retried and running, it waits on
+        no one; stopped again, it waits again. Another ask waits throughout
+        and alerts once."""
         project_id = _project(container)
         built = _service(container, supervise, web_push_service)
+        site = _ask(container, project_id, "Which site?")
         worker = _work(container, project_id, SessionState.STOPPED)
         _reconcile(built, project_id)
 
@@ -663,8 +658,12 @@ class TestNotificationReconcileServiceReconcile:
         _set_state(container, worker, SessionState.STOPPED)
         _reconcile(built, project_id)
 
-        alert = _push(container, project_id, "Building the camp", worker.session_id)
-        assert _pushes(fake_push_service, browsers["ada"]) == [alert, alert]
+        alert = _push(container, project_id, worker.session_id, "Building the camp")
+        assert _pushes(fake_push_service, browsers["ada"]) == [
+            _push(container, project_id, site, "Which site?"),
+            alert,
+            alert,
+        ]
 
     def test_an_item_turned_urgent_while_it_waits_alerts_again(
         self,
@@ -674,7 +673,7 @@ class TestNotificationReconcileServiceReconcile:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V12 (DB 633): the tent turned urgent alerts both members again; the
+        """DB 633: the tent turned urgent alerts both members again; the
         boots, for Ben, turned urgent alert him alone; a publish that keeps
         an item urgent pushes nothing."""
         project_id = _project(container, ("ada", "ben"))
@@ -704,14 +703,13 @@ class TestNotificationReconcileServiceReconcile:
         )
         _reconcile(built, project_id)
 
-        assert (
-            _pushes(fake_push_service, browsers["ada"])
-            == [_push(container, project_id, "Which tent?", tent)] * 2
-        )
-        assert (
-            _pushes(fake_push_service, browsers["ben"])
-            == [_push(container, project_id, "Your boots?, 1 more")] * 3
-        )
+        assert _bodies(fake_push_service, browsers["ada"]) == ["Which tent?"] * 2
+        assert _bodies(fake_push_service, browsers["ben"]) == [
+            "Which tent?",
+            "Your boots?",
+            "Which tent?",
+            "Your boots?",
+        ]
         assert _seen(container, project_id) == {tent}
         assert _seen(container, project_id, "ben") == {tent, boots}
 
@@ -723,8 +721,8 @@ class TestNotificationReconcileServiceReconcile:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V12 (DB 633): the tent turns urgent while the push for the site is
-        out, after its compare read the tent shown; its write does not put the
+        """DB 633: the tent turns urgent while the push of the site is out,
+        after its compare read the tent sighted; its write does not put the
         tent's sighting back, so the next reconcile alerts for it."""
         project_id = _project(container)
         built = _service(container, supervise, web_push_service)
@@ -742,13 +740,13 @@ class TestNotificationReconcileServiceReconcile:
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, project_id, "Which tent?", tent),
-            _push(container, project_id, "Which site?, 1 more"),
-            _push(container, project_id, "Which site?, 1 more"),
+            _push(container, project_id, tent, "Which tent?"),
+            _push(container, project_id, site, "Which site?"),
+            _push(container, project_id, tent, "Which tent?"),
         ]
         assert _seen(container, project_id) == {tent, site}
 
-    def test_a_change_of_the_plan_or_of_what_the_text_reads_pushes_nothing(
+    def test_a_change_of_the_plan_or_of_an_items_title_pushes_nothing(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -756,9 +754,9 @@ class TestNotificationReconcileServiceReconcile:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """A work item starting to run, a plan step, a retitle of the item
-        the text names and an item for another member change nothing of what
-        waits on the member (D145)."""
+        """A work item starting to run, a plan step, a retitle of an item
+        and an item for another member change nothing of what waits on the
+        member (DB 313)."""
         project_id = _project(
             container,
             ("ada", "ben"),
@@ -790,7 +788,7 @@ class TestNotificationReconcileServiceReconcile:
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ada"]) == pushed
-        assert pushed == [_push(container, project_id, "Which tent?, 1 more")]
+        assert [push.body for push in pushed] == ["Which site?", "Which tent?"]
 
     def test_an_item_for_one_member_is_theirs_alone(
         self,
@@ -815,7 +813,7 @@ class TestNotificationReconcileServiceReconcile:
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ben"]) == [
-            _push(container, project_id, "Your boots?", boots)
+            _push(container, project_id, boots, "Your boots?")
         ]
         assert _pushes(fake_push_service, browsers["ada"]) == []
         assert _seen(container, project_id) == set()
@@ -844,7 +842,7 @@ class TestNotificationReconcileServiceReconcile:
         _join(container, "ada", project_id)
         _reconcile(built, project_id)
 
-        alert = _push(container, project_id, "Which tent?", tent)
+        alert = _push(container, project_id, tent, "Which tent?")
         assert _pushes(fake_push_service, browsers["ada"]) == [alert, alert]
         closed, rejoined = _memberships(container, project_id)
         assert _seen(container, project_id) == {tent}
@@ -875,7 +873,7 @@ class TestNotificationReconcileServiceReconcile:
         _transition(container, project_id, TransitionKind.BROUGHT_BACK)
         _reconcile(built, project_id)
 
-        alert = _push(container, project_id, "Which tent?", tent)
+        alert = _push(container, project_id, tent, "Which tent?")
         assert _pushes(fake_push_service, browsers["ada"]) == [alert, alert]
 
     def test_a_draft_and_a_finished_project_push_while_something_waits(
@@ -893,19 +891,19 @@ class TestNotificationReconcileServiceReconcile:
         _reconcile(built, finished)
         assert _pushes(fake_push_service, browsers["ada"]) == []
 
-        _ask(container, draft, "Where?")
-        _ask(container, finished)
+        where = _ask(container, draft, "Where?")
+        tent = _ask(container, finished)
         _reconcile(built, draft)
         _reconcile(built, finished)
 
         assert [
             (push.tag, push.body)
             for push in _pushes(fake_push_service, browsers["ada"])
-        ] == [(str(draft), "Where?"), (str(finished), "Which tent?")]
+        ] == [(str(where), "Where?"), (str(tent), "Which tent?")]
 
 
-class TestNotificationReconcileServicePages:
-    def test_a_page_on_the_project_shows_every_item_waiting_and_pushes_nothing(
+class TestNotificationReconcileServiceOnline:
+    def test_a_page_showing_the_project_or_another_holds_nothing_and_sights_nothing(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -913,258 +911,37 @@ class TestNotificationReconcileServicePages:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        project_id = _project(container)
+        """F147, DB 313: Ada is on the project's page, Ben on another
+        project's; each is pushed as if offline. Cal, with no browser, is on
+        the project's page: it writes him no sighting."""
+        camp = _project(container, ("ada", "ben", "cal"))
+        lake = _project(container, ("ben",), environment_id=None)
         built = _service(container, supervise, web_push_service)
-        page = _page(container, project_id=project_id)
-        tent = _ask(container, project_id)
-        site = _ask(container, project_id, "Which site?")
-
-        _reconcile(built, project_id)
-
-        assert _seen(container, project_id) == {tent, site}
-
-        # Once the page is gone, what it showed is not pushed.
-        _gone(container, page)
-        _reconcile(built, project_id)
-
-        assert _pushes(fake_push_service, browsers["ada"]) == []
-
-    def test_a_page_on_the_project_forgets_what_no_longer_waits(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        project_id = _project(container)
-        built = _service(container, supervise, web_push_service)
-        tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
-        site = _bear(container, project_id, "decision", "Which site?", DECISION)
-        _reconcile(built, project_id)
-        _page(container, project_id=project_id)
-
-        _answer(container, "ada", tent, "Dome")
-        _reconcile(built, project_id)
-
-        assert _seen(container, project_id) == {site}
-        assert len(_pushes(fake_push_service, browsers["ada"])) == 1
-
-    def test_online_with_no_page_on_it_nothing_is_pushed_and_what_stopped_is_forgotten(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        """V11 (D157): the sighting of what no longer waits is deleted, that
-        of what still waits stands, and what came to wait is not shown."""
-        camp = _project(container)
-        lake = _project(container, environment_id=None)
-        built = _service(container, supervise, web_push_service)
-        tent = _bear(container, camp, "decision", "Which tent?", DECISION)
-        site = _bear(container, camp, "decision", "Which site?", DECISION)
-        _reconcile(built, camp)
-        _page(container, project_id=lake)
-
-        _bear(container, camp, "decision", "Which stove?", DECISION)
-        _answer(container, "ada", tent, "Dome")
-        _reconcile(built, camp)
-
-        assert len(_pushes(fake_push_service, browsers["ada"])) == 1
-        assert _seen(container, camp) == {site}
-
-    def test_an_ask_that_stopped_while_online_elsewhere_alerts_when_it_comes_back(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        """V11 (D157): a work item she was shown stops waiting and waits again
-        while she is at her desk on Lake, another ask of Camp waiting
-        throughout; her going offline alerts."""
-        camp = _project(container)
-        lake = _project(container, environment_id=None)
-        built = _service(container, supervise, web_push_service)
-        _ask(container, camp, "Which site?")
-        worker = _work(container, camp, SessionState.STOPPED)
-        _reconcile(built, camp)
-        page = _page(container, project_id=lake)
-
-        _set_state(container, worker, SessionState.RUNNING)
-        _reconcile(built, camp)
-        _set_state(container, worker, SessionState.STOPPED)
-        _reconcile(built, camp)
-        _gone(container, page)
-        _reconcile_person(container, built)
-
-        assert [
-            (push.body, push.renotify)
-            for push in _pushes(fake_push_service, browsers["ada"])
-        ] == [("Building the camp, 1 more", True)] * 2
-
-    def test_a_page_whose_beat_is_ninety_seconds_old_counts_for_nothing(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        project_id = _project(container)
-        built = _service(container, supervise, web_push_service)
-        _page(
-            container,
-            project_id=project_id,
-            beat_at=datetime.now(UTC) - timedelta(seconds=EXPIRY_SECONDS),
-        )
-        tent = _ask(container, project_id)
-
-        _reconcile(built, project_id)
-
-        assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, project_id, "Which tent?", tent)
-        ]
-
-
-class TestNotificationReconcileServiceOffline:
-    def test_going_offline_pushes_what_was_held_and_nothing_for_a_project_open(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        """F147: Camp was open while its ask came; Lake's came while she was
-        online on Camp."""
-        camp = _project(container)
-        lake = _project(container, environment_id=None)
-        built = _service(container, supervise, web_push_service)
-        page = _page(container, project_id=camp)
+        _page(container, "ada", camp)
+        _page(container, "ben", lake)
+        _page(container, "cal", camp)
         tent = _ask(container, camp)
-        shore = _ask(container, lake, "Which shore?")
+
         _reconcile(built, camp)
-        _reconcile(built, lake)
-        assert _pushes(fake_push_service, browsers["ada"]) == []
 
-        _gone(container, page)
-        _reconcile_person(container, built)
+        alert = _push(container, camp, tent, "Which tent?")
+        assert _pushes(fake_push_service, browsers["ada"]) == [alert]
+        assert _pushes(fake_push_service, browsers["ben"]) == [alert]
+        assert _seen(container, camp) == {tent}
+        assert _seen(container, camp, "cal") == set()
 
-        assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, lake, "Which shore?", shore)
-        ]
-        assert (_seen(container, camp), _seen(container, lake)) == ({tent}, {shore})
-
-    def test_going_offline_sends_no_update_for_one_that_stopped_while_online(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        """V11 (D157): what stopped while she was online elsewhere was
-        forgotten then."""
-        project_id = _project(container)
-        built = _service(container, supervise, web_push_service)
-        tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
-        site = _bear(container, project_id, "decision", "Which site?", DECISION)
-        _reconcile(built, project_id)
-        page = _page(container)
-        _answer(container, "ada", tent, "Dome")
-        _reconcile(built, project_id)
-
-        _gone(container, page)
-        _reconcile_person(container, built)
-
-        assert len(_pushes(fake_push_service, browsers["ada"])) == 1
-        assert _seen(container, project_id) == {site}
-
-    def test_offline_with_no_browser_what_stopped_is_forgotten(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        web_push_service: WebPushService,
-        supervise: Supervise,
-    ) -> None:
-        """V11 (D157): Cal, who has no browser, was shown both on a page of
-        the project, now gone."""
-        project_id = _project(container, ("ada", "cal"))
-        built = _service(container, supervise, web_push_service)
-        page = _page(container, "cal", project_id)
-        tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
-        site = _bear(container, project_id, "decision", "Which site?", DECISION)
-        _reconcile(built, project_id)
-        assert _seen(container, project_id, "cal") == {tent, site}
-
-        _gone(container, page)
-        _answer(container, "ada", tent, "Dome")
-        _reconcile(built, project_id)
-
-        assert _seen(container, project_id, "cal") == {site}
-
-    def test_a_pages_away_that_takes_them_offline_pushes_what_was_held(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-        log: LogWaiter,
-    ) -> None:
-        project_id = _project(container)
-        built = _service(container, supervise, web_push_service)
-        _started(built, log, project_id)
-        page = _begin(container, built, "ada", None)
-        tent = _ask(container, project_id)
-        _reconcile(built, project_id)
-        assert _pushes(fake_push_service, browsers["ada"]) == []
-
-        _away(container, built, "ada", page)
-
-        wait_until(
-            lambda: (
-                _pushes(fake_push_service, browsers["ada"])
-                == [_push(container, project_id, "Which tent?", tent)]
-            ),
-            "the held push pushed",
-        )
-
-    def test_a_page_coming_to_show_the_project_shows_what_waits_there(
-        self,
-        container: ServiceContainer,
-        browsers: dict[str, FakeSubscription],
-        fake_push_service: ServedFakePushService,
-        web_push_service: WebPushService,
-        supervise: Supervise,
-        log: LogWaiter,
-    ) -> None:
-        project_id = _project(container)
-        built = _service(container, supervise, web_push_service)
-        tent = _ask(container, project_id)
-        _page(container)
-        _started(built, log, project_id)
-
-        _begin(container, built, "ada", project_id)
-
-        wait_until(lambda: _seen(container, project_id) == {tent}, "the ask shown")
-        assert _pushes(fake_push_service, browsers["ada"]) == []
-
-    def test_each_turn_of_the_persons_pages_asks_for_their_reconcile(
+    def test_a_turn_of_the_persons_pages_asks_for_no_reconcile(
         self,
         container: ServiceContainer,
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
         """A page coming to show the project, and its away, which ends its
-        showing and takes her offline; coming online is told nothing."""
+        showing and takes her offline: the pages tell of both, and nothing
+        is reconciled for either."""
         project_id = _project(container)
+        _ask(container, project_id)
         built = _service(container, supervise, web_push_service)
-        person_id = _person_id(container, "ada")
 
         with patch.object(
             built.supervisor, "start_loop", wraps=built.supervisor.start_loop
@@ -1174,13 +951,11 @@ class TestNotificationReconcileServiceOffline:
             _away(container, built, "ada", page)
             _away(container, built, "ada", listing)
 
-        assert [(call.args[0], call.kwargs) for call in start.call_args_list] == [
-            (NOTIFICATION_PERSON_JOB, {"key": str(person_id), "again": True})
-        ] * 3
+        start.assert_not_called()
 
 
 class TestNotificationReconcileServiceFailures:
-    def test_a_push_no_browser_took_shows_nothing_and_the_next_change_alerts_anew(
+    def test_a_push_no_browser_took_sights_nothing_and_the_next_reconcile_pushes_it(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -1188,11 +963,12 @@ class TestNotificationReconcileServiceFailures:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
+        """DB 313: nothing changed between the two reconciles."""
         project_id = _project(container)
         built = _service(container, supervise, web_push_service)
         fake_push_service.fail(browsers["ada"].endpoint, "error")
         unanswered = metric_value(WEB_PUSH_SENDS_TOTAL, outcome="unanswered")
-        _ask(container, project_id)
+        tent = _ask(container, project_id)
 
         _reconcile(built, project_id)
 
@@ -1203,15 +979,14 @@ class TestNotificationReconcileServiceFailures:
         )
 
         fake_push_service.fail(browsers["ada"].endpoint, None)
-        _ask(container, project_id, "Which site?")
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, project_id, "Which site?, 1 more")
+            _push(container, project_id, tent, "Which tent?")
         ]
-        assert len(_seen(container, project_id)) == 2
+        assert _seen(container, project_id) == {tent}
 
-    def test_an_update_no_browser_took_forgets_what_stopped_so_its_return_alerts(
+    def test_each_item_is_sighted_by_its_own_push(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -1219,31 +994,30 @@ class TestNotificationReconcileServiceFailures:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V11 (D157): the silent update for the work item's stop reaches no
-        browser of hers; it comes to wait again once her browser takes pushes
-        again."""
+        """The browser takes the tent's push and fails the site's: the tent
+        alone is sighted, and the next reconcile pushes the site alone."""
         project_id = _project(container)
         built = _service(container, supervise, web_push_service)
+        tent = _ask(container, project_id)
         site = _ask(container, project_id, "Which site?")
-        worker = _work(container, project_id, SessionState.STOPPED)
+        fake_push_service.on_push = partial(
+            fake_push_service.fail, browsers["ada"].endpoint, "error"
+        )
+
         _reconcile(built, project_id)
 
-        fake_push_service.fail(browsers["ada"].endpoint, "error")
-        _set_state(container, worker, SessionState.RUNNING)
-        _reconcile(built, project_id)
-
-        assert _seen(container, project_id) == {site}
+        assert _seen(container, project_id) == {tent}
 
         fake_push_service.fail(browsers["ada"].endpoint, None)
-        _set_state(container, worker, SessionState.STOPPED)
         _reconcile(built, project_id)
 
-        assert [
-            (push.body, push.renotify)
-            for push in _pushes(fake_push_service, browsers["ada"])
-        ] == [("Building the camp, 1 more", True)] * 2
+        assert _pushes(fake_push_service, browsers["ada"]) == [
+            _push(container, project_id, tent, "Which tent?"),
+            _push(container, project_id, site, "Which site?"),
+        ]
+        assert _seen(container, project_id) == {tent, site}
 
-    def test_a_push_one_browser_of_theirs_took_shows_them_the_items(
+    def test_a_push_one_browser_of_theirs_took_sights_the_item(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -1260,7 +1034,7 @@ class TestNotificationReconcileServiceFailures:
         _reconcile(built, project_id)
 
         assert _pushes(fake_push_service, browsers["ada"]) == [
-            _push(container, project_id, "Which tent?", tent)
+            _push(container, project_id, tent, "Which tent?")
         ]
         assert _seen(container, project_id) == {tent}
 
@@ -1270,16 +1044,14 @@ class TestNotificationReconcileServiceFailures:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """Nothing is retried (V14)."""
+        """Nothing is retried (DB 314)."""
         supervisor, _ = supervise(container)
-        pages = AppPageService(supervisor)
 
         with patch.object(supervisor, "register_timer") as register_timer:
             NotificationReconcileService(
                 container=container,
                 supervisor=supervisor,
                 engine_bus=EngineBus(),
-                app_page_service=pages,
                 web_push_service=web_push_service,
             )
 
@@ -1301,8 +1073,8 @@ class TestNotificationReconcileServiceStartup:
         left = _project(container, ("ada", "ben"), environment_id=None)
         untouched = _project(container, environment_id=None)
         tent = _bear(container, unpushed, "decision", "Which tent?", DECISION)
-        for project_id in (archived, left, untouched):
-            _ask(container, project_id)
+        asks = [_ask(container, project_id) for project_id in (archived, left)]
+        _ask(container, untouched)
         earlier = _service(container, supervise, web_push_service)
         _reconcile(earlier, archived)
         _reconcile(earlier, left)
@@ -1315,9 +1087,8 @@ class TestNotificationReconcileServiceStartup:
         _started(later, log, unpushed, archived, left)
 
         assert [push.tag for push in _pushes(fake_push_service, browsers["ada"])] == [
-            str(archived),
-            str(left),
-            str(unpushed),
+            *(str(ask) for ask in asks),
+            str(tent),
         ]
         assert _seen(container, unpushed) == {tent}
         assert _seen(container, archived) == _seen(container, left) == set()
@@ -1333,8 +1104,8 @@ class TestNotificationReconcileServiceSpacing:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V11: the window the service keeps of its own runs two seconds from
-        the member's last push."""
+        """F94.4: the window the service keeps of its own runs two seconds
+        from the member's last push."""
         project_id = _project(container)
         built = _service(container, supervise, web_push_service, spacing_seconds=None)
         _ask(container, project_id)
@@ -1361,7 +1132,7 @@ class TestNotificationReconcileServiceSpacing:
         )
         assert len(_pushes(fake_push_service, browsers["ada"])) == 1
 
-    def test_a_change_inside_the_window_goes_out_at_its_end_the_latest_state(
+    def test_items_come_to_wait_inside_the_window_go_out_at_its_end_a_push_each(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -1369,8 +1140,9 @@ class TestNotificationReconcileServiceSpacing:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V11: two changes inside the window come to one push at its end,
-        the latest; the wait holds no turn and no database connection."""
+        """DB 226: the site and the stove, come to wait inside the window, go
+        out at its end, a push each; the wait holds no turn and no database
+        connection."""
         project_id = _project(container)
         clock = _Clock()
         built = _service(
@@ -1397,14 +1169,15 @@ class TestNotificationReconcileServiceSpacing:
         built.service.reconcile(project_id, _ClockedWindow(in_the_window, clock))
 
         assert during[0] == (0, 1, True)
-        assert [
-            (push.body, push.renotify)
-            for push in _pushes(fake_push_service, browsers["ada"])
-        ] == [("Which tent?", True), ("Which stove?, 2 more", True)]
+        assert _bodies(fake_push_service, browsers["ada"]) == [
+            "Which tent?",
+            "Which site?",
+            "Which stove?",
+        ]
         last = _sent_at(container, project_id)
         assert last is not None and last - first >= timedelta(seconds=SPACING)
 
-    def test_an_update_due_inside_the_window_goes_out_at_its_end(
+    def test_what_the_compare_forgot_inside_the_window_is_forgotten_at_its_end(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -1412,17 +1185,18 @@ class TestNotificationReconcileServiceSpacing:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """What the compare forgot inside the window is rolled back, so that
-        the compare at its end still finds the update due."""
+        """The compare that finds the site due inside the window deletes the
+        answered tent's sighting and rolls it back; the write at its end
+        deletes it again."""
         project_id = _project(container)
         clock = _Clock()
         built = _service(
             container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
         )
         tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
-        site = _bear(container, project_id, "decision", "Which site?", DECISION)
         _reconcile(built, project_id)
         _answer(container, "ada", tent, "Dome")
+        site = _bear(container, project_id, "decision", "Which site?", DECISION)
         during: list[set[uuid.UUID]] = []
 
         built.service.reconcile(
@@ -1432,13 +1206,13 @@ class TestNotificationReconcileServiceSpacing:
             ),
         )
 
-        assert during == [{tent, site}]
+        assert during == [{tent}]
         assert _pushes(fake_push_service, browsers["ada"])[1:] == [
-            _push(container, project_id, "Which site?", site, alert=False)
+            _push(container, project_id, site, "Which site?")
         ]
         assert _seen(container, project_id) == {site}
 
-    def test_a_change_undone_inside_the_window_pushes_nothing(
+    def test_an_item_that_stops_waiting_inside_the_window_pushes_nothing(
         self,
         container: ServiceContainer,
         browsers: dict[str, FakeSubscription],
@@ -1461,9 +1235,7 @@ class TestNotificationReconcileServiceSpacing:
 
         built.service.reconcile(project_id, _ClockedWindow(answer, clock))
 
-        assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
-            "Which tent?"
-        ]
+        assert _bodies(fake_push_service, browsers["ada"]) == ["Which tent?"]
 
     def test_a_window_is_one_persons_in_one_project(
         self,
@@ -1472,8 +1244,8 @@ class TestNotificationReconcileServiceSpacing:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V11: Ada's window in Camp holds neither Ben's push in it nor hers
-        in another project."""
+        """F94.4: Ada's window in Camp holds neither Ben's push in it nor
+        hers in another project."""
         camp = _project(container, ("ada", "ben"))
         lake = _project(container, environment_id=None)
         ada = _subscribe(container, fake_push_service, web_push_service, "ada")
@@ -1481,11 +1253,11 @@ class TestNotificationReconcileServiceSpacing:
         built = _service(
             container, supervise, web_push_service, spacing_seconds=SPACING, clock=clock
         )
-        _ask(container, camp)
+        tent = _ask(container, camp)
         _reconcile(built, camp)
         ben = _subscribe(container, fake_push_service, web_push_service, "ben")
-        _ask(container, camp, "Which site?")
-        _ask(container, lake, "Which lake?")
+        site = _ask(container, camp, "Which site?")
+        shore = _ask(container, lake, "Which lake?")
         during: list[tuple[int, int]] = []
 
         def in_the_window(waits: int) -> None:
@@ -1500,14 +1272,15 @@ class TestNotificationReconcileServiceSpacing:
 
         built.service.reconcile(camp, _ClockedWindow(in_the_window, clock))
 
-        assert during == [(2, 1)]
-        assert [(push.tag, push.body) for push in _pushes(fake_push_service, ada)] == [
-            (str(camp), "Which tent?"),
-            (str(lake), "Which lake?"),
-            (str(camp), "Which site?, 1 more"),
+        assert during == [(2, 2)]
+        assert [push.tag for push in _pushes(fake_push_service, ada)] == [
+            str(tent),
+            str(shore),
+            str(site),
         ]
-        assert [push.body for push in _pushes(fake_push_service, ben)] == [
-            "Which site?, 1 more"
+        assert [push.tag for push in _pushes(fake_push_service, ben)] == [
+            str(tent),
+            str(site),
         ]
 
     def test_a_rejoin_waits_for_the_window_of_the_push_before_its_leave(
@@ -1536,9 +1309,7 @@ class TestNotificationReconcileServiceSpacing:
         built.service.reconcile(project_id, _ClockedWindow(in_the_window, clock))
 
         assert pushed[0] == 1
-        assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
-            "Which tent?"
-        ] * 2
+        assert _bodies(fake_push_service, browsers["ada"]) == ["Which tent?"] * 2
 
     def test_a_stop_during_the_wait_pushes_nothing_and_leaves_it_to_the_next_run(
         self,
@@ -1549,9 +1320,9 @@ class TestNotificationReconcileServiceSpacing:
         supervise: Supervise,
         log: LogWaiter,
     ) -> None:
-        """V11: a roll's old process drained inside the window pushes
-        nothing; what it held is unshown in the record, which the new one's
-        next reconcile of the member pushes."""
+        """A roll's old process drained inside the window pushes nothing;
+        what it held is unsighted in the record, which the new one's next
+        reconcile of the member pushes."""
         project_id = _project(container)
         clock = _Clock()
         old = _service(
@@ -1560,7 +1331,7 @@ class TestNotificationReconcileServiceSpacing:
         new = _service(container, supervise, web_push_service)
         _ask(container, project_id)
         _reconcile(old, project_id)
-        _ask(container, project_id, "Which site?")
+        site = _ask(container, project_id, "Which site?")
         handle = _ClockedWindow(lambda waits: handle._request_stop(), clock)
 
         old.service.reconcile(project_id, handle)
@@ -1568,17 +1339,16 @@ class TestNotificationReconcileServiceSpacing:
         assert len(handle.asked) == 1
         assert len(_pushes(fake_push_service, browsers["ada"])) == 1
         log.wait_for(
-            rf"The push of project {project_id}'s notification to "
-            rf"{_person_id(container, 'ada')} is left to their next reconcile: the "
-            "run stopped inside its window"
+            rf"The pushes of project {project_id}'s items to "
+            rf"{_person_id(container, 'ada')} are left to their next reconcile: "
+            "the run stopped inside its window"
         )
 
         _reconcile(new, project_id)
 
-        assert [
-            (push.body, push.renotify)
-            for push in _pushes(fake_push_service, browsers["ada"])
-        ][1:] == [("Which site?, 1 more", True)]
+        assert _pushes(fake_push_service, browsers["ada"])[1:] == [
+            _push(container, project_id, site, "Which site?")
+        ]
 
     def test_a_stop_before_a_persons_compare_pushes_nothing(
         self,
@@ -1607,9 +1377,8 @@ class TestNotificationReconcileServiceSpacing:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """V11: the new process, which pushed nothing yet, keeps the window
-        of the old one's push, and of the two reconciles inside it one
-        pushes."""
+        """The new process, which pushed nothing yet, keeps the window of the
+        old one's push, and of the two reconciles inside it one pushes."""
         project_id = _project(container)
         clock = _Clock()
         old = _service(
@@ -1634,9 +1403,10 @@ class TestNotificationReconcileServiceSpacing:
         new.service.reconcile(project_id, _ClockedWindow(old_reconciles_too, clock))
 
         assert during[0] == 1
-        assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
+        assert _bodies(fake_push_service, browsers["ada"]) == [
             "Which tent?",
-            "Which stove?, 2 more",
+            "Which site?",
+            "Which stove?",
         ]
         last = _sent_at(container, project_id)
         assert last is not None and last - first >= timedelta(seconds=SPACING)
@@ -1688,8 +1458,9 @@ class TestNotificationReconcileServiceBus:
         log.wait_for(rf"Loop {NOTIFICATION_JOB}:{project_id} started", 2)
         released.set()
         log.wait_for(rf"Loop {NOTIFICATION_JOB}:{project_id} ended", 2)
-        [push] = _pushes(fake_push_service, browsers["ada"])
-        assert push.url.endswith(f"/items/{item_id}")
+        assert _pushes(fake_push_service, browsers["ada"]) == [
+            _push(container, project_id, item_id, "Which tent?")
+        ]
 
 
 class TestNotificationReconcileServiceProgress:
@@ -1701,7 +1472,7 @@ class TestNotificationReconcileServiceProgress:
         web_push_service: WebPushService,
         supervise: Supervise,
     ) -> None:
-        """F145.4, R7: the notification never names a work item's progress,
+        """F145.4: a notification never names a work item's progress,
         so a change of it, heard on the bus and reconciled after, pushes
         nothing. A question waits on Ada, so that something is pushed."""
         project_id = _project(container)
@@ -1766,10 +1537,10 @@ class TestNotificationReconcileServiceTwoProcesses:
         _reconcile(old, project_id)
         turns[0].result()
 
-        assert [push.body for push in _pushes(fake_push_service, browsers["ada"])] == [
+        assert _bodies(fake_push_service, browsers["ada"]) == [
             "Which tent?",
-            "Which site?, 1 more",
-            "Which stove?, 2 more",
+            "Which site?",
+            "Which stove?",
         ]
         assert len(_seen(container, project_id)) == 3
 
@@ -1813,8 +1584,7 @@ class TestNotificationReconcileServiceConnections:
         more waiting on the pool, each completes."""
         capacity = pool_capacity(container)
         projects = [_project(container) for _ in range(capacity + 1)]
-        for project_id in projects:
-            _ask(container, project_id)
+        asks = [_ask(container, project_id) for project_id in projects]
         built = _service(container, supervise, web_push_service)
         held = fake_push_service.hold(capacity)
 
@@ -1827,5 +1597,5 @@ class TestNotificationReconcileServiceConnections:
         assert held.is_set()
         assert sorted(
             push.tag for push in _pushes(fake_push_service, browsers["ada"])
-        ) == sorted(str(project_id) for project_id in projects)
+        ) == sorted(str(ask) for ask in asks)
         assert all(_seen(container, project_id) for project_id in projects)

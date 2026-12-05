@@ -154,16 +154,9 @@ test.describe("A page's beat", () => {
     });
   }
 
-  test('shows no project while the dashboard shows, so that nothing waiting there counts as shown, and the project at once as Projects shows it', async ({
-    page,
-    people,
-    projects,
-    shell,
-    dashboard,
-  }) => {
+  test('shows no project while the dashboard shows, and the project at once as Projects shows it', async ({ page, people, projects, shell, dashboard }) => {
     const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Behind'), members: [me.handle!] });
-    const tent = await projects.place(project, { kind: 'question', title: 'Which tent?', text: '```question id=Q1\n```\n' });
+    const project = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
     await shell.open(`${projectAddress(project)}#dash`);
     await expect(dashboard.screen).toBeVisible();
     const first = firstBeat(page);
@@ -172,12 +165,10 @@ test.describe("A page's beat", () => {
     const answered = await first;
     expect(answered.request().postDataJSON()).toEqual({ project_id: null });
     const id = await idOf(answered);
-    expect(await projects.sightings(project, me.handle!)).toEqual([]);
 
     const shown = nextBeatOf(page, id, project);
     await shell.projectsTab.click();
     expect((await shown).status()).toBe(204);
-    await expect.poll(() => projects.sightings(project, me.handle!)).toEqual([tent]);
 
     const behind = nextBeatOf(page, id, null);
     await shell.dashboardTab.click();

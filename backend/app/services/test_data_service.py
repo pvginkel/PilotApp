@@ -873,8 +873,8 @@ class TestDataService:
         )
 
     def sightings(self, project_id: uuid.UUID, handle: str) -> list[uuid.UUID]:
-        """The items the person's open membership of the project was shown,
-        in the order of their ids.
+        """The items the person's open membership of the project was alerted
+        of, in the order of their ids.
 
         Raises:
             RecordNotFoundException: No person has the handle, or none of

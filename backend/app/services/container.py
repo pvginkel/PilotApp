@@ -860,20 +860,20 @@ class ServiceContainer(containers.DeclarativeContainer):
         references=references,
         step_estimates=step_estimates,
     )
-    # The notification each member of a project should see (F94.1, F94.2),
-    # its link on the stage's public address
+    # The notifications each member of a project should see, one per item
+    # that waits on them (F94.1, F94.2), their links on the stage's public
+    # address
     standing_notification_service = providers.Factory(
         StandingNotificationService, db=db_session, base_url=config.provided.baseurl
     )
-    # Its push to a member offline, on what they have been shown (F94.3,
-    # F94.4, F147); its jobs register on the supervisor, and it hears the
-    # engine's bus and the pages, when built, before STARTUP.
+    # Their pushes to a member, online or not, on what they were alerted of
+    # (F94.3, F94.4); its job registers on the supervisor, and it hears the
+    # engine's bus, when built, before STARTUP.
     notification_reconcile_service = providers.Singleton(
         NotificationReconcileService,
         container=__self__,
         supervisor=supervisor,
         engine_bus=engine_bus,
-        app_page_service=app_page_service,
         web_push_service=web_push_service,
     )
     register_for_background_startup(lambda c: c.notification_reconcile_service())

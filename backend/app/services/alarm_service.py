@@ -232,7 +232,6 @@ class AlarmService:
                     body=_text(due),
                     tag=ALARM_TAG,
                     url=self._url,
-                    renotify=True,
                 ),
                 db,
             )

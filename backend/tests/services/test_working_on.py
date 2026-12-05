@@ -905,8 +905,8 @@ class TestWhatWaits:
     def _waits(
         self, camp: Camp, person: User
     ) -> tuple[Badge | None, ProjectStatus | None, bool]:
-        """The badge, the project's status and whether Ada should see the
-        project's notification."""
+        """The badge, the project's status and whether Ada should see a
+        notification of the project's."""
         badge = camp.container.timeline_service().badges(
             person, [camp.project.id], Reading(camp.session)
         )
@@ -924,7 +924,7 @@ class TestWhatWaits:
         seen = camp.container.standing_notification_service().should_see(
             camp.project, [membership]
         )[membership.id]
-        return badge.get(camp.project.id), status, seen is not None
+        return badge.get(camp.project.id), status, seen != ()
 
     def test_a_document_under_its_pass_waits_once_the_pass_ends(
         self, camp: Camp, person: User, engine_events: list[EngineEvent]

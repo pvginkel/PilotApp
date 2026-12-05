@@ -142,8 +142,8 @@ export class Projects {
   }
 
   /**
-   * The items the person's membership of the project was shown, in the order of their ids: what the
-   * notification's reconcile wrote, off the request that showed them.
+   * The items the person's membership of the project was alerted of, in the order of their ids:
+   * what the reconcile's pushes their browser took wrote, off the request that made them wait.
    */
   async sightings(projectId: string, handle: string): Promise<string[]> {
     const response = await this.page.request.get(`${this.backendUrl}/api/testing/projects/${projectId}/sightings`, { params: { handle } });

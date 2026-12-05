@@ -90,19 +90,18 @@ class Push:
     """What the notification replaces: the one shown under the same tag."""
     url: str
     """Where a tap on the notification opens the app."""
-    renotify: bool
-    """True alerts; False replaces what shows under `tag` silently."""
 
     def payload(self) -> bytes:
         """The push as its JSON, UTF-8: `{"title", "body", "tag", "url",
-        "renotify"}`, `body` cut, an ellipsis ending it, so that the whole
-        fits one record (`MAX_PLAINTEXT`)."""
+        "renotify"}`, `renotify` true, since every push alerts (F94.1),
+        `body` cut, an ellipsis ending it, so that the whole fits one record
+        (`MAX_PLAINTEXT`)."""
         fields: dict[str, str | bool] = {
             "title": self.title,
             "body": self.body,
             "tag": self.tag,
             "url": self.url,
-            "renotify": self.renotify,
+            "renotify": True,
         }
         if not _fits(fields):
             fields["body"] = _cut(fields, self.body)
@@ -188,7 +187,7 @@ class WebPushService:
             ]
         payload = push.payload()
         outcomes = [
-            (target, self._send(self._key, user_id, target, payload, push.renotify))
+            (target, self._send(self._key, user_id, target, payload))
             for target in targets
         ]
         gone = [
@@ -211,7 +210,6 @@ class WebPushService:
         user_id: uuid.UUID,
         target: _Target,
         payload: bytes,
-        renotify: bool,
     ) -> PushOutcome:
         service = urlsplit(target.endpoint).netloc
         body = encrypt(
@@ -230,7 +228,7 @@ class WebPushService:
                     "Content-Encoding": "aes128gcm",
                     "Content-Type": "application/octet-stream",
                     "TTL": str(_TTL_SECONDS),
-                    "Urgency": "high" if renotify else "normal",
+                    "Urgency": "high",
                 },
                 timeout=(_CONNECT_TIMEOUT_SECONDS, _CALL_TIMEOUT_SECONDS),
                 allow_redirects=False,

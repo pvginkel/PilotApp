@@ -5834,10 +5834,10 @@
         "type": "object"
       },
       "InventedSightingsSchema.6d6b324": {
-        "description": "What a person's open membership of a project was shown (DB Item\nSighting).",
+        "description": "What a person's open membership of a project was alerted of (DB Item\nSighting).",
         "properties": {
           "item_ids": {
-            "description": "The items they were shown, in the order of their ids",
+            "description": "The items they were alerted of, in the order of their ids",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -40973,7 +40973,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "What the person's open membership of the project was shown (DB Item Sighting): written by the notification's reconcile, off the request, after the commit or the page's beat that showed it, so that a spec waits on it before acting on it.",
+        "summary": "What the person's open membership of the project was alerted of (DB Item Sighting): written by the reconcile's push their browser took, off the request, after the commit that made the item wait, so that a spec waits on it before acting on it.",
         "tags": [],
         "x-required-role": "editor"
       }

@@ -234,11 +234,11 @@ class InventedSightingsQuerySchema(BaseModel):
 
 
 class InventedSightingsSchema(BaseModel):
-    """What a person's open membership of a project was shown (DB Item
+    """What a person's open membership of a project was alerted of (DB Item
     Sighting)."""
 
     item_ids: list[uuid.UUID] = Field(
-        description="The items they were shown, in the order of their ids"
+        description="The items they were alerted of, in the order of their ids"
     )
 
 

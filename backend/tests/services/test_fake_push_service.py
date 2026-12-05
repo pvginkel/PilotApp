@@ -33,7 +33,7 @@ from tests.support.fake_push_service import ServedFakePushService, mint_vapid_ke
 
 ORIGIN = "http://localhost"
 CONTACT = "https://pilot.example.com"
-PUSH = Push("Garden sensors", "Pick the board", "project-1", f"{CONTACT}/", True)
+PUSH = Push("Garden sensors", "Pick the board", "project-1", f"{CONTACT}/")
 
 # RFC 8291 Appendix A's published example, as in test_web_push.py.
 RFC_PLAINTEXT = "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24"
@@ -175,12 +175,15 @@ class TestFakePushServicePushes:
         self, fake: FakePushService, key: VapidKey, browser: FakeSubscription
     ) -> None:
         other = fake.subscribe(key.public_key, origin=ORIGIN)
-        update = Push("Garden sensors", "", "project-1", f"{CONTACT}/", False)
+        later = Push("Garden sensors", "Pick the case", "project-1", f"{CONTACT}/")
 
         _post(fake, browser, key)
-        _post(fake, browser, key, body=_body(browser, update.payload()), Urgency="")
+        _post(fake, browser, key, body=_body(browser, later.payload()), Urgency="")
 
-        assert [p.renotify for p in fake.pushes(browser.endpoint)] == [True, False]
+        assert [p.body for p in fake.pushes(browser.endpoint)] == [
+            "Pick the board",
+            "Pick the case",
+        ]
         assert fake.pushes(browser.endpoint)[1].urgency == "normal"
         assert fake.pushes(other.endpoint) == []
 

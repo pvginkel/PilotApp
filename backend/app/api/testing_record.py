@@ -347,10 +347,10 @@ def read_sightings(
     project_id: uuid.UUID,
     test_data_service: TestDataService = Provide[ServiceContainer.test_data_service],
 ) -> Any:
-    """What the person's open membership of the project was shown (DB Item
-    Sighting): written by the notification's reconcile, off the request,
-    after the commit or the page's beat that showed it, so that a spec waits
-    on it before acting on it.
+    """What the person's open membership of the project was alerted of (DB
+    Item Sighting): written by the reconcile's push their browser took, off
+    the request, after the commit that made the item wait, so that a spec
+    waits on it before acting on it.
 
     Returns:
         200: The items' ids
