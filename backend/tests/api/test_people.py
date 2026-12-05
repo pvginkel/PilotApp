@@ -1,8 +1,10 @@
-"""/api/people/self: the signed-in person, the handle step (F137), and on
-their profile the alarms switch, the switch *Join projects started on my
-behalf* and a browser's subscription (F142.1, F134.2, F146)."""
+"""/api/people/self: the signed-in person, the handle step (F137), on their
+profile the alarms switch, the switch *Join projects started on my behalf* and
+a browser's subscription (F142.1, F134.2, F146), and what may stand on a
+device of theirs (F94.3; DB 642)."""
 
 import secrets
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -13,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.models import PushSubscription, User
 from app.models.reference import UserKind
+from app.schemas.testing_record import InventedProjectCreateSchema
+from app.services.container import ServiceContainer
 from app.services.web_push import point
 from app.utils.base64url import b64
 
@@ -26,6 +30,7 @@ HANDLE = "/api/people/self/handle"
 ALARMS = "/api/people/self/alarms"
 JOIN_CALLS = "/api/people/self/join-calls"
 SUBSCRIPTIONS = "/api/people/self/push-subscriptions"
+STANDING = "/api/people/self/standing-notifications"
 PHONE = "https://push.example.com/send/phone-of-ada"
 
 
@@ -609,3 +614,62 @@ class TestUnsubscribeBrowser:
         response = oidc_client.delete(SUBSCRIPTIONS, query_string={"endpoint": PHONE})
 
         assert response.status_code == 401
+
+
+class TestStandingNotifications:
+    def test_the_items_that_wait_on_the_person_then_the_alarms_and_when_read(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: Session,
+        person: User,
+    ) -> None:
+        data = container.test_data_service()
+        project = data.project(
+            InventedProjectCreateSchema.model_validate(
+                {"members": ["ada"], "name": "Camp"}
+            )
+        )
+        tent = data.item(
+            project.id,
+            "question",
+            "Which tent?",
+            "```question id=Q1\n```\n",
+            by_pilot=True,
+        )
+        before = session.scalar(select(func.clock_timestamp()))
+        _sign_in(client, subject="subject-ada")
+
+        response = client.get(STANDING)
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body == {
+            "tags": [str(tent.id), "week_halt", "outage"],
+            "read_at": body["read_at"],
+        }
+        assert before is not None
+        assert datetime.fromisoformat(body["read_at"]) > before
+
+    def test_before_the_handle_it_is_refused(self, client: FlaskClient) -> None:
+        _sign_in(client)
+
+        response = client.get(STANDING)
+
+        assert response.status_code == 409
+        assert _error(response) == (
+            "Cannot read which notifications may stand on your devices because "
+            "you have not chosen your handle yet"
+        )
+
+    def test_without_editor_it_is_refused(
+        self, client: FlaskClient, person: User
+    ) -> None:
+        _sign_in(client, subject="subject-ada", roles=())
+
+        assert client.get(STANDING).status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_client.get(STANDING).status_code == 401

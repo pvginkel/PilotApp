@@ -8,6 +8,7 @@ a connection of its own, which reads committed rows alone. A loop's run is
 called as its loop calls it; the loops themselves run where a test fires
 STARTUP."""
 
+import logging
 import threading
 import uuid
 from collections.abc import Callable, Iterator
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from flask import Flask
@@ -406,7 +407,9 @@ def _push(
     container: ServiceContainer, project_id: uuid.UUID, item_id: uuid.UUID, body: str
 ) -> FakePush:
     """The push of the item, its text `body`, as the browser decrypts it:
-    under the item's id, at its permalink, alerting at high urgency."""
+    under the item's id, at its permalink, alerting at high urgency, with
+    whatever list of what may stand (`TestNotificationReconcileServiceStanding`
+    reads it)."""
     with scoped_session(container):
         project = container.db_session().get_one(Project, project_id)
         timeline = f"{container.config().baseurl}/projects/{folder(project)}"
@@ -418,7 +421,17 @@ def _push(
         renotify=True,
         urgency="high",
         ttl=86400,
+        read_at=ANY,
+        standing=ANY,
     )
+
+
+def _clock(container: ServiceContainer) -> datetime:
+    """The database's clock now."""
+    with scoped_session(container) as db:
+        now = db.scalar(select(func.clock_timestamp()))
+    assert now is not None
+    return now
 
 
 def _subscribed(container: ServiceContainer, handle: str) -> list[str]:
@@ -512,6 +525,116 @@ def _started(built: _Built, log: LogWaiter, *project_ids: uuid.UUID) -> None:
     built.coordinator.fire_startup()
     for project_id in project_ids:
         log.wait_for(rf"Loop {NOTIFICATION_JOB}:{project_id} ended")
+
+
+class TestNotificationReconcileServiceStanding:
+    def test_a_push_carries_what_may_stand_across_their_projects_read_after_it(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+    ) -> None:
+        camp = _project(container)
+        lake = _project(container, name="Lake")
+        boat = _ask(container, lake, "Which boat?")
+        tent = _ask(container, camp)
+        placed = _clock(container)
+        built = _service(container, supervise, web_push_service)
+
+        _reconcile(built, camp)
+
+        [pushed] = _pushes(fake_push_service, browsers["ada"])
+        by_project = sorted([(camp, tent), (lake, boat)])
+        assert pushed.standing == (
+            *(str(item) for _, item in by_project),
+            "week_halt",
+            "outage",
+        )
+        assert datetime.fromisoformat(pushed.read_at) > placed
+
+    def test_a_turns_pushes_carry_one_list(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+    ) -> None:
+        project_id = _project(container)
+        tent = _ask(container, project_id)
+        site = _ask(container, project_id, "Which site?")
+        built = _service(container, supervise, web_push_service)
+
+        _reconcile(built, project_id)
+
+        first, second = _pushes(fake_push_service, browsers["ada"])
+        assert first.standing == (str(tent), str(site), "week_halt", "outage")
+        assert (second.standing, second.read_at) == (first.standing, first.read_at)
+
+    def test_a_later_turns_list_is_read_later_and_drops_what_no_longer_waits(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+    ) -> None:
+        project_id = _project(container)
+        tent = _bear(container, project_id, "decision", "Which tent?", DECISION)
+        built = _service(container, supervise, web_push_service)
+        _reconcile(built, project_id)
+        _answer(container, "ada", tent, "Dome")
+        site = _ask(container, project_id, "Which site?")
+
+        _reconcile(built, project_id)
+
+        first, second = _pushes(fake_push_service, browsers["ada"])
+        assert second.tag == str(site)
+        assert second.standing == (str(site), "week_halt", "outage")
+        assert datetime.fromisoformat(second.read_at) > datetime.fromisoformat(
+            first.read_at
+        )
+
+
+class TestNotificationReconcileServiceLog:
+    def test_each_push_writes_a_line_with_each_browsers_host_and_answer(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        refusing = _subscribe(container, fake_push_service, web_push_service, "ada")
+        fake_push_service.fail(refusing.endpoint, "refused")
+        project_id = _project(container)
+        tent = _ask(container, project_id)
+        site = _ask(container, project_id, "Which site?")
+        ada = _person_id(container, "ada")
+        host = fake_push_service.url.removeprefix("http://")
+        built = _service(container, supervise, web_push_service)
+
+        with caplog.at_level(logging.INFO, logger=LOGGER):
+            _reconcile(built, project_id)
+
+        lines = [
+            record.getMessage()
+            for record in caplog.records
+            if record.name == LOGGER and record.getMessage().startswith("Pushed")
+        ]
+        assert lines == [
+            f"Pushed item {item} of project {project_id} to user {ada}: "
+            f"{host} sent, {host} refused"
+            for item in (tent, site)
+        ]
+        assert not [
+            record
+            for record in caplog.records
+            if record.name.startswith("app.") and "/push/" in record.getMessage()
+        ]
 
 
 class TestNotificationReconcileServiceReconcile:

@@ -1,20 +1,25 @@
 """The notifications each member of a project should see (F94.1, F94.2, F94.5;
 DB 224 to 226): one for each item that waits on them, derived from the
 record, carrying what its push does, which the reconcile pushes to the member
-until a browser of theirs took it (`NotificationReconcileService`).
+until a browser of theirs took it (`NotificationReconcileService`). And what
+may stand on a device of a person's (F94.3; DB 642), which every push carries
+and a page of theirs reads.
 """
 
 import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import UTC
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.engine.paths import folder
-from app.models import Item, ItemKind, Project, ProjectMember
-from app.services.timeline_service import waiting
-from app.services.web_push import Push
+from app.models import Item, ItemKind, Project, ProjectMember, User
+from app.schemas.conditions import ConditionCode
+from app.services.timeline_service import waiting, waiting_on
+from app.services.usage_halts import UsageHalts
+from app.services.web_push import Push, Standing
 from app.services.working_on import Reading
 
 _UNTITLED = "New project"
@@ -40,10 +45,15 @@ class StandingNotification:
     url: str
     """The item's permalink."""
 
-    def push(self) -> Push:
-        """The notification as a push, under the item's id."""
+    def push(self, standing: Standing) -> Push:
+        """The notification as a push, under the item's id, carrying
+        `standing`."""
         return Push(
-            title=self.title, body=self.body, tag=str(self.item_id), url=self.url
+            title=self.title,
+            body=self.body,
+            tag=str(self.item_id),
+            url=self.url,
+            standing=standing,
         )
 
 
@@ -56,9 +66,47 @@ class _Waiting:
 
 
 class StandingNotificationService:
-    def __init__(self, db: Session, base_url: str) -> None:
+    def __init__(self, db: Session, base_url: str, usage_halts: UsageHalts) -> None:
         self.db = db
         self.base_url = base_url
+        self.usage_halts = usage_halts
+
+    def may_stand(self, person_id: uuid.UUID) -> Standing:
+        """What may stand on a device of the person's (DB 642), and when it
+        was read: the ids of the items that wait on them (DB 225) in their
+        open memberships of unarchived projects (DB 224), by project and in
+        the order placed; the week's halt's code unless an overrule was made
+        after the latest week's halt began (`UsageHalts.week_halt_stands`);
+        the outage's code, always, since only a swipe closes its
+        notification. Nothing else, a `tag` from before decision 88 among
+        it.
+
+        `read_at` is the database's clock before the first read, which sees
+        every commit made by then."""
+        read_at = self.db.scalar(select(func.clock_timestamp()))
+        assert read_at is not None
+        items = self.db.scalars(
+            select(Item.id)
+            .join(Project, Project.id == Item.project_id)
+            .join(
+                ProjectMember,
+                and_(
+                    ProjectMember.project_id == Item.project_id,
+                    ProjectMember.user_id == person_id,
+                    ProjectMember.left_at.is_(None),
+                ),
+            )
+            .where(
+                Project.archived.is_(False),
+                waiting_on(self.db.get_one(User, person_id), Reading(self.db)),
+            )
+            .order_by(Item.project_id, Item.seq)
+        )
+        tags = [str(item) for item in items]
+        if self.usage_halts.week_halt_stands(self.db):
+            tags.append(ConditionCode.WEEK_HALT.value)
+        tags.append(ConditionCode.OUTAGE.value)
+        return Standing(tuple(tags), read_at.astimezone(UTC))
 
     def should_see(
         self, project: Project, memberships: Collection[ProjectMember]

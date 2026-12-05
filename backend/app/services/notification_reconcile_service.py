@@ -13,13 +13,15 @@ The reconcile of one member reads what waits on them
   nothing is pushed to close a notification: so the last item answered,
   Archive and Leave push nothing;
 - with a browser subscribed, each item that waits with no sighting is pushed,
-  a push each, and a push some browser of theirs took writes that item's
-  sighting (`WebPushService.push`); one that none took writes none, so that
-  their next reconcile pushes it again.
+  a push each, every push carrying what may stand on their devices, read
+  after the compare (DB 314, 642), and a push some browser of theirs took
+  writes that item's sighting (`WebPushService.push`); one that none took
+  writes none, so that their next reconcile pushes it again.
 
-Nothing else writes a sighting, and no page of theirs is read. Nothing is
-retried: a push service's failure is logged and counted where the push is
-sent.
+Nothing else writes a sighting, and no page of theirs is read. Each push
+writes a line to the log once the push services have answered it (F94.4).
+Nothing is retried: a push service's failure is logged and counted where the
+push is sent.
 
 The loop `notification:<project id>` reconciles each member of the project.
 The engine bus's `ProjectChanged` asks for it once its commit is in: a commit
@@ -72,7 +74,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.database import scoped_session
 from app.engine.bus import EngineBus, EngineEvent, ProjectChanged
 from app.models import ItemSighting, Project, ProjectMember, PushSubscription
-from app.services.advisory_turn import advisory_turn, turn_key
+from app.services.advisory_turn import advisory_turn, let_go, turn_key
 from app.services.standing_notification_service import StandingNotification
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.web_push import WebPushService
@@ -248,13 +250,32 @@ class NotificationReconcileService:
                 after = due.last_push + self._spacing
                 if after > self._clock():
                     return after
-            pushed = self._web_push.push(
-                person_id, [notification.push() for notification in due.unsighted], db
+            # Read after the compare saw each item it pushes waiting: a list
+            # that misses one of them was read before these pushes' `read_at`,
+            # so a device closes none of them by it.
+            with let_go(db):
+                standing = self._container.standing_notification_service(
+                    db=db
+                ).may_stand(person_id)
+            deliveries = self._web_push.push(
+                person_id,
+                [notification.push(standing) for notification in due.unsighted],
+                db,
             )
+            for notification, delivery in zip(due.unsighted, deliveries, strict=True):
+                logger.info(
+                    "Pushed item %s of project %s to user %s: %s",
+                    notification.item_id,
+                    project_id,
+                    person_id,
+                    delivery.line(),
+                )
             took = [
                 notification.item_id
-                for notification, taken in zip(due.unsighted, pushed, strict=True)
-                if taken
+                for notification, delivery in zip(
+                    due.unsighted, deliveries, strict=True
+                )
+                if delivery.took
             ]
             db.execute(
                 update(ProjectMember)

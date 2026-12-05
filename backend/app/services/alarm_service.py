@@ -27,6 +27,10 @@ turn of a condition, STARTUP once, and the timer `alarm-due` when the
 conditions due differ from those the last reconcile read, as they do once the
 outage has held its time.
 
+Every push carries what may stand on the person's devices, read after the
+conditions it names were (DB 314, 642), and writes a line to the log once the
+push services have answered it (F94.4).
+
 A person's pushes take turns under an advisory lock, so that two processes
 during a roll alert them once: the read, the push and the write in the turn's
 one transaction (`advisory_turn`), so that it never waits on the pool for
@@ -34,6 +38,7 @@ another connection, the read let go before the push (`let_go`), so that
 across it no row or table is locked.
 """
 
+import logging
 import threading
 import uuid
 from collections.abc import Mapping, Sequence
@@ -55,6 +60,8 @@ from app.services.web_push import Push, WebPushService
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
+
+logger = logging.getLogger(__name__)
 
 ALARM_JOB = "alarm"
 ALARM_DUE_TIMER = "alarm-due"
@@ -195,7 +202,10 @@ class AlarmService:
                 ]
                 if not person.alarms or not fresh:
                     return
-            self._web_push.push(
+                standing = self._container.standing_notification_service(
+                    db=db
+                ).may_stand(person_id)
+            deliveries = self._web_push.push(
                 person_id,
                 [
                     Push(
@@ -203,11 +213,19 @@ class AlarmService:
                         body=ALARM_TITLES[condition],
                         tag=condition.value,
                         url=self._url,
+                        standing=standing,
                     )
                     for condition, _ in fresh
                 ],
                 db,
             )
+            for (condition, _), delivery in zip(fresh, deliveries, strict=True):
+                logger.info(
+                    "Pushed the alarm %s to user %s: %s",
+                    condition.value,
+                    person_id,
+                    delivery.line(),
+                )
             _seen(db, person_id, fresh[-1][1])
 
     def _turn(self, person_id: uuid.UUID) -> AbstractContextManager[Session]:

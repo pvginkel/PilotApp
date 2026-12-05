@@ -5,6 +5,7 @@ service."""
 import json
 import logging
 import time
+from datetime import UTC, datetime
 
 import jwt
 import pytest
@@ -20,8 +21,10 @@ from app.services.push_subscription_service import PushSubscriptionService
 from app.services.web_push import (
     MAX_PLAINTEXT,
     WEB_PUSH_SENDS_TOTAL,
+    Delivery,
     Push,
     PushOutcome,
+    Standing,
     VapidKey,
     WebPushService,
     encrypt,
@@ -37,18 +40,24 @@ from tests.support.fake_push_service import (
 from tests.support.supervisor import metric_value
 
 PROJECT_ID = "5b7f3c1e-0d2a-4e8b-9c61-2f4a8d0e7b13"
+ITEM_ID = "0d6c2b8e-7f41-4a95-b3e2-9c18f5a7d046"
+SECOND_ID = "8e2a41c7-3b9d-4f06-a1e5-7c4d92b0f318"
 URL = f"http://localhost:3500/projects/{PROJECT_ID}"
+READ_AT = datetime(2026, 12, 5, 9, 30, 0, 125000, tzinfo=UTC)
+STANDING = Standing((ITEM_ID, SECOND_ID, "week_halt", "outage"), READ_AT)
 ALERT = Push(
     title="Garden sensors",
-    body="Pick the board, 1 more",
-    tag=PROJECT_ID,
-    url=URL,
+    body="Pick the board",
+    tag=ITEM_ID,
+    url=f"{URL}/items/{ITEM_ID}",
+    standing=STANDING,
 )
 SECOND = Push(
     title="Garden sensors",
     body="Which site?",
-    tag="0d6c2b8e-7f41-4a95-b3e2-9c18f5a7d046",
-    url=URL,
+    tag=SECOND_ID,
+    url=f"{URL}/items/{SECOND_ID}",
+    standing=STANDING,
 )
 
 # RFC 8291 Appendix A, its published example: the inputs and the shared
@@ -85,7 +94,30 @@ def _size(fields: dict[str, object]) -> int:
 def _pushed(push: Push) -> FakePush:
     """`push` as its browser decrypts it: every push alerts at high
     urgency."""
-    return FakePush(push.title, push.body, push.tag, push.url, True, "high", 86400)
+    return FakePush(
+        push.title,
+        push.body,
+        push.tag,
+        push.url,
+        True,
+        "high",
+        86400,
+        push.standing.read_at.isoformat(),
+        push.standing.tags,
+    )
+
+
+def _took(deliveries: list[Delivery]) -> list[bool]:
+    return [delivery.took for delivery in deliveries]
+
+
+def _many(count: int) -> Standing:
+    """A list of `count` item ids, then the alarms'."""
+    return Standing(
+        (*(f"{index:08d}-0000-4000-8000-000000000000" for index in range(count)),)
+        + ("week_halt", "outage"),
+        READ_AT,
+    )
 
 
 def _sends(outcome: PushOutcome) -> float:
@@ -119,33 +151,38 @@ def _holders(session: Session) -> dict[str, object]:
 
 
 class TestPushPayload:
-    def test_it_carries_the_five_fields_as_json_renotifying(self) -> None:
+    def test_it_carries_its_fields_as_json_renotifying_with_what_may_stand(
+        self,
+    ) -> None:
         assert _payload(ALERT) == {
             "title": "Garden sensors",
-            "body": "Pick the board, 1 more",
-            "tag": PROJECT_ID,
-            "url": URL,
+            "body": "Pick the board",
+            "tag": ITEM_ID,
+            "url": f"{URL}/items/{ITEM_ID}",
             "renotify": True,
+            "read_at": "2026-12-05T09:30:00.125000+00:00",
+            "standing": [ITEM_ID, SECOND_ID, "week_halt", "outage"],
         }
 
     def test_the_text_is_plain_with_no_markdown_escape(self) -> None:
-        push = Push("A_b *c*", "Review [the plan] #1, 2 more", "t", URL)
+        push = Push("A_b *c*", "Review [the plan] #1, 2 more", "t", URL, STANDING)
 
         assert _payload(push)["title"] == "A_b *c*"
         assert _payload(push)["body"] == "Review [the plan] #1, 2 more"
 
     def test_a_text_that_fits_is_not_cut(self) -> None:
-        overhead = len(Push("T", "", "t", URL).payload())
-        push = Push("T", "x" * (MAX_PLAINTEXT - overhead), "t", URL)
+        overhead = len(Push("T", "", "t", URL, STANDING).payload())
+        push = Push("T", "x" * (MAX_PLAINTEXT - overhead), "t", URL, STANDING)
 
         assert len(push.payload()) == MAX_PLAINTEXT
         assert _payload(push)["body"] == "x" * (MAX_PLAINTEXT - overhead)
+        assert _payload(push)["standing"] == list(STANDING.tags)
 
     @pytest.mark.parametrize(
         "body", ["x" * 5000, "ë" * 3000, "Ask 🌱, " * 1000, '"\\' * 2000]
     )
     def test_a_longer_text_is_cut_to_fit_with_an_ellipsis(self, body: str) -> None:
-        push = Push("Garden sensors", body, PROJECT_ID, URL)
+        push = Push("Garden sensors", body, ITEM_ID, URL, STANDING)
 
         cut = _payload(push)["body"]
 
@@ -155,6 +192,66 @@ class TestPushPayload:
         assert body.startswith(cut[:kept])
         longer = {**_payload(push), "body": body[: kept + 1] + "…"}
         assert _size(longer) > MAX_PLAINTEXT
+
+    def test_a_text_cut_to_fit_leaves_no_room_for_the_list_and_keeps_when_read(
+        self,
+    ) -> None:
+        push = Push("Garden sensors", "x" * 5000, ITEM_ID, URL, STANDING)
+
+        payload = _payload(push)
+
+        assert "standing" not in payload
+        assert payload["read_at"] == READ_AT.isoformat()
+
+    def test_a_list_that_fits_rides_whole(self) -> None:
+        standing = _many(90)
+        push = Push("Garden sensors", "Pick the board", ITEM_ID, URL, standing)
+
+        assert len(push.payload()) <= MAX_PLAINTEXT
+        assert _payload(push)["standing"] == list(standing.tags)
+
+    def test_a_list_that_would_not_fit_is_left_out_whole_the_text_uncut(
+        self,
+    ) -> None:
+        push = Push("Garden sensors", "Pick the board", ITEM_ID, URL, _many(120))
+
+        payload = _payload(push)
+
+        assert "standing" not in payload
+        assert payload["body"] == "Pick the board"
+        assert payload["read_at"] == READ_AT.isoformat()
+
+
+class TestDelivery:
+    def test_a_browser_took_it_when_one_answered_sent(self) -> None:
+        assert Delivery((("a.example", PushOutcome.GONE),)).took is False
+        assert (
+            Delivery(
+                (("a.example", PushOutcome.GONE), ("b.example", PushOutcome.SENT))
+            ).took
+            is True
+        )
+        assert Delivery(()).took is False
+
+    def test_its_line_names_each_push_service_by_its_host_and_its_answer(
+        self,
+    ) -> None:
+        delivery = Delivery(
+            (
+                ("fcm.googleapis.com", PushOutcome.SENT),
+                ("updates.push.services.mozilla.com", PushOutcome.GONE),
+                ("web.push.apple.com", PushOutcome.REFUSED),
+                ("push.example.com:8443", PushOutcome.UNANSWERED),
+            )
+        )
+
+        assert delivery.line() == (
+            "fcm.googleapis.com sent, updates.push.services.mozilla.com gone, "
+            "web.push.apple.com refused, push.example.com:8443 unanswered"
+        )
+
+    def test_with_no_browser_its_line_says_so(self) -> None:
+        assert Delivery(()).line() == "no browser"
 
 
 class TestEncryption:
@@ -238,11 +335,15 @@ class TestWebPushService:
         _subscribe(session, person, desktop)
         sent = _sends(PushOutcome.SENT)
 
-        assert web_push_service.push(person.id, [ALERT], session) == [True]
+        [delivery] = web_push_service.push(person.id, [ALERT], session)
 
         assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT)]
         assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT)]
         assert _sends(PushOutcome.SENT) == sent + 2
+        host = fake_push_service.url.removeprefix("http://")
+        assert delivery == Delivery(
+            ((host, PushOutcome.SENT), (host, PushOutcome.SENT))
+        )
 
     def test_it_pushes_no_other_persons_browser(
         self,
@@ -255,7 +356,7 @@ class TestWebPushService:
         hers = fake_push_service.browser(web_push_service.public_key or "")
         _subscribe(session, bea, hers)
 
-        assert web_push_service.push(person.id, [ALERT], session) == [False]
+        assert _took(web_push_service.push(person.id, [ALERT], session)) == [False]
 
         assert fake_push_service.pushes(hers.endpoint) == []
 
@@ -264,7 +365,7 @@ class TestWebPushService:
     ) -> None:
         sent = _sends(PushOutcome.SENT)
 
-        assert web_push_service.push(person.id, [ALERT], session) == [False]
+        assert _took(web_push_service.push(person.id, [ALERT], session)) == [False]
 
         assert _sends(PushOutcome.SENT) == sent
 
@@ -281,7 +382,7 @@ class TestWebPushService:
         service = WebPushService(None, "http://localhost:3500")
 
         assert service.public_key is None
-        assert service.push(person.id, [ALERT], session) == [False]
+        assert service.push(person.id, [ALERT], session) == [Delivery(())]
 
         assert fake_push_service.pushes(phone.endpoint) == []
 
@@ -301,7 +402,7 @@ class TestWebPushService:
         gone = _sends(PushOutcome.GONE)
 
         with caplog.at_level(logging.INFO, logger="app.services.web_push"):
-            assert web_push_service.push(person.id, [ALERT], session) == [True]
+            assert _took(web_push_service.push(person.id, [ALERT], session)) == [True]
 
         assert _holders(session) == {desktop.endpoint: person.id}
         assert fake_push_service.pushes(desktop.endpoint) == [_pushed(ALERT)]
@@ -321,10 +422,11 @@ class TestWebPushService:
         _subscribe(session, person, desktop)
         fake_push_service.fail(phone.endpoint, "gone")
         gone = _sends(PushOutcome.GONE)
+        host = fake_push_service.url.removeprefix("http://")
 
         assert web_push_service.push(person.id, [ALERT, SECOND], session) == [
-            True,
-            True,
+            Delivery(((host, PushOutcome.GONE), (host, PushOutcome.SENT))),
+            Delivery(((host, PushOutcome.SENT),)),
         ]
 
         assert fake_push_service.pushes(desktop.endpoint) == [
@@ -346,7 +448,7 @@ class TestWebPushService:
         fake_push_service.fail(phone.endpoint, "error")
         fake_push_service.on_push = lambda: fake_push_service.fail(phone.endpoint, None)
 
-        assert web_push_service.push(person.id, [ALERT, SECOND], session) == [
+        assert _took(web_push_service.push(person.id, [ALERT, SECOND], session)) == [
             False,
             True,
         ]
@@ -364,7 +466,7 @@ class TestWebPushService:
         _subscribe(session, person, phone)
         fake_push_service.reset()
 
-        assert web_push_service.push(person.id, [ALERT], session) == [False]
+        assert _took(web_push_service.push(person.id, [ALERT], session)) == [False]
 
         assert _holders(session) == {}
 
@@ -381,7 +483,7 @@ class TestWebPushService:
         fake_push_service.fail(phone.endpoint, "gone")
         fake_push_service.on_push = lambda: _subscribe(session, bea, phone)
 
-        assert web_push_service.push(person.id, [ALERT], session) == [False]
+        assert _took(web_push_service.push(person.id, [ALERT], session)) == [False]
 
         assert _holders(session) == {phone.endpoint: bea.id}
 
@@ -410,14 +512,14 @@ class TestWebPushService:
         failed = _sends(outcome)
 
         with caplog.at_level(logging.WARNING, logger="app.services.web_push"):
-            assert web_push_service.push(person.id, [ALERT], session) == [False]
+            assert _took(web_push_service.push(person.id, [ALERT], session)) == [False]
 
         assert _sends(outcome) == failed + 1
         assert logged in caplog.text
         assert _holders(session) == {phone.endpoint: person.id}
         fake_push_service.fail(phone.endpoint, None)
         assert fake_push_service.pushes(phone.endpoint) == []
-        assert web_push_service.push(person.id, [ALERT], session) == [True]
+        assert _took(web_push_service.push(person.id, [ALERT], session)) == [True]
         assert fake_push_service.pushes(phone.endpoint) == [_pushed(ALERT)]
 
     def test_a_push_one_browser_took_went_out(
@@ -433,7 +535,7 @@ class TestWebPushService:
         _subscribe(session, person, desktop)
         fake_push_service.fail(phone.endpoint, "error")
 
-        assert web_push_service.push(person.id, [ALERT], session) == [True]
+        assert _took(web_push_service.push(person.id, [ALERT], session)) == [True]
 
     def test_a_browser_subscribed_with_another_key_refuses_the_push(
         self,
@@ -448,6 +550,6 @@ class TestWebPushService:
         other = web_push_of(container, mint_vapid_key())
         refused = _sends(PushOutcome.REFUSED)
 
-        assert other.push(person.id, [ALERT], session) == [False]
+        assert _took(other.push(person.id, [ALERT], session)) == [False]
 
         assert _sends(PushOutcome.REFUSED) == refused + 1

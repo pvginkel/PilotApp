@@ -862,9 +862,12 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
     # The notifications each member of a project should see, one per item
     # that waits on them (F94.1, F94.2), their links on the stage's public
-    # address
+    # address, and what may stand on a person's devices (F94.3)
     standing_notification_service = providers.Factory(
-        StandingNotificationService, db=db_session, base_url=config.provided.baseurl
+        StandingNotificationService,
+        db=db_session,
+        base_url=config.provided.baseurl,
+        usage_halts=usage_halts,
     )
     # Their pushes to a member, online or not, on what they were alerted of
     # (F94.3, F94.4); its job registers on the supervisor, and it hears the

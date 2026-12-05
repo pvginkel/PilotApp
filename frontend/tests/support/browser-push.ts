@@ -33,6 +33,10 @@ interface TakenPush {
   tag: string;
   url: string;
   renotify: boolean;
+  /** When `standing` was read, ISO 8601. */
+  read_at: string;
+  /** The tags that may stand on the person's devices; null where the payload left them out. */
+  standing: string[] | null;
   urgency: string;
   ttl: number;
 }

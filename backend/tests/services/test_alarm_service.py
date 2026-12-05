@@ -10,20 +10,22 @@ service with the outage and the store's update. Every test is on a database
 of its own: a person's turn is an advisory lock on a connection of its own,
 which reads committed rows alone."""
 
+import logging
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from flask import Flask
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
 from app.models import AppPage, PushSubscription, StoreUpdate, User
 from app.models.reference import UserKind
 from app.schemas.conditions import ConditionCode
+from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.alarm_service import ALARM_JOB, ALARM_LOCK, AlarmService
 from app.services.condition_service import ConditionService
 from app.services.container import ServiceContainer
@@ -51,11 +53,13 @@ from tests.support.supervisor import (
     wait_until,
 )
 
+LOGGER = "app.services.alarm_service"
 SUPERVISOR_LOGGER = "app.services.supervisor"
 LONG_AGO = timedelta(hours=1)
 OUTAGE = "The controller has been unreachable"
 WEEK = "The week's usage halt"
 TEXTS = {ConditionCode.OUTAGE: OUTAGE, ConditionCode.WEEK_HALT: WEEK}
+QUESTION = "```question id=Q1\n```\n"
 TAGS = {ConditionCode.OUTAGE: "outage", ConditionCode.WEEK_HALT: "week_halt"}
 """Each alarm's `tag`, the condition's code: what a device closes it by."""
 
@@ -205,7 +209,8 @@ def _seen(container: ServiceContainer) -> dict[str, datetime]:
 
 
 def _alarm(container: ServiceContainer, condition: ConditionCode) -> FakePush:
-    """The alarm push of `condition`, as the browser decrypts it."""
+    """The alarm push of `condition`, as the browser decrypts it, with
+    whatever list of what may stand (`TestAlarmServiceStanding` reads it)."""
     return FakePush(
         title="Pilot",
         body=TEXTS[condition],
@@ -214,6 +219,8 @@ def _alarm(container: ServiceContainer, condition: ConditionCode) -> FakePush:
         renotify=True,
         urgency="high",
         ttl=86400,
+        read_at=ANY,
+        standing=ANY,
     )
 
 
@@ -255,6 +262,73 @@ class TestAlarmServiceHolding:
             made_at = hold(db).made_at
 
         assert built.service.holding() == {ConditionCode.STORE_UPDATE: made_at}
+
+
+class TestAlarmServiceStanding:
+    def test_each_alarm_carries_what_may_stand_read_after_its_conditions(
+        self,
+        container: ServiceContainer,
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        browsers: dict[str, FakeSubscription],
+        supervise: Supervise,
+    ) -> None:
+        with scoped_session(container) as db:
+            data = container.test_data_service()
+            project = data.project(
+                InventedProjectCreateSchema.model_validate(
+                    {"members": ["ada"], "name": "Camp"}
+                )
+            )
+            tent = data.item(
+                project.id, "question", "Which tent?", QUESTION, by_pilot=True
+            ).id
+            read = db.scalar(select(func.clock_timestamp()))
+        assert read is not None
+        built = _service(container, supervise, web_push_service)
+        since = _now()
+
+        _reconcile(
+            built.service,
+            {
+                ConditionCode.OUTAGE: since - LONG_AGO,
+                ConditionCode.WEEK_HALT: since,
+            },
+        )
+
+        outage, week = _pushes(fake_push_service, browsers["ada"])
+        assert outage.standing == (str(tent), "week_halt", "outage")
+        assert (week.standing, week.read_at) == (outage.standing, outage.read_at)
+        assert datetime.fromisoformat(outage.read_at) > read
+        assert {
+            push.standing for push in _pushes(fake_push_service, browsers["ben"])
+        } == {("week_halt", "outage")}
+
+
+class TestAlarmServiceLog:
+    def test_each_alarm_writes_a_line_with_each_browsers_host_and_answer(
+        self,
+        container: ServiceContainer,
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        browsers: dict[str, FakeSubscription],
+        supervise: Supervise,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        _switch(container, "ben", on=False)
+        gone = _subscribe(container, fake_push_service, web_push_service, "ada")
+        fake_push_service.fail(gone.endpoint, "gone")
+        with scoped_session(container) as db:
+            ada = _person(db, "ada").id
+        host = fake_push_service.url.removeprefix("http://")
+        built = _service(container, supervise, web_push_service)
+
+        with caplog.at_level(logging.INFO, logger=LOGGER):
+            _reconcile(built.service, {ConditionCode.WEEK_HALT: _now()})
+
+        assert [
+            record.getMessage() for record in caplog.records if record.name == LOGGER
+        ] == [f"Pushed the alarm week_halt to user {ada}: {host} sent, {host} gone"]
 
 
 class TestAlarmServiceReconcile:

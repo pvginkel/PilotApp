@@ -4,11 +4,13 @@ service (RFC 8030), the payload encrypted to that browser (RFC 8291) and the
 request signed with the stage's VAPID key (RFC 8292), whose contact is the
 stage's own address.
 
-A push service that answers a subscription gone, `404` or `410`, has the row
-deleted (DB 311); any other failure is logged and counted, and never retried:
-the next change pushes anew (DB 314). Each subscription names its own push
-service, so no one system is checked for readiness; the counter shows them
-failing.
+Every push carries what may stand on the person's devices and when that was
+read (DB 314, 642), the list left out of a push whose payload it would not
+fit. A push service that answers a subscription gone, `404` or `410`, has the
+row deleted (DB 311); any other failure is logged and counted, and never
+retried: the next change pushes anew (DB 314). Each subscription names its own
+push service, so no one system is checked for readiness; the counter shows
+them failing.
 """
 
 import json
@@ -18,6 +20,7 @@ import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import cast
 from urllib.parse import urlsplit
@@ -79,9 +82,24 @@ WEB_PUSH_SENDS_TOTAL = Counter(
 
 
 @dataclass(frozen=True)
+class Standing:
+    """What may stand on a device of a person's (DB 642), as read at
+    `read_at`."""
+
+    tags: tuple[str, ...]
+    """The `tag` of each notification that may stand: the ids of the items
+    that wait on the person, then the week's halt's code where its
+    notification may stand, then the outage's."""
+    read_at: datetime
+    """The database's clock before the read: it saw every commit made by
+    then."""
+
+
+@dataclass(frozen=True)
 class Push:
     """What a push carries, the service worker's input: it shows the push as a
-    notification under `tag`, which a tap opens at `url`."""
+    notification under `tag`, which a tap opens at `url`, and closes each
+    notification pushed before `standing` was read that is not among it."""
 
     title: str
     """The notification's title, plain text."""
@@ -91,22 +109,49 @@ class Push:
     """What the notification replaces: the one shown under the same tag."""
     url: str
     """Where a tap on the notification opens the app."""
+    standing: Standing
+    """What may stand on the person's devices, read after what the push
+    shows was."""
 
     def payload(self) -> bytes:
         """The push as its JSON, UTF-8: `{"title", "body", "tag", "url",
-        "renotify"}`, `renotify` true, since every push alerts (F94.1),
-        `body` cut, an ellipsis ending it, so that the whole fits one record
-        (`MAX_PLAINTEXT`)."""
-        fields: dict[str, str | bool] = {
+        "renotify", "read_at", "standing"}`, `renotify` true, since every push
+        alerts (F94.1), `read_at` when `standing` was read, in ISO 8601,
+        `body` cut, an ellipsis ending it, so that the rest fits one record
+        (`MAX_PLAINTEXT`), and `standing` the tags that may stand, left out
+        where the payload would then not fit (DB 314)."""
+        fields: dict[str, str | bool | list[str]] = {
             "title": self.title,
             "body": self.body,
             "tag": self.tag,
             "url": self.url,
             "renotify": True,
+            "read_at": self.standing.read_at.isoformat(),
         }
         if not _fits(fields):
             fields["body"] = _cut(fields, self.body)
-        return _encoded(fields)
+        listed = {**fields, "standing": list(self.standing.tags)}
+        return _encoded(listed if _fits(listed) else fields)
+
+
+@dataclass(frozen=True)
+class Delivery:
+    """How one push went: each browser it went to, by its push service's
+    host, and that service's answer, in the subscriptions' order."""
+
+    answers: tuple[tuple[str, PushOutcome], ...]
+
+    @property
+    def took(self) -> bool:
+        """Whether a browser took the push."""
+        return any(outcome is PushOutcome.SENT for _, outcome in self.answers)
+
+    def line(self) -> str:
+        """The answers for the log: `fcm.googleapis.com sent,
+        updates.push.services.mozilla.com gone`; `no browser` with none."""
+        if not self.answers:
+            return "no browser"
+        return ", ".join(f"{host} {outcome}" for host, outcome in self.answers)
 
 
 class VapidKey:
@@ -144,6 +189,12 @@ class _Target:
     p256dh: str
     auth: str
 
+    @property
+    def service(self) -> str:
+        """The push service's host: the endpoint's path, which names the
+        browser, is never logged."""
+        return urlsplit(self.endpoint).netloc
+
 
 class WebPushService:
     """Pushes to a person's browsers, signed with the stage's key; with no key,
@@ -167,12 +218,12 @@ class WebPushService:
 
     def push(
         self, user_id: uuid.UUID, pushes: Sequence[Push], db: Session
-    ) -> list[bool]:
+    ) -> list[Delivery]:
         """Push each of `pushes`, in order, to every subscription of the
         person's, one after the other; a subscription its push service
         answered gone is pushed no more, and deleted after the last call.
-        Whether any subscription took each push: False with none, or with no
-        key.
+        How each push went, every push service having answered: no answer
+        with no subscription, or with no key.
 
         In `db`'s transaction, a turn's (`advisory_turn`): the read of the
         subscriptions let go before the push services' calls (`let_go`), so
@@ -180,7 +231,7 @@ class WebPushService:
         after them, committed with it.
         """
         if self._key is None:
-            return [False] * len(pushes)
+            return [Delivery(()) for _ in pushes]
         with let_go(db):
             targets = [
                 _Target(row.id, row.endpoint, row.p256dh, row.auth)
@@ -190,7 +241,7 @@ class WebPushService:
                     .order_by(PushSubscription.id)
                 )
             ]
-        took = []
+        deliveries = []
         gone = []
         for push in pushes:
             payload = push.payload()
@@ -206,7 +257,11 @@ class WebPushService:
                 for target, outcome in outcomes
                 if outcome is not PushOutcome.GONE
             ]
-            took.append(any(outcome is PushOutcome.SENT for _, outcome in outcomes))
+            deliveries.append(
+                Delivery(
+                    tuple((target.service, outcome) for target, outcome in outcomes)
+                )
+            )
         if gone:
             # By the person too: a row another person's write took over since
             # the read is theirs now.
@@ -216,7 +271,7 @@ class WebPushService:
                     PushSubscription.user_id == user_id,
                 )
             )
-        return took
+        return deliveries
 
     def _send(
         self,
@@ -225,7 +280,7 @@ class WebPushService:
         target: _Target,
         payload: bytes,
     ) -> PushOutcome:
-        service = urlsplit(target.endpoint).netloc
+        service = target.service
         body = encrypt(
             payload,
             unb64(target.p256dh),
@@ -370,15 +425,18 @@ def _outcome(status: int) -> PushOutcome:
     return PushOutcome.UNANSWERED
 
 
-def _encoded(fields: dict[str, str | bool]) -> bytes:
+type _Fields = dict[str, str | bool | list[str]]
+
+
+def _encoded(fields: _Fields) -> bytes:
     return json.dumps(fields, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def _fits(fields: dict[str, str | bool]) -> bool:
+def _fits(fields: _Fields) -> bool:
     return len(_encoded(fields)) <= MAX_PLAINTEXT
 
 
-def _cut(fields: dict[str, str | bool], body: str) -> str:
+def _cut(fields: _Fields, body: str) -> str:
     """The longest start of `body` that, an ellipsis after it, fits."""
     low, high = 0, len(body)
     while low < high:

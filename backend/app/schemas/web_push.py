@@ -1,6 +1,7 @@
-"""Schemas for web push: the deployment's key, and a browser's subscription
-(F146; DB 311)."""
+"""Schemas for web push: the deployment's key, a browser's subscription
+(F146; DB 311), and what may stand on a person's devices (F94.3; DB 642)."""
 
+from datetime import datetime
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -19,6 +20,28 @@ class WebPushSetupSchema(BaseModel):
             "The stage's VAPID public key, base64url, the applicationServerKey a "
             "browser subscribes with; null where the deployment sends no "
             "notifications"
+        ),
+    )
+
+
+class StandingNotificationsSchema(BaseModel):
+    """What may stand on a device of the signed-in person's: a device closes
+    every notification of Pilot's pushed before `read_at` whose `tag` is not
+    among `tags`."""
+
+    tags: list[str] = Field(
+        description=(
+            "The tag of each notification that may stand: the id of each item "
+            "that waits on the person in an open membership of an unarchived "
+            "project, then `week_halt` unless a quota overrule was made after "
+            "the latest week's halt began, then `outage`, always"
+        ),
+        examples=[["0d6c2b8e-7f41-4a95-b3e2-9c18f5a7d046", "week_halt", "outage"]],
+    )
+    read_at: datetime = Field(
+        description=(
+            "When it was read, every change made by then held in it: a device "
+            "closes by it no notification pushed after it"
         ),
     )
 

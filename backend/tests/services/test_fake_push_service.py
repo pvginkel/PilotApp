@@ -5,6 +5,7 @@ test asks for, and the fake's verbs."""
 import json
 import os
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import jwt
@@ -25,6 +26,7 @@ from app.services.fake_push_service import (
 from app.services.web_push import (
     RECORD_SIZE,
     Push,
+    Standing,
     VapidKey,
     encrypt,
 )
@@ -33,7 +35,17 @@ from tests.support.fake_push_service import ServedFakePushService, mint_vapid_ke
 
 ORIGIN = "http://localhost"
 CONTACT = "https://pilot.example.com"
-PUSH = Push("Garden sensors", "Pick the board", "project-1", f"{CONTACT}/")
+READ_AT = datetime(2026, 12, 5, 9, 30, tzinfo=UTC)
+STANDING = Standing(("item-1", "outage"), READ_AT)
+PUSH = Push("Garden sensors", "Pick the board", "item-1", f"{CONTACT}/", STANDING)
+FIELDS = {
+    "title": "t",
+    "body": "b",
+    "tag": "g",
+    "url": "u",
+    "renotify": True,
+    "read_at": "2026-12-05T09:30:00+00:00",
+}
 
 # RFC 8291 Appendix A's published example, as in test_web_push.py.
 RFC_PLAINTEXT = "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24"
@@ -163,19 +175,32 @@ class TestFakePushServicePushes:
             FakePush(
                 "Garden sensors",
                 "Pick the board",
-                "project-1",
+                "item-1",
                 f"{CONTACT}/",
                 True,
                 "high",
                 60,
+                "2026-12-05T09:30:00+00:00",
+                ("item-1", "outage"),
             )
         ]
+
+    def test_a_push_whose_list_was_left_out_is_kept_without_one(
+        self, fake: FakePushService, key: VapidKey, browser: FakeSubscription
+    ) -> None:
+        _post(fake, browser, key, body=_body(browser, json.dumps(FIELDS).encode()))
+
+        [kept] = fake.pushes(browser.endpoint)
+
+        assert (kept.read_at, kept.standing) == ("2026-12-05T09:30:00+00:00", None)
 
     def test_pushes_are_kept_in_order_per_subscription(
         self, fake: FakePushService, key: VapidKey, browser: FakeSubscription
     ) -> None:
         other = fake.subscribe(key.public_key, origin=ORIGIN)
-        later = Push("Garden sensors", "Pick the case", "project-1", f"{CONTACT}/")
+        later = Push(
+            "Garden sensors", "Pick the case", "item-1", f"{CONTACT}/", STANDING
+        )
 
         _post(fake, browser, key)
         _post(fake, browser, key, body=_body(browser, later.payload()), Urgency="")
@@ -328,13 +353,19 @@ class TestFakePushServicePushes:
         [
             b"not json",
             b"[]",
-            json.dumps({"title": "t", "body": "b", "tag": "g", "url": "u"}).encode(),
             json.dumps(
-                {"title": "t", "body": "b", "tag": "g", "url": "u", "renotify": "yes"}
+                {key: value for key, value in FIELDS.items() if key != "renotify"}
             ).encode(),
             json.dumps(
-                {"title": 1, "body": "b", "tag": "g", "url": "u", "renotify": True}
+                {key: value for key, value in FIELDS.items() if key != "read_at"}
             ).encode(),
+            json.dumps({**FIELDS, "renotify": "yes"}).encode(),
+            json.dumps({**FIELDS, "title": 1}).encode(),
+            json.dumps({**FIELDS, "read_at": "at nine"}).encode(),
+            json.dumps({**FIELDS, "standing": None}).encode(),
+            json.dumps({**FIELDS, "standing": "outage"}).encode(),
+            json.dumps({**FIELDS, "standing": ["outage", 7]}).encode(),
+            json.dumps({**FIELDS, "silent": True}).encode(),
         ],
     )
     def test_a_payload_that_is_not_the_pushs_json_is_refused(

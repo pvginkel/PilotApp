@@ -23462,6 +23462,38 @@
         "title": "ProgressState",
         "type": "string"
       },
+      "StandingNotificationsSchema.efd40b8": {
+        "description": "What may stand on a device of the signed-in person's: a device closes\nevery notification of Pilot's pushed before `read_at` whose `tag` is not\namong `tags`.",
+        "properties": {
+          "read_at": {
+            "description": "When it was read, every change made by then held in it: a device closes by it no notification pushed after it",
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "tags": {
+            "description": "The tag of each notification that may stand: the id of each item that waits on the person in an open membership of an unarchived project, then `week_halt` unless a quota overrule was made after the latest week's halt began, then `outage`, always",
+            "examples": [
+              [
+                "0d6c2b8e-7f41-4a95-b3e2-9c18f5a7d046",
+                "week_halt",
+                "outage"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tags",
+          "read_at"
+        ],
+        "title": "StandingNotificationsSchema",
+        "type": "object"
+      },
       "StandingSchema.4ff8b5e": {
         "description": "What the call did to the note or the alert standing in its place.",
         "properties": {
@@ -35401,6 +35433,73 @@
           }
         ],
         "summary": "Turn the signed-in person's notifications on in a browser: its subscription, written for them (F146.1, F146.2; DB 311). An endpoint another person held is theirs from now on.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/people/self/standing-notifications": {
+      "get": {
+        "description": "Returns:     200: The tags that may stand, and when they were read     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle",
+        "operationId": "get__api_people_self_standing-notifications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingNotificationsSchema.efd40b8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read what may stand on a device of the signed-in person's, and when it was read (F94.3; DB 642): the device closes every other notification of Pilot's pushed before then.",
         "tags": [],
         "x-required-role": "editor"
       }

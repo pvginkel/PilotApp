@@ -556,6 +556,139 @@ class TestOverrule:
         assert halt.since == first.received_at
 
 
+class TestWeekHaltStands:
+    """Whether the week's halt's notification may stand (DB 642): no overrule
+    made after the latest week's halt began, whether it holds or has ended."""
+
+    def test_with_no_overrule_it_may_stand(self, session: Session) -> None:
+        _record(session, week=0.95)
+
+        assert _halts().week_halt_stands(session) is True
+
+    def test_while_an_overrule_holds_it_may_not(
+        self, session: Session, person: User
+    ) -> None:
+        _record(session, week=0.92)
+        _overrule(session, person)
+
+        assert _halts().week_halt_stands(session) is False
+
+    def test_an_overrule_ended_with_the_halt_held_at_its_end_lets_the_new_one_stand(
+        self, session: Session, person: User
+    ) -> None:
+        ended = RECEIVED_AT + timedelta(hours=2)
+        _record(session, week=0.92)
+        _overrule(session, person, target=0.95, ended_at=ended)
+        _record(session, week=0.95, received_at=ended)
+
+        assert _halts().week_halt_stands(session) is True
+
+    def test_an_overrule_ended_at_the_weeks_reset_keeps_the_halt_it_overruled_closed(
+        self, session: Session, person: User
+    ) -> None:
+        reset = WEEK_RESETS_AT + timedelta(minutes=1)
+        _record(session, week=0.92)
+        _overrule(session, person, ended_at=reset)
+        _record(session, week=0.02, received_at=reset)
+        _record(session, week=0.4, received_at=reset + timedelta(days=3))
+
+        assert _halts().week_halt_stands(session) is False
+
+    def test_a_halt_after_the_overrules_end_stands_once_it_ended_by_itself(
+        self, session: Session, person: User
+    ) -> None:
+        reset = WEEK_RESETS_AT + timedelta(minutes=1)
+        _record(session, week=0.92)
+        _overrule(session, person, ended_at=reset)
+        _record(session, week=0.02, received_at=reset)
+        _record(session, week=0.93, received_at=reset + timedelta(days=6))
+        _record(session, week=0.01, received_at=reset + timedelta(days=7))
+
+        assert HALTS.holding(session) == ()
+        assert _halts().week_halt_stands(session) is True
+
+    def test_a_stale_reading_a_minute_past_its_reset_holds_none_at_the_end(
+        self, session: Session, person: User
+    ) -> None:
+        ended = WEEK_RESETS_AT + timedelta(minutes=2)
+        _record(session, week=0.92)
+        _overrule(session, person)
+        _record(
+            session,
+            week=0.97,
+            stale=True,
+            received_at=WEEK_RESETS_AT - timedelta(hours=1),
+        )
+        session.execute(update(QuotaOverrule).values(ended_at=ended))
+
+        assert _halts().week_halt_stands(session) is False
+
+    def test_a_stale_reading_received_after_the_end_holds_until_its_minute(
+        self, session: Session, person: User
+    ) -> None:
+        ended = RECEIVED_AT + timedelta(hours=1)
+        _record(session, week=0.92)
+        _overrule(session, person, ended_at=ended)
+        _record(session, week=0.5, received_at=ended)
+        _record(session, week=0.97, stale=True, received_at=ended + timedelta(hours=1))
+
+        assert _halts().week_halt_stands(session) is True
+
+    def test_only_the_latest_overrule_counts(
+        self, session: Session, person: User
+    ) -> None:
+        first_end = RECEIVED_AT + timedelta(hours=1)
+        _record(session, week=0.92)
+        _overrule(session, person, ended_at=first_end)
+        _record(session, week=0.96, received_at=first_end)
+        _overrule(session, person, made_at=first_end + timedelta(minutes=5))
+
+        assert _halts().week_halt_stands(session) is False
+
+    def test_the_readings_read_are_kept_and_only_those_after_them_read_again(
+        self, session: Session, person: User
+    ) -> None:
+        reset = WEEK_RESETS_AT + timedelta(minutes=1)
+        halts = _halts()
+        _record(session, week=0.92)
+        _overrule(session, person, ended_at=reset)
+        read = _record(session, week=0.02, received_at=reset)
+        assert halts.week_halt_stands(session) is False
+
+        # Never done to a reading: a read that read it again would see it.
+        session.execute(
+            update(WindowShare)
+            .where(WindowShare.reading_id == read.id)
+            .values(share=0.95)
+        )
+        assert halts.week_halt_stands(session) is False
+        assert _halts().week_halt_stands(session) is True
+
+        _record(session, week=0.93, received_at=reset + timedelta(days=6))
+        assert halts.week_halt_stands(session) is True
+
+    def test_a_later_overrule_is_read_from_its_own_end(
+        self, session: Session, person: User
+    ) -> None:
+        reset = WEEK_RESETS_AT + timedelta(minutes=1)
+        halts = _halts()
+        _record(session, week=0.92)
+        _overrule(session, person, ended_at=reset)
+        _record(session, week=0.95, received_at=reset + timedelta(days=6))
+        assert halts.week_halt_stands(session) is True
+
+        second_end = reset + timedelta(days=7)
+        _overrule(
+            session,
+            person,
+            made_at=reset + timedelta(days=6, minutes=5),
+            ended_at=second_end,
+        )
+        _record(session, week=0.01, received_at=second_end)
+
+        assert halts.week_halt_stands(session) is False
+
+
 class TestEndSpent:
     def test_none_holds_none_ends(self, session: Session) -> None:
         _record(session, week=0.95)

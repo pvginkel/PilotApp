@@ -32,6 +32,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
 import jwt
@@ -57,6 +58,8 @@ closed and nothing sent (`unanswered`, under werkzeug's server, which hands
 the app its socket)."""
 
 _FAILURE_STATUS = {"gone": 410, "refused": 429, "error": 500}
+_FIELDS = frozenset({"title", "body", "tag", "url", "renotify", "read_at"})
+"""What a push's payload carries, and `standing` where it fits."""
 _URGENCIES = frozenset({"very-low", "low", "normal", "high"})
 _MAX_CLAIM_SECONDS = 24 * 3600
 _SALT_SIZE = 16
@@ -113,6 +116,10 @@ class FakePush:
     renotify: bool
     urgency: str
     ttl: int
+    read_at: str
+    """When `standing` was read, as the payload gives it."""
+    standing: tuple[str, ...] | None
+    """The tags that may stand; None where the payload left them out."""
 
 
 @dataclass
@@ -359,23 +366,34 @@ def _push(payload: bytes, ttl: int, urgency: str) -> FakePush:
         fields = json.loads(payload)
     except ValueError as error:
         raise FakePushServiceProblem(400, "the payload is not JSON") from error
-    if not isinstance(fields, dict) or set(fields) != {
-        "title",
-        "body",
-        "tag",
-        "url",
-        "renotify",
-    }:
+    if not isinstance(fields, dict) or set(fields) - {"standing"} != _FIELDS:
         raise FakePushServiceProblem(
-            400, "the payload is not {title, body, tag, url, renotify}"
+            400,
+            "the payload is not {title, body, tag, url, renotify, read_at} and "
+            "maybe standing",
         )
-    strings = [fields[name] for name in ("title", "body", "tag", "url")]
-    if not all(isinstance(value, str) for value in strings) or not isinstance(
-        fields["renotify"], bool
+    strings = [fields[name] for name in ("title", "body", "tag", "url", "read_at")]
+    standing = fields.get("standing")
+    if (
+        not all(isinstance(value, str) for value in strings)
+        or not isinstance(fields["renotify"], bool)
+        or not (
+            "standing" not in fields
+            or (
+                isinstance(standing, list)
+                and all(isinstance(tag, str) for tag in standing)
+            )
+        )
     ):
         raise FakePushServiceProblem(
-            400, "title, body, tag and url are strings, renotify a boolean"
+            400,
+            "title, body, tag, url and read_at are strings, renotify a boolean, "
+            "standing a list of strings",
         )
+    try:
+        datetime.fromisoformat(fields["read_at"])
+    except ValueError as error:
+        raise FakePushServiceProblem(400, "read_at is no ISO 8601 time") from error
     return FakePush(
         title=fields["title"],
         body=fields["body"],
@@ -384,6 +402,8 @@ def _push(payload: bytes, ttl: int, urgency: str) -> FakePush:
         renotify=fields["renotify"],
         urgency=urgency,
         ttl=ttl,
+        read_at=fields["read_at"],
+        standing=None if standing is None else tuple(standing),
     )
 
 

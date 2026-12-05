@@ -1,7 +1,8 @@
 """The signed-in person: who they are on the record, the handle they choose
 at their first sign-in (F137), on their profile their alarms switch (F142.1)
-and their switch *Join projects started on my behalf* (F134.2), and a
-browser's notifications, its subscription turned on and off there (F146)."""
+and their switch *Join projects started on my behalf* (F134.2), a browser's
+notifications, its subscription turned on and off there (F146), and what of
+their notifications may stand on a device of theirs (F94.3)."""
 
 from typing import Any
 
@@ -17,7 +18,11 @@ from app.schemas.people import (
     JoinCallsSwitchSchema,
     SelfResponseSchema,
 )
-from app.schemas.web_push import PushEndpointQuerySchema, PushSubscriptionSchema
+from app.schemas.web_push import (
+    PushEndpointQuerySchema,
+    PushSubscriptionSchema,
+    StandingNotificationsSchema,
+)
 from app.services.container import ServiceContainer
 from app.services.notification_settings_service import NotificationSettingsService
 from app.services.people_service import (
@@ -28,6 +33,7 @@ from app.services.people_service import (
     token_name,
 )
 from app.services.push_subscription_service import PushSubscriptionService
+from app.services.standing_notification_service import StandingNotificationService
 from app.utils.spectree_config import api
 
 people_bp = Blueprint("people", __name__, url_prefix="/people")
@@ -180,6 +186,41 @@ def unsubscribe_browser(
     )
     push_subscription_service.unsubscribe(person, query.endpoint)
     return "", 204
+
+
+@people_bp.route("/self/standing-notifications", methods=["GET"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_200=StandingNotificationsSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    )
+)
+@inject
+def get_standing_notifications(
+    people_service: PeopleService = Provide[ServiceContainer.people_service],
+    standing_notification_service: StandingNotificationService = Provide[
+        ServiceContainer.standing_notification_service
+    ],
+) -> Any:
+    """Read what may stand on a device of the signed-in person's, and when it
+    was read (F94.3; DB 642): the device closes every other notification of
+    Pilot's pushed before then.
+
+    Returns:
+        200: The tags that may stand, and when they were read
+        401: No one is signed in
+        403: The caller lacks the editor role
+        409: The caller has not chosen a handle
+    """
+    person = people_service.require_person(
+        caller(), "read which notifications may stand on your devices"
+    )
+    standing = standing_notification_service.may_stand(person.id)
+    return StandingNotificationsSchema(
+        tags=list(standing.tags), read_at=standing.read_at
+    ).model_dump(mode="json")
 
 
 @people_bp.route("/self/alarms", methods=["PUT"])

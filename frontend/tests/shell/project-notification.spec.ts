@@ -21,7 +21,7 @@ function firstBeat(page: Page): Promise<Response> {
   return page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.request().url()).pathname === PAGES);
 }
 
-/** The push of the item, as the browser decrypts it. */
+/** The push of the item, as the browser decrypts it: what may stand on the person's devices names it. */
 function pushOf(name: string, projectId: string, itemId: string, body: string) {
   return {
     title: name,
@@ -29,6 +29,8 @@ function pushOf(name: string, projectId: string, itemId: string, body: string) {
     tag: itemId,
     url: expect.stringMatching(new RegExp(`${projectAddress(projectId)}/items/${itemId}$`)),
     renotify: true,
+    read_at: expect.any(String),
+    standing: expect.arrayContaining([itemId, 'outage']),
     urgency: 'high',
     ttl: 86400,
   };

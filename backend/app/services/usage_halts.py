@@ -17,6 +17,10 @@ run-out would be spent the moment it is made (D101). An overrule ends at the
 first reading at or over its target, or lower than the reading before it, or
 when a stale reading's week is a minute past its `resets_at` (DB 268).
 
+The week's halt's notification may stand on a device (DB 642) while no
+overrule was made after the latest week's halt began, whether it holds or has
+ended by itself: derived from the overrules and the readings at each read.
+
 Each window's halt setting says what its halt does to the work items
 (F135.6): every setting holds their starts; the cooperative stop writes the
 halt file where one runs (`HaltFileService`); the hard stop stops every one
@@ -45,7 +49,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.app_config import HaltSetting
@@ -123,6 +127,18 @@ def overrule(db: Session) -> QuotaOverrule | None:
     ).one_or_none()
 
 
+@dataclass(frozen=True)
+class _SinceEnd:
+    """What the readings from an overrule's end were read to say."""
+
+    overrule_id: int
+    through: int
+    """The latest reading read."""
+    held: bool
+    """Whether the week's halt held at the overrule's end or after it, by
+    the readings through `through`."""
+
+
 class UsageHalts:
     """The halts' limits and settings, the halts that hold at them, and the
     week's overrule (DB 266, 179, 268, 269)."""
@@ -164,6 +180,7 @@ class UsageHalts:
         }
         self._allowance = week_allowance
         self._second_limit = week_second_limit
+        self._since_end: _SinceEnd | None = None
 
     def set_settings(
         self, *, week_halt: HaltSetting, five_hour_halt: HaltSetting
@@ -225,6 +242,29 @@ class UsageHalts:
             )
             for window in self._holding(usage, datetime.now(UTC), overruled=overruled)
         ]
+
+    def week_halt_stands(self, db: Session) -> bool:
+        """Whether the week's halt's notification may stand on a device (DB
+        642): no Quota Overrule made after the latest week's halt began,
+        whether that halt still holds or has ended.
+
+        An overrule is made only while the week's halt holds, and none is
+        made while one holds (`QuotaOverruleService.make`). So the latest
+        overrule was made after the halt that held then began, and every
+        halt after that one began at the overrule's end or later: with no
+        overrule the notification may stand; with the latest holding it may
+        not; with it ended, it may once the halt held at its end or after.
+        """
+        latest = db.execute(
+            select(QuotaOverrule.id, QuotaOverrule.ended_at)
+            .order_by(QuotaOverrule.made_at.desc(), QuotaOverrule.id.desc())
+            .limit(1)
+        ).first()
+        if latest is None:
+            return True
+        if latest.ended_at is None:
+            return False
+        return self._held_since(db, latest.id, latest.ended_at)
 
     def offer(self, db: Session) -> Offer | None:
         """The overrule the week's halt offers now; None while it does not
@@ -327,6 +367,61 @@ class UsageHalts:
                 continue
             held.append(window)
         return tuple(held)
+
+    def _held_since(self, db: Session, overrule_id: int, ended_at: datetime) -> bool:
+        """Whether the week's halt held at `ended_at`, the end of the overrule
+        `overrule_id`, or after it: at the reading that was the latest then,
+        or at one received after, each at or over the limit and, if stale, not
+        a minute past its reset when it was first the latest after the end.
+
+        The readings are never changed, and each is committed after every one
+        before it (`UsageService.receive` holds the table's lock), so what the
+        readings through one said is kept, and a later read reads only those
+        after it; an overrule that is not the one kept is read from its end.
+        """
+        known = self._since_end
+        if known is not None and known.overrule_id == overrule_id:
+            if known.held:
+                return True
+            through = known.through
+            read = UsageReading.id > through
+        else:
+            through = 0
+            at_end = (
+                select(func.max(UsageReading.id))
+                .where(UsageReading.received_at <= ended_at)
+                .scalar_subquery()
+            )
+            read = UsageReading.id >= func.coalesce(at_end, 0)
+        holding = and_(
+            WindowShare.share >= self._limits[UsageWindow.SEVEN_DAY],
+            or_(
+                UsageReading.stale.is_(False),
+                func.greatest(UsageReading.received_at, ended_at)
+                < WindowShare.resets_at + LIFT_AFTER,
+            ),
+        )
+        read_through = db.execute(
+            select(
+                func.max(UsageReading.id).label("last"),
+                func.bool_or(holding).label("held"),
+            )
+            .select_from(UsageReading)
+            .outerjoin(
+                WindowShare,
+                and_(
+                    WindowShare.reading_id == UsageReading.id,
+                    WindowShare.window_code == UsageWindow.SEVEN_DAY,
+                ),
+            )
+            .where(read)
+        ).one()
+        last: int | None = read_through.last
+        found = _SinceEnd(
+            overrule_id, through if last is None else last, read_through.held is True
+        )
+        self._since_end = found
+        return found.held
 
     def _since(self, db: Session, window: UsageWindow, through: int) -> datetime:
         """When the halt of `window`, which the Usage Reading `through` holds,

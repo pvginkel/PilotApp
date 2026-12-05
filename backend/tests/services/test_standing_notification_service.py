@@ -1,23 +1,31 @@
 """The notifications each member of a project should see (F94.1, F94.2,
 F94.5; DB 224 to 226): one for each item that waits on them, plain, under the
-item's id."""
+item's id. And what may stand on a device of a person's (F94.3; DB 642)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.engine.paths import folder
-from app.models import Environment, Item, Project, ProjectMember, User, Work
-from app.models.reference import SessionState
+from app.models import (
+    Environment,
+    Item,
+    Project,
+    ProjectMember,
+    QuotaOverrule,
+    User,
+    Work,
+)
+from app.models.reference import OverruleKind, SessionState, UsageWindow
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from app.services.standing_notification_service import StandingNotification
-from app.services.web_push import Push
+from app.services.web_push import Push, Standing
 
 DECISION = """```decision id=D1
 options:
@@ -565,8 +573,11 @@ class TestUrl:
 
 
 class TestPush:
-    def test_it_is_pushed_under_the_items_id(self) -> None:
+    def test_it_is_pushed_under_the_items_id_carrying_what_may_stand(self) -> None:
         item_id = uuid.uuid4()
+        standing = Standing(
+            (str(item_id), "outage"), datetime(2026, 12, 5, 9, 30, tzinfo=UTC)
+        )
         notification = StandingNotification(
             item_id=item_id,
             title="Camp",
@@ -574,9 +585,136 @@ class TestPush:
             url=f"https://pilot.example.com/projects/camp/items/{item_id}",
         )
 
-        assert notification.push() == Push(
+        assert notification.push(standing) == Push(
             title="Camp",
             body="Which tent?",
             tag=str(item_id),
             url=f"https://pilot.example.com/projects/camp/items/{item_id}",
+            standing=standing,
         )
+
+
+def _may_stand(container: ServiceContainer, person: User) -> tuple[str, ...]:
+    return container.standing_notification_service().may_stand(person.id).tags
+
+
+@pytest.mark.usefixtures("person")
+class TestMayStand:
+    def test_the_items_that_wait_on_them_across_their_projects_then_the_alarms(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        camp = _make(container)
+        lake = _make(container, name="Lake")
+        tent = _decision(container, session, camp, environment)
+        site = _decision(container, session, camp, environment, "Which site?")
+        boat = _decision(container, session, lake, environment, "Which boat?")
+        by_project = sorted(
+            [(camp.id, [tent.id, site.id]), (lake.id, [boat.id])],
+            key=lambda pair: pair[0],
+        )
+
+        assert _may_stand(container, person) == (
+            *(str(item) for _, items in by_project for item in items),
+            "week_halt",
+            "outage",
+        )
+
+    def test_with_nothing_waiting_the_alarms_alone(
+        self, container: ServiceContainer, person: User
+    ) -> None:
+        _make(container)
+
+        assert _may_stand(container, person) == ("week_halt", "outage")
+
+    def test_an_item_for_another_and_one_of_a_project_they_are_not_in_are_not_theirs(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        ben = _ben(container)
+        camp = _make(container, members=["ada", "ben"])
+        boots = _bear(
+            container,
+            camp,
+            _run(session, camp, environment),
+            "question",
+            "Your boots?",
+            QUESTION,
+            **{"for": "ben"},
+        )
+        lake = _make(container, members=["ben"], name="Lake")
+        boat = _decision(container, session, lake, environment, "Which boat?")
+
+        assert _may_stand(container, person) == ("week_halt", "outage")
+        assert set(_may_stand(container, ben)) == {
+            str(boots.id),
+            str(boat.id),
+            "week_halt",
+            "outage",
+        }
+
+    def test_an_archived_project_and_a_closed_membership_stand_none(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        camp = _make(container)
+        lake = _make(container, name="Lake")
+        _decision(container, session, camp, environment)
+        _decision(container, session, lake, environment, "Which boat?")
+        camp.archived = True
+        session.scalars(
+            select(ProjectMember).where(ProjectMember.project_id == lake.id)
+        ).one().left_at = datetime.now(UTC)
+        session.flush()
+
+        assert _may_stand(container, person) == ("week_halt", "outage")
+
+    def test_the_weeks_halt_stands_not_while_an_overrule_made_after_it_holds(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        received_at = datetime.now(UTC) - timedelta(hours=1)
+        reading = models.UsageReading(
+            taken_at=received_at, received_at=received_at, stale=False
+        )
+        session.add(reading)
+        session.flush()
+        session.add(
+            models.WindowShare(
+                reading_id=reading.id,
+                window_code=UsageWindow.SEVEN_DAY,
+                share=0.99,
+                resets_at=received_at + timedelta(days=2),
+            )
+        )
+        session.add(
+            QuotaOverrule(
+                kind_code=OverruleKind.RUN_OUT,
+                made_by_user_id=person.id,
+                made_at=received_at + timedelta(minutes=5),
+                target=None,
+            )
+        )
+        session.flush()
+
+        assert _may_stand(container, person) == ("outage",)
+
+    def test_it_says_when_it_was_read_by_the_databases_clock(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        before = session.scalar(select(func.clock_timestamp()))
+
+        read_at = container.standing_notification_service().may_stand(person.id).read_at
+
+        after = session.scalar(select(func.clock_timestamp()))
+        assert before is not None and after is not None
+        assert before < read_at < after
+        assert read_at.tzinfo == UTC

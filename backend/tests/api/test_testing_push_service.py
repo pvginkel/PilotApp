@@ -2,6 +2,7 @@
 
 import threading
 from collections.abc import Generator
+from datetime import UTC, datetime
 
 import pytest
 from dependency_injector import providers
@@ -14,7 +15,7 @@ from app.config import Settings, Stage
 from app.models import User
 from app.services.fake_push_service import FakePush, FakePushService
 from app.services.push_subscription_service import PushSubscriptionService
-from app.services.web_push import Push, VapidKey, WebPushService
+from app.services.web_push import Push, Standing, VapidKey, WebPushService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
 
 PREFIX = "/api/testing/push-service"
@@ -73,19 +74,23 @@ class TestTestingPushServiceApi:
         PushSubscriptionService(session).subscribe(
             person, browser.endpoint, browser.keys.p256dh, browser.keys.auth
         )
-        push = Push("Garden sensors", "Pick the board", "project-1", backend_url)
+        standing = Standing(("item-1", "outage"), datetime(2026, 12, 5, tzinfo=UTC))
+        push = Push("Garden sensors", "Pick the board", "item-1", backend_url, standing)
 
-        assert web_push_service.push(person.id, [push], session) == [True]
+        [delivery] = web_push_service.push(person.id, [push], session)
 
+        assert delivery.took
         assert mounted.pushes(browser.endpoint) == [
             FakePush(
                 "Garden sensors",
                 "Pick the board",
-                "project-1",
+                "item-1",
                 backend_url,
                 True,
                 "high",
                 86400,
+                "2026-12-05T00:00:00+00:00",
+                ("item-1", "outage"),
             )
         ]
 
