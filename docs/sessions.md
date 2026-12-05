@@ -40,18 +40,20 @@ update stops the store's running jobs, chats and conversations, and retries the 
 
 ## The session start
 
-`start_work(db, project_id, repo, *, title, brief, cwd, plan_task_id=None, agent=None, model=None,
-reasoning_effort=None) -> Work` places a work item by repository, `owner/Name`, and writes its
+`start_work(db, project_id, repo, *, title, brief, message, cwd, plan_task_id=None, agent=None,
+model=None, reasoning_effort=None) -> Work` places a work item by repository, `owner/Name`, and writes its
 Session's start, in the caller's transaction:
 
 - its Item and its Work, through the engine's `place_work` ([`engine.md`](engine.md)): the Item,
   kind `work`, at the project's next `seq`, titled `title`, on the plan's task `plan_task_id` when
-  given, created by its own Session; the Work, its `repo` the repository and its `autopilot` the
-  project's switch as it stands. The Item, the Work and the Session share one id;
+  given, created by its own Session; the Work, its `repo` the repository, its `autopilot` the
+  project's switch as it stands and its `brief` the brain's `brief` as given
+  ([`projection.md`](projection.md)). The Item, the Work and the Session share one id;
 - the Session, kind `work`, with its `cwd`, `agent`, `model` and `reasoning_effort`, none of them
   defaulted by the server, no Environment until its start provides one, and `token_hash` the sha256
   of a token no one holds, until its create mints the one its controller session carries (below);
-- Turn 1, the brief, with no author, its cause `brief`.
+- Turn 1, `message`, the brief with the server's lines after it (`BriefService.work_item`,
+  [`mcp.md`](mcp.md)), with no author, its cause `brief`.
 
 The repository and `cwd` are taken as the placement gives them: the server maps and checks
 neither. No controller call is made. It refuses with `InvalidOperationException` when no controller
@@ -60,7 +62,7 @@ and with `RecordNotFoundException` for no such Project or a task not in the plan
 is read under the lock its Item's birth takes, `next_seq`'s `FOR UPDATE`, so a start and a Finish
 or an Archive never interleave, and two starts of one project go one after the other.
 
-`start_work_in(db, project_id, environment_id, *, title, brief, cwd, …) -> Work` places a work item
+`start_work_in(db, project_id, environment_id, *, title, brief, message, cwd, …) -> Work` places a work item
 in the environment `environment_id` by name, as `start_work` places one by repository but for its
 placement: its Work keeps no `repo`, and its Session is in that environment from its birth, held or
 not, counted for the slot as any. It makes no controller call either, and refuses the store's
@@ -157,7 +159,11 @@ any other's shared, `FOR KEY SHARE`. PostgreSQL checks a row's foreign keys
 again on an `UPDATE` of a row its transaction already wrote, so a transaction that writes its
 Session twice takes the Project's row `FOR KEY SHARE` late, which against a close holding that
 row and waiting on the Session deadlocks; taken first, it waits instead. A send's accept and a
-failed start take the row shared as well. The start loop's send (`send_turn`) holds the Session's
+failed start take the row shared as well, and so do the usage halt's hard stop, whose stop and
+owed nudge write the Session twice, and the relay's resume of a gone controller session, whose
+re-create and Turn do. The resume holds the row across the controller's create, as a chat's send
+holds it (below), so that a take-over, Pilot's stop or Finish, or a worker's turn end holding it
+exclusively finishes first, and the resume then finds the Session moved on and creates nothing. The start loop's send (`send_turn`) holds the Session's
 send lock, an advisory lock of two keys, `(226, <a key drawn from the Session's id>)` (`hold_send`,
 `backend/app/services/pilot_server.py`), from before the controller's call to its commit, before
 any row, and takes the Project's row only once the call has returned, so the start loop makes no
@@ -554,32 +560,41 @@ start waits at the gate", "it is starting", "it is running", "its turn has ended
 ended"), for one whose stopped turn is
 still ending, until the interrupt's `result` is recorded, and in a finished or an archived project.
 
-**`POST /api/sessions/<id>/close`**, no body (`SessionStartService.close`), closes a stopped
-worker's item for good, as the signed-in person, whoever stopped it: its item is done `cancelled`
-by them, with no Undo and no note (`RecordService.close_work`, [`engine.md`](engine.md)). The
-Session stays `stopped`, its stop as it was written, owed its nudge no more, and holds its
-environment no more ([`controller.md`](controller.md)); it takes no Resume again. Nothing continues
-its conversation, and the documents its run registered are read once the close commits, or once its
-stopped turn has ended ([`round-trip.md`](round-trip.md)). The project's row is locked exclusively,
-as an item's close locks it, so that the close never interleaves with a Resume, an Archive or the
-close of a document of its run. It is a `409` for a caller with no handle, for a Session that is no
-work item's, for a job's ("it is Pilot's own work"), for one whose item is done, in an archived
-project, and for one not stopped: "its start waits at the gate, and its Stop comes first", "it is
+**`POST /api/sessions/<id>/close`**, no body (`SessionStartService.close`), closes a worker's item
+for good, as the signed-in person ([`work.md`](work.md#closed-for-good)): one open and `stopped`,
+whoever stopped it, or `failed`, and one waiting on its documents, done at its turn's end, the latest
+run of its conversation, while a registered document of that conversation is open, whatever its
+Session's state. Its item is done `cancelled` by them at the close, with no Undo and no note, a
+waiting one's done written anew (`RecordService.close_work`, [`engine.md`](engine.md)). The Session
+stays as it stands, `stopped` or `failed`, its stop or its error as it was written, or `idle` or
+`ended`, owed its nudge no more, its Hold ended, and holds its environment no more
+([`controller.md`](controller.md)); it takes no Resume again. Nothing continues its conversation.
+The documents an open one registered are read once the close commits, or once its stopped turn has
+ended ([`round-trip.md`](round-trip.md)); a waiting one's were read at its turn's end, and the close
+reads none and places no job. A block its run holds goes to the person at the close, but through the
+job after its turn while that is to come or in flight. The project's row is locked exclusively, as
+an item's close locks it, so that the close never interleaves with a Resume, an Archive or the close
+of a document of its run. It answers `200` the work item's status. It is a `409` for a caller with no
+handle, for a Session that is no work item's, for a job's ("it is Pilot's own work"), in an archived
+project, for one whose item is done and waits on no documents ("it is closed for good", "it is
+done", "its conversation has gone on", "no document of its conversation is open"), and for one open
+and neither stopped nor failed: "its start waits at the gate, and its Stop comes first", "it is
 starting, and its Stop comes first", "it is running, and its Stop comes first", "its turn has
-ended", "its session has ended" and "it has failed, and keeps its Resume". The brain's `stop_work`
-with a `reason` makes the same close, by Pilot, first stopping, by Pilot, one that runs, starts or
-is held ([`mcp.md`](mcp.md)).
+ended" and "its session has ended". The brain's `stop_work` with a `reason`, and `add_item`'s
+`replaces`, make the same close, by Pilot, first stopping, by Pilot, one that runs, starts or is
+held, or is idle with its nudge owed ([`mcp.md`](mcp.md)).
 
 **`POST /api/sessions/<id>/retry`**, no body (`JobService.retry`), is a job's in Resume's place: for
 a job of Pilot's own that `failed` or is `stopped`, whoever stopped it, its work item open and not
 retried, it places a fresh job for the same trigger, trigger item and title, in a fresh
 conversation, at the project's next place, behind every job of the project already waiting, its
-Session's `created_at` the press; and marks the one retried `retried_by` the new one before the new
-one starts, under the project's row and then the job's Session. The new job passes the gate and is
-briefed as any job ([`work.md`](work.md)). The one retried keeps its state and its open item. It
-answers `200` the retried job's work status, which names the new job, `401` and `403` as the API's
-gate does, and `404` for an unknown Session. It is a `409` with no controller or no store
-environment configured, for a Session that is no work item's, a worker's run ("it is a worker's run,
+Session's `created_at` the press; and marks the one retried `retried_by` the new one and closes it,
+done `cancelled` at that instant by the signed-in person, with no Undo and no note, before the new
+one is briefed, under the project's row and then the job's Session. The new job passes the gate and
+is briefed as any job ([`work.md`](work.md)). The one retried keeps its state, `failed` or
+`stopped`. It answers `200` the retried job's work status, which names the new job, `401` and `403`
+as the API's gate does, and `404` for an unknown Session. It is a `409` for a caller with no
+handle, with no controller or no store environment configured, for a Session that is no work item's, a worker's run ("it is a worker's run,
 which Resume carries on"), a job done ("it is done") or withdrawn by an Undo ("an Undo withdrew it
 before its brief went out"), one retried already ("it was retried already"), one neither failed nor
 stopped (as Resume's refusals word it), one whose nudge is owed at the quota wall ("it waits for its
@@ -829,7 +844,10 @@ run a loop from STARTUP, a start through its turn to the shutdown timer's stop i
 services on `committed_app` with the `supervise` fixture ([`jobs.md`](jobs.md)). The races of the
 lock order, a Resume against a start, two starts in one project and two starts in two projects
 against the last slot, run on `committed_app` too (`TestLockOrder`), with the threads and lock waits
-of `backend/tests/support/locks.py`. The autouse
+of `backend/tests/support/locks.py`. The relay's resume and the hard stop are pinned against a
+transaction holding the project's row for update while it stops the Session or ends its turn
+(`TestRelayLoop`'s `test_a_resume_takes_the_projects_row_before_the_sessions_and_its_create`,
+`TestHardStopLoop`'s `test_it_takes_the_projects_row_before_the_sessions`). The autouse
 `controller_outage` fixture gives each test an outage of its own, off. The stream's tests open test
 connections on the connection manager and read the frames queued on them.
 

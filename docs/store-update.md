@@ -117,11 +117,12 @@ while the column is unwritten and no lift is asked:
    commit (`The store's update <id>: its tree reconciled`). The sidecar may post before the reset
    returns, so the column can come before `reset_at`.
 4. **`lifted_at`.** Some jobs the update stopped have an open item and no Work retrying them. Each
-   is retried once, in the order the jobs were made, by a person's Retry (`JobService.retry`,
-   [`sessions.md`](sessions.md)). Each retry is a transaction of its own under the row's lock:
+   is retried once, in the order the jobs were made, by a person's Retry made by Pilot
+   (`JobService.retry`, [`sessions.md`](sessions.md)), which closes the job it retries, done
+   `cancelled` by Pilot. Each retry is a transaction of its own under the row's lock:
    - the retry is placed as Retry places one, behind the project's held jobs (`retried <id>`);
-   - a refusal rolls its transaction back, what the Retry wrote before it and the events it queued
-     with it, and is then logged, the job's Retry left to a person (`left <id> to a person's Retry:
+   - a refusal rolls its transaction back, what the Retry wrote before it, its close of the job
+     among it, and the events it queued with it, and is then logged, the job's Retry left to a person (`left <id> to a person's Retry:
      <reason>`), and the asks that job kept Pilot's handed to the person at `lifted_at`
      ([`round-trip.md`](round-trip.md#when-an-ask-became-the-persons));
    - a stopped turn still ending, which Retry refuses too, holds the lift to a later run (`lifts

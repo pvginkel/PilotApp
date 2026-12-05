@@ -221,8 +221,8 @@ was not found", and a block the item lacks, any block of a work item or of the o
 record, an archived project's close or Undo among them, "its project is archived" (D012), answer
 `409` with the record's reason ([`engine.md`](engine.md)); Undo, the fold and the unfold take no
 person, so they need no handle. A fold or an unfold is refused on a done item, on an item Pilot is
-working on, on one the timeline draws no box of its own for, the opening, a job on another item and
-the setup's job once retried, and while the project is archived; one that stands so already is
+working on, on one the timeline draws no box of its own for, the opening and a job on another
+item, and while the project is archived; one that stands so already is
 taken and changes nothing. A fold raises `project_changed` alone: the store's tree holds no fold,
 and the brain sees none. A request on an item that is no wait, or on a wait that takes none now, is a
 `409` with the reason, "Pilot is checking" among them ([`waits.md`](waits.md)). The routes are behind the API's sign-in and `editor` role
@@ -319,7 +319,7 @@ timeline's place ([`chats.md`](chats.md)).
   (`Markdown`, [`ui.md`](ui.md)), shown whole, nothing in the timeline cutting it short, the ask in
   its block's place; a notice's Read stands alone under its text. A concept has a
   dashed border. An open work item is its session's: its env chip once its start has an
-  environment, the badge of the time it still takes while it runs, its one line and its Stop or Resume, Close beside a stopped one's Resume, the setup its Retry once it failed or stopped; every
+  environment, the badge of the time it still takes while it runs, its one line and its Stop or Resume, Close beside a worker's run's Resume, the setup its Retry once it failed or stopped; every
   other job of Pilot's own draws no item of its own, showing on the item it follows from
   ([`work.md`](work.md)). A debrief's notice open is its box (`debrief-notice.tsx`): its head and
   title, then each work item it carries with its stage's time, Pilot's lines where the pass wrote
@@ -686,7 +686,8 @@ grey with a small cross cut into its foot, "Cancelled" its title (`CancelledMark
 `cancelled-mark.tsx`): a run's document closed by its Cancel ([`round-trip.md`](round-trip.md)), an
 ask the chat called off for a person ([`mcp.md`](mcp.md)) and a work item closed for good
 ([`work.md`](work.md)); its title; its actions, the mark of Pilot's job on it once the job ended,
-Open, Undo while `done.undo` and Discuss, quoting the item into the chat; a work item's Debrief,
+Open, Undo while `done.undo`, a worker's run's Close while it waits on its documents (D314) and
+Discuss, quoting the item into the chat; a work item's Debrief,
 where its stage session gave a debrief; its attachments' indicator; Pilot's job on it while not
 ended ([`work.md`](work.md)); and the time it was done. The
 title of every line but a wait's and a debrief's notice's is the link to what is behind it, the one Open goes to (`Behind`,
@@ -721,8 +722,11 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   consecutive work lines, in muted text, its icon, its time and its buttons smaller. Its Open and its
   title open its session log ([`work.md`](work.md)), and it never offers Undo. A worker's run's line
   carries the job after its turn where the run registered no document for it to go over, adding no height
-  to the quiet line. A work item closed for good leads with the cancelled mark, and where Pilot
-  closed it, its reason stands under its title (`work.note`). A work item whose stage session gave
+  to the quiet line. A worker's run whose turn ended while a document of its conversation is open
+  has Close among its actions, while the timeline marks it `waiting_on_documents`, its question in a
+  row of its own under the title ([`work.md`](work.md#closed-for-good)). A work item closed for
+  good leads with the cancelled mark, and where Pilot closed it, its reason stands under its title
+  (`work.note`). A work item whose stage session gave
   a debrief carries the Debrief, the notebook, "Debrief" its tooltip, which opens the debrief where
   the session log opens ([`work.md`](work.md#its-debrief)): one control more on the line, which
   still does not expand (D218).
@@ -731,9 +735,9 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   text; a wait Finish closed has none.
 - **A debrief's notice's line** has nothing behind it either: its title, plain, and the time it was
   read, with no Open, its Undo kept while `done.undo` ([`work.md`](work.md#its-debriefs-notice)).
-- **On a phone** a done line has Undo alone among its actions: no Open, no Discuss and no mark of
-  an ended job, the Debrief and its attachments' indicator staying, and a job not ended takes a row
-  under its title. A tap on the line, anywhere but on a link, a button or a menu of its own, goes where its
+- **On a phone** a done line has Undo and a waiting run's Close alone among its actions: no Open,
+  no Discuss and no mark of an ended job, the Debrief and its attachments' indicator staying, and a job not ended takes a row
+  under its title. A tap on the line, anywhere but on a link, a button or a menu of its own or a Close's question, goes where its
   title goes, the document's address or the session log's, which opens it as a view whose head
   carries Discuss ([`projects.md`](projects.md)); the title is the line's way in from the keyboard
   and a screen reader. A wait's line or a debrief's notice's, with nothing behind it, opens instead

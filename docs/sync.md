@@ -92,8 +92,9 @@ with a queue of its own (`backend/app/services/sync_stream_service.py`).
 
 The manifest is every path the store syncs (`TreeService.manifest()`): `reference.json` at the
 tree's root and every path of every project that is not archived — its documents,
-`timeline.json`, `chat.md`, `plan.json` and its attachments — each with its tree hash and whether
-it is read-only. `reference.json`, `timeline.json`, `chat.md` and the attachments are.
+`timeline.json`, `chat.md`, `plan.json`, its attachments and its work items' briefs — each with its
+tree hash and whether it is read-only. `reference.json`, `timeline.json`, `chat.md`, the
+attachments and the briefs are.
 
 `POST /api/sync/manifest` takes the hash of every file on disk, `tree`, and of every path as the
 sidecar last synced it, `shadow`, each a map of path to hash. It answers `{"manifest", "send_up",

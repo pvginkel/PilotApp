@@ -47,9 +47,9 @@ for the live event:
   nudge;
 - `held_running`: while it is held for a slot, the running work items of the maximum that closed
   the gate, across every project or its project's own ([`sessions.md`](sessions.md)); else null;
-- `note`: Pilot's reason for closing it for good through `stop_work` ([below](#closed-for-good)),
-  which its done line carries under its title; null while it is open, after a person's Close and
-  after any other close;
+- `note`: Pilot's reason for closing it for good through `stop_work` or `add_item`'s `replaces`
+  ([below](#closed-for-good)), which its done line carries under its title; null while it is open,
+  after a person's Close and after any other close;
 - `stopped_at` and `stopped_by`, who stopped it by Stop, Finish or Archive, or Pilot, through its
   `stop_work`, a usage halt's hard stop or the store's update: only while `stopped`, `stopped_by`
   null when no one did;
@@ -74,7 +74,11 @@ for the live event:
   it is running and shows one;
 - `debriefed`: whether it is done and its session gave its debrief ([below](#its-debrief)), which
   the Debrief on its done line opens; false while it is open, for a run that gave none and for a
-  job. The read leaves the debrief's text unread: the line shows none of it.
+  job. The read leaves the debrief's text unread: the line shows none of it;
+- `waiting_on_documents`: whether it waits on its documents, which its done line's Close closes for
+  good ([below](#closed-for-good)): a worker's run of a project not archived, done at its turn's
+  end, the latest run of its conversation, while a registered document that a run of that
+  conversation registered is open; false while it is open, once closed for good, and for a job.
 
 A work item open waits on you while `stopped` or `failed`, a job only until it is retried, and neither
 while its nudge is owed, which its project's badge counts ([`projects.md`](projects.md)). It is
@@ -84,8 +88,9 @@ fails it (D137), and unless a cooperative usage halt or its project's pause hold
 ([`usage.md`](usage.md)), cause
 `turn_ended`, by no one, or by
 Finish's close, and a job withdrawn before its brief by an Undo or its wait's close, cause
-`withdrawn` ([below](#pilots-own-work)); a stopped worker's item closed for good is done
-`cancelled` ([below](#closed-for-good)), and leaves the badge. A worker's run and the setup then draw as their done line
+`withdrawn` ([below](#pilots-own-work)); a worker's item closed for good is done `cancelled`
+([below](#closed-for-good)), one done at its turn's end so anew, and so is a job its Retry replaced
+([below](#pilots-own-work)); each leaves the badge. A worker's run and the setup then draw as their done line
 ([`timeline.md`](timeline.md)); any other job shows its ended mark on the item it follows from, and
 a withdrawn job nowhere ([below](#pilots-own-work)).
 
@@ -157,8 +162,8 @@ follows from ([below](#pilots-own-work)):
   store's update stopped, "Stopped for Pilot's update · <time>"; "Failed · <error>";
   and nothing once `idle` or `ended`.
 - **The row under the line**: the progress button once its run has published steps
-  ([below](#its-progress)), then Resume while `stopped` or `failed`, and Close beside it while a
-  worker's item is `stopped`, never a failed one's or a job's ([below](#closed-for-good)), each
+  ([below](#its-progress)), then Resume while `stopped` or `failed`, and Close beside a worker's
+  item's Resume, never a job's ([below](#closed-for-good)), each
   disabled while the project is archived, as its head's switch is (D012), the API refusing it until
   Bring back. The setup has no
   Stop or Resume: `stopped` or `failed`, not retried and owed no nudge, it offers Retry there,
@@ -189,25 +194,48 @@ Close it lands, the focus that was on it goes to the title of the line that take
 
 ### Closed for good
 
-A stopped work item nobody will resume is closed for good in two ways (D212). A person's Close, beside
-Resume (above), calls `POST /api/sessions/<id>/close` ([`sessions.md`](sessions.md)), taken on a
-worker's item `stopped`, whoever stopped it. Pilot closes one it replaced through `stop_work` with a
-`reason`, in the same act as its stop: one stopped already as it stands, and one a Stop takes,
-stopped first by Pilot ([`mcp.md`](mcp.md)); its reason is kept as `work.done_note`
-([`record.md`](record.md)). Either way the item is done `cancelled`, by the person or Pilot, with no
-Undo, and leaves the badge; its quiet line leads with the cancelled mark and, where Pilot closed
-it, carries the reason under its title (`work.note`, [`timeline.md`](timeline.md)). Its Session
-stays `stopped`, its nudge owed no more, and holds its environment no more; a Resume of it is
-refused, "it is closed for good". Nothing continues its conversation, and its run holds no block.
-The documents its run put to a person stay open; those it registered and that await their read are
-read once its stopped turn has ended, and are then the person's, and no job follows the close
-([`round-trip.md`](round-trip.md)). A failed work item takes no close: it keeps its Resume.
+A worker's run nobody will carry on is closed for good (D313): one open and `stopped`, whoever
+stopped it, or `failed`; and one waiting on its documents, done at its turn's end, the latest run
+of its conversation, while a registered document that a run of that conversation registered is
+open (`waiting_on_documents`, above), whatever its Session's state. A person's Close calls
+`POST /api/sessions/<id>/close` ([`sessions.md`](sessions.md)): beside an open one's Resume (above),
+and among the actions of a waiting one's done line (D314, below). Pilot closes one through
+`stop_work` with a `reason`, a run it replaced or one a person dropped, and through `add_item`'s
+`replaces` with a `reason`, which closes the run it names in the call that adds the one taking its
+place ([`mcp.md`](mcp.md)): one stopped, failed or waiting as it stands, and one a Stop takes,
+stopped first by Pilot; its reason is kept as `work.done_note` ([`record.md`](record.md)). Either
+way the item is done `cancelled` at the close, by the person or Pilot, a waiting one's done at its
+turn's end written anew, with no Undo, and leaves the badge; its quiet line leads with the
+cancelled mark and, where Pilot closed it, carries the reason under its title (`work.note`,
+[`timeline.md`](timeline.md)). Its Session stays as it stands, `stopped` or `failed`, a failed
+one's error kept, or `idle` or `ended` where its turn had ended, owed its nudge no more, and holds
+its environment no more; a Resume of it is refused, "it is closed for good". Nothing continues its
+conversation: the documents its run put to a person stay open, and their answers continue nothing.
+Those an open one registered and that await their read are read once the close commits, or once its
+stopped turn has ended, and are then the person's, and no job follows the close
+([`round-trip.md`](round-trip.md)). A waiting one's had their read at its turn's end, and the close
+reads none, places no job and no debrief's notice: a read still owed runs, and the job after its
+turn follows its last read, the pass's end placing the notice and no clarification run. The blocks
+its run holds go to the person at the close, a waiting one's once that job has ended. A job takes no
+close: one its Retry replaces is closed by the Retry ([below](#pilots-own-work)).
 
-**A retried setup** stays open on the record, not done (D078), and reads as its line (D190)
-(`DoneLine`, `item.tsx`), quiet as a done work item's: an orange triangle in its kind's icon's place
-(`--warning-text`), "Retried as a new job" its tooltip; its title, the link to its session log;
-Open and Discuss under the mouse, and no Undo; and when it was retried as its time (`retriedOf()`,
-`hooks/use-timeline.ts`). On a phone a tap on it opens its log, as on a done work line. Its
+**The done line's Close** (`LineClose`, `work.tsx`) stands among the actions of a worker's run's
+done line wherever the timeline marks it `waiting_on_documents`, after Undo: an X icon, "Close" its
+tooltip and its accessible name, shown under the mouse as the line's other actions are, and kept on
+a phone, as Undo is. It asks first with the row's question and its Close it and Cancel, in a row of
+its own inside the line under the title; Cancel takes the focus, and Esc or Cancel gives it back to
+Close. On a phone a tap on the question opens nothing. Once the close lands, the read that follows
+draws the line under the cancelled mark, and the focus that was on Close it goes to its title. Close
+and its question leave the line once the flag turns false, Pilot's close or the last document's
+close taking it. The row's Close and the line's share `useCloseAsk`
+(`frontend/src/hooks/use-work-acts.ts`).
+
+**A retried setup**, done `cancelled` at its Retry ([below](#pilots-own-work)), reads as its line
+(D190) (`DoneLine`, `item.tsx`), drawn from its retry and never as a cancelled line, quiet as a done
+work item's: an orange triangle in its kind's icon's place (`--warning-text`), "Retried as a new job" its
+tooltip; its title, the link to its session log; Open and Discuss under the mouse, and no Undo; and
+when it was retried as its time (`retriedOf()`, `hooks/use-timeline.ts`, which reads `work.retried`
+whether or not the item is done). On a phone a tap on it opens its log, as on a done work line. Its
 article reads `data-state` `retried`. Its session log's tail keeps how it stopped or failed and
 adds under it "Retried as a new job · <time>", the words a link that opens the retry's log in this
 one's place.
@@ -468,8 +496,8 @@ with the debrief and never changed (`work.debrief_subject`, `work.debrief_comple
 
 **Its placing.** A work item whose debrief completes has the debrief's notice placed once the
 pre-ruling pass after its turn has ended ([below](#pilots-own-work)), so that Pilot's lines (below)
-are in it when it is first seen; or at its close for good ([above](#closed-for-good)), which no
-pass follows, in the close's transaction. Every end of the pass places it, in the transaction of
+are in it when it is first seen; or at the close for good of one still open
+([above](#closed-for-good)), which no pass follows, in the close's transaction. Every end of the pass places it, in the transaction of
 that end or on a loop of its own once it commits, under the project's row held exclusively
 (`RecordService.debrief_notice_after_pass`, [`engine.md`](engine.md)):
 
@@ -757,9 +785,13 @@ of its chain, so a retried setup still says when the project was created, and an
 retry's brief consumes the item only if the job it retries did not. What the failed job wrote is
 in the store and the record, and the new job's brief does not say so: a retried setup's reads as
 Create's, `The plan: plan.json, empty.` included. The one retried is marked retried by the new
-job before that one starts: it keeps its state, its open item and its session log, offers Retry no
-more, and leaves the badge; a retried setup reads as its line ([above](#on-the-timeline)). A person has to press it, but at the store's update's lift, which
-retries each job the update stopped once ([`store-update.md`](store-update.md)). A job
+job and closed in the same act, before the new one's brief is composed, so that the brief lists it
+open no more: done `cancelled` at the retry's instant, by whoever retried it, with no Undo and no
+note. It keeps its state, `failed` or `stopped`, and its session log, offers Retry no more, and
+leaves the badge and every count of what is open; a retried setup reads as its line
+([above](#on-the-timeline)). A person has to press it, the route refusing one with no handle, but at
+the store's update's lift, which retries each job the update stopped once, by Pilot
+([`store-update.md`](store-update.md)). A job
 withdrawn by an Undo, done, never ran, and takes no Retry; nor does a job whose turn died at the
 quota wall while its nudge is owed, which is not at its end until the run its nudge continues ends
 (D099, [`usage.md`](usage.md)); nor a wait's run whose wait is done or has another run in flight. A

@@ -8,8 +8,8 @@ shown on its tile; `seed_step_timings`, past runs' finished steps, which the tim
 item still takes is estimated from beside a run's own; and `register_debrief`, its run's debrief, shown behind the done work item's
 Debrief and in its subject's debrief's notice. The brain's sessions, a project's chat, a conversation and the server's jobs, get
 `pilot-store`, the one door to the record beyond the project's folder: `add_item`, `attach_file`,
-`answer`, `mark`, `cancel_ask`, `stop_work`, `finish`, `ask_writer`, `write_notable`, `note` and
-`alert`. Each tool is one REST call to the backend
+`answer`, `mark`, `cancel_ask`, `stop_work`, `add_researches`, `finish`, `ask_writer`,
+`write_notable`, `note` and `alert`. Each tool is one REST call to the backend
 under the session's bearer, which names the session's project, environment and work item, so the
 tools take none of them, and each call that changed the record is its effect, a line in the
 session's records where the call ran, but for the steps and the debrief, which write none. What becomes of a registered document, its read at the run's
@@ -115,7 +115,7 @@ token of its own, and the old one names nothing once the new one's hash is writt
 sends its Turn to the controller session it has creates nothing, so that session keeps the `env`
 of its last create.
 
-`pilot-store`'s eleven tools each carry the `_meta` `{"anthropic/alwaysLoad": true}` in `tools/list`
+`pilot-store`'s twelve tools each carry the `_meta` `{"anthropic/alwaysLoad": true}` in `tools/list`
 (`LOADED_UP_FRONT` in `tools.py`), on which Claude Code loads their schemas at the session's start,
 so that a brain session calls them with no ToolSearch first; `pilot-work`'s and `pilot-projects`'
 tools carry none, and stay behind a session's ToolSearch.
@@ -352,11 +352,15 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   `question`, `action`, `notice`, `document`, `review`, `work`, `card_wait` or `timed_wait`),
   `title`, `step` and `attachments`, then a prose item's `markdown`, `urgent`, `for` and `summary`,
   a work item's `repo` (`owner/Name`) or `environment`, an environment's id, `cwd`, `brief`, `agent`, `model`, `reasoning_effort`,
-  `claims`, the blocks' ids, `<item id>/<local id>`, of the claimed actions it does, and
-  `researches`, the ids of the blocks it checks a fact for, which the pass left open, a card wait's
+  `claims`, the blocks' ids, `<item id>/<local id>`, of the claimed actions it does,
+  `researches`, the ids of the blocks it checks a fact for, which the pass left open, and
+  `replaces`, the id of the work item it takes the place of, with `reason`, a card wait's
   `cards` and `states`, or a timed wait's `due_at`, a time with its offset. A field the kind does not
   take, a work item without its `title`, `cwd` or `brief`, one that names both or neither of `repo`
-  and `environment` ("a work item names exactly one of `repo` and `environment`"), and a wait
+  and `environment` ("a work item names exactly one of `repo` and `environment`"), one that names
+  `replaces` without `reason` ("a work item that names `replaces` needs `reason`, why the item
+  it replaces is closed for good") or `reason` without `replaces` ("a work item takes `reason`
+  only with `replaces`"), and a wait
   without its `title` and its own fields, are refused. A wait is recorded as given and fixed from then on: an
   empty list ("its `cards` list is empty"), a card that is no ticket id ("`sr-1` is no ticket id,
   `<pattern>`"), a list naming a card twice or a state twice, case-insensitively, and a due time
@@ -379,7 +383,9 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   pilot is on, and these grants hold for this session:` or `- Auto pilot is off, and these grants
   hold for this session:` and the grants text the switch selects, then `- The project's handbook:`
   and the handbook verbatim, each line that holds. The brain's `brief` is the work's own part
-  alone: the server appends the grants text, the store's own, so that the brain copies none of it
+  alone, kept as given, without those lines, and shown read-only in the project's folder as
+  `briefs/<seq>-<slug>.md`, which the work item's row in `timeline.json` names
+  ([`projection.md`](projection.md)): the server appends the grants text, the store's own, so that the brain copies none of it
   (D243). The server reads it at every add, before the project's lock, from the store's checkout,
   `/work/PilotProjects/rules/grants.md` read through the controller off the store environment's
   share, and keeps nothing of it (`SessionStartService.store_grants`, `switch_grants`): under the
@@ -395,7 +401,14 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   does not answer or cannot read the file is a `502`, so a work item added while the controller is
   out is refused, not held. `state` is its Session's, `starting` or `held`, and `held` why the
   gate holds it, `week_halt` or `five_hour_halt` ([`usage.md`](usage.md)), `paused`,
-  `controller_unreachable` or `slot`, for the brain to say so. Each of
+  `controller_unreachable` or `slot`, for the brain to say so. A work item that `replaces` another
+  closes it for good first, in the same transaction, by Pilot, `reason` its note, as `stop_work`
+  with a `reason` closes it, from any standing that close takes, so that the new one's start finds
+  the replaced one's slot free (D316): one running, starting, held or idle with its nudge owed
+  stopped first, one stopped or failed, and one waiting on its documents
+  ([`work.md`](work.md#closed-for-good)). The item replaced, not of the project, is a `404`; one
+  that is no work item, or whose close is refused, refuses the call with the close's words, "Cannot
+  close <title> because …", a `409`, and a call refused after the close closes nothing. Each of
   `claims` names the work item for a claimed action, an open action of a registered document of the
   project or of an item of Pilot's own of it (D224), checked before the start and written after it,
   so a refused claim starts nothing: each
@@ -417,7 +430,8 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   `attachments` is an attachment of the project by its id, hung on the new item, or outside
   material, `<environment>:<path>`, copied in as `attach_file` copies it, a batch per source, every
   source's files under the caps of one call, hung in their order. The effect is "Added · <kind's
-  name> · <title>", with one `attached` beside it per attachment hung.
+  name> · <title>", with one `attached` beside it per attachment hung, and, where it replaces a work
+  item, that item `stopped` after the one `added`.
 - **`attach_file(source, to?)`**, `POST …/attachments`, answers `201` `{ids, effect}`: the material
   at `source`, `<environment>:<path>` in any environment the controller has, read as the worker's
   `attach_file` reads its own, a file or a folder's every file, one batch hung on the item `to`
@@ -469,13 +483,35 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   says; refused for an item that is no work item, for Pilot's own work, a job ("it is Pilot's own
   work"), and for a Session neither running, starting, held nor idle with its nudge owed, "it is
   stopped already" among them. "Stopped · <title>". With `reason`, a string that is not empty, a
-  line its done line carries, the work item is closed for good in the same act, one Pilot replaced:
-  one stopped already as it stands, and one a Stop takes stopped first, by Pilot; it is done
-  `cancelled` by Pilot, the reason its Work's `done_note`, and takes no Resume and no Undo
-  ([`work.md`](work.md)). The documents its run put to a person stay open. Refused with a reason: a
-  failed item ("it has failed, and keeps its Resume"), one closed already ("it is closed for good"),
-  one done otherwise ("it is done"), one whose turn ended ("its turn has ended"), a job ("it is
-  Pilot's own work") and an archived project's ("its project is archived"). "Closed · <title>".
+  line its done line carries, the work item is closed for good in the same act, one Pilot replaced
+  or one a person dropped: one a Stop takes stopped first, by Pilot, and one stopped or failed, or
+  waiting on its documents, done at its turn's end, the latest run of its conversation while a
+  document of that conversation is open, closed as it stands; it is done `cancelled` by Pilot, the
+  reason its Work's `done_note`, and takes no Resume and no Undo ([`work.md`](work.md#closed-for-good)).
+  The documents its run put to a person stay open, and their answers continue nothing. Refused
+  with a reason: one closed already ("it is closed for good"), one done at its turn's end whose
+  conversation has gone on to a later run ("its conversation has gone on") or with no document of
+  its conversation open ("no document of its conversation is open"), one done any other way ("it is
+  done"), an open one idle with no nudge owed ("its turn has ended") or whose session has ended
+  ("its session has ended"), a job ("it is Pilot's own work") and an archived project's ("its
+  project is archived"). "Closed · <title>".
+- **`add_researches(item, blocks)`**, `POST …/researches`, answers `201` `{blocks}`: blocks of the
+  project's open registered documents the pass left unanswered, by their ids, one or more, named to
+  `item`, a worker's run already going, as `add_item`'s `researches` names them for a new one: one
+  that checks a fact their answers rest on, or another task's work item whose change the run that
+  asked them needs before it resumes, an image built or its environment restarted onto it. Each
+  naming is written at the call's time, after the project's row is locked, and stands over every
+  earlier naming of its block (`RecordService.research_going`, [`engine.md`](engine.md)): the block
+  is held through that run, Pilot's, as a researched block is, and the job after its turn names it
+  for the pass to route ([`round-trip.md`](round-trip.md)); the server holds no resume of the run
+  that asked it. `blocks` are the ids of every block whose standing naming names the work item, this
+  call's among them, in timeline order and each document's order. It writes no Effect: it changes
+  no ask, and the blocks' lines show it. The work item or a block's item not of the project, or a
+  block its document lacks, is a `404`; a work item that is no work item ("it is no work item"), a
+  job ("it is Pilot's own work"), one done ("it is done"), one not in flight, stopped or failed with
+  nothing going on with it ("it is not going on: its session is <state>"), a block `researches`
+  refuses, and one the work item names already ("it names block <id> of <path> already") are a
+  `409`, and nothing is named.
 - **`finish(archive=false)`**, `POST …/finish` `{archive}`, answers `200` `{effect}`: the project
   finished by Pilot as Finish finishes it ([`projects.md`](projects.md)), refused but in an open
   project. With `archive`, on the operator's Finish and archive, the project is archived in the
@@ -723,7 +759,7 @@ services that inject; the suite's default settings set no URL, so other creates 
 `TestAScriptsCall` (`tests/pilot_mcp/test_server.py`) pins a script's lone `tools/call` as the
 transport admits it. The routes are `tests/api/test_pilot_work.py`, whose
 `test_the_surface_is_six_routes_outside_the_api` holds the blueprint's rules, and `tests/services/test_pilot_work_service.py`, the brain's
-`tests/api/test_pilot_store.py`, whose `test_the_surface_is_eleven_routes_outside_the_api` holds
+`tests/api/test_pilot_store.py`, whose `test_the_surface_is_twelve_routes_outside_the_api` holds
 its blueprint's rules, and `tests/services/test_pilot_store_service.py`, each tool's served schema
 `STORE_SURFACE` in `tests/pilot_mcp/test_server.py`, the scope
 `tests/services/test_session_scope.py`, the effects `tests/services/test_effect_service.py`; the

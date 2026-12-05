@@ -12,7 +12,7 @@ commits.
 |---|---|
 | `DocumentService` (`documents.py`) | the births, a worker's registration and its read, `publish()`, the document's row lock, versions, the turn's end |
 | `IngestService` (`ingest.py`) | an agent's save of a path of the tree, an item of Pilot's own closed by the save that writes its last open block's `done`; the faults of a text Pilot's own item is to be born with |
-| `RecordService` (`record.py`) | a person's answer, Done, undo, Read, Reviewed; Finish's close and the archive question's; the switch's Yes; a work item placed and done, and named for the claimed actions it does; a run's continuation released; the job after a close of an item of Pilot's own placed, and withdrawn by its Undo; a debrief's notice placed, and Pilot's lines on a debrief |
+| `RecordService` (`record.py`) | a person's answer, Done, undo, Read, Reviewed; Finish's close and the archive question's; the switch's Yes; a work item placed, done and closed for good, and named for the claimed actions it does and the blocks it researches; a run's continuation released; the job after a close of an item of Pilot's own placed, and withdrawn by its Undo; a debrief's notice placed, and Pilot's lines on a debrief |
 | `of_notice`, `stage_times` (`debriefs.py`) | the work items a debrief's notice carries or takes, and the time each one's stage took ([`work.md`](work.md#its-debriefs-notice)) |
 | `PlanService` (`plan.py`) | `plan.json`, rendered and saved; the deferrals without a home |
 | `TreeService` (`tree.py`) | what a path names, the bytes it must hold, its tree hash; the manifest |
@@ -62,18 +62,20 @@ The births, and a work item's placing, take the Item's `seq` from
 [`mcp.md`](mcp.md)), so that items in one project take theirs one at a time. A work item has no
 document:
 `RecordService.place_work(project, session, title, plan_task_id=None, *, repo=None, trigger=None,
-trigger_item_id=None)` writes its Item, kind `work`, created by its own `session` and sharing its
+trigger_item_id=None, trigger_note_id=None, brief=None)` writes its Item, kind `work`, created by its own `session` and sharing its
 id, on the plan's task when given (a task not in the plan is a `RecordNotFoundException`), and its
 Work, `autopilot` the project's switch as it stands and `repo` the repository it is placed by, none
 for one placed in an environment by name ([`sessions.md`](sessions.md)) and for a job, which has instead the `trigger` that started it and the Item that set it off,
-`trigger_item_id`, where it has one ([`work.md`](work.md));
+`trigger_item_id`, where it has one ([`work.md`](work.md)), and `brief`, the brief a worker's run
+`add_item` added keeps, whose file in the project's folder it tells the bus of before the timeline
+([`projection.md`](projection.md));
 `work_done(work_id, at)`, at its turn's end, a job's at its last, marks the Item done at `at`, by no
 one, cause `turn_ended`, under the Item's row lock, and leaves one done already, as Finish's close
 leaves it ([`sessions.md`](sessions.md)); it places no debrief's notice. A worker's run's notice is
 placed at the end of the pass after its turn, `debrief_notice_after_pass(project, job)`, in the
 caller's transaction, which holds the project's row exclusively: for the job after a worker's turn,
 the notice of the run whose turn it followed, through `place_debrief_notice(project, work_item)`,
-which the dev seed calls itself; `close_work`'s close for good places it too
+which the dev seed calls itself; `close_work`'s close for good of an open one places it too
 (`_place_debrief_notice`). It is placed where the Work's debrief completes and no notice carries the
 Work yet: an Item of the kind `debrief_notice`, created by Pilot, at the next `seq`, carrying that
 debrief and the debriefs of its subject that do not complete and no notice carries, each Work naming
@@ -276,16 +278,26 @@ merge carries the write to the file.
   ("Pilot calls off no ask on its own word"), a registered document, which its page's Cancel calls
   off, a notice ("a notice asks nothing, and takes its Read"), an item of any other kind or one no
   session of Pilot's own added ("it is no ask Pilot added"), and a done item.
-- `close_work(project, work_id, user, operation, *, note=None)`: a stopped work item's close for
-  good, a person's Close or Pilot's `stop_work` with its reason ([`work.md`](work.md)), in the
-  caller's transaction, which holds the project's row exclusively and the work item's Session: the
-  item done at once by `user`, cause `cancelled`, which offers no undo, and `note`, Pilot's reason,
-  its Work's `done_note`, and the debrief's notice its close places, no pass following it. No
-  document is closed, no job is placed and nothing continues its conversation. It refuses an archived project and a done item, "it is closed for good" for one
-  closed so (`done_refusal`, which a Resume reads too).
+- `close_work(project, work_id, user, operation, *, note=None)`: a work item's close for good, a
+  person's Close or Pilot's, through `stop_work` or `add_item`'s `replaces` with its reason
+  ([`work.md`](work.md#closed-for-good)), in the caller's transaction, which holds the project's row
+  exclusively and the work item's Session, `stopped` or `failed` while its item is open, or as it
+  stands where the item waits on its documents: the item done at once by `user`, cause
+  `cancelled`, which offers no undo, its done at its turn's end written anew where it had one, and
+  `note`, Pilot's reason, its Work's `done_note`. An open one has the debrief's notice its close
+  places, no pass following it; one whose turn had ended has its notice from the pass after that
+  turn, and the close places none. No document is closed, no job is placed and nothing continues
+  its conversation. It refuses an archived project and a done item that waits on no documents
+  (`close_refusal`): "it is closed for good" for one closed so and "it is done" for one done
+  otherwise (`done_refusal`, which a Resume reads too), "its conversation has gone on" for one done
+  at its turn's end that is not the latest run of its conversation, and "no document of its
+  conversation is open" for one whose conversation has none open. `waiting_on_documents(db,
+  run_ids)` gives the ids, among `run_ids`, of the workers' runs that wait on their documents, the
+  timeline's `waiting_on_documents`: done at their turn's end, in a project not archived, on the
+  two conditions `close_refusal` reads.
 - `fold(project, item, folded)`: a person's fold of an open item on the timeline, or its unfold
   ([`timeline.md`](timeline.md)), taken on an item the timeline draws as a box of its own: a prose
-  item but the opening, a worker's run, the setup's job while not retried, and a wait. The item's
+  item but the opening, a worker's run, the setup's job, and a wait. The item's
   row is held and read again, so a close committed before it refuses the fold; one that stands so
   already is taken and changes nothing. It raises `ProjectChanged` alone, never `timeline_moved`,
   the store's tree holding no fold. It refuses an archived project and a done item; the caller
@@ -335,13 +347,19 @@ routes refuse the app's controls on a held block before the record is reached
 ([`timeline.md`](timeline.md)).
 
 **A researched block** is a block of a registered document the pass left open for a work item that
-checks a fact its answer rests on, named in the `researches` of that work item's `add_item`, each
-naming a Research Assignment ([`record.md`](record.md)). `researchable(project, block_ids,
-operation)` checks the named blocks as `claimable` does, under the same locks: a block with an
-answer, a claim's included, or a `done` is refused, "block <id> of <path> is answered" or "… is
-done", of any kind; `research(project, work, blocks)` writes one row each once the work item is
-placed. The latest naming stands (`researches.standing()`, `backend/app/engine/researches.py`), and
-the block is held through that work item's run as a claimed action is.
+checks a fact its answer rests on, or for another task's work item already going whose change the
+run that asked it needs before it resumes, named in the `researches` of that work item's
+`add_item` or through `add_researches` ([`mcp.md`](mcp.md)), each naming a Research Assignment
+([`record.md`](record.md)). `researchable(project, block_ids, operation)` checks the named blocks as
+`claimable` does, under the same locks: a block with an answer, a claim's included, or a `done` is
+refused, "block <id> of <path> is answered" or "… is done", of any kind; `research(project, work,
+blocks)` writes one row each once the work item is placed, named at its Item's `created_at`, and
+`research_going(project, work, blocks, at, operation)` one each for a work item already going,
+named at `at`, refusing a block the work item names already, "it names block <id> of <path>
+already"; that the work item is a worker's run in flight is its caller's check. The latest naming
+stands, of namings at one instant the one whose work item has the highest `seq`
+(`researches.standing()`, `backend/app/engine/researches.py`), and the block is held through that
+work item's run as a claimed action is.
 
 Each refuses with `InvalidOperationException`, its message saying why: Pilot as the actor of an
 answer, an action's Done, Read, Reviewed or a Cancel, since Pilot answers in the file with `by:
@@ -434,12 +452,12 @@ already emitted in the transaction is delivered once.
 
 | Event | Emitted |
 |---|---|
-| `TreeHashMoved(path, hash)` | when a path's tree hash moved: a birth, a publish, a save, an attachment hung; `timeline.json` when what it shows moved, a done mark or its undo, a project's transition and a work item's or a job's environment or controller session set or cleared included; `plan.json` when a save moved its rendering; `chat.md` when a record it shows is written, and at a chat's or a conversation's open and close |
+| `TreeHashMoved(path, hash)` | when a path's tree hash moved: a birth, a publish, a save, an attachment hung; `timeline.json` when what it shows moved, a done mark or its undo, a project's transition and a work item's or a job's state moved or its environment or controller session set or cleared included; a brief's file at the placement of the worker's run that keeps it; `plan.json` when a save moved its rendering; `chat.md` when a record it shows is written, and at a chat's or a conversation's open and close |
 | `DocumentModified(project_id, path)` | on every save of a document, held or published; the record's own writes raise none |
 | `ErrorsRaised(project_id, path)` | on every held save |
 | `ErrorsResolved(project_id, path)` | on a clean save after a held one, and when a held `plan.json` is written down |
 | `ManifestChanged()` | when the set of syncing projects or their folders changed: a draft started from the plus, a project created, archived or brought back ([`projects.md`](projects.md)), and the sync's testing endpoint |
-| `ProjectChanged(project_id)` | when what the project's timeline, head or tab shows moved: with every `TreeHashMoved` of its `timeline.json` but one for a work item's or a job's environment or controller session alone (`ViewService.run_moved`); on a publish that changes the published text of an item, a record write on a held item included, of the handbook or of the project document; on a save that holds an item or ends its hold; on a save that makes its session a document's writer, on a late save that cuts its session's `turn` version, and for each document a turn's end lets go; on a save of `plan.json` that moved its rendering; on a pause, a resume, a join and a leave ([`projects.md`](projects.md)); on every move of one of its Sessions' state; on a chat's or a conversation's open and close ([`chats.md`](chats.md), [`conversations.md`](conversations.md)), and on a conversation's message whose send the controller failed, which moves its title on the timeline ([`conversations.md`](conversations.md#on-the-timeline)); on a registered document's failed read, and on a continuation released, which takes Undo from its run's documents ([`round-trip.md`](round-trip.md)). `ProjectEventService` sends it to the browsers ([`timeline.md`](timeline.md)), and it starts the project's notification reconcile ([`notifications.md`](notifications.md)) |
+| `ProjectChanged(project_id)` | when what the project's timeline, head or tab shows moved: with every `TreeHashMoved` of its `timeline.json` but one for a work item's or a job's state, environment or controller session alone (`ViewService.run_moved`); on a publish that changes the published text of an item, a record write on a held item included, of the handbook or of the project document; on a save that holds an item or ends its hold; on a save that makes its session a document's writer, on a late save that cuts its session's `turn` version, and for each document a turn's end lets go; on a save of `plan.json` that moved its rendering; on a pause, a resume, a join and a leave ([`projects.md`](projects.md)); on every move of one of its Sessions' state; on a chat's or a conversation's open and close ([`chats.md`](chats.md), [`conversations.md`](conversations.md)), and on a conversation's message whose send the controller failed, which moves its title on the timeline ([`conversations.md`](conversations.md#on-the-timeline)); on a registered document's failed read, and on a continuation released, which takes Undo from its run's documents ([`round-trip.md`](round-trip.md)). `ProjectEventService` sends it to the browsers ([`timeline.md`](timeline.md)), and it starts the project's notification reconcile ([`notifications.md`](notifications.md)) |
 | `WriteBackOwed(session_id)` | on a close that owes a registered document's text to its file, and on a Resume that owes a refused one again; the write-back service hears it ([`round-trip.md`](round-trip.md)) |
 | `WorkMoved(project_id, work_id)` | when what a work item's line shows of its Session moved: its state, its current line, its start, its error or its steps ([`work.md`](work.md)). `ProjectEventService` sends it with the work item's status |
 

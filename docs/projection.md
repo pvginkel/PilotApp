@@ -22,6 +22,7 @@ moves the folder ([`projects.md`](projects.md)). In a project's folder:
 | `journal.md` | the journal, Pilot's account of how the project's workflow runs go, born at Create ([`documents.md`](documents.md#the-handbook-the-journal-and-the-project-document)) | is ingested under the handbook's rules |
 | `items/<seq>-<slug>.md` | a prose item's document | is ingested; the opening's is reverted whole |
 | `inbox/<seq>-<slug>.md` | a worker's registered document, once its file was read | is ingested |
+| `briefs/<seq>-<slug>.md` | a worker's run's brief, the `brief` its placement gave exactly, without the server's lines after it in the run's first turn ([`mcp.md`](mcp.md)) | stores nothing |
 | `plan.json` | the plan, rendered from its rows | is parsed back into the rows |
 | `timeline.json` | the timeline, rendered from the rows | stores nothing |
 | `chat.md` | the project's chats and its conversations with sessions outside Pilot, rendered from their records ([`chats.md`](chats.md)) | stores nothing |
@@ -35,7 +36,10 @@ An item's file name is fixed when it is born: its `seq`, then the title it was a
 slug, its letters and digits made ASCII and lower-case and joined by hyphens, cut at a hyphen to at
 most 60 characters. With nothing left of the title it is `items/<seq>.md`. A registered document's
 is `inbox/<seq>-<slug>.md` the same way, from its file's name without its extension, and stands in
-the tree only once it has a text: one awaiting its read, or whose read failed, has no file there.
+the tree only once it has a text: one awaiting its read, or whose read failed, has no file there. A
+brief's is `briefs/<seq>-<slug>.md`, named from its run's Item as that Item's own file would be
+(`brief_path`), and stands there for every worker's run that keeps a brief, a run started before the
+brief was kept among them; a job, and a later run of a conversation, keep none.
 
 ## Hashes
 
@@ -45,7 +49,8 @@ hold, is:
 - for a document, its published hash, or its ingested hash while the path's latest save is held,
   so that the agent's file is left as the agent wrote it while the faults stand;
 - for a rendered file, the hash of its rendering;
-- for an attachment, its `sha256`.
+- for an attachment, its `sha256`;
+- for a brief, the hash of its text.
 
 `TreeService.read(path)` gives the bytes a path must hold with their tree hash,
 `TreeService.hashes(project)` every path of a folder with its tree hash, and
@@ -116,7 +121,7 @@ The values the agent writes from a closed list:
   - `done`: null while open, else `at`, `cause` (a done cause's code) and `by` (a handle, or null),
     and on a wait `note`, the brain's words at its close through `mark`, null after Finish's, and
     on a work item, a job's among them, `note`, Pilot's reason for closing it for good through
-    `stop_work`, null after any other close; an item's fold on the timeline is not here, nor
+    `stop_work` or `add_item`'s `replaces`, null after any other close; an item's fold on the timeline is not here, nor
     anywhere in the tree;
   - `attachments`: the `id` and `path` of each attachment hung on the item, in their order;
   - on a prose item alone, Pilot's notes and alert standing on it ([`mcp.md`](mcp.md)): `notes`, the
@@ -135,13 +140,18 @@ The values the agent writes from a closed list:
   - on a work item alone, a job's among them, its run's facts as the record holds them, each null
     where it holds none, under `add_item`'s names: `repo`, the repository it was placed by, null for
     a job and for a work item placed in an environment by name; `environment`, its environment's id;
-    `model` and `reasoning_effort`, as its placement set them; and `session`, its controller
-    session's name. Nothing is derived from them: no environment's name, no model resolved. The row
-    carries the run's facts and none of where the run stands, its state, how far it got or what it
-    waits on (D240). Each write that sets or clears a work item's or a job's environment or
-    controller session, at its start, a fresh Resume and a gone controller session replaced
-    ([`sessions.md`](sessions.md)), moves the file's hash, with no `ProjectChanged`
-    (`ViewService.run_moved`);
+    `model` and `reasoning_effort`, as its placement set them; `session`, its controller
+    session's name; `state`, its Session's state as stored, `held`, `starting`, `running`, `idle`,
+    `stopped`, `ended` or `failed`, a done run's too; `session_kind`, `job` for a job of Pilot's and
+    `work` for a worker's run (D317); and `brief`, the path within the folder of the brief file its
+    run shows, null for a job and where none is kept: a worker's run shows its own, and a later run
+    of a conversation its conversation's first run's, the lowest `seq` sharing its
+    `conversation_id` (D319). Nothing is derived from them: no environment's name, no model
+    resolved, not why a held run is held. The row carries the run's facts and its state, and none of
+    how far the run got or what it waits on (D240). Each write that moves a work item's or a job's
+    Session's state, or sets or clears its environment or controller session, at its start, a
+    fresh Resume and a gone controller session replaced ([`sessions.md`](sessions.md)), moves the
+    file's hash once it commits, with no `ProjectChanged` (`ViewService.run_moved`);
   - a debrief's notice these fields, its `path` null, and `notable`, Pilot's lines on the debriefs it
     carries, one text per work item that has them, in the work items' timeline order, `[]` where
     none has: no debrief is in the tree, neither a work item's nor what a notice carries
@@ -157,17 +167,24 @@ Rendered from the plan's rows:
 - `ticket` and `repo`, each null when the project has none;
 - `tasks`, the tasks in the plan in their order: `id`, `title`, `status` (`pending`,
   `in_progress` or `done`), and `notes`, the task's open notes;
-- `notes`, the plan's own open notes.
+- `notes`, the plan's own open notes;
+- `highest_note_number`, the highest number a note's id of the form `n<k>` carries among every
+  note the plan has held, struck ones counted, its digits read in decimal (`n07` is 7), 0 while
+  none has one. An id of any other form counts for nothing. `pilot.py`'s `plan note add` and `defer` number a new
+  note one above the higher of it and the open notes' own, so that a struck note's id is never
+  issued again.
 
 A note is `id`, `summary`, `content`, `refs` (the ids of the blocks it is about,
 `<item id>/<local id>`) and `created`; notes come in the order they were first saved. A removed
-task and a struck note are not in the file.
+task and a struck note are not in the file. A note's number is kept on its row
+(`plan_notes.note_number`, [`record.md`](record.md)), written when the save makes the row.
 
 A save of `plan.json` is the agent's way to change the plan, and the rows are the truth: its text
 is stored nowhere.
 
 - **Reading.** Strings are trimmed; a blank or null value is absent, and an absent list empty.
-  `created` is the record's, and a save's is ignored. `ticket` must match the setting
+  `created` is the record's, and a save's is ignored; so is `highest_note_number`, the save
+  carrying it or not, whatever its value. `ticket` must match the setting
   `TICKET_ID_PATTERN` whole (by default `[A-Z][A-Z0-9_]*-[1-9][0-9]*`). A task needs `id`, `title`
   and `status`, a note `id`, `summary` and `content`; no two tasks share an id, nor two notes. A
   task's title names the task alone, in at most 25 words as whitespace separates them; what it
@@ -185,8 +202,9 @@ is stored nowhere.
 - **Faults.** Any fault holds the save, and nothing changes. Besides the rules above: bytes that
   are not UTF-8, text that is not JSON (`NaN` and `Infinity` included), a key twice in one object,
   a string holding `\u0000` or an unpaired surrogate, a number too long to read, nesting too deep
-  to read, a value that is not an object, a key the file does not have, and a value of the wrong
-  type.
+  to read, a value that is not an object, a key the file does not have, a value of the wrong
+  type, and a note whose `n<k>` id carries a number over 9223372036854775807, the highest a note's
+  number can be.
 
 A clean save that differs from the rendering of the rows it wrote is answered with that rendering,
 so the agent's file comes back canonical.

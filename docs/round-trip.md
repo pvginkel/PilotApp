@@ -100,7 +100,8 @@ and the turn-end read (below), which makes its own document's blocks and can mov
 document of its run read before it, Pilot's while another document of the run awaits its read and
 the person's after the last read where no job follows it, after a Close for good or an Archive
 since. And those back to Pilot: a Resume, a Retry, a work item added with its `claims` or `researches`,
-and a clarification run placed. The instant is the move's own where it has one, a Stop's
+a work item already going named for blocks through `add_researches` ([`mcp.md`](mcp.md)), and a
+clarification run placed. The instant is the move's own where it has one, a Stop's
 `stopped_at`, a turn's end, a transition's, the lift's `lifted_at`, and the comparison's otherwise.
 A chat's turn end is not compared.
 
@@ -140,10 +141,13 @@ of session <id> no longer awaits its read`).
   its own transaction: one failing leaves the others.
 
 A run that stops or fails reads nothing: its documents await their reads until the run of its
-Resume ends. A stopped run closed for good ([`work.md`](work.md)) is read once the close commits, or
-once its stopped turn has ended, the relay telling the reads at each end of a stopped turn
-(`TurnEndReadService.run_closed`): it takes no Resume, so its documents would otherwise stay Pilot's
-for good. They are read and then the person's, and no job follows them. At STARTUP the job's reconcile runs the reads every Session owes, from the rows.
+Resume ends. A stopped or failed run closed for good ([`work.md`](work.md#closed-for-good)) is read
+once the close commits, or once its stopped turn has ended, the relay telling the reads at each end
+of a stopped turn (`TurnEndReadService.run_closed`): it takes no Resume, so its documents would
+otherwise stay Pilot's for good. They are read and then the person's, and no job follows them. A
+run closed for good while it waits on its documents was read at its turn's end, and the close
+changes none of that: a read still owed runs, and the job after its turn follows its last read, as
+it would have. At STARTUP the job's reconcile runs the reads every Session owes, from the rows.
 
 ## Pilot's job after the turn
 
@@ -184,7 +188,10 @@ write-back and the continuation follow as for any close.
 
 **A researched block.** A block whose answer rests on a fact the pass has not read it leaves
 unanswered and names in the `researches` of the work item that checks the fact
-([`mcp.md`](mcp.md)), which registers a document of what it found. The block is held as a claimed
+([`mcp.md`](mcp.md)), which registers a document of what it found. A block whose run's resume needs
+another task's work item already going to finish first, an image built or the run's environment
+restarted onto it, it leaves unanswered too and names to that work item through `add_researches`,
+the latest naming standing. The block is held as a claimed
 action is, and the job after that work item's turn, and the job after the turn of a continuation of
 its run, names the researched blocks in its brief, so that the pass routes them on what the run
 found ([`work.md`](work.md)).

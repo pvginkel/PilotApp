@@ -50,8 +50,10 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   `status_code` (`pending`, `in_progress`, `done`). A task is never deleted: a removed one keeps its row with
   `removed_at`, and loses its position.
 - `plan_notes`: a note on a task, or on the plan itself with no task: the agent's `note_id`,
-  `summary`, `content`, `created_at`. A note is never deleted either: a struck one keeps its row
-  with `deleted_at`. One open note per `note_id` and project; a note's task is of its own project.
+  `summary`, `content`, `created_at`, and `note_number`, the number an `n<k>` id carries in
+  decimal, null for an id of any other form, written with the row and never changed; `plan.json`'s
+  `highest_note_number` is the highest of a project's rows ([`projection.md`](projection.md)). A
+  note is never deleted either: a struck one keeps its row with `deleted_at`. One open note per `note_id` and project; a note's task is of its own project.
 - `plan_note_references`: the blocks a note's `refs` name.
 
 **The timeline and its documents**
@@ -152,9 +154,13 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   `autopilot`, the switch's setting at its brief, and `retried_by_id`, the job a person's Retry of
   this failed or stopped one placed: only a job is retried, never by itself, by a job of the same
   project, and a job retries one at most (`ck_work_retried_by`, `uq_work_retried_by_id`); and
-  `done_note`, Pilot's reason for closing a stopped work item for good, the words `stop_work` gave,
-  set with its Item's `done_at` at that close and never changed, null for one a person closed, one
-  done any other way and an open one ([`work.md`](work.md)); and `debrief`, the stage session's own
+  `done_note`, Pilot's reason for closing a work item for good, the words `stop_work` or
+  `add_item`'s `replaces` gave, set with its Item's `done_at` at that close and never changed, null
+  for one a person closed, one done any other way and an open one ([`work.md`](work.md)); `brief`,
+  the brief `add_item` gave a worker's run, as given, without the server's lines its first Turn has
+  after it, set with the Work and never changed, which only a worker's run has (`ck_work_brief`),
+  that only a run `add_item` or the testing route started has one, never a later run of its
+  conversation, being the server's ([`projection.md`](projection.md)); and `debrief`, the stage session's own
   account of how its run went, set once with its `debrief_entries` and never changed, which only a
   worker's run has (`ck_work_debrief`), that a Work has entries exactly when it has a debrief being
   the server's ([`work.md`](work.md#its-debrief)); `debrief_subject` and `debrief_completes`, the
@@ -176,10 +182,13 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
 - `claim_assignments`: a claimed action given to a work item, the `work` and the `block`, both the
   key, one row each time a work item is named for the block; never changed, and of a block's rows
   the one whose work item has the highest `seq` stands ([`engine.md`](engine.md)).
-- `research_assignments`: a block a work item checks a fact for, the `work` and the `block`, both
-  the key, indexed by `block`, one row each time a work item is named for the block in its
-  `researches`; never changed, and of a block's rows the one whose work item has the highest `seq`
-  stands ([`engine.md`](engine.md)).
+- `research_assignments`: a block a work item checks a fact for, or whose run's resume waits on
+  that work item's change, the `work` and the `block`, both the key, indexed by `block`, one row
+  each time a work item is named for the block, in its `researches` or through `add_researches`
+  while it is already going ([`mcp.md`](mcp.md)), and `named_at`, the naming's time, an
+  `add_item`'s its work item's Item's `created_at`; never changed, and of a block's rows the one
+  with the latest `named_at` stands, of namings at one instant the one whose work item has the
+  highest `seq` ([`engine.md`](engine.md)).
 - `progress_steps`: a step of a work item's list, as its run publishes it ([`work.md`](work.md)),
   the `work` and the step's `code` the key: `label`; `position`, its place in the list, from 1
   (`ck_progress_steps_position`), unique in the work item's list (`uq_progress_steps_work_id_position`),
@@ -556,7 +565,7 @@ undo and a confirmation reason, each read on its code's first lookup.
 | Table | Rows |
 |---|---|
 | `item_kinds` (`name`, `form`, `icon`) | prose: `opening`, `decision`, `confirmation`, `question`, `action`, `notice`, `document`, `review`, `archive_question`; work: `work`; wait: `card_wait`, `timed_wait`; debrief_notice: `debrief_notice` |
-| `done_causes` (`name`, `undo_offered`) | undo offered: `answered`, `marked`, `settled`; not: `turn_ended`, `finished`, `cancelled` (a run's documents a person's Cancel closed, an ask the chat called off on a person's word, a stopped work item closed for good), `withdrawn` (a job an Undo of its trigger item, or its wait's close, withdrew before its brief, which never ran) |
+| `done_causes` (`name`, `undo_offered`) | undo offered: `answered`, `marked`, `settled`; not: `turn_ended`, `finished`, `cancelled` (a run's documents a person's Cancel closed, an ask the chat called off on a person's word, a work item closed for good, a job its Retry replaced), `withdrawn` (a job an Undo of its trigger item, or its wait's close, withdrew before its brief, which never ran) |
 | `confirmation_reasons` (`name`, `asks_under_autopilot`, `description`) | asked only while auto pilot is off: `auto-pilot-off`, `rider`; asked under auto pilot too: `irreversible`, `product-hold`, `self-approval`, `standing-grant` |
 | `session_kinds` (`name`, `surface`, `on_timeline`) | `chat` (`pilot-store`, not on the timeline), `conversation` (`pilot-store`), `work` (`pilot-work`), `job` (`pilot-store`) |
 | `token_kinds` (`name`, `within_code`, the coarser kind it is part of) | within none: `input`, `cache_write`, `cache_read`, `output`; within `cache_write`: `cache_write_5m`, `cache_write_1h` |

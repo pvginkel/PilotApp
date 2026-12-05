@@ -205,7 +205,9 @@ the brain meets one shape whichever it reads:
   per task, `<task id> · <status> · <title>`, then ` · notes <note id>, <note id>` where it has open
   notes;
 - ``The open items, as `pilot.py items list --open` prints them:`` and a line per open item in
-  `seq` order, a job's own among them: `<seq> · <kind> · <title> · open`, then, where they hold,
+  `seq` order, a job's own among them: `<seq> · <kind> · <title> · open`, an open work item's, a
+  job's included, with its Session's state after `open`, as `timeline.json` holds it
+  (`5 · work · Write the importer · open · running`), then, where they hold,
   `for <handle>`, `step <task id>`, `urgent`, a wait's `due <stamp>` or `on <cards> for <states>`
   and its firings, `no firings` or `<n> firings` with `, <n> pending` for those no run has taken,
   then its document's path, or `no document` where none is published, and its id;

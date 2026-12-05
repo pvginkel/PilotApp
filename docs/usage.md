@@ -175,8 +175,9 @@ before a halt or a pause.
 
 **The hard stop.** While a halt whose setting is the hard stop holds, every decision of the watcher
 that finds a work item's Session `running` asks for the loop `start:hard-stop`
-(`SessionStartService.stop_halted`): each such Session, in `created_at` order and under its lock
-while it still runs and such a halt still holds, is stopped as Stop stops one
+(`SessionStartService.stop_halted`): each such Session, in `created_at` order and under its lock,
+its project's row taken shared before it ([`sessions.md`](sessions.md)), while it still runs and
+such a halt still holds, is stopped as Stop stops one
 ([`sessions.md`](sessions.md)), by Pilot, its `nudge_owed_at` the stop's time. So a work item the
 gate let through before the halt, or running at a restart, is stopped at the next decision, the
 tick at the latest. A `starting` one is left to send its turn first, and a held one stays held. Its
