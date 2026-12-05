@@ -55,6 +55,7 @@ const STORE_VERBS: Record<string, [string, string]> = {
   ask_writer: ['Asked the writer', 'Asking the writer'],
   note: ['Wrote a note', 'Writing a note'],
   alert: ['Raised an alert', 'Raising an alert'],
+  add_researches: ['Named blocks to a work item', 'Naming blocks to a work item'],
 };
 
 /** A worker's calls that publish its work item's steps. */

@@ -140,6 +140,7 @@ test.describe('A reply’s step lines', () => {
       ['register', 'mcp__pilot__register_document', { path: '/work/invented.md' }, 'Registering a document', 'Registered a document'],
       ['note', 'mcp__pilot__note', { item: 'invented', block: 'invented/D1', text: 'Invented.' }, 'Writing a note', 'Wrote a note'],
       ['alert', 'mcp__pilot__alert', { item: 'invented', text: 'Invented.', awaits: 'other/Q1' }, 'Raising an alert', 'Raised an alert'],
+      ['researches', 'mcp__pilot__add_researches', { item: 'invented', blocks: ['other/Q1'] }, 'Naming blocks to a work item', 'Named blocks to a work item'],
       // A call of Pilot's with no words of its own reads by its tool's name.
       ['unworded', 'mcp__pilot__invented_tool', {}, 'Using invented_tool', 'Used invented_tool'],
       ['steps', 'mcp__pilot__set_progress', { steps: [] }, 'Publishing its steps', 'Published its steps'],
