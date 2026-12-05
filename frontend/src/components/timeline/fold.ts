@@ -2,7 +2,7 @@
  * An open item's fold on the timeline (F12.3): the kind's label in its head folds it in its place,
  * and a press or Enter anywhere on it folded unfolds it. The fold is the item's, the record's, the
  * same for every member: each press is a write, and the screens read the item back. The timeline
- * alone offers it; an item drawn anywhere else, an item alone or an opened document, has no fold.
+ * alone offers it; an item drawn anywhere else, in an opened document, has no fold.
  * An archived project's items keep the folds they were left with and take neither (D012). Each is
  * a press that writes, one at a time across the app (use-press.ts). Their form events are
  * `timeline.fold`'s and `timeline.unfold`'s.

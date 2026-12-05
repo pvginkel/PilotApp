@@ -1,26 +1,27 @@
 /**
- * An item on a phone (F99, F13.9). Its address shows the item alone, full screen, as a view pushed
- * over the tabs (F98.4): the item as the timeline draws it, under the project's name and its plan
- * step, at most two lines, its option rows a thumb's height and
- * Other's console kept above the keyboard while it is typed in, answered in place as there; a
- * notification's link reached cold lies over the project's Timeline over the home, and an item no longer open
- * shows as it stands. A block's address shows its item alone at the block, or a card's document
- * at it; a quote's chip and a claimed action's link push the item alone over the tab they stand
- * on. A done line shows Undo alone among its actions, and a tap on it opens its view, whose head
- * carries Discuss, its title the way in from the keyboard; Undo undoes and opens nothing. A done
- * work item's Debrief stays on its line, its tap opening the debrief as a view, and its session
- * log's view carries it in its head, pushing the debrief over the log (F26.6, F26.9). An item's
- * head keeps Discuss at the end of its first line however the rest wraps, and puts "for <user>" on a
- * line of its own under the rest, led by its icon, on every kind; no row of it ends on a dot, each
- * dot going with the part after it, a part wider than the row wrapping behind its dot; and Urgent's
- * triangle stands centred on the capitals of the head's text, as the kind's icon. Off a phone the
- * line keeps its actions under the mouse, and the address is as it was.
+ * An item on a phone (F94.2, F13.9). Its address opens the project's Timeline tab at the item, as
+ * off a phone: its top at the top of the view and flashed, its option rows a thumb's height and
+ * Other's console kept above the keyboard while it is typed in, answered in place; a notification's
+ * link reached cold lies over the home, and so does an item's address gone to from the project's
+ * screen, a quote's chip on the Chat tab and a claimed action's link among them. A block's address
+ * opens the Timeline tab at the block, its section's heading at the top of the view, or a card's
+ * document at it; one naming no item leaves the Timeline at its end. A done line shows Undo alone
+ * among its actions, and a tap on it opens its view, whose head carries Discuss, its title the way
+ * in from the keyboard; Undo undoes and opens nothing. A done work item's Debrief stays on its
+ * line, its tap opening the debrief as a view, and its session log's view carries it in its head,
+ * pushing the debrief over the log (F26.6, F26.9). An item's head keeps Discuss at the end of its
+ * first line however the rest wraps, and puts "for <user>" on a line of its own under the rest, led
+ * by its icon, on every kind; no row of it ends on a dot, each dot going with the part after it, a
+ * part wider than the row wrapping behind its dot; and Urgent's triangle stands centred on the
+ * capitals of the head's text, as the kind's icon. Off a phone the line keeps its actions under the
+ * mouse, and the address is as it was.
  */
 
 import { randomUUID } from 'node:crypto';
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, makeUniqueToken } from '../support/helpers';
+import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
 import { debriefAddress } from '../support/page-objects/debrief-page';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
@@ -51,165 +52,157 @@ const ROTATING = 'Rotating the CI token';
 const CUT_OVER_PATH = '/work/Example/cut-over.md';
 const CUT_OVER = '# The cut-over\n\n```action id=A1\nanswer: Pilot does it\nby: agent\nat: 2026-10-20T09:00:00Z\n```\n\n```decision id=D1\noptions:\n  - Friday\n  - Monday\n```\n';
 const PHONE = { width: 390, height: 844 };
+const NOTICE = 'A notice that takes\n\na few lines\n\nof the timeline.\n';
+
+/** Enough notices after what is placed that a jump to it can put it at the top of the view. */
+async function notices(projects: Projects, id: string): Promise<void> {
+  for (let index = 0; index < 8; index += 1) {
+    await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: NOTICE });
+  }
+}
 
 type ItemKind = components['schemas']['InventedItemCreateSchema.6d6b324']['kind'];
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
-test.describe('The item alone on a phone', () => {
+test.describe('An item’s address on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a notification’s link reached cold shows the item alone over the whole screen, under the project’s name, its option rows a thumb’s height; Back lands on the project’s Timeline, and then on the home, never on the project before', async ({
+  test('a notification’s link reached cold opens the project’s Timeline tab at the item, its top at the top of the view, flashed, its option rows a thumb’s height; Back and the head’s arrow show the home, never the project before', async ({
     page,
     people,
     projects,
     timeline,
     overlay,
-    projectHead,
     phoneTabs,
+    shell,
   }) => {
     const me = await people.signIn();
     const before = await projects.makeWithSession({ name: makeUnique('Before'), members: [me.handle!] });
-    const name = makeUnique('Shelter');
-    const id = await projects.makeWithSession({ name, members: [me.handle!] });
+    const id = await projects.makeWithSession({ name: makeUnique('Shelter'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
+    await notices(projects, id);
     await timeline.open(before);
 
     await timeline.openAt(id, decision);
-    const alone = timeline.item(decision, overlay.alone);
-    await expect(alone.root).toHaveAttribute('data-state', 'open');
-    await expect(alone.title).toHaveText('Which shelter?');
-    await expect(overlay.title).toHaveText(name);
-    await expect(overlay.back).toBeVisible();
-    await expect(overlay.close).toHaveCount(0);
-    const [view, head, tabs] = await Promise.all([overlay.root, projectHead.root, phoneTabs.root].map(async (each) => (await each.boundingBox())!));
-    expect(view).toMatchObject({ x: 0, y: head.y, width: PHONE.width });
-    expect(view.y + view.height).toBe(tabs.y + tabs.height);
-    await expect(alone.block.options).toHaveCount(SHELTERS.length);
-    for (const row of [...(await alone.block.options.all()), alone.block.other]) {
+    const item = timeline.item(decision);
+    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(overlay.root).toHaveCount(0);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect(item.root).toHaveAttribute('data-state', 'open');
+    await expect(item.block.options).toHaveCount(SHELTERS.length);
+    for (const row of [...(await item.block.options.all()), item.block.other]) {
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     }
 
-    await overlay.back.tap();
-    await expect(overlay.root).toHaveCount(0);
-    await expect(page).toHaveURL(projectAddress(id));
-    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(timeline.item(decision).root).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL('/');
+    await expect(shell.home).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(item.root).toBeVisible();
+    await shell.homeButton.tap();
+    await expect(page).toHaveURL('/');
+    await expect(shell.home).toBeVisible();
   });
 
-  test('the item alone cuts a long plan step under the project’s name at two lines, ellipsized, its whole title its tooltip', async ({
-    people,
-    projects,
-    timeline,
-    overlay,
-  }) => {
-    const me = await people.signIn();
-    const step = `Pitch the shelter ${Array.from({ length: 22 }, (_, index) => `wordwordword${index}`).join(' ')}`;
-    const name = makeUnique('Long step');
-    const id = await projects.makeWithSession({ name, members: [me.handle!], tasks: [{ id: 'pitch', title: step, status: 'in_progress' }] });
-    const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: `---\nstep: pitch\n---\n\n${DECISION}` });
-    await timeline.openAt(id, decision);
-
-    await expect(timeline.item(decision, overlay.alone).root).toBeVisible();
-    await expect(overlay.title).toHaveText(name);
-    await expect(overlay.step).toHaveText(step);
-    await expect(overlay.step).toHaveAttribute('title', step);
-    const shown = await overlay.step.evaluate((element) => ({
-      lines: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
-      cut: element.scrollHeight > element.clientHeight,
-      // In the face and the size of the head's line under the name.
-      plain: (['fontFamily', 'fontSize'] as const).every((face) => getComputedStyle(element)[face] === getComputedStyle(element.parentElement!)[face]),
-      body: getComputedStyle(element).fontFamily === getComputedStyle(document.body).fontFamily,
-    }));
-    expect(shown).toEqual({ lines: 2, cut: true, plain: true, body: true });
-  });
-
-  test('answered, the item alone answers as the timeline’s does, and opened again it shows as it stands, its line opening its document over it', async ({
+  test('answered on the Timeline tab as anywhere on the timeline, the item is its done line, whose tap opens its document as a view over the Timeline at the item', async ({
     page,
     people,
     projects,
     timeline,
     overlay,
+    phoneTabs,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Answered'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
     await timeline.openAt(id, decision);
-    const alone = timeline.item(decision, overlay.alone);
+    const item = timeline.item(decision);
 
-    // A tap only chooses, here as on the timeline: its Send answers.
-    await alone.block.option('Tunnel').tap();
-    await expect(alone.block.option('Tunnel')).toHaveAttribute('data-chosen', 'true');
-    await expect(alone.root).toHaveAttribute('data-state', 'open');
-    await alone.block.answerSend.tap();
-    await expect(alone.root).toHaveAttribute('data-state', 'done');
-    await expect(alone.said).toHaveText('Tunnel');
-    await expect(alone.undo).toBeVisible();
+    // A tap only chooses: its Send answers.
+    await item.block.option('Tunnel').tap();
+    await expect(item.block.option('Tunnel')).toHaveAttribute('data-chosen', 'true');
+    await expect(item.root).toHaveAttribute('data-state', 'open');
+    await item.block.answerSend.tap();
+    await expect(item.root).toHaveAttribute('data-state', 'done');
+    await expect(item.said).toHaveText('Tunnel');
 
-    await page.reload();
-    await expect(alone.lineTitle).toHaveText('Which shelter?');
-    await alone.lineTitle.tap();
+    await item.lineTitle.tap();
     await expect(page).toHaveURL(documentAddress(id, decision));
     await expect(overlay.discuss).toBeVisible();
     await overlay.back.tap();
+    await expect(overlay.root).toHaveCount(0);
     await expect(page).toHaveURL(addressOf(id, decision));
-    await expect(alone.said).toHaveText('Tunnel');
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect(item.said).toHaveText('Tunnel');
   });
 
-  test('Other’s console stays above the keyboard while it is typed in, and sends the words as the answer', async ({ page, people, projects, timeline, overlay }) => {
+  test('on the Timeline tab, Other’s console stays above the keyboard while it is typed in, and sends the words as the answer', async ({
+    page,
+    people,
+    projects,
+    timeline,
+  }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Other'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
+    await notices(projects, id);
     await timeline.openAt(id, decision);
-    const alone = timeline.item(decision, overlay.alone);
+    const item = timeline.item(decision);
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
 
-    await alone.block.other.tap();
-    await expect(alone.block.field).toBeFocused();
+    await item.block.other.tap();
+    await expect(item.block.field).toBeFocused();
     // The keyboard opening: the page's viewport resizes its content to what the keyboard leaves.
     await page.setViewportSize({ width: PHONE.width, height: 300 });
-    await expect(alone.block.console).toBeInViewport({ ratio: 1 });
+    await expect(item.block.console).toBeInViewport({ ratio: 1 });
     // And the block's Send with it, in the row under the console.
-    await expect(alone.block.answerSend).toBeInViewport({ ratio: 1 });
+    await expect(item.block.answerSend).toBeInViewport({ ratio: 1 });
 
-    await alone.block.field.fill('A tent from the neighbours');
-    await alone.block.answerSend.tap();
-    await expect(alone.root).toHaveAttribute('data-state', 'done');
-    await expect(alone.said).toHaveText('A tent from the neighbours');
+    await item.block.field.fill('A tent from the neighbours');
+    await item.block.answerSend.tap();
+    await expect(item.root).toHaveAttribute('data-state', 'done');
+    await expect(item.said).toHaveText('A tent from the neighbours');
   });
 
-  test('a block’s address shows its item alone at the block, a card’s its document at it; an address naming no item says the item did not load', async ({
+  test('a block’s address opens the Timeline tab at the block, its folded section opened, its section’s heading at the top of the view and the block flashed; a card’s opens its document at it; one naming no item leaves the Timeline at its end', async ({
     page,
     people,
     projects,
     timeline,
     overlay,
+    phoneTabs,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Blocks'), members: [me.handle!] });
     const route = await projects.place(id, { kind: 'document', title: 'The route', text: ROUTE });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
+    await notices(projects, id);
 
-    // Its folded section opens, the view scrolled down to the block, which flashes; the other stays its line.
     await timeline.openAt(id, route, 'Q1');
-    const alone = timeline.item(route, overlay.alone);
-    const pitch = alone.blockAt('Q1');
+    const item = timeline.item(route);
+    const pitch = item.blockAt('Q1');
+    await expect(overlay.root).toHaveCount(0);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(pitch.root).toHaveClass(/\bflash\b/);
-    await expect(pitch.root).toBeInViewport();
-    expect(await overlay.scrollTop()).toBeGreaterThan(0);
-    await expect(alone.settledLine('Q1').root).toHaveCount(0);
-    await expect(alone.settledLine('D1').root).toHaveCount(1);
+    await expect(item.settledLine('Q1').root).toHaveCount(0);
+    await expect(item.settledLine('D1').root).toHaveCount(1);
+    await expect.poll(() => timeline.topOf(item.settledHead('Q1').root)).toBe(BLOCK_MARGIN);
 
     await page.goto(addressOf(id, trip, 'A1'));
     await expect(overlay.document).toBeVisible();
-    await expect(overlay.alone).toHaveCount(0);
     await expect(overlay.blockAt('A1').root).toBeInViewport();
 
-    await page.goto(addressOf(id, randomUUID()));
-    await expect(overlay.failed).toHaveText('The item did not load.');
+    await timeline.openAt(id, randomUUID());
+    await expect(overlay.root).toHaveCount(0);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
+    await expect(timeline.root.locator('.fresh, .flash')).toHaveCount(0);
   });
 
-  test('a quote’s chip going to an item pushes it alone over the Chat tab, which Back shows again', async ({
+  test('a quote’s chip on the Chat tab goes to the item on the Timeline tab, flashed; Back shows the home', async ({
     page,
     people,
     projects,
@@ -222,19 +215,23 @@ test.describe('The item alone on a phone', () => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Quoted'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
+    await notices(projects, id);
     await chats.start(id, `<quoted_item id="${decision}">Which shelter?</quoted_item id="${decision}"> Still open?`);
     await timeline.open(id);
 
     await phoneTabs.tab('chat').tap();
     await chat.quotes.first().tap();
     await expect(page).toHaveURL(addressOf(id, decision));
-    await expect(timeline.item(decision, overlay.alone).root).toBeVisible();
-    await page.goBack();
     await expect(overlay.root).toHaveCount(0);
-    await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    const item = timeline.item(decision);
+    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await page.goBack();
+    await expect(page).toHaveURL('/');
   });
 
-  test('a claimed action’s link pushes the work item that does it alone over the Timeline', async ({
+  test('a claimed action’s link goes to the work item that does it on the Timeline, flashed', async ({
     page,
     people,
     projects,
@@ -260,11 +257,12 @@ test.describe('The item alone on a phone', () => {
 
     await timeline.item(document).blockAt('A1').held.pilots.tap();
     await expect(page).toHaveURL(addressOf(id, rotating));
-    await expect(timeline.item(rotating, overlay.alone).root).toBeVisible();
-    await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(projectAddress(id));
+    await expect(timeline.item(rotating).root).toHaveClass(/\bfresh\b/);
+    await expect(timeline.item(rotating).root).toBeInViewport();
+    await page.goBack();
+    await expect(page).toHaveURL('/');
   });
 });
 

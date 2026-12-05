@@ -26,7 +26,7 @@
  * undone (F21.6). A draft's
  * block in the Draft tab is answered in place, as a document's is (F47.4), its Discuss quoting it
  * into the definition chat (F39.1). A one-ask item's block is answered on its Send (F32.3),
- * wherever it is drawn, on the timeline, in the item's tab or view, in the item alone: a press on a
+ * wherever it is drawn, on the timeline or in the item's tab or view: a press on a
  * decision's row, a confirmation's Yes or No or an action's option only chooses, the choice kept in
  * the browser (use-choice.ts), and the block's one Send sends it; a question's Send and an
  * action's Done are that one control already. Where the item's close starts Pilot's work, as the

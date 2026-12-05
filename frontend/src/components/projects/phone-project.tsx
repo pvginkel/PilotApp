@@ -9,8 +9,8 @@
  * handbook under the project document; Plan the plan popover's content as a page (F3.7), which the
  * head's donut shows too. The Timeline, or a draft's Chat, keeps its place under the other tabs.
  * What opens from a tab is a view pushed over the head and the tabs (F98.4), a view opened from a
- * view on top of it; an item's address is the item alone (F99), a view too, and never the timeline
- * gone to the item. Discuss and *In the chat* anywhere on it show the Chat tab, a draft's its
+ * view on top of it; an item's address, and a block's whose item is no card, is the Timeline gone to
+ * the item or the block. Discuss and *In the chat* anywhere on it show the Chat tab, a draft's its
  * Chat, and an ask of the draft gone to the Draft tab at it, every view taken off first. The tab
  * and the views are the entry's in the browser's history, and a view keeps its scroll while another
  * lies over it (`use-phone-tab.ts`).
@@ -40,15 +40,18 @@ interface PhoneProjectProps {
   projectId: string;
   /** The project's head, once read. */
   project: Project | undefined;
-  /** Whether a view the address opens lies over the screen. */
-  overlaid: boolean;
+  /** Whether a view the address opens lies over the screen; null while a read says whether one does. */
+  overlaid: boolean | null;
+  /** The item or the block the address goes to on the Timeline. */
+  goneTo: { item: string; block: string | null } | null;
   /** The view the address opens. */
   children: ReactNode;
 }
 
-export function PhoneProject({ projectId, project, overlaid, children }: PhoneProjectProps) {
+export function PhoneProject({ projectId, project, overlaid: opens, goneTo, children }: PhoneProjectProps) {
   const draft = project?.state === 'draft';
-  const { tab, show, home, views, back, scroll, keep } = usePhoneTab(draft, overlaid);
+  const { tab, show, home, views, back, scroll, keep } = usePhoneTab(draft, opens);
+  const overlaid = opens === true;
   const { address } = useShownProject();
   const documents = usePanelDocuments(projectId);
   const unread = useChatDot(projectId);
@@ -89,7 +92,7 @@ export function PhoneProject({ projectId, project, overlaid, children }: PhonePr
                       end={<CreateProject project={project} />}
                     />
                   ) : (
-                    <Timeline projectId={projectId} address={null} inert={overlaid || away} />
+                    <Timeline projectId={projectId} address={goneTo} inert={overlaid || away} />
                   )}
                   {(tab === 'chat' || tab === 'documents' || tab === 'draft') && (
                     <PhonePanel projectId={projectId} draft={draft} members={project.members} tab={tab} documents={documents} covered={overlaid} />

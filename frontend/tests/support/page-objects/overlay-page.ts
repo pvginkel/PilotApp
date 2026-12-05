@@ -18,9 +18,7 @@ import { projectAddress } from '../projects';
  * over "Attachment of “<item>”", its document a link there; its body the attachment by its type.
  * On a phone it is a view (F98.4): Back is its arrow, with no maximize, cross or backdrop. Showing the handbook, the journal or the project document (F129.4, F169.4, F37.4), its head is the title over
  * the project and what it is; its body the prose, its links to the project's attached material
- * among it, and Pilot's dots, or *Empty*. Showing the item
- * alone on a phone (F99), its head is the project's name over the item's step; its body the item as
- * the timeline draws it (`TimelinePage.item(id, overlay.alone)`).
+ * among it, and Pilot's dots, or *Empty*.
  */
 export class OverlayPage {
   readonly root: Locator;
@@ -69,8 +67,6 @@ export class OverlayPage {
   readonly writing: Locator;
   readonly empty: Locator;
   readonly failed: Locator;
-  /** The item alone (F99), which `TimelinePage.item` reads within. */
-  readonly alone: Locator;
   /** A registered document's body while it awaits its read. */
   readonly unread: Locator;
   /** The strip under the head while the document is Pilot's (F28.9). */
@@ -145,7 +141,6 @@ export class OverlayPage {
     this.writing = this.root.getByTestId('timeline.writing');
     this.empty = this.root.getByTestId('overlay.empty');
     this.failed = this.root.getByTestId('overlay.failed');
-    this.alone = this.root.getByTestId('item-alone');
     this.unread = this.root.getByTestId('overlay.unread');
     const strip = this.root.getByTestId('overlay.pilot-strip');
     this.strip = {

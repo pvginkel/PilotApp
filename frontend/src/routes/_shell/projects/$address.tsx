@@ -29,9 +29,9 @@
  * beside it do, at the narrow width as on a wide window (F98.2), and so does what lies under the
  * session log's popover. On a phone the screen
  * is its own (`PhoneProject`), its tabs at the bottom standing for the panel, whose state it leaves
- * alone, and what the address opens a view pushed over them (F98.4): there an item's address, and
- * a block's whose item is read and no card, opens the item alone (F99) rather than the timeline at
- * it. The router keeps the screen showing until the project's head and its timeline, or a draft's
+ * alone, and what the address opens a view pushed over them (F98.4), but for an item's address, and
+ * a block's whose item is no card, which opens its Timeline tab at the item or the block (F94.2).
+ * The router keeps the screen showing until the project's head and its timeline, or a draft's
  * chats, are read, and what an address under it opens as a document, its document; the project's
  * tab in the list reads them on hover or touch (`screen-reads.ts`).
  */
@@ -43,7 +43,6 @@ import { ItemAttachmentOverlay, ProjectAttachmentOverlay } from '@/components/ov
 import { ConversationOverlay } from '@/components/overlay/conversation-overlay';
 import { DebriefOverlay } from '@/components/overlay/debrief-overlay';
 import { DocumentOverlay } from '@/components/overlay/document-overlay';
-import { ItemOverlay } from '@/components/overlay/item-overlay';
 import { HandbookOverlay, JournalOverlay, ProjectDocumentOverlay } from '@/components/overlay/project-document-overlay';
 import { SessionLogOverlay } from '@/components/overlay/session-log-overlay';
 import { Panel } from '@/components/panel/panel';
@@ -124,11 +123,6 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const loose = itemId === undefined && documentId === undefined ? (attachmentId ?? null) : null;
   // A card's block opens its document, not the timeline at it.
   const goneTo = itemId === undefined || attached !== null || opened !== null ? null : { item: itemId, block: blockId ?? null };
-  // A block's address waits for the read, which says whether its item is a card.
-  const alone =
-    phone && itemId !== undefined && attached === null && opened === null && (blockId === undefined || addressed !== undefined)
-      ? { itemId, block: blockId ?? null }
-      : null;
   const handbook = route === '/_shell/projects/$address/handbook';
   const journal = route === '/_shell/projects/$address/journal';
   const projectDocument = route === '/_shell/projects/$address/project-document';
@@ -152,14 +146,16 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
       <SessionLogOverlay projectId={projectId} sessionId={sessionId} />
     );
   if (phone) {
+    // A block's address waits for the read, which says whether its item is a card.
     const overlaid =
-      opened !== null || attached !== null || loose !== null || alone !== null || handbook || journal || projectDocument || log !== null;
+      blockId !== undefined && addressed === undefined
+        ? null
+        : opened !== null || attached !== null || loose !== null || handbook || journal || projectDocument || log !== null;
     return (
       <ShownProjectContext.Provider value={shown}>
         <Estimates projectId={projectId} />
-        <PhoneProject projectId={projectId} project={data} overlaid={overlaid}>
+        <PhoneProject projectId={projectId} project={data} overlaid={overlaid} goneTo={goneTo}>
           {documents}
-          {alone !== null && <ItemOverlay projectId={projectId} project={data} {...alone} />}
           {log}
         </PhoneProject>
       </ShownProjectContext.Provider>

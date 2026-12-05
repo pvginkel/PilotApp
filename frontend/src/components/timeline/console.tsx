@@ -3,7 +3,7 @@
  * its border, Ctrl+Enter sending (F110), its words kept in the browser until sent (F133). It lies
  * under everything else in Esc's order, and Esc in its field closes it too. While its field has the
  * focus, the window shrinking under it — a phone's keyboard opening, which the page's viewport
- * meets by resizing its content — brings it back into view, above the keyboard (F99). Other's
+ * meets by resizing its content — brings it back into view, above the keyboard. Other's
  * (F17.2, F19.4, F21.2) and a No's reason (F22.3) are consoles. In a one-ask item it has no Send of
  * its own: its words go with the block's Send, which Ctrl+Enter in its field is, and its cross
  * gives the choice back (F32.3).

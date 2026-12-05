@@ -1,20 +1,21 @@
 /**
  * The phone's tab and the views pushed over it (F98.3 to F98.5), kept in the browser's history
  * entry and nothing of it in the browser's storage, so that Back and a reload find them. A
- * project's first entry, its Timeline's, lies on the home's (`use-phone-home.ts`), the home's put
- * under it where it does not, so that Back from the Timeline, and the head's arrow from any tab,
- * show the home, never the project before. Leaving
+ * project's Timeline's entry, at its own address or at an item's or a block's the Timeline goes to,
+ * lies on the home's (`use-phone-home.ts`), the home's put under it where it does not — reached
+ * cold, a notification's link among them, or gone to from the project's screen — so that Back from
+ * the Timeline, and the head's arrow from any tab, show the home, never the project before. Leaving
  * the Timeline, or a draft's Chat in its place, is an entry of its own, pushed over the Timeline's;
  * a change between the other tabs replaces it, so that Back from any of them shows the Timeline,
  * and on the Timeline Back is the browser's own. An entry that keeps no tab shows the Timeline, and
  * every address gone to keeps none: a project opens on its Timeline, always, and a draft on its
  * Chat. A view, an address the project's route opens over its screen, is an entry of its own,
  * pushed over the one it was opened from, whose tab it keeps under it, a view over a view on top of
- * it; Back takes it off. A view's address reached cold — a notification's link, a link from another
- * app, a typed address — lies over the project's Timeline, entries of the home and the Timeline put
- * under it, so that Back lands there and then on the home. A view is kept by its path within the project (`project-paths.ts`), the
- * same at each of the project's addresses. The panel the desktop keeps per project is neither read
- * nor changed.
+ * it; Back takes it off. A view's address reached cold — a link from another app, a typed
+ * address — lies over the project's Timeline, entries of the home and the Timeline put under it, so
+ * that Back lands there and then on the home. A view is kept by its path within the project
+ * (`project-paths.ts`), the same at each of the project's addresses. The panel the desktop keeps
+ * per project is neither read nor changed.
  * A view keeps its scroll while another lies over it, as long as the page (R22): Back finds it
  * where it was left, and a view opened afresh, or reloaded, starts at its top.
  */
@@ -79,8 +80,8 @@ const scrolls = new Map<string, number>();
 /** What an entry shows on a phone: the tab under the views, and the views. */
 interface Shown {
   location: ParsedLocation;
-  /** Whether a view shows at it. */
-  overlaid: boolean;
+  /** Whether a view shows at it; null while a read says whether one does. */
+  overlaid: boolean | null;
   /** The tab as the entry keeps it, none for the Timeline. */
   kept: Exclude<PhoneTab, 'timeline'> | undefined;
   views: string[];
@@ -88,7 +89,7 @@ interface Shown {
   unsaid: 'pushed' | 'cold' | null;
 }
 
-function shownAt(location: ParsedLocation, overlaid: boolean, below: Shown | null): Shown {
+function shownAt(location: ParsedLocation, overlaid: boolean | null, below: Shown | null): Shown {
   const { state } = location;
   const shown = { location, overlaid, kept: state.phoneTab, unsaid: null };
   if (!overlaid) return { ...shown, views: [] };
@@ -102,9 +103,10 @@ function shownAt(location: ParsedLocation, overlaid: boolean, below: Shown | nul
 
 /**
  * The tab of the shown project's screen and the views over it, a draft's if `draft`, a view showing
- * if `overlaid`; a new project's screen, outside the project's route, shows no view.
+ * if `overlaid`, null while the project's route reads whether its address opens one; a new
+ * project's screen, outside the project's route, shows no view.
  */
-export function usePhoneTab(draft: boolean, overlaid: boolean): PhoneScreen {
+export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScreen {
   const project = useContext(ShownProjectContext);
   const router = useRouter();
   const location = useLocation();
@@ -158,8 +160,8 @@ export function usePhoneTab(draft: boolean, overlaid: boolean): PhoneScreen {
     const { history } = router;
     const { state } = shown.location;
     const key = state.__TSR_key;
-    // An address under the project's is a view, once the route has read whether it is a card's.
-    const first = pathWithin(shown.location.pathname) === '' && state.overTimeline !== true && state.overHome !== true;
+    // An address that opens no view is the Timeline's, once the route has read whether it is a card's.
+    const first = shown.overlaid === false && state.overTimeline !== true && state.overHome !== true;
     if ((shown.unsaid === null && !first) || said.current === key || history.location.state.__TSR_key !== key) return;
     said.current = key;
     const href = history.location.href;

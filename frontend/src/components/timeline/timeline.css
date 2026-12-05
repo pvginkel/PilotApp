@@ -754,6 +754,8 @@
 
   @media (max-width: 900px) {
     .feed-inner { padding: 12px 12px; }
+    /* On the Timeline tab an open item's option rows are a thumb's height. */
+    .feed .option { min-height: 48px; align-content: center; }
     /* On the phone what Pilot does, and Pilot's job with its Retry, take a row of their own under
        the title, the dot 4px in from the title's left edge. */
     .line .pilots-slot { display: flex; order: 9; flex-basis: 100%; gap: 4px; margin: 0 0 2px 22px; }

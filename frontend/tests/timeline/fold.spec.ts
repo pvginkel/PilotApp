@@ -4,8 +4,8 @@
  * it taking nothing; a press or Enter anywhere on it unfolds it. Every open box folds, and no done
  * line, nor the opening. The fold is the item's, the record's: it shows live on every other page and
  * over a reload, the item's close clears it, so that an Undo brings it back unfolded, and an
- * archived project's items keep theirs and take no press. The item alone, a phone's view, has no
- * fold.
+ * archived project's items keep theirs and take no press. On a phone a folded item's address goes
+ * to it folded on the Timeline tab, as off a phone.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -340,20 +340,29 @@ test.describe('An open item’s fold on a phone', () => {
     expect(await heightOf(item.root)).toBe(whole);
   });
 
-  test('the item alone has no fold: a folded item opened at its address is drawn whole, its kind no button', async ({ people, projects, timeline, overlay }) => {
+  test('a folded item’s address opens the Timeline tab at it, folded, its top at the top of the view and flashed, as off a phone', async ({
+    people,
+    projects,
+    timeline,
+    overlay,
+    phoneTabs,
+  }) => {
     const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Alone'), members: [me.handle!] });
+    const id = await projects.makeWithSession({ name: makeUnique('Folded'), members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
+    for (let index = 0; index < 12; index += 1) await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: LONG });
     await timeline.open(id);
-    await timeline.item(decision).kind.click();
-    await expect(timeline.item(decision).root).toHaveAttribute('data-folded', 'true');
+    const item = timeline.item(decision);
+    await item.root.scrollIntoViewIfNeeded();
+    await item.kind.tap();
+    await expect(item.root).toHaveAttribute('data-folded', 'true');
 
     await timeline.openAt(id, decision);
-    const alone = timeline.item(decision, overlay.alone);
-    await expect(alone.root).toHaveAttribute('data-folded', 'false');
-    await expect(alone.fold).not.toHaveAttribute('inert', '');
-    await expect(alone.kind).toHaveJSProperty('tagName', 'SPAN');
-    await expect(alone.block.option('Dome')).toBeEnabled();
+    await expect(overlay.root).toHaveCount(0);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect(item.root).toHaveAttribute('data-folded', 'true');
+    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     expect((await projects.item(id, decision)).folded).toBe(true);
   });
 });
