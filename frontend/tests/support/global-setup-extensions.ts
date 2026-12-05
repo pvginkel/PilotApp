@@ -5,10 +5,12 @@
  * This file is never overwritten by template updates.
  */
 
+import type { FullConfig } from '@playwright/test';
 import { holdTestSuiteLock } from './test-suite-lock';
 
-/** The app's setup of a Playwright run. */
-export async function loadAppGlobalSetup(): Promise<void> {
+/** The app's setup of a Playwright run, given the run's resolved config. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- used once the lock reads the workers
+export async function loadAppGlobalSetup(_config: FullConfig): Promise<void> {
   // One run at a time across the project's environments, held until this runner ends.
   await holdTestSuiteLock();
 }
