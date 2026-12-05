@@ -4959,6 +4959,30 @@ class TestPilotStoreServiceAddResearches:
         assert _effects(session) == []
         assert read_records(session, job.id, limit=10) == []
 
+    def test_the_projects_screens_move_once_the_naming_commits(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """The block's line on an open timeline names the run from the
+        commit, not from whatever moves the project next."""
+        job = _brain(session, project, environment, "job")
+        document = _registered(session, container, project, environment)
+        run = _going(session, container, project, "running")
+        brain, run_id, blocks = _admitted(job), run.id, [f"{document.id}/D1"]
+        project_id = project.id
+        with scoped_session(container):
+            pass
+        engine_events.clear()
+
+        with scoped_session(container):
+            _service(container).add_researches(brain, run_id, blocks)
+
+        assert ProjectChanged(project_id) in engine_events
+
     def test_a_chat_names_them_too_and_the_answer_lists_every_block_named(
         self,
         session: DbSession,
