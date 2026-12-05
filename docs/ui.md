@@ -294,8 +294,10 @@ In `src/components/shared/`:
   on its button too, and its content may be a function of `close`, for an action in it that closes
   it. It drops from its button and runs to 12px short of the edge of what it is seen in, the nearest
   pane that scrolls it, else the window, scrolling past that; where, as it opens, it does not fit
-  below and has more room above, it opens above its button. `onOpened` is called with it once it
-  has its height.
+  below and has more room above, it opens above its button. Where it would run past the window's
+  right edge, as one dropped from a button at a line's end on a phone does, it moves left to 12px
+  short of it, never past the window's left edge. `onOpened` is called with it once it has its
+  height.
 - `StepsButton({steps, name, anchorClassName, testId, popoverTestId})` (`steps-button.tsx`): a list
   of steps behind a button, the plan's step button and a work item's progress button alike
   ([`projects.md`](projects.md), [`work.md`](work.md)), each step `{id, title, mark, notes?, why?}`, its
@@ -363,7 +365,8 @@ In `src/components/shared/`:
   (D168, D320, D312; [`work.md`](work.md), [`conversations.md`](conversations.md)): the environment's name in the mono
   face, going nowhere, its full name its tooltip; at 600px and below its server icon alone, a button
   named after the environment, whose tap opens a `Popover` under it with the full name, dropped from
-  the icon's left edge and wrapped short of the screen's (`shared.css`). Its popover and its icon
+  the icon's left edge, wrapped short of the screen's and moved left where it would still run past
+  it, as after the session log head's title (`shared.css`). Its popover and its icon
   take `testId` with `.popover` and `.icon`.
 - `LinkedText`: below.
 - `Markdown({text, className?, deltas?, documentLink?})`: GFM (react-markdown with remark-gfm)

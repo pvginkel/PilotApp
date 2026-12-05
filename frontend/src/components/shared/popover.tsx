@@ -2,7 +2,7 @@
  * A popover that drops from its button (the mockup's `.plan-pop`): it closes on a press outside
  * it, on Esc, on its button, and on an action in it that calls `close`; it scrolls inside what
  * holds it, the window or the pane that scrolls it, opening above its button where it does not fit
- * below and has more room there.
+ * below and has more room there, and moves left where it would run past the window's right edge.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -52,6 +52,11 @@ export function Popover({ label, anchorClassName, className, testId, trigger, on
       own.style.bottom = `calc(100% + ${GAP}px)`;
     }
     own.style.maxHeight = `${up ? above : below}px`;
+    // It keeps 12px short of the window's right edge, as one whose button stands at a line's end
+    // would not, never moving past its left.
+    const { left, right } = own.getBoundingClientRect();
+    const past = Math.min(right - (window.innerWidth - EDGE), left - EDGE);
+    if (past > 0) own.style.transform = `translateX(-${past}px)`;
     opened.current?.(body.current!);
   }, [open]);
 
