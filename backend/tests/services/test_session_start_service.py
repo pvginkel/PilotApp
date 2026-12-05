@@ -8252,10 +8252,13 @@ def _ended_run(
     fake: _Recording,
     project: Project,
     plan_task_id: str | None = None,
+    *,
+    ended_at: datetime | None = None,
 ) -> models.Session:
     """A work item's run in an environment of Pilot's own, on the plan's task
     `plan_task_id` when given, stopped by its timer, its claim ended, its turn
-    ended on its conversation and its work item done (decision 44)."""
+    ended on its conversation, at `ended_at` when given, else now, and its
+    work item done (decision 44)."""
     fake.add_environment(RUN_ENV, name=SLUG, repo=REPO, status="stopped")
     db.add(
         Environment(
@@ -8287,7 +8290,7 @@ def _ended_run(
     db.flush()
     records = container.record_service()
     records.place_work(project, run, "Refining the camp", plan_task_id, repo=REPO)
-    records.work_done(run.id, datetime.now(UTC))
+    records.work_done(run.id, ended_at or datetime.now(UTC))
     return run
 
 
@@ -8601,12 +8604,17 @@ class TestContinueRun:
 
 @pytest.mark.usefixtures("continues")
 def _waiting_run(
-    db: DbSession, container: ServiceContainer, fake: _Recording, project: Project
+    db: DbSession,
+    container: ServiceContainer,
+    fake: _Recording,
+    project: Project,
+    *,
+    ended_at: datetime | None = None,
 ) -> tuple[models.Session, Item, Item]:
-    """A work item's run whose turn ended on its conversation and waits on its
-    two documents, read at its end and open (DB 345): the run, its
-    refinement and its survey."""
-    run = _ended_run(db, container, fake, project)
+    """A work item's run whose turn ended on its conversation, at `ended_at`
+    when given, and waits on its two documents, read at its end and open (DB
+    345): the run, its refinement and its survey."""
+    run = _ended_run(db, container, fake, project, ended_at=ended_at)
     refinement = _read_at_its_end(
         db, container, fake, project, run, REFINEMENT, REFINEMENT_TEXT
     )
@@ -8663,7 +8671,13 @@ class TestCloseOfARunWaitingOnItsDocuments:
         """DB 651: its done state is written anew at the close; its read, the
         job after its turn and its debrief's notice are its turn's end's, and
         the close makes none of them."""
-        run, refinement, survey = _waiting_run(session, container, fake, project)
+        run, refinement, survey = _waiting_run(
+            session,
+            container,
+            fake,
+            project,
+            ended_at=datetime.now(UTC) - timedelta(hours=1),
+        )
         give_debrief(session, run)
         before = datetime.now(UTC)
 

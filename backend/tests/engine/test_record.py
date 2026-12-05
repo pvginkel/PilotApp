@@ -8,7 +8,7 @@ notice a work item's done places (DB decision 82)."""
 
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pilot_dsl
 import pytest
@@ -2894,15 +2894,19 @@ CONTINUED = (
 
 
 def _ended_run(
-    container: ServiceContainer, project: Project, run: models.Session
+    container: ServiceContainer,
+    project: Project,
+    run: models.Session,
+    at: datetime | None = None,
 ) -> models.Session:
     """`run` placed as a work item whose run ended on its conversation, its
-    work item done at its turn's end (decision 44)."""
+    work item done at its turn's end (decision 44), `at` when given, else
+    now."""
     run.conversation_id = "conv-1"
     run.state_code = SessionState.IDLE
     records = container.record_service()
     records.place_work(project, run, "Refining the camp", repo="example/Example")
-    records.work_done(run.id, datetime.now(UTC))
+    records.work_done(run.id, at or datetime.now(UTC))
     return run
 
 
@@ -4601,9 +4605,9 @@ class TestRecordServiceCloseOfARunWaitingOnItsDocuments:
     ) -> None:
         """DB 346, 651: `done_at` the close's time, `cancelled`, by Pilot,
         its reason its note; its document stays open."""
-        run = _ended_run(container, project, project_session)
+        turned = datetime.now(UTC) - timedelta(hours=1)
+        run = _ended_run(container, project, project_session, turned)
         decision, _ = _registered(session, container, project, run, DECISION)
-        turned = session.get_one(Item, run.id).done_at
         pilot = _agent(session)
 
         container.record_service().close_work(
@@ -4611,8 +4615,8 @@ class TestRecordServiceCloseOfARunWaitingOnItsDocuments:
         )
 
         item = session.get_one(Item, run.id)
-        assert item.done_at is not None and turned is not None
-        assert item.done_at >= turned.replace(microsecond=0)
+        assert item.done_at is not None
+        assert item.done_at > turned
         assert _done(item) == (item.done_at, "cancelled", pilot.id)
         assert session.get_one(Work, run.id).done_note == self.REASON
         assert decision.done_at is None
