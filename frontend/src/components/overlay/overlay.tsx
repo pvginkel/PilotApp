@@ -15,8 +15,9 @@
  * Its body keeps its scroll while what it shows is read again, and starts at its top for each thing
  * it shows afresh. A segment in it goes to
  * its block in its body, which flashes (F33), and opened at a block it goes there once its body
- * draws it; either opens the block's collapsed section (F31.5). Its head carries Discuss, quoting
- * what it shows (F39.1), after Pilot's job on it and its Undo where it has them (F28.10), its
+ * draws it; either opens the block's collapsed section (F31.5), and lands on the section's heading
+ * where the block has a section of its own, else on the block's top. Its head carries Discuss,
+ * quoting what it shows (F39.1), after Pilot's job on it and its Undo where it has them (F28.10), its
  * buttons level with its title's first line, and its last line, where what it shows has one, an
  * alert across its width; a strip under its head,
  * where what it shows has one, says what Pilot does on it (F28.9). On a phone it is a view pushed
@@ -35,7 +36,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
-import { SectionsContext, useSections } from '@/components/timeline/sections';
+import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import { useEscape } from '@/lib/keys';
@@ -173,7 +174,8 @@ export function Overlay({
   const blockIn = (blockId: string) => body.current!.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
   // The block is drawn in the body.
   const goTo = (itemId: string, blockId: string, behavior: ScrollBehavior = smoothly()) => {
-    scrollToIn(body.current!, blockIn(blockId)!, behavior);
+    const block = blockIn(blockId)!;
+    scrollToIn(body.current!, block, behavior, landingOf(body.current!, block));
     flash(blockKey(itemId, blockId));
   };
   const goToSegment = (itemId: string, blockId: string) => {

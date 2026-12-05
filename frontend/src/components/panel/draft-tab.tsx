@@ -4,15 +4,18 @@
  * answered in place (F47.4), then Pilot's dots while a turn saves it (F35), or, once none does, what
  * Create project does with it. Before its first save it reads "Empty" and what it is for (the
  * mockup's `renderDraft`). A link in it to a document Pilot attached opens that at its address;
- * nothing else in it links (F47.3). An ask an effect line or a quote goes to is scrolled into view
- * and flashed (use-draft-place.ts). A read that fails says so (F113).
+ * nothing else in it links (F47.3). An ask an effect line or a quote goes to is scrolled to, its
+ * section's heading at the top where it has a section of its own, else its top, and flashed
+ * (use-draft-place.ts). A read that fails says so (F113).
  */
 
 import { useEffect, useRef, type AnimationEvent } from 'react';
 import { Link } from '@tanstack/react-router';
+import { scrollToIn } from '@/components/overlay/scroll-to';
 import { Markdown, type DocumentLinkProps } from '@/components/shared/markdown';
 import { DraftBlock } from '@/components/timeline/block';
 import { useFlashes } from '@/components/timeline/flash';
+import { landingOf, sectionOpenings } from '@/components/timeline/sections';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useProjectDraft } from '@/hooks/use-document';
@@ -30,9 +33,10 @@ export function DraftTab({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (place === null || data === undefined) return;
     // An ask the draft no longer holds is gone to nowhere.
-    const block = sheet.current?.querySelector(`[data-block-id="${CSS.escape(place.block)}"]`);
+    const block = sheet.current?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(place.block)}"]`);
     if (block) {
-      block.scrollIntoView({ block: 'center' });
+      // The panel's body scrolls the tab (panel.tsx).
+      scrollToIn(block.closest<HTMLElement>('.scroll-view')!, block, 'instant', landingOf(sheet.current!, block));
       flash(place.block);
     }
     reached(place);
@@ -55,6 +59,7 @@ export function DraftTab({ projectId }: { projectId: string }) {
     );
   }
   const blocks = data.body.flatMap((part) => (part.type === 'block' ? [part.block] : []));
+  const openings = sectionOpenings(data.body);
   return (
     <div ref={sheet} className="draft" data-testid="panel.draft">
       {data.title !== null && (
@@ -78,7 +83,7 @@ export function DraftTab({ projectId }: { projectId: string }) {
             }}
           />
         ) : (
-          <Markdown key={`prose ${index}`} text={part.markdown} documentLink={DraftLink} />
+          <Markdown key={`prose ${index}`} text={part.markdown} documentLink={DraftLink} section={openings.get(index)} />
         ),
       )}
       {data.writing ? (

@@ -1,7 +1,10 @@
-/** Scrolls the body so that an element drawn in it stands at its top, its scroll margin above it. */
-export function scrollToIn(body: HTMLElement, element: HTMLElement, behavior: ScrollBehavior) {
+/**
+ * Scrolls the body so that an element drawn in it stands at its top, its scroll margin above it;
+ * `start`, a block's own section's start (sections.ts `landingOf`), stands there in its place.
+ */
+export function scrollToIn(body: HTMLElement, element: HTMLElement, behavior: ScrollBehavior, start: HTMLElement = element) {
   const top =
-    element.getBoundingClientRect().top -
+    start.getBoundingClientRect().top -
     body.getBoundingClientRect().top -
     body.clientTop +
     body.scrollTop -

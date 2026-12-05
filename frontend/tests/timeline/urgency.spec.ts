@@ -8,6 +8,7 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, makeUniqueToken } from '../support/helpers';
+import { ITEM_MARGIN } from '../support/landing';
 import type { Projects } from '../support/projects';
 
 const QUESTION = '```question id=Q1\n```\n';
@@ -129,7 +130,7 @@ test.describe('An urgent item', () => {
     await expect(timeline.banner(pitch)).toHaveText(/^Urgent\s*Where do we pitch\?\s*Show\s*$/);
   });
 
-  test('is shown and flashed by its banner’s Show, the timeline staying there, and loses its banner once done', async ({
+  test('is shown by its banner’s Show, its top at the top of the view under the banner, and flashed, the timeline staying there, and loses its banner once done', async ({
     people,
     projects,
     timeline,
@@ -149,6 +150,9 @@ test.describe('An urgent item', () => {
     await timeline.banner(storm).click();
     await expect(item.root).toHaveClass(/\bfresh\b/);
     await expect(item.root).toBeInViewport();
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    const banners = (await timeline.banners.boundingBox())!;
+    expect((await item.root.boundingBox())!.y).toBeGreaterThan(banners.y + banners.height);
     await expect(item.root).not.toHaveClass(/\bfresh\b/);
     await timeline.banner(storm).click();
     await expect(item.root).toHaveClass(/\bfresh\b/);
@@ -156,6 +160,7 @@ test.describe('An urgent item', () => {
     const arrived = await projects.place(id, { kind: 'notice', title: 'Arrived', text: NOTICE });
     await expect(timeline.item(arrived).root).toBeAttached();
     await expect(item.root).toBeInViewport();
+    expect(await timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
 
     await projects.answer(storm, 'Q1', 'Inside');

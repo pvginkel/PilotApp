@@ -41,7 +41,7 @@ import { Edited, ItemHead } from '@/components/timeline/item-head';
 import { LockedContext } from '@/components/timeline/locked';
 import { autopilotMayTake } from '@/components/timeline/may-take';
 import { DocumentNote } from '@/components/timeline/pilots-note';
-import { isSettled, piecesOf, SectionsContext, underHeading, type Fold } from '@/components/timeline/sections';
+import { isSettled, piecesOf, sectionOpenings, SectionsContext, underHeading, type Fold } from '@/components/timeline/sections';
 import { SendAlert } from '@/components/timeline/send-alert';
 import { SettledHead, SettledLines } from '@/components/timeline/settled';
 import { PilotWriting } from '@/components/timeline/writing';
@@ -219,6 +219,7 @@ export function DocumentParts({ item }: { item: TimelineItem }) {
     return opened.has(blockKey(item.id, block.id)) ? 'opened' : 'collapsed';
   };
   // The API gives every prose item but the opening its text.
+  const openings = sectionOpenings(item.body!);
   return piecesOf(item.body!, foldOf).map((piece) => {
     if (piece.type === 'settled') {
       return (
@@ -253,7 +254,7 @@ export function DocumentParts({ item }: { item: TimelineItem }) {
     // an opened section redraws its block in place.
     const { part, index, headed } = piece;
     if (part.type === 'block') return <Block key={`block ${part.block.id}`} item={item} block={part.block} />;
-    if (!headed) return <Markdown key={`prose ${index}`} text={part.markdown} />;
+    if (!headed) return <Markdown key={`prose ${index}`} text={part.markdown} section={openings.get(index)} />;
     const text = underHeading(part.markdown);
     return text.trim() === '' ? null : <Markdown key={`prose ${index}`} text={text} />;
   });

@@ -13,6 +13,7 @@
 import { lift } from '../support/chips';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { BLOCK_MARGIN } from '../support/landing';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import { addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
@@ -185,11 +186,18 @@ test.describe('A larger document', () => {
     await expect(timeline.item(trip).card.root).toBeVisible();
   });
 
-  test('a segment opens the overlay at its block’s address, the block flashing in view', async ({ page, people, projects, timeline, overlay }) => {
+  test('a segment opens the overlay at its block’s address, the block flashing at the top of the view, its section’s heading there where it has one', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Segment'), members: [me.handle!] });
-    const text = `---\ntitle: The long trip\n---\n\n${TENT}\n${PARAGRAPHS}\n\n${PITCH}\n${PARAGRAPHS}\n\n${VAN}`;
+    // Its last heading's section runs to the text's end and holds the pitch alone: the pitch's own.
+    const text = `---\ntitle: The long trip\n---\n\n${TENT}\n${PARAGRAPHS}\n\n${VAN}\n${PARAGRAPHS}\n\n## Where do we pitch?\n\n${PITCH}\n${PARAGRAPHS}`;
     const trip = await projects.place(id, { kind: 'document', title: 'The long trip', text });
     await timeline.open(id);
 
@@ -198,8 +206,12 @@ test.describe('A larger document', () => {
     const van = overlay.blockAt('A1').root;
     await expect(van).toHaveClass(/\bflash\b/);
     await expect(van).toBeInViewport();
-    expect(await overlay.scrollTop()).toBeGreaterThan(0);
+    await expect.poll(() => overlay.topOf(van)).toBe(BLOCK_MARGIN);
     await expect(overlay.blockAt('D1').root).not.toBeInViewport();
+
+    await overlay.segment('Q1').click();
+    await expect(overlay.blockAt('Q1').root).toHaveClass(/\bflash\b/);
+    await expect.poll(() => overlay.topOf(overlay.document.getByRole('heading', { name: 'Where do we pitch?' }))).toBe(BLOCK_MARGIN);
   });
 
   test('with no block reads “N min read” in place of the bar', async ({ people, projects, timeline }) => {

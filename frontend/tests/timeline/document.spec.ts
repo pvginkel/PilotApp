@@ -12,6 +12,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { BLOCK_MARGIN } from '../support/landing';
 import type { Projects } from '../support/projects';
 import type { components } from '@/lib/api/generated/types';
 
@@ -270,7 +271,7 @@ test.describe('A short document', () => {
     await expect(timeline.item(held).unsent).toHaveCount(0);
   });
 
-  test('a segment goes to its block and flashes it', async ({ page, people, projects, timeline }) => {
+  test('a segment goes to its block, its section’s heading at the top of the view, and flashes the block', async ({ page, people, projects, timeline }) => {
     await page.setViewportSize({ width: 1280, height: 420 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Segments'), members: [me.handle!] });
@@ -283,6 +284,7 @@ test.describe('A short document', () => {
     await item.segment('D1').click();
     await expect(tent).toHaveClass(/\bflash\b/);
     await expect(tent).toBeInViewport();
+    await expect.poll(() => timeline.topOf(item.root.getByRole('heading', { name: 'Which tent?' }))).toBe(BLOCK_MARGIN);
   });
 
   test('a document over about 150 words does not stand inline', async ({ people, projects, timeline }) => {

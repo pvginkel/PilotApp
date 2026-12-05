@@ -14,6 +14,7 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { BLOCK_MARGIN } from '../support/landing';
 import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
 
@@ -38,7 +39,7 @@ const TRIP = [
 const WORDS = (count: number) => Array.from({ length: count }, (_, index) => `word${index}`).join(' ');
 const PARAGRAPHS = Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1} of the trip.`).join('\n\n');
 /** A card's text: past the inline line, its settled section far down. */
-const LONG_TRIP = [`${WORDS(160)}\n`, '## Book the van\n', VAN, `${PARAGRAPHS}\n`, '## How many bikes?\n', BIKES].join('\n');
+const LONG_TRIP = [`${WORDS(160)}\n`, '## Book the van\n', VAN, `${PARAGRAPHS}\n`, '## How many bikes?\n', BIKES, `${PARAGRAPHS}\n`].join('\n');
 
 const classesOf = (parts: Element[]) => parts.map((part) => part.className);
 
@@ -273,6 +274,7 @@ test.describe('A section Pilot settled', () => {
     const pitch = item.blockAt('Q1');
     await expect(pitch.root).toHaveClass(/\bflash\b/);
     await expect(pitch.root).toBeInViewport();
+    await expect.poll(() => timeline.topOf(item.settledHead('Q1').root)).toBe(BLOCK_MARGIN);
     await expect(item.settledLine('Q1').root).toHaveCount(0);
     await expect(item.settledLine('D1').root).toBeVisible();
   });
@@ -425,6 +427,7 @@ test.describe('A settled section’s block address', () => {
     const pitch = item.blockAt('Q1');
     await expect(pitch.root).toHaveClass(/\bflash\b/);
     await expect(pitch.root).toBeInViewport();
+    await expect.poll(() => timeline.topOf(item.settledHead('Q1').root)).toBe(BLOCK_MARGIN);
     await expect(item.settledLine('Q1').root).toHaveCount(0);
     await expect(item.settledLine('D1').root).toBeVisible();
     await expect(page.getByTestId('overlay')).toHaveCount(0);
@@ -449,7 +452,7 @@ test.describe('A settled section’s block address', () => {
     const bikes = overlay.blockAt('D3');
     await expect(bikes.root).toHaveClass(/\bflash\b/);
     await expect(bikes.root).toBeInViewport();
-    expect(await overlay.scrollTop()).toBeGreaterThan(0);
+    await expect.poll(() => overlay.topOf(overlay.settledHead('D3').root)).toBe(BLOCK_MARGIN);
     await expect(overlay.settledLines).toHaveCount(0);
     await expect(page).toHaveURL(addressOf(id, trip, 'D3'));
 

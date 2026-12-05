@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent, UiStateTestEvent } from '@/lib/test/test-events';
 import { waitTestEvent } from '../helpers';
+import { topUnder } from '../landing';
 import { blockParts } from './timeline-page';
 
 /** A row of the Documents tab: its title and the line under it. */
@@ -108,6 +109,11 @@ export class PanelPage {
   /** The panel's width as drawn. */
   async width(): Promise<number> {
     return (await this.root.boundingBox())!.width;
+  }
+
+  /** How far under its body's top a part of it stands, in whole pixels. */
+  async topOf(part: Locator): Promise<number> {
+    return topUnder(this.body, part);
   }
 
   /** An ask of the draft in the Draft tab, by its local id. */

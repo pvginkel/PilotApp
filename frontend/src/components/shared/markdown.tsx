@@ -179,6 +179,8 @@ interface MarkdownProps {
   documentLink?: ComponentType<DocumentLinkProps>;
   /** Draws each link to the project's attached material, a path in its folder's `attachments/` (F74). */
   materialLink?: ComponentType<DocumentLinkProps>;
+  /** The block whose own section the text opens, its heading the text's first line (sections.ts `landingOf`). */
+  section?: string;
 }
 
 export const Markdown = memo(function Markdown({
@@ -187,6 +189,7 @@ export const Markdown = memo(function Markdown({
   deltas,
   documentLink: DocumentLink,
   materialLink: MaterialLink,
+  section,
 }: MarkdownProps) {
   const link = useLinker();
   const quoted = useMemo(() => quotesToLinks(text), [text]);
@@ -225,7 +228,7 @@ export const Markdown = memo(function Markdown({
     return components;
   }, [DocumentLink, MaterialLink]);
   return (
-    <div className={cn('prose', className)}>
+    <div className={cn('prose', className)} data-section={section}>
       <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={drawn} urlTransform={urlTransform}>
         {quoted.markdown}
       </ReactMarkdown>

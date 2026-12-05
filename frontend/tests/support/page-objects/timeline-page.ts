@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { waitTestEvent } from '../helpers';
+import { topUnder } from '../landing';
 import { projectAddress } from '../projects';
 
 /**
@@ -369,6 +370,11 @@ export class TimelinePage {
 
   async scrollTop(): Promise<number> {
     return this.root.evaluate((feed) => feed.scrollTop);
+  }
+
+  /** How far under the timeline's top a part of it stands, in whole pixels. */
+  async topOf(part: Locator): Promise<number> {
+    return topUnder(this.root, part);
   }
 
   /** Scrolls the timeline to its top, as the reader does. */

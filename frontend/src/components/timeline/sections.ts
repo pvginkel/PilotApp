@@ -100,6 +100,27 @@ export function piecesOf(body: BodyPart[], foldOf: (block: Block) => Fold): Piec
   return pieces;
 }
 
+/** The prose parts that open a block's own section, its heading their first line: the block's id by the part's index. */
+export function sectionOpenings(body: BodyPart[]): ReadonlyMap<number, string> {
+  const openings = new Map<number, string>();
+  const opened = new Set<string>();
+  body.forEach((part, index) => {
+    if (part.type !== 'prose' || part.section === null || opened.has(part.section)) return;
+    opened.add(part.section);
+    openings.set(index, part.section);
+  });
+  return openings;
+}
+
+/**
+ * Where a jump to a block drawn in `within` lands: its own section's start where one is drawn
+ * there — its settled line, its head, or the prose its heading opens (`sectionOpenings`) — else
+ * the block itself, as a held block's line stands for its section.
+ */
+export function landingOf(within: ParentNode, block: HTMLElement): HTMLElement {
+  return within.querySelector<HTMLElement>(`[data-section="${CSS.escape(block.dataset.blockId!)}"]`) ?? block;
+}
+
 /** A section's first part's words under its heading, its first line. */
 export function underHeading(markdown: string): string {
   const end = markdown.indexOf('\n');

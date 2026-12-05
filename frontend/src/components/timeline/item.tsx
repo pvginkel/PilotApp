@@ -61,6 +61,7 @@ import { isOneAsk, kindOf } from '@/components/timeline/kinds';
 import { onControl } from '@/components/timeline/line-tap';
 import { PilotsButton } from '@/components/timeline/pilots';
 import { DocumentNote } from '@/components/timeline/pilots-note';
+import { sectionOpenings } from '@/components/timeline/sections';
 import { SendAlert } from '@/components/timeline/send-alert';
 import { UserAvatar } from '@/components/timeline/user-avatar';
 import { WaitItem } from '@/components/timeline/wait';
@@ -282,12 +283,14 @@ function ItemText({ body, ask }: { body: BodyPart[]; ask: ReactNode }) {
   const first = body.findIndex((part) => part.type === 'block');
   const lead = (first < 0 ? body : body.slice(0, first)).filter(isProse);
   const after = (first < 0 ? [] : body.slice(first + 1)).filter(isProse);
+  // The lead is the body's start, prose alone: its indices are the body's.
+  const openings = sectionOpenings(body);
   return (
     <>
       {lead.length > 0 && (
         <div data-testid="timeline.item.text">
           {lead.map((part, index) => (
-            <Markdown key={index} text={part.markdown} />
+            <Markdown key={index} text={part.markdown} section={openings.get(index)} />
           ))}
         </div>
       )}

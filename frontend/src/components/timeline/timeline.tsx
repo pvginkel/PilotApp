@@ -6,8 +6,8 @@
  * reader's own open or close never moves the top of what they read (use-own-growth.ts). A new item
  * flashes (F8.2).
  *
- * The first open urgent item that is not Pilot's has a banner pinned to the top, whose Show scrolls
- * to the item and flashes it, with "+<n>" for the other such items; a finished project's has none
+ * The first open urgent item that is not Pilot's has a banner pinned to the top, whose Show goes to
+ * the item and flashes it, with "+<n>" for the other such items; a finished project's has none
  * (F10.2). While items that can be acted on (use-timeline.ts `isActionable`) are scrolled out
  * above, a chip under the banner counts them and scrolls to the nearest (F11). A finished project's timeline ends in
  * "Finished · <stamp>", every item but the opening done by Finish (F5.3), and under it the archive
@@ -27,6 +27,9 @@
  * the timeline is read again, and the address goes to its item once that read draws it, or leaves
  * the timeline where it stands once that read has landed without it. A segment opens its block's
  * collapsed section too (F33). Under a tab or the overlay it takes no focus, and keeps its scroll.
+ * Every jump lands where reading starts: an item's top at the top of the view, under the banner,
+ * whatever its height; a block's own section's heading where it has one, else the block's top; the
+ * flash on the block or the item.
  */
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -42,7 +45,7 @@ import { Item } from '@/components/timeline/item';
 import { Opening } from '@/components/timeline/opening';
 import { ProjectReady } from '@/components/timeline/project-ready';
 import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
-import { SectionsContext, useSections } from '@/components/timeline/sections';
+import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
 import { smoothly } from '@/lib/motion';
@@ -119,17 +122,14 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   };
   const articleOf = (id: string) =>
     feed.current!.querySelector<HTMLElement>(`.feed-inner > [data-item-id="${CSS.escape(id)}"]`);
-  // The reader goes to an item or a block, its middle to the timeline's or its top to its scroll
-  // margin. A scroll that moves the timeline no longer follows its end until its scroll events put
-  // it back there; one that would not move it fires none, and leaves following as it stands.
-  const scrollTo = (goal: HTMLElement, block: 'center' | 'start', behavior: ScrollBehavior = smoothly()) => {
+  // The reader goes to an item or a block, its top to its scroll margin, which clears the banner;
+  // `start`, a block's own section's start (sections.ts `landingOf`), stands there in its place. A
+  // scroll that moves the timeline no longer follows its end until its scroll events put it back
+  // there; one that would not move it fires none, and leaves following as it stands.
+  const scrollTo = (goal: HTMLElement, behavior: ScrollBehavior = smoothly(), start: HTMLElement = goal) => {
     const element = feed.current!;
-    const box = goal.getBoundingClientRect();
-    const top = box.top - element.getBoundingClientRect().top - element.clientTop + element.scrollTop;
-    const wanted =
-      block === 'center'
-        ? top + box.height / 2 - element.clientHeight / 2
-        : top - parseFloat(getComputedStyle(goal).scrollMarginTop);
+    const top = start.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop + element.scrollTop;
+    const wanted = top - parseFloat(getComputedStyle(goal).scrollMarginTop);
     const target = Math.min(Math.max(wanted, 0), element.scrollHeight - element.clientHeight);
     if (Math.abs(target - element.scrollTop) < 1) return;
     atEnd.current = false;
@@ -138,7 +138,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   };
   // Only an item the timeline draws has a banner.
   const show = (id: string) => {
-    scrollTo(articleOf(id)!, 'center');
+    scrollTo(articleOf(id)!);
     flash(id);
   };
   // An address jumps: a smooth scroll's first frames, still near the end, read as following it,
@@ -151,7 +151,8 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
       block === null || article.dataset.folded === 'true'
         ? null
         : article.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`);
-    scrollTo(found ?? article, 'center', behavior);
+    if (found === null) scrollTo(article, behavior);
+    else scrollTo(found, behavior, landingOf(article, found));
     flash(found === null ? item : blockKey(item, block!));
   };
   const goToBlock = (item: string, block: string) => {
@@ -235,7 +236,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
             <button
               type="button"
               className="btn btn-soft btn-sm open-above"
-              onClick={() => scrollTo(articleOf(above[above.length - 1])!, 'start')}
+              onClick={() => scrollTo(articleOf(above[above.length - 1])!)}
               data-testid="timeline.open-above"
             >
               <ArrowUp className="icon" aria-hidden="true" />

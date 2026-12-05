@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { waitTestEvent } from '../helpers';
+import { topUnder } from '../landing';
 import { alertParts, blockParts, documentNoteParts, settledHeadParts, settledParts } from './timeline-page';
 import { projectAddress } from '../projects';
 
@@ -270,6 +271,11 @@ export class OverlayPage {
 
   async scrollTop(): Promise<number> {
     return this.body.evaluate((body) => body.scrollTop);
+  }
+
+  /** How far under its body's top a part of it stands, in whole pixels. */
+  async topOf(part: Locator): Promise<number> {
+    return topUnder(this.body, part);
   }
 }
 

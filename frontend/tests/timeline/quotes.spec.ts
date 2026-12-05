@@ -10,6 +10,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
 import { handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
 import { addressOf, attachmentAddress } from '../support/page-objects/timeline-page';
 
@@ -55,6 +56,7 @@ test.describe('A quote', () => {
     await chips.first().click();
     await expect(page).toHaveURL(addressOf(id, decision));
     await expect(timeline.item(decision).root).toBeInViewport();
+    await expect.poll(() => timeline.topOf(timeline.item(decision).root)).toBe(ITEM_MARGIN);
 
     await chips.last().click();
     await expect(page).toHaveURL(addressOf(id, card, 'D1'));
@@ -173,6 +175,7 @@ test.describe('A quote', () => {
     await overlay.document.getByTestId('chat.quote').click();
     await expect(page).toHaveURL(addressOf(id, decision, 'D1'));
     await expect(timeline.item(decision).block.root).toBeInViewport();
+    await expect.poll(() => timeline.topOf(timeline.item(decision).block.root)).toBe(BLOCK_MARGIN);
 
     await timeline.item(decision).attachment(notes!).click();
     await expect(page).toHaveURL(attachmentAddress(id, decision, notes!));

@@ -18,6 +18,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique, waitForUiState } from '../support/helpers';
+import { BLOCK_MARGIN } from '../support/landing';
 import { isOnTop } from '../support/page-objects/panel-page';
 import { projectAddress } from '../support/projects';
 
@@ -41,6 +42,8 @@ const COUNT = '## How many go?\n\n```question id=Q1\n```\n';
 const VAN = '## Book the van\n\n```action id=A1\n```\n';
 const GEAR = '## Gear\n\n```decision id=D2\noptions:\n  - Dome\n  - Tunnel\n```\n\n```decision id=D3\noptions:\n  - Wool\n  - Down\n```\n';
 const draftText = (title: string, ...asks: string[]) => [`# ${title}\n`, 'A week by the lake.\n', ...asks].join('\n');
+/** Enough words that the Draft tab scrolls. */
+const LAKE = `${Array.from({ length: 30 }, (_, index) => `Day ${index + 1} by the lake.`).join('\n\n')}\n`;
 
 const EMPTY = 'Empty. Pilot writes the project here as you talk, and nothing is set up until you press Create project.';
 const FOOT = 'Change anything in the chat. Create project hands it to Pilot, which sets it up and starts the plan.';
@@ -248,7 +251,7 @@ test.describe('The Draft tab', () => {
 });
 
 test.describe('A draft’s ask and its definition chat', () => {
-  test('Discuss quotes the ask into the definition chat’s composer, the focus in its field; sent, the quote’s chip goes back to the ask in the Draft tab', async ({
+  test('Discuss quotes the ask into the definition chat’s composer, the focus in its field; sent, the quote’s chip goes back to the ask in the Draft tab, its section’s heading at the top', async ({
     people,
     projects,
     projectHead,
@@ -259,7 +262,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     const me = await people.signIn();
     const { id, folder } = await projects.makeDraft({ members: [me.handle!] });
     const title = makeUnique('Discussed');
-    await projects.saveProjectDocument(id, 'draft', draftText(title, SLEEP, GEAR));
+    await projects.saveProjectDocument(id, 'draft', draftText(title, LAKE, SLEEP, GEAR, LAKE));
     await projects.endTurn(id);
     await projectHead.open(id);
 
@@ -294,6 +297,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(sleep.root).toHaveClass(/\bflash\b/);
     await expect(sleep.root).toHaveCSS('animation-name', 'fresh');
+    await expect.poll(() => panel.topOf(panel.draft.root.getByRole('heading', { name: 'Where do we sleep?' }))).toBe(BLOCK_MARGIN);
   });
 
   test('answered in the chat, the ask shows In the chat, going to the message that gave it in the definition chat; the answer’s effect line goes back to the ask', async ({

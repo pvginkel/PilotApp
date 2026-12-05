@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
+import { ITEM_MARGIN } from '../support/landing';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
@@ -292,6 +293,7 @@ test.describe('An open item’s fold', () => {
     await expect(item.root).toHaveAttribute('data-folded', 'true');
     await expect(item.root).toHaveClass(/\bfresh\b/);
     await expect(item.root).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(item.blockAt('Q1').root).not.toHaveClass(/\bflash\b/);
   });
 
