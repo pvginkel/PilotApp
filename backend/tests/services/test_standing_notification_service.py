@@ -7,10 +7,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from flask import Flask
+from sqlalchemy import Connection, event, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.database import scoped_session
 from app.engine.paths import folder
 from app.models import (
     Environment,
@@ -26,6 +28,7 @@ from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from app.services.standing_notification_service import StandingNotification
 from app.services.web_push import Push, Standing
+from tests.support.locks import in_thread
 
 DECISION = """```decision id=D1
 options:
@@ -718,3 +721,66 @@ class TestMayStand:
         assert before is not None and after is not None
         assert before < read_at < after
         assert read_at.tzinfo == UTC
+
+
+def _come_to_wait(
+    container: ServiceContainer, project_id: uuid.UUID, title: str
+) -> tuple[str, datetime]:
+    """A decision of Pilot's own that waits on the project's members,
+    committed: its id, and the database's clock once it is."""
+    with scoped_session(container):
+        item = (
+            container.test_data_service()
+            .item(
+                project_id,
+                "decision",
+                title,
+                f"---\ntitle: {title}\n---\n\n{DECISION}",
+                by_pilot=True,
+            )
+            .id
+        )
+    with scoped_session(container) as db:
+        now = db.scalar(select(func.clock_timestamp()))
+    assert now is not None
+    return str(item), now
+
+
+class TestMayStandInFlight:
+    def test_an_item_the_list_misses_came_to_wait_after_it_was_read(
+        self, committed_app: Flask
+    ) -> None:
+        """After each statement the read runs, an item comes to wait,
+        committed on a connection of its own, as one may while a read is in
+        flight: each the list misses came to wait after its `read_at`, so a
+        device closes no notification of it by the list (F94.3; DB 642)."""
+        container: ServiceContainer = committed_app.container
+        with scoped_session(container):
+            data = container.test_data_service()
+            ada = data.person("ada", "Ada Example").id
+            camp = data.project(
+                InventedProjectCreateSchema.model_validate(
+                    {"members": ["ada"], "name": "Camp"}
+                )
+            ).id
+        came: list[tuple[str, datetime]] = []
+        db = container.session_maker()()
+        reading = db.connection()
+
+        def come_to_wait(conn: Connection, *_: Any) -> None:
+            if conn is reading:
+                title = f"Which tent {len(came)}?"
+                came.append(
+                    in_thread(lambda: _come_to_wait(container, camp, title)).result()
+                )
+
+        event.listen(reading.engine, "after_cursor_execute", come_to_wait)
+        try:
+            standing = container.standing_notification_service(db=db).may_stand(ada)
+        finally:
+            event.remove(reading.engine, "after_cursor_execute", come_to_wait)
+            db.close()
+
+        missed = [at for item, at in came if item not in standing.tags]
+        assert missed
+        assert [standing.read_at < at for at in missed] == [True] * len(missed)

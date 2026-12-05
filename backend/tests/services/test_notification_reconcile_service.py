@@ -55,6 +55,10 @@ from app.services.notification_reconcile_service import (
 )
 from app.services.pilot_work_service import Worker
 from app.services.push_subscription_service import PushSubscriptionService
+from app.services.standing_notification_service import (
+    StandingNotification,
+    StandingNotificationService,
+)
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.web_push import WEB_PUSH_SENDS_TOTAL, WebPushService
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -596,6 +600,44 @@ class TestNotificationReconcileServiceStanding:
         assert datetime.fromisoformat(second.read_at) > datetime.fromisoformat(
             first.read_at
         )
+
+    def test_an_item_come_to_wait_as_the_compare_reads_is_in_its_pushs_list(
+        self,
+        container: ServiceContainer,
+        browsers: dict[str, FakeSubscription],
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        supervise: Supervise,
+    ) -> None:
+        """The site comes to wait, committed on a thread of its own, just as
+        the compare reads what waits, and is pushed: the list its push
+        carries is read after the compare, so it holds the site (F94.3; DB
+        642)."""
+        project_id = _project(container)
+        tent = _ask(container, project_id)
+        built = _service(container, supervise, web_push_service)
+        should_see = StandingNotificationService.should_see
+        came: list[uuid.UUID] = []
+
+        def seeing(
+            service: StandingNotificationService,
+            project: Project,
+            memberships: list[ProjectMember],
+        ) -> dict[int, tuple[StandingNotification, ...]]:
+            if not came:
+                site = in_thread(lambda: _ask(container, project_id, "Which site?"))
+                came.append(site.result())
+            return should_see(service, project, memberships)
+
+        with patch.object(StandingNotificationService, "should_see", seeing):
+            _reconcile(built, project_id)
+
+        [site] = came
+        pushes = _pushes(fake_push_service, browsers["ada"])
+        assert [push.tag for push in pushes] == [str(tent), str(site)]
+        assert [push.standing for push in pushes] == [
+            (str(tent), str(site), "week_halt", "outage")
+        ] * 2
 
 
 class TestNotificationReconcileServiceLog:
