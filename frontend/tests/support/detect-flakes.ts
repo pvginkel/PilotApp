@@ -1,9 +1,10 @@
 /**
  * The detect-flakes mode (F122.7): in every run a session makes, a failing test is rerun twice, the
  * run's output names each test that passed only on a rerun apart from the tests that failed every
- * attempt, and the run stays red. A session's run is one that takes the test suite lock
- * (test-suite-lock.ts): inside KubeCoder, beside the spec repo, so never CI's. CI's run keeps the
- * template's settings: run-suite passes --retries=2, and a test that passes on a retry passes.
+ * attempt, and the run stays red. A session's run is one where the test suite lock's file is
+ * (test-suite-lock.ts): inside KubeCoder, beside the spec repo, so never CI's, and a run on one
+ * worker, which takes no lock, included. CI's run keeps the template's settings: run-suite passes
+ * --retries=2, and a test that passes on a retry passes.
  *
  * Playwright names a flaky test under a heading of its own, apart from the failed, and
  * `failOnFlakyTests` keeps the run red. Past the cap, a failing test is not rerun: this module's

@@ -102,11 +102,12 @@ cexec go sh -c 'cd sidecar && go test -race ./...'; echo "exit $?"
 
 Both suites run in the detect-flakes mode in every run a session makes, a targeted one included
 (F122.7): a failing test is rerun twice, and a test that passed only on a rerun keeps the run red,
-so a flake is no green, and "All three must be green" stands. The mode is on where the test suite
-lock is taken (below), so never in CI, whose Playwright run retries twice and passes on a flake and
-whose backend run reruns nothing. Past the cap of 10 failed tests a run, a failing test is not
-rerun (`frontend/tests/support/detect-flakes.ts`, `backend/tests/support/detect_flakes.py`). Each
-suite's output names the flaky tests apart from the failed:
+so a flake is no green, and "All three must be green" stands. The mode is on wherever the test
+suite lock's file is (below), a run that takes no lock included, so never in CI, whose Playwright
+run retries twice and passes on a flake and whose backend run reruns nothing. Past the cap of 10
+failed tests a run, a failing test is not rerun (`frontend/tests/support/detect-flakes.ts`,
+`backend/tests/support/detect_flakes.py`). Each suite's output names the flaky tests apart from the
+failed:
 
 - **Playwright's summary** lists the tests that passed only on a rerun under `N flaky` and those
   that failed every attempt under `N failed`. After it, `🔁 The run is red: …` says that a test
@@ -117,14 +118,15 @@ suite's output names the flaky tests apart from the failed:
   cap`, then the same two lines. Its last line counts the reruns, `N rerun`, and counts a flaky
   test as passed: the exit code, 1, is what says the run is red.
 
-A Playwright run takes the test suite lock first: one run at a time across the project's
-environments, which share one node (`frontend/tests/support/test-suite-lock.ts`). A backend run on
-xdist's workers, as `kc project test` runs it, takes the same lock before its workers start and
-holds it until it ends (`backend/tests/support/suite_lock.py`, D152); a run on one process, a
-targeted `uv run pytest`, takes none. So `kc project test` takes the lock twice, once per suite, and
-so do the direct runs after a rebase. Each run waits for it without a bound, saying whose run holds
-it, so a run can take its suite's time and another's: size the command's timeout for both, up to
-the Bash tool's hour.
+A Playwright run on more than one worker, as `kc project test` runs it, takes the test suite lock
+first: one run at a time across the project's environments, which share one node
+(`frontend/tests/support/test-suite-lock.ts`); a run at `--workers 1`, a targeted spec, takes none
+and starts at once (D321). A backend run on xdist's workers, as `kc project test` runs it, takes the
+same lock before its workers start and holds it until it ends
+(`backend/tests/support/suite_lock.py`, D152); a run on one process, a targeted `uv run pytest`,
+takes none. So `kc project test` takes the lock twice, once per suite, and so do the direct runs
+after a rebase. Each run waits for it without a bound, saying whose run holds it, so a run can take
+its suite's time and another's: size the command's timeout for both, up to the Bash tool's hour.
 On taking it, each run says how long it waited, in the same words in both suites and `0 s`
 included, so that a run's time splits into the wait for the lock and the run:
 `🔒 Holding the test suite lock after waiting 3 min 12 s (<file>)`.

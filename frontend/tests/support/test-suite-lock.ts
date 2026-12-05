@@ -1,7 +1,9 @@
 /**
  * The test suite lock: one Playwright run at a time across the project's KubeCoder environments.
  * Every environment runs on one 8-core node, and two suites at four workers each saturate it:
- * their tests fail on timeouts and every session on the node lags (P-221).
+ * their tests fail on timeouts and every session on the node lags (P-221). A run on one worker,
+ * `--workers 1` as a targeted run is, takes none, as a backend run on one process takes none: one
+ * worker is no such load, and the wait for a full run was most of a one-spec run's time (P-538).
  *
  * The lock is a flock on a file in the spec repo, whose checkout every environment of the project
  * mounts from one directory on that node: one kernel, so the flock reaches across their pods.
@@ -141,12 +143,16 @@ export async function acquireTestSuiteLock(
 
 /**
  * Take the test suite lock for this run, in the runner's process (global setup), hold it until
- * the runner ends, and say on taking it how long the run waited. PLAYWRIGHT_SUITE_LOCK_WAIT bounds
- * the wait in seconds; a run that gives up ends here with LOCK_TIMEOUT_EXIT_CODE, having run
- * nothing. `file` is the lock's file, null where none is taken; a test hands it one of its own.
+ * the runner ends, and say on taking it how long the run waited. `workers` is the run's resolved
+ * count; a run on one worker takes none and says nothing. PLAYWRIGHT_SUITE_LOCK_WAIT bounds the
+ * wait in seconds; a run that gives up ends here with LOCK_TIMEOUT_EXIT_CODE, having run nothing.
+ * `file` is the lock's file, null where none is taken; a test hands it one of its own.
  */
-export async function holdTestSuiteLock(file: string | null = testSuiteLockFile()): Promise<HeldLock | null> {
-  if (!file) {
+export async function holdTestSuiteLock(
+  workers: number,
+  file: string | null = testSuiteLockFile()
+): Promise<HeldLock | null> {
+  if (!file || workers <= 1) {
     return null;
   }
 

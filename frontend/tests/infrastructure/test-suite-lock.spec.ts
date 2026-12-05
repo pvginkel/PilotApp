@@ -1,6 +1,7 @@
 /**
  * The test suite lock (tests/support/test-suite-lock.ts): one Playwright run at a time across the
- * project's environments, taken in global setup and gone with the runner. No browser and no
+ * project's environments, taken in global setup by a run on more than one worker and gone with the
+ * runner. No browser and no
  * backend: the plain test of @playwright/test, so that the worker starts no services for it.
  */
 
@@ -154,7 +155,7 @@ test.describe('The test suite lock', () => {
 
   test('says on taking it that the run waited none', async () => {
     const lines = await logOf(async () => {
-      const lock = await holdTestSuiteLock(file);
+      const lock = await holdTestSuiteLock(2, file);
       expect(isLocked(file)).toBe(true);
       lock?.release();
     });
@@ -167,7 +168,7 @@ test.describe('The test suite lock', () => {
     // Past the notice, so that the run says it waits before it holds.
     const release = setTimeout(() => first.release(), 1500);
     const lines = await logOf(async () => {
-      (await holdTestSuiteLock(file))?.release();
+      (await holdTestSuiteLock(2, file))?.release();
     }).finally(() => clearTimeout(release));
 
     expect(lines).toHaveLength(2);
@@ -175,6 +176,23 @@ test.describe('The test suite lock', () => {
     const held = /^🔒 Holding the test suite lock after waiting (\d+) s \((.+)\)$/.exec(lines[1]);
     expect(held?.[2]).toBe(file);
     expect(Number(held?.[1])).toBeGreaterThanOrEqual(1);
+  });
+
+  test('is not taken by a run on one worker, which starts at once while another run holds it', async () => {
+    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+    try {
+      const asked = performance.now();
+      const lines = await logOf(async () => {
+        expect(await holdTestSuiteLock(1, file)).toBeNull();
+      });
+
+      // Under the notice's second: it never waited, and it says nothing of the lock.
+      expect(performance.now() - asked).toBeLessThan(1000);
+      expect(lines).toEqual([]);
+      expect(readHolderNote(file)).toEqual(FIRST);
+    } finally {
+      first.release();
+    }
   });
 
   test('words a wait as a backend run does', () => {
@@ -188,12 +206,23 @@ test.describe('The test suite lock', () => {
   test('is held by this run, taken in its runner', () => {
     const lockFile = testSuiteLockFile();
     test.skip(!lockFile, 'no lock outside KubeCoder');
+    test.skip(test.info().config.workers <= 1, 'a run on one worker takes none');
 
     expect(isLocked(lockFile!)).toBe(true);
     const note = readHolderNote(lockFile!);
     expect(note.environment).toBe(process.env.KUBECODER_ENVIRONMENT_ID);
     // The workers are the runner's children.
     expect(note.pid).toBe(String(process.ppid));
+  });
+
+  test('is not taken by this run on one worker', () => {
+    const lockFile = testSuiteLockFile();
+    test.skip(!lockFile, 'no lock outside KubeCoder');
+    test.skip(test.info().config.workers > 1, 'a run on more than one worker takes it');
+
+    // Another run may hold it, or have left its note: never this run's runner.
+    const note = readHolderNote(lockFile!);
+    expect(`${note.environment} ${note.pid}`).not.toBe(`${process.env.KUBECODER_ENVIRONMENT_ID} ${process.ppid}`);
   });
 
   test('is taken only inside KubeCoder', () => {
