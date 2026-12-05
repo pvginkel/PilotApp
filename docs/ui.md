@@ -33,8 +33,9 @@ while it shows, the gold bar across the page's top, and under it the centre, whi
 the bare address or a screen opened from it (below). A screen whose phone
 use differs draws a phone component of its own under the same address, as a project's does
 ([`projects.md`](projects.md)). The shell reads the signed-in person through `useSelf()` (`GET
-/api/people/self`), and runs `useAppPage`, the page's beat and its closing of the device's
-notifications ([`notifications.md`](notifications.md)); the phone's frame draws nothing until the
+/api/people/self`), and runs `useAppPage`, the page's beat, and `useNotificationClosing`, its
+closing of the device's notifications ([`notifications.md`](notifications.md)); the phone's frame
+draws nothing until the
 person is read. Until they have a handle, the
 handle step stands in place of the side column and the centre, under the top bar, or on a phone
 under the home's head; a screen under the shell reads the person with
@@ -50,7 +51,7 @@ time an address names it with the app open, and never takes it down. Each screen
 whether it is in view (`ScreenInView`, `useScreenInView()`), and what stands outside both, the top
 bar and what the shell opens over everything, is in view always. Behind the dashboard the Projects
 screen shows nothing to what reads "this page shows a project": the page's beat names no project
-and closes none of its notifications ([`notifications.md`](notifications.md)), the keys pass over
+([`notifications.md`](notifications.md)), the keys pass over
 what is open in it (below), and the chat behind marks no reply seen and takes no key that would move it off its end; its
 events and reads go on. On a phone there is no dashboard: an address naming it has its hash taken off in
 place, on Back into such an entry too, and the module is never loaded.

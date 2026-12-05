@@ -22,9 +22,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   started on my behalf*, is on by default and makes them a member of every draft a call starts
   while it is on ([`projects.md`](projects.md)); it is on for Pilot's row and a service user's too,
   and read for a person alone. A person's `alarms` switch is on by default, and
-  their `alarm_seen_at`, none until their first alarm push or going offline, says when they were
-  last shown the conditions that alarm, and only moves forward
-  ([`notifications.md`](notifications.md)).
+  their `alarm_seen_at`, none until an alarm push moves it, says when they were last alerted of the
+  conditions that alarm, and only moves forward ([`notifications.md`](notifications.md)).
 - `projects`: `number` (an identity, which names a draft's folder), `slug` (none while the project
   is a draft or adopted and set once it is opened, `ck_projects_unopened_slug`; lower-case letters,
   digits and hyphens, never starting with `draft-`), `name`, the state (`draft`, `open`,
@@ -37,8 +36,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   transition are the adoption's to keep ([`collection.md`](collection.md#the-adopted-project)).
 - `project_members`: a membership from `joined_at` to `left_at`; one open membership per user and
   project, and a rejoin is a new row; nothing makes Pilot a member. `notification_sent_at` is when
-  the last push of the project's notification to the member was tried, taken or not, which the two
-  seconds between their pushes read ([`notifications.md`](notifications.md)).
+  the member's last pushes of the project's items were tried, taken or not, which the two seconds
+  between their pushes read ([`notifications.md`](notifications.md)).
 - `project_transitions`: each change of a project's state, archived flag, auto pilot switch, pause
   or unattended flag, with when and by whom ([`projects.md`](projects.md)); an adopted project's
   `adopted`, its one, which nothing follows; an unattended project's `unattended_on`, written by the
@@ -545,13 +544,14 @@ read whole
 - `app_pages`: a page of Pilot open in a browser while its person is active in it: `project_id`,
   the project it shows, or none, and `beat_at`, its last beat. Written at its first beat, which
   mints its `id`; deleted at its away, or once its beat is ninety seconds old. A person is online
-  while a page of theirs counts, derived and never stored.
-- `item_sightings`: a member's having been shown an item that waits on them, keyed by the
-  membership and the item: named or counted in a push some browser of theirs took, or waiting while
-  a page of theirs showed the project. Written by the reconcile alone, of the items of the
-  membership's project; deleted by it once the item no longer waits on the member, and at Archive
-  and Leave, and by the publish that turns the item urgent ([`notifications.md`](notifications.md)). It keeps no time: when a member was first shown an item is stored nowhere, and when an
-  ask became a person's is its Block's `handed_at` (D231).
+  while a page of theirs counts, derived and never stored, and read by nothing today.
+- `item_sightings`: a member's having been alerted of an item that waits on them, keyed by the
+  membership and the item: a push of the item that some browser of theirs took. Written by the
+  reconcile's push alone, of the items of the membership's project, and by no page; deleted by the
+  reconcile once the item no longer waits on the member, and at Archive and Leave, and by the
+  publish that turns the item urgent ([`notifications.md`](notifications.md)). It keeps no time:
+  when a member was first alerted of an item is stored nowhere, and when an ask became a person's
+  is its Block's `handed_at` (D231).
 
 ## The reference values
 

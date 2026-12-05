@@ -36,9 +36,8 @@ the job, never its work.
 | `nudges` | a timer | asks for `start:nudges` while a nudge owed is held by nothing, or a wall decided missed still owes one ([`usage.md`](usage.md)) |
 | `store-update` | a timer | tells the conditions when the unlifted store's update turned, and runs the job `store-update` while one stands not waiting for the sync ([`store-update.md`](store-update.md)) |
 | `conditions` | a job with one loop | tells the outage's turn, off the thread of the call that met it: the conditions' listeners, then every person's connections ([`controller.md`](controller.md)) |
-| `notification:<project id>` | a loop of the job `notification` | reconciles each member of the project: pushes their browsers what waits on them that they have not been shown ([`notifications.md`](notifications.md)) |
-| `notification-person:<person id>` | a loop of the job `notification-person` | reconciles one person in each of their projects, once their pages come to show a project, cease to, or go offline ([`notifications.md`](notifications.md)) |
-| `alarm` | a job with one loop | pushes each person the conditions that alarm, begun since they were last shown them ([`notifications.md`](notifications.md)) |
+| `notification:<project id>` | a loop of the job `notification` | reconciles each member of the project: pushes their browsers a notification of each item that waits on them that they have not been alerted of ([`notifications.md`](notifications.md)) |
+| `alarm` | a job with one loop | pushes each person a notification of each condition that alarms, begun since they were last alerted of the conditions ([`notifications.md`](notifications.md)) |
 | `app-page-expiry` | a timer | deletes the pages of Pilot whose beat is ninety seconds old, and tells what that turns ([`notifications.md`](notifications.md)) |
 | `alarm-due` | a timer | asks for the alarms' reconcile when the conditions due differ from those the last reconcile read ([`notifications.md`](notifications.md)) |
 | `wait-due` | a timer | fires each open timed wait whose due time has passed, once ([`waits.md`](waits.md)) |

@@ -584,7 +584,7 @@ Reviewed and the chat's cancel are refused on it, and Finish closes it as every 
 plain, and the time it was read, with Undo and Discuss and no Open, and on a phone a tap on it
 opens the menu of its Discuss ([`timeline.md`](timeline.md)).
 
-**It waits on nobody.** The badge, the project's status and its notification leave it out, since
+**It waits on nobody.** The badge, the project's status and the notifications leave it out, since
 what waits on a person is read by form ([`projects.md`](projects.md)); "N open above" counts it
 until it is read ([`timeline.md`](timeline.md)). It holds nothing up: its Read starts no work. What
 the pass makes of a debrief for the operator is its lines in it: PilotProjects' `pre-rule` skill

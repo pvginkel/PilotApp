@@ -63,7 +63,7 @@ joins `work.trigger_item_id` to `items.created_by_session_id`, and neither is in
 on each once production's plans show the joins (D163).
 
 A document that is Pilot's waits on nobody: `waiting()` (`backend/app/services/timeline_service.py`)
-leaves it out, and with it the badge, the project's *waiting on you* and the project's notification
+leaves it out, and with it the badge, the project's *waiting on you* and the notifications
 ([`projects.md`](projects.md), [`notifications.md`](notifications.md)). Its timeline item carries
 what Pilot does on it, `pilots_work`, and is one line ([`timeline.md`](timeline.md)); opened, it is
 read-only under a gold strip, the pass's job in its head ([`documents.md`](documents.md)), and the

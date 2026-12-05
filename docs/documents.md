@@ -82,7 +82,7 @@ The title and the stored type do not travel on the stream: the timeline's `attac
 
 `Overlay` (`components/overlay/overlay.tsx`) draws what a project opens: a document, an attachment,
 the handbook, the journal and the project document, a work item's session log, its debrief and its full
-debrief ([`work.md`](work.md)) and, on a phone, the item alone ([`timeline.md`](timeline.md)). Its head holds the titles and, once what it
+debrief ([`work.md`](work.md)). Its head holds the titles and, once what it
 shows is read, its buttons: Pilot's job on it and its Undo where it has them, then Discuss, quoting
 it ([`chats.md`](chats.md)). The head stands at its top however tall it is, its buttons level with
 the title's first line, the title at weight 600. Under it stand the strip where what it shows has
@@ -169,7 +169,9 @@ At a document's address (`DocumentOverlay`, read by `useItemDocument`):
   settled section collapsed and every held block its line, a claimed action reading "Pilot does it"
   and its work item ([`timeline.md`](timeline.md)), an open archive question its Archive, Keep
   and Send alone, as the timeline draws them, and Pilot's dots while a turn saves it. A segment scrolls the body
-  to its block, which flashes, its section opened first.
+  to its block, its section opened first, landing on the section's start where the block has a
+  section of its own, else on the block's top, at the block's scroll margin, and the block flashes
+  ([`timeline.md`](timeline.md#addresses)).
 - **The foot**: on a done item, "Done · <stamp>", then " · Pilot", or the other person's name, where
   the signed-in person did not do it; on an open review, Reviewed; on an open document, *Send
   answers*, which closes its tab, on a phone its view, once the record holds the answers, each disabled while the
@@ -234,7 +236,8 @@ A registered document whose read failed ([`round-trip.md`](round-trip.md)) draws
 by its file's name, "The document did not load." as its body, and Reviewed in its foot. Its
 attachments open at their addresses.
 
-Opened at a card's block address, it goes to the block once its body draws it, and flashes it. Open
+Opened at a card's block address, it goes to the block once its body draws it, landing as a
+segment does, and flashes it. Open
 on a done line shows the document as Done fixed it (above), with no *Edited <time>* and no dots: those
 tell of the text as it stands. A document done another way, by an answer, a turn's end or Finish,
 shows its text as it stands, with both. An address naming the opening, an item of another project or
@@ -347,8 +350,9 @@ is set up until you press **Create project**.", and a failed read "The draft did
 
 Each ask is answered in place, as an inline document's block is (`DraftBlock`, through the draft's
 routes above), its Discuss quoting it as `project.md/<local id>`, its unsent words kept as an item's
-are ([`ui.md`](ui.md)). An ask gone to is scrolled into view and
-flashed (`hooks/use-draft-place.ts`). A link to material Pilot attached,
+are ([`ui.md`](ui.md)). An ask gone to is scrolled to at once, the panel's body landing on its
+section's start where it has a section of its own, else on its top, and flashed (`hooks/use-draft-place.ts`,
+`components/panel/draft-tab.tsx`). A link to material Pilot attached,
 `[words](attachments/<batch>/<filename>)` relative to the draft's folder (a leading `./` dropped,
 escapes decoded), opens that attachment, off a phone in a tab of its own, on a phone a view. Every other link, ticket id, repo and
 environment in the draft reads as plain words.

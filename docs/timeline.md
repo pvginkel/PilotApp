@@ -422,7 +422,8 @@ timeline's place ([`chats.md`](chats.md)).
   it while n more such items are open, "<n> more urgent item(s)" its tooltip, and "Show", with no
   dot between them. The title takes the room the other parts leave, cut with an ellipsis, and Show
   has 16px on its left; at 600px and below "Urgent" is a screen reader's alone, the triangle saying
-  it, as in an item's head. Its click scrolls that item to the middle and flashes it. The banner
+  it, as in an item's head. Its click brings that item's top to the top of the view, under the
+  banner, whatever its height, and flashes it. The banner
   passes to the next item once its own is answered, and an urgent item Pilot is working on gets
   none until Pilot's work on it ends, each through the timeline's read; a finished project's
   timeline pins none.
@@ -434,7 +435,7 @@ timeline's place ([`chats.md`](chats.md)).
   counts too while the job it shows is failed or stopped with its Retry offered (`offersRetry`),
   as the badge counts it. Work that runs, starts, is held or is idle, and a done line or a wait with
   no Retry on it never count. Its click scrolls the nearest of them to the top. The chip counts
-  what anyone could act on; the project's badge, its status and the notification count what waits
+  what anyone could act on; the project's badge, its status and the notifications count what waits
   on the person ([`projects.md`](projects.md), [`notifications.md`](notifications.md)).
 
 ## Documents and reviews
@@ -468,7 +469,8 @@ answer moves the count, so a document stays as it stands while it is answered.
   its action is done, and a held block's in the plan donut's in-progress colour (`.seg.held`), its
   tooltip what the block asks, its section's heading, else its kind, and whether it is answered,
   open or one Pilot is working on. Inline, a segment
-  scrolls to its block, which flashes; on a card it opens the document at the block's address.
+  goes to its block, landing where its address lands (below), and the block flashes; on a card it
+  opens the document at the block's address.
 
 **Unsent and Send answers** (D026, D033). A document reads *Unsent* while it has an answer and no
 Done: a person's answer or Pilot's, an action's Done among them. A deferral alone is no answer here,
@@ -523,8 +525,8 @@ closes it again. In a document that is Pilot's every block is drawn whole, under
 
 A one-ask item's block, and each of a document's (`block.tsx`), is answered in its place; each
 answer posts through `useAnswer` (`hooks/use-answer.ts`). In a document a press answers. In a
-one-ask item a press only chooses, on the timeline, in its tab, in a phone's view and in the item
-alone (`useChoice`, `hooks/use-choice.ts`): an option, Agree, Yes or No, an action's option,
+one-ask item a press only chooses, on the timeline, in its tab and in a phone's view
+(`useChoice`, `hooks/use-choice.ts`): an option, Agree, Yes or No, an action's option,
 Archive or Keep shows as chosen, a soft button or a filled row, and another press moves the
 choice. Other and a No are choices too, their field's words the choice while it stands open; their
 console has no Send of its own, and its cross gives back the option chosen before it. The block's
@@ -767,10 +769,15 @@ kind no button; Bring back gives every close, Undo and the fold back.
 
 An item's address is `/projects/<project>/items/<item>`, a block's
 `/projects/<project>/items/<item>/blocks/<block>`, under the project's address
-([`projects.md`](projects.md)), by their ids; off a phone the project's route
-(`routes/_shell/projects/$address.tsx`) draws the timeline at them, and the two child routes
-draw nothing of their own. Opened there, the timeline jumps to the middle of the item, the block or
-a confirmation card's row, and flashes it. A block the timeline does not draw, as in a done item's
+([`projects.md`](projects.md)), by their ids; the project's route
+(`routes/_shell/projects/$address.tsx`) draws the timeline at them, on a phone its Timeline tab, and
+the two child routes draw nothing of their own. Opened there, the timeline jumps to the item, the
+block or a confirmation card's row, and flashes it, landing where reading starts: an item's top at
+the top of the view, under the urgent banner, whatever its height, and a block's own section's start
+where the block has a section of its own — the prose its heading opens, or the settled line or the
+opened head that stands for the section — else the block's top. Each lands at its scroll margin,
+80px for an item and the opening, 90px for a block (`timeline.css`), and never centred; a quote
+chip and the banner's Show land an item the same way. A block the timeline does not draw, as in a done item's
 line or an id the item lacks, goes to its item; an item it does not draw leaves it at its end. Each
 address is gone to once, when the timeline is read or when Back reopens it, and the jump stops the
 timeline following its end. A block's address in a folded item goes to its box, which flashes:
@@ -785,17 +792,14 @@ project document's are
 `/projects/<project>/conversations/<conversation>`, is
 [`conversations.md`](conversations.md#its-transcript)'s.
 
-**The item alone.** On a phone an item's address opens the item alone (`ItemOverlay`,
-`components/overlay/item-overlay.tsx`), the whole screen, a view pushed over the tabs
-([`projects.md`](projects.md)); a notification's link is such an address
-([`notifications.md`](notifications.md)). Its head is the view's arrow back and the project's name
-over the item's step, at most two lines, ellipsized, as a document's head has it
-([`documents.md`](documents.md)); its body the item as the timeline draws it, open or as its done line, answered
-in place as there, its option rows at least 48px high, a thumb's height. A block's address waits for
-the timeline's read: where the block's document is a card it opens the document at the block, as at
-every width, and otherwise the item alone, going to the block. An address naming no item, or a
-read that fails, reads "The item did not load". The Timeline
-tab under it is not gone to the item.
+**On a phone** an item's address, a notification's link among them
+([`notifications.md`](notifications.md)), opens the project's Timeline tab gone to the item, landing
+and flashing as off a phone, a folded item staying folded; its entry lies on the home's, so that
+Back shows the home ([`projects.md`](projects.md)). A block's address waits for the read of its
+item: where the block's document is a card it opens the document at the block, a view over the
+Timeline, as at every width, and otherwise the Timeline goes to the block. There an open item's
+option rows are at least 48px high, a thumb's height (`.feed .option`, at 900px and below), and
+Other's console keeps above the keyboard (above).
 
 **On a narrow window.** At 600px and below a block's head wraps, and Answered shows its icon
 alone, as *In the chat* does, their words left to a screen reader. An item's head, at 600px and
@@ -817,7 +821,7 @@ with `tests/projects/badge.spec.ts`; `document.spec.ts`, `card.spec.ts` and `set
 the documents, `fold.spec.ts` the fold, `decision.spec.ts`'s "A one-ask item’s Send" a choice and
 its Send, `busy-press.spec.ts` a busy button and `starts-work.spec.ts` the mark of a button that
 starts work ([`ui.md`](ui.md)), `confirmation.spec.ts` a confirmation's marks,
-`tests/work/claimed.spec.ts` and `tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` the item alone, a done line and every kind's head on a phone, and
+`tests/work/claimed.spec.ts` and `tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` an item's address, a done line and every kind's head on a phone, `addresses.spec.ts` where a jump lands, and
 `frontend/tests/work/timeline.spec.ts` the work items ([`work.md`](work.md)), `debrief-notice.spec.ts`
 the debrief's notice, `conversations.spec.ts` a conversation's box and line
 ([`conversations.md`](conversations.md#testing-it)), `line-actions.spec.ts`
@@ -831,11 +835,12 @@ text written in the block DSL, and posts an agent's save with `projects.save`; `
 `markDone`, `send`, `reviewed`, `undo`, `timeline` and `block` drive the routes above, and `endTurn` and
 `doneByPilot` end the session's turn and mark a document Done as Pilot ([`projects.md`](projects.md)
 has the testing endpoints they call). A text with one block makes its item that block's kind, so a
-spec's document carries two blocks or more. The `timeline` page object
+spec's document carries two blocks or more. A spec measures where a jump lands with the page
+objects' `topOf(part)`, the timeline's, the `overlay`'s and the panel's, against `ITEM_MARGIN` or
+`BLOCK_MARGIN` (`tests/support/landing.ts`). The `timeline` page object
 (`tests/support/page-objects/timeline-page.ts`) opens a project's timeline (`open`), or an
 address (`openAt`), and reads its items, blocks, segments, cards, settled lines, attachments,
-the item alone's as the timeline's (`item(id, overlay.alone)`), the urgent banner (`banners`, one or
-none, and `bannerMore`) and done lines, their
+the urgent banner (`banners`, one or none, and `bannerMore`) and done lines, their
 title (`lineTitle`, a link), Open, Undo and Discuss, shown in a desktop spec only after
 `item.line.hover()` or the focus in the line, and *In the chat*, Pilot's job on an item
 (`item(id).job`: `root`, `pulse`, `retry`; on a phone a line's menu, `lineMenu`, `lineMenuJob` and

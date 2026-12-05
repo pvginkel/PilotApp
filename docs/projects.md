@@ -563,8 +563,11 @@ showing in the primary's tint, its icon on a pill. Chat carries the unread dot, 
   it keeps its scroll.
 
 **The tab is the history entry's** (`usePhoneTab`, `hooks/use-phone-tab.ts`, the entry's state), and
-nothing of it is in the browser's storage, so that Back and a reload find it. A project's first
-entry, its Timeline's, lies on the home's. Leaving the Timeline is an entry of its own, pushed over
+nothing of it is in the browser's storage, so that Back and a reload find it. A project's Timeline's
+entry, at the project's own address or at an item's or a block's the Timeline goes to (below), lies
+on the home's, the home's put under it where it does not: so an item's link followed from inside the
+project, a chat's quote chip or a link in a view among them, shows the home on Back too. Leaving the
+Timeline is an entry of its own, pushed over
 the Timeline's; a change between the other tabs replaces it, so that Back from any of them shows the
 Timeline, and Back from the Timeline shows the home. An address gone to keeps no tab: a project
 opens on its Timeline, always, and a draft on its Chat. A tab the project does not have, a draft's Draft
@@ -572,16 +575,18 @@ past Create, shows the Timeline. What the desktop keeps per project in the brows
 panel's tab and width and the tab line, is neither read nor written on a phone.
 
 **What opens from a tab is a view** pushed over it: a document, an attachment, the project document,
-the handbook, the journal, a session log ([`documents.md`](documents.md), [`work.md`](work.md)), a
-conversation's transcript ([`conversations.md`](conversations.md#its-transcript)) and the item
-alone, which an item's address opens on a phone ([`timeline.md`](timeline.md)). A view is the whole
+the handbook, the journal, a session log ([`documents.md`](documents.md), [`work.md`](work.md)) and
+a conversation's transcript ([`conversations.md`](conversations.md#its-transcript)). An item's
+address, a notification's link among them, and a block's whose document is no card open no view:
+the Timeline goes to the item or the block, as off a phone ([`timeline.md`](timeline.md#addresses)).
+A view is the whole
 screen over the head and the tabs, which take no focus under it. It is an entry of its own, pushed
 over the one it was opened from, whose tab it keeps under it, and a view opened from a view lies on
 top of it; the entry's state lists the views, bottom to top, each by its path within the project.
 The view's arrow back, Esc and the
 browser's Back take the one on top off, showing what lay under it where it was read, since a view
 keeps its scroll while another lies over it ([`documents.md`](documents.md)). A view's address reached cold — a
-notification's link, a link from another app, a typed address — lies over the project's Timeline,
+link from another app, a typed address — lies over the project's Timeline,
 entries of the home and the Timeline put under it, so that Back lands there and then on the home. Discuss and *In the chat* anywhere on
 the screen show the Chat tab, a draft's its Chat, every view taken off first
 ([`chats.md`](chats.md)), and an ask of the draft gone to shows the Draft tab at it, past Create the
@@ -798,8 +803,8 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   and answers `201` `{ended_at, announced}`, `announced` whether its `collection_changed` is sent
   ([`collection.md`](collection.md#testing-it)).
 - `GET /api/testing/projects/<id>/sightings?handle=<handle>` answers `{item_ids}`, the items the
-  person's open membership of the project was shown, which the notification's reconcile writes off
-  the request that showed them ([`notifications.md`](notifications.md)); no person with the handle,
+  person's open membership of the project was alerted of, which the reconcile's push writes off the
+  request that made each wait ([`notifications.md`](notifications.md)); no person with the handle,
   or no open membership of theirs, is a `404`.
 
 A project past the draft, born with its opening, an item placed, a work item placed, an item's save
