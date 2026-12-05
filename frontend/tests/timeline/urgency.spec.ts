@@ -253,6 +253,8 @@ test.describe('“N open above”', () => {
 
     await timeline.openAbove.click();
     await expect(timeline.item(second).root).toBeInViewport();
+    // The jump lands at the item's top, its scroll margin clear of the chip (F11).
+    await expect.poll(() => timeline.topOf(timeline.item(second).root)).toBe(ITEM_MARGIN);
     await expect(timeline.openAbove).toHaveText('1 open above');
     await timeline.openAbove.click();
     await expect(timeline.item(first).root).toBeInViewport();
