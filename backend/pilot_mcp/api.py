@@ -774,10 +774,16 @@ class ProjectHead(BaseModel):
         description="Whether it is archived: an archived project's files are not read"
     )
     status: ProjectStatus | None = Field(description=_STATUS)
-    autopilot: bool = Field(description="Whether auto pilot is on")
+    autopilot: bool = Field(
+        description=(
+            "Whether auto pilot is on; on a finished project, whether it was on "
+            "at its finish"
+        )
+    )
     unattended: bool = Field(
         description=(
-            "Whether it is unattended: Pilot creates, finishes and archives it itself"
+            "Whether it is unattended: Pilot creates, finishes and archives it "
+            "itself; on a finished project, whether it was at its finish"
         )
     )
     members: list[str] = Field(
@@ -1503,6 +1509,10 @@ class PilotProjectsApi:
 
     async def get_project(self, caller: Caller, project: str) -> ProjectHead:
         head = await self._get("/api/projects/head", caller, {"address": project})
+        # A finished project's settings as at its finish, not its switches,
+        # which its Finish turned off (F150.7).
+        finished_with = head["finished_with"]
+        settings = head if finished_with is None else finished_with
         return ProjectHead(
             id=head["id"],
             folder=head["address"],
@@ -1510,8 +1520,8 @@ class PilotProjectsApi:
             state=head["state"],
             archived=head["archived"],
             status=head["status"],
-            autopilot=head["autopilot"],
-            unattended=head["unattended"],
+            autopilot=settings["autopilot"],
+            unattended=settings["unattended"],
             members=[member["handle"] for member in head["members"]],
             progress=PlanProgress.model_validate(head["progress"]),
             running_work=[

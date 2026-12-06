@@ -248,6 +248,15 @@ class ProjectEstimateSchema(EstimateSchema):
     )
 
 
+class FinishedWithSchema(BaseModel):
+    """The settings a finished project ran with, as at its finish, its latest
+    (F150.7): the Finish switches auto pilot off, and a person's the
+    unattended flag, so the head's own read off once it is finished."""
+
+    autopilot: bool = Field(description="Whether auto pilot was on at its finish")
+    unattended: bool = Field(description="Whether it was unattended at its finish")
+
+
 class ProjectHeadSchema(BaseModel):
     """What a project's head, its popovers and its menu read."""
 
@@ -267,11 +276,23 @@ class ProjectHeadSchema(BaseModel):
     )
     state: ProjectState = Field(description="The project's state")
     archived: bool = Field(description="Whether the project is archived")
-    autopilot: bool = Field(description="Whether auto pilot is on")
+    autopilot: bool = Field(
+        description=(
+            "Whether auto pilot is on now; a finished project's is off, "
+            "`finished_with` saying whether it was on at its finish"
+        )
+    )
     unattended: bool = Field(
         description=(
-            "Whether the project is unattended: Pilot creates, finishes and "
-            "archives it itself, set by the call that started it alone (F151.1)"
+            "Whether the project is unattended now: Pilot creates, finishes and "
+            "archives it itself, set by the call that started it alone (F151.1); "
+            "`finished_with` says whether a finished project was at its finish"
+        )
+    )
+    finished_with: FinishedWithSchema | None = Field(
+        description=(
+            "The settings the project ran with as at its finish, its latest; "
+            "null unless it is finished (F150.7)"
         )
     )
     status: ProjectStatus | None = Field(description=STATUS_DESCRIPTION)

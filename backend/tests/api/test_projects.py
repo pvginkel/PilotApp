@@ -502,6 +502,7 @@ class TestGetProject:
             "archived": False,
             "autopilot": True,
             "unattended": False,
+            "finished_with": None,
             "status": "idle",
             "member": True,
             "members": [
@@ -568,6 +569,27 @@ class TestGetProject:
             (head.get_json()["unattended"], head.get_json()["autopilot"])
             for head in heads
         ] == [(True, False), (False, False)]
+
+    def test_the_head_says_what_a_finished_project_ran_with_as_at_its_finish(
+        self, client: FlaskClient, container: ServiceContainer
+    ) -> None:
+        """F150.7: the Finish switches auto pilot off, and a person's the
+        unattended flag; `finished_with` has them as they stood."""
+        camp = _make(container, name="Camp", autopilot=True, unattended=True)
+        _sign_in(client)
+        finished = client.post(
+            f"{PROJECTS}/{camp}/transitions", json={"kind": "finished"}
+        )
+        assert finished.status_code == 201
+
+        body = client.get(f"{PROJECTS}/{camp}").get_json()
+
+        assert (body["state"], body["autopilot"], body["unattended"]) == (
+            "finished",
+            False,
+            False,
+        )
+        assert body["finished_with"] == {"autopilot": True, "unattended": True}
 
     def test_the_running_work_is_named_for_the_finish_dialog(
         self,
@@ -2536,6 +2558,7 @@ class TestCreateProject:
             "archived": False,
             "autopilot": False,
             "unattended": False,
+            "finished_with": None,
             "status": None,
             "member": True,
             "members": [
@@ -2735,6 +2758,7 @@ class TestCreateProjectByCall:
             "archived": False,
             "autopilot": False,
             "unattended": False,
+            "finished_with": None,
             "status": None,
             "member": False,
             "members": [

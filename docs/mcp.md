@@ -648,7 +648,7 @@ its id. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 | Tool | Route | Answers |
 |---|---|---|
 | `list_projects(archived?)` | `GET /api/projects` | `{projects}`, a row per project, `{id, folder, name, state, status}`, the unarchived ones, or with `archived` the archived alone, in the order they were started |
-| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: the members by handle, each running work item `{seq, title, environment}`, and no step, note or file |
+| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: `autopilot` and `unattended` the live switches, a finished project's as they stood at its finish (the head's `finished_with`), the members by handle, each running work item `{seq, title, environment}`, and no step, note or file |
 | `list_items(project, open?, kind?, offset, limit)` | `GET /api/projects/items?address=` | `{items, totalCount, limitHit}`: a row per item in `seq` order, `{seq, kind, title, path, created_at, done_cause, for, urgent}`, a field that is none or false left out; the open items alone unless `open` is false, of `kind` alone where one is given |
 | `list_files(path?, offset, limit)` | `GET /api/tree/entries?path=` | `{files: [{path, isDirectory}], totalCount, limitHit}`, folders first |
 | `find_files(path_pattern, offset, limit)` | `GET /api/tree/matches?pattern=` | `{pattern, files, totalCount, limitHit}`, the paths in path order |
@@ -687,7 +687,9 @@ unattended: Pilot writes the draft from the brief alone, creates the project at 
 chat's turn end, finishes it once its plan is done and archives it with that finish, and the caller
 fires and forgets, since no tool of the surface opens, finishes or archives a project
 ([`projects.md`](projects.md#an-unattended-project)). `get_project`'s `unattended` says whether it
-still is. A `for` that names no person is the API's `404`, an unattended start with nobody to be
+still is, and once it is finished whether it was at its finish, as its `autopilot` says of auto
+pilot, which the Finish turns off: so a caller tells whether a finished project's pushes were
+pre-approved. A `for` that names no person is the API's `404`, an unattended start with nobody to be
 its member the API's `409` ("nobody to reach"), and a call while Pilot updates its store the API's
 `409` ("Pilot is updating"); none starts anything.
 

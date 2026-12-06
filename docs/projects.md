@@ -53,8 +53,8 @@ projects too.
   screen reads either: they are the routes behind `pilot-projects`' `get_project` and `list_items`
   ([`mcp.md`](mcp.md#the-projects-surface)), whose `project` is an id or a folder.
 - **`GET /api/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
-  archived, autopilot, unattended, status, member, members, progress, tasks, notes, running_work, estimate,
-  open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
+  archived, autopilot, unattended, finished_with, status, member, members, progress, tasks, notes,
+  running_work, estimate, open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
   the order they joined; a task is a step, `{id, title, status, notes}`, with its open notes; `notes`
   are the plan's own; a note is `{id, summary, content}`. `running_work` is `[{id, seq, title,
   environment}]`, in timeline order, the work items whose session runs, starts or is held, which
@@ -67,9 +67,15 @@ projects too.
   unanswered confirmation blocks of the project's open items whose reason does not ask under auto
   pilot, whether auto pilot is on or off ([`timeline.md`](timeline.md)). `create_refusal` is why
   Create project does not show now (below), null when it shows, and the project's standing for one
-  that is archived or past its draft. `unattended` is whether the project is unattended
-([below](#an-unattended-project)). An archived project reads as it was left. An unknown id
-  answers `404`.
+  that is archived or past its draft. `autopilot` is whether auto pilot is on now and `unattended`
+  whether the project is unattended now ([below](#an-unattended-project)), the switches the head
+  and its menu show. `finished_with` is `{autopilot, unattended}`, the two as they stood at the
+  project's latest finish, null unless it is finished: its Finish turns auto pilot off and a
+  person's the unattended flag, so a finished project's own two read off (P-542). It is derived
+  from the transitions, nothing stored: auto pilot was on if an `autopilot_off` follows the latest
+  `finished`, and the project was unattended if it still is or an `unattended_off` follows it, a
+  later take-over from the menu's included. An archived project reads as it was left. An unknown
+  id answers `404`.
 
 **The status** (`project_status()` in `project_service.py`) is one for every viewer, derived on
 each read and never stored: `paused`, or `pausing` while a Session of the project, a Chat's or a

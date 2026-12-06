@@ -2843,6 +2843,46 @@ class TestGetProject:
         )
         assert answer.status_code == 200
         assert {"tasks", "notes"} <= set(answer.json())
+        assert answer.json()["finished_with"] is None
+
+    @pytest.mark.parametrize(
+        ("spec", "by_pilot", "settings"),
+        [
+            ({"autopilot": True}, False, (True, False)),
+            ({}, False, (False, False)),
+            ({"unattended": True}, False, (False, True)),
+            ({"autopilot": True, "unattended": True}, True, (True, True)),
+        ],
+        ids=["autopilot", "neither", "persons-finish-unattended", "pilots-finish"],
+    )
+    async def test_a_finished_project_reads_its_settings_as_at_its_finish(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        spec: dict[str, Any],
+        by_pilot: bool,
+        settings: tuple[bool, bool],
+    ) -> None:
+        """F150.7: not the switches its Finish turned off."""
+        camp = _make(container, name="Camp", **spec)
+        pilot = session.scalars(select(User).where(User.handle == "agent")).one()
+        container.project_service().transition_as(
+            pilot if by_pilot else person, camp.id, TransitionKind.FINISHED
+        )
+
+        result = await _ask(projects_app, "get_project", {"project": camp.slug})
+
+        assert not result.isError, result
+        head = result.structuredContent
+        assert (head["state"], head["autopilot"], head["unattended"]) == (
+            "finished",
+            *settings,
+        )
+        [(_, answer)] = gated_routes.calls
+        assert answer.json()["autopilot"] is False
 
     async def test_a_work_item_that_waits_to_start_names_no_environment(
         self,

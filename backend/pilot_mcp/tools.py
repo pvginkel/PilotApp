@@ -1089,11 +1089,12 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
     async def get_project(ctx: Call, project: ProjectRef) -> ProjectHead:
         """Read the head of a project Pilot manages, by its id or its folder:
         its state and status, whether auto pilot is on, whether it is
-        unattended, Pilot creating, finishing and archiving it itself, its
-        members' handles, where its plan stands, its work items that run, each
-        with its number, title and environment, the count of its open items
-        and its page in Pilot's app. It answers no step or note of the plan
-        and no file's content. A project no id or folder names is refused."""
+        unattended, Pilot creating, finishing and archiving it itself, both as
+        they stood at its finish once it is finished, its members' handles,
+        where its plan stands, its work items that run, each with its number,
+        title and environment, the count of its open items and its page in
+        Pilot's app. It answers no step or note of the plan and no file's
+        content. A project no id or folder names is refused."""
         return await api.get_project(_caller(ctx), project)
 
     @mcp.tool()

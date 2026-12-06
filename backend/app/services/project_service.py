@@ -115,8 +115,20 @@ class RunningWork:
 
 
 @dataclass(frozen=True)
+class FinishedWith:
+    """The settings a finished project ran with, as at its finish, its latest
+    (F150.7): the Finish switches auto pilot off at its instant (DB 171), and
+    a person's the unattended flag (DB 340), so the row's own read off."""
+
+    autopilot: bool
+    unattended: bool
+
+
+@dataclass(frozen=True)
 class ProjectHead:
     project: Project
+    finished_with: FinishedWith | None
+    """Its settings as at its finish; none unless it is finished."""
     status: ProjectStatus | None
     member: bool
     members: tuple[User, ...]
@@ -389,7 +401,8 @@ class ProjectService:
         return project
 
     def head(self, auth: AuthContext, project_id: uuid.UUID) -> ProjectHead:
-        """The project's head as the caller reads it.
+        """The project's head as the caller reads it, a finished project's
+        settings as at its finish with it (`_finished_with`).
 
         Raises:
             RecordNotFoundException: no project has the id.
@@ -454,6 +467,7 @@ class ProjectService:
         )
         return ProjectHead(
             project=project,
+            finished_with=self._finished_with(project),
             status=project_status(
                 project,
                 self._activities([project], Reading(self.db)).get(project.id, _QUIET),
@@ -472,6 +486,44 @@ class ProjectService:
             autopilot_may_take=may_take or 0,
             create_refusal=creation if isinstance(creation, str) else None,
             url=f"{self.base_url}/projects/{folder(project)}",
+        )
+
+    def _finished_with(self, project: Project) -> FinishedWith | None:
+        """The settings the project ran with as at its latest finish, read
+        from its transitions; none unless it is finished (F150.7). Its
+        Finish writes `autopilot_off` right after `finished` while auto pilot
+        is on (DB 171), and a person's `unattended_off` while the flag is on
+        (DB 340); nothing switches either on again on a finished project, and
+        the ids keep one instant's order (`_write`). So auto pilot was on if
+        an `autopilot_off` follows its latest `finished`, and the flag was on
+        if it still is or an `unattended_off` follows it, a later take-over
+        from the menu's included."""
+        if project.state_code is not ProjectState.FINISHED:
+            return None
+        latest = (
+            select(func.max(ProjectTransition.id))
+            .where(
+                ProjectTransition.project_id == project.id,
+                ProjectTransition.kind_code == TransitionKind.FINISHED,
+            )
+            .scalar_subquery()
+        )
+        switched_off = set(
+            self.db.scalars(
+                select(ProjectTransition.kind_code).where(
+                    ProjectTransition.project_id == project.id,
+                    ProjectTransition.id > latest,
+                    ProjectTransition.kind_code.in_(
+                        (TransitionKind.AUTOPILOT_OFF, TransitionKind.UNATTENDED_OFF)
+                    ),
+                )
+            )
+        )
+        return FinishedWith(
+            autopilot=TransitionKind.AUTOPILOT_OFF in switched_off,
+            unattended=(
+                project.unattended or TransitionKind.UNATTENDED_OFF in switched_off
+            ),
         )
 
     def estimates(self, project_id: uuid.UUID) -> ProjectEstimates:

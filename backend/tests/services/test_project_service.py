@@ -81,6 +81,7 @@ from app.services.project_service import (
     NOTHING_DRAFTED_REFUSAL,
     WRITING_REFUSAL,
     Activity,
+    FinishedWith,
     PlanProgress,
     RunningWork,
     plan_progress,
@@ -787,6 +788,7 @@ class TestHead:
         assert (adopted.state_code, adopted.archived) == (ProjectState.ADOPTED, True)
         assert (head.status, head.member, head.members) == (None, False, ())
         assert (head.steps, head.running_work, head.open_items) == ((), (), 0)
+        assert head.finished_with is None
         assert head.create_refusal == ADOPTED_REFUSAL
         assert head.url.endswith(f"/projects/draft-{adopted.number}")
 
@@ -1070,6 +1072,117 @@ class TestHead:
             container.project_service().head(ADA, unknown)
 
         assert raised.value.message == f"Project {unknown} was not found"
+
+
+@pytest.mark.usefixtures("person")
+class TestHeadFinishedWith:
+    """The settings a finished project ran with, as at its latest finish,
+    read from its transitions: its Finish switched auto pilot off, and a
+    person's the unattended flag (F150.7; DB 171, 340)."""
+
+    @pytest.mark.parametrize("state", ["draft", "open"])
+    def test_a_project_not_finished_has_none(
+        self, container: ServiceContainer, state: str
+    ) -> None:
+        made = _make(
+            container, name="Camp", state=state, autopilot=True, unattended=True
+        )
+
+        assert container.project_service().head(ADA, made.id).finished_with is None
+
+    @pytest.mark.parametrize("autopilot", [True, False], ids=["on", "off"])
+    def test_auto_pilot_reads_as_at_the_finish(
+        self, container: ServiceContainer, autopilot: bool
+    ) -> None:
+        made = _make(container, name="Camp", autopilot=autopilot)
+        service = container.project_service()
+
+        service.transition(ADA, made.id, TransitionKind.FINISHED)
+
+        assert made.autopilot is False
+        assert service.head(ADA, made.id).finished_with == FinishedWith(
+            autopilot=autopilot, unattended=False
+        )
+
+    def test_a_persons_finish_of_an_unattended_project_reads_it_unattended(
+        self, container: ServiceContainer
+    ) -> None:
+        made = _make(container, name="Camp", unattended=True)
+        service = container.project_service()
+
+        service.transition(ADA, made.id, TransitionKind.FINISHED)
+
+        assert made.unattended is False
+        assert service.head(ADA, made.id).finished_with == FinishedWith(
+            autopilot=False, unattended=True
+        )
+
+    @pytest.mark.parametrize("taken_over", [False, True], ids=["kept", "taken-over"])
+    def test_pilots_finish_of_an_unattended_project_reads_it_unattended(
+        self, container: ServiceContainer, session: DbSession, taken_over: bool
+    ) -> None:
+        """A take-over from the menu after the finish leaves it so."""
+        made = _make(container, name="Camp", unattended=True, autopilot=True)
+        service = container.project_service()
+        service.transition_as(_pilot(session), made.id, TransitionKind.FINISHED)
+
+        if taken_over:
+            service.transition(ADA, made.id, TransitionKind.UNATTENDED_OFF)
+
+        assert made.unattended is not taken_over
+        assert service.head(ADA, made.id).finished_with == FinishedWith(
+            autopilot=True, unattended=True
+        )
+
+    def test_the_latest_finish_is_read(
+        self, container: ServiceContainer, session: DbSession
+    ) -> None:
+        """Reopened and finished again, what the reopen switched off is not
+        read as at the second finish."""
+        made = _make(container, name="Camp", unattended=True, autopilot=True)
+        service = container.project_service()
+        service.transition_as(_pilot(session), made.id, TransitionKind.FINISHED)
+        first = service.head(ADA, made.id).finished_with
+
+        service.transition(ADA, made.id, TransitionKind.REOPENED)
+        service.transition(ADA, made.id, TransitionKind.FINISHED)
+
+        assert (first, service.head(ADA, made.id).finished_with) == (
+            FinishedWith(autopilot=True, unattended=True),
+            FinishedWith(autopilot=False, unattended=False),
+        )
+
+    def test_auto_pilot_turned_on_after_a_reopen_is_read_at_the_latest_finish(
+        self, container: ServiceContainer
+    ) -> None:
+        made = _make(container, name="Camp")
+        service = container.project_service()
+        service.transition(ADA, made.id, TransitionKind.FINISHED)
+        service.transition(ADA, made.id, TransitionKind.REOPENED)
+        service.transition(ADA, made.id, TransitionKind.AUTOPILOT_ON)
+
+        service.transition(ADA, made.id, TransitionKind.FINISHED)
+
+        assert service.head(ADA, made.id).finished_with == FinishedWith(
+            autopilot=True, unattended=False
+        )
+
+    def test_finish_and_archive_reads_as_at_its_finish(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        made = _make(container, name="Camp", unattended=True, autopilot=True)
+        service = container.project_service()
+
+        service.finish_and_archive(_pilot(session), person, made.id)
+
+        assert (made.state_code, made.archived, made.autopilot) == (
+            ProjectState.FINISHED,
+            True,
+            False,
+        )
+        assert service.head(ADA, made.id).finished_with == FinishedWith(
+            autopilot=True, unattended=True
+        )
 
 
 @pytest.mark.usefixtures("person")

@@ -14586,7 +14586,7 @@
             "type": "boolean"
           },
           "autopilot": {
-            "description": "Whether auto pilot is on",
+            "description": "Whether auto pilot is on now; a finished project's is off, `finished_with` saying whether it was on at its finish",
             "title": "Autopilot",
             "type": "boolean"
           },
@@ -14623,6 +14623,17 @@
               }
             ],
             "description": "The time its running work still takes, its head's badge, as it read when this was built; null while none of `running_work` shows a badge (F156.6, F156.8)"
+          },
+          "finished_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.FinishedWithSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The settings the project ran with as at its finish, its latest; null unless it is finished (F150.7)"
           },
           "id": {
             "description": "The project's id",
@@ -14739,7 +14750,7 @@
             "title": "Ticket"
           },
           "unattended": {
-            "description": "Whether the project is unattended: Pilot creates, finishes and archives it itself, set by the call that started it alone (F151.1)",
+            "description": "Whether the project is unattended now: Pilot creates, finishes and archives it itself, set by the call that started it alone (F151.1); `finished_with` says whether a finished project was at its finish",
             "title": "Unattended",
             "type": "boolean"
           },
@@ -14762,6 +14773,7 @@
           "archived",
           "autopilot",
           "unattended",
+          "finished_with",
           "status",
           "member",
           "members",
@@ -14776,6 +14788,27 @@
           "url"
         ],
         "title": "ProjectHeadSchema",
+        "type": "object"
+      },
+      "ProjectHeadSchema.e86ccd6.FinishedWithSchema": {
+        "description": "The settings a finished project ran with, as at its finish, its latest\n(F150.7): the Finish switches auto pilot off, and a person's the\nunattended flag, so the head's own read off once it is finished.",
+        "properties": {
+          "autopilot": {
+            "description": "Whether auto pilot was on at its finish",
+            "title": "Autopilot",
+            "type": "boolean"
+          },
+          "unattended": {
+            "description": "Whether it was unattended at its finish",
+            "title": "Unattended",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "autopilot",
+          "unattended"
+        ],
+        "title": "FinishedWithSchema",
         "type": "object"
       },
       "ProjectHeadSchema.e86ccd6.LongerThanUsual": {

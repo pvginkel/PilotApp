@@ -25,6 +25,7 @@ from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.items import ActionDoneRequestSchema, AnswerRequestSchema
 from app.schemas.projects import (
     BadgeSchema,
+    FinishedWithSchema,
     MemberSchema,
     PlanNoteSchema,
     PlanProgressSchema,
@@ -116,6 +117,13 @@ def _head(head: ProjectHead) -> dict[str, Any]:
         archived=project.archived,
         autopilot=project.autopilot,
         unattended=project.unattended,
+        finished_with=(
+            None
+            if head.finished_with is None
+            else FinishedWithSchema.model_validate(
+                head.finished_with, from_attributes=True
+            )
+        ),
         status=head.status,
         member=head.member,
         members=[_member(person) for person in head.members],

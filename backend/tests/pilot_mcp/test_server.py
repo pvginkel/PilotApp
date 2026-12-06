@@ -2159,14 +2159,18 @@ PROJECTS_SURFACE = {
                 },
                 "status": _STATUS,
                 "autopilot": {
-                    "description": "Whether auto pilot is on",
+                    "description": (
+                        "Whether auto pilot is on; on a finished project, whether it"
+                        " was on at its finish"
+                    ),
                     "title": "Autopilot",
                     "type": "boolean",
                 },
                 "unattended": {
                     "description": (
                         "Whether it is unattended: Pilot creates, finishes and"
-                        " archives it itself"
+                        " archives it itself; on a finished project, whether it was"
+                        " at its finish"
                     ),
                     "title": "Unattended",
                     "type": "boolean",
@@ -2219,8 +2223,8 @@ PROJECTS_SURFACE = {
         },
         "Read the head of a project Pilot manages, by its id or its folder: its"
         " state and status, whether auto pilot is on, whether it is unattended,"
-        " Pilot creating, finishing and archiving it itself, its members' handles,"
-        " where"
+        " Pilot creating, finishing and archiving it itself, both as they stood at"
+        " its finish once it is finished, its members' handles, where"
         " its plan stands, its work items that run, each with its number, title"
         " and environment, the count of its open items and its page in Pilot's"
         " app. It answers no step or note of the plan and no file's content. A"
