@@ -82,8 +82,9 @@ class TreeDocument:
 
 @dataclass(frozen=True)
 class ManifestEntry:
-    """A path the store syncs, with its tree hash and whether it is a
-    read-only view (design 1 §5.5, §8)."""
+    """A path of a tree, with its tree hash and whether it is a read-only
+    view (design 1 §5.5, §8); the store's tree's are the paths the store
+    syncs."""
 
     path: str
     hash: str
