@@ -684,7 +684,8 @@ a work item, a wait or a debrief's notice, has none.
 
 A project's `state` is `draft` until Create project, then `open`, and `finished` once finished, or
 `adopted` for one that stands for a group of work run before Pilot, archived from its birth and
-never opened, which `list_projects` lists with `archived` alone and whose folder no file tool reaches
+never opened, which `list_projects` lists with `archived` alone and whose folder, `draft-<number>`
+for good, the file tools read as any project's
 ([`collection.md`](collection.md#the-adopted-project)).
 
 `start_project` takes the brief in the session's own words, verbatim the first message of the

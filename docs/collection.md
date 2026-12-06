@@ -575,7 +575,8 @@ no labelling keeps the adoption as it stands ([above](#the-labels)).
 Every transition is refused on an adopted project, Bring back included, and so are Join and Leave;
 no request makes an `adopted` transition ([`projects.md`](projects.md)). It is listed with the
 archived projects, its row reading "Adopted", and its head has no menu. Being archived, its folder
-is not in the store's tree ([`projection.md`](projection.md)).
+is not in the store's tree, and `pilot-projects`' file tools read it as any project's
+([`projection.md`](projection.md#read-by-path)).
 
 ## Testing it
 

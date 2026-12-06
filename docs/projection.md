@@ -52,12 +52,18 @@ hold, is:
 - for an attachment, its `sha256`;
 - for a brief, the hash of its text.
 
+A `TreeService` holds the folders of the projects its scope names (`TreeScope`), one tree per
+use, each a provider of the container: the store's tree, `tree_service`, the projects that are not
+archived (`SYNCING`), which the sync, the ingest and every other caller take; and the file reads'
+tree, `every_tree_service`, every project whatever its state (`EVERY`), which `TreeReadService`
+alone takes (below). A path of a folder no project of the scope has is no path of the tree.
+
 `TreeService.read(path)` gives the bytes a path must hold with their tree hash,
 `TreeService.hashes(project)` every path of a folder with its tree hash, and
-`TreeService.manifest()` every path the store syncs: `reference.json` and every path of every
-project that is not archived, each with its tree hash and whether it is read-only.
-`TreeService.paths()` lists the same paths in path order without their hashes, so that no view is
-rendered to list them.
+`TreeService.manifest()` every path of the tree: `reference.json` and every path of every project
+of the scope, each with its tree hash and whether it is read-only, so the store's tree's is every
+path the store syncs. `TreeService.paths()` lists the same paths in path order without their
+hashes, so that no view is rendered to list them, in four queries whatever the number of projects.
 
 ## Read by path
 
@@ -66,9 +72,10 @@ tree as the record renders it, never the store's disk, so they answer whether th
 (`backend/app/api/tree.py` on `TreeReadService`, `backend/app/services/tree_read_service.py`). They
 sit on the API blueprint behind its sign-in, answer a list whole, and no screen reads them. A path
 runs from the tree's root, the empty path the root itself, its `.` segments dropped and each `..`
-taken; the tree is `reference.json` and the paths of every project that is not archived, so an
-archived project's files are not listed, found or read, and a folder is one a file's path runs
-through. A refusal's reason ends with the name KubeCoder's fleet adapter gives it, in brackets.
+taken; the tree is the file reads' own (above), `reference.json` and the paths of every project
+whatever its state, an archived one's and an adopted one's included, which the store's tree leaves
+out; and a folder is one a file's path runs through. A refusal's reason ends with the name
+KubeCoder's fleet adapter gives it, in brackets.
 
 - **`GET /api/tree/entries?path=`** answers `{entries: [{path, is_directory}]}`, what the folder at
   the path holds, folders first and then files, each group in case-insensitive name order, every
@@ -110,7 +117,7 @@ The values the agent writes from a closed list:
 ### `timeline.json`
 
 - `project`: `id`, `folder`, `name` (the draft's title, null without one), `state` (`draft`,
-  `open` or `finished`), `archived`, `autopilot`.
+  `open`, `finished` or `adopted`), `archived`, `autopilot`.
 - `items`, in `seq` order, each with:
   - `id`, `seq`, `kind` (an item kind's code) and `title` (null for a registered document whose
     text gives none or that has no text);

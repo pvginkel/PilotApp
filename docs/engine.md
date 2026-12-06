@@ -15,7 +15,7 @@ commits.
 | `RecordService` (`record.py`) | a person's answer, Done, undo, Read, Reviewed; Finish's close and the archive question's; the switch's Yes; a work item placed, done and closed for good, and named for the claimed actions it does and the blocks it researches; a run's continuation released; the job after a close of an item of Pilot's own placed, and withdrawn by its Undo; a debrief's notice placed, and Pilot's lines on a debrief |
 | `of_notice`, `stage_times` (`debriefs.py`) | the work items a debrief's notice carries or takes, and the time each one's stage took ([`work.md`](work.md#its-debriefs-notice)) |
 | `PlanService` (`plan.py`) | `plan.json`, rendered and saved; the deferrals without a home |
-| `TreeService` (`tree.py`) | what a path names, the bytes it must hold, its tree hash; the manifest |
+| `TreeService` (`tree.py`) | what a path names, the bytes it must hold, its tree hash; the manifest; each in the tree of its scope's projects, the store's or the file reads' ([`projection.md`](projection.md#hashes)) |
 | `ViewService` (`views.py`) | `reference.json`, `timeline.json` and `chat.md` ([`chats.md`](chats.md)) |
 | `References` (`references.py`) | the reference rows the reads look up, a kind's form, a cause's undo and a confirmation reason, kept for the process's life, each read on its code's first lookup ([`record.md`](record.md)) |
 | `ClosedChats` (`closed_chats.py`) | a closed chat's or conversation's paragraphs in `chat.md`, kept with the id of its last record ([`chats.md`](chats.md)) |
