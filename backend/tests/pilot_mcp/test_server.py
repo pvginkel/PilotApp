@@ -2165,10 +2165,7 @@ PROJECTS_SURFACE = {
                 "name": _NAME,
                 "state": _STATE,
                 "archived": {
-                    "description": (
-                        "Whether it is archived: an archived project's files are"
-                        " not read"
-                    ),
+                    "description": "Whether it is archived",
                     "title": "Archived",
                     "type": "boolean",
                 },
@@ -2361,8 +2358,7 @@ PROJECTS_SURFACE = {
                             ],
                             "default": None,
                             "description": (
-                                "Its file, a path `read_file` takes but for an archived"
-                                " project's, whose files are not read; left out for an item"
+                                "Its file, a path `read_file` takes; left out for an item"
                                 " with no file, a work item and a wait among them"
                             ),
                             "title": "Path",
@@ -2455,9 +2451,8 @@ PROJECTS_SURFACE = {
             " `timeline.json`. It lists the open items alone unless `open` is"
             " false. Returns `{items, totalCount, limitHit}`: an item has its"
             " `seq`, its number among the project's items, its `kind`, its"
-            " `title`, its `path`, the file `read_file` takes unless the project"
-            " is archived, `created_at`, `done_cause`, `for` and `urgent`, and a"
-            " field with nothing to say"
+            " `title`, its `path`, the file `read_file` takes, `created_at`,"
+            " `done_cause`, `for` and `urgent`, and a field with nothing to say"
             " is left out: an open item has no `done_cause`, an item with no"
             " file no `path`. `totalCount` counts every item the call lists and"
             " `limitHit` says whether more remain past this page (page on with"
@@ -2556,8 +2551,10 @@ PROJECTS_SURFACE = {
         (
             "List the files and folders in a folder of the projects Pilot"
             " manages, by its path from the root of their files: the root holds"
-            " `reference.json` and the folder of every project that is not"
-            " archived. Folders come first, then files. Returns `{files: [{path,"
+            " `reference.json` and the folder of every project, whatever its"
+            " state, an archived one's included; a draft's and an adopted"
+            " project's folder is `draft-<number>`. Folders come first, then"
+            " files. Returns `{files: [{path,"
             " isDirectory}], totalCount, limitHit}`: every `path` runs from the"
             " root, so it passes straight to the other file tools, and a"
             " folder's ends with `/`; `totalCount` counts every entry and"
@@ -2694,8 +2691,7 @@ PROJECTS_SURFACE = {
             " answer's only line, with `lineCut` true: its start for a range,"
             " its end for a tail. `tail_lines` together with a range is an"
             " error. A file that is not UTF-8 text, as an attachment may be, is"
-            " a `not-text` error. A folder is a `not-a-file` error. An archived"
-            " project's files are not read."
+            " a `not-text` error. A folder is a `not-a-file` error."
         ),
     ),
     "find_files": (

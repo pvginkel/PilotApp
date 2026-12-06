@@ -1,7 +1,7 @@
-"""The store's tree as the record renders it, read by path: a directory's
-entries, the files a glob matches and a file as text (F150.5). No screen reads
-them: they are the routes behind `pilot-projects`' file tools, which page what
-these answer whole."""
+"""Every project's folder as the record renders it, read by path: a
+directory's entries, the files a glob matches and a file as text (F150.5). No
+screen reads them: they are the routes behind `pilot-projects`' file tools,
+which page what these answer whole."""
 
 from typing import Any
 
@@ -42,8 +42,8 @@ tree_bp = Blueprint("tree", __name__, url_prefix="/tree")
 def list_entries(
     tree_read_service: TreeReadService = Provide[ServiceContainer.tree_read_service],
 ) -> Any:
-    """List what a directory of the tree holds: every project that is not
-    archived has its folder at the root, beside `reference.json`.
+    """List what a directory of the tree holds: every project has its folder
+    at the root, whatever its state, beside `reference.json`.
 
     Returns:
         200: The directory's entries, directories first

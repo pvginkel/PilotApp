@@ -784,9 +784,7 @@ class ProjectHead(BaseModel):
     folder: str = Field(description=_FOLDER)
     name: str | None = Field(description="Its name; none while a draft has no title")
     state: ProjectState = Field(description=_STATE)
-    archived: bool = Field(
-        description="Whether it is archived: an archived project's files are not read"
-    )
+    archived: bool = Field(description="Whether it is archived")
     status: ProjectStatus | None = Field(description=_STATUS)
     autopilot: bool = Field(
         description=(
@@ -1098,9 +1096,8 @@ class ListedItem(BaseModel):
     path: str | None = Field(
         default=None,
         description=(
-            "Its file, a path `read_file` takes but for an archived project's,"
-            " whose files are not read; left out for an item with no file, a"
-            " work item and a wait among them"
+            "Its file, a path `read_file` takes; left out for an item with no"
+            " file, a work item and a wait among them"
         ),
     )
     created_at: str = Field(description="When it was added, in UTC")

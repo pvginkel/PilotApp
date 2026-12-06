@@ -42322,7 +42322,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "List what a directory of the tree holds: every project that is not archived has its folder at the root, beside `reference.json`.",
+        "summary": "List what a directory of the tree holds: every project has its folder at the root, whatever its state, beside `reference.json`.",
         "tags": [],
         "x-required-role": "editor"
       }

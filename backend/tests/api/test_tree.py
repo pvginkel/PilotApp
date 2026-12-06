@@ -1,5 +1,6 @@
-"""The routes that read the store's tree as the record renders it (F150.5): a
-directory's entries, the files a glob matches and a file as text."""
+"""The routes that read every project's folder as the record renders it
+(F150.5): a directory's entries, the files a glob matches and a file as
+text."""
 
 import hashlib
 from datetime import UTC, datetime
@@ -9,10 +10,11 @@ import pytest
 from flask.testing import FlaskClient
 from sqlalchemy.orm import Session
 
-from app.models import Attachment, Project
+from app.models import Attachment, Project, User
 from app.models.reference import AttachmentSource
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
+from tests.support.adoption import adopted_project
 
 ENTRIES = "/api/tree/entries"
 MATCHES = "/api/tree/matches"
@@ -67,9 +69,10 @@ class TestListEntries:
             ]
         }
 
-    def test_an_archived_projects_folder_is_not_listed(
+    def test_an_archived_projects_folder_is_listed(
         self, client: FlaskClient, session: Session, recipes: Project
     ) -> None:
+        listed = client.get(ENTRIES, query_string={"path": recipes.slug}).get_json()
         recipes.archived = True
         session.flush()
 
@@ -77,9 +80,39 @@ class TestListEntries:
         folder = client.get(ENTRIES, query_string={"path": recipes.slug})
 
         assert root.get_json() == {
-            "entries": [{"path": "reference.json", "is_directory": False}]
+            "entries": [
+                {"path": f"{recipes.slug}/", "is_directory": True},
+                {"path": "reference.json", "is_directory": False},
+            ]
         }
-        assert folder.status_code == 404
+        assert (folder.status_code, folder.get_json()) == (200, listed)
+
+    def test_an_adopted_projects_folder_is_listed_beside_the_others(
+        self,
+        client: FlaskClient,
+        session: Session,
+        recipes: Project,
+        service_user: User,
+    ) -> None:
+        adopted = f"draft-{adopted_project(session, service_user).number}"
+
+        root = client.get(ENTRIES)
+        folder = client.get(ENTRIES, query_string={"path": adopted})
+
+        assert root.get_json() == {
+            "entries": [
+                {"path": f"{adopted}/", "is_directory": True},
+                {"path": f"{recipes.slug}/", "is_directory": True},
+                {"path": "reference.json", "is_directory": False},
+            ]
+        }
+        assert folder.get_json() == {
+            "entries": [
+                {"path": f"{adopted}/chat.md", "is_directory": False},
+                {"path": f"{adopted}/plan.json", "is_directory": False},
+                {"path": f"{adopted}/timeline.json", "is_directory": False},
+            ]
+        }
 
     def test_nothing_at_the_path_is_not_found(
         self, client: FlaskClient, recipes: Project
@@ -138,15 +171,22 @@ class TestListMatches:
 
         assert (response.status_code, response.get_json()) == (200, {"paths": []})
 
-    def test_an_archived_projects_files_are_not_matched(
-        self, client: FlaskClient, session: Session, recipes: Project
+    def test_an_archived_or_adopted_projects_files_are_matched(
+        self,
+        client: FlaskClient,
+        session: Session,
+        recipes: Project,
+        service_user: User,
     ) -> None:
         recipes.archived = True
+        adopted = f"draft-{adopted_project(session, service_user).number}"
         session.flush()
 
-        response = client.get(MATCHES, query_string={"pattern": "**"})
+        response = client.get(MATCHES, query_string={"pattern": "*/timeline.json"})
 
-        assert response.get_json() == {"paths": ["reference.json"]}
+        assert response.get_json() == {
+            "paths": [f"{adopted}/timeline.json", f"{recipes.slug}/timeline.json"]
+        }
 
     @pytest.mark.parametrize(
         ("pattern", "fault"),
@@ -256,15 +296,40 @@ class TestReadText:
             f"File '{recipes.slug}/notes.md' was not found [not-found]"
         )
 
-    def test_an_archived_projects_file_is_not_read(
+    def test_an_archived_projects_file_is_read(
         self, client: FlaskClient, session: Session, recipes: Project
     ) -> None:
+        path = {"path": f"{recipes.slug}/project.md"}
+        before = client.get(TEXT, query_string=path).get_json()
         recipes.archived = True
         session.flush()
 
-        response = client.get(TEXT, query_string={"path": f"{recipes.slug}/project.md"})
+        response = client.get(TEXT, query_string=path)
 
-        assert response.status_code == 404
+        assert (response.status_code, response.get_json()) == (200, before)
+
+    def test_an_archived_projects_item_is_read_at_the_path_its_index_gives(
+        self,
+        client: FlaskClient,
+        session: Session,
+        container: ServiceContainer,
+        recipes: Project,
+    ) -> None:
+        recipes.archived = True
+        session.flush()
+        index = client.get(
+            "/api/projects/items",
+            query_string={"address": recipes.slug, "open": "false"},
+        ).get_json()
+        [path, *_] = [item["path"] for item in index["items"] if item["path"]]
+
+        response = client.get(TEXT, query_string={"path": path})
+
+        assert response.status_code == 200
+        assert (
+            response.get_json()["sha256"]
+            == container.tree_read_service().text(path, None, None, None).sha256
+        )
 
     def test_a_directory_is_refused(
         self, client: FlaskClient, recipes: Project

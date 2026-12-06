@@ -32,7 +32,7 @@ from app.engine.ingest import IngestService
 from app.engine.plan import PlanService
 from app.engine.record import RecordService
 from app.engine.references import References
-from app.engine.tree import TreeService
+from app.engine.tree import TreeScope, TreeService
 from app.engine.views import ViewService
 from app.exceptions import ConfigurationError
 from app.services.adoption_service import AdoptionService
@@ -543,15 +543,26 @@ class ServiceContainer(containers.DeclarativeContainer):
         ticket_id_pattern=app_config.provided.ticket_id_pattern,
     )
     attachment_store = providers.Factory(AttachmentStore, db=db_session)
+    # The store's tree, the syncing projects' folders (design 1 §5.5)
     tree_service = providers.Factory(
         TreeService,
         db=db_session,
         view_service=view_service,
         plan_service=plan_service,
         attachment_store=attachment_store,
+        scope=TreeScope.SYNCING,
+    )
+    # The file reads' tree, every project's folder (F150.5)
+    every_tree_service = providers.Factory(
+        TreeService,
+        db=db_session,
+        view_service=view_service,
+        plan_service=plan_service,
+        attachment_store=attachment_store,
+        scope=TreeScope.EVERY,
     )
     tree_read_service = providers.Factory(
-        TreeReadService, tree_service=tree_service, view_service=view_service
+        TreeReadService, tree_service=every_tree_service, view_service=view_service
     )
     attach_service = providers.Factory(
         AttachService,

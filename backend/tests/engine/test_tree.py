@@ -1,5 +1,6 @@
-"""The tree hash of every path a project's folder holds (design 1 §5.2), and
-the manifest of every path the store syncs (§5.5)."""
+"""The tree hash of every path a project's folder holds (design 1 §5.2), the
+manifest of every path the store syncs (§5.5), and the tree of every project
+the file reads take (F150.5)."""
 
 import hashlib
 from datetime import UTC, datetime
@@ -26,6 +27,8 @@ from app.schemas.pilot_work import (
 )
 from app.services.container import ServiceContainer
 from app.services.pilot_work_service import Worker
+from tests.support.adoption import adopted_project
+from tests.support.statements import sent
 
 _HELD = "```decision id=D1\nproposal: [\n```\n"
 
@@ -370,6 +373,7 @@ class TestTreeServiceManifest:
         container: ServiceContainer,
         project: Project,
         project_session: models.Session,
+        service_user: User,
     ) -> None:
         documents = container.document_service()
         documents.bear_draft(project, "# Badges\n")
@@ -386,13 +390,14 @@ class TestTreeServiceManifest:
         documents.bear_handbook(opened, "Keep it short.\n")
         documents.bear_journal(opened)
         documents.bear_draft(archived, "# Old\n")
+        archived.slug = "old-camp"
+        archived.state_code = ProjectState.OPEN
         archived.archived = True
+        adopted = f"draft-{adopted_project(session, service_user).number}"
         session.flush()
         folder = f"draft-{project.number}"
-
-        paths = container.tree_service().paths()
-
-        assert paths == [
+        store, every = container.tree_service(), container.every_tree_service()
+        syncing = [
             f"{folder}/attachments/1/survey/palette.md",
             f"{folder}/chat.md",
             f"{folder}/items/1-the-palette.md",
@@ -407,7 +412,62 @@ class TestTreeServiceManifest:
             "recipe-box/timeline.json",
             "reference.json",
         ]
-        assert paths == [entry.path for entry in container.tree_service().manifest()]
+
+        assert store.paths() == syncing
+        assert every.paths() == sorted(
+            [
+                *syncing,
+                f"{adopted}/chat.md",
+                f"{adopted}/plan.json",
+                f"{adopted}/timeline.json",
+                "old-camp/chat.md",
+                "old-camp/plan.json",
+                "old-camp/project.md",
+                "old-camp/timeline.json",
+            ]
+        )
+        assert store.paths() == [entry.path for entry in store.manifest()]
+        assert every.paths() == [entry.path for entry in every.manifest()]
+
+    def test_the_paths_are_read_in_statements_as_many_whatever_the_projects(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        environment: Environment,
+        service_user: User,
+    ) -> None:
+        documents = container.document_service()
+        documents.bear_draft(project, "# Badges\n")
+        session.flush()
+        tree = container.every_tree_service()
+        with sent(session) as one:
+            tree.paths()
+        for number in range(3):
+            other = Project(created_by_user_id=project.created_by_user_id)
+            session.add(other)
+            session.flush()
+            documents.bear_draft(other, f"# Camp {number}\n")
+            documents.bear_item(other, "notice", "The palette", project_session)
+            _keep(container, other, 1, "palette.md", b"# Palette\n")
+            _worker(
+                session,
+                container,
+                other,
+                environment,
+                f"Renaming {number}",
+                brief=BRIEF,
+            )
+            other.archived = True
+        adopted_project(session, service_user)
+        session.flush()
+
+        with sent(session) as five:
+            paths = tree.paths()
+
+        assert len(paths) == 5 + 3 * 7 + 3
+        assert len(five.texts) == len(one.texts) == 4
 
     def test_a_registered_document_without_its_text_is_no_path(
         self,
@@ -606,7 +666,7 @@ class TestTreeServiceBriefs:
         with pytest.raises(RecordNotFoundException):
             container.tree_service().resolve(f"draft-{project.number}/{path}")
 
-    def test_an_archived_projects_brief_is_no_path(
+    def test_an_archived_projects_brief_is_a_path_of_every_projects_tree_alone(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -618,11 +678,14 @@ class TestTreeServiceBriefs:
         )
         project.archived = True
         session.flush()
-        tree = container.tree_service()
+        path = f"draft-{project.number}/briefs/1-renaming-the-badge.md"
+        store, every = container.tree_service(), container.every_tree_service()
 
-        assert tree.paths() == ["reference.json"]
+        assert store.paths() == ["reference.json"]
         with pytest.raises(RecordNotFoundException):
-            tree.resolve(f"draft-{project.number}/briefs/1-renaming-the-badge.md")
+            store.resolve(path)
+        assert path in every.paths()
+        assert every.read(path) == TreeFile(BRIEF.encode(), sha256_hex(BRIEF))
 
 
 class TestTreeServicePaths:
@@ -740,6 +803,32 @@ class TestTreeServicePaths:
         session.flush()
         with pytest.raises(RecordNotFoundException):
             tree.resolve("badge-colours/project.md")
+
+    def test_every_projects_tree_names_an_archived_or_adopted_projects_paths(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        service_user: User,
+    ) -> None:
+        draft = container.document_service().bear_draft(project, "# Badges\n")
+        project.slug = "badge-colours"
+        project.state_code = ProjectState.OPEN
+        project.archived = True
+        adopted = adopted_project(session, service_user)
+        session.flush()
+        every = container.every_tree_service()
+        timeline = container.view_service().timeline(adopted)
+
+        assert every.resolve("badge-colours/project.md") == TreeDocument(
+            project, draft, None
+        )
+        assert every.read(f"draft-{adopted.number}/timeline.json") == TreeFile(
+            timeline.text.encode(), timeline.hash
+        )
+        assert every.project_of(f"draft-{adopted.number}/plan.json") == adopted
+        with pytest.raises(RecordNotFoundException):
+            every.resolve(f"draft-{project.number}/project.md")
 
     def test_a_paths_project_is_the_syncing_one_whose_folder_holds_it(
         self,

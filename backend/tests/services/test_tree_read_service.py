@@ -25,7 +25,9 @@ from app.services.tree_read_service import (
     TreeEntry,
     TreeText,
 )
+from tests.support.adoption import adopted_project
 from tests.support.debriefs import placed_notice
+from tests.support.statements import sent
 
 
 def _keep(
@@ -204,15 +206,21 @@ class TestTreeReadServiceItems:
 
         assert (item.kind, item.path) == ("review", None)
 
-    def test_an_archived_projects_index_is_read(
+    def test_an_archived_projects_index_is_read_and_its_paths_with_it(
         self, session: DbSession, container: ServiceContainer, badges: Project
     ) -> None:
         badges.archived = True
         session.flush()
+        read = container.tree_read_service()
 
-        index = container.tree_read_service().items(badges, True, None)
+        index = read.items(badges, True, None)
 
         assert [item.seq for item in index] == [1, 2]
+        assert [
+            read.text(item.path, None, None, None).total_count
+            for item in index
+            if item.path is not None
+        ] == [3, 3]
 
     def test_another_projects_items_are_not_in_the_index(
         self, session: DbSession, container: ServiceContainer, badges: Project
@@ -225,9 +233,18 @@ class TestTreeReadServiceItems:
 
 
 @pytest.fixture
-def filed(session: DbSession, container: ServiceContainer, badges: Project) -> str:
+def adopted(session: DbSession, service_user: User) -> str:
+    """An adopted project's folder."""
+    return f"draft-{adopted_project(session, service_user).number}"
+
+
+@pytest.fixture
+def filed(
+    session: DbSession, container: ServiceContainer, badges: Project, adopted: str
+) -> str:
     """`badge-colours` with attachments in a batch, two files and one in
-    folders, beside a draft and an archived project; the draft's folder."""
+    folders, beside a draft, an archived project, `old-camp`, and an adopted
+    one; the draft's folder."""
     _keep(container, badges, 1, "Zebra.md", b"# Zebra\n")
     _keep(container, badges, 1, "apple.md", b"# Apple\n")
     _keep(container, badges, 1, "survey/colours/palette.md", b"# Palette\n")
@@ -247,13 +264,31 @@ def filed(session: DbSession, container: ServiceContainer, badges: Project) -> s
 @pytest.mark.usefixtures("filed")
 class TestTreeReadServiceEntries:
     @pytest.mark.parametrize("path", ["", ".", "./", "badge-colours/.."])
-    def test_the_root_holds_the_reference_and_every_syncing_folder(
-        self, container: ServiceContainer, filed: str, path: str
+    def test_the_root_holds_the_reference_and_every_projects_folder(
+        self, container: ServiceContainer, filed: str, adopted: str, path: str
     ) -> None:
+        folders = ["badge-colours/", f"{filed}/", f"{adopted}/", "old-camp/"]
+
         assert container.tree_read_service().entries(path) == [
-            TreeEntry("badge-colours/", True),
-            TreeEntry(f"{filed}/", True),
+            *(TreeEntry(folder, True) for folder in sorted(folders)),
             TreeEntry("reference.json", False),
+        ]
+
+    def test_an_archived_or_adopted_projects_folder_lists_its_files(
+        self, container: ServiceContainer, adopted: str
+    ) -> None:
+        read = container.tree_read_service()
+
+        assert read.entries("old-camp") == [
+            TreeEntry("old-camp/chat.md", False),
+            TreeEntry("old-camp/plan.json", False),
+            TreeEntry("old-camp/project.md", False),
+            TreeEntry("old-camp/timeline.json", False),
+        ]
+        assert read.entries(adopted) == [
+            TreeEntry(f"{adopted}/chat.md", False),
+            TreeEntry(f"{adopted}/plan.json", False),
+            TreeEntry(f"{adopted}/timeline.json", False),
         ]
 
     @pytest.mark.parametrize(
@@ -327,7 +362,6 @@ class TestTreeReadServiceEntries:
             "badge-colours/notes",
             "badge-colours/item",
             "badge-colours/project.md/x",
-            pytest.param("old-camp", id="an-archived-projects-folder"),
             pytest.param("draft-{number}", id="an-opened-projects-draft-folder"),
         ],
     )
@@ -362,7 +396,14 @@ class TestTreeReadServiceMatches:
     @pytest.mark.parametrize(
         ("pattern", "paths"),
         [
-            ("**/project.md", ["badge-colours/project.md", "DRAFT/project.md"]),
+            (
+                "**/project.md",
+                [
+                    "badge-colours/project.md",
+                    "DRAFT/project.md",
+                    "old-camp/project.md",
+                ],
+            ),
             ("*.json", ["reference.json"]),
             (
                 "badge-colours/items/*.md",
@@ -388,18 +429,40 @@ class TestTreeReadServiceMatches:
                 "DRAFT/{plan.json,timeline.json}",
                 ["DRAFT/plan.json", "DRAFT/timeline.json"],
             ),
-            ("draft-*/p???.json", ["DRAFT/plan.json"]),
-            pytest.param("old-camp/**", [], id="an-archived-projects-files"),
+            ("draft-*/p???.json", ["ADOPTED/plan.json", "DRAFT/plan.json"]),
+            pytest.param(
+                "old-camp/**",
+                [
+                    "old-camp/chat.md",
+                    "old-camp/plan.json",
+                    "old-camp/project.md",
+                    "old-camp/timeline.json",
+                ],
+                id="an-archived-projects-files",
+            ),
+            pytest.param(
+                "ADOPTED/*",
+                ["ADOPTED/chat.md", "ADOPTED/plan.json", "ADOPTED/timeline.json"],
+                id="an-adopted-projects-files",
+            ),
             pytest.param("badge-colours/items", [], id="a-directory-is-no-file"),
             pytest.param("../**", [], id="no-path-climbs"),
         ],
     )
     def test_the_files_a_glob_matches_in_path_order(
-        self, container: ServiceContainer, filed: str, pattern: str, paths: list[str]
+        self,
+        container: ServiceContainer,
+        filed: str,
+        adopted: str,
+        pattern: str,
+        paths: list[str],
     ) -> None:
-        found = container.tree_read_service().matches(pattern.replace("DRAFT", filed))
+        def named(path: str) -> str:
+            return path.replace("DRAFT", filed).replace("ADOPTED", adopted)
 
-        assert found == [path.replace("DRAFT", filed) for path in paths]
+        found = container.tree_read_service().matches(named(pattern))
+
+        assert found == sorted(named(path) for path in paths)
 
     def test_glob_syntax_that_is_not_supported_is_refused_by_name(
         self, container: ServiceContainer
@@ -716,16 +779,27 @@ class TestTreeReadServiceText:
 
         assert raised.value.message == f"File {path!r} was not found [not-found]"
 
-    def test_an_archived_projects_file_is_not_read(
+    def test_an_archived_projects_file_is_read(
         self, session: DbSession, container: ServiceContainer, badges: Project
     ) -> None:
         read = container.tree_read_service()
-        assert read.text("badge-colours/project.md", None, None, None).total_count == 2
+        before = read.text("badge-colours/project.md", None, None, None)
         badges.archived = True
         session.flush()
 
-        with pytest.raises(RecordNotFoundException):
-            read.text("badge-colours/project.md", None, None, None)
+        assert read.text("badge-colours/project.md", None, None, None) == before
+
+    def test_an_adopted_projects_view_is_read(
+        self, session: DbSession, container: ServiceContainer, service_user: User
+    ) -> None:
+        adopted = adopted_project(session, service_user)
+        rendering = container.view_service().timeline(adopted)
+
+        text = container.tree_read_service().text(
+            f"draft-{adopted.number}/timeline.json", None, None, None
+        )
+
+        assert text.sha256 == rendering.hash
 
     @pytest.mark.parametrize("path", ["/badge-colours/project.md", "../project.md"])
     def test_a_path_that_leaves_the_tree_is_refused(
@@ -751,3 +825,46 @@ class TestTreeReadServiceText:
             "Pass either `tail_lines` or `start_line` and `end_line`, not both: a"
             " tail is the file's last lines, a range the lines between two numbers"
         )
+
+
+class TestTreeReadServiceStatements:
+    def test_a_read_sends_as_many_statements_whatever_the_number_of_projects(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        badges: Project,
+        project_session: models.Session,
+        service_user: User,
+    ) -> None:
+        read = container.tree_read_service()
+
+        def counted() -> list[int]:
+            counts = []
+            for call in (
+                lambda: read.entries(""),
+                lambda: read.matches("**/*.md"),
+                lambda: read.text(
+                    "badge-colours/items/1-the-palette.md", None, None, None
+                ),
+            ):
+                with sent(session) as statements:
+                    call()
+                counts.append(len(statements.texts))
+            return counts
+
+        # The first reads load what the session holds from then on.
+        counted()
+        before = counted()
+        documents = container.document_service()
+        for number in range(3):
+            other = Project(created_by_user_id=badges.created_by_user_id)
+            session.add(other)
+            session.flush()
+            documents.bear_draft(other, f"# Camp {number}\n")
+            documents.bear_item(other, "notice", "The palette", project_session)
+            _keep(container, other, 1, "palette.md", b"# Palette\n")
+            other.archived = True
+        adopted_project(session, service_user)
+        session.flush()
+
+        assert counted() == before

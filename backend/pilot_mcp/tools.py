@@ -1134,9 +1134,8 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         lists the open items alone unless `open` is false. Returns `{items,
         totalCount, limitHit}`: an item has its `seq`, its number among the
         project's items, its `kind`, its `title`, its `path`, the file
-        `read_file` takes unless the project is archived, `created_at`,
-        `done_cause`, `for` and `urgent`, and a field with nothing to say is
-        left out: an open item has no `done_cause`, an item with no file no
+        `read_file` takes, `created_at`, `done_cause`, `for` and `urgent`, and
+        a field with nothing to say is left out: an open item has no `done_cause`, an item with no file no
         `path`. `totalCount` counts every item the call lists and `limitHit`
         says whether more remain past this page (page on with `offset`). A
         project no id or folder names is refused."""
@@ -1175,8 +1174,9 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
     ) -> FileListing:
         """List the files and folders in a folder of the projects Pilot
         manages, by its path from the root of their files: the root holds
-        `reference.json` and the folder of every project that is not archived.
-        Folders come first, then files. Returns `{files: [{path,
+        `reference.json` and the folder of every project, whatever its state,
+        an archived one's included; a draft's and an adopted project's folder
+        is `draft-<number>`. Folders come first, then files. Returns `{files: [{path,
         isDirectory}], totalCount, limitHit}`: every `path` runs from the
         root, so it passes straight to the other file tools, and a folder's
         ends with `/`; `totalCount` counts every entry and `limitHit` says
@@ -1238,8 +1238,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         `tail_lines` together with a range is an error.
 
         A file that is not UTF-8 text, as an attachment may be, is a
-        `not-text` error. A folder is a `not-a-file` error. An archived
-        project's files are not read."""
+        `not-text` error. A folder is a `not-a-file` error."""
         return await api.read_file(
             _caller(ctx),
             path,

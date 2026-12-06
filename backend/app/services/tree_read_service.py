@@ -3,8 +3,9 @@ of a project's `timeline.json`, and the tree's files, listed, found and read
 as text.
 
 Both are the tree as the record renders it (`TreeService`, `ViewService`),
-never the store's disk, so a read is answered whether the store runs or not,
-and an archived project's folder is no part of it. The file reads are
+never the store's disk, so a read is answered whether the store runs or not.
+Their tree holds every project's folder whatever its state, an archived
+project's, which the store does not sync, included. The file reads are
 KubeCoder's fleet adapter's, one for one: its listing's order, its glob, its
 numbered lines and its limits. A refusal ends with the adapter's name for it
 in brackets, and its words are the outside's, since a session anywhere in the

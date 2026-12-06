@@ -3339,18 +3339,24 @@ class TestListFiles:
         recipes: models.Project,
     ) -> None:
         draft = _make(container, state="draft")
-        _make(container, name="Old camp", state="finished", archived=True)
+        camp = _make(container, name="Old camp", state="finished", archived=True)
+        adopted = _adopted(container)
+        folders = [
+            f"draft-{draft.number}/",
+            f"draft-{adopted.number}/",
+            f"{camp.slug}/",
+            f"{recipes.slug}/",
+        ]
 
         result = await _ask(projects_app, "list_files", {})
 
         assert not result.isError
         assert result.structuredContent == {
             "files": [
-                {"path": f"draft-{draft.number}/", "isDirectory": True},
-                {"path": f"{recipes.slug}/", "isDirectory": True},
+                *({"path": folder, "isDirectory": True} for folder in sorted(folders)),
                 {"path": "reference.json", "isDirectory": False},
             ],
-            "totalCount": 3,
+            "totalCount": 5,
             "limitHit": False,
         }
         [(request, answer)] = gated_routes.calls
@@ -3456,17 +3462,23 @@ class TestListFiles:
 
         assert error_text(result) == f"Error executing tool list_files: {refusal}"
 
-    async def test_an_archived_projects_folder_is_not_listed(
+    async def test_an_archived_projects_folder_is_listed(
         self, projects_app: Starlette, container: ServiceContainer
     ) -> None:
         camp = _make(container, name="Old camp", state="finished", archived=True)
 
         result = await _ask(projects_app, "list_files", {"path": camp.slug})
 
-        assert error_text(result) == (
-            f"Error executing tool list_files: Folder '{camp.slug}' was not found"
-            " [not-found]"
-        )
+        assert not result.isError
+        assert [entry["path"] for entry in result.structuredContent["files"]] == [
+            f"{camp.slug}/items/",
+            f"{camp.slug}/chat.md",
+            f"{camp.slug}/handbook.md",
+            f"{camp.slug}/journal.md",
+            f"{camp.slug}/plan.json",
+            f"{camp.slug}/project.md",
+            f"{camp.slug}/timeline.json",
+        ]
 
     async def test_the_tool_takes_no_environment(
         self, projects_app: Starlette, gated_routes: ApiRoutes
@@ -3489,7 +3501,7 @@ class TestFindFiles:
         container: ServiceContainer,
         recipes: models.Project,
     ) -> None:
-        _make(container, name="Old camp", state="finished", archived=True)
+        camp = _make(container, name="Old camp", state="finished", archived=True)
 
         result = await _ask(
             projects_app, "find_files", {"path_pattern": "**/{plan,timeline}.json"}
@@ -3498,8 +3510,15 @@ class TestFindFiles:
         assert not result.isError
         assert result.structuredContent == {
             "pattern": "**/{plan,timeline}.json",
-            "files": [f"{recipes.slug}/plan.json", f"{recipes.slug}/timeline.json"],
-            "totalCount": 2,
+            "files": sorted(
+                [
+                    f"{camp.slug}/plan.json",
+                    f"{camp.slug}/timeline.json",
+                    f"{recipes.slug}/plan.json",
+                    f"{recipes.slug}/timeline.json",
+                ]
+            ),
+            "totalCount": 4,
             "limitHit": False,
         }
         [(request, answer)] = gated_routes.calls
@@ -3745,18 +3764,17 @@ class TestReadFile:
             " lines, a range the lines between two numbers"
         )
 
-    async def test_an_archived_projects_file_is_not_read(
+    async def test_an_archived_projects_file_is_read(
         self, projects_app: Starlette, container: ServiceContainer
     ) -> None:
         camp = _make(container, name="Old camp", state="finished", archived=True)
+        path = f"{camp.slug}/project.md"
 
-        result = await _ask(
-            projects_app, "read_file", {"path": f"{camp.slug}/project.md"}
-        )
+        result = await _ask(projects_app, "read_file", {"path": path})
 
-        assert error_text(result) == (
-            "Error executing tool read_file: File"
-            f" '{camp.slug}/project.md' was not found [not-found]"
+        assert not result.isError
+        assert result.structuredContent["sha256"] == (
+            container.tree_read_service().text(path, None, None, None).sha256
         )
 
     @pytest.mark.parametrize(

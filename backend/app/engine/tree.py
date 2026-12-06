@@ -1,11 +1,16 @@
-"""The store's tree as the record sees it (design 1 §5.1, §5.2): what each
-path names, the bytes it must hold, and their tree hash."""
+"""The tree of the projects' folders as the record sees it (design 1 §5.1,
+§5.2): what each path names, the bytes it must hold, and their tree hash. A
+tree holds the folders of the projects its scope names: the store's, the
+syncing projects' (§5.5); `pilot-projects`' file reads', every project's
+(F150.5)."""
 
 import re
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from enum import Enum
 
-from sqlalchemy import ColumnElement, and_, exists, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.engine.attachments import AttachmentStore
@@ -33,11 +38,28 @@ _ATTACHMENT = re.compile(r"attachments/(?P<batch>[1-9][0-9]*)/(?P<filename>.+)")
 _BRIEF = re.compile(r"briefs/(?P<seq>[1-9][0-9]{0,8})[-.].*")
 """A brief's path, `briefs/<seq>-<slug>.md` or `briefs/<seq>.md`, its `seq`
 within a PostgreSQL `integer`'s range (F74)."""
-_SYNCING = Project.archived.is_(False)
-"""The projects whose folders the store syncs (design 1 §5.5)."""
 _HAS_TEXT = Document.published_hash.is_not(None)
 """The documents with a file in the tree: all but a registered one before
 its text arrives."""
+
+
+class TreeScope(Enum):
+    """The projects whose folders a tree holds; each use of the tree names
+    its own."""
+
+    SYNCING = "syncing"
+    """The projects whose folders the store syncs, every one that is not
+    archived (design 1 §5.5): the sync's, the ingest's and the hook's."""
+    EVERY = "every"
+    """Every project whatever its state, an archived one and an adopted one
+    included: the file reads' (F150.5)."""
+
+
+_IN_SCOPE: dict[TreeScope, tuple[ColumnElement[bool], ...]] = {
+    TreeScope.SYNCING: (Project.archived.is_(False),),
+    TreeScope.EVERY: (),
+}
+"""The conditions on `Project` that keep a scope's projects."""
 
 
 @dataclass(frozen=True)
@@ -77,7 +99,7 @@ class TreePlan:
 
 
 class TreeService:
-    """What the store's tree must hold, path by path.
+    """What the tree of `scope`'s projects must hold, path by path.
 
     A path's `parse` Save Errors are the store's: its tree is the one the
     engine ingests from (design 1 §5.1), so a path is held whatever
@@ -91,18 +113,20 @@ class TreeService:
         view_service: ViewService,
         plan_service: PlanService,
         attachment_store: AttachmentStore,
+        scope: TreeScope,
     ) -> None:
         self.db = db
         self.view_service = view_service
         self.plan_service = plan_service
         self.attachment_store = attachment_store
+        self.in_scope = _IN_SCOPE[scope]
 
     def resolve(self, path: str) -> TreeDocument | TreePlan | TreeFile:
-        """What `path`, from the tree's root, names among the paths the store
-        syncs: a Document, a project's plan, or a read-only path with its
-        projection. Refused
-        for any other path: a stray file's, a folder no project has, an
-        archived project's (design 1 §5.3 step 1, §5.5)."""
+        """What `path`, from the tree's root, names among the tree's paths: a
+        Document, a project's plan, or a read-only path with its projection.
+        Refused for any other path: a stray file's, a folder no project of
+        the scope has, so in the store's tree an archived project's (design 1
+        §5.3 step 1, §5.5)."""
         if path == REFERENCE:
             return _file(self.view_service.reference())
         folder, _, rest = path.partition("/")
@@ -149,10 +173,11 @@ class TreeService:
         raise RecordNotFoundException("Path", path)
 
     def project_of(self, path: str) -> Project | None:
-        """The syncing project whose folder holds `path`, from the tree's
-        root: the `<slug>/` or `draft-<number>/` it starts with. None for a
-        path at the tree's root and for one under a folder no syncing project
-        has, an archived project's included (design 1 §5.6 step 3)."""
+        """The project of the scope whose folder holds `path`, from the
+        tree's root: the `<slug>/` or `draft-<number>/` it starts with. None
+        for a path at the tree's root and for one under a folder no project
+        of the scope has, in the store's tree an archived project's (design 1
+        §5.6 step 3)."""
         folder, slash, _ = path.partition("/")
         return self.project_in(folder) if slash else None
 
@@ -200,47 +225,61 @@ class TreeService:
         return {entry.path: entry.hash for entry in self._folder(project)}
 
     def manifest(self) -> list[ManifestEntry]:
-        """Every path the store syncs, in path order: `reference.json` at the
-        tree's root, and every path of every syncing project's folder
-        (design 1 §5.5)."""
+        """Every path of the tree, in path order: `reference.json` at the
+        tree's root, and every path of the folder of every project of the
+        scope. The store's tree's is every path the store syncs (design 1
+        §5.5)."""
         entries = [ManifestEntry(REFERENCE, self.view_service.reference().hash, True)]
-        for project in self.db.scalars(select(Project).where(_SYNCING)).all():
+        for project in self.db.scalars(select(Project).where(*self.in_scope)).all():
             entries.extend(self._folder(project))
         return sorted(entries, key=lambda entry: entry.path)
 
     def paths(self) -> list[str]:
-        """Every path the store syncs, in path order: the manifest's paths,
-        read without the hashes, so that no view is rendered for them."""
-        paths = [REFERENCE]
-        for project in self.db.scalars(select(Project).where(_SYNCING)).all():
-            paths.extend(
-                tree_path(project, path)
-                for path in (
-                    TIMELINE,
-                    CHAT,
-                    PLAN,
-                    *self.db.scalars(select(Document.path).where(_filed(project))),
-                    *(
-                        attachment_path(attachment)
-                        for attachment in self.db.scalars(
-                            select(Attachment).where(
-                                Attachment.project_id == project.id
-                            )
-                        )
-                    ),
-                    *(
-                        brief_path(item)
-                        for item in self.db.scalars(
-                            select(Item)
-                            .join(Work, Work.id == Item.id)
-                            .where(
-                                Item.project_id == project.id, Work.brief.is_not(None)
-                            )
-                        )
-                    ),
-                )
-            )
-        return sorted(paths)
+        """Every path of the tree, in path order: the manifest's paths, read
+        without the hashes, so that no view is rendered for them, and in
+        four queries whatever the number of projects."""
+        projects = {
+            project.id: project
+            for project in self.db.scalars(select(Project).where(*self.in_scope))
+        }
+        owner = func.coalesce(Document.project_id, Item.project_id)
+        documents = self.db.execute(
+            select(owner, Document.path)
+            .select_from(Document)
+            .outerjoin(Item, Item.id == Document.id)
+            .join(Project, Project.id == owner)
+            .where(_HAS_TEXT, *self.in_scope)
+        )
+        attachments = self.db.scalars(
+            select(Attachment)
+            .join(Project, Project.id == Attachment.project_id)
+            .where(*self.in_scope)
+        )
+        briefs = self.db.scalars(
+            select(Item)
+            .join(Work, Work.id == Item.id)
+            .join(Project, Project.id == Item.project_id)
+            .where(Work.brief.is_not(None), *self.in_scope)
+        )
+        filed: list[tuple[uuid.UUID, str]] = [
+            *(
+                (project_id, path)
+                for project_id in projects
+                for path in (TIMELINE, CHAT, PLAN)
+            ),
+            *documents,
+            *(
+                (attachment.project_id, attachment_path(attachment))
+                for attachment in attachments
+            ),
+            *((item.project_id, brief_path(item)) for item in briefs),
+        ]
+        return sorted(
+            [
+                REFERENCE,
+                *(tree_path(projects[project_id], path) for project_id, path in filed),
+            ]
+        )
 
     def _folder(self, project: Project) -> list[ManifestEntry]:
         """Every path of the project's folder, from the tree's root, in path
@@ -311,8 +350,8 @@ class TreeService:
             yield brief_path(item), brief
 
     def project_in(self, folder: str) -> Project | None:
-        """The syncing project whose folder is `folder`, a name at the tree's
-        root (DB decision 1); none when no syncing project's is."""
+        """The project of the scope whose folder is `folder`, a name at the
+        tree's root (DB decision 1); none when no such project's is."""
         draft = DRAFT_FOLDER.fullmatch(folder)
         if draft is None:
             named = Project.slug == folder
@@ -327,7 +366,9 @@ class TreeService:
             if not held:
                 return None
             named = (Project.number == int(digits)) & Project.slug.is_(None)
-        return self.db.scalars(select(Project).where(named, _SYNCING)).one_or_none()
+        return self.db.scalars(
+            select(Project).where(named, *self.in_scope)
+        ).one_or_none()
 
 
 def _filed(project: Project) -> ColumnElement[bool]:
