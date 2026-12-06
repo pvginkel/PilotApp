@@ -1,4 +1,4 @@
-"""Schemas for /api/tree: the store's tree as the record renders it, a
+"""Schemas for /api/tree: every project's folder as the record renders it, a
 directory's entries, the files a glob matches and a file read as text
 (F150.5)."""
 
