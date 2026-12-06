@@ -9668,7 +9668,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its file's path from the root of the store's tree; null for an item with no file: a work item, a wait, a debrief's notice, a registered document before its text arrives",
+            "description": "Its file's path from the root of the projects' files; null for an item with no file: a work item, a wait, a debrief's notice, a registered document before its text arrives",
             "examples": [
               "recipe-box/items/3-the-palette.md"
             ],
@@ -13206,7 +13206,7 @@
         "description": "The project an address names, and the address it is at now: a\n`draft-<number>` or an id looked up is answered with the address its\npages take.",
         "properties": {
           "address": {
-            "description": "The project's address, the name its pages' URLs take: its slug once Create project has given it one, else `draft-<number>`, its folder in the store's tree",
+            "description": "The project's address, the name its pages' URLs take: its slug once Create project has given it one, else `draft-<number>`, the name of its folder",
             "examples": [
               "recipe-box"
             ],
@@ -14573,7 +14573,7 @@
         "description": "What a project's head, its popovers and its menu read.",
         "properties": {
           "address": {
-            "description": "The project's address, the name its pages' URLs take: its slug once Create project has given it one, else `draft-<number>`, its folder in the store's tree",
+            "description": "The project's address, the name its pages' URLs take: its slug once Create project has given it one, else `draft-<number>`, the name of its folder",
             "examples": [
               "recipe-box"
             ],
@@ -15388,7 +15388,7 @@
         "description": "What a project's tab in the list shows.",
         "properties": {
           "address": {
-            "description": "The project's address, the name its pages' URLs take: its slug once Create project has given it one, else `draft-<number>`, its folder in the store's tree",
+            "description": "The project's address, the name its pages' URLs take: its slug once Create project has given it one, else `draft-<number>`, the name of its folder",
             "examples": [
               "recipe-box"
             ],

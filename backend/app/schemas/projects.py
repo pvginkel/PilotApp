@@ -39,8 +39,7 @@ STATUS_DESCRIPTION = (
 
 ADDRESS_DESCRIPTION = (
     "The project's address, the name its pages' URLs take: its slug once Create "
-    "project has given it one, else `draft-<number>`, its folder in the store's "
-    "tree"
+    "project has given it one, else `draft-<number>`, the name of its folder"
 )
 
 

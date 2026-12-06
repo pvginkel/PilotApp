@@ -732,8 +732,8 @@ _STATUS = (
 )
 
 _FOLDER = (
-    "Its folder, the first segment of its files' paths: `draft-<number>` while"
-    " a draft, its slug once created"
+    "Its folder, the first segment of its files' paths: `draft-<number>` for"
+    " a draft and an adopted project, its slug once created"
 )
 
 

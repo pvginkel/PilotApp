@@ -1675,7 +1675,7 @@ class IndexedItemSchema(BaseModel):
     title: str | None = Field(description="Its title; null for an item without one")
     path: str | None = Field(
         description=(
-            "Its file's path from the root of the store's tree; null for an item "
+            "Its file's path from the root of the projects' files; null for an item "
             "with no file: a work item, a wait, a debrief's notice, a registered "
             "document before its text arrives"
         ),

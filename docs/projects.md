@@ -48,8 +48,8 @@ projects too.
   as `lookup` resolves it, and **`GET /api/projects/items?address=<address>&open=&kind=`** answers
   `{items}`, the index of its items as its `timeline.json` holds it ([`projection.md`](projection.md)),
   in `seq` order, each `{seq, kind, title, path, created_at, done_cause, for_handle, urgent}`, its
-  `path` from the root of the store's tree and null for an item with no file: the open items alone
-  unless `open` is false, and with a `kind` of `reference.json`'s those of that kind alone. No
+  `path` from the root of the projects' files and null for an item with no file: the open items
+  alone unless `open` is false, and with a `kind` of `reference.json`'s those of that kind alone. No
   screen reads either: they are the routes behind `pilot-projects`' `get_project` and `list_items`
   ([`mcp.md`](mcp.md#the-projects-surface)), whose `project` is an id or a folder.
 - **`GET /api/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
