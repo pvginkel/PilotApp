@@ -226,7 +226,9 @@ class NewItem(BaseModel):
         pattern=_REPO,
         description=(
             "A work item's repository, `owner/Name`: Pilot makes its environment"
-            " from it; a work item names this or `environment`, never both"
+            " from it; a work item names this or `environment`, never both, or,"
+            " with `replaces`, neither, to take the placement of the one it"
+            " replaces"
         ),
     )
     environment: str | None = Field(
@@ -243,7 +245,8 @@ class NewItem(BaseModel):
         description=(
             "A work item's working directory in its environment, a checkout"
             " under `/work`: the repository's own, `/work/<Name>`, or one its"
-            " manifest checks out beside it"
+            " manifest checks out beside it; needed but with `replaces`, which"
+            " takes the replaced one's where you give none"
         ),
     )
     brief: str | None = Field(
@@ -258,12 +261,20 @@ class NewItem(BaseModel):
         default=None, min_length=1, description="A work item's agent, where given"
     )
     model: str | None = Field(
-        default=None, min_length=1, description="A work item's model, where given"
+        default=None,
+        min_length=1,
+        description=(
+            "A work item's model, where given; with `replaces`, the replaced"
+            " one's where you give none"
+        ),
     )
     reasoning_effort: str | None = Field(
         default=None,
         min_length=1,
-        description="A work item's reasoning effort, where given",
+        description=(
+            "A work item's reasoning effort, where given; with `replaces`, the"
+            " replaced one's where you give none"
+        ),
     )
     claims: list[Annotated[str, Field(pattern=BLOCK_ID)]] = Field(
         default_factory=list,
@@ -310,7 +321,10 @@ class NewItem(BaseModel):
         description=(
             "The id of the work item a work item replaces, of your project: it is"
             " closed for good in the same call, before the new one starts, as"
-            " `stop_work` with `reason` closes it"
+            " `stop_work` with `reason` closes it. The new one takes from it each"
+            " of `cwd`, `model` and `reasoning_effort` you leave out, and its"
+            " placement, its `repo` or its `environment`, where you name neither;"
+            " its `agent` is never taken"
         ),
     )
     reason: str | None = Field(

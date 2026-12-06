@@ -949,6 +949,7 @@ class TestViewService:
             "attachments": [],
             "repo": "example/Camp",
             "environment": environment.id,
+            "cwd": "/work/Example",
             "model": "opus",
             "reasoning_effort": "xhigh",
             "session": "camp-1",
@@ -986,6 +987,7 @@ class TestViewService:
         assert {key: entry[key] for key in _RUN_FACTS} == {
             "repo": None,
             "environment": environment.id,
+            "cwd": "/work/PilotProjects",
             "model": "opus",
             "reasoning_effort": "high",
             "session": "pilotprojects-3",
@@ -1021,6 +1023,7 @@ class TestViewService:
         assert {key: work[key] for key in _RUN_FACTS} == {
             "repo": "example/Camp",
             "environment": None,
+            "cwd": "/work/Example",
             "model": None,
             "reasoning_effort": None,
             "session": None,
@@ -1165,6 +1168,7 @@ class TestViewService:
 _RUN_FACTS = (
     "repo",
     "environment",
+    "cwd",
     "model",
     "reasoning_effort",
     "session",

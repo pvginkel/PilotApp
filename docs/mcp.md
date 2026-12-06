@@ -356,8 +356,9 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   `researches`, the ids of the blocks it checks a fact for, which the pass left open, and
   `replaces`, the id of the work item it takes the place of, with `reason`, a card wait's
   `cards` and `states`, or a timed wait's `due_at`, a time with its offset. A field the kind does not
-  take, a work item without its `title`, `cwd` or `brief`, one that names both or neither of `repo`
-  and `environment` ("a work item names exactly one of `repo` and `environment`"), one that names
+  take, a work item without its `title`, its `brief` or, but with `replaces`, its `cwd`, one that
+  names both of `repo` and `environment`, or neither without `replaces` ("a work item names exactly
+  one of `repo` and `environment`"), one that names
   `replaces` without `reason` ("a work item that names `replaces` needs `reason`, why the item
   it replaces is closed for good") or `reason` without `replaces` ("a work item takes `reason`
   only with `replaces`"), and a wait
@@ -407,8 +408,16 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   the replaced one's slot free (D316): one running, starting, held or idle with its nudge owed
   stopped first, one stopped or failed, and one waiting on its documents
   ([`work.md`](work.md#closed-for-good)). The item replaced, not of the project, is a `404`; one
-  that is no work item, or whose close is refused, refuses the call with the close's words, "Cannot
-  close <title> because …", a `409`, and a call refused after the close closes nothing. Each of
+  that is no work item, a job ("it is Pilot's own work"), or one whose close is refused, refuses the
+  call with the close's words, "Cannot close <title> because …", a `409`, and a call refused after
+  the close closes nothing. The new one takes from the run it replaces each of `cwd`, `model` and
+  `reasoning_effort` it leaves out, as that run holds them, a model or an effort its placement named
+  none of staying none, and, where it names neither `repo` nor `environment`, that run's placement
+  as one: the repository it was placed by, never the environment it started in, else the
+  environment it was placed in by name. A placement it names stands, and nothing of the other's is
+  taken; its `agent` is its own. The item replaced is read, a job refused, and what it gives taken
+  before the environment's check, so that an environment taken is asked of the controller and
+  refused as one given is. Each of
   `claims` names the work item for a claimed action, an open action of a registered document of the
   project or of an item of Pilot's own of it (D224), checked before the start and written after it,
   so a refused claim starts nothing: each

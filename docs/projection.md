@@ -140,18 +140,18 @@ The values the agent writes from a closed list:
   - on a work item alone, a job's among them, its run's facts as the record holds them, each null
     where it holds none, under `add_item`'s names: `repo`, the repository it was placed by, null for
     a job and for a work item placed in an environment by name; `environment`, its environment's id;
-    `model` and `reasoning_effort`, as its placement set them; `session`, its controller
-    session's name; `state`, its Session's state as stored, `held`, `starting`, `running`, `idle`,
-    `stopped`, `ended` or `failed`, a done run's too; `session_kind`, `job` for a job of Pilot's and
-    `work` for a worker's run (D317); and `brief`, the path within the folder of the brief file its
-    run shows, null for a job and where none is kept: a worker's run shows its own, and a later run
-    of a conversation its conversation's first run's, the lowest `seq` sharing its
-    `conversation_id` (D319). Nothing is derived from them: no environment's name, no model
-    resolved, not why a held run is held. The row carries the run's facts and its state, and none of
-    how far the run got or what it waits on (D240). Each write that moves a work item's or a job's
-    Session's state, or sets or clears its environment or controller session, at its start, a
-    fresh Resume and a gone controller session replaced ([`sessions.md`](sessions.md)), moves the
-    file's hash once it commits, with no `ProjectChanged` (`ViewService.run_moved`);
+    `cwd`, the working directory it runs in; `model` and `reasoning_effort`, as its placement set
+    them; `session`, its controller session's name; `state`, its Session's state as stored, `held`,
+    `starting`, `running`, `idle`, `stopped`, `ended` or `failed`, a done run's too; `session_kind`,
+    `job` for a job of Pilot's and `work` for a worker's run (D317); and `brief`, the path within
+    the folder of the brief file its run shows, null for a job and where none is kept: a worker's
+    run shows its own, and a later run of a conversation its conversation's first run's, the lowest
+    `seq` sharing its `conversation_id` (D319). Nothing is derived from them: no environment's name,
+    no model resolved, not why a held run is held. The row carries the run's facts and its state,
+    and none of how far the run got or what it waits on (D240). Each write that moves a work item's
+    or a job's Session's state, or sets or clears its environment or controller session, at its
+    start, a fresh Resume and a gone controller session replaced ([`sessions.md`](sessions.md)),
+    moves the file's hash once it commits, with no `ProjectChanged` (`ViewService.run_moved`);
   - a debrief's notice these fields, its `path` null, and `notable`, Pilot's lines on the debriefs it
     carries, one text per work item that has them, in the work items' timeline order, `[]` where
     none has: no debrief is in the tree, neither a work item's nor what a notice carries

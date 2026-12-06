@@ -447,7 +447,8 @@ class AddItemRequestSchema(BaseModel):
         description=(
             "The repository a work item is placed by, `owner/Name`: it runs in an"
             " environment Pilot makes from it. A work item names this or"
-            " `environment`, never both"
+            " `environment`, never both, or, with `replaces`, neither, to take"
+            " the placement of the one it replaces"
         ),
         examples=["pvginkel/Example"],
     )
@@ -463,7 +464,10 @@ class AddItemRequestSchema(BaseModel):
     cwd: str | None = Field(
         default=None,
         min_length=1,
-        description="A work item's working directory",
+        description=(
+            "A work item's working directory, needed but with `replaces`, which"
+            " takes the replaced one's where none is given"
+        ),
         examples=["/work/Example"],
     )
     brief: str | None = Field(
@@ -476,12 +480,21 @@ class AddItemRequestSchema(BaseModel):
         default=None, min_length=1, description="A work item's agent"
     )
     model: str | None = Field(
-        default=None, min_length=1, description="A work item's model", examples=["opus"]
+        default=None,
+        min_length=1,
+        description=(
+            "A work item's model; with `replaces`, the replaced one's where none"
+            " is given"
+        ),
+        examples=["opus"],
     )
     reasoning_effort: str | None = Field(
         default=None,
         min_length=1,
-        description="A work item's reasoning effort",
+        description=(
+            "A work item's reasoning effort; with `replaces`, the replaced one's"
+            " where none is given"
+        ),
         examples=["high"],
     )
     claims: list[BlockId] = Field(
@@ -523,7 +536,10 @@ class AddItemRequestSchema(BaseModel):
         default=None,
         description=(
             "The id of the work item a work item replaces, of the project, which"
-            " the call closes for good before it starts the new one (DB 650)"
+            " the call closes for good before it starts the new one (DB 650). The"
+            " new one takes from it each of `cwd`, `model` and `reasoning_effort`"
+            " it gives none of, and its placement, `repo` or `environment`, where"
+            " it names neither"
         ),
         examples=["0f8a1c2e-5b7d-4e3a-9c61-2d4f8b0e7a15"],
     )

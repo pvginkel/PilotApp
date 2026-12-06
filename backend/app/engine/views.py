@@ -625,14 +625,15 @@ def _item(
 
 def _run(work: Work, run: AgentSession) -> dict[str, Any]:
     """A work item's run as the record holds it, none where it holds none:
-    the repository it was placed by, the environment's id, the model and the
-    effort its placement named, under `add_item`'s names, its controller
-    session's name, its Session's state, a done run's too, and its Session
-    Kind, `job` for a job of Pilot's and `work` for a worker's run (F74.1).
-    Nothing is derived from them."""
+    the repository it was placed by, the environment's id, its working
+    directory, the model and the effort its placement named, under
+    `add_item`'s names, its controller session's name, its Session's state, a
+    done run's too, and its Session Kind, `job` for a job of Pilot's and
+    `work` for a worker's run (F74.1). Nothing is derived from them."""
     return {
         "repo": work.repo,
         "environment": run.environment_id,
+        "cwd": run.cwd,
         "model": run.model,
         "reasoning_effort": run.reasoning_effort,
         "session": run.controller_session,

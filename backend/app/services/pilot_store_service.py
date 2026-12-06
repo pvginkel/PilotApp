@@ -133,6 +133,11 @@ WORK_FIELDS = (
     "replaces",
     "reason",
 )
+INHERITED = ("cwd", *PLACEMENTS, "model", "reasoning_effort")
+"""The fields a work item that names `replaces` takes from the work item it
+replaces where it leaves them out, the placement as one (P-543): `cwd`, which
+it needs otherwise, and `repo` or `environment`, one of which it names
+otherwise, among them."""
 WAIT_FIELDS = {CARD_WAIT: ("cards", "states"), TIMED_WAIT: ("due_at",)}
 NEEDED = {
     WORK: ("title", "cwd", "brief"),
@@ -294,10 +299,13 @@ class PilotStoreService:
         261, widened by D224), and for the blocks its
         `researches` give, whose facts it checks, each unanswered in an open
         registered document of the project (F52.3; DB 293). A work item that
-        `replaces` another closes it for good first, in the same transaction,
-        as Pilot's close with the call's `reason` closes it, so the new one's
-        start finds its slot free; the call's Effects then name the item
-        replaced, `stopped`, beside the one added (DB 650, 350). A wait is
+        `replaces` another takes from it each of its `cwd`, its placement, as
+        one, its `model` and its `reasoning_effort` that it leaves out
+        (`_inherited`, P-543), an environment so taken checked as one given
+        is, and closes it for good first, in the same transaction, as Pilot's
+        close with the call's `reason` closes it, so the new one's start
+        finds its slot free; the call's Effects then name the item replaced,
+        `stopped`, beside the one added (DB 650, 350). A wait is
         recorded with its title, a card wait's `cards` and `states`, a timed
         wait's `due_at`, fixed from then on (F27.6), the server firing it
         (F86.1).
@@ -310,7 +318,8 @@ class PilotStoreService:
                 source's environment or the one a work item names is not the
                 controller's.
             InvalidOperationException: a field the item's kind does not take,
-                or one it needs, missing; a work item that names both a
+                or one it needs, missing, a work item's `cwd` and placement
+                needed but with `replaces`; a work item that names both a
                 repository and an environment, or the store's environment;
                 a work item whose grants text the store's grants file does
                 not hold, its section or the block of the project's switch
@@ -323,7 +332,7 @@ class PilotStoreService:
                 nothing attached; a claim or a research the record refuses
                 (`RecordService.claimable`, `RecordService.researchable`);
                 `replaces` without `reason` or `reason` without it, an item
-                replaced that is no work item, or its close refused
+                replaced that is no work item or a job, or its close refused
                 (`SessionStartService.close`); the start a work item takes
                 refused.
             ExternalServiceException: the controller did not answer, or
@@ -335,6 +344,12 @@ class PilotStoreService:
         refusal = _shape_refusal(item.kind, given)
         if refusal is not None:
             raise InvalidOperationException(operation, refusal)
+        replaced: Item | None = None
+        if item.replaces is not None:
+            # Before the environment's check, so that an environment taken
+            # from the item replaced is checked as one given is.
+            replaced = self._replaced(brain, item.replaces)
+            item = self._inherited(item, replaced, operation)
         if item.environment is not None:
             # Before the project's lock: it asks the controller.
             self.session_start_service.named_environment(self.db, item.environment)
@@ -347,10 +362,9 @@ class PilotStoreService:
         path: str | None = None
         state: Literal["starting", "held"] | None = None
         held: Held | None = None
-        replaced: Item | None = None
         if item.kind == WORK:
-            if item.replaces is not None:
-                replaced = self._close_replaced(brain, item.replaces, item.reason)
+            if replaced is not None:
+                self._close_replaced(replaced, item.reason)
             claimed = self.record_service.claimable(project, item.claims, operation)
             researched = self.record_service.researchable(
                 project, item.researches, operation
@@ -1361,23 +1375,68 @@ class PilotStoreService:
             )
         return self.db.get_one(Item, work.id)
 
-    def _close_replaced(
-        self, brain: Brain, item_id: uuid.UUID, reason: str | None
-    ) -> Item:
-        """The work item `add_item`'s `replaces` names, closed for good by
-        Pilot with the call's `reason`, as `stop_work` with a reason closes
-        it, before the new one's start (DB 650)."""
-        # The shape check let no `replaces` through without its reason.
-        assert reason is not None
+    def _replaced(self, brain: Brain, item_id: uuid.UUID) -> Item:
+        """The work item `add_item`'s `replaces` names, of the brain's
+        project and a worker's run, read before the project's lock: a job,
+        Pilot's own, takes no close, as `SessionStartService.close` refuses
+        it."""
         replaced = self._item(brain, item_id)
-        if self.db.get(Work, replaced.id) is None:
+        work = self.db.get(Work, replaced.id)
+        if work is None:
             raise InvalidOperationException(
                 f"close {self._title(replaced)}", "it is no work item"
             )
+        if work.session_kind_code == JOB:
+            raise InvalidOperationException(
+                f"close {self._title(replaced)}", PILOTS_OWN
+            )
+        return replaced
+
+    def _inherited(
+        self, item: AddItemRequestSchema, replaced: Item, operation: str
+    ) -> AddItemRequestSchema:
+        """`item` with each of `INHERITED` it leaves out taken from the work
+        item it replaces, as that one's run holds it (P-543): its `cwd`, its
+        `model` and its `reasoning_effort`, none where its placement named
+        none, and its placement as one, taken only where `item` names neither
+        `repo` nor `environment`: the repository it was placed by, never the
+        environment such a run holds once started, else the environment it
+        was placed in by name (DB 344). Its `agent` is the item's own.
+
+        Raises:
+            InvalidOperationException: neither is given and the run replaced
+                holds neither.
+        """
+        run = self.db.get_one(AgentSession, replaced.id)
+        taken: dict[str, str | None] = {}
+        if item.cwd is None:
+            taken["cwd"] = run.cwd
+        if item.model is None:
+            taken["model"] = run.model
+        if item.reasoning_effort is None:
+            taken["reasoning_effort"] = run.reasoning_effort
+        if item.repo is None and item.environment is None:
+            repo = self.db.get_one(Work, replaced.id).repo
+            if repo is not None:
+                taken["repo"] = repo
+            elif run.environment_id is not None:
+                taken["environment"] = run.environment_id
+            else:
+                raise InvalidOperationException(
+                    operation,
+                    f"a {item.kind} item names exactly one of `repo` and `environment`",
+                )
+        return item.model_copy(update=taken)
+
+    def _close_replaced(self, replaced: Item, reason: str | None) -> None:
+        """The work item `add_item`'s `replaces` names (`_replaced`), closed
+        for good by Pilot with the call's `reason`, as `stop_work` with a
+        reason closes it, before the new one's start (DB 650)."""
+        # The shape check let no `replaces` through without its reason.
+        assert reason is not None
         self.session_start_service.close(
             self.db, replaced.id, self._pilot(), reason=reason
         )
-        return replaced
 
     def _wait(
         self, project: Project, session: AgentSession, item: AddItemRequestSchema
@@ -1539,17 +1598,27 @@ class PilotStoreService:
 
 def _shape_refusal(kind: str, given: set[str]) -> str | None:
     """Why `add_item` refuses an item of `kind` given the fields `given`, by
-    their names on the wire; None for one it takes."""
+    their names on the wire; None for one it takes. A work item that names
+    `replaces` needs neither `cwd` nor a placement, which it takes from the
+    one it replaces where it leaves them out."""
     if kind not in NEEDED and "title" not in given and "markdown" not in given:
         return "it has no title: give `title`, or `markdown` that gives one"
     own = WORK_FIELDS if kind == WORK else WAIT_FIELDS.get(kind, PROSE_FIELDS)
     taken = [field for field in FORMS_FIELDS if field in given and field not in own]
     if taken:
         return f"a {kind} item takes no {_fields(taken)}"
-    missing = [field for field in NEEDED.get(kind, ()) if field not in given]
+    # A work item that names `replaces` takes what it leaves out of these
+    # from the one it replaces (`_inherited`).
+    inherits = INHERITED if kind == WORK and "replaces" in given else ()
+    missing = [
+        field
+        for field in NEEDED.get(kind, ())
+        if field not in given and field not in inherits
+    ]
     if missing:
         return f"a {kind} item needs {_fields(missing)}"
-    if kind == WORK and len(given.intersection(PLACEMENTS)) != 1:
+    placements = len(given.intersection(PLACEMENTS))
+    if kind == WORK and (placements > 1 or (placements == 0 and not inherits)):
         return f"a {kind} item names exactly one of `repo` and `environment`"
     if "replaces" in given and "reason" not in given:
         return (

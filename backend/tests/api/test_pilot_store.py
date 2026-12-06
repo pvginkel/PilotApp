@@ -2,6 +2,7 @@
 makes for the brain's tools, under the session's bearer, outside `/api/`,
 pinned as the surface they are."""
 
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -2187,6 +2188,46 @@ class TestAddItem:
             assert (item.done_at, work.done_note) == (None, None)
             assert replaced.state_code == SessionState.HELD
             assert session.scalars(select(Work.id)).all() == [replaced.id]
+
+    def test_one_that_replaces_another_takes_what_it_leaves_out_from_it(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        container: ServiceContainer,
+        started: SessionStartService,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        """P-543: its `cwd`, its repository, its model and its effort."""
+        _brain(session, project, environment)
+        replaced = _work(session, container, project)
+        replaced.cwd = "/work/Camp"
+        replaced.model = "opus"
+        replaced.reasoning_effort = "xhigh"
+        session.get_one(Work, replaced.id).repo = "example/Camp"
+        session.commit()
+
+        response = client.post(
+            ITEMS,
+            json={
+                "kind": "work",
+                "title": "Renaming the badge",
+                "brief": "Rename the badge.",
+                "replaces": str(replaced.id),
+                "reason": "Replaced",
+            },
+            headers=_bearer(),
+        )
+
+        assert response.status_code == 201, response.get_json()
+        run = session.get_one(models.Session, uuid.UUID(response.get_json()["id"]))
+        assert (
+            session.get_one(Work, run.id).repo,
+            run.environment_id,
+            run.cwd,
+            run.model,
+            run.reasoning_effort,
+        ) == ("example/Camp", None, "/work/Camp", "opus", "xhigh")
 
     def test_a_close_the_record_refuses_is_409_with_its_reason(
         self,

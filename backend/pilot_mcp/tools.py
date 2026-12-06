@@ -531,13 +531,16 @@ def register_store_tools(mcp: FastMCP, api: PilotStoreApi) -> None:
         another's place, the same work started anew, names that one in
         `replaces`, with `reason`: it is closed for good first, in the same
         call, as `stop_work` with `reason` closes it, from any state that
-        close takes, and its slot is free for the new one. A wait is recorded
-        with its `title`, a card wait's `cards` and `states` or a timed wait's
-        `due_at`, and is fixed from then on: Pilot fires it and never closes
-        it; you close it with your own `mark` `done` and its `note`, and to
-        change it you close it and add another. A field the kind does not
-        take or one it needs missing, a work item that names both `repo` and
-        `environment` or neither, the store's environment or one the
+        close takes, and its slot is free for the new one, which takes from
+        it each of `cwd`, `model` and `reasoning_effort` you leave out, and
+        its placement, its `repo` or its `environment`, where you name
+        neither, but never its `agent`. A wait is recorded with its `title`,
+        a card wait's `cards` and `states` or a timed wait's `due_at`, and is
+        fixed from then on: Pilot fires it and never closes it; you close it
+        with your own `mark` `done` and its `note`, and to change it you close
+        it and add another. A field the kind does not take or one it needs
+        missing, a work item that names both `repo` and `environment`, or
+        neither without `replaces`, the store's environment or one the
         controller does not have, a text with no title or with faults, a
         wait's list empty or naming one twice, a card that is no ticket id, a
         due time not ahead, an attachment or a plan task not of your project,

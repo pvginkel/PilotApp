@@ -79,8 +79,10 @@ def add_item(
     """`add_item(item)` (F86.1, F86.6, F36.5): a prose item minted with its
     file, a work item started on add, named for the claimed actions it does
     (F21.6) and for the blocks it researches (F52.3), the work item it
-    replaces closed for good first with the call's reason (DB 650), or a
-    wait, fixed from then on (F27.6), with the attachments it carries.
+    replaces closed for good first with the call's reason (DB 650), its
+    `cwd`, placement, model and effort taken where the new one leaves them
+    out (P-543), or a wait, fixed from then on (F27.6), with the attachments
+    it carries.
 
     Returns:
         201: The item, a prose item's file, a work item's state as the gate
@@ -94,15 +96,16 @@ def add_item(
             the one a work item is placed in is not the session's project's
             or the controller's, or that block's document has no such block
         409: A field the kind does not take or one it needs missing, a work
-            item that names both a repository and an environment, neither, or
-            the store's environment, a text
+            item that names both a repository and an environment, neither
+            without `replaces`, or the store's environment, a text
             with faults, a wait's list empty or naming one twice, a card that
             is no ticket id, a due time not ahead, material that cannot be
             copied, a claim that is not an open action of a registered
             document or of an item of Pilot's own, a research of a block that
             is answered or not in an open registered document, `replaces`
             without `reason` or `reason` without it, a close of the item
-            replaced that the record refuses, or a start the project refuses:
+            replaced that the record refuses, a job's among them, or a start
+            the project refuses:
             the reason
         502: The controller did not answer, or refused for a reason of its own
     """

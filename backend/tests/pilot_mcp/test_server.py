@@ -828,7 +828,8 @@ _NEW_ITEM = {
         "repo": _optional(
             "Repo",
             "A work item's repository, `owner/Name`: Pilot makes its environment from"
-            " it; a work item names this or `environment`, never both",
+            " it; a work item names this or `environment`, never both, or, with"
+            " `replaces`, neither, to take the placement of the one it replaces",
             pattern=r"^[^/\s]+/[^/\s]+$",
         ),
         "environment": _optional(
@@ -841,7 +842,8 @@ _NEW_ITEM = {
             "Cwd",
             "A work item's working directory in its environment, a checkout under"
             " `/work`: the repository's own, `/work/<Name>`, or one its manifest"
-            " checks out beside it",
+            " checks out beside it; needed but with `replaces`, which takes the"
+            " replaced one's where you give none",
         ),
         "brief": _text_field(
             "Brief",
@@ -849,9 +851,15 @@ _NEW_ITEM = {
             " it serves, the switch and the project's handbook",
         ),
         "agent": _text_field("Agent", "A work item's agent, where given"),
-        "model": _text_field("Model", "A work item's model, where given"),
+        "model": _text_field(
+            "Model",
+            "A work item's model, where given; with `replaces`, the replaced one's"
+            " where you give none",
+        ),
         "reasoning_effort": _text_field(
-            "Reasoning Effort", "A work item's reasoning effort, where given"
+            "Reasoning Effort",
+            "A work item's reasoning effort, where given; with `replaces`, the"
+            " replaced one's where you give none",
         ),
         "claims": {
             "description": (
@@ -898,7 +906,10 @@ _NEW_ITEM = {
             "description": (
                 "The id of the work item a work item replaces, of your project: it"
                 " is closed for good in the same call, before the new one starts, as"
-                " `stop_work` with `reason` closes it"
+                " `stop_work` with `reason` closes it. The new one takes from it each"
+                " of `cwd`, `model` and `reasoning_effort` you leave out, and its"
+                " placement, its `repo` or its `environment`, where you name"
+                " neither; its `agent` is never taken"
             ),
             "title": "Replaces",
         },
@@ -1007,13 +1018,17 @@ STORE_SURFACE = {
         " started anew, names that one in `replaces`, with `reason`: it is closed"
         " for good first, in the same call, as `stop_work` with `reason` closes"
         " it, from any state that close takes, and its slot is free for the new"
-        " one. A wait is recorded with its `title`, a card wait's"
+        " one, which takes from it each of `cwd`, `model` and `reasoning_effort`"
+        " you leave out, and its placement, its `repo` or its `environment`, where"
+        " you name neither, but never its `agent`. A wait is recorded with its"
+        " `title`, a card wait's"
         " `cards` and `states` or a timed wait's `due_at`, and is fixed from then"
         " on: Pilot fires it and never closes it; you close it with your own"
         " `mark` `done` and its `note`, and to change it you close it and add"
         " another. A field the kind does not take or one it needs missing, a work"
-        " item that names both `repo` and `environment` or neither, the store's"
-        " environment or one the controller does not have, a text"
+        " item that names both `repo` and `environment`, or neither without"
+        " `replaces`, the store's environment or one the controller does not"
+        " have, a text"
         " with no title or with faults, a wait's list empty or naming one twice, a"
         " card that is no ticket id, a due time not ahead, an attachment or a plan"
         " task not of your project, material that cannot be copied, a claim that"
