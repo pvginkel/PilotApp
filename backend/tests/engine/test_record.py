@@ -65,6 +65,7 @@ from app.services.timeline_service import waiting_on
 from app.services.working_on import Reading
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.debriefs import give_debrief, pass_after, placed_notice
+from tests.support.environments import store_environment
 from tests.support.fake_sidecar import FakeSidecar
 from tests.support.locks import in_thread, lock_waits
 from tests.support.pilot_notes import a_turn, noted
@@ -5602,8 +5603,8 @@ def _jobs_after(db: DbSession, item: Item) -> list[models.Session]:
 
 
 @pytest.fixture
-def opened(session: DbSession, project: Project) -> Project:
-    """`project` open, with its slug."""
+def opened(session: DbSession, project: Project, store: Environment) -> Project:
+    """`project` open, with its slug, the store the record names."""
     project.state_code = ProjectState.OPEN
     project.slug = "camp"
     session.flush()
@@ -6693,6 +6694,7 @@ def _committed_pilots(
         providers.Object(configured_starts(container, supervise))
     )
     with scoped_session(container) as session:
+        store_environment(session)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",

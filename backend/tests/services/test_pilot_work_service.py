@@ -78,6 +78,7 @@ from app.services.session_record_service import read_records
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support import transcripts
 from tests.support.debriefs import FIGURES
+from tests.support.environments import reported_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.locks import in_thread, lock_waits
 from tests.support.statements import sent
@@ -1986,10 +1987,10 @@ class TestPilotWorkServiceStepTiming:
         session: DbSession,
         container: ServiceContainer,
         project: Project,
-        environment: Environment,
     ) -> None:
         """DB 572: the Work's label, else its environment's, none with
         neither; stored, so that a later label leaves it."""
+        environment = reported_environment(session)
         run = _session(session, container, project, environment)
         work = session.get_one(Work, run.id)
         pilot_work = container.pilot_work_service()
@@ -2695,9 +2696,9 @@ class TestPilotWorkServiceSeedStepTimings:
         session: DbSession,
         container: ServiceContainer,
         project: Project,
-        environment: Environment,
     ) -> None:
         """Neither its own nor its environment's; no kind met."""
+        environment = reported_environment(session)
         run = _session(session, container, project, environment)
         session.get_one(Work, run.id).repo = None
         session.flush()

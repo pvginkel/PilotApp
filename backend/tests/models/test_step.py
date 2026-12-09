@@ -26,6 +26,7 @@ from app.models.reference import EnvironmentUse, ProgressState, SessionState
 from app.models.step import names_main_thread, repo_of_work
 from tests.support import transcripts
 from tests.support.database import violated_constraint
+from tests.support.environments import reported_environment
 from tests.support.transcripts import CAMP, OTHER, SUB_AGENT
 
 ENDED = datetime(2026, 11, 12, 14, 30, 12, tzinfo=UTC)
@@ -122,22 +123,29 @@ def _count(db: DbSession, entity: type) -> int:
 def run(
     session: DbSession,
     project: Project,
-    environment: Environment,
     project_session: Session,
 ) -> uuid.UUID:
-    """A worker's run, placed in no repository."""
-    return _a_run(session, project, project_session, 2, environment)
+    """A worker's run, placed in no repository, in an environment Pilot did
+    not create."""
+    return _a_run(
+        session, project, project_session, 2, reported_environment(session, "other-env")
+    )
 
 
 @pytest.fixture
 def other_run(
     session: DbSession,
     project: Project,
-    environment: Environment,
     project_session: Session,
 ) -> uuid.UUID:
     """A second run of the project."""
-    return _a_run(session, project, project_session, 3, environment)
+    return _a_run(
+        session,
+        project,
+        project_session,
+        3,
+        reported_environment(session, "other-env-2"),
+    )
 
 
 @pytest.fixture

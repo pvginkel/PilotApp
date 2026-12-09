@@ -79,7 +79,7 @@ def opened(session: DbSession, project: Project, environment: Environment) -> Pr
 
 
 @pytest.fixture
-def store(
+def running_store(
     fake_controller: ServedFakeController,
     controller_client: ControllerClient,
     environment: Environment,
@@ -481,7 +481,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
     ) -> None:
@@ -508,13 +508,13 @@ class TestCloseTimer:
         )
         # The move to `ended` writes the Session's end, the close's instant.
         assert run.ended_at == chat.closed_at
-        assert store.sessions(STORE_ENVIRONMENT_ID) == []
+        assert running_store.sessions(STORE_ENVIRONMENT_ID) == []
 
     def test_an_idle_conversation_past_the_timeout_closes_as_a_chat_does(
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
     ) -> None:
@@ -540,14 +540,14 @@ class TestCloseTimer:
             None,
             name,
         )
-        assert store.sessions(STORE_ENVIRONMENT_ID) == []
+        assert running_store.sessions(STORE_ENVIRONMENT_ID) == []
 
     @pytest.mark.parametrize("in_flight", [False, True])
     def test_a_conversation_short_of_the_timeout_or_with_a_turn_in_flight_stays_open(
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
         in_flight: bool,
@@ -566,13 +566,13 @@ class TestCloseTimer:
 
         assert _conversation_row(session, run).closed_at is None
         assert _servers(session, run.id) == []
-        assert [s.name for s in store.sessions(STORE_ENVIRONMENT_ID)] == [name]
+        assert [s.name for s in running_store.sessions(STORE_ENVIRONMENT_ID)] == [name]
 
     def test_a_closed_conversation_is_left_as_it_closed(
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         opened: Project,
     ) -> None:
         run = _conversation(session, opened, _ago(CLOSE_AFTER * 2))
@@ -591,7 +591,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
     ) -> None:
@@ -605,18 +605,18 @@ class TestCloseTimer:
             _ago(CLOSE_AFTER + timedelta(seconds=5)),
             controller_session=name,
         )
-        store.restart(STORE_ENVIRONMENT_ID)
-        store.set_status(STORE_ENVIRONMENT_ID, "running")
+        running_store.restart(STORE_ENVIRONMENT_ID)
+        running_store.set_status(STORE_ENVIRONMENT_ID, "running")
         assert _headless(controller_client, "conversation-of-a-job") == name
-        before = len(store.calls)
+        before = len(running_store.calls)
 
         closes.run_close_timer(session)
 
         assert _chat_row(session, run).close_cause_code is CloseCause.TIMEOUT
         assert run.state_code is SessionState.ENDED
-        [held] = store.sessions(STORE_ENVIRONMENT_ID)
+        [held] = running_store.sessions(STORE_ENVIRONMENT_ID)
         assert (held.name, held.session_id) == (name, "conversation-of-a-job")
-        assert store.calls[before:] == [
+        assert running_store.calls[before:] == [
             f"GET /environments/{STORE_ENVIRONMENT_ID}/sessions/{name}"
         ]
 
@@ -624,7 +624,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
     ) -> None:
@@ -640,13 +640,13 @@ class TestCloseTimer:
 
         assert _chat_row(session, run).closed_at is None
         assert run.state_code is SessionState.IDLE
-        assert [s.name for s in store.sessions(STORE_ENVIRONMENT_ID)] == [name]
+        assert [s.name for s in running_store.sessions(STORE_ENVIRONMENT_ID)] == [name]
 
     def test_a_chat_with_a_turn_in_flight_stays_open(
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
     ) -> None:
@@ -668,7 +668,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         project: Project,
     ) -> None:
@@ -689,7 +689,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
         gone: str,
@@ -701,9 +701,9 @@ class TestCloseTimer:
             controller_session=_headless(controller_client),
         )
         if gone == "stopped":
-            store.set_status(STORE_ENVIRONMENT_ID, "stopped")
+            running_store.set_status(STORE_ENVIRONMENT_ID, "stopped")
         else:
-            store.remove_environment(STORE_ENVIRONMENT_ID)
+            running_store.remove_environment(STORE_ENVIRONMENT_ID)
 
         closes.run_close_timer(session)
 
@@ -716,7 +716,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         controller_client: ControllerClient,
         opened: Project,
     ) -> None:
@@ -726,7 +726,7 @@ class TestCloseTimer:
             _ago(CLOSE_AFTER * 2),
             controller_session=_headless(controller_client),
         )
-        store.outage()
+        running_store.outage()
 
         with pytest.raises(ControllerUnreachable):
             closes.run_close_timer(session)
@@ -737,7 +737,7 @@ class TestCloseTimer:
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         opened: Project,
     ) -> None:
         run = _chat(session, opened, _ago(CLOSE_AFTER * 2), state=SessionState.FAILED)
@@ -749,13 +749,13 @@ class TestCloseTimer:
         # Only the move to `ended` writes the Session's end.
         assert run.ended_at is None
         assert _last(session, run.id) == {"type": CLOSED, "cause": "timeout"}
-        assert store.calls == []
+        assert running_store.calls == []
 
     def test_a_closed_chat_is_left_as_it_closed(
         self,
         session: DbSession,
         closes: ChatCloseService,
-        store: ServedFakeController,
+        running_store: ServedFakeController,
         opened: Project,
     ) -> None:
         run = _chat(session, opened, _ago(CLOSE_AFTER * 2))

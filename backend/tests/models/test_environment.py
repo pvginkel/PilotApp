@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.models import Environment
 from app.models.reference import EnvironmentUse
 from tests.support.database import violated_constraint
+from tests.support.environments import reported_environment
 
 CREATED_AT = datetime(2026, 10, 24, 9, 30, tzinfo=UTC)
 
@@ -38,8 +39,9 @@ def _store(env_id: str, **overrides: object) -> Environment:
 
 class TestEnvironment:
     def test_one_pilot_did_not_create_has_no_use_no_repository_and_no_deadline(
-        self, session: DbSession, environment: Environment
+        self, session: DbSession
     ) -> None:
+        environment = reported_environment(session)
         session.expire(environment)
 
         assert environment.use_code is None
@@ -102,11 +104,10 @@ class TestEnvironment:
 
         assert violated_constraint(session) == "ix_environments_store"
 
-    def test_a_gone_store_stands_beside_the_store(
-        self, session: DbSession, environment: Environment
-    ) -> None:
+    def test_a_gone_store_stands_beside_the_store(self, session: DbSession) -> None:
         """A lost store keeps its row and its use (DB decision 89, point 2),
         and the hand-made store keeps its row with none."""
+        environment = reported_environment(session)
         session.add_all(
             [
                 _store("pilot-store-a", last_state="gone"),
