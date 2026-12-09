@@ -6,6 +6,7 @@ from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.extensions import db
+from app.models.reference import ENVIRONMENT_USE, EnvironmentUse
 
 
 class Environment(db.Model):  # type: ignore[name-defined]
@@ -23,31 +24,43 @@ class Environment(db.Model):  # type: ignore[name-defined]
             "delete_due_at",
             postgresql_where=text("delete_due_at IS NOT NULL"),
         ),
-        # The take looks among Pilot's own for the Work's repository.
+        # The take looks among the pool's for the Work's repository.
         Index(
             "ix_environments_repo",
             "repo",
-            postgresql_where=text("server_created_at IS NOT NULL"),
+            postgresql_where=text("use_code = 'pool'"),
+        ),
+        # At most one store is not gone (DB 645).
+        Index(
+            "ix_environments_store",
+            "use_code",
+            unique=True,
+            postgresql_where=text(
+                "use_code = 'store' AND last_state IS DISTINCT FROM 'gone'"
+            ),
         ),
         Index(
             "ix_environments_halt_requested_at",
             "halt_requested_at",
             postgresql_where=text("halt_requested_at IS NOT NULL"),
         ),
-        # Pilot's own, and only they, were created from a repository (DB 239).
+        # Pilot's own, and only they, have a use, the server's create and the
+        # repository it was created from (DB 644).
         CheckConstraint(
-            "(server_created_at IS NULL) = (repo IS NULL)",
+            "(use_code IS NULL) = (server_created_at IS NULL)"
+            " AND (use_code IS NULL) = (repo IS NULL)",
             name="ck_environments_repo",
         ),
-        # Only Pilot's own is ever deleted (DB 242).
+        # Only the pool's is ever deleted (DB 242).
         CheckConstraint(
-            "delete_due_at IS NULL OR server_created_at IS NOT NULL",
+            "delete_due_at IS NULL OR use_code IS NOT DISTINCT FROM 'pool'",
             name="ck_environments_delete_due_at",
         ),
     )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text)
+    use_code: Mapped[EnvironmentUse | None] = mapped_column(ENVIRONMENT_USE)
     server_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     repo: Mapped[str | None] = mapped_column(Text)
     delete_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

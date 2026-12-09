@@ -9,7 +9,7 @@ no Environment until its start provides one (DB 107), and its first Turn, the
 brief. The gate (§13.4) decides the Session's state: `held` while it is
 closed, with nothing run for it, else `starting`. A `starting` Session's start
 loop, `start:<id>`, runs once that commits: it takes a free environment of
-Pilot's own made from the repository, the take committed before any controller
+the pool made from the repository, the take committed before any controller
 call and the environment then renamed after the Project and reset, or creates
 one, whose row commits before its bring-up is waited on; then it creates the
 headless session, Pilot's MCP server handed to it with a token minted for it
@@ -161,6 +161,7 @@ from app.models import (
 )
 from app.models import Session as AgentSession
 from app.models.reference import (
+    EnvironmentUse,
     ProjectState,
     RecordKind,
     SessionState,
@@ -181,6 +182,7 @@ from app.services.controller_client import (
 )
 from app.services.controller_outage import ControllerOutage
 from app.services.current_line import while_starting
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold, turn_rest
@@ -402,7 +404,7 @@ class _Pending:
     """A bring-up of Pilot's there awaits its settle: its claim has no pod
     yet."""
     unreset: bool
-    """The environment is Pilot's own with no claim, for a start on a new
+    """The environment is the pool's with no claim, for a start on a new
     conversation: a take's or a fresh Resume's, its rename, its stop and its
     reset still to make (review B3). Never one the work item was placed in
     by name (DB 344)."""
@@ -437,6 +439,7 @@ class SessionStartService:
         supervisor: Supervisor,
         session_streams: SessionStreamService,
         environment_service: EnvironmentService,
+        environment_pool: EnvironmentPool,
         relay_service: RelayService,
         controller_outage: ControllerOutage,
         work_slots: WorkSlots,
@@ -460,9 +463,11 @@ class SessionStartService:
                 the client
             supervisor: Runs the start loops and the probe
             session_streams: Woken by the records the start writes
-            environment_service: Takes or creates the environment and makes
-                its row, renames, resets or starts it, and clears and arms its
-                shutdown timer
+            environment_service: Makes the environment's row, resets, starts
+                or settles it, and clears and arms its shutdown timer
+            environment_pool: Takes or creates a work item's environment and
+                makes its row, renames it, takes it back or claims it again,
+                and stops one no Session took
             relay_service: Sends the brief, and relays its turn
             controller_outage: The gate's outage, which the probe turns off
             work_slots: The gate's slot, whose count a work item's start and
@@ -481,6 +486,7 @@ class SessionStartService:
         self._supervisor = supervisor
         self._streams = session_streams
         self._environments = environment_service
+        self._pool = environment_pool
         self._relays = relay_service
         self._outage = controller_outage
         self._slots = work_slots
@@ -979,7 +985,7 @@ class SessionStartService:
 
         The bring-up: a brain Session with no Environment takes the store
         and starts it (`_in_store`); a work item's takes a free one of
-        Pilot's own (`_take`), or has one created (`_create`) and its bring-up
+        the pool (`_take`), or has one created (`_create`) and its bring-up
         awaited; one whose environment's reset is still to make has it
         renamed after its Project (`_named`) and reset; one whose environment
         has a bring-up of Pilot's still to settle, a create's, a reset's or a
@@ -1826,7 +1832,7 @@ class SessionStartService:
         """A Resume with no conversation to continue, a fresh start (review
         B1): in a headless session of its own, never one an earlier start
         left there, in its environment taken back, its reset still to make
-        (`EnvironmentService.retake`); one gone or deleting it lets go, and
+        (`EnvironmentPool.retake`); one gone or deleting it lets go, and
         its start takes a free one or creates one. A work item placed in its
         environment by name keeps it as it is, neither taken back nor let go
         (DB 344)."""
@@ -1834,7 +1840,7 @@ class SessionStartService:
         if (
             session.environment_id is not None
             and not _placed_by_name(db, session)
-            and not self._environments.retake(db, session.environment_id)
+            and not self._pool.retake(db, session.environment_id)
         ):
             logger.info(
                 "Session %s lets environment %s go: it is leaving",
@@ -1848,14 +1854,14 @@ class SessionStartService:
         """The shutdown timer of the environment the Session stops or fails
         in armed, if it has one, when nothing else runs or starts there. One
         whose reset was still to make, its claim cleared for it, is claimed
-        first (`EnvironmentService.reclaim`), so that a start cut before its
+        first (`EnvironmentPool.reclaim`), so that a start cut before its
         reset leaves no environment of Pilot's running outside the timer
         (refinement D1); a work item placed there by name had no claim
         cleared for it, and claims none (DB 344)."""
         if session.environment_id is None:
             return
         if session.conversation_id is None and not _placed_by_name(db, session):
-            self._environments.reclaim(db, session.environment_id)
+            self._pool.reclaim(db, session.environment_id)
         self._environments.arm_shutdown_timer(db, session.environment_id)
 
     def _lost_reason(
@@ -2023,7 +2029,7 @@ class SessionStartService:
         if pending.env_id is None:
             env_id, taken = self._create(session_id)
             if not taken:
-                self._environments.stop_untaken(env_id)
+                self._pool.stop_untaken(env_id)
                 return False
             self._environments.settle(env_id)
             return True
@@ -2115,9 +2121,9 @@ class SessionStartService:
 
     def _take(self, session_id: uuid.UUID) -> _Pending | None:
         """Under the Session's lock, while it is `starting` with no
-        Environment: a free environment of Pilot's own made from its Work's
+        Environment: a free environment of the pool made from its Work's
         repository taken for it, and committed before any controller call
-        (`EnvironmentService.take`). Returns the Session's start as its rows
+        (`EnvironmentPool.take`). Returns the Session's start as its rows
         then have it, with no Environment when none was free to take; None
         when it has moved on, stopped or given its Environment by another
         process."""
@@ -2131,7 +2137,7 @@ class SessionStartService:
             repo = db.get_one(Work, session_id).repo
             # `start_work` places every Session with no Environment by repository.
             assert repo is not None
-            environment = self._environments.take(db, repo)
+            environment = self._pool.take(db, repo)
             if environment is not None:
                 session.environment_id = environment.id
                 self._run_moved(session)
@@ -2153,7 +2159,7 @@ class SessionStartService:
         """
         with scoped_session(self._container) as db:
             slug = db.get_one(Project, db.get_one(Work, session_id).project_id).slug
-        name = self._environments.name(env_id, slug)
+        name = self._pool.name(env_id, slug)
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
             if (
@@ -2165,7 +2171,7 @@ class SessionStartService:
             return True
 
     def _create(self, session_id: uuid.UUID) -> tuple[str, bool]:
-        """An environment of Pilot's own created from the Work's repository,
+        """An environment of the pool created from the Work's repository,
         named after its Project's slug (§13.5), and its row committed before
         its bring-up is waited on, with the Session's Environment while it is
         still `starting` with none (`_created`). Returns its id and whether
@@ -2182,7 +2188,7 @@ class SessionStartService:
             slug = db.get_one(Project, work.project_id).slug
         # `start_work` places every Session with no Environment by repository.
         assert repo is not None
-        created = self._environments.create(repo, slug)
+        created = self._pool.create(repo, slug)
         with scoped_session(self._container) as db:
             return created.env_id, self._created(db, session_id, created, repo)
 
@@ -2199,7 +2205,7 @@ class SessionStartService:
         moved on, stopped or given its Environment by another process,
         leaves the environment free, and False."""
         session = self._records(db).lock_session(session_id)
-        environment = self._environments.record_created(db, created, repo)
+        environment = self._pool.record_created(db, created, repo)
         if (
             session.state_code != SessionState.STARTING
             or session.environment_id is not None
@@ -2592,11 +2598,11 @@ def _placed_by_name(db: Session, session: AgentSession) -> bool:
 
 def _unreset(db: Session, session: AgentSession, environment: Environment) -> bool:
     """Whether the Session's environment is still to be named, stopped and
-    reset: Pilot's own with no claim, the take's or the fresh Resume's
+    reset: the pool's with no claim, the take's or the fresh Resume's
     cleared, for a start on a new conversation (review B3); never one the
     work item was placed in by name (DB 344)."""
     return (
-        environment.server_created_at is not None
+        environment.use_code == EnvironmentUse.POOL
         and environment.server_started_at is None
         and session.conversation_id is None
         and not _placed_by_name(db, session)
@@ -2605,11 +2611,11 @@ def _unreset(db: Session, session: AgentSession, environment: Environment) -> bo
 
 def _bringing_up(db: Session, session: AgentSession, environment: Environment) -> str:
     """The phase that brings the Session's environment up (decision 38):
-    "Preparing" one of Pilot's own for a start on a new conversation, which
+    "Preparing" one of the pool's for a start on a new conversation, which
     created or reset it, else "Starting" it, as one a work item was placed
     in by name is (DB 344)."""
     if (
-        environment.server_created_at is not None
+        environment.use_code == EnvironmentUse.POOL
         and session.conversation_id is None
         and not _placed_by_name(db, session)
     ):

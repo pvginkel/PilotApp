@@ -1,0 +1,158 @@
+"""Environment rows and the records around them, for the tests of the core
+of Pilot's environments and of its pool."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import scoped_session
+from app.models import Document, Environment, Item, Project, User
+from app.models import Session as AgentSession
+from app.models.reference import EnvironmentUse, SessionState, UserKind
+from app.services.container import ServiceContainer
+
+STOP_AFTER = timedelta(minutes=30)
+DELETE_AFTER = timedelta(days=7)
+ENV = "env-a"
+REPO = "example/Example"
+
+
+def environment_row(db: Session, env_id: str = ENV) -> Environment | None:
+    """The environment's row, read afresh; None with no row."""
+    return db.scalars(
+        select(Environment)
+        .where(Environment.id == env_id)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+
+
+def reported_environment(
+    db: Session,
+    env_id: str = ENV,
+    *,
+    started: bool = True,
+    pod: datetime | None = None,
+    due: datetime | None = None,
+    exempt: bool = False,
+) -> Environment:
+    """An environment's row, as a report of the controller's left it;
+    `started` as Pilot's own start leaves it, its claim on the pod that
+    started at `pod`."""
+    row = Environment(
+        id=env_id,
+        name=env_id.title(),
+        exempt=exempt,
+        last_state="running",
+        last_seen_at=datetime.now(UTC) - timedelta(hours=1),
+        server_started_at=datetime.now(UTC) - timedelta(hours=1) if started else None,
+        started_pod_at=pod,
+        stop_due_at=due,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def agent_session(
+    db: Session, project: Project, state: SessionState, env_id: str = ENV
+) -> AgentSession:
+    """A work Session of `project` in the environment, in `state`."""
+    run = AgentSession(
+        project_id=project.id,
+        environment_id=env_id,
+        kind_code="work",
+        cwd="/work/Example",
+        token_hash=uuid.uuid4().hex,
+        state_code=state,
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
+def past_due() -> datetime:
+    """A deadline a minute gone."""
+    return datetime.now(UTC) - timedelta(minutes=1)
+
+
+def claim_of(row: Environment | None) -> tuple[Any, Any, Any]:
+    """The row's claim: its start, its pod and its shutdown deadline."""
+    assert row is not None
+    return (row.server_started_at, row.started_pod_at, row.stop_due_at)
+
+
+NO_CLAIM = (None, None, None)
+
+
+def pool_environment(
+    db: Session,
+    env_id: str = ENV,
+    *,
+    state: str = "stopped",
+    repo: str = REPO,
+    claimed: bool = False,
+    delete_due: datetime | None = None,
+) -> Environment:
+    """The row of an environment of Pilot's pool made from `repo`, as the fleet
+    reports it `state`; `claimed` as Pilot's own bring-up left it."""
+    now = datetime.now(UTC)
+    row = Environment(
+        id=env_id,
+        name=env_id,
+        exempt=False,
+        last_state=state,
+        use_code=EnvironmentUse.POOL,
+        server_created_at=now - timedelta(days=1),
+        repo=repo,
+        server_started_at=now - timedelta(hours=1) if claimed else None,
+        delete_due_at=delete_due,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def registered_document(
+    db: Session,
+    container: ServiceContainer,
+    project: Project,
+    run: AgentSession,
+    read: str,
+) -> Item:
+    """A document `run` registered in its environment: `awaiting` its read,
+    its read `published`, or its read `failed` (ruling D1)."""
+    documents = container.document_service()
+    item = documents.register(project, run, "/work/Example/notes.md").item
+    document = db.get_one(Document, item.id)
+    if read == "published":
+        documents.publish_read(document, "# Notes\n\nThe lake.\n", run.id)
+    elif read == "failed":
+        documents.fail_read(document)
+    return item
+
+
+def invented_project(db: Session) -> Project:
+    """A project of an invented person's, for a test on committed rows."""
+    person = User(
+        kind_code=UserKind.PERSON,
+        subject="subject-ada",
+        handle="ada",
+        name="Ada Example",
+        avatar_slot=1,
+    )
+    db.add(person)
+    db.flush()
+    project = Project(created_by_user_id=person.id)
+    db.add(project)
+    db.flush()
+    return project
+
+
+def committed_column(container: ServiceContainer, column: str) -> Any:
+    """The committed value of the environment's column; None with no row."""
+    with scoped_session(container) as db:
+        row = environment_row(db)
+        return None if row is None else getattr(row, column)

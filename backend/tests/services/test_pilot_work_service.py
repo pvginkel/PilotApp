@@ -51,6 +51,7 @@ from app.models import (
 )
 from app.models.reference import (
     EffectKind,
+    EnvironmentUse,
     ProgressState,
     RecordKind,
     SessionState,
@@ -2007,6 +2008,7 @@ class TestPilotWorkServiceStepTiming:
         work.repo = None
         session.flush()
         done("b")
+        environment.use_code = EnvironmentUse.POOL
         environment.server_created_at = EARLIER
         environment.repo = "example/Other"
         session.flush()
@@ -2675,6 +2677,7 @@ class TestPilotWorkServiceSeedStepTimings:
     ) -> None:
         run = _session(session, container, project, environment)
         session.get_one(Work, run.id).repo = None
+        environment.use_code = EnvironmentUse.POOL
         environment.server_created_at = EARLIER
         environment.repo = "example/Other"
         session.flush()

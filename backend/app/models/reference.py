@@ -1,7 +1,7 @@
 """The reference entities (DB §2.4).
 
 A reference entity with a fact about the category is a table: Item Kind, Done
-Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty are
+Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty-one are
 PostgreSQL enums (DB §7.2), as are Turn Cause, Hold Kind, Favourite Menu and
 Origin, Pilot's own of the analysis dashboard's (DB §2.11). The revisions are the one place a value is added, a
 table's rows included.
@@ -180,6 +180,17 @@ class ProgressState(StrEnum):
     DONE = "done"
 
 
+class EnvironmentUse(StrEnum):
+    """A kind of use the server creates an Environment of its own for (DB
+    decision 89): set at the create, never changed. Not the Session Kinds of
+    the Environment, which say what runs there."""
+
+    POOL = "pool"
+    """A work environment of the pool, created from a Work's repository."""
+    STORE = "store"
+    """The store, where Pilot's brain runs."""
+
+
 class TurnCause(StrEnum):
     """A kind of reason Pilot sends a Turn (DB §2.11), given at the write and
     never changed (DB 352). It says why the Turn was sent, not what it
@@ -305,6 +316,7 @@ EFFECT_KIND = _enum_type(EffectKind, "effect_kind")
 TASK_STATUS = _enum_type(TaskStatus, "task_status")
 USAGE_WINDOW = _enum_type(UsageWindow, "usage_window")
 PROGRESS_STATE = _enum_type(ProgressState, "progress_state")
+ENVIRONMENT_USE = _enum_type(EnvironmentUse, "environment_use")
 TURN_CAUSE = _enum_type(TurnCause, "turn_cause")
 HOLD_KIND = _enum_type(HoldKind, "hold_kind")
 FAVOURITE_MENU = _enum_type(FavouriteMenu, "favourite_menu")
@@ -334,6 +346,7 @@ ENUM_TYPES = (
     TASK_STATUS,
     USAGE_WINDOW,
     PROGRESS_STATE,
+    ENVIRONMENT_USE,
     TURN_CAUSE,
     HOLD_KIND,
     FAVOURITE_MENU,

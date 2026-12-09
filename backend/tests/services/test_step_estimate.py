@@ -27,7 +27,7 @@ from app.models import (
     Turn,
     Work,
 )
-from app.models.reference import ProgressState, SessionState, TurnCause
+from app.models.reference import EnvironmentUse, ProgressState, SessionState, TurnCause
 from app.schemas.timeline import LongerThanUsual
 from app.services.container import ServiceContainer
 from app.services.step_estimate import (
@@ -598,6 +598,7 @@ class TestWorkEstimates:
             id="example-other-1",
             name="Other-1",
             exempt=False,
+            use_code=EnvironmentUse.POOL,
             server_created_at=NOW,
             repo=OTHER_REPO,
         )

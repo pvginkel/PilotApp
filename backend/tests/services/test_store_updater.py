@@ -45,6 +45,7 @@ from app.models.reference import (
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerUnreachable, HeadlessCreateRequest
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService, EnvironmentStartFailed
 from app.services.handing import sides
 from app.services.job_service import retry_refusal
@@ -98,6 +99,11 @@ def _built(
         container=container,
         supervisor=supervisor,
         stop_after_seconds=1800,
+    )
+    pool = EnvironmentPool(
+        container=container,
+        supervisor=supervisor,
+        environment_service=environments,
         delete_after_seconds=604800,
     )
     slots = WorkSlots(work_max=3, project_max=3)
@@ -127,6 +133,7 @@ def _built(
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
+        environment_pool=pool,
         relay_service=relays,
         controller_outage=container.controller_outage(),
         work_slots=slots,

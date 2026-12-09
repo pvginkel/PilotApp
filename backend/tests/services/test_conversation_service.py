@@ -50,6 +50,7 @@ from app.services.container import ServiceContainer
 from app.services.controller_client import HeadlessCreateRequest
 from app.services.controller_outage import ControllerOutage
 from app.services.conversation_service import ConversationService
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService
@@ -145,6 +146,11 @@ def _starts(
         container=container,
         supervisor=supervisor,
         stop_after_seconds=1800,
+    )
+    pool = EnvironmentPool(
+        container=container,
+        supervisor=supervisor,
+        environment_service=environments,
         delete_after_seconds=604800,
     )
     slots = WorkSlots(work_max=work_max, project_max=work_max)
@@ -174,6 +180,7 @@ def _starts(
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
+        environment_pool=pool,
         relay_service=relays,
         controller_outage=container.controller_outage(),
         work_slots=slots,

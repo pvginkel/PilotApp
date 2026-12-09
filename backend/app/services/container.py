@@ -55,6 +55,7 @@ from app.services.conversation_service import ConversationService
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
@@ -397,9 +398,16 @@ class ServiceContainer(containers.DeclarativeContainer):
         container=__self__,
         supervisor=supervisor,
         stop_after_seconds=app_config.provided.environment_stop_after_seconds,
-        delete_after_seconds=app_config.provided.environment_delete_after_seconds,
     )
     register_for_background_startup(lambda c: c.environment_service())
+    environment_pool = providers.Singleton(
+        EnvironmentPool,
+        container=__self__,
+        supervisor=supervisor,
+        environment_service=environment_service,
+        delete_after_seconds=app_config.provided.environment_delete_after_seconds,
+    )
+    register_for_background_startup(lambda c: c.environment_pool())
 
     # Temp file manager
     temp_file_manager = providers.Singleton(
@@ -488,6 +496,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         supervisor=supervisor,
         session_streams=session_stream_service,
         environment_service=environment_service,
+        environment_pool=environment_pool,
         relay_service=relay_service,
         controller_outage=controller_outage,
         work_slots=work_slots,

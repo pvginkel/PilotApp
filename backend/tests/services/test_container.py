@@ -40,6 +40,7 @@ from app.models import Session as AgentSession
 from app.models.reference import (
     ChatKind,
     CloseCause,
+    EnvironmentUse,
     FiringCause,
     HoldKind,
     ProjectState,
@@ -60,7 +61,8 @@ from app.services.container import (
     start_controller_client,
 )
 from app.services.controller_client import HeadlessCreateRequest
-from app.services.environment_service import EnvironmentService
+from app.services.environment_pool import EnvironmentPool
+from app.services.environment_service import GONE, EnvironmentService
 from app.services.fleet_consumer import FleetConsumer
 from app.services.halt_file_service import HALT_FILE, HaltFileService
 from app.services.notification_reconcile_service import (
@@ -487,6 +489,44 @@ class TestEnvironmentWiring:
         assert fake_controller.environment("env-other").status == "running"
         assert _last_state(container, "env-other") == "running"
 
+    def test_the_pools_delete_timer_runs_from_startup(
+        self, committed_app: Flask, fake_controller: ServedFakeController
+    ) -> None:
+        container = committed_app.container
+        container.app_config.override(
+            AppSettings(controller_url=fake_controller.url, scheduler_tick_seconds=0.05)
+        )
+        client_of(container, fake_controller)
+        fake_controller.add_environment("env-free", status="stopped")
+        now = datetime.now(UTC)
+        with scoped_session(container) as db:
+            # Free since before a restart, its delete overdue.
+            db.add(
+                Environment(
+                    id="env-free",
+                    name="env-free",
+                    exempt=False,
+                    last_state="stopped",
+                    use_code=EnvironmentUse.POOL,
+                    server_created_at=now - timedelta(days=8),
+                    repo="example/Example",
+                    delete_due_at=now - timedelta(minutes=1),
+                )
+            )
+        assert isinstance(container.environment_pool(), EnvironmentPool)
+        coordinator = container.lifecycle_coordinator()
+
+        coordinator.fire_startup()
+        try:
+            wait_until(
+                lambda: _last_state(container, "env-free") == GONE,
+                "deleted by the delete timer",
+            )
+        finally:
+            coordinator.shutdown()
+
+        assert "DELETE /environments/env-free" in fake_controller.calls
+
 
 class TestRelayWiring:
     def test_a_send_after_startup_is_relayed_to_its_turns_end(
@@ -708,6 +748,7 @@ class TestNudgeWiring:
                         name="A",
                         exempt=False,
                         repo="example/Example",
+                        use_code=EnvironmentUse.POOL,
                         server_created_at=now,
                         server_started_at=now,
                         started_pod_at=now,

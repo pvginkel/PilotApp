@@ -1,14 +1,13 @@
-"""Environments on demand, Pilot's own created, taken, named and deleted, and
-the shutdown and delete timers (design 2 §13.2, §13.3, §13.5; F88.1, F73.1,
-F143.1, F143.3; DB 239, 240, 242; slice 020's refinement D1).
+"""Environments on demand, the core every use of Pilot's own shares: the
+managed create, the start, the settle, the reset, and the shutdown timer
+(design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239). The pool's rules
+are `test_environment_pool.py`'s.
 
 The rules that protect the most: an environment Pilot did not start is never
 stopped, nor one running a pod other than the one Pilot's start brought up, nor
 an exempt one, nor one where a Session runs or starts (`TestShutdownTimer`,
 `test_..._is_never_stopped`); an environment Pilot did not create is never
-taken, renamed or deleted, nor one a Session holds, a stopped or failed work
-item's among them (`TestTake`, `TestDeleteTimer`), nor reset but the store at
-its update (`TestResetCallers`)."""
+reset but the store at its update (`TestResetCallers`)."""
 
 import ast
 import json
@@ -20,40 +19,49 @@ from typing import Any
 
 import pytest
 from flask import Flask
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Document, Environment, Item, Project, User
+from app.models import Environment, Project
 from app.models import Session as AgentSession
-from app.models.reference import SessionState, UserKind
+from app.models.reference import EnvironmentUse, SessionState
 from app.services import environment_service
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
     ControllerClient,
     ControllerProblem,
     ControllerProblemType,
-    ControllerUnreachable,
     EnvironmentStatus,
 )
 from app.services.environment_service import (
-    DELETE_TIMER,
-    GONE,
     SHUTDOWN_TIMER,
     EnvironmentService,
     EnvironmentStartFailed,
 )
 from app.services.fake_controller import CLIENT_NAME, FakeController
+from tests.support.environments import (
+    ENV,
+    NO_CLAIM,
+    REPO,
+    STOP_AFTER,
+    agent_session,
+    claim_of,
+    committed_column,
+    environment_row,
+    invented_project,
+    past_due,
+    pool_environment,
+    registered_document,
+    reported_environment,
+)
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.locks import Outcome, in_thread, lock_waits
 from tests.support.publications import whole
 from tests.support.supervisor import Supervise, listening, wait_until
 
-STOP_AFTER = timedelta(minutes=30)
-DELETE_AFTER = timedelta(days=7)
-ENV = "env-a"
 WAIT = "?wait=settled&waitMs=3600000"
 
 
@@ -68,43 +76,7 @@ def environments(
         container=container,
         supervisor=supervisor,
         stop_after_seconds=STOP_AFTER.total_seconds(),
-        delete_after_seconds=DELETE_AFTER.total_seconds(),
     )
-
-
-def _row(db: Session, env_id: str = ENV) -> Environment | None:
-    return db.scalars(
-        select(Environment)
-        .where(Environment.id == env_id)
-        .execution_options(populate_existing=True)
-    ).one_or_none()
-
-
-def _environment(
-    db: Session,
-    env_id: str = ENV,
-    *,
-    started: bool = True,
-    pod: datetime | None = None,
-    due: datetime | None = None,
-    exempt: bool = False,
-) -> Environment:
-    """An environment's row, as a report of the controller's left it;
-    `started` as Pilot's own start leaves it, its claim on the pod that
-    started at `pod`."""
-    row = Environment(
-        id=env_id,
-        name=env_id.title(),
-        exempt=exempt,
-        last_state="running",
-        last_seen_at=datetime.now(UTC) - timedelta(hours=1),
-        server_started_at=datetime.now(UTC) - timedelta(hours=1) if started else None,
-        started_pod_at=pod,
-        stop_due_at=due,
-    )
-    db.add(row)
-    db.flush()
-    return row
 
 
 def _unreported(db: Session, **columns: Any) -> Environment:
@@ -115,26 +87,6 @@ def _unreported(db: Session, **columns: Any) -> Environment:
     db.add(row)
     db.flush()
     return row
-
-
-def _agent_session(
-    db: Session, project: Project, state: SessionState, env_id: str = ENV
-) -> AgentSession:
-    run = AgentSession(
-        project_id=project.id,
-        environment_id=env_id,
-        kind_code="work",
-        cwd="/work/Example",
-        token_hash=uuid.uuid4().hex,
-        state_code=state,
-    )
-    db.add(run)
-    db.flush()
-    return run
-
-
-def _overdue() -> datetime:
-    return datetime.now(UTC) - timedelta(minutes=1)
 
 
 def _armed_around(row: Environment | None, before: datetime) -> bool:
@@ -153,14 +105,6 @@ def _pod(fake: FakeController, env_id: str = ENV) -> datetime:
     return started_at
 
 
-def _claim(row: Environment | None) -> tuple[Any, Any, Any]:
-    assert row is not None
-    return (row.server_started_at, row.started_pod_at, row.stop_due_at)
-
-
-_NO_CLAIM = (None, None, None)
-
-
 class TestEnsureEnvironment:
     def test_the_first_touch_makes_the_row_from_the_controllers_report(
         self,
@@ -175,7 +119,7 @@ class TestEnsureEnvironment:
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None
         assert (row.name, row.last_state, row.exempt) == ("Alpha", "running", True)
         assert row.last_seen_at is not None and row.last_seen_at >= before
@@ -192,7 +136,7 @@ class TestEnsureEnvironment:
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.name == ENV
 
     def test_a_row_a_report_has_reached_is_left_as_it_is(
@@ -201,12 +145,12 @@ class TestEnsureEnvironment:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        _environment(session, started=False)
+        reported_environment(session, started=False)
         fake_controller.add_environment(ENV, name="Renamed", status="stopped")
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and (row.name, row.last_state) == ("Env-A", "running")
         assert fake_controller.calls == []
 
@@ -244,7 +188,7 @@ class TestEnsureEnvironment:
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.exempt and row.stop_due_at is None
 
     def test_one_not_exempt_keeps_its_deadline(
@@ -259,7 +203,7 @@ class TestEnsureEnvironment:
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at == due
 
     def test_a_reported_row_is_not_asked_about_again(
@@ -275,7 +219,7 @@ class TestEnsureEnvironment:
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and (row.name, row.exempt) == ("Alpha", False)
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
 
@@ -288,7 +232,7 @@ class TestEnsureEnvironment:
             environments.ensure_environment(session, ENV)
 
         assert raised.value.problem_type is ControllerProblemType.NOT_FOUND
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None
         assert (row.name, row.exempt, row.last_seen_at) == (ENV, False, None)
 
@@ -302,7 +246,7 @@ class TestEnsureEnvironment:
         """An environment a transcript names before Pilot touched it, the
         fleet stream down: Pilot's first touch names and exempts it."""
         container.publication_service().publish(whole(environment=ENV))
-        written = _row(session)
+        written = environment_row(session)
         assert written is not None
         assert (written.name, written.exempt, written.last_seen_at) == (
             ENV,
@@ -313,7 +257,7 @@ class TestEnsureEnvironment:
 
         environments.ensure_environment(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and (row.name, row.exempt) == ("Alpha", True)
 
     def test_the_row_is_the_callers_to_commit(
@@ -327,7 +271,7 @@ class TestEnsureEnvironment:
         environments.ensure_environment(session, ENV)
         session.rollback()
 
-        assert _row(session) is None
+        assert environment_row(session) is None
 
     def test_an_environment_the_controller_lacks_is_not_found(
         self, environments: EnvironmentService, session: Session
@@ -336,10 +280,7 @@ class TestEnsureEnvironment:
             environments.ensure_environment(session, ENV)
 
         assert raised.value.problem_type is ControllerProblemType.NOT_FOUND
-        assert _row(session) is None
-
-
-REPO = "example/Example"
+        assert environment_row(session) is None
 
 
 class TestEnsureReported:
@@ -356,7 +297,7 @@ class TestEnsureReported:
 
         environments.ensure_reported(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None
         assert (row.name, row.last_state, row.exempt) == ("Alpha", "running", False)
         assert (row.server_created_at, row.server_started_at) == (None, None)
@@ -367,12 +308,12 @@ class TestEnsureReported:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        _environment(session, started=False)
+        reported_environment(session, started=False)
         fake_controller.add_environment(ENV, name="Renamed", status="stopped")
 
         environments.ensure_reported(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and (row.name, row.last_state) == ("Env-A", "running")
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
 
@@ -404,7 +345,7 @@ class TestEnsureReported:
         container = committed_app.container
         service = _service(container, supervise)
         with scoped_session(container) as db:
-            _environment(db, started=False)
+            reported_environment(db, started=False)
         fake_controller.add_environment(ENV, name="Renamed", status="stopped")
         asking = container.session_maker()()
         try:
@@ -429,7 +370,7 @@ class TestEnsureReported:
         known_to_pilot: bool,
     ) -> None:
         if known_to_pilot:
-            _environment(session, started=False)
+            reported_environment(session, started=False)
 
         with pytest.raises(ControllerProblem) as refused:
             environments.ensure_reported(session, ENV)
@@ -438,52 +379,39 @@ class TestEnsureReported:
 
 
 class TestCreate:
-    """An environment of Pilot's own (§13.5; F143.1)."""
+    """The managed create every use of Pilot's own makes (§13.5)."""
 
-    def test_it_is_managed_by_pilots_client_named_the_slug(
+    def test_it_is_managed_by_pilots_client_named_as_asked(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
-        created = environments.create(REPO, "camp")
+        created = environments.create(REPO, "pilot-store")
 
         assert (created.status, created.name, created.repo, created.managed_by) == (
             "provisioning",
-            "camp",
+            "pilot-store",
             REPO,
             CLIENT_NAME,
         )
         assert fake_controller.environment(created.env_id).managed_by == CLIENT_NAME
         assert fake_controller.calls == ["POST /environments"]
 
-    def test_a_name_the_fleet_holds_takes_the_first_free_suffix(
+    def test_with_no_name_it_is_unnamed(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
-        fake_controller.add_environment("operators-env", name="camp")
-        fake_controller.add_environment("second-env", name="Camp-2")
-
-        created = environments.create(REPO, "camp")
-
-        assert created.name == "camp-3"
-        assert fake_controller.calls == ["POST /environments"] * 3
-
-    def test_with_no_slug_it_is_unnamed(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-    ) -> None:
-        fake_controller.add_environment("operators-env", name="camp")
-
         created = environments.create(REPO, None)
 
         assert created.name is None
+        assert fake_controller.calls == ["POST /environments"]
 
     @pytest.mark.parametrize(
         ("refusal", "repo", "problem_type"),
         [
             ("capped", REPO, ControllerProblemType.ADMISSION_BLOCKED),
+            ("named", REPO, ControllerProblemType.NAME_CONFLICT),
             (
                 "not-whitelisted",
                 REPO,
@@ -500,33 +428,39 @@ class TestCreate:
         repo: str,
         problem_type: ControllerProblemType,
     ) -> None:
+        """A name the fleet holds among them: the core takes no other."""
         if refusal == "capped":
             fake_controller.capped()
+        elif refusal == "named":
+            fake_controller.add_environment("operators-env", name="pilot-store")
         elif refusal == "not-whitelisted":
             fake_controller.not_whitelisted("example")
 
         with pytest.raises(ControllerProblem) as raised:
-            environments.create(repo, "camp")
+            environments.create(repo, "pilot-store")
 
         assert raised.value.problem_type is problem_type
         assert fake_controller.calls == ["POST /environments"]
 
 
 class TestRecordCreated:
-    def test_the_row_is_pilots_own_its_claim_the_creates(
+    @pytest.mark.parametrize("use", list(EnvironmentUse))
+    def test_the_row_is_pilots_own_of_its_use_its_claim_the_creates(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
+        use: EnvironmentUse,
     ) -> None:
         created = environments.create(REPO, "camp")
         before = datetime.now(UTC)
 
-        environments.record_created(session, created, REPO)
+        environments.record_created(session, created, REPO, use)
 
-        row = _row(session, created.env_id)
+        row = environment_row(session, created.env_id)
         assert row is not None
-        assert (row.name, row.repo, row.exempt, row.last_state) == (
+        assert (row.use_code, row.name, row.repo, row.exempt, row.last_state) == (
+            use,
             "camp",
             REPO,
             False,
@@ -548,10 +482,10 @@ class TestRecordCreated:
     ) -> None:
         created = environments.create(REPO, "camp")
 
-        environments.record_created(session, created, REPO)
+        environments.record_created(session, created, REPO, EnvironmentUse.STORE)
         session.rollback()
 
-        assert _row(session, created.env_id) is None
+        assert environment_row(session, created.env_id) is None
 
 
 class TestSettle:
@@ -562,12 +496,12 @@ class TestSettle:
         session: Session,
     ) -> None:
         created = environments.create(REPO, "camp")
-        environments.record_created(session, created, REPO)
+        environments.record_created(session, created, REPO, EnvironmentUse.POOL)
 
         settled = environments.settle(created.env_id)
 
         assert settled.status == "running"
-        row = _row(session, created.env_id)
+        row = environment_row(session, created.env_id)
         assert row is not None
         assert row.started_pod_at == _pod(fake_controller, created.env_id)
         # Nothing runs or starts there: the timer covers it.
@@ -586,9 +520,9 @@ class TestSettle:
         # Close-out B1: every pod of Pilot's own is Pilot's (§13.5), one
         # KubeCoder replaced among them.
         created = environments.create(REPO, "camp")
-        environments.record_created(session, created, REPO)
+        environments.record_created(session, created, REPO, EnvironmentUse.POOL)
         environments.settle(created.env_id)
-        started, old, _ = _claim(_row(session, created.env_id))
+        started, old, _ = claim_of(environment_row(session, created.env_id))
         if elsewhere == "recreated":
             fake_controller.recreate_pod(created.env_id)
         else:
@@ -599,7 +533,7 @@ class TestSettle:
 
         pod = _pod(fake_controller, created.env_id)
         assert pod != old
-        assert _claim(_row(session, created.env_id))[:2] == (started, pod)
+        assert claim_of(environment_row(session, created.env_id))[:2] == (started, pod)
 
     @pytest.mark.parametrize("status", ["error", "stopped"])
     def test_a_bring_up_that_settles_other_than_running_is_the_starts_failure(
@@ -611,601 +545,10 @@ class TestSettle:
     ) -> None:
         fake_controller.settle_creates(status)
         created = environments.create(REPO, "camp")
-        environments.record_created(session, created, REPO)
+        environments.record_created(session, created, REPO, EnvironmentUse.POOL)
 
         with pytest.raises(EnvironmentStartFailed, match=f"it settled {status}"):
             environments.settle(created.env_id)
-
-
-class TestStopUntaken:
-    def test_it_is_stopped_at_once_its_claim_ended(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        created = environments.create(REPO, "camp")
-        environments.record_created(session, created, REPO)
-
-        environments.stop_untaken(created.env_id)
-
-        assert fake_controller.environment(created.env_id).status == "stopped"
-        row = _row(session, created.env_id)
-        assert _claim(row) == _NO_CLAIM
-        assert row is not None and row.server_created_at is not None
-
-    def test_one_whose_stop_went_unanswered_the_timer_stops(
-        self,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        supervise: Supervise,
-        session: Session,
-    ) -> None:
-        # Review r1, F1: its claim has no pod, and no start waits there.
-        service = _service(container, supervise, stop_after=timedelta(0))
-        created = service.create(REPO, "camp")
-        service.record_created(session, created, REPO)
-        session.commit()
-        fake_controller.outage()
-        with pytest.raises(ControllerUnreachable):
-            service.stop_untaken(created.env_id)
-        fake_controller.outage(on=False)
-
-        service.run_shutdown_timer(session)  # armed
-        service.run_shutdown_timer(session)
-
-        assert fake_controller.environment(created.env_id).status == "stopped"
-        assert _claim(_row(session, created.env_id)) == _NO_CLAIM
-
-    def test_one_another_start_took_first_is_left_to_it(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        project: Project,
-    ) -> None:
-        created = environments.create(REPO, "camp")
-        environments.record_created(session, created, REPO)
-        _agent_session(session, project, SessionState.STARTING, created.env_id)
-
-        environments.stop_untaken(created.env_id)
-
-        assert fake_controller.environment(created.env_id).status == "running"
-        assert fake_controller.calls == ["POST /environments"]
-        row = _row(session, created.env_id)
-        assert row is not None and row.server_started_at is not None
-
-
-def _own(
-    db: Session,
-    env_id: str = ENV,
-    *,
-    state: str = "stopped",
-    repo: str = REPO,
-    claimed: bool = False,
-    delete_due: datetime | None = None,
-) -> Environment:
-    """The row of an environment of Pilot's own made from `repo`, as the fleet
-    reports it `state`; `claimed` as Pilot's own bring-up left it."""
-    now = datetime.now(UTC)
-    row = Environment(
-        id=env_id,
-        name=env_id,
-        exempt=False,
-        last_state=state,
-        server_created_at=now - timedelta(days=1),
-        repo=repo,
-        server_started_at=now - timedelta(hours=1) if claimed else None,
-        delete_due_at=delete_due,
-    )
-    db.add(row)
-    db.flush()
-    return row
-
-
-def _registered(
-    db: Session,
-    container: ServiceContainer,
-    project: Project,
-    run: AgentSession,
-    read: str,
-) -> Item:
-    """A document `run` registered in its environment: `awaiting` its read,
-    its read `published`, or its read `failed` (ruling D1)."""
-    documents = container.document_service()
-    item = documents.register(project, run, "/work/Example/notes.md").item
-    document = db.get_one(Document, item.id)
-    if read == "published":
-        documents.publish_read(document, "# Notes\n\nThe lake.\n", run.id)
-    elif read == "failed":
-        documents.fail_read(document)
-    return item
-
-
-_READS = ["awaiting", "published", "failed"]
-
-
-def _taken(service: EnvironmentService, db: Session) -> str | None:
-    taken = service.take(db, REPO)
-    return None if taken is None else taken.id
-
-
-class TestTake:
-    """A free environment of Pilot's own taken for a start (§13.5; DB 240;
-    refinement D1; V18)."""
-
-    def test_a_free_one_of_the_repository_is_taken_its_claim_and_deadline_cleared(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        now = datetime.now(UTC)
-        row = _own(session, state="running", claimed=True, delete_due=now)
-        row.started_pod_at = now - timedelta(hours=1)
-        row.stop_due_at = now + STOP_AFTER
-        session.flush()
-
-        assert _taken(environments, session) == ENV
-
-        row = _row(session)
-        assert _claim(row) == _NO_CLAIM
-        assert row is not None and row.delete_due_at is None
-        assert fake_controller.calls == []
-
-    def test_the_take_is_the_callers_to_commit(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        due = datetime.now(UTC) + DELETE_AFTER
-        _own(session, delete_due=due)
-        session.commit()
-
-        environments.take(session, REPO)
-        session.rollback()
-
-        row = _row(session)
-        assert row is not None and row.delete_due_at == due
-
-    def test_the_most_recently_freed_is_taken(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        now = datetime.now(UTC)
-        _own(session, "env-older", delete_due=now + timedelta(days=1))
-        _own(session, "env-recent", delete_due=now + timedelta(days=6))
-        _own(session, "env-oldest", delete_due=now)
-
-        assert _taken(environments, session) == "env-recent"
-
-    def test_one_freed_since_the_last_tick_is_the_most_recently_freed(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        _own(session, "env-armed", delete_due=datetime.now(UTC) + DELETE_AFTER)
-        _own(session, "env-just-freed")
-
-        assert _taken(environments, session) == "env-just-freed"
-
-    @pytest.mark.parametrize(
-        ("state", "claimed"),
-        [("stopped", False), ("stopping", False), ("running", True)],
-    )
-    def test_one_stopped_stopping_or_running_under_pilots_claim_is_taken(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        state: str,
-        claimed: bool,
-    ) -> None:
-        _own(session, state=state, claimed=claimed)
-
-        assert _taken(environments, session) == ENV
-
-    @pytest.mark.parametrize(
-        ("state", "claimed"),
-        [
-            ("error", False),
-            ("provisioning", True),
-            ("starting", True),
-            ("running", False),
-            ("deleting", False),
-            (GONE, False),
-        ],
-        ids=[
-            "error",
-            "provisioning",
-            "starting",
-            "running-outside-the-claim",
-            "deleting",
-            "gone",
-        ],
-    )
-    def test_one_in_error_coming_up_running_outside_the_claim_or_leaving_is_passed_over(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        state: str,
-        claimed: bool,
-    ) -> None:
-        _own(session, state=state, claimed=claimed)
-
-        assert _taken(environments, session) is None
-
-    @pytest.mark.parametrize("claimed", [False, True], ids=["unclaimed", "claimed"])
-    def test_one_in_a_status_pilot_does_not_know_is_passed_over(
-        self, environments: EnvironmentService, session: Session, claimed: bool
-    ) -> None:
-        # The fleet stream keeps the controller's word for a status Pilot
-        # does not know in the row (slice 046's V05).
-        _own(session, state="hibernating", claimed=claimed)
-
-        assert _taken(environments, session) is None
-
-    @pytest.mark.parametrize(
-        "state",
-        [
-            SessionState.RUNNING,
-            SessionState.STARTING,
-            SessionState.HELD,
-            SessionState.STOPPED,
-            SessionState.FAILED,
-        ],
-    )
-    def test_one_a_session_holds_is_never_taken(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        state: SessionState,
-    ) -> None:
-        # A stopped or failed work item may resume there (refinement D1).
-        _own(session)
-        run = _agent_session(session, project, state)
-        container.record_service().place_work(project, run, "Renaming the badge")
-
-        assert _taken(environments, session) is None
-
-    @pytest.mark.parametrize("state", [SessionState.STOPPED, SessionState.FAILED])
-    def test_one_whose_stopped_or_failed_work_item_is_done_is_free(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        person: User,
-        state: SessionState,
-    ) -> None:
-        """DB 347: a done work item takes no Resume, so its Session holds its
-        environment no more, one Finish closed among them."""
-        _own(session)
-        run = _agent_session(session, project, state)
-        container.record_service().place_work(project, run, "Renaming the badge")
-        assert _taken(environments, session) is None
-
-        container.record_service().close_unanswered(project, person, datetime.now(UTC))
-
-        assert _taken(environments, session) == ENV
-
-    def test_one_whose_stopped_work_item_was_closed_for_good_is_free(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        person: User,
-    ) -> None:
-        _own(session)
-        run = _agent_session(session, project, SessionState.STOPPED)
-        container.record_service().place_work(project, run, "Renaming the badge")
-
-        container.record_service().close_work(
-            project, run.id, person, "close Renaming the badge"
-        )
-
-        assert _taken(environments, session) == ENV
-
-    @pytest.mark.parametrize("state", [SessionState.IDLE, SessionState.ENDED])
-    def test_one_whose_sessions_are_done_is_free(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        project: Project,
-        state: SessionState,
-    ) -> None:
-        _own(session)
-        _agent_session(session, project, state)
-
-        assert _taken(environments, session) == ENV
-
-    @pytest.mark.parametrize("closed", [False, True], ids=["open", "closed"])
-    def test_one_where_an_open_work_items_nudge_is_owed_is_never_taken(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        person: User,
-        closed: bool,
-    ) -> None:
-        """DB 232: a run whose turn ended under a halt or a pause goes on
-        there once nothing holds it; a Finish closes it, its nudge never
-        going."""
-        _own(session)
-        run = _agent_session(session, project, SessionState.IDLE)
-        run.nudge_owed_at = datetime.now(UTC)
-        container.record_service().place_work(project, run, "Renaming the badge")
-        if closed:
-            container.record_service().close_unanswered(
-                project, person, datetime.now(UTC)
-            )
-
-        assert _taken(environments, session) == (ENV if closed else None)
-
-    @pytest.mark.parametrize("read", _READS)
-    def test_one_where_a_document_a_run_registered_is_open_is_never_taken(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        read: str,
-    ) -> None:
-        # Its conversation goes on there once each is closed (DB 240, §13.5).
-        _own(session)
-        run = _agent_session(session, project, SessionState.IDLE)
-        _registered(session, container, project, run, read)
-
-        assert _taken(environments, session) is None
-
-    def test_one_whose_registered_documents_are_closed_is_free(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        person: User,
-    ) -> None:
-        _own(session)
-        run = _agent_session(session, project, SessionState.IDLE)
-        item = _registered(session, container, project, run, "failed")
-        container.record_service().reviewed(item, person)
-
-        assert _taken(environments, session) == ENV
-
-    def test_finishs_close_of_the_open_documents_frees_it(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        person: User,
-    ) -> None:
-        # Review 4: no document of the run open and no resume to come.
-        _own(session)
-        run = _agent_session(session, project, SessionState.IDLE)
-        _registered(session, container, project, run, "awaiting")
-        _registered(session, container, project, run, "published")
-        container.record_service().close_unanswered(project, person, datetime.now(UTC))
-
-        assert _taken(environments, session) == ENV
-
-    def test_a_cancel_of_the_runs_documents_frees_it(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        person: User,
-    ) -> None:
-        # DB 299: a cancelled run continues nothing, as after Finish's close.
-        _own(session)
-        run = _agent_session(session, project, SessionState.IDLE)
-        item = _registered(session, container, project, run, "published")
-        assert _taken(environments, session) is None
-
-        container.record_service().cancel(project, [item.id], person, "cancel the run")
-
-        assert _taken(environments, session) == ENV
-
-    def test_a_document_registered_elsewhere_binds_it_not(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-    ) -> None:
-        _own(session)
-        _own(session, "env-b", repo="example/Other")
-        run = _agent_session(session, project, SessionState.IDLE, "env-b")
-        _registered(session, container, project, run, "awaiting")
-
-        assert _taken(environments, session) == ENV
-
-    def test_another_repositorys_is_never_taken(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        _own(session, repo="example/Other")
-
-        assert _taken(environments, session) is None
-
-    def test_an_environment_pilot_did_not_create_is_never_taken(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        project: Project,
-    ) -> None:
-        # An operator's of the repository, the store, and one a work item placed
-        # by id before slice 020 ran in, its turn ended.
-        for env_id, exempt in (
-            ("env-operators", False),
-            ("env-store", True),
-            ("env-placed-by-id", False),
-        ):
-            row = _environment(session, env_id, started=False, exempt=exempt)
-            row.last_state = "stopped"
-        _agent_session(session, project, SessionState.IDLE, "env-placed-by-id")
-        session.flush()
-
-        assert _taken(environments, session) is None
-        assert fake_controller.calls == []
-
-    def test_a_row_another_transaction_holds_is_skipped(
-        self, committed_app: Flask, supervise: Supervise
-    ) -> None:
-        container = committed_app.container
-        service = _service(container, supervise)
-        with scoped_session(container) as db:
-            _own(db, "env-held", delete_due=datetime.now(UTC) + DELETE_AFTER)
-            _own(db, "env-next", delete_due=datetime.now(UTC))
-        holder = container.session_maker()()
-        try:
-            holder.execute(
-                text("SELECT 1 FROM environments WHERE id = 'env-held' FOR UPDATE")
-            )
-            with scoped_session(container) as db:
-                assert _taken(service, db) == "env-next"
-        finally:
-            holder.close()
-
-    def test_two_starts_never_take_one(
-        self, committed_app: Flask, supervise: Supervise
-    ) -> None:
-        container = committed_app.container
-        service = _service(container, supervise)
-        with scoped_session(container) as db:
-            _own(db)
-            project_id = _project(db).id
-        first = container.session_maker()()
-        try:
-            # The first start's take, its Session there, not yet committed.
-            assert _taken(service, first) == ENV
-            run = _agent_session(
-                first, first.get_one(Project, project_id), SessionState.STARTING
-            )
-            with scoped_session(container) as db:
-                assert _taken(service, db) is None
-            first.commit()
-            with scoped_session(container) as db:
-                assert _taken(service, db) is None
-                assert db.get_one(AgentSession, run.id).environment_id == ENV
-        finally:
-            first.close()
-
-    def test_a_take_committed_between_the_read_and_the_lock_is_seen(
-        self,
-        committed_app: Flask,
-        supervise: Supervise,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        # The later start read its candidates before the earlier's take
-        # committed, and locks the row once it has: unlocked by then.
-        container = committed_app.container
-        service = _service(container, supervise)
-        with scoped_session(container) as db:
-            _own(db)
-            project_id = _project(db).id
-        earlier: list[uuid.UUID] = []
-        _before_the_next_lock(
-            monkeypatch,
-            lambda: earlier.append(_take_and_start(container, service, project_id)),
-        )
-
-        with scoped_session(container) as db:
-            assert _taken(service, db) is None
-
-        assert len(earlier) == 1
-        with scoped_session(container) as db:
-            assert db.get_one(AgentSession, earlier[0]).environment_id == ENV
-
-
-class TestName:
-    """The name, the taking Project's slug at every take (§13.5; V17)."""
-
-    def test_it_is_renamed_the_slug_and_its_row_named_so(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        fake_controller.add_environment(ENV)
-        _own(session)
-        session.commit()
-
-        assert environments.name(ENV, "camp") == "camp"
-
-        assert fake_controller.environment(ENV).name == "camp"
-        row = _row(session)
-        assert row is not None and row.name == "camp"
-        assert fake_controller.calls == [f"POST /environments/{ENV}/rename"]
-
-    def test_a_name_the_fleet_holds_takes_the_first_free_suffix(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        fake_controller.add_environment(ENV, name="dune")
-        fake_controller.add_environment("operators-env", name="camp")
-        _own(session)
-        session.commit()
-
-        assert environments.name(ENV, "camp") == "camp-2"
-
-        assert fake_controller.environment(ENV).name == "camp-2"
-
-    def test_the_name_it_has_is_its_own(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        fake_controller.add_environment(ENV, name="camp")
-        _own(session)
-        session.commit()
-
-        assert environments.name(ENV, "camp") == "camp"
-
-    def test_with_no_slug_its_name_is_cleared(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        # A draft's take: it has no slug.
-        fake_controller.add_environment(ENV, name="camp")
-        _own(session)
-        session.commit()
-
-        assert environments.name(ENV, None) == ENV
-
-        assert fake_controller.environment(ENV).name is None
-
-    @pytest.mark.parametrize(
-        ("gone", "problem_type"),
-        [
-            (False, ControllerProblemType.CONFLICT),
-            (True, ControllerProblemType.NOT_FOUND),
-        ],
-        ids=["deleting", "gone"],
-    )
-    def test_a_refusal_is_the_controllers_problem(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        gone: bool,
-        problem_type: ControllerProblemType,
-    ) -> None:
-        if not gone:
-            fake_controller.add_environment(ENV, status="deleting")
-        _own(session)
-        session.commit()
-
-        with pytest.raises(ControllerProblem) as raised:
-            environments.name(ENV, "camp")
-
-        assert raised.value.problem_type is problem_type
 
 
 class TestStart:
@@ -1221,7 +564,7 @@ class TestStart:
         settled = environments.start(ENV)
 
         assert settled.status == "running"
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.server_started_at is not None
         assert row.server_started_at >= before
         assert row.started_pod_at == _pod(fake_controller)
@@ -1244,7 +587,7 @@ class TestStart:
         settled = environments.start(ENV)
 
         assert settled.status == "running"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_200_over_a_claim_on_its_pod_keeps_it(
         self,
@@ -1254,12 +597,12 @@ class TestStart:
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
         environments.start(ENV)
-        claim = _claim(_row(session))[:2]
+        claim = claim_of(environment_row(session))[:2]
 
         environments.start(ENV)  # answered 200: Pilot's bring-up runs
 
-        assert _claim(_row(session))[:2] == claim
-        assert _claim(_row(session))[1] is not None
+        assert claim_of(environment_row(session))[:2] == claim
+        assert claim_of(environment_row(session))[1] is not None
 
     def test_a_200_over_a_claim_on_another_pod_ends_it(
         self,
@@ -1275,7 +618,7 @@ class TestStart:
 
         environments.start(ENV)
 
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_200_over_a_claim_with_no_pod_yet_takes_the_pod(
         self,
@@ -1286,13 +629,13 @@ class TestStart:
         # Review O1: the rows a start cut between its 202 and its settle leaves;
         # its bring-up went on meanwhile.
         fake_controller.add_environment(ENV, status="running")
-        started = _environment(session).server_started_at
+        started = reported_environment(session).server_started_at
         before = datetime.now(UTC)
 
         environments.start(ENV)
 
-        row = _row(session)
-        assert _claim(row)[:2] == (started, _pod(fake_controller))
+        row = environment_row(session)
+        assert claim_of(row)[:2] == (started, _pod(fake_controller))
         assert _armed_around(row, before)
 
     def test_a_202_over_an_ended_bring_up_claims_the_new_pod(
@@ -1303,12 +646,12 @@ class TestStart:
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
         environments.start(ENV)
-        old = _claim(_row(session))
+        old = claim_of(environment_row(session))
         fake_controller.set_status(ENV, "stopped")
 
         environments.start(ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.server_started_at is not None
         assert row.server_started_at > old[0]
         assert row.started_pod_at == _pod(fake_controller) != old[1]
@@ -1324,7 +667,7 @@ class TestStart:
 
         environments.start(ENV)
 
-        assert _armed_around(_row(session), before)
+        assert _armed_around(environment_row(session), before)
 
     def test_a_start_for_a_session_starting_there_arms_nothing(
         self,
@@ -1335,11 +678,11 @@ class TestStart:
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
         environments.ensure_environment(session, ENV)
-        _agent_session(session, project, SessionState.STARTING)
+        agent_session(session, project, SessionState.STARTING)
 
         environments.start(ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.server_started_at is not None
         assert row.stop_due_at is None
 
@@ -1357,7 +700,7 @@ class TestStart:
 
         assert raised.value.env_id == ENV
         assert isinstance(raised.value.__cause__, ControllerProblem)
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.server_started_at is None
         assert fake_controller.calls[-1] == f"POST /environments/{ENV}/start"
 
@@ -1389,8 +732,8 @@ class TestStart:
             environments.start(ENV)
 
         # Pilot's bring-up is there: the timer is armed so that it is stopped.
-        row = _row(session)
-        assert _claim(row)[1] == _pod(fake_controller)
+        row = environment_row(session)
+        assert claim_of(row)[1] == _pod(fake_controller)
         assert _armed_around(row, before)
 
     def test_a_start_settled_stopped_ends_its_claim(
@@ -1405,7 +748,7 @@ class TestStart:
         with pytest.raises(EnvironmentStartFailed):
             environments.start(ENV)
 
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_another_conflict_is_the_controllers_problem(
         self,
@@ -1434,7 +777,7 @@ class TestStart:
 
         outcome = in_thread(lambda: service.start(ENV))
         wait_until(
-            lambda: _committed(container, "server_started_at") is not None,
+            lambda: committed_column(container, "server_started_at") is not None,
             "marked Pilot's",
         )
         assert outcome.thread.is_alive()
@@ -1479,7 +822,7 @@ class TestReset:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        _own(session)
+        pool_environment(session)
         fake_controller.add_environment(ENV, status="stopped")
         before = datetime.now(UTC)
 
@@ -1494,7 +837,7 @@ class TestReset:
             f"POST /environments/{ENV}/reset",
             f"GET /environments/{ENV}{WAIT}",
         ]
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.server_started_at is not None
         assert row.server_started_at >= before
         assert row.started_pod_at == _pod(fake_controller)
@@ -1516,7 +859,7 @@ class TestReset:
         try:
             client_of(container, fake)
             service = _service(container, supervise)
-            _own(session, state=state)
+            pool_environment(session, state=state)
             fake.add_environment(ENV, status=state)
 
             settled = service.reset(ENV)
@@ -1545,7 +888,7 @@ class TestReset:
         try:
             client_of(container, fake)
             service = _service(container, supervise)
-            _own(session, state="running")
+            pool_environment(session, state="running")
             fake.add_environment(ENV, status="running")
 
             with pytest.raises(
@@ -1557,7 +900,7 @@ class TestReset:
 
         assert fake.environment(ENV).resets == 0
         assert f"POST /environments/{ENV}/reset" not in fake.calls
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_wait_for_its_stop_that_runs_out_is_a_failure_of_the_controller(
         self,
@@ -1570,7 +913,7 @@ class TestReset:
         try:
             client_of(container, fake)
             service = _service(container, supervise)
-            _own(session, state="running")
+            pool_environment(session, state="running")
             fake.add_environment(ENV, status="running")
 
             with pytest.raises(ExternalServiceException) as raised:
@@ -1588,7 +931,7 @@ class TestReset:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        _own(session)
+        pool_environment(session)
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.capped(ENV)
 
@@ -1598,7 +941,7 @@ class TestReset:
         assert raised.value.env_id == ENV
         assert isinstance(raised.value.__cause__, ControllerProblem)
         assert fake_controller.environment(ENV).resets == 0
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
         assert fake_controller.calls[-1] == f"POST /environments/{ENV}/reset"
 
     def test_a_stop_refused_otherwise_is_the_controllers_problem(
@@ -1607,7 +950,7 @@ class TestReset:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        _own(session, state="deleting")
+        pool_environment(session, state="deleting")
         fake_controller.add_environment(ENV, status="deleting")
 
         with pytest.raises(ControllerProblem) as raised:
@@ -1625,7 +968,7 @@ class TestReset:
         session: Session,
         settles: EnvironmentStatus,
     ) -> None:
-        _own(session)
+        pool_environment(session)
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, settles)
 
@@ -1645,138 +988,45 @@ class TestReset:
         container = committed_app.container
         service = _service(container, supervise)
         with scoped_session(container) as db:
-            _own(db)
+            pool_environment(db)
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, None)
 
         outcome = in_thread(lambda: service.reset(ENV))
         wait_until(
-            lambda: _committed(container, "server_started_at") is not None,
+            lambda: committed_column(container, "server_started_at") is not None,
             "claimed",
         )
         assert outcome.thread.is_alive()
-        assert _committed(container, "started_pod_at") is None
+        assert committed_column(container, "started_pod_at") is None
         fake_controller.set_status(ENV, "running")
 
         assert outcome.result().status == "running"
-        assert _committed(container, "started_pod_at") == _pod(fake_controller)
-
-
-class TestRetake:
-    """The environment a work item's fresh-start Resume runs in again (review
-    B1, B3; V23)."""
-
-    def test_its_claim_is_cleared_its_reset_still_to_make(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        now = datetime.now(UTC)
-        row = _own(session, state="running", claimed=True)
-        row.started_pod_at = now - timedelta(hours=1)
-        row.stop_due_at = now + STOP_AFTER
-        session.flush()
-
-        assert environments.retake(session, ENV) is True
-
-        assert _claim(_row(session)) == _NO_CLAIM
-        assert fake_controller.calls == []
-
-    @pytest.mark.parametrize("leaving", ["deleting", GONE])
-    def test_one_leaving_is_let_go_as_it_is(
-        self, environments: EnvironmentService, session: Session, leaving: str
-    ) -> None:
-        _own(session, state=leaving, claimed=True)
-
-        assert environments.retake(session, ENV) is False
-
-        row = _row(session)
-        assert row is not None and row.server_started_at is not None
-
-
-class TestReclaim:
-    """An environment of Pilot's own whose start ended before its reset,
-    handed to the shutdown timer (V19; refinement D1)."""
-
-    def test_one_with_no_claim_is_claimed_with_no_pod(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        before = datetime.now(UTC)
-        _own(session, state="running")
-
-        environments.reclaim(session, ENV)
-
-        row = _row(session)
-        assert row is not None and row.server_started_at is not None
-        assert row.server_started_at >= before
-        assert (row.started_pod_at, row.stop_due_at) == (None, None)
-
-    def test_a_claim_it_has_stands(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        row = _own(session, state="running", claimed=True)
-        row.started_pod_at = datetime.now(UTC) - timedelta(hours=1)
-        session.flush()
-        claim = _claim(row)
-
-        environments.reclaim(session, ENV)
-
-        assert _claim(_row(session)) == claim
-
-    def test_one_pilot_did_not_create_is_left_unclaimed(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        _environment(session, started=False)
-
-        environments.reclaim(session, ENV)
-
-        assert _claim(_row(session)) == _NO_CLAIM
-
-    def test_the_timer_then_stops_it_once_nothing_waits_to_start_there(
-        self,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        supervise: Supervise,
-        session: Session,
-        project: Project,
-    ) -> None:
-        service = _service(container, supervise, stop_after=timedelta(0))
-        _own(session, state="running")
-        fake_controller.add_environment(ENV, status="running")
-        _agent_session(session, project, SessionState.STOPPED)
-
-        service.reclaim(session, ENV)
-        service.arm_shutdown_timer(session, ENV)
-        service.run_shutdown_timer(session)
-
-        assert fake_controller.environment(ENV).status == "stopped"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert committed_column(container, "started_pod_at") == _pod(fake_controller)
 
 
 class TestArmShutdownTimer:
     def test_it_arms_an_environment_pilot_started_with_nothing_running_there(
         self, environments: EnvironmentService, session: Session, project: Project
     ) -> None:
-        _environment(session)
-        _agent_session(session, project, SessionState.IDLE)
-        _agent_session(session, project, SessionState.ENDED)
+        reported_environment(session)
+        agent_session(session, project, SessionState.IDLE)
+        agent_session(session, project, SessionState.ENDED)
         before = datetime.now(UTC)
 
         environments.arm_shutdown_timer(session, ENV)
 
-        assert _armed_around(_row(session), before)
+        assert _armed_around(environment_row(session), before)
 
     def test_a_turns_end_renews_the_deadline(
         self, environments: EnvironmentService, session: Session
     ) -> None:
-        _environment(session, due=datetime.now(UTC) + timedelta(minutes=1))
+        reported_environment(session, due=datetime.now(UTC) + timedelta(minutes=1))
         before = datetime.now(UTC)
 
         environments.arm_shutdown_timer(session, ENV)
 
-        assert _armed_around(_row(session), before)
+        assert _armed_around(environment_row(session), before)
 
     @pytest.mark.parametrize(
         ("started", "exempt", "state"),
@@ -1797,13 +1047,13 @@ class TestArmShutdownTimer:
         exempt: bool,
         state: SessionState | None,
     ) -> None:
-        _environment(session, started=started, exempt=exempt)
+        reported_environment(session, started=started, exempt=exempt)
         if state is not None:
-            _agent_session(session, project, state)
+            agent_session(session, project, state)
 
         environments.arm_shutdown_timer(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at is None
 
     def test_two_sessions_ending_at_once_leave_it_armed(
@@ -1812,10 +1062,10 @@ class TestArmShutdownTimer:
         container = committed_app.container
         service = _service(container, supervise)
         with scoped_session(container) as db:
-            _environment(db)
-            project = _project(db)
-            first_id = _agent_session(db, project, SessionState.RUNNING).id
-            second_id = _agent_session(db, project, SessionState.RUNNING).id
+            reported_environment(db)
+            project = invented_project(db)
+            first_id = agent_session(db, project, SessionState.RUNNING).id
+            second_id = agent_session(db, project, SessionState.RUNNING).id
         maker = container.session_maker()
         first, second = maker(), maker()
         try:
@@ -1828,25 +1078,25 @@ class TestArmShutdownTimer:
             wait_until(lambda: lock_waits(container) == 1, "waiting on the row")
 
             # The first saw the second Session still running.
-            assert _committed(container, "stop_due_at") is None
+            assert committed_column(container, "stop_due_at") is None
             first.commit()
             arming.result()
         finally:
             first.close()
             second.close()
 
-        assert _committed(container, "stop_due_at") is not None
+        assert committed_column(container, "stop_due_at") is not None
 
 
 class TestClearShutdownTimer:
     def test_a_session_starting_there_clears_the_deadline(
         self, environments: EnvironmentService, session: Session
     ) -> None:
-        _environment(session, due=datetime.now(UTC) + timedelta(minutes=1))
+        reported_environment(session, due=datetime.now(UTC) + timedelta(minutes=1))
 
         environments.clear_shutdown_timer(session, ENV)
 
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None
         assert row.stop_due_at is None
         assert row.server_started_at is not None
@@ -1861,7 +1111,6 @@ class TestShutdownTimer:
             container=app.container,
             supervisor=supervisor,
             stop_after_seconds=60,
-            delete_after_seconds=60,
         )
 
         with listening("app.services.supervisor") as log:
@@ -1869,7 +1118,7 @@ class TestShutdownTimer:
 
         assert log.matching(r"No controller configured.*") == [
             "No controller configured (CONTROLLER_URL unset): the jobs and timers "
-            f"that need one do not start ({SHUTDOWN_TIMER}, {DELETE_TIMER})"
+            f"that need one do not start ({SHUTDOWN_TIMER})"
         ]
 
     def test_it_stops_an_overdue_environment_pilot_started(
@@ -1879,7 +1128,7 @@ class TestShutdownTimer:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        _environment(session, pod=_pod(fake_controller), due=_overdue())
+        reported_environment(session, pod=_pod(fake_controller), due=past_due())
 
         environments.run_shutdown_timer(session)
 
@@ -1888,7 +1137,7 @@ class TestShutdownTimer:
             f"GET /environments/{ENV}",
             f"POST /environments/{ENV}/stop",
         ]
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_one_bound_by_an_open_registered_document_is_stopped(
         self,
@@ -1900,9 +1149,9 @@ class TestShutdownTimer:
     ) -> None:
         # F65.1: it waits stopped for its documents' answers.
         fake_controller.add_environment(ENV, status="running")
-        _environment(session, pod=_pod(fake_controller), due=_overdue())
-        run = _agent_session(session, project, SessionState.IDLE)
-        _registered(session, container, project, run, "published")
+        reported_environment(session, pod=_pod(fake_controller), due=past_due())
+        run = agent_session(session, project, SessionState.IDLE)
+        registered_document(session, container, project, run, "published")
 
         environments.run_shutdown_timer(session)
 
@@ -1934,7 +1183,7 @@ class TestShutdownTimer:
 
         assert _stops(fake_controller) == []
         assert fake_controller.environment(ENV).status == "running"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_pilots_own_bring_up_left_idle_is_stopped(
         self,
@@ -1952,7 +1201,7 @@ class TestShutdownTimer:
         service.run_shutdown_timer(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     @pytest.mark.parametrize("settle", ["cut", "run-out"])
     def test_a_start_cut_before_its_settle_keeps_its_claim(
@@ -1973,18 +1222,18 @@ class TestShutdownTimer:
             fake.add_environment(ENV, status="stopped")
             with pytest.raises(ExternalServiceException):
                 service.start(ENV)
-            row = _row(session)
+            row = environment_row(session)
             assert row is not None and row.server_started_at is not None
             assert row.started_pod_at is None
 
             service.start(ENV)  # answered 200: the cut start's bring-up runs
-            assert _claim(_row(session))[1] == _pod(fake)
+            assert claim_of(environment_row(session))[1] == _pod(fake)
             service.run_shutdown_timer(session)
         finally:
             fake.close()
 
         assert fake.environment(ENV).status == "stopped"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_bring_up_that_settled_stopped_claims_no_later_pod(
         self,
@@ -2009,7 +1258,7 @@ class TestShutdownTimer:
 
         assert _stops(fake_controller) == []
         assert fake_controller.environment(ENV).status == "running"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     @pytest.mark.parametrize(
         "elsewhere", ["stopped", "stopped-and-started", "recreated"]
@@ -2022,7 +1271,7 @@ class TestShutdownTimer:
         elsewhere: str,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        _environment(session, pod=_pod(fake_controller), due=_overdue())
+        reported_environment(session, pod=_pod(fake_controller), due=past_due())
         if elsewhere == "stopped":
             fake_controller.set_status(ENV, "stopped")
         elif elsewhere == "stopped-and-started":
@@ -2035,7 +1284,7 @@ class TestShutdownTimer:
         environments.run_shutdown_timer(session)
 
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     @pytest.mark.parametrize(
         "elsewhere", ["stopped", "stopped-and-started", "recreated"]
@@ -2051,10 +1300,10 @@ class TestShutdownTimer:
         # Close-out B1: the pod replaced under a work item that has since
         # ended, every pod of Pilot's own being Pilot's (§13.5).
         fake_controller.add_environment(ENV, status="running")
-        row = _own(session, state="running", claimed=True)
+        row = pool_environment(session, state="running", claimed=True)
         row.started_pod_at = _pod(fake_controller)
-        row.stop_due_at = _overdue()
-        _agent_session(session, project, SessionState.STOPPED)
+        row.stop_due_at = past_due()
+        agent_session(session, project, SessionState.STOPPED)
         if elsewhere == "recreated":
             fake_controller.recreate_pod(ENV)
             fake_controller.set_status(ENV, "running")
@@ -2067,7 +1316,7 @@ class TestShutdownTimer:
 
         assert fake_controller.calls == [f"POST /environments/{ENV}/stop"]
         assert fake_controller.environment(ENV).status == "stopped"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_container_restart_leaves_the_pod_the_claims(
         self,
@@ -2076,14 +1325,14 @@ class TestShutdownTimer:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        _environment(session, pod=_pod(fake_controller), due=_overdue())
+        reported_environment(session, pod=_pod(fake_controller), due=past_due())
         fake_controller.restart(ENV)
         fake_controller.set_status(ENV, "running")
 
         environments.run_shutdown_timer(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_pod_whose_start_is_unknown_is_not_stopped(
         self, container: ServiceContainer, supervise: Supervise, session: Session
@@ -2092,14 +1341,14 @@ class TestShutdownTimer:
         try:
             client_of(container, fake)
             fake.add_environment(ENV, status="running")
-            _environment(session, pod=_pod(fake), due=_overdue())
+            reported_environment(session, pod=_pod(fake), due=past_due())
 
             _service(container, supervise).run_shutdown_timer(session)
         finally:
             fake.close()
 
         assert _stops(fake) == []
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_claim_with_no_pod_ends_with_no_stop(
         self,
@@ -2110,13 +1359,13 @@ class TestShutdownTimer:
     ) -> None:
         # As rows written before the claim had its pod hold it.
         fake_controller.add_environment(ENV, status="running")
-        _environment(session, due=_overdue())
-        _agent_session(session, project, SessionState.FAILED)
+        reported_environment(session, due=past_due())
+        agent_session(session, project, SessionState.FAILED)
 
         environments.run_shutdown_timer(session)
 
         assert fake_controller.calls == []
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_claim_with_no_pod_lasts_while_a_start_waits_there(
         self,
@@ -2126,13 +1375,13 @@ class TestShutdownTimer:
         project: Project,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        claim = _claim(_environment(session, due=_overdue()))
-        _agent_session(session, project, SessionState.HELD)
+        claim = claim_of(reported_environment(session, due=past_due()))
+        agent_session(session, project, SessionState.HELD)
 
         environments.run_shutdown_timer(session)
 
         assert fake_controller.calls == []
-        assert _claim(_row(session)) == claim
+        assert claim_of(environment_row(session)) == claim
 
     def test_it_leaves_one_not_yet_due(
         self,
@@ -2142,12 +1391,12 @@ class TestShutdownTimer:
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
         due = datetime.now(UTC) + timedelta(minutes=1)
-        _environment(session, due=due)
+        reported_environment(session, due=due)
 
         environments.run_shutdown_timer(session)
 
         assert fake_controller.calls == []
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at == due
 
     def test_an_environment_pilot_did_not_start_is_never_stopped(
@@ -2158,10 +1407,10 @@ class TestShutdownTimer:
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
         environments.start(ENV)  # answered 200: running already
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at is None
         # Even a deadline the timer never sets does not stop it.
-        row.stop_due_at = _overdue()
+        row.stop_due_at = past_due()
         session.flush()
 
         environments.run_shutdown_timer(session)
@@ -2177,10 +1426,10 @@ class TestShutdownTimer:
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped", exempt=True)
         environments.start(ENV)  # answered 202: Pilot started it
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.server_started_at is not None
         assert row.stop_due_at is None
-        row.stop_due_at = _overdue()
+        row.stop_due_at = past_due()
         session.flush()
 
         environments.run_shutdown_timer(session)
@@ -2198,8 +1447,8 @@ class TestShutdownTimer:
         state: SessionState,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        _environment(session, due=_overdue())
-        _agent_session(session, project, state)
+        reported_environment(session, due=past_due())
+        agent_session(session, project, state)
 
         environments.run_shutdown_timer(session)
 
@@ -2214,19 +1463,19 @@ class TestShutdownTimer:
         project: Project,
     ) -> None:
         # A restart between the last Session's end and its arm.
-        _environment(session)
-        _agent_session(session, project, SessionState.IDLE)
-        _environment(session, "env-busy")
-        _agent_session(session, project, SessionState.RUNNING, "env-busy")
-        _environment(session, "env-exempt", exempt=True)
-        _environment(session, "env-not-pilots", started=False)
+        reported_environment(session)
+        agent_session(session, project, SessionState.IDLE)
+        reported_environment(session, "env-busy")
+        agent_session(session, project, SessionState.RUNNING, "env-busy")
+        reported_environment(session, "env-exempt", exempt=True)
+        reported_environment(session, "env-not-pilots", started=False)
         before = datetime.now(UTC)
 
         environments.run_shutdown_timer(session)
 
-        assert _armed_around(_row(session), before)
+        assert _armed_around(environment_row(session), before)
         for env_id in ("env-busy", "env-exempt", "env-not-pilots"):
-            row = _row(session, env_id)
+            row = environment_row(session, env_id)
             assert row is not None and row.stop_due_at is None, env_id
         assert fake_controller.calls == []
 
@@ -2245,24 +1494,23 @@ class TestShutdownTimer:
             container=container,
             supervisor=supervise(container)[0],
             stop_after_seconds=0,
-            delete_after_seconds=DELETE_AFTER.total_seconds(),
         )
         fake_controller.add_environment(ENV, status="stopped")
         service.ensure_environment(session, ENV)
-        starting = _agent_session(session, project, SessionState.STARTING)
+        starting = agent_session(session, project, SessionState.STARTING)
         service.start(ENV)
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at is None
 
         starting.state_code = SessionState.FAILED
         session.flush()
         service.arm_shutdown_timer(session, ENV)
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at is not None
         service.run_shutdown_timer(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None
         assert (row.stop_due_at, row.server_started_at) == (None, None)
 
@@ -2272,12 +1520,12 @@ class TestShutdownTimer:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        _environment(session, pod=datetime.now(UTC), due=_overdue())
+        reported_environment(session, pod=datetime.now(UTC), due=past_due())
 
         environments.run_shutdown_timer(session)
 
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_an_environment_gone_before_its_stop_is_cleared(
         self, container: ServiceContainer, supervise: Supervise, session: Session
@@ -2286,7 +1534,7 @@ class TestShutdownTimer:
         try:
             client_of(container, fake)
             fake.add_environment(ENV, status="running")
-            _environment(session, pod=_pod(fake), due=_overdue())
+            reported_environment(session, pod=_pod(fake), due=past_due())
             fake.during_stop = lambda: fake.remove_environment(ENV)
 
             with listening("app.services.environment_service") as log:
@@ -2296,7 +1544,7 @@ class TestShutdownTimer:
 
         assert _stops(fake) == [f"POST /environments/{ENV}/stop"]
         assert log.matching(rf"Environment {ENV} is gone: .*")
-        assert _claim(_row(session)) == _NO_CLAIM
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     def test_a_stop_the_controller_refuses_keeps_the_deadline(
         self,
@@ -2305,14 +1553,14 @@ class TestShutdownTimer:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="deleting")
-        due = _overdue()
-        _environment(session, pod=_pod(fake_controller), due=due)
+        due = past_due()
+        reported_environment(session, pod=_pod(fake_controller), due=due)
 
         with pytest.raises(ControllerProblem) as raised:
             environments.run_shutdown_timer(session)
 
         assert raised.value.problem_type is ControllerProblemType.CONFLICT
-        row = _row(session)
+        row = environment_row(session)
         assert row is not None and row.stop_due_at == due
 
     def test_two_ticks_at_once_stop_an_environment_once(
@@ -2325,7 +1573,7 @@ class TestShutdownTimer:
             service = _service(container, supervise)
             fake.add_environment(ENV, status="running")
             with scoped_session(container) as db:
-                _environment(db, pod=_pod(fake), due=_overdue())
+                reported_environment(db, pod=_pod(fake), due=past_due())
             other: list[Outcome] = []
 
             def other_tick() -> None:
@@ -2339,380 +1587,8 @@ class TestShutdownTimer:
             fake.close()
 
         assert _stops(fake) == [f"POST /environments/{ENV}/stop"]
-        assert _committed(container, "server_started_at") is None
-        assert _committed(container, "started_pod_at") is None
-
-
-def _released_around(row: Environment | None, before: datetime) -> bool:
-    assert row is not None and row.delete_due_at is not None
-    return (
-        before + DELETE_AFTER <= row.delete_due_at <= datetime.now(UTC) + DELETE_AFTER
-    )
-
-
-def _deletes(fake: FakeController, env_id: str = ENV) -> list[str]:
-    return [call for call in fake.calls if call == f"DELETE /environments/{env_id}"]
-
-
-class TestDeleteTimer:
-    """The delete timer (§13.5; DB 242; F143.3; V03, V10)."""
-
-    def test_a_free_environment_loses_its_name_and_gets_its_deadline(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        project: Project,
-    ) -> None:
-        # Its work item's turn ended: done.
-        fake_controller.add_environment(ENV, name="camp", status="running")
-        row = _own(session, state="running", claimed=True)
-        row.name = "camp"
-        _agent_session(session, project, SessionState.IDLE)
-        before = datetime.now(UTC)
-
-        environments.run_delete_timer(session)
-
-        assert fake_controller.environment(ENV).name is None
-        assert fake_controller.calls == [f"POST /environments/{ENV}/rename"]
-        row = _row(session)
-        assert _released_around(row, before)
-        assert row is not None and row.name == ENV
-        # The shutdown timer's claim stands: the delete timer is beside it.
-        assert row.server_started_at is not None
-
-    def test_one_with_its_deadline_is_left_as_it_is(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        due = datetime.now(UTC) + timedelta(days=1)
-        _own(session, delete_due=due)
-
-        environments.run_delete_timer(session)
-
-        row = _row(session)
-        assert row is not None and row.delete_due_at == due
-        assert fake_controller.calls == []
-
-    @pytest.mark.parametrize(
-        "state",
-        [
-            SessionState.RUNNING,
-            SessionState.STARTING,
-            SessionState.HELD,
-            SessionState.STOPPED,
-            SessionState.FAILED,
-        ],
-    )
-    def test_one_a_session_holds_keeps_its_name_and_gets_no_deadline(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        state: SessionState,
-    ) -> None:
-        # A stopped or failed work item may resume there, with no expiry
-        # (refinement D1).
-        _own(session)
-        _agent_session(session, project, SessionState.IDLE)
-        run = _agent_session(session, project, state)
-        container.record_service().place_work(project, run, "Renaming the badge")
-
-        environments.run_delete_timer(session)
-
-        row = _row(session)
-        assert row is not None and row.delete_due_at is None
-        assert fake_controller.calls == []
-
-    @pytest.mark.parametrize("read", _READS)
-    def test_one_where_a_registered_document_is_open_keeps_its_name_and_no_deadline(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-        read: str,
-    ) -> None:
-        _own(session)
-        run = _agent_session(session, project, SessionState.IDLE)
-        _registered(session, container, project, run, read)
-
-        environments.run_delete_timer(session)
-
-        row = _row(session)
-        assert row is not None and row.delete_due_at is None
-        assert fake_controller.calls == []
-
-    def test_an_overdue_one_where_a_registered_document_is_open_is_never_deleted(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        container: ServiceContainer,
-        project: Project,
-    ) -> None:
-        fake_controller.add_environment(ENV, status="stopped")
-        _own(session, delete_due=_overdue())
-        run = _agent_session(session, project, SessionState.IDLE)
-        _registered(session, container, project, run, "published")
-
-        environments.run_delete_timer(session)
-
-        assert _deletes(fake_controller) == []
-        row = _row(session)
-        assert row is not None and row.last_state == "stopped"
-
-    def test_one_the_controller_no_longer_has_is_gone(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        _own(session)
-
-        environments.run_delete_timer(session)
-
-        row = _row(session)
-        assert row is not None
-        assert (row.last_state, row.delete_due_at) == (GONE, None)
-
-    @pytest.mark.parametrize("state", ["stopped", "running", "error"])
-    def test_an_overdue_free_environment_is_deleted_whatever_its_state_its_row_kept_gone(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        project: Project,
-        state: str,
-    ) -> None:
-        fake_controller.add_environment(ENV, status="running")
-        if state != "running":
-            fake_controller.set_status(ENV, state)
-        row = _own(session, state=state, claimed=True, delete_due=_overdue())
-        row.stop_due_at = datetime.now(UTC) + STOP_AFTER
-        run = _agent_session(session, project, SessionState.IDLE)
-
-        environments.run_delete_timer(session)
-
-        assert _deletes(fake_controller) == [f"DELETE /environments/{ENV}"]
-        assert fake_controller.calls == [f"DELETE /environments/{ENV}"]
-        row = _row(session)
-        assert row is not None
-        assert (row.last_state, row.delete_due_at) == (GONE, None)
-        assert _claim(row) == _NO_CLAIM
-        # Its work item's env chip and links keep reading it (DB 242).
-        assert session.get_one(AgentSession, run.id).environment_id == ENV
-
-    def test_one_already_gone_at_the_controller_is_deleted(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        _own(session, delete_due=_overdue())
-
-        environments.run_delete_timer(session)
-
-        assert _deletes(fake_controller) == [f"DELETE /environments/{ENV}"]
-        row = _row(session)
-        assert row is not None and row.last_state == GONE
-
-    def test_it_leaves_one_not_yet_due(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        fake_controller.add_environment(ENV)
-        due = datetime.now(UTC) + timedelta(minutes=1)
-        _own(session, delete_due=due)
-
-        environments.run_delete_timer(session)
-
-        assert fake_controller.calls == []
-        row = _row(session)
-        assert row is not None and row.delete_due_at == due
-
-    @pytest.mark.parametrize("state", ["deleting", GONE])
-    def test_one_no_longer_free_loses_its_deadline_undeleted(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        state: str,
-    ) -> None:
-        # Someone deleted it before its deadline.
-        _own(session, state=state, delete_due=_overdue())
-
-        environments.run_delete_timer(session)
-
-        assert fake_controller.calls == []
-        row = _row(session)
-        assert row is not None
-        assert (row.last_state, row.delete_due_at) == (state, None)
-
-    def test_an_environment_pilot_did_not_create_is_never_renamed_or_deleted(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        project: Project,
-    ) -> None:
-        # An operator's of the repository, the store, and one a work item placed
-        # by id before slice 020 ran in, each with nothing holding it.
-        for env_id, exempt in (
-            ("env-operators", False),
-            ("env-store", True),
-            ("env-placed-by-id", False),
-        ):
-            fake_controller.add_environment(env_id, name=env_id.upper())
-            _environment(session, env_id, started=False, exempt=exempt)
-        _agent_session(session, project, SessionState.IDLE, "env-placed-by-id")
-
-        environments.run_delete_timer(session)
-
-        assert fake_controller.calls == []
-        for env_id in ("env-operators", "env-store", "env-placed-by-id"):
-            assert fake_controller.environment(env_id).name == env_id.upper()
-            row = _row(session, env_id)
-            assert row is not None and row.delete_due_at is None
-
-    def test_a_delete_the_controller_does_not_answer_keeps_the_deadline(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        fake_controller.add_environment(ENV)
-        due = _overdue()
-        _own(session, delete_due=due)
-        fake_controller.outage()
-
-        with pytest.raises(ControllerUnreachable):
-            environments.run_delete_timer(session)
-
-        row = _row(session)
-        assert row is not None and row.delete_due_at == due
-        assert fake_controller.environment(ENV).status == "stopped"
-
-    def test_two_ticks_at_once_delete_an_environment_once(
-        self, committed_app: Flask, supervise: Supervise
-    ) -> None:
-        container = committed_app.container
-        fake = _Hooked()
-        try:
-            client_of(container, fake)
-            service = _service(container, supervise)
-            fake.add_environment(ENV)
-            with scoped_session(container) as db:
-                _own(db, delete_due=_overdue())
-
-            def other_tick() -> None:
-                # Another process's tick, while this one holds the row.
-                in_thread(lambda: _delete_tick(container, service)).result()
-
-            fake.during["DELETE"] = other_tick
-            _delete_tick(container, service)
-        finally:
-            fake.close()
-
-        assert _deletes(fake) == [f"DELETE /environments/{ENV}"]
-        assert _committed(container, "last_state") == GONE
-
-    def test_a_take_while_the_tick_unnames_it_passes_it_over(
-        self, committed_app: Flask, supervise: Supervise
-    ) -> None:
-        container = committed_app.container
-        fake = _Hooked()
-        try:
-            client_of(container, fake)
-            service = _service(container, supervise)
-            fake.add_environment(ENV, name="camp")
-            with scoped_session(container) as db:
-                _own(db)
-            taken: list[str | None] = []
-
-            def take() -> None:
-                def run() -> None:
-                    with scoped_session(container) as db:
-                        taken.append(_taken(service, db))
-
-                in_thread(run).result()
-
-            fake.during["rename"] = take
-            _delete_tick(container, service)
-        finally:
-            fake.close()
-
-        assert taken == [None]
-        assert _committed(container, "delete_due_at") is not None
-
-    def test_a_take_committed_between_the_ticks_read_and_its_lock_keeps_its_name(
-        self,
-        committed_app: Flask,
-        supervise: Supervise,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        # The tick read the environment free with no deadline; a start took it
-        # before the tick locked its row.
-        container = committed_app.container
-        fake = ServedFakeController(keepalive_seconds=0.2)
-        try:
-            client_of(container, fake)
-            service = _service(container, supervise)
-            fake.add_environment(ENV, name="camp")
-            with scoped_session(container) as db:
-                _own(db).name = "camp"
-                project_id = _project(db).id
-            earlier: list[uuid.UUID] = []
-            _before_the_next_lock(
-                monkeypatch,
-                lambda: earlier.append(_take_and_start(container, service, project_id)),
-            )
-            _delete_tick(container, service)
-        finally:
-            fake.close()
-
-        assert len(earlier) == 1
-        assert fake.calls == []
-        assert fake.environment(ENV).name == "camp"
-        assert _committed(container, "name") == "camp"
-        assert _committed(container, "delete_due_at") is None
-
-
-def _before_the_next_lock(
-    monkeypatch: pytest.MonkeyPatch, run: Callable[[], None]
-) -> None:
-    """Run `run` once just before the next Environment row lock that skips a
-    locked row, after the caller read the row it is about to lock. `run` shares
-    the caller's Session, `container.db_session` being context-local, and a
-    `scoped_session` in it commits that Session on its exit: the lock and its
-    re-read then run in a new transaction, which sees what `run` wrote."""
-    try_lock = environment_service._try_lock
-    pending = [run]
-
-    def hooked(db: Session, env_id: str) -> Environment | None:
-        if pending:
-            pending.pop()()
-        return try_lock(db, env_id)
-
-    monkeypatch.setattr(environment_service, "_try_lock", hooked)
-
-
-def _take_and_start(
-    container: ServiceContainer, service: EnvironmentService, project_id: uuid.UUID
-) -> uuid.UUID:
-    """A start's take of ENV, its Session `starting` there, committed."""
-    with scoped_session(container) as db:
-        assert _taken(service, db) == ENV
-        return _agent_session(
-            db, db.get_one(Project, project_id), SessionState.STARTING
-        ).id
+        assert committed_column(container, "server_started_at") is None
+        assert committed_column(container, "started_pod_at") is None
 
 
 class _StopHook(ServedFakeController):
@@ -2755,28 +1631,6 @@ class _SlowStop(ServedFakeController):
                 )
             self.set_status(env_id, self.stop_settles_to)
         return super()._get_environment(request, env_id)
-
-
-class _Hooked(ServedFakeController):
-    """The fake, running `during[verb]` once while it answers a delete
-    (`DELETE`) or a rename (`rename`)."""
-
-    def __init__(self) -> None:
-        super().__init__(keepalive_seconds=0.2)
-        self.during: dict[str, Callable[[], None]] = {}
-
-    def _delete_environment(self, request: Request, env_id: str) -> Response:
-        self._run("DELETE")
-        return super()._delete_environment(request, env_id)
-
-    def _rename(self, request: Request, env_id: str) -> Response:
-        self._run("rename")
-        return super()._rename(request, env_id)
-
-    def _run(self, verb: str) -> None:
-        hook = self.during.pop(verb, None)
-        if hook is not None:
-            hook()
 
 
 class _SettleCut(ServedFakeController):
@@ -2834,40 +1688,17 @@ def _service(
     container: ServiceContainer,
     supervise: Supervise,
     stop_after: timedelta = STOP_AFTER,
-    delete_after: timedelta = DELETE_AFTER,
 ) -> EnvironmentService:
     return EnvironmentService(
         container=container,
         supervisor=supervise(container)[0],
         stop_after_seconds=stop_after.total_seconds(),
-        delete_after_seconds=delete_after.total_seconds(),
     )
 
 
 def _tick(container: ServiceContainer, service: EnvironmentService) -> None:
     with scoped_session(container) as db:
         service.run_shutdown_timer(db)
-
-
-def _delete_tick(container: ServiceContainer, service: EnvironmentService) -> None:
-    with scoped_session(container) as db:
-        service.run_delete_timer(db)
-
-
-def _project(db: Session) -> Project:
-    person = User(
-        kind_code=UserKind.PERSON,
-        subject="subject-ada",
-        handle="ada",
-        name="Ada Example",
-        avatar_slot=1,
-    )
-    db.add(person)
-    db.flush()
-    project = Project(created_by_user_id=person.id)
-    db.add(project)
-    db.flush()
-    return project
 
 
 def _end_turn(db: Session, session_id: uuid.UUID) -> None:
@@ -2881,13 +1712,6 @@ def _end_turn(db: Session, session_id: uuid.UUID) -> None:
 def _arm_and_commit(service: EnvironmentService, db: Session) -> None:
     service.arm_shutdown_timer(db, ENV)
     db.commit()
-
-
-def _committed(container: ServiceContainer, column: str) -> Any:
-    """The committed value of the environment's column; None with no row."""
-    with scoped_session(container) as db:
-        row = _row(db)
-        return None if row is None else getattr(row, column)
 
 
 def _callers(method: str) -> set[tuple[str, str]]:

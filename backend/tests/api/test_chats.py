@@ -25,6 +25,7 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
@@ -84,6 +85,11 @@ def starts(container: ServiceContainer, supervise: Supervise) -> Iterator[None]:
         container=container,
         supervisor=supervisor,
         stop_after_seconds=1800,
+    )
+    pool = EnvironmentPool(
+        container=container,
+        supervisor=supervisor,
+        environment_service=environments,
         delete_after_seconds=604800,
     )
     slots = WorkSlots(work_max=3, project_max=3)
@@ -92,6 +98,7 @@ def starts(container: ServiceContainer, supervise: Supervise) -> Iterator[None]:
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
+        environment_pool=pool,
         relay_service=RelayService(
             container=container,
             supervisor=supervisor,

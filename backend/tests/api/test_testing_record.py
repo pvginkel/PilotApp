@@ -72,6 +72,7 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.fake_controller import CLIENT_NAME
 from app.services.relay_service import RelayService
@@ -1635,6 +1636,11 @@ def _starts(
         container=container,
         supervisor=supervisor,
         stop_after_seconds=1800,
+    )
+    pool = EnvironmentPool(
+        container=container,
+        supervisor=supervisor,
+        environment_service=environments,
         delete_after_seconds=604800,
     )
     slots = WorkSlots(work_max=3, project_max=3)
@@ -1643,6 +1649,7 @@ def _starts(
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
+        environment_pool=pool,
         relay_service=RelayService(
             container=container,
             supervisor=supervisor,

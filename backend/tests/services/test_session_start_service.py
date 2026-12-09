@@ -68,6 +68,7 @@ from app.models import (
     WriterQuestion,
 )
 from app.models.reference import (
+    EnvironmentUse,
     HoldKind,
     ProgressState,
     ProjectState,
@@ -92,6 +93,7 @@ from app.services.controller_client import (
     HeadlessCreateRequest,
 )
 from app.services.controller_outage import ControllerOutage
+from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.fake_controller import (
     CLIENT_NAME,
@@ -329,7 +331,9 @@ def _services(
     work_max: int = 3,
     project_max: int = 3,
     mcp_url: str | None = None,
-) -> tuple[SessionStartService, EnvironmentService, LifecycleCoordinator]:
+) -> tuple[
+    SessionStartService, EnvironmentService, EnvironmentPool, LifecycleCoordinator
+]:
     """The start's services on a supervisor of their own, on the client's
     outage unless `outage` gives another, on the container's usage halts
     unless `halts` gives others, and on a slot of their own of `work_max` and
@@ -341,6 +345,11 @@ def _services(
         container=container,
         supervisor=supervisor,
         stop_after_seconds=stop_after.total_seconds(),
+    )
+    pool = EnvironmentPool(
+        container=container,
+        supervisor=supervisor,
+        environment_service=environments,
         delete_after_seconds=delete_after.total_seconds(),
     )
     slots = WorkSlots(work_max=work_max, project_max=project_max)
@@ -370,6 +379,7 @@ def _services(
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
+        environment_pool=pool,
         relay_service=relays,
         controller_outage=outage or container.controller_outage(),
         work_slots=slots,
@@ -379,7 +389,7 @@ def _services(
         store_environment_id=STORE_ENVIRONMENT_ID,
     )
     container.session_start_service.override(providers.Object(starts))
-    return starts, environments, coordinator
+    return starts, environments, pool, coordinator
 
 
 @pytest.fixture
@@ -1151,6 +1161,7 @@ def _free(
         name=name or env_id,
         exempt=False,
         last_state=state,
+        use_code=EnvironmentUse.POOL,
         server_created_at=now - timedelta(days=2),
         repo=REPO,
         delete_due_at=(freed_at or now - timedelta(hours=1)) + DELETE_AFTER,
@@ -1706,7 +1717,7 @@ class TestRunTakes:
         project: Project,
         person: User,
     ) -> None:
-        starts, environments, _ = _services(container, supervise)
+        starts, _, pool, _ = _services(container, supervise)
         first = _start(starts, session, project)
         _run(starts, first)
         env_id = _env(session, first.id)
@@ -1714,7 +1725,7 @@ class TestRunTakes:
         _read(session, first.id).state_code = SessionState.IDLE
         session.flush()
 
-        environments.run_delete_timer(session)
+        pool.run_delete_timer(session)
 
         assert fake.environment(env_id).name is None
         row = _row(session, env_id)
@@ -1814,7 +1825,7 @@ class TestRunResets:
         controller_outage: ControllerOutage,
     ) -> None:
         # No time to stand idle: the next tick is due.
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         _free(session, fake)
@@ -1974,7 +1985,7 @@ class TestRunResets:
     ) -> None:
         # Taken running under Pilot's claim, its claim cleared at the take, and
         # its stop unanswered (V19; D1).
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         _free(session, fake, state="running")
@@ -2543,11 +2554,11 @@ class TestRunPlacedByName:
         session: DbSession,
         project: Project,
     ) -> None:
-        starts, environments, _ = _services(container, supervise)
+        starts, _, pool, _ = _services(container, supervise)
         _free(session, fake, freed_at=datetime.now(UTC) - timedelta(days=8))
         _place_in(starts, session, project, FREE)
 
-        environments.run_delete_timer(session)
+        pool.run_delete_timer(session)
 
         assert fake.environment(FREE).status == "stopped"
         row = _row(session, FREE)
@@ -2691,7 +2702,7 @@ class TestRunPlacedByName:
         # One of Pilot's own with no claim: a start by its repository that
         # ends before its reset claims it for the timer, which this never
         # does (DB 344).
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         _free(session, fake)
@@ -2831,7 +2842,7 @@ class TestRunFails:
         failure: str,
     ) -> None:
         # Review r1, B2 (F125): no time to stand idle, so the next tick is due.
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         if failure == "create":
@@ -2886,7 +2897,7 @@ class TestRunFails:
         session: DbSession,
         project: Project,
     ) -> None:
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         fake.capped()
@@ -3557,14 +3568,14 @@ def _committed_work(
 
 
 def _created_elsewhere(
-    container: ServiceContainer, environments: EnvironmentService, run_id: uuid.UUID
+    container: ServiceContainer, pool: EnvironmentPool, run_id: uuid.UUID
 ) -> str:
     """The environment a process now gone created for the Session's start,
     its row and the Session's Environment committed, its bring-up's settle
     never read."""
     created = container.controller_client().create_environment(REPO, SLUG)
     with scoped_session(container) as db:
-        environments.record_created(db, created, REPO)
+        pool.record_created(db, created, REPO)
         db.get_one(models.Session, run_id).environment_id = created.env_id
     return created.env_id
 
@@ -3593,7 +3604,7 @@ class TestStartLoop:
         loop_log: LogWaiter,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(
+        starts, _, _, coordinator = _services(
             container, supervise, stop_after=timedelta(seconds=0.2)
         )
         project_id = _committed_project(container)
@@ -3641,9 +3652,9 @@ class TestStartLoop:
         container = committed_app.container
         project_id = _committed_project(container)
         # A process that wrote the Session and was gone before its loop ran.
-        cut, _, _ = _services(container, supervise)
+        cut, _, _, _ = _services(container, supervise)
         run_id = _committed_work(cut, container, project_id)
-        _, _, coordinator = _services(container, supervise)
+        _, _, _, coordinator = _services(container, supervise)
 
         with listening(START_LOGGER) as log:
             coordinator.fire_startup()
@@ -3669,10 +3680,10 @@ class TestStartLoop:
     ) -> None:
         container = committed_app.container
         project_id = _committed_project(container)
-        cut, environments, _ = _services(container, supervise)
+        cut, environments, pool, _ = _services(container, supervise)
         run_id = _committed_work(cut, container, project_id)
-        env_id = _created_elsewhere(container, environments, run_id)
-        _, _, coordinator = _services(container, supervise)
+        env_id = _created_elsewhere(container, pool, run_id)
+        _, _, _, coordinator = _services(container, supervise)
 
         coordinator.fire_startup()
 
@@ -3695,17 +3706,17 @@ class TestStartLoop:
     ) -> None:
         container = committed_app.container
         project_id = _committed_project(container)
-        cut, environments, _ = _services(container, supervise)
+        cut, _, pool, _ = _services(container, supervise)
         run_id = _committed_work(cut, container, project_id)
         # The cut process created the environment and the session and sent
         # the brief; the send's commit was lost.
-        env_id = _created_elsewhere(container, environments, run_id)
+        env_id = _created_elsewhere(container, pool, run_id)
         client = container.controller_client()
         name = client.create_headless_session(env_id, HeadlessCreateRequest()).name
         with scoped_session(container) as db:
             db.get_one(models.Session, run_id).controller_session = name
         client.send_message(env_id, name, BRIEF)
-        _, _, coordinator = _services(container, supervise)
+        _, _, _, coordinator = _services(container, supervise)
 
         coordinator.fire_startup()
 
@@ -3726,7 +3737,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
         client = container.controller_client()
@@ -3765,7 +3776,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise, mcp_url=MCP_URL)
+        starts, _, _, _ = _services(container, supervise, mcp_url=MCP_URL)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
         placed = _committed(container, run_id).token_hash
@@ -3788,7 +3799,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
 
@@ -3821,7 +3832,7 @@ class TestStartLoop:
         state: SessionState,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
         client = container.controller_client()
@@ -3871,7 +3882,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
         client = container.controller_client()
@@ -3908,7 +3919,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, environments, _ = _services(container, supervise)
+        starts, _, pool, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
         other: list[str] = []
@@ -3916,7 +3927,7 @@ class TestStartLoop:
         def another_process_creates_first() -> None:
             # A roll's overlap (§8.1): its create and its row committed
             # before this run's create is answered.
-            other.append(_created_elsewhere(container, environments, run_id))
+            other.append(_created_elsewhere(container, pool, run_id))
 
         committed_fake.during_provision = another_process_creates_first
 
@@ -3943,7 +3954,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         with scoped_session(container) as db:
             _free(db, committed_fake)
@@ -3977,7 +3988,7 @@ class TestStartLoop:
         loop_log: LogWaiter,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(
+        starts, _, _, coordinator = _services(
             container, supervise, delete_after=timedelta(seconds=0.5)
         )
         project_id = _committed_project(container)
@@ -4058,7 +4069,7 @@ class TestRunOvertaken:
         taken: bool,
     ) -> None:
         container = committed_app.container
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         project_id = _committed_project(container)
@@ -4097,7 +4108,7 @@ class TestRunOvertaken:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         with scoped_session(container) as db:
             _free(db, committed_fake)
@@ -4131,7 +4142,7 @@ class TestRunOvertaken:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
 
@@ -4169,7 +4180,7 @@ class TestHeldLoop:
     ) -> None:
         container = committed_app.container
         outage = container.controller_outage()
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         committed_fake.outage(answer="ingress")
@@ -4192,7 +4203,7 @@ class TestHeldLoop:
         loop_log: LogWaiter,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         committed_fake.during_provision = committed_fake.outage
@@ -4229,7 +4240,7 @@ class TestHeldLoop:
         container = committed_app.container
         outage = container.controller_outage()
         # No loop of theirs runs: the supervisor never starts.
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         outage.call_unanswered()
         ids = [_committed_work(starts, container, project_id) for _ in range(3)]
@@ -4263,11 +4274,13 @@ class TestHeldLoop:
         # A process that met the outage and was gone before it ended.
         cut_outage = ControllerOutage()
         cut_outage.call_unanswered()
-        cut, _, _ = _services(container, supervise, outage=cut_outage)
+        cut, _, _, _ = _services(container, supervise, outage=cut_outage)
         run_id = _committed_work(cut, container, project_id)
         assert _committed(container, run_id).state_code == SessionState.HELD
         # A fresh process starts with the outage off.
-        _, _, coordinator = _services(container, supervise, outage=ControllerOutage())
+        _, _, _, coordinator = _services(
+            container, supervise, outage=ControllerOutage()
+        )
 
         coordinator.fire_startup()
 
@@ -4284,7 +4297,7 @@ class TestHeldLoop:
     ) -> None:
         container = committed_app.container
         outage = container.controller_outage()
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         # The probe's tick finds the controller still out until the write is in.
@@ -4319,7 +4332,7 @@ class TestHeldLoop:
     ) -> None:
         """The pause lifted from the project's icon (F141.2, F141.5)."""
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         with scoped_session(container) as db:
             db.get_one(Project, project_id).paused = True
@@ -4516,7 +4529,7 @@ class TestStop:
     ) -> None:
         # Review r1, F1: its create's row committed, its settle unanswered and
         # its bring-up come to a running pod meanwhile; no time to stand idle.
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         fake.during_provision = fake.outage
@@ -5090,7 +5103,7 @@ class TestResume:
         person: User,
     ) -> None:
         # V19, D1: its claim cleared at its Resume, its reset never made.
-        starts, environments, _ = _services(
+        starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
         failed = _failed_before_its_first_line(starts, fake, session, project)
@@ -6147,7 +6160,7 @@ class TestStopLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         work_id = _committed_work(starts, container, project_id)
@@ -6384,7 +6397,7 @@ class TestHardStopLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise, halts=HARD_HALTS)
+        starts, _, _, coordinator = _services(container, supervise, halts=HARD_HALTS)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         work_id = _committed_work(starts, container, project_id)
@@ -6430,7 +6443,7 @@ class TestHardStopLoop:
         row before it locks the Session. Both commit: a run the other left
         idle is not stopped."""
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise, halts=HARD_HALTS)
+        starts, _, _, coordinator = _services(container, supervise, halts=HARD_HALTS)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         work_id = _committed_work(starts, container, project_id)
@@ -6946,7 +6959,7 @@ class TestNudgeLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         work_id = _committed_work(starts, container, project_id)
@@ -6970,7 +6983,7 @@ class TestNudgeLoop:
         with scoped_session(container) as db:
             _usage(db, week=0.5, five_hour=0.1)
 
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         coordinator.fire_startup()
         wait_until(
             lambda: _committed(container, work_id).state_code == SessionState.RUNNING,
@@ -7331,7 +7344,7 @@ class TestQuotaWallLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         work_id = _committed_work(starts, container, project_id)
@@ -7357,7 +7370,7 @@ class TestQuotaWallLoop:
             _usage(db, week=1.0, five_hour=0.1)
             _usage(db, week=0.1, five_hour=0.1)
 
-        starts, _, coordinator = _services(container, supervise)
+        starts, _, _, coordinator = _services(container, supervise)
         coordinator.fire_startup()
 
         wait_until(
@@ -7880,7 +7893,7 @@ class TestSlotLoop:
         loop_log: LogWaiter,
     ) -> None:
         container = committed_app.container
-        starts, _, coordinator = _services(
+        starts, _, _, coordinator = _services(
             container, supervise, work_max=1, project_max=1
         )
         project_id = _committed_project(container)
@@ -7935,6 +7948,7 @@ def _committed_stopped(
                 name=SLUG,
                 exempt=False,
                 last_state="stopped",
+                use_code=EnvironmentUse.POOL,
                 server_created_at=now,
                 repo=REPO,
             )
@@ -7974,7 +7988,7 @@ class TestLockOrder:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         stopped_id = _committed_stopped(starts, container, project_id)
         holder = container.session_maker()()
@@ -8012,7 +8026,7 @@ class TestLockOrder:
         # F86.9: the placed Session's row holds the Environment's against the
         # take, held at the gate or not, so no start by repository resets it.
         container = committed_app.container
-        starts, environments, _ = _services(container, supervise)
+        starts, _, pool, _ = _services(container, supervise)
         project_id = _committed_project(container)
         with scoped_session(container) as db:
             _free(db, committed_fake)
@@ -8040,13 +8054,13 @@ class TestLockOrder:
         try:
             assert placed.wait(timeout=30)
             with scoped_session(container) as db:
-                assert environments.take(db, REPO) is None
+                assert pool.take(db, REPO) is None
         finally:
             release.set()
         work_id = placing.result()
 
         with scoped_session(container) as db:
-            assert environments.take(db, REPO) is None
+            assert pool.take(db, REPO) is None
         assert _committed(container, work_id).environment_id == FREE
 
     def test_two_starts_in_one_project_both_go_through(
@@ -8056,7 +8070,7 @@ class TestLockOrder:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         holder = container.session_maker()()
         try:
@@ -8086,7 +8100,7 @@ class TestLockOrder:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise, work_max=1, project_max=1)
+        starts, _, _, _ = _services(container, supervise, work_max=1, project_max=1)
         project_id = _committed_project(container)
         site_id = _another_project(container, project_id, "site")
         counted, proceed = threading.Event(), threading.Event()
@@ -8129,7 +8143,7 @@ class TestLockOrder:
         asked: str,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         stopped_id = _committed_stopped(starts, container, project_id)
         holder = container.session_maker()()
@@ -8200,7 +8214,7 @@ class TestNoCallUnderAProjectsLock:
         probing = _Probing(container)
         client_of(container, probing)
         try:
-            starts, _, coordinator = _services(container, supervise)
+            starts, _, _, coordinator = _services(container, supervise)
             project_id = _committed_project(container)
             if free:
                 with scoped_session(container) as db:
@@ -8267,6 +8281,7 @@ def _ended_run(
             exempt=False,
             last_state="stopped",
             last_seen_at=datetime.now(UTC) - timedelta(days=1),
+            use_code=EnvironmentUse.POOL,
             server_created_at=datetime.now(UTC) - timedelta(days=1),
             repo=REPO,
         )
@@ -8563,7 +8578,7 @@ class TestContinueRun:
         closed_by: str,
         reason: HeldReason,
     ) -> None:
-        starts, environments, _ = _services(container, supervise, work_max=1)
+        starts, _, pool, _ = _services(container, supervise, work_max=1)
         container.session_start_service.override(providers.Object(starts))
         if closed_by == "pause":
             project.paused = True
@@ -8598,7 +8613,7 @@ class TestContinueRun:
         )[continuation.id]
         assert status.held_reason == reason
         # Bound by the held continuation from the close on (DB 240).
-        assert environments.take(session, REPO) is None
+        assert pool.take(session, REPO) is None
         assert fake.calls == []
 
 
@@ -11564,7 +11579,7 @@ class TestHoldsAtOnce:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         with scoped_session(container) as db:
             db.get_one(Project, project_id).paused = True
@@ -11604,7 +11619,7 @@ class TestHoldsAtOnce:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         container.controller_outage().call_unanswered()
         work_id = _committed_work(starts, container, project_id)

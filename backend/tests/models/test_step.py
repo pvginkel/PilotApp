@@ -22,7 +22,7 @@ from app.models import (
     Transcript,
     Work,
 )
-from app.models.reference import ProgressState, SessionState
+from app.models.reference import EnvironmentUse, ProgressState, SessionState
 from app.models.step import names_main_thread, repo_of_work
 from tests.support import transcripts
 from tests.support.database import violated_constraint
@@ -458,6 +458,7 @@ class TestRepoOfWork:
             id="pvginkel-other-1a2b3c",
             name="Other-1",
             exempt=False,
+            use_code=EnvironmentUse.POOL,
             server_created_at=ENDED,
             repo="pvginkel/Other",
         )
