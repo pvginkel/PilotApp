@@ -191,6 +191,22 @@ class EnvironmentUse(StrEnum):
     """The store, where Pilot's brain runs."""
 
 
+class StoreUpdateAct(StrEnum):
+    """A kind of act a Store Update makes on the store (DB decision 89): set
+    at the making, never changed. It says who made the update and which phases
+    it writes (DB 279, 647)."""
+
+    RESET = "reset"
+    """The store reset in place; the command's, while the record names a
+    store."""
+    CREATE = "create"
+    """A new store created, the one it replaces stopped; the command's, while
+    the record names none."""
+    RESTART = "restart"
+    """The store restarted on current images, nothing stopped; the
+    server's."""
+
+
 class TurnCause(StrEnum):
     """A kind of reason Pilot sends a Turn (DB §2.11), given at the write and
     never changed (DB 352). It says why the Turn was sent, not what it
@@ -317,6 +333,7 @@ TASK_STATUS = _enum_type(TaskStatus, "task_status")
 USAGE_WINDOW = _enum_type(UsageWindow, "usage_window")
 PROGRESS_STATE = _enum_type(ProgressState, "progress_state")
 ENVIRONMENT_USE = _enum_type(EnvironmentUse, "environment_use")
+STORE_UPDATE_ACT = _enum_type(StoreUpdateAct, "store_update_act")
 TURN_CAUSE = _enum_type(TurnCause, "turn_cause")
 HOLD_KIND = _enum_type(HoldKind, "hold_kind")
 FAVOURITE_MENU = _enum_type(FavouriteMenu, "favourite_menu")
@@ -347,6 +364,7 @@ ENUM_TYPES = (
     USAGE_WINDOW,
     PROGRESS_STATE,
     ENVIRONMENT_USE,
+    STORE_UPDATE_ACT,
     TURN_CAUSE,
     HOLD_KIND,
     FAVOURITE_MENU,

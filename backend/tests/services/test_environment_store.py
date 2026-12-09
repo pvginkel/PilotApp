@@ -71,3 +71,26 @@ class TestEnvironmentStore:
         container.app_config.override(AppSettings(store_environment_id=SETTING))
 
         assert container.environment_store().store_id(session) == SETTING
+
+    def test_both_the_records_store_and_the_settings_are_a_store(
+        self, session: DbSession
+    ) -> None:
+        store_environment(session, RECORDED)
+        stores = EnvironmentStore(SETTING)
+
+        assert stores.is_a_store(session, RECORDED)
+        assert stores.is_a_store(session, SETTING)
+        assert not stores.is_a_store(session, "example-env-3")
+
+
+class TestReplaced:
+    """The store a create replaces: the setting's (DB 647)."""
+
+    def test_it_is_the_settings_store(self) -> None:
+        assert EnvironmentStore(SETTING).replaced(RECORDED) == SETTING
+
+    def test_with_no_setting_it_replaces_none(self) -> None:
+        assert EnvironmentStore("").replaced(RECORDED) is None
+
+    def test_the_store_it_created_it_never_replaces(self) -> None:
+        assert EnvironmentStore(SETTING).replaced(SETTING) is None

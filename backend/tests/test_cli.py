@@ -1,5 +1,6 @@
 """The CLI: its database announcement keeps the password out of the log,
-`update-store` makes the store's update and reports it to the lift (F144.1),
+`update-store` makes the store's update and reports it to the lift, as its act
+has its phases (F144.1, F170.3),
 and `create-service-user` makes a service user's row (DB 338)."""
 
 from collections.abc import Callable
@@ -14,11 +15,13 @@ from sqlalchemy.orm import Session
 from app import cli, models
 from app.app import App
 from app.models import Item, Project, StoreUpdate, User, Work
-from app.models.reference import ProjectState, UserKind
+from app.models.reference import ProjectState, StoreUpdateAct, UserKind
 from app.service_user_cli import create_service_user, handle_create_service_user
 from app.services.container import ServiceContainer
+from app.services.environment_service import GONE
 from app.services.store_update_service import unlifted, utc_time
 from app.store_update_cli import POLL_SECONDS, handle_update_store, update_store
+from tests.support.environments import names_the_store, store_environment
 from tests.support.store_updates import stopped_job
 
 URI = "postgresql+psycopg://pilot:s3cret-password@db.test/pilot?sslmode=prefer"
@@ -143,16 +146,36 @@ def _retried(
     db.flush()
 
 
+HAND_MADE = "pvginkel-pilotprojects-8b0225"
+"""The hand-made store the setting names."""
+
+CREATED = "pvginkel-pilotprojects-7d40c1"
+"""The store a create records."""
+
+
 def _made(update: StoreUpdate) -> str:
+    """A reset's first line."""
     return (
-        f"Update made at {utc_time(update.made_at)}: Pilot's chats and jobs are held.\n"
+        f"Update made at {utc_time(update.made_at)}, a reset of the store: "
+        "Pilot's chats and jobs are held.\n"
     )
+
+
+def _created(db: Session) -> Step:
+    """The stand-in server's switch: the store its create made recorded."""
+
+    def record(update: StoreUpdate) -> None:
+        store_environment(db, CREATED)
+
+    return record
 
 
 class TestUpdateStore:
     def test_without_waiting_it_sets_the_hold_and_returns(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        store_environment(session)
+
         handle_update_store(cli_app, lift=False, wait=False, sleep=_no_sleep)
 
         update = session.scalars(select(StoreUpdate)).one()
@@ -162,11 +185,12 @@ class TestUpdateStore:
     def test_it_prints_each_phase_as_the_server_writes_it_and_returns_at_the_lift(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        store_environment(session)
         server = _Server(
             session,
             _set(),
             _set(stopped_at=AT),
-            _set(reset_at=AT + timedelta(seconds=48)),
+            _set(acted_at=AT + timedelta(seconds=48)),
             _set(),
             _set(
                 reconciled_at=AT + timedelta(seconds=79),
@@ -186,6 +210,59 @@ class TestUpdateStore:
             "Lifted at 2026-10-13 06:03:31 UTC: Pilot's chats and jobs go on.\n"
         )
 
+    def test_a_create_names_the_store_it_made_and_the_one_it_replaced(
+        self,
+        cli_app: App,
+        container: ServiceContainer,
+        session: Session,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """The record names no store, its last gone; the setting names the
+        hand-made one (DB 647)."""
+        store_environment(session, state=GONE)
+        names_the_store(container, HAND_MADE)
+        server = _Server(
+            session,
+            _set(stopped_at=AT),
+            _created(session),
+            _set(acted_at=AT + timedelta(seconds=139)),
+            _set(
+                reconciled_at=AT + timedelta(seconds=150),
+                lifted_at=AT + timedelta(seconds=151),
+            ),
+        )
+
+        handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
+
+        update = session.scalars(select(StoreUpdate)).one()
+        assert update.act_code == StoreUpdateAct.CREATE
+        assert capsys.readouterr().out == (
+            f"Update made at {utc_time(update.made_at)}, the store's create, "
+            "Pilot having none: Pilot's chats and jobs are held.\n"
+            "The store's chats and jobs stopped at 2026-10-13 06:02:11 UTC.\n"
+            f"The store {CREATED} created and running at 2026-10-13 06:04:30 "
+            f"UTC; {HAND_MADE}, which it replaces, stopped.\n"
+            "The store's tree written down again at 2026-10-13 06:04:41 UTC.\n"
+            "Lifted at 2026-10-13 06:04:42 UTC: Pilot's chats and jobs go on.\n"
+        )
+
+    def test_a_stages_first_create_replaces_none(
+        self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        server = _Server(
+            session,
+            _created(session),
+            _set(stopped_at=AT, acted_at=AT + timedelta(seconds=139)),
+            _set(lifted_at=AT + timedelta(seconds=151)),
+        )
+
+        handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
+
+        assert capsys.readouterr().out.splitlines()[2] == (
+            f"The store {CREATED} created and running at 2026-10-13 06:04:30 "
+            "UTC; it replaces none."
+        )
+
     def test_the_lift_says_how_many_jobs_it_retried_and_which_it_left(
         self,
         cli_app: App,
@@ -198,7 +275,7 @@ class TestUpdateStore:
         lifted_at = AT + timedelta(minutes=2)
         camp = _project(session, "Camp")
         soup = _project(session, "Soup", archived=True)
-        standing = StoreUpdate(made_at=AT)
+        standing = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT)
         session.add(standing)
         session.flush()
         stopped = AT + timedelta(seconds=5)
@@ -234,7 +311,7 @@ class TestUpdateStore:
     ) -> None:
         lifted_at = AT + timedelta(minutes=2)
         camp = _project(session, "Camp")
-        session.add(StoreUpdate(made_at=AT))
+        session.add(StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT))
         session.flush()
         job = stopped_job(container, session, camp, AT + timedelta(seconds=5))
         _retried(container, session, camp, job, lifted_at - timedelta(seconds=1))
@@ -250,6 +327,7 @@ class TestUpdateStore:
     def test_it_prints_the_rows_error_each_time_it_appears(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        store_environment(session)
         refused = "the reset settled error: setup failed"
         server = _Server(
             session,
@@ -258,7 +336,7 @@ class TestUpdateStore:
             _set(error=None),
             _set(error=refused),
             _set(error="the controller refused the reset"),
-            _set(error=None, reset_at=AT + timedelta(minutes=5)),
+            _set(error=None, acted_at=AT + timedelta(minutes=5)),
             _set(lifted_at=AT + timedelta(minutes=6)),
         )
 
@@ -279,7 +357,7 @@ class TestUpdateStore:
     def test_it_is_refused_while_an_update_is_unlifted_naming_when_and_the_lift(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        session.add(StoreUpdate(made_at=AT))
+        session.add(StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT))
         # Past the refusal's rollback, which returns to the last commit.
         session.commit()
 
@@ -299,7 +377,11 @@ class TestUpdateStore:
     def test_the_lift_asks_the_server_and_waits_for_it(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        standing = StoreUpdate(made_at=AT, stopped_at=AT + timedelta(seconds=2))
+        standing = StoreUpdate(
+            act_code=StoreUpdateAct.RESET,
+            made_at=AT,
+            stopped_at=AT + timedelta(seconds=2),
+        )
         session.add(standing)
         session.flush()
         server = _Server(session, _set(), _set(lifted_at=AT + timedelta(hours=1)))
@@ -320,7 +402,7 @@ class TestUpdateStore:
     def test_without_waiting_the_lift_returns_once_asked(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        standing = StoreUpdate(made_at=AT)
+        standing = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT)
         session.add(standing)
         session.flush()
 
@@ -338,7 +420,13 @@ class TestUpdateStore:
     def test_the_lift_is_refused_while_no_update_is_under_way(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        session.add(StoreUpdate(made_at=AT, lifted_at=AT + timedelta(minutes=1)))
+        session.add(
+            StoreUpdate(
+                act_code=StoreUpdateAct.RESET,
+                made_at=AT,
+                lifted_at=AT + timedelta(minutes=1),
+            )
+        )
         session.flush()
 
         with pytest.raises(SystemExit) as exited:
@@ -357,7 +445,7 @@ class TestUpdateStore:
         self, cli_app: App, session: Session, arguments: list[str], asked: bool
     ) -> None:
         if asked:
-            session.add(StoreUpdate(made_at=AT))
+            session.add(StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT))
             session.flush()
 
         result = CliRunner().invoke(update_store, arguments, obj={"app": cli_app})

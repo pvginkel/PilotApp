@@ -87,6 +87,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import ChatWriter, open_chat
 from tests.support.debriefs import FIGURES, pass_ended
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.starts import configured_starts
@@ -4184,9 +4185,14 @@ class TestCreateStoreUpdate:
     """The store's update as `update-store` makes it and asks its lift
     (F144.5): the row alone, which the server takes up from the record."""
 
+    @pytest.mark.parametrize(("recorded", "act"), [(True, "reset"), (False, "create")])
     def test_an_update_is_made_its_hold_standing(
-        self, client: FlaskClient, session: Session
+        self, client: FlaskClient, session: Session, recorded: bool, act: str
     ) -> None:
+        """A reset of the store the record names, or the store's create where
+        it names none (DB 647)."""
+        if recorded:
+            store_environment(session)
         before = datetime.now(UTC)
 
         response = client.post(STORE_UPDATE, json={})
@@ -4198,9 +4204,10 @@ class TestCreateStoreUpdate:
         assert before <= made.made_at <= datetime.now(UTC)
         assert {**body, "made_at": _at(body["made_at"])} == {
             "id": made.id,
+            "act": act,
             "made_at": made.made_at,
             "stopped_at": None,
-            "reset_at": None,
+            "acted_at": None,
             "reconciled_at": None,
             "lift_requested_at": None,
             "lifted_at": None,
@@ -4239,10 +4246,17 @@ class TestCreateStoreUpdate:
         assert standing.lifted_at is None
         assert (
             body["id"],
+            body["act"],
             _at(body["made_at"]),
             _at(body["lift_requested_at"]),
             body["lifted_at"],
-        ) == (standing.id, standing.made_at, standing.lift_requested_at, None)
+        ) == (
+            standing.id,
+            "reset",
+            standing.made_at,
+            standing.lift_requested_at,
+            None,
+        )
 
     def test_a_lift_with_no_update_under_way_conflicts(
         self, client: FlaskClient, session: Session

@@ -1,5 +1,5 @@
-"""Store Update (DB §2.3; decision 68): the operator's update of the store
-environment while Pilot runs, the hold on the store's work while unlifted."""
+"""Store Update (DB §2.3; decisions 68, 89): an act of Pilot's on its store
+environment while it runs, the hold on the store's work while unlifted."""
 
 from datetime import datetime
 
@@ -7,11 +7,13 @@ from sqlalchemy import BigInteger, DateTime, Identity, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.extensions import db
+from app.models.reference import STORE_UPDATE_ACT, StoreUpdateAct
 
 
 class StoreUpdate(db.Model):  # type: ignore[name-defined]
-    """One update, made by `update-store`; the server writes each phase once,
-    in order, from the row, and lifts it (DB 276, 279)."""
+    """One update, made by `update-store`, or by the server for a restart; the
+    server writes each phase once, in order, from the row, as its act has
+    them, and lifts it (DB 276, 279)."""
 
     __tablename__ = "store_updates"
     __table_args__ = (
@@ -25,12 +27,14 @@ class StoreUpdate(db.Model):  # type: ignore[name-defined]
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    act_code: Mapped[StoreUpdateAct] = mapped_column(STORE_UPDATE_ACT)
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the store's running and starting jobs and chats were stopped by
     Pilot and their turns had ended or the bounded wait had passed."""
-    reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    """When the store's reset returned with the environment running."""
+    acted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the act returned the store running: the reset, or the create's
+    bring-up with the stop of the store it replaces."""
     reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the store's sidecar first posted a manifest with an empty shadow
     after `stopped_at`."""

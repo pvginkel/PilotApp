@@ -91,6 +91,7 @@ from app.services.relay_service import (
     SEND_FAILED,
     SESSION_GONE,
     STARTING,
+    STORE_REPLACED,
     RelayService,
     Words,
     _opening,
@@ -917,7 +918,43 @@ class TestSend:
         assert first.ended_at is not None
         assert _records(session, idle.id)[-1].turn == 1
 
-    def test_a_session_with_no_controller_session_is_refused(
+    def test_a_session_moved_by_the_stores_create_resumes_its_conversation_there(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        project: Project,
+        person: User,
+    ) -> None:
+        """Its controller session cleared at the switch, which moved it to
+        the new store (DB 647): its conversation re-created there, and the
+        Turn left in flight to the relay."""
+        _environment_row(session)
+        fake_controller.add_environment(ENV, status="running")
+        project.state_code, project.slug = ProjectState.OPEN, "soup-club"
+        run = _agent_session(session, project, None, SessionState.STOPPED)
+        run.kind_code, run.cwd = "chat", "/work/PilotProjects"
+        run.conversation_id = "conversation-1"
+        session.flush()
+        fake_controller.put_file(ENV, "/work/PilotProjects/CLAUDE.md", b"# Pilot\n")
+        fake_controller.put_file(ENV, "/work/Projects/soup-club/plan.json", b"{}")
+        before = len(fake_controller.calls)
+
+        turn = _send(relays, session, run, "Rename the badge", author=person)
+
+        [created] = fake_controller.sessions(ENV)
+        assert created.session_id == "conversation-1"
+        assert fake_controller.calls[before:] == [
+            f"POST /environments/{ENV}/sessions/headless"
+        ]
+        assert run.controller_session == created.name
+        assert (turn.seq, turn.error, turn.ended_at) == (1, None, None)
+        [gone, sent] = _records(session, run.id)
+        assert (gone.record.kind_code, gone.turn) == (RecordKind.SERVER, None)
+        assert gone.record.payload == {"type": SESSION_GONE, "reason": STORE_REPLACED}
+        assert (sent.record.kind_code, sent.turn) == (RecordKind.SEND, 1)
+
+    def test_a_session_with_no_controller_session_nor_conversation_is_refused(
         self,
         session: DbSession,
         relays: RelayService,

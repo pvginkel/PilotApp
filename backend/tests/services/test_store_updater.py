@@ -1,14 +1,17 @@
-"""The store's update, run by the server from its row (F144.3; design 5 D2,
-D4, D6, D7, D9; DB Store Update, assertions 279 to 281): the stops by Pilot,
-the store's reset, the wait for its sidecar's reconcile, the retries of the
-jobs it stopped and the lift, each phase written once and in order, through a
-roll, a cut and an outage.
+"""The store's update, run by the server from its row (F144.3, F170.3 to
+F170.5; design 5 D2, D4, D6, D7, D9; DB Store Update, assertions 279 to 281
+and 647): the stops by Pilot, the act — the store's reset, or the create of
+`pilot-store` where the record names no store, with the switch of the store's
+work to it — the wait for its sidecar's reconcile, the retries of the jobs it
+stopped and the lift, each phase written once and in order, through a roll, a
+cut and an outage.
 
 `TestRun`, `TestLift`, `TestTimer` and `TestReconciled` call the loop's run,
 the tick and the sync's note on the test's session, as their callers do.
 `TestSequence` runs the job from the row's commit on a database of its own, as
 the supervisor does, on the fake controller and the fake sidecar."""
 
+import json
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -30,6 +33,7 @@ from app.models import (
     Environment,
     Item,
     Project,
+    SaveError,
     StoreUpdate,
     Turn,
     User,
@@ -37,22 +41,37 @@ from app.models import (
 )
 from app.models.reference import (
     ChatKind,
+    CloseCause,
+    EnvironmentUse,
+    ErrorKind,
     ProjectState,
     SessionState,
+    StoreUpdateAct,
     TurnCause,
     UserKind,
     WorkTrigger,
 )
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerUnreachable, HeadlessCreateRequest
+from app.services.controller_client import (
+    ControllerProblem,
+    ControllerProblemType,
+    ControllerUnreachable,
+    HeadlessCreateRequest,
+)
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import (
     GONE,
     EnvironmentService,
     EnvironmentStartFailed,
 )
-from app.services.environment_store import NO_STORE
+from app.services.environment_store import (
+    NO_STORE,
+    STORE_NAME,
+    STORE_REPOSITORY,
+    recorded_store,
+)
+from app.services.fake_controller import CLIENT_NAME
 from app.services.handing import sides
 from app.services.job_service import retry_refusal
 from app.services.pilot_server import PilotServer
@@ -89,6 +108,8 @@ pytestmark = pytest.mark.usefixtures("store")
 
 STORE_REPO = "/work/PilotProjects"
 OTHER_ENV = "example-env-2"
+CAMP_FOLDER = "/work/Projects/camp"
+TALKED = "conversation-1"
 """An environment of the fleet that is not the store."""
 UPDATER_LOGGER = "app.services.store_updater"
 START_LOGGER = "app.services.session_start_service"
@@ -162,6 +183,7 @@ def _built(
         turn_wait_seconds=turn_wait,
         turn_poll_seconds=0.02,
     )
+    container.relay_service.override(providers.Object(relays))
     container.session_start_service.override(providers.Object(starts))
     container.store_updater.override(providers.Object(updater))
     return updater, starts, coordinator
@@ -183,6 +205,35 @@ def _store_row(db: DbSession) -> Environment:
     return store_environment(
         db, name="PilotProjects", exempt=True, state=None, seen=False
     )
+
+
+def _hand_made(container: ServiceContainer, db: DbSession, store: Environment) -> None:
+    """The record names no store: the store's row is the hand-made store's,
+    no use of Pilot's, the one the setting names (F170.2), for every
+    service the test builds after this."""
+    store.use_code = store.server_created_at = store.repo = None
+    db.flush()
+    names_the_store(container, STORE_ENVIRONMENT_ID)
+
+
+def _save_error(db: DbSession, env_id: str) -> SaveError:
+    error = SaveError(
+        environment_id=env_id,
+        path="camp/plan.json",
+        kind_code=ErrorKind.PARSE,
+        line=3,
+        message="the task's id is not unique",
+    )
+    db.add(error)
+    db.flush()
+    return error
+
+
+def _created(db: DbSession) -> Environment:
+    """The store the create recorded."""
+    created = recorded_store(db)
+    assert created is not None and created != STORE_ENVIRONMENT_ID
+    return db.get_one(Environment, created, populate_existing=True)
 
 
 def _person(db: DbSession) -> User:
@@ -394,7 +445,7 @@ class TestRun:
         assert session.get_one(Chat, chat.id).closed_at is None
         assert _session(session, held.id).state_code == SessionState.HELD
         assert _session(session, work.id).state_code == SessionState.RUNNING
-        assert update.reset_at is not None and update.stopped_at < update.reset_at
+        assert update.acted_at is not None and update.stopped_at < update.acted_at
         assert (update.reconciled_at, update.lifted_at, update.error) == (
             None,
             None,
@@ -425,7 +476,7 @@ class TestRun:
             SessionState.STOPPED,
             _pilot_id(session),
         )
-        assert update.stopped_at is not None and update.reset_at is not None
+        assert update.stopped_at is not None and update.acted_at is not None
         # Its turn is its relay's to end; none runs here, so the wait ran.
         assert stopped.turn_ended_at is None
         assert handle.waits > 0
@@ -444,7 +495,7 @@ class TestRun:
 
         _run(updater)
 
-        assert _update(session, update.id).reset_at is not None
+        assert _update(session, update.id).acted_at is not None
         session.refresh(store)
         assert (store.name, store.exempt) == ("PilotProjects", True)
         assert fake.environment(STORE_ENVIRONMENT_ID).resets == 1
@@ -467,7 +518,7 @@ class TestRun:
 
         _run(updater)
 
-        assert _update(session, update.id).reset_at is not None
+        assert _update(session, update.id).acted_at is not None
         row = session.get_one(Environment, OTHER_ENV)
         assert (row.use_code, row.name) == (None, "Example-2")
         assert fake.environment(OTHER_ENV).resets == 1
@@ -488,7 +539,7 @@ class TestRun:
             _run(updater)
 
         update = _update(session, update.id)
-        assert update.reset_at is None
+        assert update.acted_at is None
         assert update.error == (
             f"Cannot reset the store because external service failed: {NO_STORE}"
         )
@@ -550,7 +601,7 @@ class TestRun:
         _run(updater, RoundsHandle(STORE_UPDATE_JOB, lift_asked))
 
         update = _update(session, update.id)
-        assert (update.stopped_at, update.reset_at, update.reconciled_at) == (
+        assert (update.stopped_at, update.acted_at, update.reconciled_at) == (
             None,
             None,
             None,
@@ -574,7 +625,7 @@ class TestRun:
 
         assert _session(session, chat.id).state_code == SessionState.RUNNING
         update = _update(session, update.id)
-        assert (update.stopped_at, update.reset_at) == (None, None)
+        assert (update.stopped_at, update.acted_at) == (None, None)
         assert update.lifted_at is not None
 
     def test_a_reset_refused_is_the_rows_error_raised_for_the_backoff_and_cleared_at_the_next(
@@ -595,13 +646,13 @@ class TestRun:
         failed = _update(session, update.id)
         assert failed.error == str(raised.value)
         assert "the controller refused its reset" in failed.error
-        assert failed.stopped_at is not None and failed.reset_at is None
+        assert failed.stopped_at is not None and failed.acted_at is None
         fake.capped(STORE_ENVIRONMENT_ID, on=False)
 
         _run(updater)
 
         reset = _update(session, update.id)
-        assert reset.reset_at is not None and reset.error is None
+        assert reset.acted_at is not None and reset.error is None
 
     def test_a_reset_settled_other_than_running_is_the_rows_error(
         self,
@@ -617,7 +668,7 @@ class TestRun:
 
         failed = _update(session, update.id)
         assert failed.error is not None and failed.error.endswith("it settled error")
-        assert failed.reset_at is None
+        assert failed.acted_at is None
 
     def test_a_controller_that_does_not_answer_writes_no_error(
         self,
@@ -636,7 +687,7 @@ class TestRun:
         waiting = _update(session, update.id)
         # The last failure was cleared at this attempt, and the outage
         # writes none.
-        assert (waiting.reset_at, waiting.error) == (None, None)
+        assert (waiting.acted_at, waiting.error) == (None, None)
         assert waiting.stopped_at is not None
 
     def test_it_waits_for_the_sync_writing_nothing(
@@ -646,7 +697,7 @@ class TestRun:
         session: DbSession,
     ) -> None:
         update = hold(session)
-        update.stopped_at = update.reset_at = datetime.now(UTC)
+        update.stopped_at = update.acted_at = datetime.now(UTC)
         session.flush()
 
         _run(updater)
@@ -665,7 +716,7 @@ class TestRun:
         asked: bool,
     ) -> None:
         update = hold(session)
-        update.stopped_at = update.reset_at = datetime.now(UTC)
+        update.stopped_at = update.acted_at = datetime.now(UTC)
         if asked:
             update.lift_requested_at = datetime.now(UTC)
         else:
@@ -684,11 +735,351 @@ class TestRun:
         assert told == [None]
 
 
+class TestCreate:
+    """The act `create`, where the record names no store (F170.3 to F170.5;
+    DB 647)."""
+
+    def test_it_creates_pilot_store_moves_the_stores_work_to_it_and_stops_the_one_it_replaces(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        store: Environment,
+    ) -> None:
+        _hand_made(container, session, store)
+        store.server_started_at = datetime.now(UTC)
+        updater = _built(container, supervise, turn_wait=0.1)[0]
+        job = _brain(
+            container, session, camp, "job", SessionState.RUNNING, briefed=False
+        )
+        job.environment_id, job.controller_session = STORE_ENVIRONMENT_ID, "claude-job"
+        ended = _brain(
+            container,
+            session,
+            camp,
+            "chat",
+            SessionState.ENDED,
+            controller_session="claude-ended",
+        )
+        # Its chat closed: one chat of a project is open at a time.
+        closed = session.get_one(Chat, ended.id)
+        closed.closed_at, closed.close_cause_code = (
+            datetime.now(UTC),
+            CloseCause.FINISHED,
+        )
+        session.flush()
+        chat = _brain(
+            container,
+            session,
+            camp,
+            "chat",
+            SessionState.IDLE,
+            controller_session="claude-chat",
+        )
+        talk = _brain(
+            container,
+            session,
+            camp,
+            "conversation",
+            SessionState.STOPPED,
+            controller_session="claude-talk",
+        )
+        work = _work_item(session, camp)
+        _save_error(session, STORE_ENVIRONMENT_ID)
+        kept = _save_error(session, OTHER_ENV)
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        _run(updater)
+
+        created = _created(session)
+        assert (created.use_code, created.repo, created.name) == (
+            EnvironmentUse.STORE,
+            STORE_REPOSITORY,
+            STORE_NAME,
+        )
+        assert created.server_created_at is not None
+        made = fake.environment(created.id)
+        assert (made.repo, made.name, made.managed_by, made.status) == (
+            STORE_REPOSITORY,
+            STORE_NAME,
+            CLIENT_NAME,
+            "running",
+        )
+        for run_id in (job.id, chat.id, talk.id):
+            moved = _session(session, run_id)
+            assert (moved.environment_id, moved.controller_session) == (
+                created.id,
+                None,
+            )
+        assert (
+            _session(session, ended.id).environment_id,
+            ended.controller_session,
+        ) == (
+            created.id,
+            "claude-ended",
+        )
+        assert _session(session, job.id).state_code == SessionState.STOPPED
+        assert _session(session, work.id).environment_id == OTHER_ENV
+        assert session.scalars(select(SaveError)).all() == [kept]
+        replaced = fake.environment(STORE_ENVIRONMENT_ID)
+        assert (replaced.status, replaced.resets) == ("stopped", 0)
+        session.refresh(store)
+        assert (store.use_code, store.server_started_at) == (None, None)
+        update = _update(session, update.id)
+        assert update.stopped_at is not None and update.acted_at is not None
+        assert update.stopped_at < update.acted_at
+        assert (update.reconciled_at, update.error) == (None, None)
+        assert fake.calls.count("POST /environments") == 1
+        assert fake.calls.index(
+            f"POST /environments/{STORE_ENVIRONMENT_ID}/stop"
+        ) < fake.calls.index("POST /environments")
+
+    def test_a_stages_first_create_replaces_none(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        """The record's store gone and no setting: a new stage's first store
+        (DB 645)."""
+        store.last_state = GONE
+        session.flush()
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        _run(updater)
+
+        assert _update(session, update.id).acted_at is not None
+        assert _created(session).use_code == EnvironmentUse.STORE
+        assert fake.environment(STORE_ENVIRONMENT_ID).status == "running"
+        assert [call for call in fake.calls if call.endswith("/stop")] == []
+
+    def test_it_waits_for_the_turns_the_stop_of_the_one_it_replaces_ends(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        store: Environment,
+    ) -> None:
+        """A turn its stop by Pilot interrupted, still in flight past the
+        wait: its relay ends it at the store's stop, before the switch moves
+        its Session, whose relay could end it no more."""
+        _hand_made(container, session, store)
+        updater = _built(container, supervise, turn_wait=0.1)[0]
+        chat = _brain(
+            container,
+            session,
+            camp,
+            "chat",
+            SessionState.RUNNING,
+            controller_session="claude-chat",
+        )
+        hold(session, StoreUpdateAct.CREATE)
+        created_while_in_flight: list[bool] = []
+
+        def relayed(waits: int) -> None:
+            if fake.environment(STORE_ENVIRONMENT_ID).status != "stopped":
+                return
+            run = _session(session, chat.id)
+            created_while_in_flight.append(recorded_store(session) is not None)
+            if run.turn_ended_at is None:
+                run.turn_ended_at = datetime.now(UTC)
+                session.flush()
+
+        handle = RoundsHandle(STORE_UPDATE_JOB, relayed)
+
+        _run(updater, handle)
+
+        assert created_while_in_flight[:1] == [False]
+        assert _session(session, chat.id).environment_id == _created(session).id
+
+    def test_resumed_after_its_202_it_creates_and_stops_nothing_more(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        """Cut after the transaction that took its `202`: it waits on the
+        store that `202` recorded (DB 647)."""
+        _hand_made(container, session, store)
+        updater = _built(container, supervise)[0]
+        fake.add_environment(
+            "pvginkel-pilotprojects-7d40c1",
+            name=STORE_NAME,
+            repo=STORE_REPOSITORY,
+            status="running",
+        )
+        store_environment(
+            session,
+            "pvginkel-pilotprojects-7d40c1",
+            name=STORE_NAME,
+            state="provisioning",
+        )
+        update = hold(session, StoreUpdateAct.CREATE)
+        update.stopped_at = datetime.now(UTC)
+        session.flush()
+
+        _run(updater)
+
+        assert _update(session, update.id).acted_at is not None
+        assert "POST /environments" not in fake.calls
+        assert [call for call in fake.calls if call.endswith("/stop")] == []
+        assert fake.environment(STORE_ENVIRONMENT_ID).status == "running"
+
+    def test_a_name_the_fleet_holds_is_the_rows_error_and_never_a_second_name(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        _hand_made(container, session, store)
+        updater = _built(container, supervise)[0]
+        fake.add_environment("pvginkel-other-1", name=STORE_NAME)
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        with pytest.raises(ControllerProblem) as raised:
+            _run(updater)
+
+        assert raised.value.problem_type is ControllerProblemType.NAME_CONFLICT
+        failed = _update(session, update.id)
+        assert failed.error == str(raised.value)
+        assert failed.acted_at is None
+        assert recorded_store(session) is None
+        assert fake.calls.count("POST /environments") == 1
+
+    def test_a_create_refused_at_the_nodes_cap_is_the_rows_error(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        """KubeCoder counts a create before it reads the new store's
+        exemption (F170.3); the room made is a later phase's."""
+        _hand_made(container, session, store)
+        updater = _built(container, supervise)[0]
+        fake.capped()
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        with pytest.raises(ControllerProblem) as raised:
+            _run(updater)
+
+        assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        assert _update(session, update.id).error == str(raised.value)
+        assert recorded_store(session) is None
+
+    def test_a_create_settled_other_than_running_is_the_rows_error_and_is_made_once(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        fake.settle_creates("error")
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        with pytest.raises(EnvironmentStartFailed):
+            _run(updater)
+
+        failed = _update(session, update.id)
+        assert failed.error is not None and failed.error.endswith("it settled error")
+        assert failed.acted_at is None
+        created = _created(session).id
+
+        with pytest.raises(EnvironmentStartFailed):
+            _run(updater)
+
+        assert _created(session).id == created
+        assert fake.calls.count("POST /environments") == 1
+
+    def test_a_later_reset_resets_the_new_store_never_the_one_it_replaced(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        """The store it replaced is never started, reset or stopped again
+        (F170.5; DB 647)."""
+        _hand_made(container, session, store)
+        updater = _built(container, supervise)[0]
+        created = hold(session, StoreUpdateAct.CREATE)
+        _run(updater)
+        lift(session, _update(session, created.id))
+        calls = len(fake.calls)
+        reset = hold(session)
+
+        _run(updater)
+
+        assert _update(session, reset.id).acted_at is not None
+        new = _created(session).id
+        assert fake.environment(new).resets == 1
+        assert all(STORE_ENVIRONMENT_ID not in call for call in fake.calls[calls:])
+
+    def test_a_chat_opened_before_the_switch_goes_on_with_its_conversation_in_the_new_store(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        store: Environment,
+    ) -> None:
+        """Its next message re-creates its session in the new store, resuming
+        the conversation it held in the one replaced (F170.4)."""
+        _hand_made(container, session, store)
+        updater, starts, _ = _built(container, supervise, turn_wait=0.1)
+        person = session.get_one(User, camp.created_by_user_id)
+        fake.put_file(STORE_ENVIRONMENT_ID, f"{CAMP_FOLDER}/plan.json", b"{}")
+        chats = container.chat_service()
+        first = chats.send(camp.id, person, "One")
+        clear_after_commit_callbacks()
+        starts.run(first.session_id, LoopHandle(f"start:{first.session_id}"))
+        clear_after_commit_callbacks()
+        run = _session(session, first.session_id)
+        assert run.controller_session is not None
+        fake.play(
+            STORE_ENVIRONMENT_ID,
+            run.controller_session,
+            [json.dumps({"type": "system", "subtype": "init", "session_id": TALKED})],
+        )
+        fake.finish(STORE_ENVIRONMENT_ID, run.controller_session, "success", "Done.")
+        container.relay_service().relay(run.id, LoopHandle(f"relay:{run.id}"))
+        clear_after_commit_callbacks()
+        assert _session(session, run.id).conversation_id == TALKED
+        update = hold(session, StoreUpdateAct.CREATE)
+        _run(updater)
+        lift(session, _update(session, update.id))
+        new = _created(session).id
+        fake.put_file(new, f"{STORE_REPO}/CLAUDE.md", b"# Pilot\n")
+        fake.put_file(new, f"{CAMP_FOLDER}/plan.json", b"{}")
+
+        second = chats.send(camp.id, person, "Two")
+
+        assert (second.session_id, second.seq, second.error) == (run.id, 2, None)
+        [resumed] = fake.sessions(new)
+        assert resumed.session_id == TALKED
+        run = _session(session, run.id)
+        assert (run.environment_id, run.controller_session) == (new, resumed.name)
+
+
 def _at_lift(db: DbSession, *, asked: bool = False) -> StoreUpdate:
     """An update at its lift: the store reset and its tree reconciled, or its
     lift asked."""
     update = hold(db)
-    update.stopped_at = update.reset_at = datetime.now(UTC)
+    update.stopped_at = update.acted_at = datetime.now(UTC)
     if asked:
         update.lift_requested_at = datetime.now(UTC)
     else:
@@ -1083,7 +1474,7 @@ class TestTimer:
         update = hold(session)
         updater.run_timer(session)
         assert loops == [STORE_UPDATE_JOB]
-        update.stopped_at = update.reset_at = datetime.now(UTC)
+        update.stopped_at = update.acted_at = datetime.now(UTC)
         session.flush()
         updater.run_timer(session)
         assert loops == [STORE_UPDATE_JOB]
@@ -1247,7 +1638,7 @@ def _phases(update: StoreUpdate) -> list[datetime | None]:
     return [
         update.made_at,
         update.stopped_at,
-        update.reset_at,
+        update.acted_at,
         update.reconciled_at,
         update.lifted_at,
     ]
@@ -1317,7 +1708,7 @@ class TestSequence:
         assert _state(container, work_id).state_code == SessionState.RUNNING
 
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         assert committed_fake.environment(STORE_ENVIRONMENT_ID).resets == 1
@@ -1378,7 +1769,7 @@ class TestSequence:
 
         update_id = _committed_update(container)
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         _folders(committed_fake)
@@ -1431,7 +1822,7 @@ class TestSequence:
         committed_fake.set_status(STORE_ENVIRONMENT_ID, "running")
 
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         wait_until(lambda: lock_waits(container) == 0, "the turn taken and left")
@@ -1460,7 +1851,7 @@ class TestSequence:
         coordinator.fire_startup()
 
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         _reconciled(committed_app)
@@ -1493,11 +1884,11 @@ class TestSequence:
         )
         waiting = _committed(container, update_id)
         assert waiting.stopped_at is not None
-        assert (waiting.reset_at, waiting.error) == (None, None)
+        assert (waiting.acted_at, waiting.error) == (None, None)
         committed_fake.outage(on=False)
 
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         _reconciled(committed_app)
@@ -1526,11 +1917,11 @@ class TestSequence:
         )
         failed = _committed(container, update_id)
         assert failed.error is not None and failed.error.endswith("it settled error")
-        assert failed.reset_at is None
+        assert failed.acted_at is None
         committed_fake.settle_starts(STORE_ENVIRONMENT_ID, "running")
 
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         assert _committed(container, update_id).error is None
@@ -1551,7 +1942,7 @@ class TestSequence:
         coordinator.fire_startup()
         update_id = _committed_update(container)
         wait_until(
-            lambda: _committed(container, update_id).reset_at is not None,
+            lambda: _committed(container, update_id).acted_at is not None,
             "the store reset",
         )
         wait_until(

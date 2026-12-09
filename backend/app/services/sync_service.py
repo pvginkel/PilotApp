@@ -29,7 +29,7 @@ from app.models import Environment, SaveError, SessionKind
 from app.models import Session as AgentSession
 from app.models.reference import ErrorKind, Surface
 from app.services.environment_service import EnvironmentService
-from app.services.environment_store import EnvironmentStore
+from app.services.environment_store import EnvironmentStore, store_turn
 from app.services.store_updater import StoreUpdater
 
 SYNC_PROTOCOL_MIN = 2
@@ -137,6 +137,8 @@ class SyncService:
         `SYNC_TOKEN` is empty; from an environment other than the store
         (`EnvironmentStore`), and always while there is none; in a protocol
         version outside the accepted range. A refused call touches nothing.
+        A call let through holds the store's turn beside the others until it
+        commits, so that a switch of the store waits for it (`store_turn`).
         While the store has no row, or one no report has reached, a call
         let through fails, and makes none, when the controller does not
         report the store.
@@ -148,6 +150,9 @@ class SyncService:
             raise AuthenticationException(
                 "Cannot sync because the request does not carry the store's bearer"
             )
+        # Held to the call's commit, so that the store it reads is the store
+        # until then: the switch waits for it (DB 647).
+        store_turn(self.db)
         store = self.environment_store.store_id(self.db)
         if store is None or environment_id != store:
             raise AuthorizationException(
@@ -304,7 +309,8 @@ class SyncService:
 
     def _store(self) -> str:
         """The store's environment id, which `admit()` let the call through
-        from."""
+        from: the store's turn it took holds it the store until the call's
+        commit."""
         store = self.environment_store.store_id(self.db)
         # `admit()` refused every call while there was no store.
         assert store is not None

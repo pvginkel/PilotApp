@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 from dependency_injector import providers
+from flask import Flask
 from prometheus_client.metrics import MetricWrapperBase
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -33,6 +34,7 @@ from app.services.controller_client import (
     ControllerProblemType,
 )
 from app.services.environment_service import GONE
+from app.services.environment_store import store_turn
 from app.services.sync_service import (
     FAULTS_TOTAL,
     HOOK_WAIT_SECONDS,
@@ -43,10 +45,12 @@ from app.services.sync_service import (
     Reconciled,
     SyncService,
 )
-from tests.support.environments import names_the_store
+from tests.support.environments import names_the_store, store_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN
+from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold
+from tests.support.supervisor import wait_until
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -799,6 +803,45 @@ class TestSyncService:
         _sync(container).check("example", 1.5)
 
         assert _hook_waits() == (count + 2, total + 1.75)
+
+
+class TestStoreTurn:
+    """A call let through and the store's switch, which records another store
+    (DB 647)."""
+
+    def test_a_call_let_through_holds_the_switch_until_it_commits(
+        self, committed_app: Flask
+    ) -> None:
+        """So a put of the store it replaces keys its Save Errors under that
+        store, which the switch deletes, never under the new one."""
+        container = committed_app.container
+        with scoped_session(container) as db:
+            store_environment(db, name=STORE_ENVIRONMENT_ID, exempt=False)
+
+        def switch() -> None:
+            with scoped_session(container) as db:
+                store_turn(db, switch=True)
+
+        with scoped_session(container):
+            _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
+            switched = in_thread(switch)
+            wait_until(lambda: lock_waits(container) == 1, "the switch waiting")
+            assert switched.thread.is_alive()
+
+        switched.result()
+
+    def test_calls_let_through_hold_no_other(self, committed_app: Flask) -> None:
+        container = committed_app.container
+        with scoped_session(container) as db:
+            store_environment(db, name=STORE_ENVIRONMENT_ID, exempt=False)
+
+        def call() -> None:
+            with scoped_session(container):
+                _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
+
+        with scoped_session(container):
+            _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
+            in_thread(call).result()
 
 
 class TestSyncServiceBySetting:

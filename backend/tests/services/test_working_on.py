@@ -23,7 +23,7 @@ from app.models import (
     Turn,
     User,
 )
-from app.models.reference import SessionState, WorkTrigger
+from app.models.reference import SessionState, StoreUpdateAct, WorkTrigger
 from app.schemas.projects import ProjectStatus
 from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
@@ -189,7 +189,7 @@ class TestThePass:
         pitch = camp.registered(run, QUESTION)
         camp.ended(run)
         job = camp.job_after(run)
-        update = StoreUpdate(made_at=AT)
+        update = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT)
         camp.session.add(update)
         camp.stopped(job, by=camp.pilot())
 

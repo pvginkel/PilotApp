@@ -1204,7 +1204,7 @@ class TestStoreUpdaterWiring:
             with scoped_session(container):
                 update_id = container.store_update_service().make().id
             wait_until(
-                lambda: _store_update(container, update_id).reset_at is not None,
+                lambda: _store_update(container, update_id).acted_at is not None,
                 "the store reset",
             )
             sidecar = FakeSidecar(committed_app.test_client())

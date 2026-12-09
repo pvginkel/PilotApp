@@ -1,11 +1,13 @@
-"""`update-store`: the operator's update of the store while Pilot runs (F144.1;
-design 5 D1, D2, D7).
+"""`update-store`: the operator's update of the store while Pilot runs (F144.1,
+F170.3; design 5 D1, D2, D7; DB 647).
 
 The command writes the Store Update row and nothing else, and reads it and the
 jobs the update stopped. The CLI builds the app without its background
 services and fires no STARTUP, so it tells no listener: the server takes the
 row up from the record, runs the update, retries the jobs it stopped and lifts
-it, and the command prints each phase as the server writes it.
+it, and the command prints each phase as the server writes it, as the
+update's act has them: a reset of the store the record names, or the create
+of the store where it names none.
 """
 
 import sys
@@ -23,12 +25,21 @@ from app.database import scoped_session
 from app.exceptions import InvalidOperationException
 from app.models import Item, Project, StoreUpdate, Work
 from app.models import Session as AgentSession
+from app.models.reference import StoreUpdateAct
+from app.services.environment_store import EnvironmentStore, recorded_store
 from app.services.job_service import retry_refusal
 from app.services.project_service import project_name
 from app.services.store_update_service import stopped_by, utc_time
 
 POLL_SECONDS = 2.0
 """How often a waiting command reads the row again."""
+
+_MADE = {
+    StoreUpdateAct.RESET: "a reset of the store",
+    StoreUpdateAct.CREATE: "the store's create, Pilot having none",
+    StoreUpdateAct.RESTART: "the server's restart of the store onto current images",
+}
+"""What the update is, by its act, as its first line says."""
 
 
 @click.command()
@@ -45,8 +56,9 @@ POLL_SECONDS = 2.0
 )
 @click.pass_context
 def update_store(ctx: click.Context, no_wait: bool, lift: bool) -> None:
-    """Hold Pilot's chats and jobs while the server stops, resets and starts
-    the store, and wait for the server to lift the hold."""
+    """Hold Pilot's chats and jobs while the server resets the store, or
+    creates it where Pilot has none, and wait for the server to lift the
+    hold."""
     handle_update_store(ctx.obj["app"], lift=lift, wait=not no_wait)
 
 
@@ -60,14 +72,14 @@ class _Read:
     lifted: bool
 
     @classmethod
-    def of(cls, db: Session, update: StoreUpdate) -> "_Read":
+    def of(cls, db: Session, update: StoreUpdate, stores: EnvironmentStore) -> "_Read":
         lines = [
-            f"Update made at {utc_time(update.made_at)}: "
-            "Pilot's chats and jobs are held."
+            f"Update made at {utc_time(update.made_at)}, "
+            f"{_MADE[update.act_code]}: Pilot's chats and jobs are held."
         ]
         for at, words in (
             (update.stopped_at, "The store's chats and jobs stopped at {}."),
-            (update.reset_at, "The store reset and running again at {}."),
+            (update.acted_at, _acted(db, update, stores)),
             (update.reconciled_at, "The store's tree written down again at {}."),
             (
                 update.lift_requested_at,
@@ -85,6 +97,25 @@ class _Read:
                 f"Lifted at {utc_time(update.lifted_at)}: Pilot's chats and jobs go on."
             )
         return cls(update.id, lines, update.error, update.lifted_at is not None)
+
+
+def _acted(db: Session, update: StoreUpdate, stores: EnvironmentStore) -> str:
+    """The line of the act's return, its time a `{}`: a create's names the
+    store it created, which the record names while the command waits, and
+    the one it replaced."""
+    match update.act_code:
+        case StoreUpdateAct.RESET:
+            return "The store reset and running again at {}."
+        case StoreUpdateAct.CREATE:
+            store = recorded_store(db)
+            replaced = None if store is None else stores.replaced(store)
+            return f"The store {store} created and running at {{}}; " + (
+                "it replaces none."
+                if replaced is None
+                else f"{replaced}, which it replaces, stopped."
+            )
+        case StoreUpdateAct.RESTART:
+            return "The store restarted onto current images at {}."
 
 
 def _retries(db: Session, update: StoreUpdate, lifted_at: datetime) -> str | None:
@@ -155,7 +186,11 @@ def handle_update_store(
         try:
             with scoped_session(container) as db:
                 service = container.store_update_service()
-                read = _Read.of(db, service.request_lift() if lift else service.make())
+                read = _Read.of(
+                    db,
+                    service.request_lift() if lift else service.make(),
+                    container.environment_store(),
+                )
         except InvalidOperationException as refused:
             print(refused.message, file=sys.stderr)
             if not lift:
@@ -170,6 +205,8 @@ def handle_update_store(
             sleep(POLL_SECONDS)
             with scoped_session(container) as db:
                 read = _Read.of(
-                    db, container.store_update_service().get(read.update_id)
+                    db,
+                    container.store_update_service().get(read.update_id),
+                    container.environment_store(),
                 )
             report.show(read)

@@ -1,6 +1,7 @@
-"""The operator's update of the store (F144.1; DB Store Update, assertions 276,
-279 and 280): made while none is unlifted, its lift asked once, and the jobs
-it stopped derived from their stop."""
+"""The operator's update of the store (F144.1, F170.3; DB Store Update,
+assertions 276, 279, 280 and 647): made while none is unlifted, a create while
+the record names no store and a reset otherwise, its lift asked once, and the
+jobs it stopped derived from their stop."""
 
 import threading
 import uuid
@@ -15,14 +16,16 @@ from app import models
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException
 from app.models import Item, Project, StoreUpdate, User
-from app.models.reference import ProjectState, SessionState, UserKind
+from app.models.reference import ProjectState, SessionState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
+from app.services.environment_service import GONE
 from app.services.store_update_service import (
     stopped_by,
     stopped_for_update,
     unlifted,
     utc_time,
 )
+from tests.support.environments import names_the_store, store_environment
 from tests.support.store_updates import pilot, stopped_job
 from tests.support.supervisor import wait_until
 
@@ -31,7 +34,11 @@ MADE_AT = datetime(2026, 10, 13, 6, 2, 11, tzinfo=UTC)
 
 def _lifted(db: Session, days: int) -> StoreUpdate:
     made_at = MADE_AT - timedelta(days=days)
-    lifted = StoreUpdate(made_at=made_at, lifted_at=made_at + timedelta(minutes=2))
+    lifted = StoreUpdate(
+        act_code=StoreUpdateAct.RESET,
+        made_at=made_at,
+        lifted_at=made_at + timedelta(minutes=2),
+    )
     db.add(lifted)
     db.flush()
     return lifted
@@ -83,7 +90,7 @@ class TestUnlifted:
 
     def test_it_is_the_update_not_lifted_yet(self, session: Session) -> None:
         _lifted(session, 2)
-        standing = StoreUpdate(made_at=MADE_AT)
+        standing = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=MADE_AT)
         session.add(standing)
         session.flush()
 
@@ -102,12 +109,42 @@ class TestMake:
         assert before <= made.made_at <= datetime.now(UTC)
         assert (
             made.stopped_at,
-            made.reset_at,
+            made.acted_at,
             made.reconciled_at,
             made.lift_requested_at,
             made.lifted_at,
             made.error,
         ) == (None, None, None, None, None, None)
+
+    def test_it_resets_the_store_the_record_names(
+        self, container: ServiceContainer, session: Session
+    ) -> None:
+        store_environment(session)
+
+        assert container.store_update_service().make().act_code == (
+            StoreUpdateAct.RESET
+        )
+
+    @pytest.mark.parametrize("setting", ["pvginkel-pilotprojects-8b0225", ""])
+    def test_while_the_record_names_no_store_it_creates_one(
+        self, container: ServiceContainer, session: Session, setting: str
+    ) -> None:
+        """The hand-made store the setting names, or none at all, a new
+        stage's first update (DB 645, 647)."""
+        names_the_store(container, setting)
+
+        assert container.store_update_service().make().act_code == (
+            StoreUpdateAct.CREATE
+        )
+
+    def test_a_store_gone_is_named_no_more_and_it_creates_one(
+        self, container: ServiceContainer, session: Session
+    ) -> None:
+        store_environment(session, state=GONE)
+
+        assert container.store_update_service().make().act_code == (
+            StoreUpdateAct.CREATE
+        )
 
     def test_it_is_made_beside_the_lifted_ones(
         self, container: ServiceContainer, session: Session
@@ -122,7 +159,11 @@ class TestMake:
     def test_it_is_refused_while_an_update_is_unlifted(
         self, container: ServiceContainer, session: Session
     ) -> None:
-        session.add(StoreUpdate(made_at=MADE_AT, stopped_at=MADE_AT))
+        session.add(
+            StoreUpdate(
+                act_code=StoreUpdateAct.RESET, made_at=MADE_AT, stopped_at=MADE_AT
+            )
+        )
         session.flush()
 
         with pytest.raises(InvalidOperationException) as refused:
@@ -140,7 +181,9 @@ class TestRequestLift:
         self, container: ServiceContainer, session: Session
     ) -> None:
         _lifted(session, 1)
-        standing = StoreUpdate(made_at=MADE_AT, stopped_at=MADE_AT)
+        standing = StoreUpdate(
+            act_code=StoreUpdateAct.RESET, made_at=MADE_AT, stopped_at=MADE_AT
+        )
         session.add(standing)
         session.flush()
         before = datetime.now(UTC)
@@ -156,7 +199,11 @@ class TestRequestLift:
         self, container: ServiceContainer, session: Session
     ) -> None:
         first = MADE_AT + timedelta(minutes=5)
-        session.add(StoreUpdate(made_at=MADE_AT, lift_requested_at=first))
+        session.add(
+            StoreUpdate(
+                act_code=StoreUpdateAct.RESET, made_at=MADE_AT, lift_requested_at=first
+            )
+        )
         session.flush()
 
         asked = container.store_update_service().request_lift()
@@ -249,7 +296,11 @@ class TestStoppedBy:
         self, container: ServiceContainer, session: Session
     ) -> None:
         camp = _camp(session)
-        update = StoreUpdate(made_at=MADE_AT, lifted_at=MADE_AT + timedelta(minutes=10))
+        update = StoreUpdate(
+            act_code=StoreUpdateAct.RESET,
+            made_at=MADE_AT,
+            lifted_at=MADE_AT + timedelta(minutes=10),
+        )
         session.add(update)
         session.flush()
         at_made = stopped_job(container, session, camp, MADE_AT)
@@ -278,7 +329,7 @@ class TestStoppedBy:
         self, container: ServiceContainer, session: Session
     ) -> None:
         camp = _camp(session)
-        update = StoreUpdate(made_at=MADE_AT)
+        update = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=MADE_AT)
         session.add(update)
         session.flush()
         later = stopped_job(container, session, camp, MADE_AT + timedelta(days=3))
@@ -289,7 +340,7 @@ class TestStoppedBy:
         self, container: ServiceContainer, session: Session
     ) -> None:
         camp = _camp(session)
-        update = StoreUpdate(made_at=MADE_AT)
+        update = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=MADE_AT)
         session.add(update)
         session.flush()
         finished = stopped_job(container, session, camp, MADE_AT + timedelta(minutes=1))
@@ -311,7 +362,7 @@ class TestStoppedForUpdate:
     ) -> None:
         camp = _camp(session)
         lifted = _lifted(session, 2)
-        standing = StoreUpdate(made_at=MADE_AT)
+        standing = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=MADE_AT)
         session.add(standing)
         session.flush()
         assert lifted.lifted_at is not None

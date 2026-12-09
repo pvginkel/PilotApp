@@ -1,5 +1,6 @@
-"""The store's update, which the server runs from its row (F144.3; design 5
-D2, D4, D6, D7; DB Store Update, assertions 279 to 281).
+"""The store's update, which the server runs from its row (F144.3, F170.3 to
+F170.5; design 5 D2, D4, D6, D7; DB Store Update, decision 89, assertions 279
+to 281 and 647).
 
 The job `store-update` runs the unlifted Store Update's sequence on one loop,
 from the row's columns. Each phase is a transaction of its own that locks the
@@ -13,15 +14,28 @@ is asked (`lift_requested_at`):
    `turn_wait_seconds`, for the turns those stops interrupted to end. Past
    it, the store's stop ends what is left as a stop made elsewhere. One gone
    `running` or `starting` since is stopped before the column is written.
-2. `reset_at`: the store stopped, reset and started by
-   `EnvironmentService.reset`, the store as it stands then (`EnvironmentStore`),
-   its Environment row made first when it has none; written once the reset
-   returns with the store running. The step takes a turn across processes (`advisory_turn`): a
-   second process's waits for the first's and then finds `reset_at` written,
-   rather than stopping the store the first is bringing up. A refusal, a
-   settle other than running or any other failure the controller answers is
-   the row's `error`, cleared at the next attempt, which the supervisor's
-   backoff makes; a call the controller did not answer writes none.
+2. `acted_at`, once the update's act has returned the store running, the
+   act its row's:
+   - `reset`: the store stopped, reset and started by
+     `EnvironmentService.reset`, the store as it stands then
+     (`EnvironmentStore`), its Environment row made first when it has none.
+   - `create`: the store it replaces, the one the setting names, stopped,
+     and the turns its stop ends waited for; then `pilot-store` created from
+     the store's repository, and recorded as the store in the transaction
+     that takes the create's `202`, which moves every Session of the store it
+     replaces to it, clearing the `controller_session` of each not `ended`,
+     and deletes the Save Errors that store holds (`_switch`); then the new
+     store's bring-up awaited. The store it replaced is never started, reset
+     or stopped again. A `create` resumed after its `202` waits on the store
+     it recorded and creates nothing more. With no store to replace, it
+     replaces none.
+   The step takes a turn across processes (`advisory_turn`): a second
+   process's waits for the first's and then finds `acted_at` written, rather
+   than stopping the store the first is bringing up or creating a second. A
+   refusal, a name the fleet holds, a settle other than running or any other
+   failure the controller answers is the row's `error`, cleared at the next
+   attempt, which the supervisor's backoff makes; a call the controller did
+   not answer writes none.
 3. `reconciled_at`, the sync's (`reconciled`): the loop ends here, and runs
    again at that commit or when the timer finds it written.
 4. `lifted_at`, after each job the update stopped whose item is open and
@@ -42,7 +56,7 @@ A lift asked goes to 4 from wherever the sequence stands. The job's reconcile
 at STARTUP and the timer `store-update`, on every tick, run the loop while an
 update is unlifted and not waiting for the sync, so a roll, a crash or an
 outage costs a restart of the sequence and never a phase: a second process
-meets the columns the first wrote, and a reset cut before `reset_at` is made
+meets the columns the first wrote, and a reset cut before `acted_at` is made
 again. The command that makes an update and asks its lift tells no one: the
 timer asks the gate again and tells the conditions when the unlifted update
 is not the one this process last told of, made or lifted elsewhere, at the
@@ -58,24 +72,42 @@ from enum import Enum, auto
 from functools import partial
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Exists, Select, exists, select
+from sqlalchemy import Exists, Select, case, delete, exists, select, update
 from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import ProjectChanged
 from app.exceptions import InvalidOperationException
-from app.models import Item, Project, StoreUpdate, User, Work
+from app.models import Environment, Item, Project, SaveError, StoreUpdate, User, Work
 from app.models import Session as AgentSession
-from app.models.reference import SessionState, UserKind
+from app.models.reference import (
+    EnvironmentUse,
+    SessionState,
+    StoreUpdateAct,
+    UserKind,
+)
 from app.services.advisory_turn import advisory_turn
-from app.services.controller_client import ControllerUnreachable
-from app.services.environment_service import EnvironmentService
-from app.services.environment_store import NO_STORE, EnvironmentStore
+from app.services.controller_client import (
+    ControllerClient,
+    ControllerEnvironment,
+    ControllerProblem,
+    ControllerProblemType,
+    ControllerUnreachable,
+)
+from app.services.environment_service import EnvironmentService, end_claim
+from app.services.environment_store import (
+    NO_STORE,
+    STORE_NAME,
+    STORE_REPOSITORY,
+    EnvironmentStore,
+    recorded_store,
+    store_turn,
+)
 from app.services.handing import hand_over, sides
 from app.services.job_service import TURN_ENDING
 from app.services.session_start_service import SessionStartService
-from app.services.start_gate import STORE_KINDS
+from app.services.start_gate import JOB_KIND, STORE_KINDS
 from app.services.store_update_service import stopped_by, unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.utils.after_commit import after_commit
@@ -96,13 +128,13 @@ to end before the store's stop (design 5 D4)."""
 TURN_POLL_SECONDS = 0.5
 """The wait between two reads of those turns."""
 
-RESET_LOCK = 279
-"""The first key of the reset's turn (`advisory_turn`), its second 0."""
+ACT_LOCK = 279
+"""The first key of the act's turn (`advisory_turn`), its second 0."""
 
 
 class _Phase(Enum):
     STOP = auto()
-    RESET = auto()
+    ACT = auto()
     RECONCILE = auto()
     LIFT = auto()
 
@@ -128,11 +160,12 @@ class StoreUpdater:
             container: Gives each phase its database session, and the
                 conditions
             supervisor: Runs the loop and the timer
-            environment_service: Makes the store's row and resets the store
+            environment_service: Makes the store's row, resets the store, and
+                creates it and awaits its bring-up
             session_start_service: Stops the store's sessions, and releases
                 the held starts and sends the nudges at the lift
             environment_store: The store, the one environment the update
-                resets
+                resets, and the one a create replaces
             turn_wait_seconds: The bound of the wait for the stopped turns
             turn_poll_seconds: The wait between two reads of them
         """
@@ -195,8 +228,8 @@ class StoreUpdater:
             match phase:
                 case _Phase.STOP:
                     self._stop(handle, update_id)
-                case _Phase.RESET:
-                    self._reset(update_id)
+                case _Phase.ACT:
+                    self._act(handle, update_id)
                 case _Phase.RECONCILE:
                     return
                 case _Phase.LIFT:
@@ -246,38 +279,174 @@ class StoreUpdater:
                 "The store's update %s: stopped %d sessions", update_id, len(stopping)
             )
 
-    def _reset(self, update_id: int) -> None:
-        """Phase 2, in the reset's turn: the store reset, then `reset_at`; no
-        store, or a failure the controller answers, the row's `error`, and
-        raised for the backoff."""
-        with advisory_turn(self._container.session_maker(), RESET_LOCK, 0):
+    def _act(self, handle: LoopHandle, update_id: int) -> None:
+        """Phase 2, in the act's turn: the update's act, then `acted_at`; no
+        store to reset, or a failure the controller answers, the row's
+        `error`, and raised for the backoff; nothing written when the loop
+        is told to stop or a lift is asked before the act returns."""
+        with advisory_turn(self._container.session_maker(), ACT_LOCK, 0):
             with scoped_session(self._container) as db:
                 update = _locked(db, update_id)
-                if not _resetting(update):
+                if not _acting(update):
                     return
                 update.error = None
+                act = update.act_code
             try:
-                with scoped_session(self._container) as db:
-                    store = self._stores.store_id(db)
-                    if store is None:
-                        raise ExternalServiceException("reset the store", NO_STORE)
-                    self._environments.ensure_environment(db, store)
-                self._environments.reset(store)
+                match act:
+                    case StoreUpdateAct.RESET:
+                        self._reset(update_id)
+                    case StoreUpdateAct.CREATE:
+                        if not self._create(handle, update_id):
+                            return
             except ControllerUnreachable:
                 raise
             except ExternalServiceException as error:
                 with scoped_session(self._container) as db:
                     update = _locked(db, update_id)
-                    if _resetting(update):
+                    if _acting(update):
                         update.error = str(error)
                 raise
             with scoped_session(self._container) as db:
                 update = _locked(db, update_id)
-                if _resetting(update):
-                    update.reset_at = datetime.now(UTC)
-                    logger.info(
-                        "The store's update %s: reset the store %s", update_id, store
-                    )
+                if _acting(update):
+                    update.acted_at = datetime.now(UTC)
+
+    def _reset(self, update_id: int) -> None:
+        """The act `reset`: the store as it stands now reset, its row made
+        first when it has none."""
+        with scoped_session(self._container) as db:
+            store = self._stores.store_id(db)
+            if store is None:
+                raise ExternalServiceException("reset the store", NO_STORE)
+            self._environments.ensure_environment(db, store)
+        self._environments.reset(store)
+        logger.info("The store's update %s: reset the store %s", update_id, store)
+
+    def _create(self, handle: LoopHandle, update_id: int) -> bool:
+        """The act `create` (F170.3; DB 647): the store it replaces stopped
+        (`_retire`) and the turns its stop ends waited for, so that no Session
+        moves with a turn in flight, which its relay could end no more; then
+        `pilot-store` created and recorded as the store (`_switch`), and its
+        bring-up awaited. Resumed after its `202`, it awaits the store that
+        `202` recorded, and creates and stops nothing. Returns False when the
+        loop is told to stop, or a lift is asked, during the wait."""
+        with scoped_session(self._container) as db:
+            store = recorded_store(db)
+            replacing = None if store is not None else self._stores.store_id(db)
+        if store is None:
+            if replacing is not None:
+                self._retire(replacing)
+                if not self._turns_ended(handle, update_id):
+                    return False
+            created = self._environments.create(STORE_REPOSITORY, STORE_NAME)
+            with scoped_session(self._container) as db:
+                self._switch(db, created)
+            store = created.env_id
+        self._environments.settle(store)
+        logger.info(
+            "The store's update %s: created the store %s, in place of %s",
+            update_id,
+            store,
+            replacing or "none",
+        )
+        return True
+
+    def _turns_ended(self, handle: LoopHandle, update_id: int) -> bool:
+        """Wait until no turn the update's stops interrupted is still in
+        flight, as their relays end them at the store's stop; False when the
+        loop is told to stop, or a lift is asked, first."""
+        while True:
+            with scoped_session(self._container) as db:
+                update = db.get_one(StoreUpdate, update_id, populate_existing=True)
+                if not _acting(update):
+                    return False
+                if not db.scalar(select(_turns_ending(update.made_at))):
+                    return True
+            if handle.wait(self._turn_poll):
+                return False
+
+    def _switch(self, db: Session, created: ControllerEnvironment) -> None:
+        """The transaction that takes the create's `202`, holding the store's
+        turn alone, so that no sync call of the store it replaces is under
+        way (`store_turn`): the new store recorded, every Session of the store
+        it replaces moved to it, the `controller_session` of each not `ended`
+        cleared, and the Save Errors that store holds deleted (DB 647;
+        decision 89, point 8). A moved chat's or conversation's next message
+        resumes its conversation in the new store."""
+        store_turn(db, switch=True)
+        self._environments.record_created(
+            db, created, STORE_REPOSITORY, EnvironmentUse.STORE
+        )
+        replaced = self._stores.replaced(created.env_id)
+        if replaced is None:
+            return
+        moved = db.execute(
+            update(AgentSession)
+            .where(AgentSession.environment_id == replaced)
+            .values(
+                environment_id=created.env_id,
+                controller_session=case(
+                    (
+                        AgentSession.state_code == SessionState.ENDED,
+                        AgentSession.controller_session,
+                    ),
+                    else_=None,
+                ),
+            )
+            .returning(AgentSession.id, AgentSession.project_id)
+            .execution_options(synchronize_session=False)
+        ).all()
+        db.execute(delete(SaveError).where(SaveError.environment_id == replaced))
+        views = self._container.view_service()
+        bus = self._container.engine_bus()
+        for project_id in sorted({row.project_id for row in moved}):
+            # A job's row on its project's timeline names its environment and
+            # its controller session.
+            job = db.scalars(
+                select(AgentSession)
+                .where(
+                    AgentSession.project_id == project_id,
+                    AgentSession.environment_id == created.env_id,
+                    AgentSession.kind_code == JOB_KIND,
+                )
+                .limit(1)
+            ).first()
+            if job is not None:
+                views.run_moved(job)
+            bus.emit(ProjectChanged(project_id))
+        logger.info(
+            "The store's update: recorded the store %s, moved %d sessions from %s",
+            created.env_id,
+            len(moved),
+            replaced,
+        )
+
+    def _retire(self, env_id: str) -> None:
+        """The store a `create` replaces stopped before the create, and
+        Pilot's claim there ended, so that nothing of Pilot's stops it again
+        once the switch has replaced it (DB 233, 647); one the controller no
+        longer has is stopped already."""
+        try:
+            self._client().stop_environment(env_id)
+        except ControllerProblem as problem:
+            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
+                raise
+            logger.info("The store %s a create replaces is gone already", env_id)
+        else:
+            logger.info("Stopped %s, the store a create replaces", env_id)
+        with scoped_session(self._container) as db:
+            row = db.scalars(
+                select(Environment)
+                .where(Environment.id == env_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).one_or_none()
+            if row is not None:
+                end_claim(row)
+
+    def _client(self) -> ControllerClient:
+        client: ControllerClient = self._container.controller_client()
+        return client
 
     def _lift(self, update_id: int) -> None:
         """Phase 4: the jobs the update stopped retried, then `lifted_at`, and
@@ -393,8 +562,8 @@ def _phase(update: StoreUpdate) -> _Phase:
         return _Phase.LIFT
     if update.stopped_at is None:
         return _Phase.STOP
-    if update.reset_at is None:
-        return _Phase.RESET
+    if update.acted_at is None:
+        return _Phase.ACT
     if update.reconciled_at is None:
         return _Phase.RECONCILE
     return _Phase.LIFT
@@ -408,12 +577,12 @@ def _stopping(update: StoreUpdate) -> bool:
     )
 
 
-def _resetting(update: StoreUpdate) -> bool:
+def _acting(update: StoreUpdate) -> bool:
     return (
         update.lifted_at is None
         and update.lift_requested_at is None
         and update.stopped_at is not None
-        and update.reset_at is None
+        and update.acted_at is None
     )
 
 

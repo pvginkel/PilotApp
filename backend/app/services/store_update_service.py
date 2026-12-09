@@ -1,8 +1,9 @@
-"""The operator's update of the store while Pilot runs (F144; DB Store Update,
-decision 68, assertions 276, 279 and 280).
+"""The operator's update of the store while Pilot runs (F144, F170.3; DB Store
+Update, decisions 68 and 89, assertions 276, 279, 280 and 647).
 
 `update-store` makes an update, the hold on the store's work while it is
-unlifted, and asks its lift. Both write the row and nothing else: no listener
+unlifted, and asks its lift. The update it makes creates the store while the
+record names none, and resets it otherwise. Both write the row and nothing else: no listener
 is told, and the server takes the row up from the record. The jobs an update
 stopped are derived from their stop, never linked (`stopped_by`).
 """
@@ -16,7 +17,8 @@ from app.engine.record import FINISHED
 from app.exceptions import InvalidOperationException
 from app.models import Item, StoreUpdate, User
 from app.models import Session as AgentSession
-from app.models.reference import UserKind
+from app.models.reference import StoreUpdateAct, UserKind
+from app.services.environment_store import recorded_store
 from app.services.start_gate import JOB_KIND
 
 
@@ -100,7 +102,8 @@ class StoreUpdateService:
         self.db = db
 
     def make(self) -> StoreUpdate:
-        """A new update, its hold standing from its commit.
+        """A new update, its hold standing from its commit: of act `create`
+        while the record names no store, else `reset` (DB 647).
 
         Raises:
             InvalidOperationException: an update is not lifted yet.
@@ -114,7 +117,12 @@ class StoreUpdateService:
                 "update the store",
                 f"an update is under way since {utc_time(standing.made_at)}",
             )
-        made = StoreUpdate(made_at=datetime.now(UTC))
+        act = (
+            StoreUpdateAct.CREATE
+            if recorded_store(self.db) is None
+            else StoreUpdateAct.RESET
+        )
+        made = StoreUpdate(act_code=act, made_at=datetime.now(UTC))
         self.db.add(made)
         self.db.flush()
         return made

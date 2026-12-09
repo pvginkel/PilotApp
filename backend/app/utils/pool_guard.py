@@ -39,11 +39,11 @@ from app.utils.stacks import APP, Frame, backend_stack, format_stack
 # A function, as `<path from backend/>:<qualname>`, that may hold one
 # connection while it takes another, and why that cannot fill the pool.
 EXEMPT: dict[str, str] = {
-    "app/services/store_updater.py:StoreUpdater._reset": (
-        "The reset holds its turn's connection while its phases and the "
-        "store's reset take theirs, on the job store-update's one loop: one "
-        "thread of a process at most waits for a second, on whatever "
-        "connection another thread gives back."
+    "app/services/store_updater.py:StoreUpdater._act": (
+        "The act holds its turn's connection while its phases and the "
+        "store's reset or create take theirs, on the job store-update's one "
+        "loop: one thread of a process at most waits for a second, on "
+        "whatever connection another thread gives back."
     ),
 }
 

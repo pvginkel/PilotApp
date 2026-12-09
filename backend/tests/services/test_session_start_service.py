@@ -74,6 +74,7 @@ from app.models.reference import (
     ProjectState,
     RecordKind,
     SessionState,
+    StoreUpdateAct,
     TaskStatus,
     TransitionKind,
     TurnCause,
@@ -2442,6 +2443,38 @@ class TestStartWorkIn:
         assert str(refused.value) == (
             f"Cannot place a work item in {OTHER_STORE} because {THE_STORE}"
         )
+
+    def test_the_store_a_create_replaced_is_refused(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        store: Environment,
+    ) -> None:
+        """The record names the store the create made; the setting still the
+        one it replaced, which the server never starts again (DB 647)."""
+        names_the_store(container, OTHER_STORE)
+        starts = _services(container, supervise)[0]
+        fake.add_environment(OTHER_STORE, name="PilotProjects", exempt=True)
+        starts.named_environment(session, OTHER_STORE)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            starts.start_work_in(
+                session,
+                project.id,
+                OTHER_STORE,
+                title="Renaming the badge",
+                brief=BRIEF,
+                message=BRIEF,
+                cwd=CWD,
+            )
+
+        assert str(refused.value) == (
+            f"Cannot place a work item in {OTHER_STORE} because {THE_STORE}"
+        )
+        assert session.scalars(select(models.Session)).all() == []
 
     def test_a_store_gone_is_not_the_store(
         self,
@@ -10848,7 +10881,7 @@ class TestTakeOver:
     def test_a_job_the_unlifted_update_stopped_is_one_its_lift_retries_no_more(
         self, starts: SessionStartService, camp: Camp, person: User
     ) -> None:
-        update = StoreUpdate(made_at=AT)
+        update = StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT)
         camp.session.add(update)
         job = self._pass(camp, SessionState.RUNNING)
         camp.stopped(job, by=camp.pilot())
@@ -10895,7 +10928,7 @@ class TestTakeOver:
         give_debrief(camp.session, run)
         camp.ended(run)
         if found == "stopped for the store's update":
-            camp.session.add(StoreUpdate(made_at=AT))
+            camp.session.add(StoreUpdate(act_code=StoreUpdateAct.RESET, made_at=AT))
             job = camp.job_after(run)
             camp.stopped(job, by=camp.pilot())
             job.stopped_at = datetime.now(UTC)

@@ -30,6 +30,7 @@ from app.services.controller_client import (
 )
 from app.services.environment_pool import DELETE_TIMER, EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
+from app.services.environment_store import STORE_NAME, STORE_REPOSITORY
 from app.services.fake_controller import CLIENT_NAME, FakeController
 from tests.support.environments import (
     DELETE_AFTER,
@@ -46,8 +47,10 @@ from tests.support.environments import (
     pool_environment,
     registered_document,
     reported_environment,
+    store_environment,
 )
 from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread
 from tests.support.supervisor import Supervise, listening
 
@@ -588,6 +591,19 @@ class TestTake:
         assert _taken(pool, session) is None
         assert fake_controller.calls == []
 
+    def test_the_store_is_never_taken(
+        self,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """Pilot's own, of the store's repository and held by nothing, but
+        the store (F170.1)."""
+        store_environment(session, name=STORE_NAME, exempt=False, state="stopped")
+
+        assert pool.take(session, STORE_REPOSITORY) is None
+        assert fake_controller.calls == []
+
     def test_a_row_another_transaction_holds_is_skipped(
         self, committed_app: Flask, supervise: Supervise
     ) -> None:
@@ -1100,6 +1116,31 @@ class TestDeleteTimer:
             assert fake_controller.environment(env_id).name == env_id.upper()
             row = environment_row(session, env_id)
             assert row is not None and row.delete_due_at is None
+
+    def test_the_store_is_never_renamed_given_a_deadline_or_deleted(
+        self,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """Pilot's own with nothing holding it, but the store (F170.1,
+        F143.3)."""
+        fake_controller.add_environment(
+            STORE_ENVIRONMENT_ID, name=STORE_NAME, status="running"
+        )
+        store_environment(session, name=STORE_NAME, exempt=False)
+
+        pool.run_delete_timer(session)
+
+        assert fake_controller.calls == []
+        assert fake_controller.environment(STORE_ENVIRONMENT_ID).name == STORE_NAME
+        row = environment_row(session, STORE_ENVIRONMENT_ID)
+        assert row is not None
+        assert (row.name, row.delete_due_at, row.last_state) == (
+            STORE_NAME,
+            None,
+            "running",
+        )
 
     def test_a_delete_the_controller_does_not_answer_keeps_the_deadline(
         self,

@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.models import Project, StoreUpdate, User
 from app.models import Session as AgentSession
-from app.models.reference import SessionState, UserKind, WorkTrigger
+from app.models.reference import SessionState, StoreUpdateAct, UserKind, WorkTrigger
 from app.services.container import ServiceContainer
 
 
-def hold(db: Session) -> StoreUpdate:
-    """A Store Update made now, unlifted: the hold on the store's work."""
-    made = StoreUpdate(made_at=datetime.now(UTC))
+def hold(db: Session, act: StoreUpdateAct = StoreUpdateAct.RESET) -> StoreUpdate:
+    """A Store Update of `act` made now, unlifted: the hold on the store's
+    work."""
+    made = StoreUpdate(act_code=act, made_at=datetime.now(UTC))
     db.add(made)
     db.flush()
     return made

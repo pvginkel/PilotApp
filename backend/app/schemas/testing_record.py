@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AliasChoices,
     AwareDatetime,
     BaseModel,
     BeforeValidator,
@@ -24,7 +25,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.reference import ProjectState, TaskStatus
+from app.models.reference import ProjectState, StoreUpdateAct, TaskStatus
 from app.schemas.pilot_store import (
     AnswerRequestSchema,
     BlockId,
@@ -620,16 +621,27 @@ class InventedStoreUpdateCreateSchema(BaseModel):
 
 
 class InventedStoreUpdateSchema(BaseModel):
-    """A Store Update as its row stands (DB decision 68)."""
+    """A Store Update as its row stands (DB decisions 68, 89)."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int = Field(examples=[1])
+    act: StoreUpdateAct = Field(
+        # The row's column; the answer's own field when the answer is checked.
+        validation_alias=AliasChoices("act_code", "act"),
+        description=(
+            "What it does to the store: `reset` the store the record names, "
+            "`create` one where it names none, `restart` it, the server's"
+        ),
+        examples=[StoreUpdateAct.RESET],
+    )
     made_at: datetime = Field(description="When it was made, its hold standing since")
     stopped_at: datetime | None = Field(
         description="When the store's jobs and chats were stopped by Pilot"
     )
-    reset_at: datetime | None = Field(description="When the store's reset returned")
+    acted_at: datetime | None = Field(
+        description="When its act returned the store running"
+    )
     reconciled_at: datetime | None = Field(
         description="When the store's sidecar posted a manifest with an empty shadow"
     )

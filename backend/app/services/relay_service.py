@@ -188,6 +188,10 @@ STOPPED_UNSENT = "stopped-unsent"
 """The `type` of the `server` record that ends a Turn a Stop ended before it
 was sent: its start held at the gate or under way (F67.1)."""
 
+STORE_REPLACED = "its store was replaced, and it moved to the new store"
+"""The reason of the `session-gone` record of a Session the store's create
+moved, which has no controller session there (DB 647)."""
+
 CONTINUE = "continue"
 """The message of the server's own Turn that carries a resumed job or chat on
 (F71), and of a person's Resume (D037)."""
@@ -616,9 +620,16 @@ class RelayService:
         """Send `message`; a controller session that is gone, its name holding
         another conversation among it, is re-created under the Session's lock,
         and the message left to the relay, unless another process re-created
-        it first, whose session it goes to (§9.6).
+        it first, whose session it goes to (§9.6). So is one a Session with a
+        conversation has none of: the store's create moved it to the new
+        store, clearing it (DB 647).
         A session busy with a turn has the send refused, and the Session's
         relay started if this process runs none."""
+        if session.controller_session is None and session.conversation_id is not None:
+            session = self._records(db).lock_session(session.id)
+            if session.controller_session is None:
+                self._recreate(db, session, STORE_REPLACED)
+                return
         try:
             self._deliver(session, message)
         except ControllerProblem as problem:
@@ -637,7 +648,7 @@ class RelayService:
                     gone = (session.controller_session, session.token_hash)
                     session = self._records(db).lock_session(session.id)
                     if (session.controller_session, session.token_hash) == gone:
-                        self._recreate(db, session, problem)
+                        self._recreate(db, session, str(problem))
                     else:
                         self._deliver(session, message)
                 case _:
@@ -694,7 +705,7 @@ class RelayService:
             ):
                 return
             try:
-                self._recreate(db, session, problem)
+                self._recreate(db, session, str(problem))
             except ControllerProblem as missing:
                 # The create's one `404` is its environment's.
                 if missing.problem_type is not ControllerProblemType.NOT_FOUND:
@@ -728,16 +739,14 @@ class RelayService:
             return self._container.brief_service().restarted(session)
         return CONTINUE
 
-    def _recreate(
-        self, db: Session, session: AgentSession, problem: ControllerProblem
-    ) -> None:
+    def _recreate(self, db: Session, session: AgentSession, reason: str) -> None:
         """Under the Session's lock: a `server` record outside any Turn saying
-        the controller session is gone, every Turn in flight ended with no
-        `result`, the session re-created as every create of it is
-        (`scoped_create`), resuming the Session's conversation in its
+        the controller session is gone, for `reason`, every Turn in flight
+        ended with no `result`, the session re-created as every create of it
+        is (`scoped_create`), resuming the Session's conversation in its
         environment, Pilot's MCP server handed to it with a token minted for
-        it, and `controller_session` and `token_hash`
-        overwritten (§9.6; decision 9). A `running` Session is left `idle`, for
+        it, and `controller_session` and `token_hash` overwritten (§9.6;
+        decision 9). A `running` Session is left `idle`, for
         its caller's next Turn.
 
         Raises:
@@ -751,7 +760,7 @@ class RelayService:
         self._records(db).append(
             session.id,
             RecordKind.SERVER,
-            payload={"type": SESSION_GONE, "reason": str(problem)},
+            payload={"type": SESSION_GONE, "reason": reason},
         )
         now = datetime.now(UTC)
         for turn in db.scalars(

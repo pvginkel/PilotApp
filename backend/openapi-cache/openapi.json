@@ -5875,8 +5875,28 @@
         "type": "object"
       },
       "InventedStoreUpdateSchema.6d6b324": {
-        "description": "A Store Update as its row stands (DB decision 68).",
+        "description": "A Store Update as its row stands (DB decisions 68, 89).",
         "properties": {
+          "act": {
+            "$ref": "#/components/schemas/InventedStoreUpdateSchema.6d6b324.StoreUpdateAct",
+            "description": "What it does to the store: `reset` the store the record names, `create` one where it names none, `restart` it, the server's",
+            "examples": [
+              "reset"
+            ]
+          },
+          "acted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its act returned the store running",
+            "title": "Acted At"
+          },
           "error": {
             "anyOf": [
               {
@@ -5941,19 +5961,6 @@
             "description": "When the store's sidecar posted a manifest with an empty shadow",
             "title": "Reconciled At"
           },
-          "reset_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the store's reset returned",
-            "title": "Reset At"
-          },
           "stopped_at": {
             "anyOf": [
               {
@@ -5970,9 +5977,10 @@
         },
         "required": [
           "id",
+          "act",
           "made_at",
           "stopped_at",
-          "reset_at",
+          "acted_at",
           "reconciled_at",
           "lift_requested_at",
           "lifted_at",
@@ -5980,6 +5988,16 @@
         ],
         "title": "InventedStoreUpdateSchema",
         "type": "object"
+      },
+      "InventedStoreUpdateSchema.6d6b324.StoreUpdateAct": {
+        "description": "A kind of act a Store Update makes on the store (DB decision 89): set\nat the making, never changed. It says who made the update and which phases\nit writes (DB 279, 647).",
+        "enum": [
+          "reset",
+          "create",
+          "restart"
+        ],
+        "title": "StoreUpdateAct",
+        "type": "string"
       },
       "InventedWaitCloseSchema.6d6b324": {
         "description": "Pilot's `done` on an open wait, as its `mark` closes one (F27.4).",

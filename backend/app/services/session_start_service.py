@@ -258,7 +258,8 @@ START_FAILED = "start-failed"
 CREATING = "Creating the session…"
 
 THE_STORE = "it is the store's environment, where no work item runs"
-"""Why a work item is not placed in the store by name (DB 344)."""
+"""Why a work item is not placed by name in the store, or in the one a
+`create` replaced, which the server never starts again (DB 344, 647)."""
 
 PILOTS_OWN = "it is Pilot's own work"
 """Why a person's Stop and Resume do not take a job (F26.3)."""
@@ -692,7 +693,7 @@ class SessionStartService:
         gate (`start_work`, `start_work_in`)."""
         if not self._controller_configured:
             raise InvalidOperationException(operation, "no controller is configured")
-        if environment_id is not None and environment_id == self._stores.store_id(db):
+        if environment_id is not None and self._stores.is_a_store(db, environment_id):
             raise InvalidOperationException(operation, THE_STORE)
         project = _standing(db, project_id, births=True)
         refusal = _closed(project)
