@@ -87,6 +87,7 @@ from tests.conftest_infrastructure import (
     _create_test_app,
     _dispose_app,
 )
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
 from tests.support.fake_push_service import ServedFakePushService
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
@@ -138,7 +139,6 @@ class TestStartControllerClient:
             AppSettings(
                 controller_url=fake_controller.url,
                 controller_token="a-token",
-                store_environment_id="store-env",
             ),
         )
 
@@ -163,9 +163,7 @@ class TestStartControllerClient:
     ) -> None:
         container = _container(
             test_settings,
-            AppSettings(
-                controller_url=fake_controller.url, store_environment_id="store-env"
-            ),
+            AppSettings(controller_url=fake_controller.url),
         )
 
         start_controller_client(container)
@@ -173,20 +171,23 @@ class TestStartControllerClient:
         assert "controller" in _checks(app, container)
 
     @pytest.mark.parametrize("flask_env", ["development", "production"])
-    def test_a_controller_with_no_store_environment_does_not_start(
-        self, test_settings: Settings, flask_env: str
+    def test_a_controller_with_no_store_environment_starts(
+        self,
+        app: Flask,
+        test_settings: Settings,
+        fake_controller: ServedFakeController,
+        flask_env: str,
     ) -> None:
-        """P-357: with no store named, a work item's turn ends and the job
-        after it cannot be placed, the item left on its running line."""
+        """A switched stage has no `STORE_ENVIRONMENT_ID`: the record names
+        its store (F170.2)."""
         container = _container(
             test_settings.model_copy(update={"flask_env": flask_env}),
-            AppSettings(
-                controller_url="http://controller.example", controller_token="t"
-            ),
+            AppSettings(controller_url=fake_controller.url, controller_token="t"),
         )
 
-        with pytest.raises(ConfigurationError, match="STORE_ENVIRONMENT_ID"):
-            start_controller_client(container)
+        start_controller_client(container)
+
+        assert "controller" in _checks(app, container)
 
     def test_the_client_verifies_the_controller_against_its_ca_file(
         self, app: Flask, test_settings: Settings, tmp_path: Path
@@ -199,7 +200,6 @@ class TestStartControllerClient:
                 AppSettings(
                     controller_url=tls_controller.url,
                     controller_ca_file=authority.ca_file,
-                    store_environment_id="store-env",
                 ),
             )
 
@@ -381,7 +381,6 @@ class TestRequirePilotServer:
                 app_settings=AppSettings(
                     controller_url=fake_controller.url,
                     controller_token="a-token",
-                    store_environment_id="store-env",
                 ),
             )
 
@@ -723,16 +722,20 @@ class TestNudgeWiring:
             AppSettings(
                 controller_url=fake_controller.url,
                 scheduler_tick_seconds=0.05,
-                store_environment_id=STORE_ENVIRONMENT_ID,
             )
         )
         client = client_of(container, fake_controller)
         fake_controller.add_environment("env-a", status="running")
+        # Listed, or the fleet's listing marks the store gone.
+        fake_controller.add_environment(
+            STORE_ENVIRONMENT_ID, name="PilotProjects", status="running", exempt=True
+        )
         name = client.create_headless_session(
             "env-a", HeadlessCreateRequest(resume="conv-1")
         ).name
         now = datetime.now(UTC)
         with scoped_session(container) as db:
+            store_environment(db)
             person = User(
                 kind_code=UserKind.PERSON,
                 subject="subject-ada",
@@ -1094,6 +1097,7 @@ class TestWaitBatcherWiring:
             STORE_ENVIRONMENT_ID, name="PilotProjects", status="running", exempt=True
         )
         with scoped_session(container) as db:
+            store_environment(db)
             person = User(
                 kind_code=UserKind.PERSON,
                 subject="subject-ada",
@@ -1173,9 +1177,8 @@ class TestStoreUpdaterWiring:
         fake_controller: ServedFakeController,
         test_app_settings: AppSettings,
     ) -> None:
-        """Taken up within a tick, the store never used before made its row
-        and reset, its sidecar's manifest through the sync's route, the lift
-        (F144.3)."""
+        """Taken up within a tick, the store the record names reset, its
+        sidecar's manifest through the sync's route, the lift (F144.3)."""
         container = committed_app.container
         container.app_config.override(
             test_app_settings.model_copy(
@@ -1189,6 +1192,8 @@ class TestStoreUpdaterWiring:
         fake_controller.add_environment(
             STORE_ENVIRONMENT_ID, name="PilotProjects", status="running", exempt=True
         )
+        with scoped_session(container) as db:
+            store_environment(db)
         updater = container.store_updater()
         assert isinstance(updater, StoreUpdater)
         assert updater is container.store_updater()

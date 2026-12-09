@@ -62,11 +62,14 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import open_chat
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold, lift
 from tests.support.supervisor import WAIT_SECONDS, Supervise, metric_value, wait_until
+
+pytestmark = pytest.mark.usefixtures("store")
 
 MCP_URL = "https://pilot-mcp.example.com/mcp"
 STORE_REPO = "/work/PilotProjects"
@@ -187,7 +190,7 @@ def _starts(
         usage_halts=container.usage_halts(),
         pilot_server=pilot_server,
         controller_configured=controller_configured,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
     return starts, relays
 
@@ -735,8 +738,11 @@ class TestTheCallersEnvironment:
         conversations: ConversationService,
         opened: Project,
         service_user: User,
+        store: Environment,
     ) -> None:
         """DB 333: a brain session's own call."""
+        store.name = "PilotProjects"
+        session.flush()
         turn = _open(
             conversations, opened, service_user, environment=STORE_ENVIRONMENT_ID
         )
@@ -1970,14 +1976,8 @@ def _committed_idle(
             slug="soup-club",
             name="Soup club",
         )
-        db.add_all(
-            [
-                project,
-                Environment(id=STORE_ENVIRONMENT_ID, name="PilotProjects", exempt=True),
-                Environment(id=CALLER, name=CALLER_NAME, exempt=False),
-            ]
-        )
-        db.flush()
+        db.add_all([project, Environment(id=CALLER, name=CALLER_NAME, exempt=False)])
+        store_environment(db, name="PilotProjects", exempt=True, state=None, seen=False)
         now = datetime.now(UTC)
         run = models.Session(
             project_id=project.id,

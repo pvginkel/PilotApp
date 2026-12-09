@@ -28,9 +28,10 @@ pause, and a job's waits while another job of its project is before it
 (F59.2). A job is placed with no Turn: its brief is composed from the record
 as it stands when it leaves the queue or the pause (F59), as its first Turn,
 its Work's switch the one that brief states (F54.7).
-Its environment is the store (`STORE_ENVIRONMENT_ID`): its row made on Pilot's
-first touch, then started (`EnvironmentService.start`); the store is exempt, so
-no timer of Pilot's stops it. Its create is boxed (`scoped_create`), and a
+Its environment is the store as it stands when its start takes one
+(`EnvironmentStore`): its row made on Pilot's first touch, then started
+(`EnvironmentService.start`); the store is exempt, so no timer of Pilot's stops
+it. Its create is boxed (`scoped_create`), and a
 `422` while its project's folder is not yet on disk is made again for a bounded
 time (`FOLDER_WAIT_SECONDS`), then fails the start with the controller's title
 (TD §4.2; F125).
@@ -184,6 +185,7 @@ from app.services.controller_outage import ControllerOutage
 from app.services.current_line import while_starting
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
+from app.services.environment_store import NO_STORE, EnvironmentStore
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold, turn_rest
 from app.services.pilot_server import PilotServer, unheld_token_hash
@@ -446,7 +448,7 @@ class SessionStartService:
         usage_halts: UsageHalts,
         pilot_server: PilotServer,
         controller_configured: bool,
-        store_environment_id: str,
+        environment_store: EnvironmentStore,
         folder_wait_seconds: float = FOLDER_WAIT_SECONDS,
         folder_retry_seconds: float = FOLDER_RETRY_SECONDS,
     ) -> None:
@@ -476,8 +478,9 @@ class SessionStartService:
             pilot_server: Hands each headless create Pilot's MCP server, with
                 a token minted for it
             controller_configured: False refuses every start
-            store_environment_id: The store's environment, where every brain
-                session runs; empty refuses a brain session's start
+            environment_store: The store, where every brain session runs,
+                none refusing a brain session's start, and which no work item
+                is placed in
             folder_wait_seconds: How long a boxed create refused `422` is made
                 again from its first refusal
             folder_retry_seconds: The wait between two of those creates
@@ -493,7 +496,7 @@ class SessionStartService:
         self._halts = usage_halts
         self._pilot_server = pilot_server
         self._controller_configured = controller_configured
-        self._store = store_environment_id
+        self._stores = environment_store
         self._folder_wait = folder_wait_seconds
         self._folder_retry = folder_retry_seconds
         supervisor.register_job(
@@ -593,13 +596,14 @@ class SessionStartService:
                 raise
             raise RecordNotFoundException("Environment", environment_id) from problem
 
-    def store_grants(self) -> str:
+    def store_grants(self, db: Session) -> str:
         """The store's grants file, `GRANTS_FILE`, as its checkout holds it now,
         read off the store's share before a work item's placing takes a lock:
         its brief takes its grants text from it.
 
         Raises:
-            InvalidOperationException: No controller is configured
+            InvalidOperationException: No controller is configured, or there
+                is no store
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise, or has
                 no such file
@@ -608,7 +612,10 @@ class SessionStartService:
             raise InvalidOperationException(
                 "place a work item", "no controller is configured"
             )
-        return self._client().read_file(self._store, GRANTS_FILE).data.decode()
+        store = self._stores.store_id(db)
+        if store is None:
+            raise InvalidOperationException("place a work item", NO_STORE)
+        return self._client().read_file(store, GRANTS_FILE).data.decode()
 
     def start_work_in(
         self,
@@ -685,7 +692,7 @@ class SessionStartService:
         gate (`start_work`, `start_work_in`)."""
         if not self._controller_configured:
             raise InvalidOperationException(operation, "no controller is configured")
-        if environment_id == self._store:
+        if environment_id is not None and environment_id == self._stores.store_id(db):
             raise InvalidOperationException(operation, THE_STORE)
         project = _standing(db, project_id, births=True)
         refusal = _closed(project)
@@ -757,15 +764,13 @@ class SessionStartService:
         made.
 
         Raises:
-            InvalidOperationException: No controller or no store environment
-                is configured
+            InvalidOperationException: No controller is configured, or there
+                is no store
         """
         if not self._controller_configured:
             raise InvalidOperationException(operation, "no controller is configured")
-        if not self._store:
-            raise InvalidOperationException(
-                operation, "no store environment is configured"
-            )
+        if self._stores.store_id(db) is None:
+            raise InvalidOperationException(operation, NO_STORE)
         held = self._held(
             db, project, session.kind_code, queued=_queued(db, session), session=session
         )
@@ -2044,22 +2049,27 @@ class SessionStartService:
         return True
 
     def _in_store(self, session_id: uuid.UUID) -> bool:
-        """A brain Session's environment, the store (design 3 §12; F81): its
-        row made on Pilot's first touch (`ensure_environment`), the Session's
-        under its lock while it is still `starting` with none, with the phase
-        that starts it; then started, and its settle awaited
-        (`EnvironmentService.start`). The store is exempt, so no timer of
-        Pilot's stops it. Returns False when the Session moved on first.
+        """A brain Session's environment, the store as it stands now (design 3
+        §12; F81, F170.2): its row made on Pilot's first touch
+        (`ensure_environment`), the Session's under its lock while it is
+        still `starting` with none, with the phase that starts it; then
+        started, and its settle awaited (`EnvironmentService.start`). The
+        store is exempt, so no timer of Pilot's stops it. Returns False when
+        the Session moved on first.
 
         Raises:
             ControllerProblem: The controller has no such environment
             EnvironmentStartFailed: It refused the start, or the store settled
                 other than `running`
             ControllerUnreachable: The controller did not answer a call
-            ExternalServiceException: The controller failed otherwise
+            ExternalServiceException: There is no store, or the controller
+                failed otherwise
         """
         with scoped_session(self._container) as db:
-            self._environments.ensure_environment(db, self._store)
+            store = self._stores.store_id(db)
+            if store is None:
+                raise ExternalServiceException("start the store", NO_STORE)
+            self._environments.ensure_environment(db, store)
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
             if (
@@ -2067,14 +2077,14 @@ class SessionStartService:
                 or session.environment_id is not None
             ):
                 return False
-            session.environment_id = self._store
+            session.environment_id = store
             self._run_moved(session)
             self._phase(
                 db,
                 session_id,
-                _bringing_up(db, session, db.get_one(Environment, self._store)),
+                _bringing_up(db, session, db.get_one(Environment, store)),
             )
-        self._environments.start(self._store)
+        self._environments.start(store)
         return True
 
     def _create_session(

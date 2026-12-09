@@ -1304,7 +1304,7 @@ class PilotStoreService:
     def _grants(self, operation: str) -> Mapping[bool, str]:
         """A worker's grants text by the switch's position, as the store's
         checkout holds it now (`switch_grants`), read through the controller."""
-        grants = switch_grants(self.session_start_service.store_grants())
+        grants = switch_grants(self.session_start_service.store_grants(self.db))
         if grants is None:
             raise InvalidOperationException(
                 operation,

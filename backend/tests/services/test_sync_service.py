@@ -32,6 +32,7 @@ from app.services.controller_client import (
     ControllerProblem,
     ControllerProblemType,
 )
+from app.services.environment_service import GONE
 from app.services.sync_service import (
     FAULTS_TOTAL,
     HOOK_WAIT_SECONDS,
@@ -42,11 +43,17 @@ from app.services.sync_service import (
     Reconciled,
     SyncService,
 )
+from tests.support.environments import names_the_store
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN
 from tests.support.store_updates import hold
 
+pytestmark = pytest.mark.usefixtures("store")
+
 BEARER = f"Bearer {SYNC_TOKEN}"
+
+SETTING_STORE = "example-store-2"
+"""The store `STORE_ENVIRONMENT_ID` names, the record naming none."""
 
 ANSWERED = """---
 title: Which tent?
@@ -185,41 +192,13 @@ def _deferral(
 
 
 class TestSyncService:
-    def test_admit_lets_the_store_through_and_makes_its_environment(
-        self, session: DbSession, container: ServiceContainer
+    def test_admit_lets_the_records_store_through_and_leaves_its_row(
+        self, session: DbSession, container: ServiceContainer, store: Environment
     ) -> None:
-        # No controller is configured: the id names the store.
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
 
-        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
-        assert (store.id, store.name, store.exempt) == (
-            STORE_ENVIRONMENT_ID,
-            STORE_ENVIRONMENT_ID,
-            False,
-        )
-
-    def test_admit_with_a_controller_makes_the_stores_environment_from_its_report(
-        self,
-        session: DbSession,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-    ) -> None:
-        _configure(container, controller_url=fake_controller.url)
-        fake_controller.add_environment(
-            STORE_ENVIRONMENT_ID, name="Store", status="running", exempt=True
-        )
-
-        _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
-        _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
-
-        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
-        assert (store.name, store.exempt, store.last_state) == (
-            "Store",
-            True,
-            "running",
-        )
-        assert fake_controller.calls == [f"GET /environments/{STORE_ENVIRONMENT_ID}"]
+        assert session.scalars(select(Environment)).all() == [store]
+        assert (store.name, store.use_code) == (STORE_ENVIRONMENT_ID, "store")
 
     def test_admit_with_a_controller_leaves_an_environment_a_report_has_reached(
         self,
@@ -243,33 +222,23 @@ class TestSyncService:
         container: ServiceContainer,
         controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        environment: Environment,
+        store: Environment,
     ) -> None:
-        environment.last_seen_at = None
-        session.flush()
         _configure(container, controller_url=fake_controller.url)
         fake_controller.add_environment(
             STORE_ENVIRONMENT_ID, name="Store", status="running", exempt=True
         )
 
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
+        _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
 
-        assert (environment.name, environment.exempt) == ("Store", True)
-
-    def test_admit_with_a_controller_that_does_not_report_the_store_makes_no_row(
-        self,
-        session: DbSession,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-    ) -> None:
-        _configure(container, controller_url=fake_controller.url)
-
-        with pytest.raises(ControllerProblem) as raised:
-            _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
-
-        assert raised.value.problem_type is ControllerProblemType.NOT_FOUND
-        assert session.get(Environment, STORE_ENVIRONMENT_ID) is None
+        session.refresh(store)
+        assert (store.name, store.exempt, store.last_state) == (
+            "Store",
+            True,
+            "running",
+        )
+        assert fake_controller.calls == [f"GET /environments/{STORE_ENVIRONMENT_ID}"]
 
     def test_the_store_the_sync_admits_is_started_and_never_armed(
         self,
@@ -326,8 +295,6 @@ class TestSyncService:
         with pytest.raises(AuthenticationException):
             _sync(container).admit(authorization, STORE_ENVIRONMENT_ID, "2")
 
-        assert session.get(Environment, STORE_ENVIRONMENT_ID) is None
-
     def test_admit_refuses_every_call_while_the_token_is_empty(
         self, container: ServiceContainer
     ) -> None:
@@ -348,32 +315,42 @@ class TestSyncService:
         self,
         session: DbSession,
         container: ServiceContainer,
+        store: Environment,
         environment_id: str | None,
     ) -> None:
         with pytest.raises(AuthorizationException) as refused:
             _sync(container).admit(BEARER, environment_id, "2")
 
         assert repr(environment_id) in refused.value.message
-        assert session.scalars(select(Environment)).all() == []
+        assert session.scalars(select(Environment)).all() == [store]
 
-    def test_admit_refuses_every_call_while_the_store_is_not_configured(
-        self, container: ServiceContainer
+    def test_admit_refuses_every_call_while_there_is_no_store(
+        self, session: DbSession, container: ServiceContainer, store: Environment
     ) -> None:
-        _configure(container, store_environment_id="")
+        store.last_state = GONE
+        session.flush()
 
         for environment_id in ("", STORE_ENVIRONMENT_ID):
             with pytest.raises(AuthorizationException):
                 _sync(container).admit(BEARER, environment_id, "2")
 
+    def test_admit_refuses_the_settings_store_while_the_record_names_one(
+        self, container: ServiceContainer
+    ) -> None:
+        names_the_store(container, SETTING_STORE)
+
+        with pytest.raises(AuthorizationException):
+            _sync(container).admit(BEARER, SETTING_STORE, "2")
+        _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
+
     @pytest.mark.parametrize("protocol", [None, "", "1", "3", "one", "+2", " 2", "2.0"])
     def test_admit_refuses_a_version_outside_the_range(
-        self, session: DbSession, container: ServiceContainer, protocol: str | None
+        self, container: ServiceContainer, protocol: str | None
     ) -> None:
         with pytest.raises(SyncProtocolUnsupportedException) as refused:
             _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, protocol)
 
         assert (refused.value.minimum, refused.value.maximum) == (2, 2)
-        assert session.get(Environment, STORE_ENVIRONMENT_ID) is None
 
     def test_put_keys_its_save_errors_by_the_stores_environment(
         self,
@@ -822,3 +799,100 @@ class TestSyncService:
         _sync(container).check("example", 1.5)
 
         assert _hook_waits() == (count + 2, total + 1.75)
+
+
+class TestSyncServiceBySetting:
+    """The gate while the record names no store: the store is the one
+    `STORE_ENVIRONMENT_ID` names, the hand-made store before the switch, its
+    row made at its first call (F170.2)."""
+
+    @pytest.fixture(autouse=True)
+    def by_setting(
+        self, session: DbSession, container: ServiceContainer, store: Environment
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, SETTING_STORE)
+
+    def test_admit_lets_the_store_through_and_makes_its_environment(
+        self, session: DbSession, container: ServiceContainer
+    ) -> None:
+        # No controller is configured: the id names the store.
+        _sync(container).admit(BEARER, SETTING_STORE, "2")
+
+        store = session.get_one(Environment, SETTING_STORE)
+        assert (store.name, store.exempt, store.use_code) == (
+            SETTING_STORE,
+            False,
+            None,
+        )
+
+    def test_admit_with_a_controller_makes_the_stores_environment_from_its_report(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        _configure(container, controller_url=fake_controller.url)
+        fake_controller.add_environment(
+            SETTING_STORE, name="Store", status="running", exempt=True
+        )
+
+        _sync(container).admit(BEARER, SETTING_STORE, "2")
+        _sync(container).admit(BEARER, SETTING_STORE, "2")
+
+        store = session.get_one(Environment, SETTING_STORE)
+        assert (store.name, store.exempt, store.last_state) == (
+            "Store",
+            True,
+            "running",
+        )
+        assert fake_controller.calls == [f"GET /environments/{SETTING_STORE}"]
+
+    def test_admit_with_a_controller_that_does_not_report_the_store_makes_no_row(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        _configure(container, controller_url=fake_controller.url)
+
+        with pytest.raises(ControllerProblem) as raised:
+            _sync(container).admit(BEARER, SETTING_STORE, "2")
+
+        assert raised.value.problem_type is ControllerProblemType.NOT_FOUND
+        assert session.get(Environment, SETTING_STORE) is None
+
+    @pytest.mark.parametrize(
+        ("authorization", "protocol", "refusal"),
+        [
+            ("Bearer another", "2", AuthenticationException),
+            (BEARER, "3", SyncProtocolUnsupportedException),
+        ],
+    )
+    def test_a_refused_call_makes_no_row(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        authorization: str,
+        protocol: str,
+        refusal: type[Exception],
+    ) -> None:
+        with pytest.raises(refusal):
+            _sync(container).admit(authorization, SETTING_STORE, protocol)
+
+        assert session.get(Environment, SETTING_STORE) is None
+
+    def test_put_keys_its_save_errors_by_the_settings_store(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        path = f"draft-{project.number}/plan.json"
+        _sync(container).admit(BEARER, SETTING_STORE, "2")
+
+        _sync(container).put(path, MISSPELT_PLAN.encode(), None, None)
+
+        assert {
+            error.environment_id for error in session.scalars(select(SaveError))
+        } == {SETTING_STORE}

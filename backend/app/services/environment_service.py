@@ -7,7 +7,8 @@ it started, but the store at its update. The claim is `server_started_at`, set w
 create scheduled the bring-up, and `started_pod_at`, the `pod.startedAt` that
 bring-up settled on (D12; DB 233). An environment Pilot created is its own,
 its use, `server_created_at` and `repo` set (DB 239, 644); the pool's rules
-are the pool's module (`EnvironmentPool`). The shutdown timer stops an
+are the pool's module (`EnvironmentPool`), the store's the store's
+(`EnvironmentStore`). The shutdown timer stops an
 environment only while it is not exempt, no Session is `running` or `starting`
 there, and its pod is still the claim's — on one of Pilot's own, whose every
 pod is Pilot's, whatever pod runs there. On any other, a pod gone,
@@ -15,9 +16,10 @@ another's or unknown ends the claim with no stop, at the tick or at a settled
 start; the claim's three columns, its deadline `stop_due_at` among them, end
 together. The fleet consumer writes none of them (§13.1).
 
-Nothing that is not Pilot's own is reset but the store, which the store's
-update stops and resets (`StoreUpdater`), named by STORE_ENVIRONMENT_ID alone:
-the one reset of an environment Pilot did not create (F144.3; DB 239).
+Nothing that is not Pilot's own is reset but the store `STORE_ENVIRONMENT_ID`
+names while the record names none (`EnvironmentStore`), which the store's
+update stops and resets (`StoreUpdater`): the one reset of an environment Pilot
+did not create (F144.3; DB 239).
 """
 
 import logging

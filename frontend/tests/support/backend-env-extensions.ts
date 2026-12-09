@@ -14,10 +14,6 @@ export const FAKE_CONTROLLER_TOKEN = 'playwright-fake-controller';
 // the fake checks.
 export const FAKE_COLLECTOR_TOKEN = 'playwright-fake-collector';
 
-// Invented: the store's environment, where every chat's session runs, in the backend's fake
-// (tests/support/chats.ts puts it there).
-export const STORE_ENVIRONMENT = 'playwright-store';
-
 // More work items than a worker's specs start.
 const UNBOUNDED_WORK = 10_000;
 
@@ -46,7 +42,6 @@ export function loadAppBackendEnv(backendUrl: string): NodeJS.ProcessEnv {
     // its own: the slot across every project never closes, and one project's closes at 3.
     WORK_PARALLELISM_MAX: String(UNBOUNDED_WORK),
     PROJECT_PARALLELISM_MAX: '3',
-    STORE_ENVIRONMENT_ID: STORE_ENVIRONMENT,
     WAIT_QUIET_WINDOW_SECONDS: String(NO_BATCH_SECONDS),
     // The backend's VAPID key, minted for it, as no key is committed. It pushes to subscriptions its
     // own fake push service issues, mounted under /api/testing/push-service in testing mode

@@ -73,12 +73,20 @@ class ServiceUserSchema(BaseModel):
 
 
 class InventedEnvironmentSchema(BaseModel):
-    """An environment of the record, by its KubeCoder id and its name."""
+    """An environment of the record, by its KubeCoder id and its name, and
+    whether it is the store the record names."""
 
     id: str = Field(
         description="The KubeCoder environment id", examples=["example-env-1"]
     )
     name: str = Field(description="The environment's name", examples=["Example-1"])
+    store: bool = Field(
+        default=False,
+        description=(
+            "Whether it is the store: Pilot's own of use `store`, as the store's"
+            " update records the store it creates, exempt from the node's cap"
+        ),
+    )
 
 
 class InventedNoteSchema(BaseModel):

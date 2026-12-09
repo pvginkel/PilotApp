@@ -1,10 +1,11 @@
 """Environment rows and the records around them, for the tests of the core
-of Pilot's environments and of its pool."""
+of Pilot's environments, of its pool and of its store."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from dependency_injector import providers
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,8 @@ from app.models import Document, Environment, Item, Project, User
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState, UserKind
 from app.services.container import ServiceContainer
+from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 
 STOP_AFTER = timedelta(minutes=30)
 DELETE_AFTER = timedelta(days=7)
@@ -113,6 +116,42 @@ def pool_environment(
     db.add(row)
     db.flush()
     return row
+
+
+def store_environment(
+    db: Session,
+    env_id: str = STORE_ENVIRONMENT_ID,
+    *,
+    name: str = "PilotProjects",
+    exempt: bool = True,
+    state: str | None = "running",
+    seen: bool = True,
+) -> Environment:
+    """The row of the store the record names: Pilot's own of use `store`,
+    created from the store's repository as the store's update records the one
+    it creates, as the fleet reports it `state`; not `seen`, no report has
+    reached it."""
+    now = datetime.now(UTC)
+    row = Environment(
+        id=env_id,
+        name=name,
+        exempt=exempt,
+        last_state=state,
+        last_seen_at=now if seen else None,
+        use_code=EnvironmentUse.STORE,
+        server_created_at=now - timedelta(days=1),
+        repo=STORE_REPOSITORY,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def names_the_store(container: ServiceContainer, env_id: str) -> None:
+    """`STORE_ENVIRONMENT_ID` names `env_id`, the store while the record names
+    none: the container's store, for every service the test builds after this
+    (the test's isolation takes the override off)."""
+    container.environment_store.override(providers.Object(EnvironmentStore(env_id)))
 
 
 def registered_document(

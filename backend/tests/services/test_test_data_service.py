@@ -55,6 +55,7 @@ from app.models.reference import (
     AnswerChannel,
     AttachmentSource,
     DocumentRole,
+    EnvironmentUse,
     ProgressState,
     ProjectState,
     SessionState,
@@ -79,6 +80,7 @@ from app.schemas.testing_record import (
 from app.services import test_data_service
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
+from app.services.environment_store import STORE_REPOSITORY, recorded_store
 from app.services.project_service import project_name
 from app.services.scenario_service import HISTORY, HISTORY_DAYS
 from app.services.session_record_service import read_records
@@ -764,6 +766,32 @@ class TestEnvironment:
 
         environment = session.get_one(Environment, "example-env-2")
         assert (environment.name, environment.exempt) == ("Example-2", False)
+
+    def test_the_store_is_pilots_own_from_the_stores_repository_and_exempt(
+        self, container: ServiceContainer, session: DbSession
+    ) -> None:
+        container.test_data_service().environment(
+            "example-store-1", "PilotProjects", store=True
+        )
+
+        environment = session.get_one(Environment, "example-store-1")
+        assert (
+            environment.use_code,
+            environment.repo,
+            environment.exempt,
+            environment.server_created_at is not None,
+        ) == (EnvironmentUse.STORE, STORE_REPOSITORY, True, True)
+        assert recorded_store(session) == "example-store-1"
+
+    def test_a_second_store_is_refused(
+        self, container: ServiceContainer, store: Environment
+    ) -> None:
+        with pytest.raises(InvalidOperationException) as raised:
+            container.test_data_service().environment(
+                "example-store-2", "PilotProjects", store=True
+            )
+
+        assert raised.value.cause == f"the record names the store {store.id} already"
 
     def test_an_id_taken_is_refused(
         self, container: ServiceContainer, environment: Environment

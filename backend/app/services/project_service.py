@@ -875,7 +875,7 @@ class ProjectService:
         Refused while Pilot writes, while nothing is drafted or while the
         draft has no valid slug, never for an ask it leaves open (F48.1);
         for a project that is no draft, or is archived; and while no
-        controller or no store environment is configured, which the setup
+        controller is configured or Pilot has no store, which the setup
         needs.
         """
         # Pilot's writing is read under the open chat's lock: a message's

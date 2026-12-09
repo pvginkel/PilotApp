@@ -33,10 +33,13 @@ from app.services.supervisor import LoopHandle
 from app.services.wait_batcher import WaitBatcher
 from app.services.wait_service import ReportedTransition
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.starts import configured_starts
 from tests.support.supervisor import WAIT_SECONDS, Supervise, wait_until
+
+pytestmark = pytest.mark.usefixtures("store")
 
 AT = datetime(2026, 10, 27, 9, 30, 15, tzinfo=UTC)
 FOLDER = "/work/Projects/soup-club"
@@ -524,6 +527,7 @@ def _committed_fired(container: ServiceContainer) -> uuid.UUID:
     """An open project's card wait fired past the quiet window, committed;
     the wait's id."""
     with scoped_session(container) as db:
+        store_environment(db)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",

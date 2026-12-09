@@ -33,10 +33,11 @@ from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import ChatWriter, close_chat, open_chat
-from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.starts import configured_starts
 from tests.support.store_updates import hold
 from tests.support.supervisor import Supervise
+
+pytestmark = pytest.mark.usefixtures("store")
 
 SUBJECT = "subject-ada"
 
@@ -124,7 +125,7 @@ def starts(container: ServiceContainer, supervise: Supervise) -> Iterator[None]:
         usage_halts=container.usage_halts(),
         pilot_server=container.pilot_server(),
         controller_configured=True,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
     container.session_start_service.override(providers.Object(starting))
     try:

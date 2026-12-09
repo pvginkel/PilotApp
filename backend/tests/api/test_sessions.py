@@ -41,7 +41,7 @@ from app.services.sse_connection_manager import SSEConnection, SSEConnectionMana
 from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.environments import reported_environment
 from tests.support.supervisor import Supervise, metric_value
 
 LOCAL_ADMIN = "local-user"
@@ -711,7 +711,7 @@ def _starts(
         usage_halts=container.usage_halts(),
         pilot_server=container.pilot_server(),
         controller_configured=controller_configured,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
 
 
@@ -1317,10 +1317,12 @@ class TestResumeSession:
         session: DbSession,
         person: User,
         project: Project,
-        environment: Environment,
         project_session: models.Session,
     ) -> None:
-        # F86.9: no repository, in an environment Pilot did not create.
+        # F86.9: no repository, in an environment Pilot did not create; the
+        # record's store is one Pilot created.
+        environment = reported_environment(session, started=False)
+        project_session.environment_id = environment.id
         run = _work_item(
             container, session, project, project_session, SessionState.STOPPED
         )

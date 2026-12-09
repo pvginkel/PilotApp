@@ -14,9 +14,9 @@ is asked (`lift_requested_at`):
    it, the store's stop ends what is left as a stop made elsewhere. One gone
    `running` or `starting` since is stopped before the column is written.
 2. `reset_at`: the store stopped, reset and started by
-   `EnvironmentService.reset` with STORE_ENVIRONMENT_ID, its Environment row
-   made first when it has none; written once the reset returns with the store
-   running. The step takes a turn across processes (`advisory_turn`): a
+   `EnvironmentService.reset`, the store as it stands then (`EnvironmentStore`),
+   its Environment row made first when it has none; written once the reset
+   returns with the store running. The step takes a turn across processes (`advisory_turn`): a
    second process's waits for the first's and then finds `reset_at` written,
    rather than stopping the store the first is bringing up. A refusal, a
    settle other than running or any other failure the controller answers is
@@ -71,6 +71,7 @@ from app.models.reference import SessionState, UserKind
 from app.services.advisory_turn import advisory_turn
 from app.services.controller_client import ControllerUnreachable
 from app.services.environment_service import EnvironmentService
+from app.services.environment_store import NO_STORE, EnvironmentStore
 from app.services.handing import hand_over, sides
 from app.services.job_service import TURN_ENDING
 from app.services.session_start_service import SessionStartService
@@ -116,7 +117,7 @@ class StoreUpdater:
         supervisor: Supervisor,
         environment_service: EnvironmentService,
         session_start_service: SessionStartService,
-        store_environment_id: str,
+        environment_store: EnvironmentStore,
         turn_wait_seconds: float = TURN_WAIT_SECONDS,
         turn_poll_seconds: float = TURN_POLL_SECONDS,
     ) -> None:
@@ -130,7 +131,7 @@ class StoreUpdater:
             environment_service: Makes the store's row and resets the store
             session_start_service: Stops the store's sessions, and releases
                 the held starts and sends the nudges at the lift
-            store_environment_id: The store, the one environment the update
+            environment_store: The store, the one environment the update
                 resets
             turn_wait_seconds: The bound of the wait for the stopped turns
             turn_poll_seconds: The wait between two reads of them
@@ -139,7 +140,7 @@ class StoreUpdater:
         self._supervisor = supervisor
         self._environments = environment_service
         self._starts = session_start_service
-        self._store = store_environment_id
+        self._stores = environment_store
         self._turn_wait = turn_wait_seconds
         self._turn_poll = turn_poll_seconds
         self._lock = threading.Lock()
@@ -246,9 +247,9 @@ class StoreUpdater:
             )
 
     def _reset(self, update_id: int) -> None:
-        """Phase 2, in the reset's turn: the store reset, then `reset_at`; a
-        failure the controller answers the row's `error`, and raised for the
-        backoff."""
+        """Phase 2, in the reset's turn: the store reset, then `reset_at`; no
+        store, or a failure the controller answers, the row's `error`, and
+        raised for the backoff."""
         with advisory_turn(self._container.session_maker(), RESET_LOCK, 0):
             with scoped_session(self._container) as db:
                 update = _locked(db, update_id)
@@ -257,8 +258,11 @@ class StoreUpdater:
                 update.error = None
             try:
                 with scoped_session(self._container) as db:
-                    self._environments.ensure_environment(db, self._store)
-                self._environments.reset(self._store)
+                    store = self._stores.store_id(db)
+                    if store is None:
+                        raise ExternalServiceException("reset the store", NO_STORE)
+                    self._environments.ensure_environment(db, store)
+                self._environments.reset(store)
             except ControllerUnreachable:
                 raise
             except ExternalServiceException as error:
@@ -272,9 +276,7 @@ class StoreUpdater:
                 if _resetting(update):
                     update.reset_at = datetime.now(UTC)
                     logger.info(
-                        "The store's update %s: reset the store %s",
-                        update_id,
-                        self._store,
+                        "The store's update %s: reset the store %s", update_id, store
                     )
 
     def _lift(self, update_id: int) -> None:

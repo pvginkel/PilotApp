@@ -1,6 +1,7 @@
 """Testing endpoints that make the record's states the UI cannot make
 (TEST-6): people who never signed in, a service user's row as
-`create-service-user` makes it (DB 338), environments, projects in every
+`create-service-user` makes it (DB 338), environments, the store the record
+names among them, projects in every
 standing, with members, a plan, their opening and open items, every project
 the list shows archived at once by its flag alone and brought back so, the items a
 project's session adds, an agent's saves of them and of the project's draft,
@@ -208,17 +209,19 @@ def create_service_user(
 def create_environment(
     test_data_service: TestDataService = Provide[ServiceContainer.test_data_service],
 ) -> Any:
-    """Put an environment Pilot has touched on the record.
+    """Put an environment Pilot has touched on the record, the store the
+    record names with `store`.
 
     Returns:
         201: The environment
         400: The id or the name is missing
-        409: An environment has the id
+        409: An environment has the id, or `store` and the record names a
+            store already
     """
     data = InventedEnvironmentSchema.model_validate(request.get_json())
-    environment = test_data_service.environment(data.id, data.name)
+    environment = test_data_service.environment(data.id, data.name, store=data.store)
     return InventedEnvironmentSchema(
-        id=environment.id, name=environment.name
+        id=environment.id, name=environment.name, store=data.store
     ).model_dump(), 201
 
 

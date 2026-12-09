@@ -2719,7 +2719,7 @@ def _started(session: Session) -> str:
     return line.removeprefix("The draft: project.md, empty. ")
 
 
-@pytest.mark.usefixtures("person", "starts")
+@pytest.mark.usefixtures("person", "starts", "store")
 class TestCreateProjectByCall:
     """`POST /api/projects` as a service user: a call's draft (F150.9, F150.13;
     DB 339; V18 to V20). The successor of the refusal `test_service_user.py`
@@ -3026,7 +3026,7 @@ class TestCreateProjectByCall:
 
         assert response.status_code == 201, response.get_json()
         assert _started(session) == "Started by a call from RecipeBox-2."
-        assert session.scalars(select(Environment)).all() == []
+        assert session.scalars(select(Environment.id)).all() == [STORE_ENVIRONMENT_ID]
 
     @pytest.mark.parametrize("environment", [None, ""])
     def test_a_call_that_names_no_environment_names_none_in_its_brief(

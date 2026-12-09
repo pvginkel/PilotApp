@@ -21,6 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.models import (
@@ -46,7 +47,12 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerUnreachable, HeadlessCreateRequest
 from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService, EnvironmentStartFailed
+from app.services.environment_service import (
+    GONE,
+    EnvironmentService,
+    EnvironmentStartFailed,
+)
+from app.services.environment_store import NO_STORE
 from app.services.handing import sides
 from app.services.job_service import retry_refusal
 from app.services.pilot_server import PilotServer
@@ -64,6 +70,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.debriefs import give_debrief
+from tests.support.environments import names_the_store, store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
 from tests.support.locks import lock_waits
@@ -77,6 +84,8 @@ from tests.support.supervisor import (
     wait_until,
 )
 from tests.support.working_on import Camp
+
+pytestmark = pytest.mark.usefixtures("store")
 
 STORE_REPO = "/work/PilotProjects"
 OTHER_ENV = "example-env-2"
@@ -140,7 +149,7 @@ def _built(
         usage_halts=container.usage_halts(),
         pilot_server=pilot_server,
         controller_configured=True,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
         folder_wait_seconds=1.0,
         folder_retry_seconds=0.05,
     )
@@ -149,7 +158,7 @@ def _built(
         supervisor=supervisor,
         environment_service=environments,
         session_start_service=starts,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
         turn_wait_seconds=turn_wait,
         turn_poll_seconds=0.02,
     )
@@ -169,11 +178,11 @@ def _fleet(fake: ServedFakeController) -> None:
 
 
 def _store_row(db: DbSession) -> Environment:
-    """The store's Environment row, made once a brain session started there."""
-    row = Environment(id=STORE_ENVIRONMENT_ID, name="PilotProjects", exempt=True)
-    db.add(row)
-    db.flush()
-    return row
+    """The store the record names, its row with no report of the
+    controller's on it yet."""
+    return store_environment(
+        db, name="PilotProjects", exempt=True, state=None, seen=False
+    )
 
 
 def _person(db: DbSession) -> User:
@@ -360,7 +369,6 @@ class TestRun:
         session: DbSession,
         camp: Project,
     ) -> None:
-        _store_row(session)
         chat = _brain(container, session, camp, "chat", SessionState.RUNNING)
         starting = _brain(container, session, camp, "job", SessionState.STARTING)
         held = _brain(container, session, camp, "job", SessionState.HELD, briefed=False)
@@ -405,7 +413,6 @@ class TestRun:
         camp: Project,
     ) -> None:
         """DB 279, 335: stopped as a Chat is, and left open."""
-        _store_row(session)
         talk = _brain(container, session, camp, "conversation", SessionState.RUNNING)
         update = hold(session)
         handle = RoundsHandle(STORE_UPDATE_JOB, lambda waits: None)
@@ -424,22 +431,68 @@ class TestRun:
         assert handle.waits > 0
         assert session.get_one(Conversation, talk.id).closed_at is None
 
-    def test_a_store_never_used_has_its_row_made_from_the_controllers_report(
+    def test_a_store_no_report_has_reached_takes_the_controllers_first(
         self,
         updater: StoreUpdater,
         fake: ServedFakeController,
         session: DbSession,
+        store: Environment,
     ) -> None:
         """No brain session has started there and its sidecar never synced:
-        the reset locks the row it has made (DB 279)."""
+        the reset locks the row the report has reached (DB 279)."""
         update = hold(session)
 
         _run(updater)
 
         assert _update(session, update.id).reset_at is not None
-        row = session.get_one(Environment, STORE_ENVIRONMENT_ID)
-        assert row.exempt
+        session.refresh(store)
+        assert (store.name, store.exempt) == ("PilotProjects", True)
         assert fake.environment(STORE_ENVIRONMENT_ID).resets == 1
+
+    def test_while_the_record_names_none_it_resets_the_settings_store(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        """F170.2: the hand-made store, before the switch, its row made from
+        the controller's report on Pilot's first touch."""
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, OTHER_ENV)
+        updater = _built(container, supervise)[0]
+        update = hold(session)
+
+        _run(updater)
+
+        assert _update(session, update.id).reset_at is not None
+        row = session.get_one(Environment, OTHER_ENV)
+        assert (row.use_code, row.name) == (None, "Example-2")
+        assert fake.environment(OTHER_ENV).resets == 1
+        assert fake.environment(STORE_ENVIRONMENT_ID).resets == 0
+
+    def test_with_no_store_the_reset_is_the_updates_error(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        update = hold(session)
+
+        with pytest.raises(ExternalServiceException):
+            _run(updater)
+
+        update = _update(session, update.id)
+        assert update.reset_at is None
+        assert update.error == (
+            f"Cannot reset the store because external service failed: {NO_STORE}"
+        )
+        assert fake.environment(STORE_ENVIRONMENT_ID).resets == 0
 
     def test_a_session_gone_running_since_the_stops_is_stopped_before_stopped_at(
         self,
@@ -451,7 +504,6 @@ class TestRun:
     ) -> None:
         """A start whose gate read came before the update's commit commits
         `starting` after it."""
-        _store_row(session)
         _brain(container, session, camp, "chat", SessionState.RUNNING)
         update = hold(session)
         late: list[models.Session] = []
@@ -489,7 +541,6 @@ class TestRun:
         session: DbSession,
         camp: Project,
     ) -> None:
-        _store_row(session)
         _brain(container, session, camp, "chat", SessionState.RUNNING)
         update = hold(session)
 
@@ -515,7 +566,6 @@ class TestRun:
         session: DbSession,
         camp: Project,
     ) -> None:
-        _store_row(session)
         chat = _brain(container, session, camp, "chat", SessionState.RUNNING)
         update = hold(session)
         container.store_update_service().request_lift()
@@ -535,7 +585,6 @@ class TestRun:
     ) -> None:
         """A store that lost its exemption meets the node's cap (design 5's
         Risks): the controller's reason whole on the row, tried again."""
-        _store_row(session)
         fake.set_exempt(STORE_ENVIRONMENT_ID, False)
         fake.capped(STORE_ENVIRONMENT_ID)
         update = hold(session)
@@ -560,7 +609,6 @@ class TestRun:
         fake: ServedFakeController,
         session: DbSession,
     ) -> None:
-        _store_row(session)
         fake.settle_starts(STORE_ENVIRONMENT_ID, "error")
         update = hold(session)
 
@@ -577,7 +625,6 @@ class TestRun:
         fake: ServedFakeController,
         session: DbSession,
     ) -> None:
-        _store_row(session)
         update = hold(session)
         update.error = "the store's reset settled error"
         session.flush()
@@ -768,14 +815,15 @@ class TestLift:
         camp: Project,
         engine_events: list[EngineEvent],
         updater_log: LogWaiter,
-        monkeypatch: pytest.MonkeyPatch,
+        store: Environment,
     ) -> None:
         update = _at_lift(session)
         left = stopped_job(container, session, camp, datetime.now(UTC))
         jobs = _jobs(session)
         # The start refuses once the Retry has placed its job and marked the
         # job it retries.
-        monkeypatch.setattr(container.session_start_service(), "_store", "")
+        store.last_state = GONE
+        session.flush()
         clear_after_commit_callbacks()
 
         _run(updater)
@@ -789,8 +837,7 @@ class TestLift:
         assert _update(session, update.id).lifted_at is not None
         assert updater_log.matching(
             rf"The store's update {update.id}: left {left.id} to a person's "
-            "Retry: Cannot retry Setting up the project because no store "
-            "environment is configured"
+            f"Retry: Cannot retry Setting up the project because {NO_STORE}"
         )
         # The job keeps its Retry.
         assert (
@@ -860,7 +907,7 @@ class TestLift:
         updater: StoreUpdater,
         session: DbSession,
         person: User,
-        monkeypatch: pytest.MonkeyPatch,
+        store: Environment,
         refused: bool,
     ) -> None:
         """Left to a person's Retry, the pass is at its end, which places the
@@ -878,7 +925,8 @@ class TestLift:
         session.flush()
         if refused:
             # The start refuses the Retry's job: no store environment.
-            monkeypatch.setattr(container.session_start_service(), "_store", "")
+            store.last_state = GONE
+            session.flush()
         clear_after_commit_callbacks()
 
         _run(updater)

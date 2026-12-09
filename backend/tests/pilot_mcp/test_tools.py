@@ -74,6 +74,7 @@ from pilot_mcp.tools import STILL_RUNNING, TOOL_USE_ID_META
 from tests.support.adoption import FIRST_MENUS
 from tests.support.chats import ChatWriter, close_conversation, open_conversation
 from tests.support.debriefs import DEBRIEF, FIGURES, give_debrief, placed_notice
+from tests.support.environments import reported_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.grants import store_grants
 from tests.support.pilot_mcp import (
@@ -97,6 +98,8 @@ from tests.support.pilot_mcp import (
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
 from tests.support.workflow_views import arguments as workflow_file
+
+pytestmark = pytest.mark.usefixtures("store")
 
 PATH = "/work/Example/docs/refinement.md"
 
@@ -718,6 +721,10 @@ class TestSeedStepTimings:
         worker: models.Session,
         session: DbSession,
     ) -> None:
+        # Not the store's: the record's store has its repository.
+        worker.environment_id = reported_environment(session, started=False).id
+        session.flush()
+
         result = await call(mcp_app, "seed_step_timings", {"timings": [_PAST]})
 
         assert routes.calls[-1][1].status_code == 409

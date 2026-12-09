@@ -12,7 +12,6 @@ from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
-from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
 
 
@@ -94,6 +93,6 @@ def configured_starts_and_relays(
         usage_halts=container.usage_halts(),
         pilot_server=pilot_server,
         controller_configured=controller_configured,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
     return starts, relays

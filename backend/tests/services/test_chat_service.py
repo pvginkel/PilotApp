@@ -76,11 +76,14 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import close_chat, open_chat
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold, lift
 from tests.support.supervisor import WAIT_SECONDS, Supervise, metric_value, wait_until
+
+pytestmark = pytest.mark.usefixtures("store")
 
 MCP_URL = "https://pilot-mcp.example.com/mcp"
 STORE_REPO = "/work/PilotProjects"
@@ -226,7 +229,7 @@ def _starts(
         usage_halts=container.usage_halts(),
         pilot_server=pilot_server,
         controller_configured=controller_configured,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
     return starts, relays
 
@@ -2530,6 +2533,7 @@ def _committed(
     """A person and a project in `state`, committed; their ids. A draft's
     `project.md` names the project and its slug, so Create project takes it."""
     with scoped_session(container) as db:
+        store_environment(db, name="PilotProjects", exempt=True, state=None, seen=False)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",
@@ -2608,8 +2612,6 @@ def _committed_idle_chat(
         .name
     )
     with scoped_session(container) as db:
-        db.add(Environment(id=STORE_ENVIRONMENT_ID, name="PilotProjects", exempt=True))
-        db.flush()
         now = datetime.now(UTC)
         run = models.Session(
             project_id=project_id,

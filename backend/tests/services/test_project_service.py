@@ -102,6 +102,8 @@ from tests.support.statements import sent
 from tests.support.supervisor import Supervise
 from tests.support.working_on import Camp
 
+pytestmark = pytest.mark.usefixtures("store")
+
 ADA = AuthContext(
     subject="subject-ada", email=None, name="Ada Example", roles={"editor"}
 )

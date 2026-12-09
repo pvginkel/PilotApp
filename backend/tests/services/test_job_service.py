@@ -57,6 +57,7 @@ from app.services.supervisor import LoopHandle
 from app.services.timeline_service import work_status
 from app.services.wait_service import ReportedTransition
 from app.services.working_on import jobs_on
+from tests.support.environments import store_environment
 from tests.support.estimates import ESTIMATES
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -64,6 +65,8 @@ from tests.support.pilot_notes import a_turn, noted
 from tests.support.starts import configured_starts
 from tests.support.store_updates import hold, lift
 from tests.support.supervisor import WAIT_SECONDS, Supervise, wait_until
+
+pytestmark = pytest.mark.usefixtures("store")
 
 AT = datetime(2026, 10, 27, 9, 30, 15, tzinfo=UTC)
 FOLDER = "/work/Projects/soup-club"
@@ -804,6 +807,7 @@ class TestQueueRelease:
 def _committed_opened(container: ServiceContainer) -> uuid.UUID:
     """An open project with its opening, committed; its id."""
     with scoped_session(container) as db:
+        store_environment(db)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",

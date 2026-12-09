@@ -46,6 +46,7 @@ from app.utils.statement_cap import StatementCap
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
 from tests.support.detect_flakes import DetectFlakes
+from tests.support.environments import store_environment
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_controller import (
     ServedFakeController,
@@ -151,11 +152,11 @@ def statement_cap(statement_cap_installed: None) -> Generator[StatementCap]:
 @pytest.fixture(scope="session")
 def test_app_settings() -> AppSettings:
     """The app settings, with the store's sync configured as the fake sidecar
-    calls it, and the collector's bearer."""
+    calls it, and the collector's bearer. No `STORE_ENVIRONMENT_ID`: the store
+    is the one the record names (`environment`), as on a switched stage."""
     # The fake sidecar reads its change stream up to a heartbeat.
     return AppSettings(
         sync_token=SYNC_TOKEN,
-        store_environment_id=STORE_ENVIRONMENT_ID,
         collector_token=COLLECTOR_TOKEN,
         sync_heartbeat_seconds=0.01,
     )
@@ -219,18 +220,23 @@ def project(session: DbSession, person: User) -> Project:
 
 
 @pytest.fixture
-def environment(session: DbSession) -> Environment:
-    """An environment Pilot has touched: the store's, its row as a report of
-    the controller's left it."""
-    touched = Environment(
-        id=STORE_ENVIRONMENT_ID,
-        name="Example-1",
-        exempt=False,
-        last_seen_at=datetime.now(UTC),
+def store(session: DbSession) -> Environment:
+    """The store the record names (F170.2), with no report of the
+    controller's on its row yet: Pilot's first touch takes one
+    (`EnvironmentService.ensure_environment`)."""
+    return store_environment(
+        session, name=STORE_ENVIRONMENT_ID, exempt=False, state=None, seen=False
     )
-    session.add(touched)
+
+
+@pytest.fixture
+def environment(session: DbSession, store: Environment) -> Environment:
+    """An environment Pilot has touched: the store, its row as a report of the
+    controller's left it."""
+    store.name = "Example-1"
+    store.last_seen_at = datetime.now(UTC)
     session.flush()
-    return touched
+    return store
 
 
 @pytest.fixture

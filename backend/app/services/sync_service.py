@@ -29,6 +29,7 @@ from app.models import Environment, SaveError, SessionKind
 from app.models import Session as AgentSession
 from app.models.reference import ErrorKind, Surface
 from app.services.environment_service import EnvironmentService
+from app.services.environment_store import EnvironmentStore
 from app.services.store_updater import StoreUpdater
 
 SYNC_PROTOCOL_MIN = 2
@@ -107,6 +108,7 @@ class SyncService:
         tree_service: TreeService,
         plan_service: PlanService,
         environment_service: EnvironmentService,
+        environment_store: EnvironmentStore,
         store_updater: StoreUpdater,
     ) -> None:
         self.db = db
@@ -115,6 +117,7 @@ class SyncService:
         self.tree_service = tree_service
         self.plan_service = plan_service
         self.environment_service = environment_service
+        self.environment_store = environment_store
         self.store_updater = store_updater
 
     def admit(
@@ -131,8 +134,8 @@ class SyncService:
         not exempt.
 
         Refused, in this order: without the store's bearer, and always while
-        `SYNC_TOKEN` is empty; from an environment other than
-        `STORE_ENVIRONMENT_ID`, and always while that is empty; in a protocol
+        `SYNC_TOKEN` is empty; from an environment other than the store
+        (`EnvironmentStore`), and always while there is none; in a protocol
         version outside the accepted range. A refused call touches nothing.
         While the store has no row, or one no report has reached, a call
         let through fails, and makes none, when the controller does not
@@ -145,8 +148,8 @@ class SyncService:
             raise AuthenticationException(
                 "Cannot sync because the request does not carry the store's bearer"
             )
-        store = self.app_settings.store_environment_id
-        if not store or environment_id != store:
+        store = self.environment_store.store_id(self.db)
+        if store is None or environment_id != store:
             raise AuthorizationException(
                 f"Cannot sync from environment {environment_id!r} because it is"
                 " not the store's"
@@ -181,9 +184,7 @@ class SyncService:
         holds the path; any other value is logged, and the save is no
         Session's."""
         started = time.perf_counter()
-        environment = self.db.get_one(
-            Environment, self.app_settings.store_environment_id
-        )
+        environment = self.db.get_one(Environment, self._store())
         session = None if writer is None else self._writer(path, writer)
         answer = self.ingest_service.ingest(
             path, content, base_hash, environment, session
@@ -272,7 +273,7 @@ class SyncService:
         HOOK_WAIT_SECONDS.observe(wait_seconds)
         project = self.tree_service.project_in(folder)
         scope = (
-            SaveError.environment_id == self.app_settings.store_environment_id,
+            SaveError.environment_id == self._store(),
             SaveError.path.startswith(f"{folder}/", autoescape=True),
         )
         columns = (
@@ -300,6 +301,14 @@ class SyncService:
             [] if project is None else self.plan_service.homeless_deferrals(project)
         )
         return Checked(errors, deferrals)
+
+    def _store(self) -> str:
+        """The store's environment id, which `admit()` let the call through
+        from."""
+        store = self.environment_store.store_id(self.db)
+        # `admit()` refused every call while there was no store.
+        assert store is not None
+        return store
 
     def _writer(self, path: str, writer: str) -> AgentSession | None:
         """The Session `writer` names, when it is a brain session of the

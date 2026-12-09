@@ -1,8 +1,9 @@
 /**
  * A project's chats for a spec (F38, F40). The suite's backends start every chat's session in the
- * store environment of their fake controller (backend-env-extensions.ts), which `ready()` adds once
- * per backend, running and exempt, its tree holding the store repo, every chat session's cwd, and
- * the project's folder, which the fake requires of a boxed create (TD §4.2). A store's update
+ * store, which `recordStore()` puts on each backend before its first test, as on a switched stage:
+ * running and exempt in its fake controller, and the store its record names. `ready()` has its tree
+ * hold the store repo, every chat session's cwd, and the project's folder, which the fake requires
+ * of a boxed create (TD §4.2). A store's update
  * (store-update.ts) resets the store, clearing its tree: `ready()` puts back what it holds. A message is sent as a
  * person sends it (POST /api/projects/<id>/chat/messages): by the signed-in person, or by another
  * person on a connection of their own (`other()`); or through the composer, after `opening()`, a
@@ -19,13 +20,17 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
-import { FAKE_CONTROLLER_TOKEN, STORE_ENVIRONMENT } from './backend-env-extensions';
 import type { Controller } from './controller';
 import { slugOf } from './projects';
 
 type Sent = components['schemas']['ChatTurnSchema.f9d9b43'];
 type ChatList = components['schemas']['ChatListSchema.f9d9b43'];
 type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
+
+/** Invented: the store's environment, where every chat's session runs, in the backend's fake. */
+const STORE_ENVIRONMENT = 'playwright-store';
+/** Invented: the repository the store's environment is made from, in the backend's fake. */
+const STORE_REPOSITORY = 'example/PilotProjects';
 
 /** The states of a job's session in which the server goes on with it. */
 const IN_FLIGHT = ['held', 'starting', 'running'];
@@ -79,6 +84,29 @@ class OtherPerson {
   }
 }
 
+/**
+ * The store on the backend at `backendUrl`, once, before its first test: running and exempt in its
+ * fake controller, then the store its record names (POST /api/testing/environments), through a
+ * request context of the harness's own, signed in.
+ */
+export async function recordStore(playwright: PlaywrightWorkerArgs['playwright'], backendUrl: string): Promise<void> {
+  const request = await playwright.request.newContext({ baseURL: backendUrl });
+  try {
+    const added = await request.post('/api/testing/controller/fake/add-environment', {
+      data: { env_id: STORE_ENVIRONMENT, repo: STORE_REPOSITORY, status: 'running', exempt: true },
+    });
+    expect(added.status(), await added.text()).toBe(204);
+    const session = await request.post('/api/testing/auth/session', {
+      data: { subject: `harness-${randomUUID()}`, name: 'Harness', roles: ['editor'] },
+    });
+    expect(session.ok(), await session.text()).toBe(true);
+    const recorded = await request.post('/api/testing/environments', { data: { id: STORE_ENVIRONMENT, name: 'PilotProjects', store: true } });
+    expect(recorded.status(), await recorded.text()).toBe(201);
+  } finally {
+    await request.dispose();
+  }
+}
+
 export class Chats {
   /** The store's environment in the fake, where every chat's session runs. */
   readonly store = STORE_ENVIRONMENT;
@@ -97,13 +125,8 @@ export class Chats {
     await this.controller.putFile(this.store, `${PROJECTS}/${folder}/project.md`, '# Invented\n');
   }
 
-  /** The store in the fake, its tree holding the store repo. */
+  /** The store's tree holding the store repo. */
   async stock(): Promise<void> {
-    const response = await this.page.request.get(`${this.backendUrl}/api/testing/controller/environments/${this.store}`, {
-      headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
-    });
-    expect([200, 404], await response.text()).toContain(response.status());
-    if (response.status() === 404) await this.controller.addEnvironment(this.store, 'example/PilotProjects', { exempt: true });
     await this.controller.putFile(this.store, STORE_ROOT, '# The store\n');
   }
 

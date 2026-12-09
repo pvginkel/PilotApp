@@ -94,7 +94,8 @@ from app.services.controller_client import (
 )
 from app.services.controller_outage import ControllerOutage
 from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
+from app.services.environment_service import GONE, EnvironmentService
+from app.services.environment_store import NO_STORE
 from app.services.fake_controller import (
     CLIENT_NAME,
     FakeControllerProblem,
@@ -138,6 +139,7 @@ from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.chats import ChatWriter, open_chat
 from tests.support.debriefs import give_debrief, pass_after
+from tests.support.environments import names_the_store, store_environment
 from tests.support.estimates import ESTIMATES
 from tests.support.fake_controller import (
     FAKE_CONTROLLER_TOKEN,
@@ -159,6 +161,8 @@ from tests.support.supervisor import (
     wait_until,
 )
 from tests.support.working_on import AT, Camp
+
+pytestmark = pytest.mark.usefixtures("store")
 
 REPO = "example/Example"
 SLUG = "camp"
@@ -386,7 +390,7 @@ def _services(
         usage_halts=halts or container.usage_halts(),
         pilot_server=pilot_server,
         controller_configured=controller_configured,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
     container.session_start_service.override(providers.Object(starts))
     return starts, environments, pool, coordinator
@@ -2148,34 +2152,73 @@ class TestStoreGrants:
     controller."""
 
     def test_the_file_is_read_as_the_stores_checkout_holds_it(
-        self, starts: SessionStartService, fake: _Recording
+        self, starts: SessionStartService, fake: _Recording, session: DbSession
     ) -> None:
         store_grants(fake)
         fake.calls.clear()
 
-        assert starts.store_grants() == grants_file()
+        assert starts.store_grants(session) == grants_file()
         assert fake.calls == [
             f"GET /environments/{STORE_ENVIRONMENT_ID}/file"
             "?path=%2Fwork%2FPilotProjects%2Frules%2Fgrants.md"
         ]
 
     def test_a_stopped_stores_file_is_read_and_a_later_read_is_the_file_then(
-        self, starts: SessionStartService, fake: _Recording
+        self, starts: SessionStartService, fake: _Recording, session: DbSession
     ) -> None:
         store_grants(fake)
         assert fake.environment(STORE_ENVIRONMENT_ID).status == "stopped"
-        starts.store_grants()
+        starts.store_grants(session)
         put_grants(fake, "# The grants, rewritten — in words\n")
 
-        assert starts.store_grants() == "# The grants, rewritten — in words\n"
+        assert starts.store_grants(session) == "# The grants, rewritten — in words\n"
+
+    def test_the_settings_store_is_read_while_the_record_names_none(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: _Recording,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, OTHER_STORE)
+        starts = _services(container, supervise)[0]
+        fake.add_environment(OTHER_STORE, name="PilotProjects")
+        fake.put_file(OTHER_STORE, GRANTS_FILE, grants_file().encode())
+
+        assert starts.store_grants(session) == grants_file()
+        assert fake.calls == [
+            f"GET /environments/{OTHER_STORE}/file"
+            "?path=%2Fwork%2FPilotProjects%2Frules%2Fgrants.md"
+        ]
+
+    def test_with_no_store_it_is_refused(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        store_grants(fake)
+        fake.calls.clear()
+        store.last_state = GONE
+        session.flush()
+
+        with pytest.raises(InvalidOperationException) as refused:
+            starts.store_grants(session)
+
+        assert refused.value.message == (f"Cannot place a work item because {NO_STORE}")
+        assert fake.calls == []
 
     def test_a_checkout_without_the_file_is_the_controllers_refusal(
-        self, starts: SessionStartService, fake: _Recording
+        self, starts: SessionStartService, fake: _Recording, session: DbSession
     ) -> None:
         fake.add_environment(STORE_ENVIRONMENT_ID, name="PilotProjects")
 
         with pytest.raises(ControllerProblem) as refused:
-            starts.store_grants()
+            starts.store_grants(session)
 
         assert refused.value.problem_type is ControllerProblemType.NOT_FOUND
         assert refused.value.operation == (
@@ -2187,13 +2230,14 @@ class TestStoreGrants:
         container: ServiceContainer,
         fake: _Recording,
         supervise: Supervise,
+        session: DbSession,
     ) -> None:
         store_grants(fake)
         fake.calls.clear()
         starts = _services(container, supervise, controller_configured=False)[0]
 
         with pytest.raises(InvalidOperationException) as refused:
-            starts.store_grants()
+            starts.store_grants(session)
 
         assert refused.value.message == (
             "Cannot place a work item because no controller is configured"
@@ -2367,6 +2411,60 @@ class TestStartWorkIn:
         )
         assert session.scalars(select(Item)).all() == []
         assert session.scalars(select(models.Session)).all() == []
+
+    def test_the_settings_store_is_refused_while_the_record_names_none(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        store: Environment,
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, OTHER_STORE)
+        starts = _services(container, supervise)[0]
+        fake.add_environment(OTHER_STORE, name="PilotProjects", exempt=True)
+        starts.named_environment(session, OTHER_STORE)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            starts.start_work_in(
+                session,
+                project.id,
+                OTHER_STORE,
+                title="Renaming the badge",
+                brief=BRIEF,
+                message=BRIEF,
+                cwd=CWD,
+            )
+
+        assert str(refused.value) == (
+            f"Cannot place a work item in {OTHER_STORE} because {THE_STORE}"
+        )
+
+    def test_a_store_gone_is_not_the_store(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        store: Environment,
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+
+        work = starts.start_work_in(
+            session,
+            project.id,
+            STORE_ENVIRONMENT_ID,
+            title="Renaming the badge",
+            brief=BRIEF,
+            message=BRIEF,
+            cwd=CWD,
+        )
+
+        assert _read(session, work.id).environment_id == STORE_ENVIRONMENT_ID
 
     @pytest.mark.parametrize(
         ("standing", "refusal"),
@@ -2755,7 +2853,7 @@ class TestRunFails:
             (None, {"type": START_FAILED, "reason": run.error}),
         ]
         assert fake.calls.count(CREATE_ENVIRONMENT) == 1
-        assert session.scalars(select(Environment)).all() == []
+        assert session.scalars(select(Environment.id)).all() == [STORE_ENVIRONMENT_ID]
         assert not controller_outage.holds
 
     @pytest.mark.parametrize("status", ["error", "stopped"])
@@ -2907,7 +3005,7 @@ class TestRunFails:
         environments.run_shutdown_timer(session)
 
         _assert_failed(session, run.id)
-        assert session.scalars(select(Environment)).all() == []
+        assert session.scalars(select(Environment.id)).all() == [STORE_ENVIRONMENT_ID]
         assert [call for call in fake.calls if call.endswith("/stop")] == []
 
 
@@ -3526,6 +3624,7 @@ class TestProbe:
 
 def _committed_project(container: ServiceContainer) -> uuid.UUID:
     with scoped_session(container) as db:
+        store_environment(db)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",
@@ -9228,6 +9327,8 @@ class TestRunContinuation:
 STORE_REPO = "/work/PilotProjects"
 CAMP_FOLDER = "/work/Projects/camp"
 CHATTING = "start the chat"
+OTHER_STORE = "example-store-2"
+"""A store `STORE_ENVIRONMENT_ID` names, the record naming none."""
 
 
 def _store(fake: _Recording, status: EnvironmentStatus = "running") -> None:
@@ -9349,10 +9450,10 @@ class TestStartBrain:
         assert slotted._slots.filled(session, [project.id]) == {project.id: 2}
 
     @pytest.mark.parametrize(
-        ("configured", "store", "refusal"),
+        ("configured", "state", "refusal"),
         [
-            (False, STORE_ENVIRONMENT_ID, "no controller is configured"),
-            (True, "", "no store environment is configured"),
+            (False, "running", "no controller is configured"),
+            (True, GONE, NO_STORE),
         ],
     )
     def test_without_a_controller_or_a_store_it_is_refused(
@@ -9362,12 +9463,14 @@ class TestStartBrain:
         fake: _Recording,
         session: DbSession,
         project: Project,
+        store: Environment,
         configured: bool,
-        store: str,
+        state: str,
         refusal: str,
     ) -> None:
+        store.last_state = state
+        session.flush()
         starts = _services(container, supervise, controller_configured=configured)[0]
-        starts._store = store
 
         with pytest.raises(
             InvalidOperationException, match=f"Cannot {CHATTING} because {refusal}"
@@ -9434,6 +9537,80 @@ class TestRunBrain:
             (None, {"type": STARTING, "text": "Starting PilotProjects…"}),
             (None, CREATING),
         ]
+
+    def test_the_record_names_the_store_whatever_the_setting(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        names_the_store(container, OTHER_STORE)
+        starts = _services(container, supervise)[0]
+        _store(fake)
+        _store_tree(fake)
+
+        run = _brain(starts, session, project)
+        _run(starts, run)
+
+        assert _read(session, run.id).environment_id == STORE_ENVIRONMENT_ID
+        assert f"GET /environments/{OTHER_STORE}" not in fake.calls
+
+    def test_while_the_record_names_none_it_takes_the_settings_store(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        store: Environment,
+    ) -> None:
+        """F170.2: the hand-made store, before the switch."""
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, OTHER_STORE)
+        starts = _services(container, supervise)[0]
+        fake.add_environment(
+            OTHER_STORE, name="PilotProjects", status="running", exempt=True
+        )
+        fake.put_file(OTHER_STORE, f"{STORE_REPO}/CLAUDE.md", b"# Pilot\n")
+        fake.put_file(OTHER_STORE, f"{CAMP_FOLDER}/plan.json", b"{}")
+
+        run = _brain(starts, session, project)
+        _run(starts, run)
+
+        run = _read(session, run.id)
+        assert (run.environment_id, run.state_code) == (
+            OTHER_STORE,
+            SessionState.RUNNING,
+        )
+        row = _row(session, OTHER_STORE)
+        assert (row.use_code, row.exempt) == (None, True)
+
+    def test_a_start_that_finds_no_store_left_fails(
+        self,
+        boxing: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        store: Environment,
+    ) -> None:
+        _store(fake)
+        _store_tree(fake)
+        run = _brain(boxing, session, project)
+        store.last_state = GONE
+        session.flush()
+
+        _run(boxing, run)
+
+        failed = _assert_failed(
+            session,
+            run.id,
+            f"Cannot start the store because external service failed: {NO_STORE}",
+        )
+        assert failed.environment_id is None
+        assert fake.calls == []
 
     def test_a_store_running_already_is_not_claimed(
         self,

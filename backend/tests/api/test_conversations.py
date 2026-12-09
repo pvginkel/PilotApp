@@ -35,6 +35,8 @@ from tests.support.starts import configured_starts_and_relays
 from tests.support.store_updates import hold
 from tests.support.supervisor import Supervise
 
+pytestmark = pytest.mark.usefixtures("store")
+
 CALLER = "example-recipebox-1a2b3c"
 CALLER_SESSION = "ui-sweep-triage"
 OTHER = "example-automation-9f8e7d"
@@ -357,7 +359,7 @@ class TestOpenConversation:
             " environment, and a conversation is its calling environment's"
         )
         assert session.scalars(select(Conversation)).all() == []
-        assert session.scalars(select(Environment)).all() == []
+        assert session.scalars(select(Environment.id)).all() == [STORE_ENVIRONMENT_ID]
 
     @pytest.mark.parametrize(
         "body",

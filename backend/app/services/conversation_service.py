@@ -193,7 +193,7 @@ class ConversationService:
             InvalidOperationException: The conversation is closed, or its
                 project archived; Pilot is updating its store; a Turn of it
                 is in flight, its start held or under way included; no
-                controller or no store environment is configured
+                controller is configured, or Pilot has no store
         """
         conversation = self._conversation(conversation_id)
         project = self.db.get_one(Project, conversation.project_id)

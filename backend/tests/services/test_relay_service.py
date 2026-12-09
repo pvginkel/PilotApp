@@ -120,6 +120,7 @@ from app.utils.after_commit import (
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support import publications
 from tests.support.debriefs import give_debrief
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
 from tests.support.locks import in_thread, lock_waits
 from tests.support.starts import configured_starts
@@ -133,6 +134,8 @@ from tests.support.supervisor import (
     reconciled,
     wait_until,
 )
+
+pytestmark = pytest.mark.usefixtures("store")
 
 ENV = "env-a"
 NOTES = "/work/Example/notes.md"
@@ -4815,6 +4818,7 @@ def _committed_session(
     """A person, and an idle Session of theirs on the fake's headless session,
     committed; their ids."""
     with scoped_session(container) as db:
+        store_environment(db)
         person = User(
             kind_code=UserKind.PERSON,
             subject=SUBJECT,
@@ -4855,6 +4859,7 @@ def _committed_wait_run(
     `wait_fired` job on the fake's headless session, committed: the run's
     id, the wait's and the person's."""
     with scoped_session(container) as db:
+        store_environment(db)
         person = User(
             kind_code=UserKind.PERSON,
             subject=SUBJECT,

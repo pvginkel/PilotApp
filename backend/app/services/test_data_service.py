@@ -65,6 +65,7 @@ from app.models import Session as AgentSession
 from app.models.reference import (
     AnswerChannel,
     DocumentRole,
+    EnvironmentUse,
     ProjectState,
     SessionState,
     TransitionKind,
@@ -87,6 +88,7 @@ from app.schemas.testing_record import (
 from app.services.auth_service import AuthContext
 from app.services.clarification_service import asked, message, title
 from app.services.effect_service import EffectLine
+from app.services.environment_store import STORE_REPOSITORY, recorded_store
 from app.services.job_service import JobService
 from app.services.people_service import PeopleService
 from app.services.pilot_server import turn_running
@@ -673,21 +675,35 @@ class TestDataService:
             handle,
         )
 
-    def environment(self, environment_id: str, name: str) -> Environment:
+    def environment(
+        self, environment_id: str, name: str, *, store: bool = False
+    ) -> Environment:
         """An environment Pilot has touched, its row as a report of the
-        controller's left it.
+        controller's left it; with `store`, the store the record names, of
+        Pilot's own created from the store's repository, as the store's
+        update records the one it creates, exempt as the store is (F170.1).
 
         Raises:
             ResourceConflictException: an environment has the id.
+            InvalidOperationException: `store`, and the record names a store
+                already.
         """
         if self.db.get(Environment, environment_id) is not None:
             raise ResourceConflictException("Environment", environment_id)
+        now = datetime.now(UTC)
         environment = Environment(
-            id=environment_id,
-            name=name,
-            exempt=False,
-            last_seen_at=datetime.now(UTC),
+            id=environment_id, name=name, exempt=store, last_seen_at=now
         )
+        if store:
+            recorded = recorded_store(self.db)
+            if recorded is not None:
+                raise InvalidOperationException(
+                    f"record {environment_id} as the store",
+                    f"the record names the store {recorded} already",
+                )
+            environment.use_code = EnvironmentUse.STORE
+            environment.server_created_at = now
+            environment.repo = STORE_REPOSITORY
         self.db.add(environment)
         self.db.flush()
         return environment

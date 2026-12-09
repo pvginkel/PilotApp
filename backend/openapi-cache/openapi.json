@@ -5076,7 +5076,7 @@
         "type": "object"
       },
       "InventedEnvironmentSchema.6d6b324": {
-        "description": "An environment of the record, by its KubeCoder id and its name.",
+        "description": "An environment of the record, by its KubeCoder id and its name, and\nwhether it is the store the record names.",
         "properties": {
           "id": {
             "description": "The KubeCoder environment id",
@@ -5093,6 +5093,12 @@
             ],
             "title": "Name",
             "type": "string"
+          },
+          "store": {
+            "default": false,
+            "description": "Whether it is the store: Pilot's own of use `store`, as the store's update records the store it creates, exempt from the node's cap",
+            "title": "Store",
+            "type": "boolean"
           }
         },
         "required": [
@@ -38959,7 +38965,7 @@
     },
     "/api/testing/environments": {
       "post": {
-        "description": "Returns:     201: The environment     400: The id or the name is missing     409: An environment has the id",
+        "description": "Returns:     201: The environment     400: The id or the name is missing     409: An environment has the id, or `store` and the record names a         store already",
         "operationId": "post__api_testing_environments",
         "parameters": [],
         "requestBody": {
@@ -39009,7 +39015,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Put an environment Pilot has touched on the record.",
+        "summary": "Put an environment Pilot has touched on the record, the store the record names with `store`.",
         "tags": [],
         "x-required-role": "editor"
       }

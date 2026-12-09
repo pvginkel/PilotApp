@@ -74,6 +74,7 @@ from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
+from app.services.environment_store import recorded_store
 from app.services.fake_controller import CLIENT_NAME
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records
@@ -427,8 +428,39 @@ class TestCreateEnvironment:
         )
 
         assert response.status_code == 201
-        assert response.get_json() == {"id": "example-env-2", "name": "Example-2"}
-        assert session.get_one(Environment, "example-env-2").name == "Example-2"
+        assert response.get_json() == {
+            "id": "example-env-2",
+            "name": "Example-2",
+            "store": False,
+        }
+        environment = session.get_one(Environment, "example-env-2")
+        assert (environment.name, environment.use_code) == ("Example-2", None)
+
+    def test_the_store_the_record_names(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        response = client.post(
+            ENVIRONMENTS,
+            json={"id": "example-store-1", "name": "PilotProjects", "store": True},
+        )
+
+        assert response.status_code == 201
+        assert response.get_json()["store"] is True
+        assert recorded_store(session) == "example-store-1"
+
+    def test_a_second_store_is_409(
+        self, client: FlaskClient, store: Environment
+    ) -> None:
+        response = client.post(
+            ENVIRONMENTS,
+            json={"id": "example-store-2", "name": "PilotProjects", "store": True},
+        )
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot record example-store-2 as the store because the record names"
+            f" the store {store.id} already"
+        )
 
     def test_a_request_without_a_name_is_refused(self, client: FlaskClient) -> None:
         assert (
@@ -1675,7 +1707,7 @@ def _starts(
         usage_halts=container.usage_halts(),
         pilot_server=container.pilot_server(),
         controller_configured=controller_configured,
-        store_environment_id=STORE_ENVIRONMENT_ID,
+        environment_store=container.environment_store(),
     )
 
 
@@ -1857,6 +1889,7 @@ class TestCreateWork:
         assert self._work_items(session) == []
         assert session.get(Environment, NAMED) is None
 
+    @pytest.mark.usefixtures("store")
     def test_the_stores_environment_is_409(
         self,
         client: FlaskClient,

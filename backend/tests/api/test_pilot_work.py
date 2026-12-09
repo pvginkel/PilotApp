@@ -37,6 +37,7 @@ from app.services.controller_client import ControllerClient
 from app.services.pilot_server import token_hash
 from app.services.session_record_service import read_records
 from tests.support.debriefs import FIGURES
+from tests.support.environments import reported_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 
 DOCUMENTS = "/tools/pilot-work/documents"
@@ -1132,9 +1133,11 @@ class TestSeedStepTimings:
         session: DbSession,
         container: ServiceContainer,
         project: Project,
-        environment: Environment,
     ) -> None:
-        run = _session(session, container, project, environment)
+        # Not the store's: the record's store has its repository.
+        run = _session(
+            session, container, project, reported_environment(session, started=False)
+        )
 
         response = client.post(STEP_TIMINGS, json=_SEED, headers=_bearer())
 

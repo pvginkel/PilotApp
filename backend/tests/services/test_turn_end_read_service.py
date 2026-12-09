@@ -66,6 +66,7 @@ from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.debriefs import give_debrief
+from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.locks import in_thread, lock_waits
 from tests.support.starts import configured_starts
@@ -75,6 +76,8 @@ from tests.support.supervisor import (
     listening,
     wait_until,
 )
+
+pytestmark = pytest.mark.usefixtures("store")
 
 ENV = "env-a"
 PATH = "/work/Example/docs/refinement.md"
@@ -1213,6 +1216,7 @@ def _committed_rows(app: Flask, fake: ServedFakeController) -> tuple[uuid.UUID, 
     fake.put_file(ENV, PATH, TEXT.encode())
     container = app.container
     with scoped_session(container) as db:
+        store_environment(db)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",

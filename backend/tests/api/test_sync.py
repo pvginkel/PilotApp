@@ -39,6 +39,7 @@ from app.models import (
 from app.models.reference import ErrorKind, ProjectState, SessionState, VersionCause
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
+from app.services.environment_service import GONE
 from app.services.session_scope import STORE_REPO
 from app.services.start_gate import CHAT_KIND, JOB_KIND, WORK_KIND
 from app.services.sync_service import (
@@ -52,6 +53,7 @@ from app.services.sync_stream_service import (
     SyncStreamService,
 )
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.environments import names_the_store
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import (
     HOMELESS,
@@ -62,6 +64,11 @@ from tests.support.fake_sidecar import (
     sync_headers,
 )
 from tests.support.turns import end_turns, turn_in_flight
+
+pytestmark = pytest.mark.usefixtures("store")
+
+SETTING_STORE = "example-store-2"
+"""The store `STORE_ENVIRONMENT_ID` names, the record naming none."""
 
 ANSWERED = """---
 title: Which tent?
@@ -211,6 +218,11 @@ def _own_streams(
 def _pilot_headers(response: object) -> dict[str, str]:
     headers = response.headers  # type: ignore[attr-defined]
     return {name: value for name, value in headers if name.startswith("X-Pilot-")}
+
+
+def _setting_headers() -> dict[str, str]:
+    """The headers of a call from the store `STORE_ENVIRONMENT_ID` names."""
+    return {**sync_headers(), "X-Pilot-Environment": SETTING_STORE}
 
 
 def _configure(container: ServiceContainer, **changes: object) -> None:
@@ -375,7 +387,7 @@ class TestSyncGate:
 
     @pytest.mark.parametrize(("method", "url"), ROUTES)
     def test_a_call_without_the_bearer_is_401(
-        self, session: DbSession, client: FlaskClient, method: str, url: str
+        self, client: FlaskClient, method: str, url: str
     ) -> None:
         headers = {**sync_headers()}
         del headers["Authorization"]
@@ -384,7 +396,6 @@ class TestSyncGate:
 
         assert response.status_code == 401
         assert response.json["code"] == "AUTHENTICATION_REQUIRED"
-        assert session.get(Environment, STORE_ENVIRONMENT_ID) is None
 
     @pytest.mark.parametrize(("method", "url"), ROUTES)
     def test_a_call_with_another_bearer_is_401(
@@ -435,10 +446,11 @@ class TestSyncGate:
 
         assert _call(client, *ROUTES[1], headers).status_code == 403
 
-    def test_every_call_is_403_while_the_store_is_not_configured(
-        self, container: ServiceContainer, client: FlaskClient
+    def test_every_call_is_403_while_there_is_no_store(
+        self, session: DbSession, client: FlaskClient, store: Environment
     ) -> None:
-        _configure(container, store_environment_id="")
+        store.last_state = GONE
+        session.flush()
 
         for environment in (STORE_ENVIRONMENT_ID, ""):
             headers = {**sync_headers(), "X-Pilot-Environment": environment}
@@ -448,7 +460,6 @@ class TestSyncGate:
     @pytest.mark.parametrize("version", ["1", "3", "one", "+2", ""])
     def test_a_version_outside_the_range_is_426_with_the_range(
         self,
-        session: DbSession,
         client: FlaskClient,
         method: str,
         url: str,
@@ -460,7 +471,6 @@ class TestSyncGate:
 
         assert response.status_code == 426
         assert response.json == {"min": SYNC_PROTOCOL_MIN, "max": SYNC_PROTOCOL_MAX}
-        assert session.get(Environment, STORE_ENVIRONMENT_ID) is None
 
     def test_a_call_naming_no_version_is_426(self, client: FlaskClient) -> None:
         headers = {**sync_headers()}
@@ -491,54 +501,6 @@ class TestSyncGate:
         assert document.ingested_text is None
         assert document.published_text == ANSWERED
 
-    @pytest.mark.parametrize(("method", "url"), ROUTES)
-    def test_the_first_call_through_makes_the_stores_environment(
-        self, session: DbSession, client: FlaskClient, method: str, url: str
-    ) -> None:
-        with _call(client, method, url, sync_headers()) as response:
-            assert response.status_code == 200
-
-        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
-        assert (store.name, store.exempt) == (STORE_ENVIRONMENT_ID, False)
-
-    @pytest.mark.parametrize(("method", "url"), ROUTES)
-    def test_with_a_controller_the_first_call_takes_the_store_from_its_report(
-        self,
-        session: DbSession,
-        client: FlaskClient,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        method: str,
-        url: str,
-    ) -> None:
-        _configure(container, controller_url=fake_controller.url)
-        fake_controller.add_environment(STORE_ENVIRONMENT_ID, name="Store", exempt=True)
-
-        with _call(client, method, url, sync_headers()) as response:
-            assert response.status_code == 200
-
-        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
-        assert (store.name, store.exempt) == ("Store", True)
-
-    @pytest.mark.parametrize(("method", "url"), ROUTES)
-    def test_a_first_call_the_controller_does_not_report_is_502(
-        self,
-        session: DbSession,
-        client: FlaskClient,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        method: str,
-        url: str,
-    ) -> None:
-        _configure(container, controller_url=fake_controller.url)
-
-        response = _call(client, method, url, sync_headers())
-
-        assert response.status_code == 502
-        assert session.get(Environment, STORE_ENVIRONMENT_ID) is None
-
     def test_a_call_leaves_the_stores_environment_as_it_is(
         self, session: DbSession, client: FlaskClient, environment: Environment
     ) -> None:
@@ -555,6 +517,97 @@ class TestSyncGate:
         response = oidc_client.get(ROUTES[1][1], headers=sync_headers())
 
         assert response.status_code == 200
+
+    def test_the_settings_store_is_403_while_the_record_names_one(
+        self, container: ServiceContainer, client: FlaskClient
+    ) -> None:
+        names_the_store(container, SETTING_STORE)
+        headers = {**sync_headers(), "X-Pilot-Environment": SETTING_STORE}
+
+        assert _call(client, *ROUTES[1], sync_headers()).status_code == 200
+        assert _call(client, *ROUTES[1], headers).status_code == 403
+
+
+class TestSyncGateBySetting:
+    """The gate while the record names no store: the store is the one
+    `STORE_ENVIRONMENT_ID` names, the hand-made store before the switch, its
+    row made at its first call (F170.2)."""
+
+    @pytest.fixture(autouse=True)
+    def by_setting(
+        self, session: DbSession, container: ServiceContainer, store: Environment
+    ) -> None:
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, SETTING_STORE)
+
+    @pytest.mark.parametrize(("method", "url"), ROUTES)
+    def test_the_first_call_through_makes_the_stores_environment(
+        self, session: DbSession, client: FlaskClient, method: str, url: str
+    ) -> None:
+        with _call(client, method, url, _setting_headers()) as response:
+            assert response.status_code == 200
+
+        store = session.get_one(Environment, SETTING_STORE)
+        assert (store.name, store.exempt, store.use_code) == (
+            SETTING_STORE,
+            False,
+            None,
+        )
+
+    @pytest.mark.parametrize(("method", "url"), ROUTES)
+    def test_with_a_controller_the_first_call_takes_the_store_from_its_report(
+        self,
+        session: DbSession,
+        client: FlaskClient,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        method: str,
+        url: str,
+    ) -> None:
+        _configure(container, controller_url=fake_controller.url)
+        fake_controller.add_environment(SETTING_STORE, name="Store", exempt=True)
+
+        with _call(client, method, url, _setting_headers()) as response:
+            assert response.status_code == 200
+
+        store = session.get_one(Environment, SETTING_STORE)
+        assert (store.name, store.exempt) == ("Store", True)
+
+    @pytest.mark.parametrize(("method", "url"), ROUTES)
+    def test_a_first_call_the_controller_does_not_report_is_502(
+        self,
+        session: DbSession,
+        client: FlaskClient,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        method: str,
+        url: str,
+    ) -> None:
+        _configure(container, controller_url=fake_controller.url)
+
+        response = _call(client, method, url, _setting_headers())
+
+        assert response.status_code == 502
+        assert session.get(Environment, SETTING_STORE) is None
+
+    @pytest.mark.parametrize(
+        "refused",
+        [{"Authorization": "Bearer another-token"}, {"X-Pilot-Sync-Protocol": "3"}],
+        ids=["401", "426"],
+    )
+    def test_a_refused_call_makes_no_row(
+        self, session: DbSession, client: FlaskClient, refused: dict[str, str]
+    ) -> None:
+        response = _call(client, *ROUTES[1], {**_setting_headers(), **refused})
+
+        assert response.status_code in (401, 426)
+        assert session.get(Environment, SETTING_STORE) is None
+
+    def test_the_records_store_gone_is_403(self, client: FlaskClient) -> None:
+        assert _call(client, *ROUTES[1], sync_headers()).status_code == 403
 
 
 class TestPutFile:

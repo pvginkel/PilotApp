@@ -22,8 +22,9 @@
  * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's timeout and
  * `savedViews` saves and removes its views through the API, `customRatios` makes its ratios and
  * loads the workflow's.
- * `conditions`, the worker's, reads what the gold bar reads, and `warmFrontend` has the worker's dev
- * server serve the app once before the worker's first test. `poolGuard` fails a test where a thread of
+ * `conditions`, the worker's, reads what the gold bar reads, `store` puts the store on the worker's
+ * backend before its first test, and `warmFrontend` has the worker's dev server serve the app once
+ * before the worker's first test. `poolGuard` fails a test where a thread of
  * the worker's backend checked out a second connection of its pool while it held one, and
  * `statementCap` one where the worker's backend sent a statement over its bound.
  */
@@ -32,7 +33,7 @@
 import { expect } from '@playwright/test';
 
 import { BrowserPush } from './browser-push';
-import { Chats } from './chats';
+import { Chats, recordStore } from './chats';
 import { Collection } from './collection';
 import { Conversations } from './conversations';
 import { CustomRatios } from './custom-ratios';
@@ -103,6 +104,7 @@ interface DomainFixtures {
 
 interface DomainWorkerFixtures {
   conditions: Conditions;
+  store: void;
   warmFrontend: void;
 }
 
@@ -148,6 +150,15 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
       await conditions.outage(false);
       await use(conditions);
       await conditions.dispose();
+    },
+    { scope: 'worker', auto: true },
+  ],
+  // The store the worker's backend runs every chat's session in, the one its record names, as on a
+  // switched stage (chats.ts).
+  store: [
+    async ({ playwright, _serviceManager }, use) => {
+      await recordStore(playwright, _serviceManager.backendUrl);
+      await use();
     },
     { scope: 'worker', auto: true },
   ],

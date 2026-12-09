@@ -59,7 +59,10 @@ class AppEnvironment(BaseSettings):
     )
     STORE_ENVIRONMENT_ID: str = Field(
         default="",
-        description="The store environment's KubeCoder id, which every sync call names",
+        description=(
+            "The hand-made store's KubeCoder id: the store while the record "
+            "names none; empty for none"
+        ),
     )
     YOUTRACK_WEBHOOK_TOKEN: str = Field(
         default="",
@@ -410,8 +413,8 @@ class AppSettings(BaseModel):
     every sync call."""
 
     store_environment_id: str = ""
-    """The store environment's KubeCoder id, which every sync call names in
-    `X-Pilot-Environment`: empty refuses every sync call."""
+    """The hand-made store's KubeCoder id, the store while the record names
+    none (`EnvironmentStore`); empty for none."""
 
     youtrack_webhook_token: Annotated[str, Sensitive] = ""
     """YouTrack's webhook token, the instance's one, which each of its

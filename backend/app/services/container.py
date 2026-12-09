@@ -57,6 +57,7 @@ from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
+from app.services.environment_store import EnvironmentStore
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
 from app.services.fake_push_service import FakePushService
@@ -171,9 +172,8 @@ def start_controller_client(container: "ServiceContainer") -> None:
     """Build the controller's client, which registers its readiness check, when
     a controller is configured.
 
-    Production refuses to start without one, and any stage refuses a
-    controller with no `STORE_ENVIRONMENT_ID`. The CLI builds the app without its
-    background services and never gets here, so a migration needs no
+    Production refuses to start without one. The CLI builds the app without
+    its background services and never gets here, so a migration needs no
     controller's settings.
     """
     app_config = container.app_config()
@@ -184,13 +184,6 @@ def start_controller_client(container: "ServiceContainer") -> None:
             "CONTROLLER_URL and CONTROLLER_TOKEN must be set in production"
         )
     if app_config.controller_url is not None:
-        # Every brain session and the store's update run in the store
-        # environment: with a controller and none named, a work item's turn
-        # ends and the job after it cannot be placed (P-357).
-        if not app_config.store_environment_id:
-            raise ConfigurationError(
-                "STORE_ENVIRONMENT_ID must be set when CONTROLLER_URL is"
-            )
         container.controller_client()
 
 
@@ -408,6 +401,11 @@ class ServiceContainer(containers.DeclarativeContainer):
         delete_after_seconds=app_config.provided.environment_delete_after_seconds,
     )
     register_for_background_startup(lambda c: c.environment_pool())
+    # The store, the record's or, while it names none, the setting's (F170.2).
+    environment_store = providers.Singleton(
+        EnvironmentStore,
+        store_environment_id=app_config.provided.store_environment_id,
+    )
 
     # Temp file manager
     temp_file_manager = providers.Singleton(
@@ -505,7 +503,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         controller_configured=providers.Callable(
             lambda url: url is not None, app_config.provided.controller_url
         ),
-        store_environment_id=app_config.provided.store_environment_id,
+        environment_store=environment_store,
     )
     register_for_background_startup(lambda c: c.session_start_service())
 
@@ -517,7 +515,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         supervisor=supervisor,
         environment_service=environment_service,
         session_start_service=session_start_service,
-        store_environment_id=app_config.provided.store_environment_id,
+        environment_store=environment_store,
     )
     register_for_background_startup(lambda c: c.store_updater())
 
@@ -633,6 +631,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         tree_service=tree_service,
         plan_service=plan_service,
         environment_service=environment_service,
+        environment_store=environment_store,
         store_updater=store_updater,
     )
     sync_stream_service = providers.Singleton(
