@@ -1,10 +1,11 @@
 /**
- * Pilot's reply to one message: bare in the column, without F38.2's border, 6px in from either
- * side (D002, over the chat mockup's decision 14) — the steps, the phantom while the turn runs, a
- * failure in red — and its working state, the cue. A finished turn stays as it streamed
- * (decision 10, ruled 2026-10-18). In the chat, an ended turn closes on Pilot's avatar and its
- * time, "· Stopped" by a stopped turn's and "· Failed" in red by a failed one's (F44), then the
- * copy of what Pilot said in it, its texts as written, a blank line apart.
+ * The reply to one message, its party's, Pilot's in each of the project's uses: bare in the column,
+ * without F38.2's border, 6px in from either side (D002, over the chat mockup's decision 14) — the
+ * steps, the phantom while the turn runs, a failure in red — and its working state, the cue. A
+ * finished turn stays as it streamed (decision 10, ruled 2026-10-18). In the chat, an ended turn
+ * closes on the party's avatar and its time, "· Stopped" by a stopped turn's and "· Failed" in red
+ * by a failed one's (F44), then the copy of what the party said in it, its texts as written, a
+ * blank line apart.
  */
 
 import { CircleAlert } from 'lucide-react';
@@ -18,6 +19,7 @@ import { CopyButton } from '@/components/shared/copy-button';
 import { Time } from '@/components/shared/time';
 import { useNow } from '@/hooks/use-now';
 import { cn } from '@/lib/utils';
+import type { Party } from './party';
 import { PhantomReply } from './phantom-reply';
 import { ReplySteps } from './reply-steps';
 import { StepLine } from './step-line';
@@ -61,9 +63,9 @@ export function ReplyBody({
  * message's record, else, where no person sent one, from the turn's first record; a wait on a
  * background task with the time since the model's turn ended on it.
  */
-export function ReplyCue({ sessionId, turn, phantom }: { sessionId: string; turn: TurnView; phantom: Phantom | null }) {
+export function ReplyCue({ sessionId, party, turn, phantom }: { sessionId: string; party: Party; turn: TurnView; phantom: Phantom | null }) {
   const now = useNow();
-  const activity = activityOf(turn, phantom);
+  const activity = activityOf(turn, phantom, party.waiting);
   if (activity.since !== undefined) {
     return <WorkingCue activity={{ ...activity, phase: `${activity.phase} · ${duration(now - Date.parse(activity.since))}` }} />;
   }
@@ -72,9 +74,10 @@ export function ReplyCue({ sessionId, turn, phantom }: { sessionId: string; turn
   return <WorkingCue activity={{ ...activity, phase: `Thinking · ${duration(now - since)}` }} />;
 }
 
-/** Pilot's reply in the chat: its body, the cue while its turn runs, and its end once it has ended. */
+/** The party's reply in the chat: its body, the cue while its turn runs, and its end once it has ended. */
 export function PilotReply({
   sessionId,
+  party,
   turn,
   phantom,
   liveFrom,
@@ -82,6 +85,8 @@ export function PilotReply({
 }: {
   /** The chat's session, whose turn it is. */
   sessionId: string;
+  /** Who answers. */
+  party: Party;
   turn: TurnView;
   phantom: Phantom | null;
   liveFrom: number | null;
@@ -93,12 +98,12 @@ export function PilotReply({
       <ReplyBody turn={turn} phantom={phantom} liveFrom={liveFrom} streamed={streamed} />
       {turn.state === 'running' ? (
         <div className="mx-1.5">
-          <ReplyCue sessionId={sessionId} turn={turn} phantom={phantom} />
+          <ReplyCue sessionId={sessionId} party={party} turn={turn} phantom={phantom} />
         </div>
       ) : (
         turn.endedAt !== undefined && (
           <div className="mx-1.5 mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="chat.pilot.end">
-            <Avatar who="pilot" size="xs" />
+            <Avatar who={party.avatar} size="xs" />
             <Time at={turn.endedAt} format="clock" />
             {turn.state === 'interrupted' && <span>· Stopped</span>}
             {turn.state === 'failed' && <span className="text-destructive-text">· Failed</span>}

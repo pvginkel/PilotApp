@@ -16,6 +16,7 @@
 import type { AnimationEvent, MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ScrollText, Square } from 'lucide-react';
+import { PILOT } from '@/components/chat/party';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -94,7 +95,7 @@ function Stop({ conversationId }: { conversationId: string }) {
       className="btn btn-ghost btn-sm btn-icon conversation-stop"
       disabled={stopping.pending}
       onClick={() => void stopping.act()}
-      title="Stop Pilot’s answer"
+      title={PILOT.stop}
       aria-label="Stop"
       data-testid="timeline.conversation.stop"
     >

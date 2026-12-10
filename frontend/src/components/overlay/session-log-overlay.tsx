@@ -27,6 +27,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, CircleAlert, RotateCw, ScrollText, Square } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
 import { quoteOfItem } from '@/components/chat/discuss-quotes';
+import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/pilot-reply';
 import { StepLine } from '@/components/chat/step-line';
 import { WorkingCue } from '@/components/chat/working-cue';
@@ -299,7 +300,7 @@ function Cue({ work, sessionId, last, stream }: { work: Work; sessionId: string;
   if (work.state === 'held' && work.held_reason !== null) {
     return <WorkingCue activity={{ kind: 'waiting', phase: heldReasonLabel(work.held_reason, work.held_running) }} animate={false} />;
   }
-  if (last?.state === 'running') return <ReplyCue sessionId={sessionId} turn={last} phantom={stream.phantom} />;
+  if (last?.state === 'running') return <ReplyCue sessionId={sessionId} party={PILOT} turn={last} phantom={stream.phantom} />;
   const activity: Activity =
     work.state === 'running' ? { kind: 'waiting', phase: 'Waiting for Pilot' } : { kind: 'starting', phase: 'Starting' };
   return <WorkingCue activity={activity} />;

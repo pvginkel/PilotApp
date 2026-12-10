@@ -1,14 +1,15 @@
 /**
  * The chat's dividers, the timeline mockup's, a line each side of the words: where a chat closed,
- * "Chat closed · <time>" (F130.1), its cause not shown, a conversation's "Conversation closed ·
- * <time>" (F150.12), and the definition chat's closed at Create project the line alone, with no
- * label; and a day's first message, the day (F38.2).
+ * what its use calls it, "closed" and the time, the project chat's "Chat closed · <time>" (F130.1)
+ * and a conversation's "Conversation closed · <time>" (F150.12), its cause not shown, and the
+ * definition chat's closed at Create project the line alone, with no label; and a day's first
+ * message, the day (F38.2).
  */
 
 import { Time } from '@/components/shared/time';
 import type { CloseCause } from '@/lib/chat/records';
 
-export function SessionSeparator({ at, cause, what }: { at: string; cause: CloseCause; what: 'Chat' | 'Conversation' }) {
+export function SessionSeparator({ at, cause, called }: { at: string; cause: CloseCause; called: string }) {
   if (cause === 'created') return <hr className="my-2 border-border" data-testid="chat.closed" data-cause={cause} />;
   return (
     <div
@@ -17,7 +18,7 @@ export function SessionSeparator({ at, cause, what }: { at: string; cause: Close
       data-cause={cause}
     >
       <span>
-        {what} closed · <Time at={at} format="clock" />
+        {called} closed · <Time at={at} format="clock" />
       </span>
     </div>
   );

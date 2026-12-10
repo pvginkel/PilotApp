@@ -16,6 +16,7 @@
 import { useMemo, useRef, type RefObject } from 'react';
 import { Square } from 'lucide-react';
 import { ChatSection } from '@/components/chat/chat-section';
+import { PILOT } from '@/components/chat/party';
 import type { ChatPeople } from '@/components/chat/people';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
@@ -88,7 +89,7 @@ function Stop({ projectId, conversationId }: { projectId: string; conversationId
       className="btn btn-ghost btn-sm btn-icon"
       disabled={stopping.pending}
       onClick={() => void stopping.act()}
-      title="Stop Pilot’s answer"
+      title={PILOT.stop}
       aria-label="Stop"
       data-testid="conversation.stop"
     >
@@ -105,7 +106,7 @@ function Transcript({ conversation, body }: { conversation: Conversation; body: 
   const people = useMemo<ChatPeople>(() => ({ me: '', who: () => ({ name: environment.name, initials: null, slot: null }) }), [environment.name]);
   return (
     <div ref={wrapper} className="flex flex-col gap-4 text-base/[1.6]" data-testid="conversation" data-conversation={conversation.id}>
-      <ChatSection chat={conversation} what="Conversation" people={people} />
+      <ChatSection chat={conversation} party={PILOT} called="Conversation" people={people} />
     </div>
   );
 }

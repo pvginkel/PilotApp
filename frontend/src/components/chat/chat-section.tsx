@@ -1,12 +1,12 @@
 /**
  * One chat as the Chat tab shows it (F38.2, F40): its records streamed from the first while it
- * shows (F40.3), as the view builds them — each person's message, Pilot's reply to it, the cue while
- * Pilot answers — a date divider over its first message and over each the day turns at, the
- * phantom on its turn in flight, and the line where it closed (F130.1). What comes live
- * fades in, what loads does not. A turn its records leave open ended when Pilot no longer answers.
- * The project's latest chat is given the messages sent from this page that no record shows yet
- * (use-stand-ins.ts): open, it shows them at its end, and a record that brings one takes its place,
- * with no fade.
+ * shows (F40.3), as the view builds them — each person's message, the party's reply to it, the cue
+ * while the party answers — a date divider over its first message and over each the day turns at,
+ * the phantom on its turn in flight, and the line where it closed (F130.1). What comes live fades
+ * in, what loads does not. A turn its records leave open ended when the party no longer answers.
+ * Its use gives the party and what the line where it closed calls it. The latest chat its composer
+ * sends to is given the messages sent from this page that no record shows yet (use-stand-ins.ts):
+ * open, it shows them at its end, and a record that brings one takes its place, with no fade.
  * Asked to go to one of its records, it finds the message of the turn holding it once its stream has
  * read that far: the latest message at or before it (F42.3).
  * A conversation of a calling session's reads so too (F150.24; conversation-overlay.tsx): its
@@ -22,16 +22,19 @@ import { useSessionTransport } from '@/hooks/use-session-transport';
 import { day, dayKey } from '@/lib/chat/format';
 import { buildChatView } from '@/lib/chat/view';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
+import type { Party } from './party';
 import type { ChatPeople } from './people';
 import { PersonMessage, StandIns } from './person-message';
 import { PilotReply } from './pilot-reply';
 import { DateDivider, SessionSeparator } from './session-separator';
 
 interface ChatSectionProps {
-  /** The chat, or a conversation, by its session, whether Pilot answers in it and its close. */
+  /** The chat, or a conversation, by its session, whether its party answers in it and its close. */
   chat: Pick<Chat, 'id' | 'answering' | 'closed_at'>;
-  /** What the line where it closed calls it; a chat by default. */
-  what?: 'Chat' | 'Conversation';
+  /** Who answers in it. */
+  party: Party;
+  /** What the line where it closed calls it: "Chat", "Conversation". */
+  called: string;
   people: ChatPeople;
   /** The number of a record of the chat to go to: `onFound` is given the message of its turn, and that message's number. */
   goTo?: number;
@@ -39,7 +42,7 @@ interface ChatSectionProps {
   /** The messages flashing, by `messageKey`, and the end of one's flash. */
   flashing?: ReadonlySet<string>;
   onFlashed?: (key: string) => void;
-  /** The project's stand-ins, where the chat is its latest. */
+  /** The stand-ins of its composer, where it is the latest chat that composer sends to. */
   standIns?: readonly StandIn[];
 }
 
@@ -48,7 +51,7 @@ const NO_STAND_INS: readonly StandIn[] = [];
 /** The key a message of a chat flashes by. */
 export const messageKey = (chatId: string, seq: number) => `${chatId}:${seq}`;
 
-export function ChatSection({ chat, what = 'Chat', people, goTo, onFound, flashing, onFlashed, standIns = NO_STAND_INS }: ChatSectionProps) {
+export function ChatSection({ chat, party, called, people, goTo, onFound, flashing, onFlashed, standIns = NO_STAND_INS }: ChatSectionProps) {
   const { isConnected } = useSseContext();
   const stream = useChatStream(useSessionTransport(), chat.id);
   useUiStateInstrumentation('chat.section', {
@@ -95,7 +98,7 @@ export function ChatSection({ chat, what = 'Chat', people, goTo, onFound, flashi
   return (
     <>
       {items.map((item) => {
-        if (item.kind === 'closed') return <SessionSeparator key={item.key} at={item.at} cause={item.cause} what={what} />;
+        if (item.kind === 'closed') return <SessionSeparator key={item.key} at={item.at} cause={item.cause} called={called} />;
         const { turn } = item;
         const { person } = turn;
         const at = person?.at ?? turn.startedAt;
@@ -116,6 +119,7 @@ export function ChatSection({ chat, what = 'Chat', people, goTo, onFound, flashi
             {replied && (
               <PilotReply
                 sessionId={chat.id}
+                party={party}
                 turn={turn}
                 phantom={item === last && turn.state === 'running' ? stream.phantom : null}
                 liveFrom={stream.liveFrom}

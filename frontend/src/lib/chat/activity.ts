@@ -40,7 +40,8 @@ function runningIn(steps: Step[]): Activity | null {
   return null;
 }
 
-export function activityOf(turn: TurnView, phantom: Phantom | null): Activity {
+/** `waiting` is the cue before the turn's first step, its party's: "Waiting for Pilot". */
+export function activityOf(turn: TurnView, phantom: Phantom | null, waiting: string): Activity {
   if (phantom?.block === 'tool_use') return { kind: 'tool', phase: 'Working' };
   if (turn.background) {
     const { type, description, since } = turn.background;
@@ -52,6 +53,6 @@ export function activityOf(turn: TurnView, phantom: Phantom | null): Activity {
   if (line?.type === 'starting' || line?.type === 'restarting') return { kind: 'starting', phase: phaseOf(line.text) };
   const running = runningIn(turn.steps);
   if (running) return running;
-  if (!turn.steps.length) return { kind: 'waiting', phase: 'Waiting for Pilot' };
+  if (!turn.steps.length) return { kind: 'waiting', phase: waiting };
   return { kind: 'working', phase: 'Working' };
 }

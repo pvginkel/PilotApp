@@ -31,6 +31,7 @@ import { ScrollBar } from '@/components/shared/scroll-bar';
 import { useFlashes } from '@/components/timeline/flash';
 import { useChatReach } from '@/hooks/use-chat-reach';
 import { useChatSeen, useProjectChats } from '@/hooks/use-chats';
+import { composerField } from '@/hooks/use-discuss';
 import { useChatPlace, type ChatPlace } from '@/hooks/use-in-chat';
 import { useKeptLine } from '@/hooks/use-kept-line';
 import { usePerson } from '@/hooks/use-self';
@@ -40,9 +41,10 @@ import type { components } from '@/lib/api/generated/types';
 import { cn } from '@/lib/utils';
 import { ChatEmptyState, type ChatHome } from './chat-empty-state';
 import { ChatSection, messageKey } from './chat-section';
-import { Composer } from './composer';
+import { PILOT } from './party';
 import { chatPeople } from './people';
 import { StandIns } from './person-message';
+import { ProjectComposer } from './project-composer';
 
 type Member = components['schemas']['ProjectHeadSchema.e86ccd6.MemberSchema'];
 
@@ -62,7 +64,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
   const people = useMemo(() => chatPeople(person, members), [person, members]);
   const chats = typeof read === 'string' ? null : read.chats;
   const { from, setFrom } = useChatReach(projectId, chats, reading);
-  const standIns = useStandIns(projectId);
+  const standIns = useStandIns(composerField(projectId));
   // A message goes to the project's latest chat while it is open, and opens one otherwise.
   const latest = chats?.at(-1);
   const opens = latest === undefined || latest.closed_at !== null;
@@ -121,7 +123,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
       container={container}
       wrapper={wrapper}
       composer={
-        <Composer
+        <ProjectComposer
           projectId={projectId}
           home={home}
           answering={chats?.at(-1)?.answering ?? false}
@@ -153,6 +155,8 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
             <ChatSection
               key={chat.id}
               chat={chat}
+              party={PILOT}
+              called="Chat"
               people={people}
               goTo={place?.chat === chat.id ? place.seq : undefined}
               onFound={found}
