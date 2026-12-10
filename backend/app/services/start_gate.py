@@ -1,32 +1,30 @@
 """The gate every start passes (design 2 §13.4, §13.5, §8.2, D11; design 5
-D3; F141.5, F143.4, F59.2, F135, F144.2; DB 229, 243, 266, 282).
+D3; design 7 decision 3; F141.5, F143.4, F59.2, F135, F144.2; DB 229, 243,
+266, 282).
 
-A work item's start is held while a usage halt holds, the week's or the
-five-hour's (`UsageHalts`), a job's, a Chat's and a Conversation's never. A
-start is held while its project is paused, a Chat's and a Conversation's
-never (F141.4; DB 335), nor
-the setup's, a Retry's included, which runs under the pause Create project
-writes (D083); a job's, a Chat's and a Conversation's, never a work item's,
-while a Store
-Update is unlifted (`store_update_service.unlifted`), the hold on the
-store's work; while the
-controller is unreachable; a work item's alone while
-no slot is free: the work items running or starting across every Project
-number the cross-project maximum, or those of its Project the per-project
-one; a job's alone while another job of its Project is before it (`queued`);
-and a work item's alone while another Session runs or starts on the
-conversation it resumes, in its Environment (`carried`; DB 183): a run's
-continuation and its clarification run each wait for the other's turn to
-end. Where more than one holds, the halt comes first, the week's before the
-five-hour's, then the pause, then the store's update, then the outage — the
-halts, the update and the outage the gold bar's —, then the slot, then the
-queue, then the conversation.
+Which of its reasons can hold a start is the start's use's
+(`SessionUse.gate`); the gate reads them in its own order. A start is held
+while a usage halt holds (`UsageHalts`), the week's or the five-hour's; while
+its project is paused, a setup's never, a Retry's included, which runs under
+the pause Create project writes (D083); while a Store Update is unlifted
+(`store_update_service.unlifted`), the hold on the store's work; while the
+controller is unreachable; while no slot is free: the work items running or
+starting across every Project number the cross-project maximum, or those of
+its Project the per-project one; while another job of its Project is before
+it (`queued`); and while another Session runs or starts on the conversation
+it resumes, in its Environment (`carried`; DB 183): a run's continuation and
+its clarification run each wait for the other's turn to end. Where more than
+one holds, the halt comes first, the week's before the five-hour's, then the
+pause, then the store's update, then the outage — the halts, the update and
+the outage the gold bar's —, then the slot, then the queue, then the
+conversation.
 
 The slot is counted under one app-wide lock (`WorkSlots.lock`), so two starts
 never both take its last place, and the conversation is read under it, so two
-runs of one conversation never both start. A work item's start and its end
-move the count: its end may open the gate, and either may move a held work
-item's count. A job's end may open the gate for its Project's next job.
+runs of one conversation never both start. A start and an end of a use the
+slot holds move the count: its end may open the gate, and either may move a
+held one's count. An end of a use the queue holds may open the gate for its
+Project's next.
 """
 
 import uuid
@@ -47,10 +45,7 @@ CHAT_KIND = "chat"
 
 CONVERSATION_KIND = "conversation"
 """The Session Kind of a Conversation, a session outside Pilot's with Pilot
-(DB decision 77): no slot's and no queue's (DB 335)."""
-
-UNPAUSED = (CHAT_KIND, CONVERSATION_KIND)
-"""The Session Kinds a project's pause never holds (DB 229)."""
+(DB decision 77)."""
 
 WORK_KIND = "work"
 """The Session Kind the slot counts: a work item's, never a Chat's or a
@@ -72,6 +67,9 @@ HALTED = {
 }
 """Why a work item's start is held, by the window whose halt holds it."""
 
+HALTS = frozenset(HALTED.values())
+"""The usage halts' reasons."""
+
 SLOT_LOCK = 243
 """The key of the slot's advisory lock, the app's one advisory lock on a single
 key: a member's notification lock takes two (`notification_reconcile_service`)."""
@@ -91,9 +89,9 @@ class Held:
 
 def held_reason(
     *,
+    gate: frozenset[HeldReason],
     halted: UsageWindow | None,
     paused: bool,
-    kind_code: str,
     setup: bool,
     updating: bool,
     unreachable: bool,
@@ -101,28 +99,28 @@ def held_reason(
     queued: bool,
     conversing: bool,
 ) -> Held | None:
-    """Why the gate holds a start of a Session of `kind_code`, where the halt
-    of the window `halted` holds work items (`UsageHalts.halted`), None while
-    neither does, in a project `paused` or not, a job the `setup` or not
-    (`setups`), a Store Update unlifted (`updating`) or not, the controller
-    `unreachable` or not, where `filled` running
-    work items leave a work item no slot (`WorkSlots.filled`), None while one
-    is free, a job is `queued` behind another of its project or not, and
-    another Session carries the conversation a work item resumes
-    (`conversing`) or not; None while the gate is open."""
-    if kind_code == WORK_KIND and halted is not None:
+    """Why the gate holds a start of a use whose reasons are `gate`
+    (`SessionUse.gate`), where the halt of the window `halted` holds,
+    None while neither does (`UsageHalts.halted`), in a project `paused` or
+    not, a setup's start or not (`SessionUse.setup`), a Store Update unlifted
+    (`updating`) or not, the controller `unreachable` or not, where `filled`
+    running work items leave no slot (`WorkSlots.filled`), None while one is
+    free, another job of its project is before it (`queued`) or not, and
+    another Session carries the conversation it resumes (`conversing`) or
+    not; None while the gate is open."""
+    if halted is not None and HALTED[halted] in gate:
         return Held(HALTED[halted])
-    if paused and kind_code not in UNPAUSED and not setup:
+    if paused and HeldReason.PAUSED in gate and not setup:
         return Held(HeldReason.PAUSED)
-    if updating and kind_code != WORK_KIND:
+    if updating and HeldReason.STORE_UPDATE in gate:
         return Held(HeldReason.STORE_UPDATE)
-    if unreachable:
+    if unreachable and HeldReason.CONTROLLER_UNREACHABLE in gate:
         return Held(HeldReason.CONTROLLER_UNREACHABLE)
-    if kind_code == WORK_KIND and filled is not None:
+    if filled is not None and HeldReason.SLOT in gate:
         return Held(HeldReason.SLOT, filled)
-    if kind_code == JOB_KIND and queued:
+    if queued and HeldReason.QUEUE in gate:
         return Held(HeldReason.QUEUE)
-    if kind_code == WORK_KIND and conversing:
+    if conversing and HeldReason.CONVERSATION in gate:
         return Held(HeldReason.CONVERSATION)
     return None
 
@@ -299,20 +297,26 @@ class WorkSlots:
             if running.get(project_id, 0) >= self._project_max
         }
 
-    def took(self, session: AgentSession) -> None:
-        """The Session, under its lock, moved to `starting` through the gate
-        in the transaction: a work item's run that began tells the listeners
-        once the transaction commits."""
-        if session.kind_code == WORK_KIND:
+    def took(self, gate: frozenset[HeldReason]) -> None:
+        """A Session of a use whose reasons are `gate` (`SessionUse.gate`),
+        under its lock, moved to `starting` through the gate in the
+        transaction: one the slot holds tells the listeners once the
+        transaction commits."""
+        if HeldReason.SLOT in gate:
             self._moved()
 
-    def left(self, session: AgentSession, before: SessionState) -> None:
-        """The Session, under its lock, moved from `before` in the
-        transaction: a work item's run or a job's that ended, `running` or
-        `starting` no longer, tells the listeners once the transaction
-        commits."""
+    def left(
+        self,
+        session: AgentSession,
+        before: SessionState,
+        gate: frozenset[HeldReason],
+    ) -> None:
+        """The Session of a use whose reasons are `gate`, under its lock,
+        moved from `before` in the transaction: one the slot or the queue
+        holds, `running` or `starting` no longer, tells the listeners once the
+        transaction commits."""
         if (
-            session.kind_code in (WORK_KIND, JOB_KIND)
+            not gate.isdisjoint((HeldReason.SLOT, HeldReason.QUEUE))
             and before in COUNTED
             and session.state_code not in COUNTED
         ):

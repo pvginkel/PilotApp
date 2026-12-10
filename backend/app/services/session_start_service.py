@@ -204,7 +204,9 @@ from app.services.session_record_service import (
 )
 from app.services.session_scope import GRANTS_FILE, ScopedCreate, scoped_create
 from app.services.session_stream_service import SessionStreamService
+from app.services.session_use import SessionUse, SessionUses
 from app.services.start_gate import (
+    HALTS,
     JOB_KIND,
     STORE_KINDS,
     WORK_KIND,
@@ -699,7 +701,7 @@ class SessionStartService:
         refusal = _closed(project)
         if refusal is not None:
             raise InvalidOperationException(operation, refusal)
-        held = self._held(db, project, WORK_KIND, queued=False)
+        held = self._held(db, project, self._uses().kind(WORK_KIND), queued=False)
         now = datetime.now(UTC)
         session = AgentSession(
             project_id=project_id,
@@ -746,7 +748,7 @@ class SessionStartService:
         return self._held(
             db,
             project,
-            session.kind_code,
+            self._uses().of(session),
             queued=_queued(db, session),
             session=session,
         )
@@ -773,7 +775,11 @@ class SessionStartService:
         if self._stores.store_id(db) is None:
             raise InvalidOperationException(operation, NO_STORE)
         held = self._held(
-            db, project, session.kind_code, queued=_queued(db, session), session=session
+            db,
+            project,
+            self._uses().of(session),
+            queued=_queued(db, session),
+            session=session,
         )
         if held is None:
             session.state_code = SessionState.STARTING
@@ -944,7 +950,9 @@ class SessionStartService:
             )
         )
         db.flush()
-        held = self._held(db, project, WORK_KIND, queued=False, session=session)
+        held = self._held(
+            db, project, self._uses().of(session), queued=False, session=session
+        )
         if held is None:
             session.state_code = SessionState.STARTING
         record.place_work(
@@ -1000,7 +1008,7 @@ class SessionStartService:
         whose environment is never taken, named or reset (DB 344).
         """
         with scoped_session(self._container) as db:
-            pending = _pending(db, session_id)
+            pending = _pending(db, self._uses(), session_id)
         if pending is None:
             return
         turn_id = pending.turn_id
@@ -1486,7 +1494,7 @@ class SessionStartService:
             if session.state_code in STOPPABLE:
                 self._stop(db, session, person, at)
             else:
-                turn_rest(db, session, self._halts, at)
+                turn_rest(db, session, self._halts, self._uses().of(session), at)
 
     def resume(self, db: Session, session_id: uuid.UUID) -> AgentSession:
         """A work item's Resume, stopped or failed, in the caller's
@@ -1590,7 +1598,7 @@ class SessionStartService:
         held = self._held(
             db,
             project,
-            session.kind_code,
+            self._uses().of(session),
             queued=_queued(db, session),
             session=session,
         )
@@ -1614,7 +1622,7 @@ class SessionStartService:
         session = self._records(db).lock_session(session_id)
         if session.state_code == SessionState.HELD:
             return
-        turn_rest(db, session, self._halts, datetime.now(UTC))
+        turn_rest(db, session, self._halts, self._uses().of(session), datetime.now(UTC))
 
     def _begin(self, db: Session, session: AgentSession) -> None:
         """The start of a `starting` Session begun through the gate, its slot
@@ -1631,7 +1639,7 @@ class SessionStartService:
             ):
                 self._phase(db, session.id, _bringing_up(db, session, environment))
             self._environments.clear_shutdown_timer(db, environment.id)
-        self._slots.took(session)
+        self._slots.took(self._uses().of(session).gate)
         after_commit(_LoopStart(self, session.id))
 
     def _stop(
@@ -1667,7 +1675,7 @@ class SessionStartService:
             )
         self._hand_to_timer(db, session)
         self._moved(session, state=True)
-        self._slots.left(session, before)
+        self._slots.left(session, before, self._uses().of(session).gate)
         logger.info("Session %s stopped by %s, %s", session.id, person.handle, before)
 
     def _stop_at_rest(
@@ -1698,7 +1706,7 @@ class SessionStartService:
         now = datetime.now(UTC)
         self._stop(db, session, _pilot(db), now)
         session.nudge_owed_at = now
-        turn_rest(db, session, self._halts, now)
+        turn_rest(db, session, self._halts, self._uses().of(session), now)
         logger.info("Session %s stopped at the usage limit, its nudge owed", session_id)
 
     def _nudgeable(self, db: Session) -> Select[uuid.UUID]:
@@ -1818,7 +1826,7 @@ class SessionStartService:
         held = self._held(
             db,
             project,
-            session.kind_code,
+            self._uses().of(session),
             queued=_queued(db, session),
             session=session,
         )
@@ -1920,7 +1928,7 @@ class SessionStartService:
         logger.info(
             "Session %s resumes in a new controller session: %s", session_id, reason
         )
-        return _pending(db, session_id)
+        return _pending(db, self._uses(), session_id)
 
     def _resumed(self, db: Session, session_id: uuid.UUID, turn: Turn) -> None:
         """A Resume's Turn sent: the Session's run counts from it, as "running
@@ -1945,7 +1953,7 @@ class SessionStartService:
         held = self._held(
             db,
             db.get_one(Project, session.project_id, populate_existing=True),
-            session.kind_code,
+            self._uses().of(session),
             queued=_queued(db, session),
             session=session,
         )
@@ -2155,7 +2163,7 @@ class SessionStartService:
                 logger.info(
                     "Session %s took environment %s", session_id, environment.id
                 )
-            return _pending(db, session_id)
+            return _pending(db, self._uses(), session_id)
 
     def _named(self, session_id: uuid.UUID, env_id: str) -> bool:
         """The environment its start took renamed after the Session's
@@ -2240,7 +2248,7 @@ class SessionStartService:
         controller session; None when it is no longer `starting` to send the
         Turn `turn_id`."""
         self._records(db).lock_session(session_id)
-        pending = _pending(db, session_id)
+        pending = _pending(db, self._uses(), session_id)
         if pending is None or pending.turn_id != turn_id:
             return None
         if pending.controller_session is None:
@@ -2299,7 +2307,7 @@ class SessionStartService:
         hand_over(db, handing, turn.ended_at)
         self._moved(session, state=True)
         self._hand_to_timer(db, session)
-        self._slots.left(session, SessionState.STARTING)
+        self._slots.left(session, SessionState.STARTING, self._uses().of(session).gate)
         if session.kind_code == JOB_KIND:
             after_commit(_StartFailed(self, session_id))
         logger.warning("Session %s failed to start: %s", session_id, reason)
@@ -2379,40 +2387,42 @@ class SessionStartService:
         self,
         db: Session,
         project: Project,
-        kind_code: str,
+        use: SessionUse,
         *,
         queued: bool,
         session: AgentSession | None = None,
     ) -> Held | None:
-        """Why the gate holds a start of a Session of `kind_code` in
-        `project` now, a job's `queued` behind another of its project or not,
-        a work item's or a job's `session` when it is written already, a
-        setup's let through the pause (`setups`); None while it is open. A
-        job's, a Chat's and a Conversation's read the store's update
-        (`unlifted`), which holds from its row's commit. A work item's reads the usage halts
-        (`UsageHalts.halted`), and counts
-        the slot under the slot's lock (`WorkSlots.lock`), held to the
+        """Why the gate holds a start of the use `use` in `project` now, of
+        the reasons its gate takes (`SessionUse.gate`), a job's `queued`
+        behind another of its project or not, its `session` when it is
+        written already, a setup's let through the pause
+        (`SessionUse.setup`); None while it is open. One the usage halts can
+        hold reads them (`UsageHalts.halted`). One the slot can hold counts
+        it under the slot's lock (`WorkSlots.lock`), held to the
         transaction's end, so the next start's count sees the Session this
-        one moves to `starting`, and reads under it whether another Session
-        carries the conversation `session` resumes (`carried`)."""
+        one moves to `starting`. One the conversation can hold reads, under
+        that lock, whether another Session carries the conversation `session`
+        resumes (`carried`). One the store's update can hold reads it
+        (`unlifted`), which holds from its row's commit."""
+        gate = use.gate
         halted = None
         filled = None
         conversing = False
         updating = False
-        if kind_code == WORK_KIND:
+        if not HALTS.isdisjoint(gate):
             halted = self._halts.halted(db)
+        if HeldReason.SLOT in gate:
             self._slots.lock(db)
             filled = self._slots.filled(db, [project.id]).get(project.id)
+        if HeldReason.CONVERSATION in gate:
             conversing = session is not None and carried(db, session)
-        else:
+        if HeldReason.STORE_UPDATE in gate:
             updating = unlifted(db) is not None
         return held_reason(
+            gate=gate,
             halted=halted,
             paused=project.paused,
-            kind_code=kind_code,
-            setup=session is not None
-            and kind_code == JOB_KIND
-            and session.id in setups(db, [session.id]),
+            setup=session is not None and use.setup(db, session),
             updating=updating,
             unreachable=self._outage.holds,
             filled=filled,
@@ -2528,6 +2538,10 @@ class SessionStartService:
         client: ControllerClient = self._container.controller_client()
         return client
 
+    def _uses(self) -> SessionUses:
+        uses: SessionUses = self._container.session_uses()
+        return uses
+
 
 def _pilot(db: Session) -> User:
     """Pilot, the record's agent: who the server's own stops are by."""
@@ -2557,9 +2571,9 @@ def _queued(db: Session, session: AgentSession) -> bool:
     return session.kind_code == JOB_KIND and session.id in queued(db, [session.id])
 
 
-def _pending(db: Session, session_id: uuid.UUID) -> _Pending | None:
-    """The Session's start as its rows have it; None when it is not
-    `starting`."""
+def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending | None:
+    """The Session's start as its rows have it, its create scoped by its use
+    among `uses`; None when it is not `starting`."""
     session = db.get_one(AgentSession, session_id)
     if session.state_code != SessionState.STARTING:
         return None
@@ -2575,7 +2589,7 @@ def _pending(db: Session, session_id: uuid.UUID) -> _Pending | None:
         controller_session=session.controller_session,
         token_hash=session.token_hash,
         conversation_id=session.conversation_id,
-        create=scoped_create(db, session),
+        create=scoped_create(db, session, uses.of(session)),
         turn_id=turn.id,
         resuming=turn.seq > 1,
     )

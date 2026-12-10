@@ -24,7 +24,8 @@ from app.models import Hold, Item, Project
 from app.models import Session as AgentSession
 from app.models.reference import HoldKind, ProjectState
 from app.schemas.timeline import HeldReason
-from app.services.start_gate import JOB_KIND, WORK_KIND, Held, held_reason, setups
+from app.services.session_use import SessionUse
+from app.services.start_gate import HALTS, Held, held_reason
 from app.services.store_update_service import unlifted
 from app.services.usage_halts import UsageHalts
 
@@ -67,14 +68,16 @@ def turn_hold(
         db.flush()
 
 
-def at_rest(db: Session, session: AgentSession, halts: UsageHalts) -> Held | None:
-    """Why Pilot keeps the Session, at rest, from the nudge it is owed: the
-    first, in the gate's order (`held_reason`), of a usage halt, a work
-    item's alone, its project's pause, never a setup's, and a Store Update
-    unlifted, a job's alone. None where it is owed no nudge; where none of
-    the three withholds it, one at the quota wall that waits for quota alone
-    among them; and where its nudge goes out no more, its item done or its
-    project finished or archived."""
+def at_rest(
+    db: Session, session: AgentSession, halts: UsageHalts, use: SessionUse
+) -> Held | None:
+    """Why Pilot keeps the Session of the use `use`, at rest, from the nudge
+    it is owed: the first, in the gate's order (`held_reason`), of those of a
+    usage halt, its project's pause, never a setup's, and a Store Update
+    unlifted that its use's gate takes. None where it is owed no nudge; where
+    none of the three withholds it, one at the quota wall that waits for
+    quota alone among them; and where its nudge goes out no more, its item
+    done or its project finished or archived."""
     if session.nudge_owed_at is None:
         return None
     done_at, standing, archived, paused = db.execute(
@@ -84,13 +87,13 @@ def at_rest(db: Session, session: AgentSession, halts: UsageHalts) -> Held | Non
     ).one()
     if done_at is not None or archived or standing is ProjectState.FINISHED:
         return None
-    work = session.kind_code == WORK_KIND
+    gate = use.gate
     return held_reason(
-        halted=halts.halted(db) if work else None,
+        gate=gate,
+        halted=None if HALTS.isdisjoint(gate) else halts.halted(db),
         paused=paused,
-        kind_code=session.kind_code,
-        setup=session.kind_code == JOB_KIND and session.id in setups(db, [session.id]),
-        updating=not work and unlifted(db) is not None,
+        setup=use.setup(db, session),
+        updating=HeldReason.STORE_UPDATE in gate and unlifted(db) is not None,
         unreachable=False,
         filled=None,
         queued=False,
@@ -99,9 +102,13 @@ def at_rest(db: Session, session: AgentSession, halts: UsageHalts) -> Held | Non
 
 
 def turn_rest(
-    db: Session, session: AgentSession, halts: UsageHalts, at: datetime
+    db: Session,
+    session: AgentSession,
+    halts: UsageHalts,
+    use: SessionUse,
+    at: datetime,
 ) -> None:
-    """Under the lock of a Session the gate does not hold: its Holds as what
-    keeps it at rest reads at `at` (`at_rest`), turned as `turn_hold` turns
-    them."""
-    turn_hold(db, session, at_rest(db, session, halts), at)
+    """Under the lock of a Session of the use `use` the gate does not hold:
+    its Holds as what keeps it at rest reads at `at` (`at_rest`), turned as
+    `turn_hold` turns them."""
+    turn_hold(db, session, at_rest(db, session, halts, use), at)

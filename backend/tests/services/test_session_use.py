@@ -1,0 +1,133 @@
+"""The lookup of a Session's use by its Session Kind, every kind the record
+has finding its use, and a use added beside the project's with no change to a
+shared step (design 7 decisions 1, 5 and 7; F184.1, F184.3, F184.7)."""
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
+
+from app import models
+from app.models import Project, SessionKind
+from app.models.reference import SessionState, Surface
+from app.schemas.timeline import HeldReason
+from app.services.container import ServiceContainer
+from app.services.conversation_use import ConversationUse
+from app.services.job_use import JobUse
+from app.services.project_chat_use import ProjectChatUse
+from app.services.session_use import SessionUse, SessionUses, kind_surface
+from app.services.start_gate import Held, held_reason
+from app.services.work_item_use import WorkItemUse
+from tests.support.uses import PROBE_KIND, ProbeUse, probe_session
+
+USES: dict[str, type[SessionUse]] = {
+    "chat": ProjectChatUse,
+    "conversation": ConversationUse,
+    "job": JobUse,
+    "work": WorkItemUse,
+}
+"""The project's four uses, by their Session Kind."""
+
+
+def _session(db: DbSession, project: Project, kind: str) -> models.Session:
+    run = models.Session(
+        project_id=project.id,
+        kind_code=kind,
+        cwd="/work/Example",
+        token_hash="1" * 64,
+        state_code=SessionState.STARTING,
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
+class TestSessionUses:
+    def test_every_session_kind_the_record_has_finds_its_use(
+        self, session: DbSession, container: ServiceContainer
+    ) -> None:
+        uses = container.session_uses()
+        kinds = set(session.scalars(select(SessionKind.code)))
+
+        assert kinds == set(USES)
+        for kind in kinds:
+            assert type(uses.kind(kind)) is USES[kind]
+            assert uses.kind(kind).kind == kind
+        assert {use.kind for use in uses} == kinds
+
+    @pytest.mark.parametrize("kind", sorted(USES))
+    def test_a_sessions_use_is_its_kinds(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        kind: str,
+    ) -> None:
+        uses = container.session_uses()
+
+        assert uses.of(_session(session, project, kind)) is uses.kind(kind)
+
+    def test_a_use_added_is_found_beside_the_projects(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        probe_use: ProbeUse,
+    ) -> None:
+        uses = container.session_uses()
+
+        assert uses.of(probe_session(session, project)) is probe_use
+        assert uses.kind(PROBE_KIND) is probe_use
+        assert {type(use) for use in uses} == {*USES.values(), ProbeUse}
+
+    def test_an_unknown_kind_has_none(self) -> None:
+        with pytest.raises(KeyError):
+            SessionUses([WorkItemUse()]).kind("chat")
+
+
+class TestSetup:
+    def test_a_start_is_no_setups_but_where_its_use_says(
+        self, session: DbSession, project: Project, probe_use: ProbeUse
+    ) -> None:
+        assert probe_use.setup(session, probe_session(session, project)) is False
+
+
+class TestGate:
+    """A use's gate is the reasons the gate reads for it, in the gate's own
+    order (`held_reason`)."""
+
+    def test_a_use_on_no_project_is_held_for_its_own_reasons_alone(
+        self, probe_use: ProbeUse
+    ) -> None:
+        def held(unreachable: bool) -> Held | None:
+            return held_reason(
+                gate=probe_use.gate,
+                halted=None,
+                paused=True,
+                setup=False,
+                updating=True,
+                unreachable=unreachable,
+                filled=3,
+                queued=True,
+                conversing=True,
+            )
+
+        assert (held(False), held(True)) == (
+            None,
+            Held(HeldReason.CONTROLLER_UNREACHABLE),
+        )
+
+
+class TestKindSurface:
+    @pytest.mark.parametrize(
+        ("kind", "surface"),
+        [
+            ("work", Surface.WORK),
+            ("chat", Surface.STORE),
+            ("conversation", Surface.STORE),
+            ("job", Surface.STORE),
+        ],
+    )
+    def test_it_is_its_session_kinds_column(
+        self, session: DbSession, project: Project, kind: str, surface: Surface
+    ) -> None:
+        assert kind_surface(session, _session(session, project, kind)) is surface

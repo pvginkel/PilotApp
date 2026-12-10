@@ -149,6 +149,7 @@ from app.services.session_record_service import (
 )
 from app.services.session_scope import scoped_create
 from app.services.session_stream_service import SessionStreamService
+from app.services.session_use import SessionUses
 from app.services.start_gate import CONVERSATION_KIND, JOB_KIND, WORK_KIND, WorkSlots
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.token_counts import count_tokens
@@ -753,7 +754,9 @@ class RelayService:
             ExternalServiceException: The create failed, and nothing is written
         """
         gone = session.controller_session
-        injected = self._pilot_server.inject(scoped_create(db, session))
+        injected = self._pilot_server.inject(
+            scoped_create(db, session, self._uses().of(session))
+        )
         created = self._client().create_headless_session(
             _environment_id(session), injected.request
         )
@@ -914,7 +917,9 @@ class RelayService:
             session.stopped_by_user_id = None
             session.current_line = None
             self._moved(session, state=True)
-            self._slots.left(session, SessionState.RUNNING)
+            self._slots.left(
+                session, SessionState.RUNNING, self._uses().of(session).gate
+            )
             if session.kind_code == JOB_KIND:
                 self._container.session_start_service().pass_stopped(db, session)
         self._container.document_service().turn_ended(session)
@@ -1217,7 +1222,7 @@ class RelayService:
                 ):
                     self._create_unattended(db, session)
                 self._moved(session, state=session.state_code != before)
-                self._slots.left(session, before)
+                self._slots.left(session, before, self._uses().of(session).gate)
                 self._closes.turn_ended(db, session)
                 if handing is not None:
                     hand_over(db, handing, ended_at)
@@ -1276,7 +1281,13 @@ class RelayService:
             session.state_code = SessionState.FAILED
             if turn_shows_wall(db, session.id, turn.id):
                 session.nudge_owed_at = at
-                turn_rest(db, session, self._container.usage_halts(), at)
+                turn_rest(
+                    db,
+                    session,
+                    self._container.usage_halts(),
+                    self._uses().of(session),
+                    at,
+                )
                 logger.info(
                     "Session %s ended its turn at the quota wall, its nudge owed "
                     "once a reading confirms it",
@@ -1296,7 +1307,13 @@ class RelayService:
                 clarifications = self._container.clarification_service()
                 if session.kind_code == WORK_KIND and self._halted(db, session):
                     session.nudge_owed_at = at
-                    turn_rest(db, session, self._container.usage_halts(), at)
+                    turn_rest(
+                        db,
+                        session,
+                        self._container.usage_halts(),
+                        self._uses().of(session),
+                        at,
+                    )
                     clarifications.replied(session, frame.result, at)
                     logger.info(
                         "Session %s ended its turn halted or paused, its nudge owed",
@@ -1390,6 +1407,10 @@ class RelayService:
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
         return client
+
+    def _uses(self) -> SessionUses:
+        uses: SessionUses = self._container.session_uses()
+        return uses
 
 
 _RELAYED = (SessionState.RUNNING, SessionState.STOPPED)

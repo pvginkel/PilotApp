@@ -920,6 +920,7 @@ class TestRun:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=starts._uses(),
         )[run.id]
         assert status.environment is not None
         assert (status.environment.id, status.environment.name) == (
@@ -1754,6 +1755,7 @@ class TestRunTakes:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[first.id]
         assert chip.environment is not None and chip.environment.name == env_id
 
@@ -1781,6 +1783,7 @@ class TestRunTakes:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[first.id]
         assert chip.environment is not None and chip.environment.name == "dune"
 
@@ -3166,6 +3169,7 @@ class TestStartThroughTheGate:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=starts._uses(),
         )[work.id]
         assert (status.state, status.held_reason) == (SessionState.HELD, reason)
         assert status.current_line is None
@@ -3286,6 +3290,7 @@ class TestUsageHalt:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=starts._uses(),
         )[work.id]
         assert status.held_reason == reason
         assert fake.calls == []
@@ -5322,6 +5327,7 @@ class TestResume:
                 halts=starts._halts,
                 slots=starts._slots,
                 estimates=ESTIMATES,
+                uses=starts._uses(),
             )[run.id].error
             is None
         )
@@ -5355,6 +5361,7 @@ class TestResume:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=starts._uses(),
         )[run.id]
         assert status.held_reason == HeldReason.CONTROLLER_UNREACHABLE
         # Held in the environment it is bound to, its chip as the row stands.
@@ -5392,6 +5399,7 @@ class TestResume:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=starts._uses(),
         )[run.id].held_reason == (HeldReason.PAUSED)
 
     def test_a_controller_session_gone_is_created_anew_with_its_conversation(
@@ -6538,6 +6546,7 @@ class TestHardStop:
             halts=hard_starts._halts,
             slots=hard_starts._slots,
             estimates=ESTIMATES,
+            uses=hard_starts._uses(),
         )[halted.id]
         assert status.stopped_cause == StopCause.FIVE_HOUR_HALT
 
@@ -7016,6 +7025,7 @@ class TestNudge:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[run.id]
         assert status.held_reason == HeldReason.SLOT
 
@@ -7624,6 +7634,7 @@ def _held_for(
         halts=starts._halts,
         slots=starts._slots,
         estimates=ESTIMATES,
+        uses=starts._uses(),
     )[work_id]
     return status.held_reason, status.held_running
 
@@ -7717,6 +7728,7 @@ class TestSlot:
             halts=slotted._halts,
             slots=slotted._slots,
             estimates=ESTIMATES,
+            uses=slotted._uses(),
         )[work.id]
         assert (status.held_reason, status.held_running) == (
             HeldReason.CONTROLLER_UNREACHABLE,
@@ -7988,6 +8000,7 @@ class TestHeldLines:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
         assert status[held.id].held_reason == HeldReason.CONTROLLER_UNREACHABLE
         assert _moves(engine_events[heard:]) == [WorkMoved(project.id, held.id)]
@@ -8782,6 +8795,7 @@ class TestContinueRun:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[continuation.id]
         assert status.held_reason == reason
         # Bound by the held continuation from the close on (DB 240).
@@ -9943,6 +9957,7 @@ def _held_reason(
         halts=starts._halts,
         slots=starts._slots,
         estimates=ESTIMATES,
+        uses=starts._uses(),
     )[run.id].held_reason
 
 

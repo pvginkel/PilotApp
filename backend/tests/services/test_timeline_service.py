@@ -2752,6 +2752,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert list(found) == [work.id]
@@ -2785,6 +2786,7 @@ class TestWorkStatus:
                 halts=HALTS,
                 slots=SLOTS,
                 estimates=ESTIMATES,
+                uses=container.session_uses(),
             )
             return [found[run.id].waiting_on_documents for run in runs]
 
@@ -2807,7 +2809,10 @@ class TestWorkStatus:
         session.flush()
         assert waiting(writer, clarifying) == [False, False]
 
-    def test_no_ids_read_nothing(self, session: DbSession) -> None:
+    def test_no_ids_read_nothing(
+        self, container: ServiceContainer, session: DbSession
+    ) -> None:
+        uses = container.session_uses()
         with sent(session) as each:
             assert (
                 work_status(
@@ -2817,6 +2822,7 @@ class TestWorkStatus:
                     halts=HALTS,
                     slots=SLOTS,
                     estimates=ESTIMATES,
+                    uses=uses,
                 )
                 == {}
             )
@@ -2853,6 +2859,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert found[first.id].progress == [
@@ -2935,6 +2942,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert {item_id: each.debriefed for item_id, each in found.items()} == {
@@ -2980,6 +2988,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert found[failed.id].retried == RetriedSchema(id=retry.id, at=pressed)
@@ -3015,6 +3024,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert [found[each.id].setup for each in (failed, retry, after, worker)] == [
@@ -3047,6 +3057,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert found[placed.id].state == state
@@ -3071,6 +3082,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[idle.id]
 
         assert found.environment is not None
@@ -3111,6 +3123,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=WorkSlots(work_max=work_max, project_max=project_max),
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[held.id]
 
         assert (found.held_reason, found.held_running) == (HeldReason.SLOT, running)
@@ -3146,6 +3159,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert found[held.id].held_reason == reason
@@ -3175,6 +3189,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
 
         assert work.stopped_at == datetime(2026, 10, 24, 9, 5, tzinfo=UTC)
@@ -3204,6 +3219,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[held.id]
 
         assert (work.stopped_at, work.stopped_by) == (None, None)
@@ -3229,6 +3245,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
 
         assert (work.stopped_cause, work.stopped_by) == (cause, None)
@@ -3254,6 +3271,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
 
         assert work.stopped_cause is None
@@ -3288,6 +3306,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
 
         assert work.stopped_cause is None
@@ -3310,6 +3329,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[held.id]
 
         assert work.stopped_cause is None
@@ -3345,6 +3365,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
 
         assert work.stopped_cause == cause
@@ -3371,6 +3392,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
 
         assert work.stopped_cause is None
@@ -3411,6 +3433,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[stopped.id]
         assert (work.state, work.note) == (SessionState.STOPPED, reason)
         assert project.id not in badges(person, [project.id], Reading(session))
@@ -3451,6 +3474,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[job.id]
 
         assert work.stopped_cause == StopCause.STORE_UPDATE
@@ -3477,6 +3501,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert [found[job.id].stopped_cause for job in (before, finished, after)] == [
@@ -3521,6 +3546,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[halted.id]
 
         assert (work.state, work.nudge_owed) == (SessionState.IDLE, True)
@@ -3556,6 +3582,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert (found[done.id].nudge_owed, found[done.id].held_reason) == (
@@ -3591,6 +3618,7 @@ class TestWorkStatus:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[halted.id]
 
         assert (work.state, work.nudge_owed, work.held_reason) == (
@@ -3811,6 +3839,7 @@ class TestWorkStatusEstimate:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[work.id].estimate
 
         assert estimate is not None
@@ -3857,6 +3886,7 @@ class TestWorkStatusEstimate:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[work.id].estimate
 
         assert estimate is not None
@@ -3881,6 +3911,7 @@ class TestWorkStatusEstimate:
             halts=HALTS,
             slots=SLOTS,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
 
         assert found[work.id].estimate is None
@@ -3914,6 +3945,7 @@ class TestWorkStatusEstimate:
             halts=HALTS,
             slots=SLOTS,
             estimates=asked,
+            uses=container.session_uses(),
         )
 
         assert asked.asked == [[works[SessionState.RUNNING].id]]
@@ -3940,6 +3972,7 @@ class TestWorkStatusEstimate:
                 halts=HALTS,
                 slots=SLOTS,
                 estimates=ESTIMATES,
+                uses=container.session_uses(),
             )
 
         assert [text for text in each.texts if "step_timings" in text] == []
@@ -3974,6 +4007,7 @@ class TestWorkStatusEstimate:
                     halts=HALTS,
                     slots=SLOTS,
                     estimates=ESTIMATES,
+                    uses=container.session_uses(),
                 )
             assert (found[work.id].estimate is None) == (work is idle)
             return len(each.texts)
@@ -5808,6 +5842,7 @@ class TestBadges:
                 halts=HALTS,
                 slots=SLOTS,
                 estimates=ESTIMATES,
+                uses=container.session_uses(),
             ).values()
         ] == [True, True]
 

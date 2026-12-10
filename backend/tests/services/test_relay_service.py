@@ -82,6 +82,7 @@ from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import PilotServer, token_hash
 from app.services.pilot_store_service import Brain
 from app.services.pilot_work_service import Worker
+from app.services.project_uses import project_folder
 from app.services.relay_service import (
     CONTINUE,
     ENVIRONMENT_STOPPED,
@@ -101,7 +102,6 @@ from app.services.session_record_service import (
     StoredRecord,
     read_records,
 )
-from app.services.session_scope import project_folder
 from app.services.session_start_service import (
     PASS_STOPPED_KEY,
     START_JOB,

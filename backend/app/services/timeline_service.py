@@ -140,6 +140,7 @@ from app.services.conversation_timeline import on_timeline
 from app.services.people_service import initials
 from app.services.relay_service import ENVIRONMENT_STOPPED
 from app.services.session_record_service import last_record, read_records
+from app.services.session_use import SessionUses
 from app.services.start_gate import (
     JOB_KIND,
     WORK_KIND,
@@ -315,12 +316,14 @@ def work_status(
     halts: UsageHalts,
     slots: WorkSlots,
     estimates: StepEstimates,
+    uses: SessionUses,
 ) -> dict[uuid.UUID, WorkSchema]:
     """The work status of each work item among `item_ids`, as its line and
     head show it, the controller `unreachable` or not; an item of another kind
     is left out. A failed one's error is its latest Turn's, else its
     Session's: a turn's failure is its Turn's, a start's the Session's (DB
-    Session `error?`). A held one's reason is the gate's as it reads now, a
+    Session `error?`). A held one's reason is the gate's as it reads now, of
+    the reasons its use's gate takes (`uses`), a
     work item's usage halt read for it (`halts`), the slot's with the count
     that closed it (`slots`), a job's queue read for it (`queued`), a work
     item's conversation for it (`conversing`), a job's the store's update
@@ -462,9 +465,9 @@ def work_status(
     for session, _, _, work, paused, *_ in rows:
         if session.id in halted_ends:
             reason = held_reason(
+                gate=uses.of(session).gate,
                 halted=halted,
                 paused=paused,
-                kind_code=session.kind_code,
                 setup=False,
                 updating=updating,
                 unreachable=False,
@@ -474,9 +477,9 @@ def work_status(
             )
         elif session.state_code is SessionState.HELD:
             reason = held_reason(
+                gate=uses.of(session).gate,
                 halted=halted,
                 paused=paused,
-                kind_code=session.kind_code,
                 setup=work.trigger_code is WorkTrigger.SETUP,
                 updating=updating,
                 unreachable=unreachable,
@@ -626,6 +629,7 @@ class TimelineService:
         wait_service: WaitService,
         references: References,
         step_estimates: StepEstimates,
+        session_uses: SessionUses,
     ) -> None:
         self.db = db
         self.record_service = record_service
@@ -635,6 +639,7 @@ class TimelineService:
         self.wait_service = wait_service
         self.references = references
         self.step_estimates = step_estimates
+        self.session_uses = session_uses
 
     def badges(
         self, person: User | None, project_ids: Iterable[uuid.UUID], reading: Reading
@@ -665,6 +670,7 @@ class TimelineService:
             halts=self.usage_halts,
             slots=self.work_slots,
             estimates=self.step_estimates,
+            uses=self.session_uses,
         ).get(item_id)
         if work is None:
             raise RecordNotFoundException("Work item", str(item_id))
@@ -856,6 +862,7 @@ class TimelineService:
             halts=self.usage_halts,
             slots=self.work_slots,
             estimates=self.step_estimates,
+            uses=self.session_uses,
         )
         job_titles = self._titles(job_ids)
         starts = close_starts_work(

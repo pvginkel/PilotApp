@@ -1,6 +1,7 @@
 """What a Session's headless create is handed, derived in one place from its
-columns, its kind, its job's trigger and its Project (TD §4.2, §4.5; F50, F84,
-F5.5; design 3 §12; DB decision 57, assertion 244; V05, V13, V27)."""
+columns and its use's scope, of each of the project's uses and of one on no
+project (TD §4.2, §4.5; F50, F84, F5.5; design 3 §12; design 7 decision 2; DB
+decision 57, assertion 244; D067; V05, V13, V27)."""
 
 import pytest
 from sqlalchemy import text as sql
@@ -11,8 +12,9 @@ from app.models import Project
 from app.models.reference import ProjectState, SessionState, Surface, WorkTrigger
 from app.services.container import ServiceContainer
 from app.services.controller_client import HeadlessCreateRequest
-from app.services.session_scope import ScopedCreate, project_folder, scoped_create
-from tests.support.pilot_notes import a_turn, noted
+from app.services.session_scope import ScopedCreate, scoped_create
+from app.services.session_use import SessionUse
+from tests.support.uses import ProbeUse, probe_session
 
 COLUMNS = HeadlessCreateRequest(
     cwd="/work/Example",
@@ -22,14 +24,6 @@ COLUMNS = HeadlessCreateRequest(
     reasoning_effort="high",
 )
 """The create `_session`'s columns make."""
-
-OFFERED = """---
-title: Put the key into OpenBao
----
-
-```action id=A1
-```
-"""
 
 
 def _session(db: DbSession, project: Project, kind: str) -> models.Session:
@@ -58,6 +52,11 @@ def _job(
     return run
 
 
+def _use(container: ServiceContainer, run: models.Session) -> SessionUse:
+    """The Session's use, as the container's lookup finds it."""
+    return container.session_uses().of(run)
+
+
 def _brain(container: ServiceContainer, project: Project, kind: str) -> models.Session:
     """A chat's Session, or a wait's run, whose create keeps Claude Code's
     own prompt cache."""
@@ -68,11 +67,13 @@ def _brain(container: ServiceContainer, project: Project, kind: str) -> models.S
 
 class TestScopedCreate:
     def test_a_work_items_create_is_its_columns_and_pilot_work(
-        self, session: DbSession, project: Project
+        self, session: DbSession, container: ServiceContainer, project: Project
     ) -> None:
         run = _session(session, project, "work")
 
-        assert scoped_create(session, run) == ScopedCreate(COLUMNS, Surface.WORK)
+        assert scoped_create(session, run, _use(container, run)) == ScopedCreate(
+            COLUMNS, Surface.WORK
+        )
 
     @pytest.mark.parametrize("kind", ["chat", "job"])
     def test_a_brain_sessions_create_is_boxed_to_its_projects_folder(
@@ -85,7 +86,7 @@ class TestScopedCreate:
         project.state_code, project.slug = ProjectState.OPEN, "soup-club"
         run = _brain(container, project, kind)
 
-        assert scoped_create(session, run) == ScopedCreate(
+        assert scoped_create(session, run, _use(container, run)) == ScopedCreate(
             COLUMNS.model_copy(
                 update={
                     "sandbox_read_only_cwd": True,
@@ -100,11 +101,11 @@ class TestScopedCreate:
         )
 
     def test_a_drafts_brain_session_writes_its_drafts_folder(
-        self, session: DbSession, project: Project
+        self, session: DbSession, container: ServiceContainer, project: Project
     ) -> None:
         run = _session(session, project, "chat")
 
-        request = scoped_create(session, run).request
+        request = scoped_create(session, run, _use(container, run)).request
 
         folder = f"/work/Projects/draft-{project.number}"
         assert request.sandbox_writable_dirs == [folder]
@@ -121,7 +122,7 @@ class TestScopedCreate:
         project.state_code, project.slug = ProjectState.FINISHED, "soup-club"
         run = _brain(container, project, kind)
 
-        assert scoped_create(session, run) == ScopedCreate(
+        assert scoped_create(session, run, _use(container, run)) == ScopedCreate(
             COLUMNS.model_copy(
                 update={
                     "sandbox_read_only_cwd": True,
@@ -135,15 +136,17 @@ class TestScopedCreate:
         )
 
     def test_a_finished_projects_work_item_keeps_its_columns_and_pilot_work(
-        self, session: DbSession, project: Project
+        self, session: DbSession, container: ServiceContainer, project: Project
     ) -> None:
         project.state_code, project.slug = ProjectState.FINISHED, "soup-club"
         run = _session(session, project, "work")
 
-        assert scoped_create(session, run) == ScopedCreate(COLUMNS, Surface.WORK)
+        assert scoped_create(session, run, _use(container, run)) == ScopedCreate(
+            COLUMNS, Surface.WORK
+        )
 
     def test_the_projects_state_is_read_as_the_database_has_it(
-        self, session: DbSession, project: Project
+        self, session: DbSession, container: ServiceContainer, project: Project
     ) -> None:
         """A re-create in a transaction that read the project before its
         Finish committed takes the finished scope (V27)."""
@@ -154,99 +157,24 @@ class TestScopedCreate:
             {"id": project.id},
         )
 
-        scoped = scoped_create(session, run)
+        scoped = scoped_create(session, run, _use(container, run))
 
         assert (scoped.surface, scoped.request.sandbox_writable_dirs) == (None, None)
 
-
-class TestPromptCache:
-    """A job of a trigger but a wait's runs on the 5-minute prompt cache; a
-    wait's run, a chat and a work item's run keep Claude Code's own (P-191)."""
-
-    @pytest.mark.parametrize(
-        "trigger",
-        [WorkTrigger.SETUP, WorkTrigger.WORKER_TURN_ENDED, WorkTrigger.ITEM_DONE],
-    )
     @pytest.mark.parametrize("state", [ProjectState.OPEN, ProjectState.FINISHED])
-    def test_a_jobs_create_runs_on_the_five_minute_prompt_cache(
+    def test_a_use_on_no_project_creates_with_its_columns_alone(
         self,
+        session: DbSession,
         container: ServiceContainer,
         project: Project,
-        trigger: WorkTrigger,
+        probe_use: ProbeUse,
         state: ProjectState,
     ) -> None:
+        """Its Session's Project, which the column still names, boxes it
+        nowhere (F184.4)."""
         project.state_code, project.slug = state, "soup-club"
-        run = _job(container, project, trigger)
+        run = probe_session(session, project)
 
-        request = scoped_create(container.db_session(), run).request
-
-        assert request.env == [
-            "PILOT_PROJECT=/work/Projects/soup-club",
-            f"PILOT_SESSION={run.id}",
-            "CLAUDE_CODE_PROMPT_CACHE_TTL=5m",
-        ]
-
-    def test_an_offers_job_runs_on_the_five_minute_prompt_cache(
-        self, container: ServiceContainer, project: Project
-    ) -> None:
-        """The job a taken offer places, as the job after an item's close
-        (F168.7)."""
-        db = container.db_session()
-        project.state_code, project.slug = ProjectState.OPEN, "soup-club"
-        writer = models.Session(
-            project_id=project.id,
-            kind_code="chat",
-            cwd="/work/PilotProjects",
-            token_hash="2" * 64,
-            state_code=SessionState.RUNNING,
+        assert scoped_create(session, run, _use(container, run)) == ScopedCreate(
+            COLUMNS, None
         )
-        db.add(writer)
-        db.flush()
-        item = container.document_service().bear_item(
-            project, "action", "Put the key into OpenBao", writer, OFFERED
-        )
-        note = noted(db, item, "A1", a_turn(db, writer), offer="I can store it")
-        run = _session(db, project, "job")
-        container.record_service().place_work(
-            project,
-            run,
-            "A job",
-            trigger=WorkTrigger.OFFER_TAKEN,
-            trigger_note_id=note.id,
-        )
-
-        request = scoped_create(db, run).request
-
-        assert request.env is not None
-        assert request.env[-1] == "CLAUDE_CODE_PROMPT_CACHE_TTL=5m"
-
-    @pytest.mark.parametrize("kind", ["chat", "job"])
-    def test_a_waits_run_and_a_chat_keep_claude_codes_own(
-        self, container: ServiceContainer, project: Project, kind: str
-    ) -> None:
-        run = _brain(container, project, kind)
-
-        request = scoped_create(container.db_session(), run).request
-
-        assert request.env is not None
-        assert not any(
-            entry.startswith("CLAUDE_CODE_PROMPT_CACHE_TTL=") for entry in request.env
-        )
-
-    def test_a_work_items_run_keeps_claude_codes_own(
-        self, container: ServiceContainer, project: Project
-    ) -> None:
-        db = container.db_session()
-        run = _session(db, project, "work")
-        container.record_service().place_work(project, run, "Renaming the badge")
-
-        assert scoped_create(db, run).request.env is None
-
-
-class TestProjectFolder:
-    def test_it_is_the_folder_under_the_stores_tree(
-        self, session: DbSession, project: Project
-    ) -> None:
-        assert project_folder(project) == f"/work/Projects/draft-{project.number}"
-        project.slug = "soup-club"
-        assert project_folder(project) == "/work/Projects/soup-club"

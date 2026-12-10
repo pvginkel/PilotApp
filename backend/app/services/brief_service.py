@@ -78,8 +78,8 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.services.clarification_service import Clarification, of_pass
+from app.services.project_uses import project_folder
 from app.services.session_record_service import read_records
-from app.services.session_scope import project_folder
 from app.services.turn_end_read_service import READ_FAILED
 from app.services.wait_service import CARD_WAIT, REQUESTS
 from app.services.working_on import Reading, holds, run_of

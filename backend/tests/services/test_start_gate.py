@@ -89,6 +89,7 @@ class TestHeldReason:
     )
     def test_the_gate_holds_for_the_pause_the_outage_the_slot_the_queue_and_the_conversation(
         self,
+        container: ServiceContainer,
         paused: bool,
         kind_code: str,
         unreachable: bool,
@@ -99,9 +100,9 @@ class TestHeldReason:
     ) -> None:
         assert (
             held_reason(
+                gate=container.session_uses().kind(kind_code).gate,
                 halted=None,
                 paused=paused,
-                kind_code=kind_code,
                 setup=False,
                 updating=False,
                 unreachable=unreachable,
@@ -133,6 +134,7 @@ class TestHeldReason:
     )
     def test_a_usage_halt_holds_a_work_items_start_first_and_never_a_jobs_or_a_chats(
         self,
+        container: ServiceContainer,
         halted: UsageWindow,
         kind_code: str,
         paused: bool,
@@ -142,9 +144,9 @@ class TestHeldReason:
     ) -> None:
         assert (
             held_reason(
+                gate=container.session_uses().kind(kind_code).gate,
                 halted=halted,
                 paused=paused,
-                kind_code=kind_code,
                 setup=False,
                 updating=False,
                 unreachable=unreachable,
@@ -165,15 +167,20 @@ class TestHeldReason:
         ],
     )
     def test_the_setup_is_never_held_for_the_pause_its_other_holds_standing(
-        self, paused: bool, unreachable: bool, queued: bool, held: Held | None
+        self,
+        container: ServiceContainer,
+        paused: bool,
+        unreachable: bool,
+        queued: bool,
+        held: Held | None,
     ) -> None:
         """Create project's pause holds every start but the setup's, a
         Retry's included (D083)."""
         assert (
             held_reason(
+                gate=container.session_uses().kind("job").gate,
                 halted=None,
                 paused=paused,
-                kind_code="job",
                 setup=True,
                 updating=False,
                 unreachable=unreachable,
@@ -228,6 +235,7 @@ class TestHeldReason:
     )
     def test_the_stores_update_holds_a_jobs_and_a_chats_start_after_the_pause(
         self,
+        container: ServiceContainer,
         kind_code: str,
         halted: UsageWindow | None,
         paused: bool,
@@ -241,9 +249,9 @@ class TestHeldReason:
         store nowhere."""
         assert (
             held_reason(
+                gate=container.session_uses().kind(kind_code).gate,
                 halted=halted,
                 paused=paused,
-                kind_code=kind_code,
                 setup=setup,
                 updating=True,
                 unreachable=unreachable,
@@ -379,7 +387,12 @@ def _opened() -> None:
 class TestTook:
     @pytest.mark.parametrize(("kind_code", "told"), [("work", True), ("chat", False)])
     def test_a_work_items_start_tells_the_listeners_once_it_commits(
-        self, session: DbSession, person: User, kind_code: str, told: bool
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        kind_code: str,
+        told: bool,
     ) -> None:
         slots = WorkSlots(work_max=3, project_max=3)
         slots.subscribe(_opened)
@@ -390,7 +403,7 @@ class TestTook:
             kind_code=kind_code,
         )
 
-        slots.took(run)
+        slots.took(container.session_uses().of(run).gate)
 
         assert after_commit_module._callbacks.get() == ((_opened,) if told else ())
 
@@ -417,6 +430,7 @@ class TestLeft:
     )
     def test_a_work_items_or_a_jobs_end_tells_the_listeners_once_it_commits(
         self,
+        container: ServiceContainer,
         session: DbSession,
         person: User,
         kind_code: str,
@@ -429,7 +443,7 @@ class TestLeft:
             session, _project(session, person), after, kind_code=kind_code
         )
 
-        slots.left(run, before)
+        slots.left(run, before, container.session_uses().of(run).gate)
 
         assert after_commit_module._callbacks.get() == (_opened,)
 
@@ -448,6 +462,7 @@ class TestLeft:
     )
     def test_any_other_move_leaves_it_as_it_is(
         self,
+        container: ServiceContainer,
         session: DbSession,
         person: User,
         kind_code: str,
@@ -460,7 +475,7 @@ class TestLeft:
             session, _project(session, person), after, kind_code=kind_code
         )
 
-        slots.left(run, before)
+        slots.left(run, before, container.session_uses().of(run).gate)
 
         assert after_commit_module._callbacks.get() == ()
 

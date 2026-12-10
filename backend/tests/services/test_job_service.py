@@ -233,7 +233,7 @@ class TestSetup:
     ) -> None:
         job = _setup(container, starts, opened)
 
-        create = scoped_create(session, job)
+        create = scoped_create(session, job, container.session_uses().of(job))
         assert create.surface is Surface.STORE
         assert (
             create.request.cwd,
@@ -292,6 +292,7 @@ class TestSetup:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )
         assert status[job.id].held_reason is None
 
@@ -324,6 +325,7 @@ class TestSetup:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[second.id]
         assert status.held_reason is HeldReason.QUEUE
         _in(session, first, SessionState.IDLE)
@@ -516,6 +518,7 @@ class TestQueue:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[second.id]
         assert (status.held_reason, status.held_running) == (HeldReason.QUEUE, None)
 
@@ -1295,6 +1298,7 @@ class TestItemDone:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[withdrawn.id]
         assert (status.state, status.stopped_by, status.held_reason) == (
             SessionState.STOPPED,
@@ -1657,6 +1661,7 @@ class TestUnderTheStoresUpdate:
             halts=starts._halts,
             slots=starts._slots,
             estimates=ESTIMATES,
+            uses=container.session_uses(),
         )[job.id]
         assert status.held_reason is HeldReason.STORE_UPDATE
         _release(starts)

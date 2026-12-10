@@ -727,7 +727,7 @@ class TestHaltFileServiceRequest:
         run = _run(session, _project(session, person))
         run.state_code = SessionState.IDLE
 
-        slots.left(run, SessionState.RUNNING)
+        slots.left(run, SessionState.RUNNING, container.session_uses().of(run).gate)
 
         assert halt_files.request in after_commit_module._callbacks.get()
 

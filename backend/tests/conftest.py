@@ -61,6 +61,7 @@ from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN, FakeSid
 from tests.support.publications import COLLECTOR_TOKEN
 from tests.support.suite_lock import HeldLock, hold_suite_lock, suite_lock_file
 from tests.support.supervisor import Supervise
+from tests.support.uses import ProbeUse, plug_in
 
 # The run's test suite lock, held while the run's config references it.
 _SUITE_LOCK = pytest.StashKey[HeldLock | None]()
@@ -217,6 +218,18 @@ def project(session: DbSession, person: User) -> Project:
     session.add(draft)
     session.flush()
     return draft
+
+
+@pytest.fixture
+def probe_use(container: ServiceContainer, session: DbSession) -> Generator[ProbeUse]:
+    """The tests' own use, on no project, plugged into the container's lookup
+    for the test (tests/support/uses.py)."""
+    use = ProbeUse()
+    plug_in(container, session, use)
+    try:
+        yield use
+    finally:
+        container.session_uses.reset_last_overriding()
 
 
 @pytest.fixture

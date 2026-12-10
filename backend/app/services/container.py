@@ -52,6 +52,7 @@ from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.conversation_read_service import ConversationReadService
 from app.services.conversation_service import ConversationService
+from app.services.conversation_use import ConversationUse
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
@@ -72,6 +73,7 @@ from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService
 from app.services.item_service import ItemService
 from app.services.job_service import JobService
+from app.services.job_use import JobUse
 from app.services.link_service import LinkService
 from app.services.metrics_service import MetricsService
 from app.services.notification_reconcile_service import (
@@ -86,6 +88,7 @@ from app.services.pilot_server import PilotServer
 from app.services.pilot_store_service import PilotStoreService
 from app.services.pilot_work_service import PilotWorkService
 from app.services.price_service import PriceService
+from app.services.project_chat_use import ProjectChatUse
 from app.services.project_event_service import ProjectEventService
 from app.services.project_service import ProjectService
 from app.services.publication_service import PublicationService
@@ -100,6 +103,7 @@ from app.services.scenario_service import ScenarioService
 from app.services.session_record_service import SessionRecordService
 from app.services.session_start_service import SessionStartService
 from app.services.session_stream_service import SessionStreamService
+from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.standing_notification_service import (
     StandingNotificationService,
@@ -127,6 +131,7 @@ from app.services.wait_service import WaitService
 from app.services.wait_timer import WaitTimer
 from app.services.walk_service import WalkService, register_collector_check
 from app.services.web_push import WebPushService
+from app.services.work_item_use import WorkItemUse
 from app.services.write_back_service import WriteBackService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from app.utils.pool_guard import PoolGuard
@@ -266,6 +271,18 @@ class ServiceContainer(containers.DeclarativeContainer):
     # A closed chat's paragraphs in chat.md, kept for the process's life, as
     # app/engine/closed_chats.py keeps them
     closed_chats = providers.Singleton(ClosedChats)
+
+    # Every Session's use, by its Session Kind (design 7 decision 5): the
+    # shared steps ask it what is its own. A later use is one more here.
+    session_uses = providers.Singleton(
+        SessionUses,
+        uses=providers.List(
+            providers.Singleton(ProjectChatUse),
+            providers.Singleton(ConversationUse),
+            providers.Singleton(JobUse),
+            providers.Singleton(WorkItemUse),
+        ),
+    )
 
     # The slot, the gate's fourth condition (design 2 §13.5): the start raises
     # its event at a work item's start, the relay and the start at its end.
@@ -927,6 +944,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         wait_service=wait_service,
         references=references,
         step_estimates=step_estimates,
+        session_uses=session_uses,
     )
     # The notifications each member of a project should see, one per item
     # that waits on them (F94.1, F94.2), their links on the stage's public

@@ -1,0 +1,70 @@
+"""A use of the tests' own, whose answers name no project (design 7 decisions
+1 and 7; F184.7): plugged into the lookup through the container, with no change
+to a shared step, as a later use plugs in. The tests of a session on no
+project take it (the `probe_use` fixture).
+
+Its Session still names a Project, since `sessions.project_id` is not null;
+nothing of its use's reads it."""
+
+import uuid
+
+from dependency_injector import providers
+from sqlalchemy.orm import Session
+
+from app.models import Project, SessionKind
+from app.models import Session as AgentSession
+from app.models.reference import SessionState, Surface
+from app.schemas.timeline import HeldReason
+from app.services.container import ServiceContainer
+from app.services.session_use import Scope, SessionUse, SessionUses
+
+PROBE_KIND = "probe"
+"""The tests' own Session Kind, written by `plug_in`."""
+
+
+class ProbeUse(SessionUse):
+    """A use on no project: its start held for the controller alone, its
+    create its columns with no box and no surface."""
+
+    kind = PROBE_KIND
+    gate = frozenset({HeldReason.CONTROLLER_UNREACHABLE})
+
+    def scope(self, db: Session, session: AgentSession) -> Scope:
+        return Scope(None, None)
+
+
+def plug_in(container: ServiceContainer, db: Session, use: SessionUse) -> None:
+    """`use` added to the container's lookup beside every use it has, its
+    Session Kind written to the record; the caller resets the lookup's
+    override (`reset_last_overriding`). The kind's surface, which a Session
+    Kind cannot leave out, `ProbeUse` never reads."""
+    db.add(
+        SessionKind(
+            code=use.kind,
+            name=use.kind.title(),
+            surface=Surface.WORK,
+            on_timeline=False,
+        )
+    )
+    db.flush()
+    uses = SessionUses([*container.session_uses(), use])
+    container.session_uses.override(providers.Object(uses))
+
+
+def probe_session(db: Session, project: Project) -> AgentSession:
+    """A `starting` Session of the tests' own use, with the columns a create
+    reads."""
+    run = AgentSession(
+        project_id=project.id,
+        kind_code=PROBE_KIND,
+        cwd="/work/Example",
+        conversation_id="conversation-1",
+        agent="worker",
+        model="model-1",
+        reasoning_effort="high",
+        token_hash=uuid.uuid4().hex,
+        state_code=SessionState.STARTING,
+    )
+    db.add(run)
+    db.flush()
+    return run
