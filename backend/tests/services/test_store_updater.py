@@ -1195,6 +1195,33 @@ class TestRestart:
         # after `acted_at`.
         assert ManifestChanged() in engine_events
 
+    def test_while_the_record_names_none_it_restarts_the_settings_store(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+    ) -> None:
+        """F170.2: the hand-made store, before the switch, with no row: its
+        row made from the controller's report before the restart, whose
+        claim check locks it."""
+        store.last_state = GONE
+        session.flush()
+        names_the_store(container, OTHER_ENV)
+        updater = _built(container, supervise)[0]
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        _run(updater)
+
+        restarted = _update(session, update.id)
+        assert (restarted.acted_at is not None, restarted.error) == (True, None)
+        row = session.get_one(Environment, OTHER_ENV)
+        assert (row.use_code, row.name) == (None, "Example-2")
+        assert [call for call in fake.calls if "/restart" in call] == [
+            f"POST /environments/{OTHER_ENV}/restart?wait=settled&waitMs=3600000"
+        ]
+
     @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
     @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
     def test_the_stores_work_under_way_at_its_read_lifts_it_with_no_restart(
