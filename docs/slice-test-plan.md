@@ -106,8 +106,10 @@ so a flake is no green, and "All three must be green" stands. The mode is on whe
 suite lock's file is (below), a run that takes no lock included, so never in CI, whose Playwright
 run retries twice and passes on a flake and whose backend run reruns nothing. Past the cap of 10
 failed tests a run, a failing test is not rerun (`frontend/tests/support/detect-flakes.ts`,
-`backend/tests/support/detect_flakes.py`). Each suite's output names the flaky tests apart from the
-failed:
+`backend/tests/support/detect_flakes.py`). A backend run of a probe test, of a test made red on
+purpose, or one sorting reds already known passes `-p no:rerunfailures`, so each red runs once. For
+one line per failure it adds `-o addopts="" -rfE --tb=line --show-capture=no`, and `-n 8` on a run
+of the whole suite. Each suite's output names the flaky tests apart from the failed:
 
 - **Playwright's summary** lists the tests that passed only on a rerun under `N flaky` and those
   that failed every attempt under `N failed`. After it, `🔁 The run is red: …` says that a test
