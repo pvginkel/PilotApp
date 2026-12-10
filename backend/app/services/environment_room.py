@@ -92,10 +92,11 @@ class EnvironmentRoom:
 
         Raises:
             ControllerProblem: `409 admission-blocked` with nothing stopped,
-                or refused again; any other refusal of `bring_up`'s
+                with the one stopped not `stopped` when the wait for its
+                stop ran out, or refused again; any other refusal of
+                `bring_up`'s
             ControllerUnreachable: The controller did not answer
-            ExternalServiceException: The wait for the stop ran out, or the
-                controller failed otherwise
+            ExternalServiceException: The controller failed otherwise
         """
         try:
             return bring_up()
