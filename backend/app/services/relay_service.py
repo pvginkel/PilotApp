@@ -103,18 +103,13 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.engine.bus import ProjectChanged
-from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Chat, Environment, Project, Turn, Work
 from app.models import Session as AgentSession
 from app.models.reference import (
-    ChatKind,
-    ProjectState,
     RecordKind,
     SessionState,
     TurnCause,
-    WorkTrigger,
 )
 from app.schemas.timeline import StopCause
 from app.services.brief_service import create_refused, is_follow_up, is_restarted
@@ -141,6 +136,7 @@ from app.services.handing import Sides, hand_over, sides
 from app.services.holds import turn_rest
 from app.services.launch_placement import conversation_named
 from app.services.pilot_server import PilotServer, hold_send
+from app.services.project_chat_use import creates
 from app.services.quota_wall import turn_shows_wall
 from app.services.session_record_service import (
     SessionRecordService,
@@ -150,11 +146,10 @@ from app.services.session_record_service import (
 from app.services.session_scope import scoped_create
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import SessionUses
-from app.services.start_gate import CONVERSATION_KIND, JOB_KIND, WORK_KIND, WorkSlots
+from app.services.start_gate import JOB_KIND, WORK_KIND, WorkSlots
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.token_counts import count_tokens
 from app.services.turn_end_read_service import TurnEndReadService
-from app.services.work_status import work_moved
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
@@ -367,10 +362,11 @@ class RelayService:
         whose cause is `person`, carries their `words`, which `message` ends
         with (DB assertion 251).
 
-        The controller's send goes first, under the project's row held
-        shared to the commit, which a caller holding the Session's lock took
-        before it (`SessionRecordService.lock_project`): a tool call the turn
-        makes once the controller answers waits on it (`turn_running`). On
+        The controller's send goes first, under the rows the Session's use
+        takes before its Session's, a project's row shared, held to the
+        commit, which a caller holding the Session's lock took before it
+        (`SessionRecordService.lock_ahead`): a tool call the turn makes once
+        the controller answers waits on it (`turn_running`). On
         its `202`, under the Session's lock: the Turn, its `send` record when
         a person wrote it, the Session `running` with its current line set,
         and the environment's shutdown timer cleared. A send that
@@ -396,7 +392,7 @@ class RelayService:
         """
         records = self._records(db)
         session = records.require_session(session_id)
-        records.lock_project(session_id)
+        records.lock_ahead(session_id)
         try:
             self._deliver_resuming(db, session, message)
         except ExternalServiceException as error:
@@ -413,9 +409,9 @@ class RelayService:
         once the caller's transaction commits. As `send`, with the Turn's
         `started_at` moved to the send, the Session's send lock held from
         before the controller's call to the commit (`hold_send`), and the
-        project's row taken shared once the call returns, before the
-        Session's: a tool call the turn makes once the controller answers
-        waits for the commit (`turn_running`).
+        rows its use takes before its Session's, a project's row shared,
+        taken once the call returns: a tool call the turn makes once the
+        controller answers waits for the commit (`turn_running`).
 
         A Turn the controller has already, sent before a cut or by another
         process (§8.2, §8.1), is not sent again; one whose send another
@@ -454,7 +450,7 @@ class RelayService:
             raise
         except ExternalServiceException as error:
             failure = error
-        records.lock_project(session.id)
+        records.lock_ahead(session.id)
         session = records.lock_session(session.id)
         if not _in_flight(db, turn.id):
             if (
@@ -699,7 +695,7 @@ class RelayService:
         worker's turn end holds for update while it waits on the Session."""
         with scoped_session(self._container) as db:
             records = self._records(db)
-            records.lock_project(opening.session_id)
+            records.lock_ahead(opening.session_id)
             session = records.lock_session(opening.session_id)
             if session.state_code != SessionState.RUNNING or _moved_on(
                 session, opening
@@ -724,7 +720,7 @@ class RelayService:
             session.state_code = SessionState.RUNNING
             session.current_line = at_send(None, turn.started_at)
             _refresh_turns(db, session, turn)
-            self._moved(session, state=True)
+            self._moved(db, session, state=True)
 
     def _carrying_on(
         self, db: Session, session: AgentSession, opening: _Opening
@@ -782,9 +778,9 @@ class RelayService:
             ).first()
             if latest is not None:
                 _refresh_turns(db, session, latest)
-            self._moved(session, state=True)
+            self._moved(db, session, state=True)
         else:
-            self._container.view_service().run_moved(session)
+            self._uses().of(session).run_moved(db, session)
         db.flush()
         logger.info(
             "Session %s lost controller session %s; resumed as %s in environment %s",
@@ -858,7 +854,7 @@ class RelayService:
                 turn_id=opening.turn_id,
             )
             session.current_line = while_starting(text, record.at)
-            self._moved(session)
+            self._moved(db, session)
 
     def _stopped_elsewhere(
         self, opening: _Opening, cause: StopCause, reason: str
@@ -868,7 +864,7 @@ class RelayService:
         controller session, or its turn ended."""
         with scoped_session(self._container) as db:
             records = self._records(db)
-            records.lock_project(opening.session_id)
+            records.lock_ahead(opening.session_id)
             session = records.lock_session(opening.session_id)
             if (
                 session.state_code not in _RELAYED
@@ -916,7 +912,7 @@ class RelayService:
             session.stopped_at = now
             session.stopped_by_user_id = None
             session.current_line = None
-            self._moved(session, state=True)
+            self._moved(db, session, state=True)
             self._slots.left(
                 session, SessionState.RUNNING, self._uses().of(session).gate
             )
@@ -968,7 +964,7 @@ class RelayService:
         session.state_code = SessionState.RUNNING
         session.current_line = at_send(session.current_line, turn.started_at)
         _refresh_turns(db, session, turn)
-        self._moved(session, state=moved_state)
+        self._moved(db, session, state=moved_state)
         self._environments.clear_shutdown_timer(db, _environment_id(session))
         after_commit(_RelayStart(self, session.id))
 
@@ -984,10 +980,7 @@ class RelayService:
             turn_id=turn.id,
         )
         _refresh_turns(db, session, turn)
-        if session.kind_code == CONVERSATION_KIND:
-            # A conversation's title on the timeline reads every Turn's words,
-            # this one's among them (DB 641).
-            self._container.engine_bus().emit(ProjectChanged(session.project_id))
+        self._uses().of(session).send_failed(db, session)
 
     def _stopped_under_send(
         self, db: Session, session: AgentSession, turn: Turn
@@ -1014,7 +1007,7 @@ class RelayService:
         moved on."""
         with scoped_session(self._container) as db:
             records = self._records(db)
-            records.lock_project(opening.session_id)
+            records.lock_ahead(opening.session_id)
             session = records.lock_session(opening.session_id)
             if (
                 session.state_code != SessionState.STOPPED
@@ -1031,7 +1024,7 @@ class RelayService:
             turn = db.get_one(Turn, opening.turn_id)
             turn.ended_at = datetime.now(UTC)
             _refresh_turns(db, session, turn)
-            self._moved(session)
+            self._moved(db, session)
             self._container.document_service().turn_ended(session)
             self._closes.turn_ended(db, session)
             self._reads.run_closed(db, session)
@@ -1105,7 +1098,7 @@ class RelayService:
             line = after_line(session.current_line, payload, record.at)
             if line != session.current_line:
                 session.current_line = line
-                self._moved(session)
+                self._moved(db, session)
         progress.current_line = session.current_line
         if session.conversation_id is None and isinstance(payload, dict):
             # Every line `claude` prints names its conversation, which a resume
@@ -1135,7 +1128,7 @@ class RelayService:
                 moved = after_partial(session.current_line, line, at)
                 if moved is not None:
                     session.current_line = moved
-                    self._moved(session)
+                    self._moved(db, session)
             progress.current_line = session.current_line
 
     def _end_turn(self, opening: _Opening, frame: ResultFrame, offset: int) -> None:
@@ -1176,7 +1169,7 @@ class RelayService:
         record."""
         with scoped_session(self._container) as db:
             records = self._records(db)
-            _lock_ending_project(records, opening.session_id)
+            self._lock_turn_end(db, opening.session_id)
             session = records.lock_session(opening.session_id)
             ended = _in_flight(db, opening.turn_id)
             if ended:
@@ -1217,11 +1210,11 @@ class RelayService:
                     session.current_line = at_send(None, following.started_at)
                 if follows_up and session.state_code == SessionState.IDLE:
                     self._follow_up(db, session, held)
-                elif session.state_code == SessionState.IDLE and _creates(
+                elif session.state_code == SessionState.IDLE and creates(
                     db, session.id
                 ):
                     self._create_unattended(db, session)
-                self._moved(session, state=session.state_code != before)
+                self._moved(db, session, state=session.state_code != before)
                 self._slots.left(session, before, self._uses().of(session).gate)
                 self._closes.turn_ended(db, session)
                 if handing is not None:
@@ -1390,19 +1383,24 @@ class RelayService:
         _refresh_turns(db, session, turn)
         after_commit(_RelayStart(self, session.id))
 
-    def _moved(self, session: AgentSession, *, state: bool = False) -> None:
-        work_moved(self._container.engine_bus(), session, state=state)
+    def _moved(
+        self, db: Session, session: AgentSession, *, state: bool = False
+    ) -> None:
+        """Tell the browsers what the Session's use tells them of a move of
+        it, and with `state` of its run's row too."""
+        use = self._uses().of(session)
+        use.moved(db, session, state=state)
         if state:
-            self._container.view_service().run_moved(session)
+            use.run_moved(db, session)
+
+    def _lock_turn_end(self, db: Session, session_id: uuid.UUID) -> None:
+        """The rows the Session's use takes at its turn's end before its
+        Session's row (`SessionUse.lock_turn_end`)."""
+        session = self._records(db).require_session(session_id)
+        self._uses().of(session).lock_turn_end(db, session)
 
     def _records(self, db: Session) -> SessionRecordService:
-        return SessionRecordService(
-            db,
-            self._streams,
-            ViewService(
-                db, self._container.engine_bus(), self._container.closed_chats()
-            ),
-        )
+        return SessionRecordService(db, self._streams, self._uses())
 
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
@@ -1415,46 +1413,6 @@ class RelayService:
 
 _RELAYED = (SessionState.RUNNING, SessionState.STOPPED)
 """The states in which a Session's turn in flight is relayed."""
-
-
-def _lock_ending_project(records: SessionRecordService, session_id: uuid.UUID) -> None:
-    """The project's row of a Session at its turn's end, before the Session's
-    (`SessionRecordService.lock_project`): exclusively for a worker's, whose
-    done run places the job after its turn, a pass's, the job after a
-    worker's turn, whose end places the run's debrief's notice and its
-    clarification run, and an unattended draft's definition chat's, whose end
-    may run Create, which takes the row for update; shared for any other."""
-    db = records.db
-    session = db.get_one(AgentSession, session_id)
-    records.lock_project(
-        session_id,
-        exclusive=session.kind_code == WORK_KIND
-        or (
-            db.scalar(select(Work.trigger_code).where(Work.id == session_id))
-            is WorkTrigger.WORKER_TURN_ENDED
-        )
-        or _creates(db, session_id),
-    )
-
-
-def _creates(db: Session, session_id: uuid.UUID) -> bool:
-    """Whether the Session is the definition chat of an unattended draft,
-    whose turn's end the server's Create may follow (DB 342). Read before
-    the project's row is locked, it can only have stopped holding since:
-    neither a draft nor the flag comes back."""
-    return bool(
-        db.scalar(
-            select(
-                exists().where(
-                    Chat.id == session_id,
-                    Chat.kind_code == ChatKind.DEFINITION,
-                    Project.id == Chat.project_id,
-                    Project.unattended.is_(True),
-                    Project.state_code == ProjectState.DRAFT,
-                )
-            )
-        )
-    )
 
 
 def _refusals_sent(db: Session, project_id: uuid.UUID) -> int:

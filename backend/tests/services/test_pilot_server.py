@@ -19,6 +19,7 @@ from app.exceptions import AuthenticationException
 from app.models import Project, User
 from app.models.reference import SessionState, Surface, UserKind
 from app.services.advisory_turn import turn_key
+from app.services.container import ServiceContainer
 from app.services.controller_client import HeadlessCreateRequest
 from app.services.pilot_server import (
     SEND_LOCK,
@@ -32,7 +33,9 @@ from app.services.session_scope import ScopedCreate
 from pilot_mcp.server import STORE_PATH as SERVED_STORE_PATH
 from pilot_mcp.server import WORK_PATH as SERVED_WORK_PATH
 from tests.support.locks import in_thread, lock_waits
+from tests.support.statements import row_locks, sent
 from tests.support.supervisor import wait_until
+from tests.support.uses import ProbeUse, plug_in, probe_session
 
 URL = "https://pilot-mcp.example.com/mcp"
 
@@ -294,11 +297,18 @@ def _committed_session(committed_app: Flask, state: SessionState) -> models.Sess
         return run
 
 
+def _turn_running(
+    container: ServiceContainer, db: DbSession, run: models.Session
+) -> bool:
+    """`turn_running` on `run`, of its use in `container`'s lookup."""
+    return turn_running(db, run, container.session_uses().of(run))
+
+
 class TestTurnRunning:
     def test_a_session_read_with_its_turn_running_is_admitted(
-        self, session: DbSession, project: Project
+        self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
-        assert turn_running(session, _session(session, project, "chat"))
+        assert _turn_running(container, session, _session(session, project, "chat"))
 
     @pytest.mark.parametrize(
         "state",
@@ -310,13 +320,19 @@ class TestTurnRunning:
         ],
     )
     def test_one_with_no_turn_running_is_read_again_and_refused(
-        self, session: DbSession, project: Project, state: SessionState
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        state: SessionState,
     ) -> None:
         run = _session(session, project, "chat")
         run.state_code = state
         session.flush()
 
-        assert not turn_running(session, run)
+        with sent(session) as statements:
+            assert not _turn_running(container, session, run)
+        assert row_locks(statements, "projects") == ["UPDATE"]
 
     @pytest.mark.parametrize("send", ["a chat's send", "the start loop's send"])
     @pytest.mark.parametrize(
@@ -334,7 +350,7 @@ class TestTurnRunning:
 
         def read() -> bool:
             with scoped_session(container) as db:
-                return turn_running(db, db.get_one(models.Session, run.id))
+                return _turn_running(container, db, db.get_one(models.Session, run.id))
 
         with container.session_maker()() as sending:
             if send == "a chat's send":
@@ -363,7 +379,9 @@ class TestTurnRunning:
             engine = extensions.db.engine
 
         with scoped_session(committed_app.container) as db:
-            assert not turn_running(db, db.get_one(models.Session, run.id))
+            assert not _turn_running(
+                committed_app.container, db, db.get_one(models.Session, run.id)
+            )
             with engine.connect() as other:
                 other.execute(
                     sql("SELECT id FROM projects WHERE id = :id FOR UPDATE NOWAIT"),
@@ -374,3 +392,45 @@ class TestTurnRunning:
                     {"first": SEND_LOCK, "second": turn_key(run.id.bytes)},
                 )
                 other.rollback()
+
+    def test_a_use_on_no_project_takes_no_projects_row(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        probe_use: ProbeUse,
+    ) -> None:
+        run = probe_session(session, project)
+
+        with sent(session) as statements:
+            assert not turn_running(session, run, probe_use)
+
+        assert row_locks(statements, "projects") == []
+
+    def test_a_use_on_no_project_waits_on_no_send_holding_its_projects_row(
+        self, committed_app: Flask
+    ) -> None:
+        """A chat's send holding the project's row shared holds up no read of
+        a Session whose use names no project (design 7 decision 7; F184.7)."""
+        container = committed_app.container
+        chat = _committed_session(committed_app, SessionState.STARTING)
+        with scoped_session(container) as db:
+            use = ProbeUse()
+            plug_in(container, db, use)
+            run = probe_session(db, db.get_one(Project, chat.project_id))
+            run.state_code = SessionState.IDLE
+        try:
+            with container.session_maker()() as sending:
+                sending.execute(
+                    sql("SELECT id FROM projects WHERE id = :id FOR KEY SHARE"),
+                    {"id": chat.project_id},
+                )
+
+                def read() -> bool:
+                    with scoped_session(container) as db:
+                        return turn_running(db, db.get_one(models.Session, run.id), use)
+
+                assert in_thread(read).result() is False
+                sending.rollback()
+        finally:
+            container.session_uses.reset_last_overriding()

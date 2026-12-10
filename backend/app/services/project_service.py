@@ -62,6 +62,7 @@ from app.services.handing import hand_over, sides
 from app.services.job_service import JobService
 from app.services.people_service import PeopleService
 from app.services.session_start_service import STOPPABLE, SessionStartService
+from app.services.session_use import SessionUses
 from app.services.step_estimate import (
     StepEstimates,
     WorkEstimate,
@@ -73,7 +74,6 @@ from app.services.timeline_service import (
     TimelineService,
     waiting_on_a_member,
 )
-from app.services.work_status import work_moved
 from app.services.working_on import Reading
 from app.utils.after_commit import after_commit
 
@@ -297,6 +297,7 @@ class ProjectService:
         halt_file_service: HaltFileService,
         step_estimates: StepEstimates,
         base_url: str,
+        session_uses: SessionUses,
     ) -> None:
         """
         Args:
@@ -305,6 +306,7 @@ class ProjectService:
         """
         self.db = db
         self.engine_bus = engine_bus
+        self.session_uses = session_uses
         self.people_service = people_service
         self.record_service = record_service
         self.view_service = view_service
@@ -1116,7 +1118,7 @@ class ProjectService:
                 ),
             )
         ):
-            work_moved(self.engine_bus, session)
+            self.session_uses.of(session).moved(self.db, session)
         after_commit(self.halt_file_service.request)
         after_commit(self.session_start_service.release_held)
         if not project.paused:

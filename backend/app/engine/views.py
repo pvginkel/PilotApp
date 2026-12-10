@@ -56,10 +56,7 @@ from app.services.session_record_service import (
     each_record,
     last_record,
 )
-from app.services.start_gate import CHAT_KIND, CONVERSATION_KIND, JOB_KIND, WORK_KIND
-
-_TRANSCRIPT_KINDS = (CHAT_KIND, CONVERSATION_KIND)
-"""The Session Kinds whose records `chat.md` shows."""
+from app.services.start_gate import WORK_KIND
 
 READONLY = (
     "a projection of the record; an edit is reverted"
@@ -292,21 +289,12 @@ class ViewService:
     def timeline_moved(self, project: Project) -> None:
         """Tell the bus the project's timeline has a new hash, and that what
         its screens show moved, once the transaction commits."""
-        self._timeline_hash_moved(project)
+        self.timeline_hash_moved(project)
         self.engine_bus.emit(ProjectChanged(project.id))
 
-    def run_moved(self, session: AgentSession) -> None:
-        """The Session's state moved, or its environment or controller
-        session was set or cleared: when it is a work item's or a job's, tell
-        the bus its project's timeline, whose row names all three, has a new
-        hash, once the transaction commits. Called after the write: the hash
-        is the timeline's as the transaction has it at the call. What the
-        screens show of the run moves through `work_moved`, so no
-        `ProjectChanged` goes with it."""
-        if session.kind_code in (WORK_KIND, JOB_KIND):
-            self._timeline_hash_moved(self.db.get_one(Project, session.project_id))
-
-    def _timeline_hash_moved(self, project: Project) -> None:
+    def timeline_hash_moved(self, project: Project) -> None:
+        """Tell the bus the project's timeline has a new hash, the one the
+        transaction has at the call, once the transaction commits."""
         self.engine_bus.emit(
             TreeHashMoved(tree_path(project, TIMELINE), self.timeline(project).hash)
         )
@@ -337,14 +325,6 @@ class ViewService:
             )
         text = "\n\n".join(paragraphs) + "\n"
         return Rendering(text, sha256_hex(text))
-
-    def recorded(self, session: AgentSession, kind: RecordKind, payload: Any) -> None:
-        """A record of `kind` carrying `payload` was written for `session`:
-        tell the bus once the transaction commits that its project's
-        `chat.md` has a new hash, when the Session is a chat's or a
-        conversation's and the file shows the record."""
-        if session.kind_code in _TRANSCRIPT_KINDS and shows_in_chat(kind, payload):
-            self.chat_moved(self.db.get_one(Project, session.project_id))
 
     def chat_moved(self, project: Project) -> None:
         """Tell the bus the project's `chat.md` has a new hash, once the

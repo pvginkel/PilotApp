@@ -11,7 +11,11 @@ Turn, its Work's switch the one that brief states (F54.7). Its create is
 boxed to its project's folder, with Pilot's store surface, which a finished
 project's goes without (F5.5); a job of a trigger of `FIVE_MINUTE_JOBS` runs
 on the 5-minute prompt cache (P-191). A move of it hands its project's Blocks
-to a person, and its failed start ends its run.
+to a person, and its failed start ends its run. A send, a resume and a stop
+take its project's row before its Session's, shared, and so does its turn's
+end, but a pass's, exclusively. A move of it tells the browsers its work
+status (`work_moved`), and one of its run's row its project's timeline's
+hash.
 """
 
 import logging
@@ -28,13 +32,16 @@ from app.models.reference import TurnCause, WorkTrigger
 from app.schemas.timeline import HeldReason
 from app.services.handing import Sides, hand_over, sides
 from app.services.project_uses import (
+    lock_project,
     project_paused,
     project_scope,
     project_sides,
     standing,
+    timeline_row_moved,
 )
 from app.services.session_use import FollowUp, Scope, SessionUse
 from app.services.start_gate import JOB_KIND, setups
+from app.services.work_status import work_moved
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -73,8 +80,9 @@ class JobUse(SessionUse):
     in_store = True
 
     def __init__(self, container: "ServiceContainer") -> None:
-        """The use of jobs, composing their briefs and ending their runs
-        through `container`'s services, on the caller's database session."""
+        """The use of jobs, composing their briefs, ending their runs and
+        telling the browsers through `container`'s services, on the caller's
+        database session."""
         self._container = container
 
     def paused(self, db: Session, session: AgentSession) -> bool:
@@ -151,6 +159,27 @@ class JobUse(SessionUse):
         if db.get_one(Work, session.id).trigger_code in FIVE_MINUTE_JOBS:
             return project_scope(db, session, (f"{PROMPT_CACHE_VARIABLE}=5m",))
         return project_scope(db, session)
+
+    def lock(
+        self, db: Session, session: AgentSession, *, exclusive: bool = False
+    ) -> None:
+        """Its project's row (`lock_project`)."""
+        lock_project(db, session, exclusive=exclusive)
+
+    def lock_turn_end(self, db: Session, session: AgentSession) -> None:
+        """Its project's row, exclusively for a pass, the job after a
+        worker's turn, whose end places the run's debrief's notice and its
+        clarification run; shared for any other."""
+        trigger = db.scalar(select(Work.trigger_code).where(Work.id == session.id))
+        lock_project(db, session, exclusive=trigger is WorkTrigger.WORKER_TURN_ENDED)
+
+    def moved(self, db: Session, session: AgentSession, *, state: bool = False) -> None:
+        """Its work status (`work_moved`)."""
+        work_moved(self._container.engine_bus(), session, state=state)
+
+    def run_moved(self, db: Session, session: AgentSession) -> None:
+        """Its project's timeline's hash (`timeline_row_moved`)."""
+        timeline_row_moved(self._container, db, session)
 
     def _wait_run(
         self,

@@ -14,7 +14,6 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.engine.views import ViewService
 from app.models import (
     Attachment,
     Block,
@@ -2014,7 +2013,7 @@ def _records(db: DbSession, container: ServiceContainer) -> SessionRecordService
     return SessionRecordService(
         db,
         container.session_stream_service(),
-        ViewService(db, container.engine_bus(), container.closed_chats()),
+        container.session_uses(),
     )
 
 

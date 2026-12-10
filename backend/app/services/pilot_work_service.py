@@ -62,6 +62,7 @@ from app.services.controller_client import (
 from app.services.effect_service import Change, EffectLine, EffectService
 from app.services.launch_placement import conversation_named
 from app.services.pilot_server import bearer_session, no_turn, turn_running
+from app.services.session_use import SessionUses
 from app.services.work_status import work_moved
 
 REGISTERED = "Registered"
@@ -102,6 +103,7 @@ class PilotWorkService:
         attach_service: AttachService,
         effect_service: EffectService,
         engine_bus: EngineBus,
+        session_uses: SessionUses,
     ) -> None:
         self.db = db
         self.controller_client = controller_client
@@ -110,6 +112,7 @@ class PilotWorkService:
         self.attach_service = attach_service
         self.effect_service = effect_service
         self.engine_bus = engine_bus
+        self.session_uses = session_uses
 
     def admit(self, authorization: str | None) -> Worker:
         """The work item's Session whose bearer `authorization` carries,
@@ -128,7 +131,7 @@ class PilotWorkService:
                 f"Cannot call pilot-work because session {session.id} is a"
                 f" {session.kind_code} session, not a work item's"
             )
-        if not turn_running(self.db, session):
+        if not turn_running(self.db, session, self.session_uses.of(session)):
             raise AuthorizationException(no_turn(Surface.WORK, session.id))
         # A bearer is minted at its Session's create, which names its
         # environment.

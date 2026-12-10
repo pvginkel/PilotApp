@@ -97,6 +97,7 @@ from app.services.pilot_work_service import PilotWorkService, Worker
 from app.services.scenario_service import HISTORY, ScenarioService
 from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
+from app.services.session_use import SessionUses
 from app.services.start_gate import WORK_KIND
 from app.services.wait_service import CARD_WAIT, WAITS, WaitService
 
@@ -443,6 +444,7 @@ class TestDataService:
         wait_service: WaitService,
         job_service: JobService,
         scenario_service: ScenarioService,
+        session_uses: SessionUses,
     ) -> None:
         self.db = db
         self.document_service = document_service
@@ -459,6 +461,7 @@ class TestDataService:
         self.wait_service = wait_service
         self.job_service = job_service
         self.scenario_service = scenario_service
+        self.session_uses = session_uses
 
     def load_all(self) -> dict[str, int]:
         """Seed the record into an empty database, in the caller's
@@ -1664,7 +1667,7 @@ class TestDataService:
         ).one_or_none()
         if chat is None:
             raise InvalidOperationException(operation, "the project has no chat open")
-        if not turn_running(self.db, chat):
+        if not turn_running(self.db, chat, self.session_uses.of(chat)):
             raise InvalidOperationException(operation, "its chat has no turn in flight")
         return Brain(chat.id, project_id, chat.kind_code)
 

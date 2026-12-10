@@ -158,6 +158,7 @@ from tests.support.fake_controller import (
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.grants import grants_file, put_grants, store_grants
 from tests.support.locks import in_thread, lock_waits
+from tests.support.statements import row_locks, sent
 from tests.support.store_updates import hold, lift
 from tests.support.supervisor import (
     WAIT_SECONDS,
@@ -10060,6 +10061,44 @@ class TestStartOfAUseOnNoProject:
 
         assert _read(session, run.id).state_code == SessionState.FAILED
         assert "_StartFailed" not in _callbacks()
+
+    def test_its_start_tells_no_project(
+        self,
+        boxing: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        _store(fake, "stopped")
+        _store_tree(fake)
+        run = _probe(boxing, session, project)
+        clear_after_commit_callbacks()
+
+        _run(boxing, run)
+
+        assert _read(session, run.id).state_code == SessionState.RUNNING
+        assert [
+            event
+            for event in engine_events
+            if isinstance(event, WorkMoved | ProjectChanged | TreeHashMoved)
+        ] == []
+
+    def test_its_failed_start_takes_no_projects_row(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        run = _probe(starts, session, project)
+        clear_after_commit_callbacks()
+        [brief] = _turns(session, run.id)
+
+        with sent(session) as statements:
+            starts._fail(session, run.id, brief.id, "refused", recorded=False)
+
+        assert row_locks(statements, "projects") == []
 
 
 class TestClarify:

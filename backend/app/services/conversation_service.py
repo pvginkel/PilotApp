@@ -203,7 +203,7 @@ class ConversationService:
         session = self.db.get_one(AgentSession, conversation_id, populate_existing=True)
         if unbriefed(session):
             return self._start_again(conversation_id, caller, words, operation)
-        self.records.lock_project(conversation_id)
+        self.records.lock_ahead(conversation_id)
         session = self.records.lock_session(conversation_id)
         self._refuse_message(conversation, operation)
         if in_flight(session):
@@ -275,7 +275,7 @@ class ConversationService:
         if conversation.project_id != project_id:
             raise RecordNotFoundException("Conversation", str(conversation_id))
         # The project's row before the Session's, the start's lock order.
-        self.records.lock_project(conversation.id)
+        self.records.lock_ahead(conversation.id)
         project = self.db.get_one(Project, project_id)
         self.session_start_service.stop_chat(
             self.db, conversation.id, person, f"stop Pilot in {project_name(project)}"
@@ -297,7 +297,7 @@ class ConversationService:
         its project's row, held shared (the start's lock order), the
         Conversation read under it, and its Turn in flight, if any, stopped
         by `caller`."""
-        self.records.lock_project(conversation.id)
+        self.records.lock_ahead(conversation.id)
         session = self.records.lock_session(conversation.id)
         self.db.refresh(conversation)
         if session.state_code in STOPPABLE:

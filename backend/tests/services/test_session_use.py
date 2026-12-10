@@ -9,8 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.database import scoped_session
+from app.engine.bus import EngineEvent
 from app.models import Project, SessionKind, Turn
-from app.models.reference import SessionState, Surface
+from app.models.reference import RecordKind, SessionState, Surface
 from app.schemas.timeline import HeldReason
 from app.services.container import ServiceContainer
 from app.services.conversation_use import ConversationUse
@@ -19,6 +21,7 @@ from app.services.project_chat_use import ProjectChatUse
 from app.services.session_use import SessionUse, SessionUses, kind_surface
 from app.services.start_gate import Held, WorkSlots, held_reason
 from app.services.work_item_use import WorkItemUse
+from tests.support.statements import sent
 from tests.support.uses import PROBE_KIND, ProbeUse, probe_session
 
 USES: dict[str, type[SessionUse]] = {
@@ -81,9 +84,9 @@ class TestSessionUses:
         assert uses.kind(PROBE_KIND) is probe_use
         assert {type(use) for use in uses} == {*USES.values(), ProbeUse}
 
-    def test_an_unknown_kind_has_none(self) -> None:
+    def test_an_unknown_kind_has_none(self, container: ServiceContainer) -> None:
         with pytest.raises(KeyError):
-            SessionUses([WorkItemUse()]).kind("chat")
+            SessionUses([WorkItemUse(container)]).kind("chat")
 
 
 class TestSetup:
@@ -119,6 +122,30 @@ class TestWhatAUseLeavesOut:
         assert (
             session.scalars(select(Turn).where(Turn.session_id == run.id)).all() == []
         )
+
+    def test_it_locks_no_row_ahead_and_tells_the_browsers_nothing(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        probe_use: ProbeUse,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        """A use on no project starts its lock order at its Session's row, and
+        its acts raise no project's event (design 7 decision 2)."""
+        run = probe_session(session, project)
+
+        with scoped_session(container) as db, sent(db) as statements:
+            probe_use.lock(db, run)
+            probe_use.lock(db, run, exclusive=True)
+            probe_use.lock_turn_end(db, run)
+            probe_use.moved(db, run, state=True)
+            probe_use.run_moved(db, run)
+            probe_use.recorded(db, run, RecordKind.SEND, None)
+            probe_use.send_failed(db, run)
+
+        assert statements.texts == []
+        assert engine_events == []
 
 
 class TestGate:

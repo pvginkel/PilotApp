@@ -27,12 +27,13 @@ from sqlalchemy import ColumnElement, Integer, cast, func, literal, select
 from sqlalchemy.orm import Session
 
 from app.exceptions import AuthenticationException
-from app.models import Project, SessionKind
 from app.models import Session as AgentSession
+from app.models import SessionKind
 from app.models.reference import SessionState, Surface
 from app.services.advisory_turn import let_go, turn_key
 from app.services.controller_client import HeadlessCreateRequest
 from app.services.session_scope import ScopedCreate
+from app.services.session_use import SessionUse
 
 TOKEN_VARIABLE = "PILOT_TOKEN"
 
@@ -102,23 +103,22 @@ def hold_send(db: Session, session_id: uuid.UUID) -> None:
     db.execute(select(func.pg_advisory_xact_lock(*_send_keys(session_id))))
 
 
-def turn_running(db: Session, session: AgentSession) -> bool:
-    """Whether `session`, as a gate's lookup read it, has a turn running. One
-    read with none is read again once a send under way has committed: the
-    start loop's holds the Session's send lock from before the controller's
-    call to its commit (`hold_send`), a chat's its Project's row shared
-    (`RelayService.send`). The gate waits for the lock shared, then takes the
-    row `FOR UPDATE`, the first lock of a tool call, and lets both go with the
-    savepoint that took them (`let_go`). A call its turn makes once the
-    controller answered `202` so reads the Session as that commit left it
-    (§9.6)."""
+def turn_running(db: Session, session: AgentSession, use: SessionUse) -> bool:
+    """Whether `session`, of the use `use`, as a gate's lookup read it, has a
+    turn running. One read with none is read again once a send under way has
+    committed: the start loop's holds the Session's send lock from before the
+    controller's call to its commit (`hold_send`), a chat's the rows its use
+    takes before its Session's, held shared (`RelayService.send`). The gate
+    waits for the lock shared, then takes those rows exclusively, the first
+    lock of a tool call (`SessionUse.lock`), and lets both go with the
+    savepoint that took them (`let_go`). A call its turn
+    makes once the controller answered `202` so reads the Session as that
+    commit left it (§9.6)."""
     if session.state_code == SessionState.RUNNING:
         return True
     with let_go(db):
         db.execute(select(func.pg_advisory_xact_lock_shared(*_send_keys(session.id))))
-        db.execute(
-            select(Project.id).where(Project.id == session.project_id).with_for_update()
-        )
+        use.lock(db, session, exclusive=True)
         state = db.get_one(AgentSession, session.id, populate_existing=True).state_code
     return state == SessionState.RUNNING
 

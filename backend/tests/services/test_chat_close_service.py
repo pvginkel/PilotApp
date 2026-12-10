@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
-from app.engine.views import ViewService, utc_time
+from app.engine.views import utc_time
 from app.models import Chat, Conversation, Environment, Project, Turn, User
 from app.models.reference import (
     ChatKind,
@@ -226,7 +226,7 @@ def _end_turn(container: ServiceContainer, db: DbSession, run: models.Session) -
     SessionRecordService(
         db,
         container.session_stream_service(),
-        ViewService(db, container.engine_bus(), container.closed_chats()),
+        container.session_uses(),
     ).append(
         run.id,
         RecordKind.RESULT,

@@ -4,8 +4,9 @@ which its session log shows (F69); a work item's Stop and Resume
 (F67), a stopped one's Close, which closes it for good (DB 345), and Retry on
 a job of Pilot's own that failed or stopped.
 
-Access is the API's `editor` gate. The stream routes subscribe only the
-caller's own connection (SSE-6).
+Access is the API's `editor` gate, and a Session's records, Turns and stream
+are read by those its use admits (`SessionUse.admit_reader`). The stream
+routes subscribe only the caller's own connection (SSE-6).
 """
 
 import uuid
@@ -62,6 +63,7 @@ def get_session_records(
 ) -> Any:
     """A page of the Session's records after a record number, in order."""
     query = SessionRecordsQuerySchema.model_validate(request.args.to_dict())
+    record_service.require_reader(session_id, _caller_subject())
     page = record_service.read_page(session_id, after=query.after, limit=query.limit)
     return SessionRecordPageSchema(
         records=[to_record_schema(stored) for stored in page.records],
@@ -84,6 +86,7 @@ def get_session_turns(
     ],
 ) -> Any:
     """The Session's Turns in order, each with what was sent and its author."""
+    record_service.require_reader(session_id, _caller_subject())
     return SessionTurnsSchema(
         turns=[
             SessionTurnSchema.model_validate(sent, from_attributes=True)
@@ -121,7 +124,7 @@ def subscribe_session_stream(
         403: The connection is another user's
     """
     body = SessionStreamViewSchema.model_validate(request.get_json())
-    record_service.require_session(session_id)
+    record_service.require_reader(session_id, _caller_subject())
     stream_service.subscribe(session_id, body.request_id, body.view, _caller_subject())
     return "", 204
 
@@ -154,7 +157,7 @@ def unsubscribe_session_stream(
         403: The connection is another user's
     """
     body = SessionStreamViewSchema.model_validate(request.get_json())
-    record_service.require_session(session_id)
+    record_service.require_reader(session_id, _caller_subject())
     stream_service.unsubscribe(
         session_id, body.request_id, body.view, _caller_subject()
     )

@@ -25,7 +25,6 @@ from werkzeug.wrappers import Request, Response
 from app import extensions, models
 from app.database import scoped_session
 from app.engine.documents import awaits_read
-from app.engine.views import ViewService
 from app.models import (
     Block,
     Document,
@@ -187,7 +186,7 @@ def _end(db: DbSession, container: ServiceContainer, run: models.Session) -> Non
     SessionRecordService(
         db,
         container.session_stream_service(),
-        ViewService(db, container.engine_bus(), container.closed_chats()),
+        container.session_uses(),
     ).append(
         run.id,
         RecordKind.RESULT,

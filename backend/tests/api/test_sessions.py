@@ -43,6 +43,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.environments import reported_environment
 from tests.support.supervisor import Supervise, metric_value
+from tests.support.uses import ProbeUse, probe_session
 
 LOCAL_ADMIN = "local-user"
 SUBJECT = "subject-ada"
@@ -583,6 +584,34 @@ class TestTheEditorGate:
         assert client.get(f"{url}/turns").status_code == 403
         assert client.post(f"{url}/stream", json=body).status_code == 403
         assert client.delete(f"{url}/stream", json=body).status_code == 403
+
+
+class TestTheUseAdmitsTheReader:
+    def test_the_records_the_turns_and_the_stream_ask_the_sessions_use(
+        self,
+        client: FlaskClient,
+        connect: Connect,
+        session: DbSession,
+        project: Project,
+        probe_use: ProbeUse,
+    ) -> None:
+        """Who reads a Session's records is its use's answer, asked with the
+        caller's subject (design 7 decision 3)."""
+        sign_in(client, SUBJECT)
+        connect("req-ada", SUBJECT)
+        run = probe_session(session, project)
+        url = f"/api/sessions/{run.id}"
+        body = {"request_id": "req-ada", "view": "chat"}
+
+        statuses = [
+            client.get(f"{url}/records").status_code,
+            client.get(f"{url}/turns").status_code,
+            client.post(f"{url}/stream", json=body).status_code,
+            client.delete(f"{url}/stream", json=body).status_code,
+        ]
+
+        assert statuses == [200, 200, 204, 204]
+        assert probe_use.admitted == [(run.id, SUBJECT)] * 4
 
 
 def _work_item(

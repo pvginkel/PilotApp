@@ -46,7 +46,6 @@ from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import EngineBus, EngineEvent, WriteBackOwed
 from app.engine.record import owes_write_back, write_back_owed
-from app.engine.views import ViewService
 from app.models import Document, Environment, Item, Project
 from app.models.reference import RecordKind
 from app.services.controller_client import (
@@ -294,11 +293,7 @@ class WriteBackService:
         assert item is not None
         db.execute(select(Project.id).where(Project.id == project.id).with_for_update())
         records = SessionRecordService(
-            db,
-            self._streams,
-            ViewService(
-                db, self._container.engine_bus(), self._container.closed_chats()
-            ),
+            db, self._streams, self._container.session_uses()
         )
         records.lock_session(owed.session_id)
         documents.lock(document)

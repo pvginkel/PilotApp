@@ -1,6 +1,7 @@
 """What a block of a test sends on a session's connection: each statement as
 the code built it, and its text as sent."""
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -37,3 +38,18 @@ def sent(session: DbSession) -> Iterator[Sent]:
     finally:
         event.remove(connection, "before_execute", execute)
         event.remove(connection, "before_cursor_execute", cursor)
+
+
+_ROW_LOCK = re.compile(r"\sFOR (NO KEY UPDATE|UPDATE|KEY SHARE|SHARE)\b")
+
+
+def row_locks(captured: Sent, table: str) -> list[str]:
+    """The row locks the block's statements took on `table`, in order, each
+    as its clause names it: `UPDATE`, `NO KEY UPDATE`, `SHARE` or
+    `KEY SHARE`."""
+    selecting = re.compile(rf"\sFROM {table}\b")
+    return [
+        lock.group(1)
+        for text in captured.texts
+        if selecting.search(text) and (lock := _ROW_LOCK.search(text)) is not None
+    ]

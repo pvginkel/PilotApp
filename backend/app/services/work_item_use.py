@@ -9,8 +9,13 @@ update, since it runs elsewhere and touches the store nowhere, nor for the
 queue. It starts in the environment its placing named, or in one the pool
 takes or creates from its Work's repository, named after its project. Its
 create is its columns alone, with Pilot's work surface (F84). A move of it
-hands its project's Blocks to a person.
+hands its project's Blocks to a person. A send, a resume and a stop take its
+project's row before its Session's, shared, and its turn's end exclusively.
+A move of it tells the browsers its work status (`work_moved`), and one of
+its run's row its project's timeline's hash.
 """
+
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,9 +24,18 @@ from app.models import Project, Work
 from app.models import Session as AgentSession
 from app.schemas.timeline import HeldReason
 from app.services.handing import Sides
-from app.services.project_uses import project_paused, project_sides
+from app.services.project_uses import (
+    lock_project,
+    project_paused,
+    project_sides,
+    timeline_row_moved,
+)
 from app.services.session_use import Pooled, Scope, SessionUse, kind_surface
 from app.services.start_gate import WORK_KIND, WorkSlots
+from app.services.work_status import work_moved
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
 
 
 class WorkItemUse(SessionUse):
@@ -39,6 +53,11 @@ class WorkItemUse(SessionUse):
         }
     )
     in_store = False
+
+    def __init__(self, container: "ServiceContainer") -> None:
+        """The use of work items' runs, telling the browsers through
+        `container`'s bus and views."""
+        self._container = container
 
     def paused(self, db: Session, session: AgentSession) -> bool:
         """Its project's pause (`project_paused`)."""
@@ -67,3 +86,22 @@ class WorkItemUse(SessionUse):
     def scope(self, db: Session, session: AgentSession) -> Scope:
         """No box, and its Session Kind's surface."""
         return Scope(None, kind_surface(db, session))
+
+    def lock(
+        self, db: Session, session: AgentSession, *, exclusive: bool = False
+    ) -> None:
+        """Its project's row (`lock_project`)."""
+        lock_project(db, session, exclusive=exclusive)
+
+    def lock_turn_end(self, db: Session, session: AgentSession) -> None:
+        """Its project's row, exclusively: its done run places the job after
+        its turn."""
+        lock_project(db, session, exclusive=True)
+
+    def moved(self, db: Session, session: AgentSession, *, state: bool = False) -> None:
+        """Its work status (`work_moved`)."""
+        work_moved(self._container.engine_bus(), session, state=state)
+
+    def run_moved(self, db: Session, session: AgentSession) -> None:
+        """Its project's timeline's hash (`timeline_row_moved`)."""
+        timeline_row_moved(self._container, db, session)

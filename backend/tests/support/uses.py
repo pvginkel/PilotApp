@@ -24,14 +24,24 @@ PROBE_KIND = "probe"
 
 class ProbeUse(SessionUse):
     """A use on no project: its start held for the controller alone, in the
-    store, its create its columns with no box and no surface."""
+    store, its create its columns with no box and no surface; it admits every
+    reader of its records, noting each."""
 
     kind = PROBE_KIND
     gate = frozenset({HeldReason.CONTROLLER_UNREACHABLE})
     in_store = True
 
+    def __init__(self) -> None:
+        self.admitted: list[tuple[uuid.UUID, str | None]] = []
+        """Each Session and subject `admit_reader` admitted, in order."""
+
     def scope(self, db: Session, session: AgentSession) -> Scope:
         return Scope(None, None)
+
+    def admit_reader(
+        self, db: Session, session: AgentSession, subject: str | None
+    ) -> None:
+        self.admitted.append((session.id, subject))
 
 
 def plug_in(container: ServiceContainer, db: Session, use: SessionUse) -> None:

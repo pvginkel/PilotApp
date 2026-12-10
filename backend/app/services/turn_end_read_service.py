@@ -50,7 +50,6 @@ from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.documents import awaiting_read, awaits_read, listed
 from app.engine.record import CANCELLED, TURN_ENDED, ended_its_turn
-from app.engine.views import ViewService
 from app.models import Document, Item, Project
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind
@@ -295,11 +294,7 @@ class TurnEndReadService:
             .execution_options(populate_existing=True)
         ).one()
         records = SessionRecordService(
-            db,
-            self._streams,
-            ViewService(
-                db, self._container.engine_bus(), self._container.closed_chats()
-            ),
+            db, self._streams, self._container.session_uses()
         )
         records.lock_session(session_id)
         documents.lock(document)

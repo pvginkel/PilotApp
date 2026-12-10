@@ -277,10 +277,10 @@ class ServiceContainer(containers.DeclarativeContainer):
     session_uses = providers.Singleton(
         SessionUses,
         uses=providers.List(
-            providers.Singleton(ProjectChatUse),
-            providers.Singleton(ConversationUse),
+            providers.Singleton(ProjectChatUse, container=__self__),
+            providers.Singleton(ConversationUse, container=__self__),
             providers.Singleton(JobUse, container=__self__),
-            providers.Singleton(WorkItemUse),
+            providers.Singleton(WorkItemUse, container=__self__),
         ),
     )
 
@@ -849,12 +849,12 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
 
     # A Session's records, their one writer and the one read (design 2 §10,
-    # §11.4); a chat's record moves its project's chat.md
+    # §11.4); what a record moves, and who reads them, are its use's
     session_record_service = providers.Factory(
         SessionRecordService,
         db=db_session,
         session_streams=session_stream_service,
-        view_service=view_service,
+        session_uses=session_uses,
     )
 
     # A tool call's Effects, placed by a record of its Turn (F41)
@@ -873,6 +873,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         attach_service=attach_service,
         effect_service=effect_service,
         engine_bus=engine_bus,
+        session_uses=session_uses,
     )
 
     # The signed-in person on the record (F137), and what links in text (F93)
@@ -1049,6 +1050,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         attach_service=attach_service,
         job_service=job_service,
         halt_file_service=halt_file_service,
+        session_uses=session_uses,
         step_estimates=step_estimates,
         base_url=config.provided.baseurl,
     )
@@ -1095,6 +1097,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         environment_service=environment_service,
         wait_service=wait_service,
         controller_client=controller_client.provider,
+        session_uses=session_uses,
     )
 
     # A project's chats as a person reads them, and their place in them (F40.3,
@@ -1147,6 +1150,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         pilot_work_service=pilot_work_service,
         pilot_store_service=pilot_store_service,
         session_start_service=session_start_service,
+        session_uses=session_uses,
         view_service=view_service,
         wait_service=wait_service,
         job_service=job_service,

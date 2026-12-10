@@ -6,16 +6,29 @@ controller, never for its project's pause, a usage halt, the slot or the
 queue, and takes the store, its Turn written by its caller
 (`ConversationService`). Its create is boxed to its project's folder, with
 Pilot's store surface, which a finished project's goes without (F5.5). Its
-turns hold no Block.
+turns hold no Block. A send, a resume and a turn's end take its project's
+row before its Session's, shared. A move of its state and a failed send tell
+its project's screens, and a record `chat.md` shows moves that file's hash.
 """
+
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
+from app.models.reference import RecordKind
 from app.schemas.timeline import HeldReason
-from app.services.project_uses import project_scope
+from app.services.project_uses import (
+    lock_project,
+    project_changed,
+    project_scope,
+    transcript_recorded,
+)
 from app.services.session_use import Scope, SessionUse
 from app.services.start_gate import CONVERSATION_KIND
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
 
 
 class ConversationUse(SessionUse):
@@ -25,6 +38,35 @@ class ConversationUse(SessionUse):
     gate = frozenset({HeldReason.STORE_UPDATE, HeldReason.CONTROLLER_UNREACHABLE})
     in_store = True
 
+    def __init__(self, container: "ServiceContainer") -> None:
+        """The use of conversations, telling the browsers through
+        `container`'s bus."""
+        self._container = container
+
     def scope(self, db: Session, session: AgentSession) -> Scope:
         """Its project's box (`project_scope`)."""
         return project_scope(db, session)
+
+    def lock(
+        self, db: Session, session: AgentSession, *, exclusive: bool = False
+    ) -> None:
+        """Its project's row (`lock_project`)."""
+        lock_project(db, session, exclusive=exclusive)
+
+    def moved(self, db: Session, session: AgentSession, *, state: bool = False) -> None:
+        """With `state`, its project's change: the project's status reads
+        every `running` Session (DB 228). It has no work item."""
+        if state:
+            project_changed(self._container, session)
+
+    def recorded(
+        self, db: Session, session: AgentSession, kind: RecordKind, payload: Any
+    ) -> None:
+        """`chat.md`'s hash, where the file shows the record
+        (`transcript_recorded`)."""
+        transcript_recorded(self._container, db, session, kind, payload)
+
+    def send_failed(self, db: Session, session: AgentSession) -> None:
+        """Its project's change: a conversation's title on the timeline reads
+        every Turn's words, the failed one's among them (DB 641)."""
+        project_changed(self._container, session)

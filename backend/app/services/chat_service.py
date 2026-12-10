@@ -269,7 +269,7 @@ class ChatService:
         Session's lock to its commit (`SessionStartService.stop_project`), so
         `project` is read under it."""
         savepoint = self.db.begin_nested()
-        self.records.lock_project(session_id)
+        self.records.lock_ahead(session_id)
         session = self.records.lock_session(session_id)
         chat = self.db.get_one(Chat, session_id, populate_existing=True)
         self.db.get_one(Project, project.id, populate_existing=True)

@@ -23,7 +23,14 @@ A use answers:
 - the Blocks a move of it may hand to a person (`sides`), and what follows a
   failed start of it (`start_failed`);
 - what its create is boxed to, and the surface Pilot's server hands it
-  (`scope`), its Session Kind's surface read through the use (D067).
+  (`scope`), its Session Kind's surface read through the use (D067);
+- the rows a send, a resume, a stop, a failed start and a tool call lock
+  before its Session's (`lock`), and those its turn's end locks
+  (`lock_turn_end`);
+- what the browsers are told when what it shows moves (`moved`), when its
+  run's row does (`run_moved`), when a record of it is written (`recorded`)
+  and when a send to it fails (`send_failed`);
+- who reads its records, its Turns and its stream (`admit_reader`).
 """
 
 import uuid
@@ -31,13 +38,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
 from app.models import SessionKind
-from app.models.reference import Surface
+from app.models.reference import RecordKind, Surface
 from app.schemas.timeline import HeldReason
 
 if TYPE_CHECKING:
@@ -149,6 +156,58 @@ class SessionUse(ABC):
     def scope(self, db: Session, session: AgentSession) -> Scope:
         """The box and the surface of every create of `session`, as the
         record stands now."""
+
+    def lock(
+        self, db: Session, session: AgentSession, *, exclusive: bool = False
+    ) -> None:
+        """The rows a send, a resume, a stop, a failed start and a tool call
+        of `session` lock before its Session's (the lock order), held until
+        the transaction ends, `exclusive` for one that may place an Item:
+        none for a use on no project, whose lock order starts at its
+        Session's row."""
+        return None
+
+    def lock_turn_end(self, db: Session, session: AgentSession) -> None:
+        """The rows the end of a turn of `session` locks before its
+        Session's: its `lock`'s, shared."""
+        self.lock(db, session)
+
+    def moved(self, db: Session, session: AgentSession, *, state: bool = False) -> None:
+        """Tell the browsers, once the transaction commits, that what
+        `session` shows moved: its current line, its `started_at`, its
+        `error` or its work item's steps; with `state`, its state. Nothing
+        for a use the browsers are told nothing of."""
+        return None
+
+    def run_moved(self, db: Session, session: AgentSession) -> None:
+        """Tell the browsers, once the transaction commits, that the row
+        its run shows moved: its state, its environment or its controller
+        session, read after the write. Nothing for a use with no such row."""
+        return None
+
+    def recorded(
+        self, db: Session, session: AgentSession, kind: RecordKind, payload: Any
+    ) -> None:
+        """Tell the browsers, once the transaction commits, what a record of
+        `kind` carrying `payload` written for `session` moved. Nothing for a
+        use whose records nothing shows but their stream."""
+        return None
+
+    def send_failed(self, db: Session, session: AgentSession) -> None:
+        """Tell the browsers, once the transaction commits, that a send to
+        `session` failed: its Turn written, ended with its error, its state
+        left as it was. Nothing for a use that shows no Turn's words."""
+        return None
+
+    def admit_reader(
+        self, db: Session, session: AgentSession, subject: str | None
+    ) -> None:
+        """Admit the caller signed in as `subject`, None with no sign-in,
+        to the records, the Turns and the stream of `session` (design 7
+        decision 3): every caller the API's `editor` gate admitted. A use
+        that admits fewer refuses by raising, with the status its routes
+        document."""
+        return None
 
 
 class SessionUses:

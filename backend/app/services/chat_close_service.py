@@ -49,7 +49,6 @@ from app.services.session_record_service import SessionRecordService, read_recor
 from app.services.session_stream_service import SessionStreamService
 from app.services.start_gate import CHAT_KIND, CONVERSATION_KIND
 from app.services.supervisor import Supervisor
-from app.services.work_status import work_moved
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -237,7 +236,7 @@ class ChatCloseService:
             session.state_code = SessionState.ENDED
             session.ended_at = at
             session.current_line = None
-            work_moved(self._container.engine_bus(), session, state=True)
+            self._container.session_uses().of(session).moved(db, session, state=True)
         self._close(db, self._records(db), chat, CloseCause.TIMEOUT, at)
 
     def _end(self, env_id: str, name: str, conversation_id: str | None) -> None:
@@ -278,7 +277,7 @@ class ChatCloseService:
         logger.info("%s %s closed: %s", type(chat).__name__, chat.id, cause)
 
     def _records(self, db: Session) -> SessionRecordService:
-        return SessionRecordService(db, self._streams, self._views(db))
+        return SessionRecordService(db, self._streams, self._container.session_uses())
 
     def _views(self, db: Session) -> ViewService:
         return ViewService(

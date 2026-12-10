@@ -453,7 +453,7 @@ class StoreUpdater:
             .execution_options(synchronize_session=False)
         ).all()
         db.execute(delete(SaveError).where(SaveError.environment_id == replaced))
-        views = self._container.view_service()
+        uses = self._container.session_uses()
         bus = self._container.engine_bus()
         for project_id in sorted({row.project_id for row in moved}):
             # A job's row on its project's timeline names its environment and
@@ -468,7 +468,7 @@ class StoreUpdater:
                 .limit(1)
             ).first()
             if job is not None:
-                views.run_moved(job)
+                uses.of(job).run_moved(db, job)
             bus.emit(ProjectChanged(project_id))
         logger.info(
             "The store's update: recorded the store %s, moved %d sessions from %s",

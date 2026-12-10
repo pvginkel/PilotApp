@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 import app as app_package
 from app import models
 from app.database import scoped_session
+from app.engine.bus import EngineEvent
 from app.exceptions import RecordNotFoundException
 from app.models import Environment, Project, SessionRecord, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, UserKind
@@ -31,7 +32,9 @@ from app.services.session_record_service import (
 )
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.statements import row_locks, sent
 from tests.support.supervisor import metric_value
+from tests.support.uses import ProbeUse, probe_session
 
 APP_DIR = Path(app_package.__file__).parent
 MODEL_MODULES = {APP_DIR / "models" / "session.py", APP_DIR / "models" / "__init__.py"}
@@ -663,6 +666,81 @@ class TestAppend:
                 if e.record.payload["writer"] == writer
             ]
             assert mine == list(range(each))
+
+
+class TestTheUsesPart:
+    """What a record moves on the browsers, the rows taken before a
+    Session's, and who reads its records are its use's (design 7 decision 3;
+    F184.7)."""
+
+    def test_a_record_of_a_use_on_no_project_tells_no_project(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        probe_use: ProbeUse,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        run = probe_session(session, project)
+        turn = _turn(session, run, 1, None)
+
+        with scoped_session(container):
+            # A send record, which a chat's `chat.md` shows.
+            container.session_record_service().append(
+                run.id, RecordKind.SEND, turn_id=turn.id
+            )
+
+        assert engine_events == []
+
+    def test_lock_ahead_takes_the_rows_its_use_takes(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        project_session: models.Session,
+        probe_use: ProbeUse,
+    ) -> None:
+        records = container.session_record_service()
+        run = probe_session(session, project)
+
+        with sent(session) as worked:
+            records.lock_ahead(project_session.id)
+        with sent(session) as probed:
+            records.lock_ahead(run.id)
+
+        assert row_locks(worked, "projects") == ["KEY SHARE"]
+        assert row_locks(probed, "projects") == []
+
+    def test_lock_ahead_refuses_an_unknown_session(
+        self, records: SessionRecordService
+    ) -> None:
+        with pytest.raises(RecordNotFoundException):
+            records.lock_ahead(uuid.uuid4())
+
+    def test_require_reader_asks_its_use_with_the_callers_subject(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        probe_use: ProbeUse,
+    ) -> None:
+        records = container.session_record_service()
+        run = probe_session(session, project)
+
+        assert records.require_reader(run.id, "subject-ada") is run
+        assert records.require_reader(run.id, None) is run
+        assert probe_use.admitted == [(run.id, "subject-ada"), (run.id, None)]
+
+    def test_a_project_use_admits_every_reader(
+        self, records: SessionRecordService, project_session: models.Session
+    ) -> None:
+        assert records.require_reader(project_session.id, None) is project_session
+
+    def test_require_reader_refuses_an_unknown_session(
+        self, records: SessionRecordService
+    ) -> None:
+        with pytest.raises(RecordNotFoundException):
+            records.require_reader(uuid.uuid4(), None)
 
 
 class TestLockSession:

@@ -125,6 +125,7 @@ from tests.support.environments import store_environment
 from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
 from tests.support.locks import in_thread, lock_waits
 from tests.support.starts import configured_starts
+from tests.support.statements import row_locks, sent
 from tests.support.supervisor import (
     WAIT_SECONDS,
     LogWaiter,
@@ -135,6 +136,7 @@ from tests.support.supervisor import (
     reconciled,
     wait_until,
 )
+from tests.support.uses import PROBE_KIND
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -3335,9 +3337,9 @@ class TestRelayWorkItem:
         lines: list[Any] = []
         moved = relays._moved
 
-        def seen(run: models.Session, **kwargs: Any) -> None:
+        def seen(db: DbSession, run: models.Session, **kwargs: Any) -> None:
             lines.append(run.current_line)
-            moved(run, **kwargs)
+            moved(db, run, **kwargs)
 
         monkeypatch.setattr(relays, "_moved", seen)
 
@@ -4795,6 +4797,85 @@ class TestInterrupt:
 
         with pytest.raises(ExternalServiceException, match="worker-unreachable"):
             self._interrupt(relays, work_item)
+
+
+@pytest.mark.usefixtures("probe_use")
+class TestRelayOfAUseOnNoProject:
+    """A use added as a module of its own, its answers naming no project, is
+    sent to and stopped as the relay asks it, with no change to the relay:
+    none of its acts takes a project's row or tells a project (design 7
+    decisions 1 and 7; F184.7)."""
+
+    @pytest.mark.parametrize("failure", [None, "unreachable"])
+    def test_its_send_takes_no_projects_row(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        idle: models.Session,
+        person: User,
+        failure: str | None,
+    ) -> None:
+        idle.kind_code = PROBE_KIND
+        session.flush()
+        if failure is not None:
+            fake_controller.unreachable(ENV)
+
+        with sent(session) as statements:
+            turn = _send(relays, session, idle, "Book the hall", author=person)
+
+        assert (turn.error is None) is (failure is None)
+        assert row_locks(statements, "projects") == []
+
+    def test_its_failed_send_tells_no_project(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        idle: models.Session,
+        person: User,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        idle.kind_code = PROBE_KIND
+        session.flush()
+        fake_controller.unreachable(ENV)
+
+        turn = relays.send(
+            session,
+            idle.id,
+            "Book the hall",
+            TurnCause.PERSON,
+            words=Words(person.id, "Book the hall"),
+        )
+        run_after_commit_callbacks()
+
+        assert turn.error is not None
+        assert engine_events == []
+
+    def test_its_stop_under_its_turn_takes_no_projects_row_and_tells_no_project(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        controller_session: str,
+        idle: models.Session,
+        person: User,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        idle.kind_code = PROBE_KIND
+        session.flush()
+        turn = _send(relays, session, idle, "Book the hall", author=person)
+        opening = _opening(session, idle.id)
+        assert opening is not None
+
+        with sent(session) as statements:
+            relays._stopped_elsewhere(opening, StopCause.ENVIRONMENT_GONE, "gone")
+
+        assert row_locks(statements, "projects") == []
+        assert session.get_one(Turn, turn.id).ended_at is not None
+        assert idle.state_code == SessionState.STOPPED
+        assert engine_events == []
 
 
 class TestRelaySkip:

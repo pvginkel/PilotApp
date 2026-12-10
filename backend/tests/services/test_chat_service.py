@@ -23,7 +23,7 @@ from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, _Delivery
 from app.engine.paths import tree_path
-from app.engine.views import ViewService, utc_time
+from app.engine.views import utc_time
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
     Block,
@@ -2325,7 +2325,7 @@ def _stopped_unsent(
     SessionRecordService(
         db,
         container.session_stream_service(),
-        ViewService(db, container.engine_bus(), container.closed_chats()),
+        container.session_uses(),
     ).append(
         run.id, RecordKind.SERVER, payload={"type": STOPPED_UNSENT}, turn_id=turn.id
     )

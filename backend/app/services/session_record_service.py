@@ -18,8 +18,8 @@ from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.exceptions import RecordNotFoundException
-from app.models import Project, SessionRecord, Turn, User
 from app.models import Session as AgentSession
+from app.models import SessionRecord, Turn, User
 from app.models.reference import RecordKind, SessionState
 from app.schemas.session_schema import (
     ClaudeRecordSchema,
@@ -28,10 +28,10 @@ from app.schemas.session_schema import (
     ServerRecordSchema,
     SessionRecordSchema,
 )
+from app.services.session_use import SessionUses
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
-    from app.engine.views import ViewService
     from app.services.session_stream_service import SessionStreamService
 
 STREAM_ENDED_STATES = (SessionState.ENDED, SessionState.FAILED)
@@ -220,18 +220,19 @@ def to_record_schema(stored: StoredRecord) -> SessionRecordSchema:
 
 class SessionRecordService:
     """Writes a Session's records and reads its pages and its Turns, in the
-    caller's transaction. A record a chat's `chat.md` shows moves the file's hash
-    (`ViewService.recorded`)."""
+    caller's transaction. What a record moves on the browsers, and the rows
+    taken before a Session's, are its use's (`SessionUse.recorded`,
+    `SessionUse.lock`)."""
 
     def __init__(
         self,
         db: Session,
         session_streams: "SessionStreamService",
-        view_service: "ViewService",
+        session_uses: SessionUses,
     ) -> None:
         self.db = db
         self._streams = session_streams
-        self._views = view_service
+        self._uses = session_uses
 
     def require_session(self, session_id: uuid.UUID) -> AgentSession:
         """The Session.
@@ -258,27 +259,31 @@ class SessionRecordService:
             raise RecordNotFoundException("Session", str(session_id))
         return session
 
-    def lock_project(self, session_id: uuid.UUID, *, exclusive: bool = False) -> None:
-        """The Session's Project's row, held until the transaction ends and
-        read as the lock found it: `FOR KEY SHARE`, or `FOR UPDATE` when
-        `exclusive`, for a transaction that may place an Item under it.
-        Taken before the Session's row, the lock order of a start, a close
-        and a tool call: an insert naming the Project in a foreign key, and
-        an `UPDATE` of a row the transaction wrote before, the Session's
-        among them, take the Project's row `FOR KEY SHARE`, which a
-        transaction holding it `FOR UPDATE` and waiting on the Session
-        deadlocks with.
+    def lock_ahead(self, session_id: uuid.UUID) -> None:
+        """The rows the Session's use takes before its Session's row, held
+        until the transaction ends (`SessionUse.lock`): taken before the
+        Session's, the lock order of a send, a resume, a stop and a failed
+        start.
 
         Raises:
             RecordNotFoundException: No Session has the id
         """
         session = self.require_session(session_id)
-        self.db.scalars(
-            select(Project)
-            .where(Project.id == session.project_id)
-            .with_for_update(read=not exclusive, key_share=not exclusive)
-            .execution_options(populate_existing=True)
-        ).one()
+        self._uses.of(session).lock(self.db, session)
+
+    def require_reader(
+        self, session_id: uuid.UUID, subject: str | None
+    ) -> AgentSession:
+        """The Session, its records, Turns and stream read by the caller
+        signed in as `subject`, None with no sign-in, once its use admits
+        them (`SessionUse.admit_reader`).
+
+        Raises:
+            RecordNotFoundException: No Session has the id
+        """
+        session = self.require_session(session_id)
+        self._uses.of(session).admit_reader(self.db, session, subject)
+        return session
 
     def append(
         self,
@@ -314,7 +319,7 @@ class SessionRecordService:
         self.db.flush()
         RECORDS_WRITTEN_TOTAL.labels(kind=kind.value).inc()
         after_commit(self._streams.waker(session_id))
-        self._views.recorded(session, kind, payload)
+        self._uses.of(session).recorded(self.db, session, kind, payload)
         return record
 
     def read_page(self, session_id: uuid.UUID, *, after: int, limit: int) -> RecordPage:

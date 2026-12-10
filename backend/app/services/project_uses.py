@@ -3,24 +3,32 @@ theirs works one Project, and its brain sessions, a chat's, a conversation's
 and a job's, are boxed to its folder in the store (TD §4.2, §4.5; F50, F84,
 F5.5; design 3 §12; D067). A work item's and a job's start is held while
 their Project is paused, and the Blocks a move of theirs hands to a person
-are their Project's (`handing`).
+are their Project's (`handing`). A send, a resume and a turn's end take
+their Project's row before their Session's (the lock order), and what the
+browsers are told of them is their Project's.
 
 No column holds the box: a Chat closes when its Project finishes or reopens,
 so the Project's state at a create is the state its chat was opened under.
 """
 
 import uuid
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.engine.bus import ProjectChanged
 from app.engine.paths import folder
+from app.engine.views import ViewService, shows_in_chat
 from app.exceptions import RecordNotFoundException
 from app.models import Project
 from app.models import Session as AgentSession
-from app.models.reference import ProjectState
+from app.models.reference import ProjectState, RecordKind
 from app.services.handing import Sides, sides
 from app.services.session_use import Box, Scope, kind_surface
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
 
 PROJECTS = "/work/Projects"
 """The store's tree, `pilot-sync`'s root, a folder per project under it."""
@@ -90,3 +98,59 @@ def standing(db: Session, project_id: uuid.UUID, *, births: bool) -> Project:
     if project is None:
         raise RecordNotFoundException("Project", str(project_id))
     return project
+
+
+def lock_project(
+    db: Session, session: AgentSession, *, exclusive: bool = False
+) -> None:
+    """The Session's Project's row, held until the transaction ends and read
+    as the lock found it: `FOR KEY SHARE`, or `FOR UPDATE` when `exclusive`,
+    for a transaction that may place an Item under it. Taken before the
+    Session's row, the lock order of a start, a close and a tool call: an
+    insert naming the Project in a foreign key, and an `UPDATE` of a row the
+    transaction wrote before, the Session's among them, take the Project's
+    row `FOR KEY SHARE`, which a transaction holding it `FOR UPDATE` and
+    waiting on the Session deadlocks with."""
+    db.scalars(
+        select(Project)
+        .where(Project.id == session.project_id)
+        .with_for_update(read=not exclusive, key_share=not exclusive)
+        .execution_options(populate_existing=True)
+    ).one()
+
+
+def project_changed(container: "ServiceContainer", session: AgentSession) -> None:
+    """Tell the browsers, once the transaction commits, that what the
+    Session's Project's screens show moved."""
+    container.engine_bus().emit(ProjectChanged(session.project_id))
+
+
+def timeline_row_moved(
+    container: "ServiceContainer", db: Session, session: AgentSession
+) -> None:
+    """Tell the bus, once the transaction commits, that the timeline of the
+    Session's Project, whose row of a work item's or a job's run names the
+    Session's state, its environment and its controller session, has a new
+    hash: the timeline's as the transaction has it at the call, so called
+    after the write. What the screens show of the run moves through
+    `work_moved`, so no `ProjectChanged` goes with it."""
+    _views(container, db).timeline_hash_moved(db.get_one(Project, session.project_id))
+
+
+def transcript_recorded(
+    container: "ServiceContainer",
+    db: Session,
+    session: AgentSession,
+    kind: RecordKind,
+    payload: Any,
+) -> None:
+    """A record of `kind` carrying `payload` was written for a chat's or a
+    conversation's Session: tell the bus, once the transaction commits, that
+    its Project's `chat.md` has a new hash, where the file shows the
+    record."""
+    if shows_in_chat(kind, payload):
+        _views(container, db).chat_moved(db.get_one(Project, session.project_id))
+
+
+def _views(container: "ServiceContainer", db: Session) -> ViewService:
+    return ViewService(db, container.engine_bus(), container.closed_chats())

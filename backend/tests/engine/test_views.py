@@ -1116,36 +1116,6 @@ class TestViewService:
             ("Its own run", None),
         ]
 
-    def test_run_moved_tells_the_bus_of_a_work_items_timeline_alone(
-        self,
-        session: DbSession,
-        container: ServiceContainer,
-        engine_events: list[EngineEvent],
-        project: Project,
-        project_session: models.Session,
-    ) -> None:
-        container.record_service().place_work(
-            project, project_session, "Pitch the tent", repo="example/Camp"
-        )
-        chat = open_chat(session, project)
-        clear_after_commit_callbacks()
-        views = container.view_service()
-        with scoped_session(container):
-            # Before the write: an event of the chat's would carry the hash
-            # before it, and so stand beside the work item's, not merge into it.
-            views.run_moved(chat)
-            project_session.controller_session = "camp-1"
-            views.run_moved(project_session)
-            assert engine_events == []
-
-        [entry] = _json(views.timeline(project))["items"]
-        assert entry["session"] == "camp-1"
-        assert engine_events == [
-            TreeHashMoved(
-                f"draft-{project.number}/timeline.json", views.timeline(project).hash
-            )
-        ]
-
     def test_timeline_moved_tells_the_bus_after_the_commit(
         self,
         container: ServiceContainer,

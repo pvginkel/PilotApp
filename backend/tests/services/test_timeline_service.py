@@ -527,7 +527,7 @@ def _stop_record(
     stopped under it for `cause`."""
     turn = _turn(session, run, 1)
     SessionRecordService(
-        session, container.session_stream_service(), container.view_service()
+        session, container.session_stream_service(), container.session_uses()
     ).append(
         run.id,
         RecordKind.SERVER,
@@ -3289,7 +3289,7 @@ class TestWorkStatus:
         _stop_record(container, session, run, StopCause.ENVIRONMENT_GONE)
         turn = _turn(session, run, 2)
         SessionRecordService(
-            session, container.session_stream_service(), container.view_service()
+            session, container.session_stream_service(), container.session_uses()
         ).append(
             run.id,
             RecordKind.RESULT,

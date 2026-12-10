@@ -1,6 +1,6 @@
 """What the project's uses share: the project's folder in the store, a brain
 session's scope boxed to it, read as the database has the project, its pause,
-the Blocks of it a move hands, and its row's lock (F50, F5.5; design 3 §12;
+the Blocks of it a move hands, and its row's locks (F50, F5.5; design 3 §12;
 D067; V27)."""
 
 import uuid
@@ -15,6 +15,7 @@ from app.models import Project
 from app.models.reference import ProjectState, SessionState, Surface
 from app.services.handing import Sides
 from app.services.project_uses import (
+    lock_project,
     project_folder,
     project_paused,
     project_scope,
@@ -22,6 +23,7 @@ from app.services.project_uses import (
     standing,
 )
 from app.services.session_use import Box, Scope
+from tests.support.statements import row_locks, sent
 
 
 def _session(db: DbSession, project: Project) -> models.Session:
@@ -146,3 +148,31 @@ class TestStanding:
     def test_no_project_has_the_id(self, session: DbSession) -> None:
         with pytest.raises(RecordNotFoundException):
             standing(session, uuid.uuid4(), births=True)
+
+
+class TestLockProject:
+    @pytest.mark.parametrize(
+        ("exclusive", "lock"), [(False, "KEY SHARE"), (True, "UPDATE")]
+    )
+    def test_it_takes_the_sessions_projects_row(
+        self, session: DbSession, project: Project, exclusive: bool, lock: str
+    ) -> None:
+        run = _session(session, project)
+
+        with sent(session) as statements:
+            lock_project(session, run, exclusive=exclusive)
+
+        assert row_locks(statements, "projects") == [lock]
+
+    def test_it_is_read_as_the_lock_found_it(
+        self, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        session.execute(
+            sql("UPDATE projects SET paused = true WHERE id = :id"),
+            {"id": project.id},
+        )
+
+        lock_project(session, run)
+
+        assert project.paused is True

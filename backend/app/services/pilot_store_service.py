@@ -107,6 +107,7 @@ from app.services.project_service import ProjectService, project_name
 from app.services.project_uses import project_folder
 from app.services.session_scope import GRANTS_FILE
 from app.services.session_start_service import PILOTS_OWN, SessionStartService
+from app.services.session_use import SessionUses
 from app.services.start_gate import Held
 from app.services.timeline_service import writer_asked
 from app.services.wait_service import CARD_WAIT, TIMED_WAIT, WAITS, WaitService
@@ -237,6 +238,7 @@ class PilotStoreService:
         environment_service: EnvironmentService,
         wait_service: WaitService,
         controller_client: Callable[[], ControllerClient],
+        session_uses: SessionUses,
     ) -> None:
         self.db = db
         self.record_service = record_service
@@ -251,6 +253,7 @@ class PilotStoreService:
         self.environment_service = environment_service
         self.wait_service = wait_service
         self.controller_client = controller_client
+        self.session_uses = session_uses
 
     def admit(self, authorization: str | None) -> Brain:
         """The chat's or the job's Session whose bearer `authorization`
@@ -268,7 +271,7 @@ class PilotStoreService:
                 f"Cannot call pilot-store because session {session.id} is a"
                 f" {session.kind_code} session, not a chat's or a job's"
             )
-        if not turn_running(self.db, session):
+        if not turn_running(self.db, session, self.session_uses.of(session)):
             raise AuthorizationException(no_turn(Surface.STORE, session.id))
         return Brain(session.id, session.project_id, session.kind_code)
 

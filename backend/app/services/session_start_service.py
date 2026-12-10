@@ -144,7 +144,6 @@ from sqlalchemy.orm import Session
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.record import ARCHIVED, close_refusal, done_refusal
-from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
     Chat,
@@ -221,7 +220,6 @@ from app.services.start_gate import (
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.usage_halts import UsageHalts
-from app.services.work_status import work_moved
 from app.services.working_on import Reading, flying, handed_back_in
 from app.services.write_back_service import WRITE_BACK_REFUSED
 from app.utils.after_commit import after_commit
@@ -781,7 +779,7 @@ class SessionStartService:
             session.state_code = SessionState.HELD
             turn_hold(db, session, held, datetime.now(UTC))
             after_commit(_HeldWritten(self))
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         logger.info(
             "Session %s starts%s",
             session.id,
@@ -1057,8 +1055,8 @@ class SessionStartService:
                         session.controller_session = created.name
                         session.token_hash = injected.token_hash
                         session.started_at = datetime.now(UTC)
-                        self._moved(session)
-                        self._run_moved(session)
+                        self._moved(db, session)
+                        self._run_moved(db, session)
             if handle.stopping:
                 return
         with scoped_session(self._container) as db:
@@ -1124,7 +1122,7 @@ class SessionStartService:
                     AgentSession.nudge_owed_at.is_not(None),
                 )
             ):
-                self._moved(owed)
+                self._moved(db, owed)
         for session_id in held:
             if handle.stopping:
                 return
@@ -1401,7 +1399,7 @@ class SessionStartService:
             elif before in (SessionState.IDLE, SessionState.STOPPED):
                 self._stop_at_rest(db, session, person, at)
             else:
-                self._moved(session, state=True)
+                self._moved(db, session, state=True)
             session.nudge_owed_at = None
             turn_hold(db, session, None, at)
             self._container.record_service().debrief_notice_after_pass(
@@ -1588,12 +1586,12 @@ class SessionStartService:
         now = datetime.now(UTC)
         turn_hold(db, session, held, now)
         if held is not None:
-            self._moved(session)
+            self._moved(db, session)
             return
         session.state_code = SessionState.STARTING
         use.brief(db, session, now)
         self._begin(db, session)
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         logger.info("Session %s goes on from held", session_id)
 
     def _rest_one(self, db: Session, session_id: uuid.UUID) -> None:
@@ -1657,7 +1655,7 @@ class SessionStartService:
                 turn_id=turn.id,
             )
         self._hand_to_timer(db, session)
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         self._slots.left(session, before, self._uses().of(session).gate)
         logger.info("Session %s stopped by %s, %s", session.id, person.handle, before)
 
@@ -1673,7 +1671,7 @@ class SessionStartService:
         session.stopped_by_user_id = person.id
         session.nudge_owed_at = None
         turn_hold(db, session, None, at)
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
 
     def _stop_halted(self, db: Session, session_id: uuid.UUID) -> None:
         """Under its project's row, taken shared before its own: the stop and
@@ -1682,7 +1680,7 @@ class SessionStartService:
         end, a take-over, or Pilot's stop or Finish holds for update while it
         waits on the Session."""
         records = self._records(db)
-        records.lock_project(session_id)
+        records.lock_ahead(session_id)
         session = records.lock_session(session_id)
         if session.state_code != SessionState.RUNNING or not self._halts.stopping(db):
             return
@@ -1809,7 +1807,7 @@ class SessionStartService:
             session.state_code = SessionState.HELD
             turn_hold(db, session, held, now)
             after_commit(_HeldWritten(self))
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         return held
 
     def _fresh(self, db: Session, session: AgentSession) -> None:
@@ -1832,7 +1830,7 @@ class SessionStartService:
                 session.environment_id,
             )
             session.environment_id = None
-        self._run_moved(session)
+        self._run_moved(db, session)
 
     def _hand_to_timer(self, db: Session, session: AgentSession) -> None:
         """The shutdown timer of the environment the Session stops or fails
@@ -1894,7 +1892,7 @@ class SessionStartService:
             payload={"type": SESSION_GONE, "reason": reason},
         )
         session.controller_session = None
-        self._run_moved(session)
+        self._run_moved(db, session)
         environment = db.get_one(Environment, session.environment_id)
         self._phase(db, session_id, f"Starting {environment.name}…")
         logger.info(
@@ -1908,7 +1906,7 @@ class SessionStartService:
         session = self._records(db).lock_session(session_id)
         if session.state_code == SessionState.RUNNING:
             session.started_at = turn.started_at
-            self._moved(session)
+            self._moved(db, session)
 
     def _hold(
         self, db: Session, session_id: uuid.UUID, error: ControllerUnreachable
@@ -1932,7 +1930,7 @@ class SessionStartService:
             held or Held(HeldReason.CONTROLLER_UNREACHABLE),
             datetime.now(UTC),
         )
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         after_commit(_HeldWritten(self))
         logger.warning("Session %s is held: %s", session_id, error)
 
@@ -2055,7 +2053,7 @@ class SessionStartService:
             ):
                 return False
             session.environment_id = store
-            self._run_moved(session)
+            self._run_moved(db, session)
             self._phase(
                 db,
                 session_id,
@@ -2132,7 +2130,7 @@ class SessionStartService:
             environment = self._pool.take(db, pool.repo)
             if environment is not None:
                 session.environment_id = environment.id
-                self._run_moved(session)
+                self._run_moved(db, session)
                 logger.info(
                     "Session %s took environment %s", session_id, environment.id
                 )
@@ -2210,7 +2208,7 @@ class SessionStartService:
             )
             return False
         session.environment_id = environment.id
-        self._run_moved(session)
+        self._run_moved(db, session)
         self._phase(db, session_id, f"Preparing {environment.name}…")
         return True
 
@@ -2238,7 +2236,7 @@ class SessionStartService:
         )
         session = records.lock_session(session_id)
         session.current_line = while_starting(text, record.at)
-        self._moved(session)
+        self._moved(db, session)
 
     def _fail(
         self,
@@ -2256,11 +2254,11 @@ class SessionStartService:
         commits. A Block the failure leaves to a person is handed at it
         (`SessionUse.sides`). What its use has follow the failure runs on a
         loop of its own once this commits (`SessionUse.start_failed`). A
-        Session no longer `starting` to send that Turn is left as it is. Its
-        project's row is held shared before the Session's (the lock order,
-        `SessionRecordService.lock_project`)."""
+        Session no longer `starting` to send that Turn is left as it is. The
+        rows its use takes before its Session's are held first, a project's
+        row shared (the lock order, `SessionRecordService.lock_ahead`)."""
         records = self._records(db)
-        records.lock_project(session_id)
+        records.lock_ahead(session_id)
         if not _sends(db, records.lock_session(session_id), turn_id):
             return
         if not recorded:
@@ -2281,7 +2279,7 @@ class SessionStartService:
         session.current_line = None
         if handing is not None:
             hand_over(db, handing, turn.ended_at)
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         self._hand_to_timer(db, session)
         self._slots.left(session, SessionState.STARTING, use.gate)
         follow_up = use.start_failed(db, session)
@@ -2345,7 +2343,7 @@ class SessionStartService:
         if session.kind_code == JOB_KIND and _closed(project) is None:
             self._container.clarification_service().pass_ended(session)
         hand_over(db, handing, at)
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         logger.info(
             "Session %s: no reading confirmed the quota wall its turn ended at, "
             "and it failed",
@@ -2410,25 +2408,24 @@ class SessionStartService:
         session.stopped_at = at
         session.current_line = None
         turn_hold(db, session, None, at)
-        self._moved(session, state=True)
+        self._moved(db, session, state=True)
         logger.info("Session %s withdrawn before its brief", session.id)
 
-    def _moved(self, session: AgentSession, *, state: bool = False) -> None:
-        work_moved(self._container.engine_bus(), session, state=state)
+    def _moved(
+        self, db: Session, session: AgentSession, *, state: bool = False
+    ) -> None:
+        """Tell the browsers what the Session's use tells them of a move of
+        it, and with `state` of its run's row too."""
+        use = self._uses().of(session)
+        use.moved(db, session, state=state)
         if state:
-            self._run_moved(session)
+            use.run_moved(db, session)
 
-    def _run_moved(self, session: AgentSession) -> None:
-        self._container.view_service().run_moved(session)
+    def _run_moved(self, db: Session, session: AgentSession) -> None:
+        self._uses().of(session).run_moved(db, session)
 
     def _records(self, db: Session) -> SessionRecordService:
-        return SessionRecordService(
-            db,
-            self._streams,
-            ViewService(
-                db, self._container.engine_bus(), self._container.closed_chats()
-            ),
-        )
+        return SessionRecordService(db, self._streams, self._uses())
 
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()

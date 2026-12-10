@@ -1,8 +1,10 @@
 """The use of Pilot's own background jobs: whether a start of it is a setup's,
 which its project's pause lets through, where it starts, its brief, the
 Blocks a move of it hands, what its failed start asks for, and its create's
-scope, a job of a trigger but a wait's on the 5-minute prompt cache (design 7
-decision 4; D083; F50, F59; P-191)."""
+scope, a job of a trigger but a wait's on the 5-minute prompt cache; its
+project's row locked before its Session's, a pass's turn end exclusively;
+its work status and its timeline's row told to the browsers (design 7
+decision 4; D083; F50, F59; F80.2; P-191)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -11,14 +13,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.database import scoped_session
+from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
 from app.models import Project, Turn, User
-from app.models.reference import ProjectState, SessionState, TurnCause, WorkTrigger
+from app.models.reference import (
+    ProjectState,
+    RecordKind,
+    SessionState,
+    TurnCause,
+    WorkTrigger,
+)
 from app.services.brief_service import PLAN_SKILL
 from app.services.container import ServiceContainer
 from app.services.handing import Sides
 from app.services.job_use import JobUse
 from app.services.start_gate import WorkSlots
+from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.pilot_notes import a_turn, noted
+from tests.support.statements import row_locks, sent
 
 OFFERED = """---
 title: Put the key into OpenBao
@@ -238,3 +250,76 @@ class TestAMoveOfIt:
         run = _job(container, project, WorkTrigger.WORKER_TURN_ENDED)
 
         assert use.start_failed(container.db_session(), run) == use._run_ended
+
+
+class TestLocks:
+    def test_a_send_and_its_turns_end_take_its_projects_row_shared(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        run = _job(container, project, WorkTrigger.ITEM_DONE)
+        db = container.db_session()
+        use = JobUse(container)
+
+        with sent(db) as statements:
+            use.lock(db, run)
+            use.lock_turn_end(db, run)
+
+        assert row_locks(statements, "projects") == ["KEY SHARE", "KEY SHARE"]
+
+    def test_a_passs_turn_end_takes_it_exclusively(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        # A pass's end places the run's debrief's notice and its
+        # clarification run.
+        run = _job(container, project, WorkTrigger.WORKER_TURN_ENDED)
+        db = container.db_session()
+
+        with sent(db) as statements:
+            JobUse(container).lock_turn_end(db, run)
+
+        assert row_locks(statements, "projects") == ["UPDATE"]
+
+
+class TestWhatTheBrowsersAreTold:
+    def test_a_move_tells_its_work_status_and_with_its_state_its_project(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        run = _session(session, project)
+        use = JobUse(container)
+
+        with scoped_session(container) as db:
+            use.moved(db, run)
+            use.recorded(db, run, RecordKind.SEND, None)
+            use.send_failed(db, run)
+        with scoped_session(container) as db:
+            use.moved(db, run, state=True)
+
+        assert engine_events == [
+            WorkMoved(project.id, run.id),
+            WorkMoved(project.id, run.id),
+            ProjectChanged(project.id),
+        ]
+
+    def test_a_move_of_its_runs_row_tells_its_projects_timeline(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        run = _job(container, project, WorkTrigger.ITEM_DONE)
+        clear_after_commit_callbacks()
+
+        with scoped_session(container) as db:
+            JobUse(container).run_moved(db, run)
+
+        assert engine_events == [
+            TreeHashMoved(
+                f"draft-{project.number}/timeline.json",
+                container.view_service().timeline(project).hash,
+            )
+        ]

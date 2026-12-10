@@ -1,6 +1,8 @@
 """The use of a Conversation with Pilot: its create is boxed to its project's
-folder with Pilot's store surface, which a finished project's goes without
-(design 7 decision 2; DB decision 77; F50, F5.5)."""
+folder with Pilot's store surface, which a finished project's goes without;
+it locks its project's row before its Session's, and tells its project's
+screens and `chat.md` what moves (design 7 decision 2; DB decision 77; F50,
+F5.5; DB 228, 641)."""
 
 from datetime import UTC, datetime
 
@@ -8,10 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.database import scoped_session
+from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.models import Project, Turn
-from app.models.reference import ProjectState, SessionState, Surface
+from app.models.reference import ProjectState, RecordKind, SessionState, Surface
+from app.services.container import ServiceContainer
 from app.services.conversation_use import ConversationUse
 from app.services.session_use import Box, Scope
+from tests.support.statements import row_locks, sent
 
 
 def _session(db: DbSession, project: Project) -> models.Session:
@@ -29,12 +35,12 @@ def _session(db: DbSession, project: Project) -> models.Session:
 
 class TestScope:
     def test_it_is_boxed_to_its_projects_folder_with_pilot_store(
-        self, session: DbSession, project: Project
+        self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         project.state_code, project.slug = ProjectState.OPEN, "soup-club"
         run = _session(session, project)
 
-        assert ConversationUse().scope(session, run) == Scope(
+        assert ConversationUse(container).scope(session, run) == Scope(
             Box(
                 (
                     "PILOT_PROJECT=/work/Projects/soup-club",
@@ -46,12 +52,12 @@ class TestScope:
         )
 
     def test_a_finished_projects_reads_only_with_no_surface(
-        self, session: DbSession, project: Project
+        self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         project.state_code, project.slug = ProjectState.FINISHED, "soup-club"
         run = _session(session, project)
 
-        assert ConversationUse().scope(session, run) == Scope(
+        assert ConversationUse(container).scope(session, run) == Scope(
             Box(
                 (
                     "PILOT_PROJECT=/work/Projects/soup-club",
@@ -67,17 +73,19 @@ class TestItsStart:
     no Block."""
 
     def test_it_takes_the_store_and_never_the_pools(
-        self, session: DbSession, project: Project
+        self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         assert ConversationUse.in_store is True
-        assert ConversationUse().pool(session, _session(session, project)) is None
+        assert (
+            ConversationUse(container).pool(session, _session(session, project)) is None
+        )
 
     def test_its_caller_writes_its_turn(
-        self, session: DbSession, project: Project
+        self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         run = _session(session, project)
 
-        ConversationUse().brief(session, run, datetime.now(UTC))
+        ConversationUse(container).brief(session, run, datetime.now(UTC))
 
         assert run.turns == 0
         assert (
@@ -85,14 +93,73 @@ class TestItsStart:
         )
 
     def test_its_failed_start_hands_no_block_and_asks_for_nothing(
-        self, session: DbSession, project: Project
+        self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         run = _session(session, project)
 
         assert (
-            ConversationUse().sides(session, run),
-            ConversationUse().start_failed(session, run),
+            ConversationUse(container).sides(session, run),
+            ConversationUse(container).start_failed(session, run),
         ) == (
             None,
             None,
         )
+
+
+class TestLocks:
+    def test_a_send_and_its_turns_end_take_its_projects_row_shared(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        use = ConversationUse(container)
+
+        with sent(session) as statements:
+            use.lock(session, run)
+            use.lock_turn_end(session, run)
+
+        assert row_locks(statements, "projects") == ["KEY SHARE", "KEY SHARE"]
+
+
+class TestWhatTheBrowsersAreTold:
+    def test_a_move_of_its_state_and_a_failed_send_tell_its_project(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        run = _session(session, project)
+        use = ConversationUse(container)
+
+        with scoped_session(container) as db:
+            use.moved(db, run)
+            use.run_moved(db, run)
+            assert engine_events == []
+        with scoped_session(container) as db:
+            use.moved(db, run, state=True)
+        with scoped_session(container) as db:
+            # Its title on the timeline reads every Turn's words (DB 641).
+            use.send_failed(db, run)
+
+        assert engine_events == [ProjectChanged(project.id), ProjectChanged(project.id)]
+
+    def test_a_record_chat_md_shows_moves_its_hash(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        run = _session(session, project)
+        use = ConversationUse(container)
+
+        with scoped_session(container) as db:
+            use.recorded(db, run, RecordKind.RESULT, {"turn": 1})
+            use.recorded(db, run, RecordKind.SEND, None)
+
+        assert engine_events == [
+            TreeHashMoved(
+                f"draft-{project.number}/chat.md",
+                container.view_service().chat(project).hash,
+            )
+        ]
