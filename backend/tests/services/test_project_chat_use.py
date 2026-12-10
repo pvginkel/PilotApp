@@ -3,10 +3,13 @@ boxed to its project's folder with Pilot's store surface, which a finished
 project's goes without, and keeps Claude Code's own prompt cache (design 7
 decision 2; F50, F5.5; P-191)."""
 
+from datetime import UTC, datetime
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Project
+from app.models import Project, Turn
 from app.models.reference import ProjectState, SessionState, Surface
 from app.services.project_chat_use import ProjectChatUse
 from app.services.session_use import Box, Scope
@@ -67,4 +70,40 @@ class TestScope:
         assert box is not None
         assert not any(
             entry.startswith("CLAUDE_CODE_PROMPT_CACHE_TTL=") for entry in box.env
+        )
+
+
+class TestItsStart:
+    """It takes the store, its Turn written by its caller, and its turns hold
+    no Block."""
+
+    def test_it_takes_the_store_and_never_the_pools(
+        self, session: DbSession, project: Project
+    ) -> None:
+        assert ProjectChatUse.in_store is True
+        assert ProjectChatUse().pool(session, _session(session, project)) is None
+
+    def test_its_caller_writes_its_turn(
+        self, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+
+        ProjectChatUse().brief(session, run, datetime.now(UTC))
+
+        assert run.turns == 0
+        assert (
+            session.scalars(select(Turn).where(Turn.session_id == run.id)).all() == []
+        )
+
+    def test_its_failed_start_hands_no_block_and_asks_for_nothing(
+        self, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+
+        assert (
+            ProjectChatUse().sides(session, run),
+            ProjectChatUse().start_failed(session, run),
+        ) == (
+            None,
+            None,
         )

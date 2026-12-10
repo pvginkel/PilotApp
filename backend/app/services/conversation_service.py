@@ -361,7 +361,7 @@ class ConversationService:
         session.turn_started_at = now
         session.turn_ended_at = None
         session.current_line = None
-        self.session_start_service.start_brain(self.db, project, session, operation)
+        self.session_start_service.start_brain(self.db, session, operation)
         return turn
 
     def _refuse_message(self, conversation: Conversation, operation: str) -> None:

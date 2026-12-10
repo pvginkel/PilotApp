@@ -12,16 +12,26 @@ to the lookup, with no change to a shared step.
 A use answers:
 
 - which of the gate's reasons can hold its start (`gate`), the gate keeping
-  their order (`start_gate.held_reason`), and whether a start of it is a
-  setup's, which its project's pause lets through (`setup`);
+  their order (`start_gate.held_reason`), and the facts of its own the gate
+  reads: whether a pause holds it (`paused`), but a setup's, which its
+  project's pause lets through (`setup`), and the slot's count that leaves
+  it none (`filled`);
+- where its start goes: the store (`in_store`), or the environment its
+  placing named or the pool's (`pool`);
+- the brief its start sends, where it is placed with none (`brief`), and the
+  rows the release locks before its Session's (`lock_release`);
+- the Blocks a move of it may hand to a person (`sides`), and what follows a
+  failed start of it (`start_failed`);
 - what its create is boxed to, and the surface Pilot's server hands it
   (`scope`), its Session Kind's surface read through the use (D067).
 """
 
+import uuid
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
-from typing import ClassVar
+from datetime import datetime
+from typing import TYPE_CHECKING, ClassVar
 
 from sqlalchemy.orm import Session
 
@@ -29,6 +39,15 @@ from app.models import Session as AgentSession
 from app.models import SessionKind
 from app.models.reference import Surface
 from app.schemas.timeline import HeldReason
+
+if TYPE_CHECKING:
+    from app.services.handing import Sides
+    from app.services.start_gate import WorkSlots
+
+type FollowUp = Callable[[Session, uuid.UUID], None]
+"""What a use has follow an act on a Session once the act's transaction
+commits, given the Session's id: run on a loop of its own, in a transaction
+of its own, which takes its own locks."""
 
 
 @dataclass(frozen=True)
@@ -40,6 +59,16 @@ class Box:
     """The `env` entries the session runs with."""
     writable: tuple[str, ...] = ()
     """The folders it writes, beside its cwd's none."""
+
+
+@dataclass(frozen=True)
+class Pooled:
+    """Where the pool places a start (design 2 §13.5)."""
+
+    repo: str
+    """The repository, `owner/Name`, its environment is made from."""
+    slug: str | None
+    """What its environment is named after; None leaves it no name."""
 
 
 @dataclass(frozen=True)
@@ -62,10 +91,59 @@ class SessionUse(ABC):
     gate: ClassVar[frozenset[HeldReason]]
     """The gate's reasons that can hold its start, in no order."""
 
+    in_store: ClassVar[bool]
+    """Whether its start takes the store as it stands, its Session holding
+    no Environment until then (design 3 §12); else it is placed in an
+    environment of its own (`pool`)."""
+
+    def paused(self, db: Session, session: AgentSession) -> bool:
+        """Whether a pause holds the start of `session` now, read where its
+        gate takes the pause: never but its project's, for a use on one."""
+        return False
+
     def setup(self, db: Session, session: AgentSession) -> bool:
         """Whether the start of `session` is a setup's, which its project's
         pause lets through (D083): never but a job's."""
         return False
+
+    def filled(
+        self, db: Session, session: AgentSession, slots: "WorkSlots"
+    ) -> int | None:
+        """The running work items of `slots` that leave the start of
+        `session` no slot, read under the slot's lock where its gate takes the
+        slot; None while it has one, and for a use the slot counts not."""
+        return None
+
+    def pool(self, db: Session, session: AgentSession) -> Pooled | None:
+        """Where the pool places the start of `session`; None for a start
+        that takes the store (`in_store`), and for one placed in an
+        environment by name, which its start never takes, names or resets
+        (DB 344)."""
+        return None
+
+    def lock_release(self, db: Session, session: AgentSession) -> None:
+        """The rows the release of `session` from `held` locks before its
+        Session's (the start's lock order): none but a job's."""
+        return None
+
+    def brief(self, db: Session, session: AgentSession, at: datetime) -> None:
+        """The first Turn of `session`, in the transaction that moves its
+        start on, composed as the record stands at `at`, for a Session placed
+        with none: none but a job's, whose callers write the other uses'
+        Turns."""
+        return None
+
+    def sides(self, db: Session, session: AgentSession) -> "Sides | None":
+        """The Blocks that are Pilot's which a move of `session` may hand to
+        a person, read before its writes (`handing.sides`) and compared once
+        they are written (`handing.hand_over`); None for a use whose Sessions
+        hold no Block."""
+        return None
+
+    def start_failed(self, db: Session, session: AgentSession) -> FollowUp | None:
+        """What follows the failed start of `session`, its Session locked,
+        once the failure commits; None for nothing."""
+        return None
 
     @abstractmethod
     def scope(self, db: Session, session: AgentSession) -> Scope:

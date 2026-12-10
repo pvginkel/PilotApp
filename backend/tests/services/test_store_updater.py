@@ -2027,7 +2027,7 @@ class TestSequence:
             # A chat started under the hold, held at the gate (DB 282).
             soup = db.get_one(Project, soup_id)
             held = _brain(container, db, soup, "chat", SessionState.STARTING)
-            starts.start_brain(db, soup, held, "start the chat")
+            starts.start_brain(db, held, "start the chat")
             held_id = held.id
         assert _state(container, held_id).state_code == SessionState.HELD
         wait_until(lambda: told == [None], "the conditions told of the hold")
@@ -2349,7 +2349,7 @@ class TestRestartSequence:
             assert codes == ["store_update"]
             soup = db.get_one(Project, soup_id)
             held = _brain(container, db, soup, "chat", SessionState.STARTING)
-            starts.start_brain(db, soup, held, "start the chat")
+            starts.start_brain(db, held, "start the chat")
             held_id = held.id
         assert _state(container, held_id).state_code == SessionState.HELD
         sidecar.reconcile()

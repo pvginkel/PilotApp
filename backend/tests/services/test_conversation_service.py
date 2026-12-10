@@ -1397,10 +1397,10 @@ class TestUnderTheStoresUpdate:
         run = _read(session, first.session_id)
         update = hold(session)
 
-        services[0].start_brain(session, opened, run, "open a conversation")
+        services[0].start_brain(session, run, "open a conversation")
 
         assert run.state_code == SessionState.HELD
-        assert services[0].held(session, opened, run) == Held(HeldReason.STORE_UPDATE)
+        assert services[0].held(session, run) == Held(HeldReason.STORE_UPDATE)
         clear_after_commit_callbacks()
         lift(session, update)
         services[0].release(LoopHandle("start:held"))

@@ -275,7 +275,7 @@ class TestSetup:
         job = _setup(container, starts, opened)
 
         assert job.state_code is SessionState.STARTING
-        assert starts.held(session, opened, job) is None
+        assert starts.held(session, job) is None
         turn = _brief(container, job)
         assert (job.turns, turn.started_at) == (1, AT)
         if by_pilot:
@@ -313,11 +313,9 @@ class TestSetup:
         second = _setup(container, starts, opened, LATER)
 
         assert second.state_code is SessionState.HELD
-        assert starts.held(session, opened, second) == Held(
-            HeldReason.CONTROLLER_UNREACHABLE
-        )
+        assert starts.held(session, second) == Held(HeldReason.CONTROLLER_UNREACHABLE)
         controller_outage.probe_answered()
-        assert starts.held(session, opened, second) == Held(HeldReason.QUEUE)
+        assert starts.held(session, second) == Held(HeldReason.QUEUE)
         status = work_status(
             session,
             [second.id],
@@ -329,7 +327,7 @@ class TestSetup:
         )[second.id]
         assert status.held_reason is HeldReason.QUEUE
         _in(session, first, SessionState.IDLE)
-        assert starts.held(session, opened, second) is None
+        assert starts.held(session, second) is None
 
     def test_it_takes_no_slot(
         self,
@@ -510,7 +508,7 @@ class TestQueue:
 
         assert second.state_code is SessionState.HELD
         assert (second.turns, second.turn_started_at) == (0, None)
-        assert starts.held(session, opened, second) == Held(HeldReason.QUEUE)
+        assert starts.held(session, second) == Held(HeldReason.QUEUE)
         status = work_status(
             session,
             [second.id],
@@ -538,8 +536,8 @@ class TestQueue:
 
         _transition(session, opened, person, TransitionKind.RESUMED, RESUMED_AT)
 
-        assert starts.held(session, opened, first) is None
-        assert starts.held(session, opened, second) == Held(HeldReason.QUEUE)
+        assert starts.held(session, first) is None
+        assert starts.held(session, second) == Held(HeldReason.QUEUE)
 
     @pytest.mark.parametrize(
         "state", [SessionState.IDLE, SessionState.STOPPED, SessionState.FAILED]
@@ -612,13 +610,11 @@ class TestQueue:
         controller_outage.call_unanswered()
         second = _item_done(session, container, opened, person)
 
-        assert starts.held(session, opened, second) == Held(HeldReason.PAUSED)
+        assert starts.held(session, second) == Held(HeldReason.PAUSED)
         _transition(session, opened, person, TransitionKind.RESUMED, RESUMED_AT)
-        assert starts.held(session, opened, second) == Held(
-            HeldReason.CONTROLLER_UNREACHABLE
-        )
+        assert starts.held(session, second) == Held(HeldReason.CONTROLLER_UNREACHABLE)
         controller_outage.probe_answered()
-        assert starts.held(session, opened, second) == Held(HeldReason.QUEUE)
+        assert starts.held(session, second) == Held(HeldReason.QUEUE)
 
 
 def _holds(db: DbSession, job: models.Session) -> list[Hold]:
@@ -691,7 +687,7 @@ class TestQueueRelease:
             SessionState.STARTING,
             SessionState.HELD,
         )
-        assert starts.held(session, opened, second) == Held(HeldReason.QUEUE)
+        assert starts.held(session, second) == Held(HeldReason.QUEUE)
         assert second.turns == 0
         assert first.turns == 1
 
@@ -1102,7 +1098,7 @@ class TestWorkerTurnEnded:
 
         assert job is not None
         assert (job.state_code, job.turns) == (SessionState.HELD, 0)
-        assert starts.held(session, opened, job) == Held(HeldReason.QUEUE)
+        assert starts.held(session, job) == Held(HeldReason.QUEUE)
 
 
 QUESTION = """---
@@ -1265,7 +1261,7 @@ class TestItemDone:
         job = _closed(container, document, person)
 
         assert (job.state_code, job.turns) == (SessionState.HELD, 0)
-        assert starts.held(session, opened, job) == Held(HeldReason.QUEUE)
+        assert starts.held(session, job) == Held(HeldReason.QUEUE)
         assert session.get_one(Item, document.id).consumed_at is None
 
     def test_a_withdrawn_job_never_starts_and_the_next_goes_on(
@@ -1539,7 +1535,7 @@ class TestRetry:
         )
         assert waiting.state_code is SessionState.STARTING
         assert (retry.state_code, retry.turns) == (SessionState.HELD, 0)
-        assert starts.held(session, opened, retry) == Held(HeldReason.QUEUE)
+        assert starts.held(session, retry) == Held(HeldReason.QUEUE)
 
     @pytest.mark.usefixtures("placing")
     def test_a_retried_item_done_jobs_brief_leaves_the_items_consumption(
@@ -1653,7 +1649,7 @@ class TestUnderTheStoresUpdate:
 
         assert job.state_code is SessionState.HELD
         assert (job.turns, job.turn_started_at) == (0, None)
-        assert starts.held(session, opened, job) == Held(HeldReason.STORE_UPDATE)
+        assert starts.held(session, job) == Held(HeldReason.STORE_UPDATE)
         status = work_status(
             session,
             [job.id],
@@ -1687,7 +1683,7 @@ class TestUnderTheStoresUpdate:
         retry = _retry(container, starts, failed)
 
         assert retry.state_code is SessionState.HELD
-        assert starts.held(session, opened, retry) == Held(HeldReason.STORE_UPDATE)
+        assert starts.held(session, retry) == Held(HeldReason.STORE_UPDATE)
         assert session.get_one(Work, failed.id).retried_by_id == retry.id
         lift(session, update)
         _release(starts)

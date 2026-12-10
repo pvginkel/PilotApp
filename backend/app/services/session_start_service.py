@@ -189,6 +189,7 @@ from app.services.environment_store import NO_STORE, EnvironmentStore
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold, turn_rest
 from app.services.pilot_server import PilotServer, unheld_token_hash
+from app.services.project_uses import standing
 from app.services.quota_wall import confirmed, decided, quota_back
 from app.services.relay_service import (
     CONTINUE,
@@ -204,7 +205,7 @@ from app.services.session_record_service import (
 )
 from app.services.session_scope import GRANTS_FILE, ScopedCreate, scoped_create
 from app.services.session_stream_service import SessionStreamService
-from app.services.session_use import SessionUse, SessionUses
+from app.services.session_use import FollowUp, SessionUse, SessionUses
 from app.services.start_gate import (
     HALTS,
     JOB_KIND,
@@ -243,8 +244,8 @@ NUDGE_KEY = "nudges"
 """The key of the start job's loop that sends the nudges owed."""
 
 START_FAILED_KEY = "start-failed"
-"""The key, with the Session's id, of the start job's loop that ends a job
-whose start failed (`_job_start_failed`)."""
+"""The key, with the Session's id, of the start job's loop that runs what its
+use has follow a failed start (`SessionUse.start_failed`)."""
 
 PASS_STOPPED_KEY = "pass-stopped"
 """The key, with the Session's id, of the start job's loop that places the
@@ -372,6 +373,7 @@ class _StartFailed:
     # `after_commit()` runs a callback equal to one it holds once.
     starts: "SessionStartService"
     session_id: uuid.UUID
+    follow_up: FollowUp
 
     def __call__(self) -> None:
         # On a loop of its own: the commit that runs this may be a request's,
@@ -379,7 +381,7 @@ class _StartFailed:
         # `scoped_session` is not for use inside a request.
         self.starts._supervisor.start_loop(
             START_JOB,
-            partial(self.starts._job_start_failed, self.session_id),
+            partial(self.starts._follow, self.follow_up, self.session_id),
             key=f"{START_FAILED_KEY}:{self.session_id}",
         )
 
@@ -413,8 +415,8 @@ class _Pending:
     conversation: a take's or a fresh Resume's, its rename, its stop and its
     reset still to make (review B3). Never one the work item was placed in
     by name (DB 344)."""
-    brain: bool
-    """The Session is a chat's or a job's: it runs in the store."""
+    in_store: bool
+    """Its use's start takes the store (`SessionUse.in_store`)."""
     controller_session: str | None
     token_hash: str
     """The hash of the token its controller session's create minted."""
@@ -697,12 +699,10 @@ class SessionStartService:
             raise InvalidOperationException(operation, "no controller is configured")
         if environment_id is not None and self._stores.is_a_store(db, environment_id):
             raise InvalidOperationException(operation, THE_STORE)
-        project = _standing(db, project_id, births=True)
+        project = standing(db, project_id, births=True)
         refusal = _closed(project)
         if refusal is not None:
             raise InvalidOperationException(operation, refusal)
-        held = self._held(db, project, self._uses().kind(WORK_KIND), queued=False)
-        now = datetime.now(UTC)
         session = AgentSession(
             project_id=project_id,
             environment_id=environment_id,
@@ -712,10 +712,17 @@ class SessionStartService:
             model=model,
             reasoning_effort=reasoning_effort,
             token_hash=unheld_token_hash(),
-            state_code=SessionState.STARTING if held is None else SessionState.HELD,
             turns=1,
-            turn_started_at=now,
         )
+        # The gate is read before the row is written: the slot's lock comes
+        # before an Environment's, whose key the insert of a row naming it
+        # takes (the lock order).
+        held = self._held(db, session)
+        now = datetime.now(UTC)
+        session.state_code = (
+            SessionState.STARTING if held is None else SessionState.HELD
+        )
+        session.turn_started_at = now
         db.add(session)
         db.flush()
         db.add(
@@ -739,31 +746,22 @@ class SessionStartService:
             logger.info("Session %s is held at its start: %s", session.id, held.reason)
         return work
 
-    def held(self, db: Session, project: Project, session: AgentSession) -> Held | None:
-        """Why the gate holds the Session of `project` now, read as a screen
-        reads it (decision 53); None for a Session that is not `held`, or one
-        the gate holds no longer."""
+    def held(self, db: Session, session: AgentSession) -> Held | None:
+        """Why the gate holds the Session now, read as a screen reads it
+        (decision 53); None for a Session that is not `held`, or one the gate
+        holds no longer."""
         if session.state_code is not SessionState.HELD:
             return None
-        return self._held(
-            db,
-            project,
-            self._uses().of(session),
-            queued=_queued(db, session),
-            session=session,
-        )
+        return self._held(db, session)
 
-    def start_brain(
-        self, db: Session, project: Project, session: AgentSession, operation: str
-    ) -> None:
+    def start_brain(self, db: Session, session: AgentSession, operation: str) -> None:
         """A brain Session's start through the gate (§13.4), in the caller's
-        transaction, which holds the project's row: `held` while the gate is
-        closed for it, else `starting`, its start run once this commits. A
-        Chat's or a Conversation's, its Turn to send written by the caller,
-        is never held for the pause and takes no slot. A job's, placed with no Turn, waits its turn
-        behind its project's jobs before it, held for the pause but the
-        setup's (`setups`); going at once, it is briefed at its trigger's
-        instant, its Session's `created_at` (`_brief`). No controller call is
+        transaction, which holds what its use locks before the Session's row:
+        `held` while the gate is closed for it, of the reasons its use's gate
+        takes (`SessionUse.gate`), else `starting`, its start run once this
+        commits. Its Turn to send is its caller's, or its use's brief
+        (`SessionUse.brief`), composed as the record stands at its Session's
+        `created_at`, the instant its caller placed it. No controller call is
         made.
 
         Raises:
@@ -774,17 +772,10 @@ class SessionStartService:
             raise InvalidOperationException(operation, "no controller is configured")
         if self._stores.store_id(db) is None:
             raise InvalidOperationException(operation, NO_STORE)
-        held = self._held(
-            db,
-            project,
-            self._uses().of(session),
-            queued=_queued(db, session),
-            session=session,
-        )
+        held = self._held(db, session)
         if held is None:
             session.state_code = SessionState.STARTING
-            if _unbriefed(session):
-                self._brief(db, project, session, session.created_at)
+            self._uses().of(session).brief(db, session, session.created_at)
             self._begin(db, session)
         else:
             session.state_code = SessionState.HELD
@@ -950,9 +941,7 @@ class SessionStartService:
             )
         )
         db.flush()
-        held = self._held(
-            db, project, self._uses().of(session), queued=False, session=session
-        )
+        held = self._held(db, session)
         if held is None:
             session.state_code = SessionState.STARTING
         record.place_work(
@@ -997,15 +986,16 @@ class SessionStartService:
         refused create among them, a boxed one refused `422` once its
         folder's wait has passed (`_create_session`).
 
-        The bring-up: a brain Session with no Environment takes the store
-        and starts it (`_in_store`); a work item's takes a free one of
-        the pool (`_take`), or has one created (`_create`) and its bring-up
-        awaited; one whose environment's reset is still to make has it
-        renamed after its Project (`_named`) and reset; one whose environment
+        The bring-up: a Session with no Environment whose use's start takes
+        the store takes it and starts it (`_in_store`); any other takes a
+        free one of the pool (`_take`), or has one created (`_create`) and
+        its bring-up awaited, as its use names it (`SessionUse.pool`); one
+        whose environment's reset is still to make has it renamed so
+        (`_named`) and reset; one whose environment
         has a bring-up of Pilot's still to settle, a create's, a reset's or a
         start's, has it awaited, never a second scheduled; any other has its
-        environment started, a work item's placed there by name among them,
-        whose environment is never taken, named or reset (DB 344).
+        environment started, one placed there by name among them, whose
+        environment is never taken, named or reset (DB 344).
         """
         with scoped_session(self._container) as db:
             pending = _pending(db, self._uses(), session_id)
@@ -1092,17 +1082,17 @@ class SessionStartService:
 
     def release(self, handle: LoopHandle) -> None:
         """The release loop's run: each held Session in `created_at` order,
-        moved to `starting` under its lock while it is still `held` and the
-        gate is open for it, a work item's slot counted under the slot's
-        lock, a job's queue read (`queued`) and its brief composed if it has
-        none yet (`_brief`), its loop run once that commits, its Hold ended.
+        under what its use locks before it (`SessionUse.lock_release`), moved
+        to `starting` under its lock while it is still `held` and the gate is
+        open for it (`_held`), its use's brief written if it has no Turn yet
+        (`SessionUse.brief`), its loop run once that commits, its Hold ended.
         One the gate still holds has its Hold turned to the reason read
-        (`turn_hold`) and its work item's line told again: a halt's turn, the
-        pause's, a Store Update's, the outage's, the slot's count or a job's
-        end, which asked for the run, may have moved its reason. So has each
-        work item whose nudge is owed,
-        the hard stop's or a turn's end's under a halt: a halt's turn may have
-        moved the halt its line names (decision 66). Then each Session at rest
+        (`turn_hold`) and its line told again: a halt's turn, the pause's, a
+        Store Update's, the outage's, the slot's count or a job's end, which
+        asked for the run, may have moved its reason. So has each Session
+        whose nudge is owed, of a use a usage halt can hold, the hard stop's
+        or a turn's end's under a halt: a halt's turn may have moved the halt
+        its line names (decision 66). Then each Session at rest
         that is owed its nudge, or that has a Hold open, has its Hold turned
         to what keeps it from the nudge now (`turn_rest`), under its lock."""
         with scoped_session(self._container) as db:
@@ -1125,9 +1115,12 @@ class SessionStartService:
                 )
                 .order_by(AgentSession.created_at, AgentSession.id)
             ).all()
+            halted = [
+                use.kind for use in self._uses() if not HALTS.isdisjoint(use.gate)
+            ]
             for owed in db.scalars(
                 select(AgentSession).where(
-                    AgentSession.kind_code == WORK_KIND,
+                    AgentSession.kind_code.in_(halted),
                     AgentSession.nudge_owed_at.is_not(None),
                 )
             ):
@@ -1330,7 +1323,7 @@ class SessionStartService:
         """
         operation = f"close {_work_named(db, session_id)}"
         records = self._records(db)
-        project = _standing(
+        project = standing(
             db, records.require_session(session_id).project_id, births=True
         )
         session = records.lock_session(session_id)
@@ -1525,7 +1518,7 @@ class SessionStartService:
         if not self._controller_configured:
             raise InvalidOperationException(operation, "no controller is configured")
         records = self._records(db)
-        project = _standing(
+        project = standing(
             db, records.require_session(session_id).project_id, births=False
         )
         session = records.lock_session(session_id)
@@ -1548,7 +1541,7 @@ class SessionStartService:
                 operation, "its stopped turn is still ending"
             )
         handing = sides(db, project.id)
-        held = self._carry_on(db, project, session, CONTINUE, TurnCause.RESUME)
+        held = self._carry_on(db, session, CONTINUE, TurnCause.RESUME)
         hand_over(db, handing, datetime.now(UTC))
         logger.info(
             "Session %s resumed%s",
@@ -1586,30 +1579,19 @@ class SessionStartService:
 
     def _release_one(self, db: Session, session_id: uuid.UUID) -> None:
         unlocked = db.get_one(AgentSession, session_id)
-        if unlocked.kind_code == JOB_KIND:
-            # Before the Session's lock (the lock order): a job's brief writes
-            # its Session's row a second time, whose foreign key's check then
-            # takes the project's row, which an Item's birth holds exclusively.
-            _standing(db, unlocked.project_id, births=False)
+        use = self._uses().of(unlocked)
+        use.lock_release(db, unlocked)
         session = self._records(db).lock_session(session_id)
         if session.state_code != SessionState.HELD:
             return
-        project = db.get_one(Project, session.project_id, populate_existing=True)
-        held = self._held(
-            db,
-            project,
-            self._uses().of(session),
-            queued=_queued(db, session),
-            session=session,
-        )
+        held = self._held(db, session)
         now = datetime.now(UTC)
         turn_hold(db, session, held, now)
         if held is not None:
             self._moved(session)
             return
         session.state_code = SessionState.STARTING
-        if _unbriefed(session):
-            self._brief(db, project, session, now)
+        use.brief(db, session, now)
         self._begin(db, session)
         self._moved(session, state=True)
         logger.info("Session %s goes on from held", session_id)
@@ -1632,14 +1614,15 @@ class SessionStartService:
         cleared. One with no Environment yet, or with one whose reset is
         still to make, enters its phase at the create, at the rename or as it
         takes the store."""
+        use = self._uses().of(session)
         environment = _environment(db, session)
         if environment is not None:
             if session.controller_session is None and not _unreset(
-                db, session, environment
+                db, use, session, environment
             ):
-                self._phase(db, session.id, _bringing_up(db, session, environment))
+                self._phase(db, session.id, _bringing_up(db, use, session, environment))
             self._environments.clear_shutdown_timer(db, environment.id)
-        self._slots.took(self._uses().of(session).gate)
+        self._slots.took(use.gate)
         after_commit(_LoopStart(self, session.id))
 
     def _stop(
@@ -1650,10 +1633,10 @@ class SessionStartService:
         record to the end the controller's interrupt gives it once this
         commits; a start held or under way has its Turn ended unsent, a
         `stopped-unsent` record its last, and its loop sends nothing more, and
-        a job held before its brief has none. Its environment is handed to the
-        shutdown timer (`_hand_to_timer`); a start held before it had one arms
-        none. A held start's Hold ends. A work item's slot opens once this
-        commits."""
+        one held before its first Turn, a job before its brief, has none. Its
+        environment is handed to the shutdown timer (`_hand_to_timer`); a
+        start held before it had one arms none. A held start's Hold ends. A
+        work item's slot opens once this commits."""
         before = session.state_code
         session.state_code = SessionState.STOPPED
         session.stopped_at = at
@@ -1663,7 +1646,7 @@ class SessionStartService:
             turn_hold(db, session, None, at)
         if before == SessionState.RUNNING:
             self._relays.request_interrupt(session.id)
-        elif not _unbriefed(session):
+        elif session.turns:
             turn = _latest_turn(db, session.id)
             turn.ended_at = at
             session.turn_ended_at = at
@@ -1749,7 +1732,7 @@ class SessionStartService:
         own, while it is still owed and nothing holds it; one whose stopped
         turn is still ending waits for the next run."""
         unlocked = db.get_one(AgentSession, session_id)
-        project = _standing(db, unlocked.project_id, births=False)
+        project = standing(db, unlocked.project_id, births=False)
         session = self._records(db).lock_session(session_id)
         if (
             session.nudge_owed_at is None
@@ -1765,9 +1748,7 @@ class SessionStartService:
             or _latest_turn(db, session_id).ended_at is None
         ):
             return
-        held = self._carry_on(
-            db, project, session, _nudge_words(db, session), TurnCause.NUDGE
-        )
+        held = self._carry_on(db, session, _nudge_words(db, session), TurnCause.NUDGE)
         logger.info(
             "Session %s nudged%s",
             session_id,
@@ -1775,12 +1756,7 @@ class SessionStartService:
         )
 
     def _carry_on(
-        self,
-        db: Session,
-        project: Project,
-        session: AgentSession,
-        message: str,
-        cause: TurnCause,
+        self, db: Session, session: AgentSession, message: str, cause: TurnCause
     ) -> Held | None:
         """Under the project's row and the Session's lock, its last Turn
         ended: a server-own Turn sent for `cause`, `message`, or the ended
@@ -1823,13 +1799,7 @@ class SessionStartService:
         self._container.record_service().retry_write_backs(session.id)
         # The queue counts a job behind the others while it is held.
         session.state_code = SessionState.HELD
-        held = self._held(
-            db,
-            project,
-            self._uses().of(session),
-            queued=_queued(db, session),
-            session=session,
-        )
+        held = self._held(db, session)
         if session.conversation_id is None:
             self._fresh(db, session)
         if held is None:
@@ -1853,7 +1823,7 @@ class SessionStartService:
         session.controller_session = None
         if (
             session.environment_id is not None
-            and not _placed_by_name(db, session)
+            and not _placed_by_name(db, self._uses().of(session), session)
             and not self._pool.retake(db, session.environment_id)
         ):
             logger.info(
@@ -1874,7 +1844,9 @@ class SessionStartService:
         cleared for it, and claims none (DB 344)."""
         if session.environment_id is None:
             return
-        if session.conversation_id is None and not _placed_by_name(db, session):
+        if session.conversation_id is None and not _placed_by_name(
+            db, self._uses().of(session), session
+        ):
             self._pool.reclaim(db, session.environment_id)
         self._environments.arm_shutdown_timer(db, session.environment_id)
 
@@ -1950,13 +1922,7 @@ class SessionStartService:
             return
         # The queue counts a job behind the others while it is held.
         session.state_code = SessionState.HELD
-        held = self._held(
-            db,
-            db.get_one(Project, session.project_id, populate_existing=True),
-            self._uses().of(session),
-            queued=_queued(db, session),
-            session=session,
-        )
+        held = self._held(db, session)
         # The outage that sent it back may be off by this read, in this
         # process or the one whose gate reads it next: its Hold is the
         # outage's then.
@@ -2019,10 +1985,11 @@ class SessionStartService:
 
     def _bring_up(self, session_id: uuid.UUID, pending: _Pending) -> bool:
         """The Session's environment brought up as its rows have it, and its
-        settle awaited (`run`); a brain session's with none is the store
-        (`_in_store`). Returns False when the Session moved on before it took
-        an environment, one this run's create made for it stopped at once and
-        left free, or before its reset.
+        settle awaited (`run`); with none, the store where its use's start
+        takes it (`_in_store`), else the pool's (`_take`, `_create`). Returns
+        False when the Session moved on before it took an environment, one
+        this run's create made for it stopped at once and left free, or before
+        its reset.
 
         Raises:
             ControllerProblem: The controller refused the create, the rename
@@ -2034,7 +2001,7 @@ class SessionStartService:
             ExternalServiceException: The controller failed otherwise
         """
         if pending.env_id is None:
-            if pending.brain:
+            if pending.in_store:
                 return self._in_store(session_id)
             taking = self._take(session_id)
             if taking is None:
@@ -2058,8 +2025,9 @@ class SessionStartService:
         return True
 
     def _in_store(self, session_id: uuid.UUID) -> bool:
-        """A brain Session's environment, the store as it stands now (design 3
-        §12; F81, F170.2): its row made on Pilot's first touch
+        """The environment of a Session whose use's start takes the store
+        (`SessionUse.in_store`), the store as it stands now (design 3 §12;
+        F81, F170.2): its row made on Pilot's first touch
         (`ensure_environment`), the Session's under its lock while it is
         still `starting` with none, with the phase that starts it; then
         started, and its settle awaited (`EnvironmentService.start`). The
@@ -2091,7 +2059,12 @@ class SessionStartService:
             self._phase(
                 db,
                 session_id,
-                _bringing_up(db, session, db.get_one(Environment, store)),
+                _bringing_up(
+                    db,
+                    self._uses().of(session),
+                    session,
+                    db.get_one(Environment, store),
+                ),
             )
         self._environments.start(store)
         return True
@@ -2140,12 +2113,12 @@ class SessionStartService:
 
     def _take(self, session_id: uuid.UUID) -> _Pending | None:
         """Under the Session's lock, while it is `starting` with no
-        Environment: a free environment of the pool made from its Work's
-        repository taken for it, and committed before any controller call
-        (`EnvironmentPool.take`). Returns the Session's start as its rows
-        then have it, with no Environment when none was free to take; None
-        when it has moved on, stopped or given its Environment by another
-        process."""
+        Environment: a free environment of the pool made from the repository
+        its use names (`SessionUse.pool`) taken for it, and committed before
+        any controller call (`EnvironmentPool.take`). Returns the Session's
+        start as its rows then have it, with no Environment when none was free
+        to take; None when it has moved on, stopped or given its Environment
+        by another process."""
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
             if (
@@ -2153,10 +2126,10 @@ class SessionStartService:
                 or session.environment_id is not None
             ):
                 return None
-            repo = db.get_one(Work, session_id).repo
+            pool = self._uses().of(session).pool(db, session)
             # `start_work` places every Session with no Environment by repository.
-            assert repo is not None
-            environment = self._pool.take(db, repo)
+            assert pool is not None
+            environment = self._pool.take(db, pool.repo)
             if environment is not None:
                 session.environment_id = environment.id
                 self._run_moved(session)
@@ -2166,10 +2139,9 @@ class SessionStartService:
             return _pending(db, self._uses(), session_id)
 
     def _named(self, session_id: uuid.UUID, env_id: str) -> bool:
-        """The environment its start took renamed after the Session's
-        Project (§13.5), unnamed for a draft's, and the phase that prepares
-        it, while the Session is still `starting` there. Returns whether it
-        is.
+        """The environment its start took renamed as its use names it
+        (`SessionUse.pool`; §13.5), and the phase that prepares it, while the
+        Session is still `starting` there. Returns whether it is.
 
         Raises:
             ControllerProblem: The controller refused the rename
@@ -2177,8 +2149,11 @@ class SessionStartService:
             ExternalServiceException: The controller failed otherwise
         """
         with scoped_session(self._container) as db:
-            slug = db.get_one(Project, db.get_one(Work, session_id).project_id).slug
-        name = self._pool.name(env_id, slug)
+            session = db.get_one(AgentSession, session_id)
+            pool = self._uses().of(session).pool(db, session)
+        # An environment whose reset is still to make is the pool's (`_unreset`).
+        assert pool is not None
+        name = self._pool.name(env_id, pool.slug)
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
             if (
@@ -2190,11 +2165,11 @@ class SessionStartService:
             return True
 
     def _create(self, session_id: uuid.UUID) -> tuple[str, bool]:
-        """An environment of the pool created from the Work's repository,
-        named after its Project's slug (§13.5), and its row committed before
-        its bring-up is waited on, with the Session's Environment while it is
-        still `starting` with none (`_created`). Returns its id and whether
-        the Session took it.
+        """An environment of the pool created from the repository its use
+        names, named as it names it (`SessionUse.pool`; §13.5), and its row
+        committed before its bring-up is waited on, with the Session's
+        Environment while it is still `starting` with none (`_created`).
+        Returns its id and whether the Session took it.
 
         Raises:
             ControllerProblem: The controller refused the create
@@ -2202,14 +2177,13 @@ class SessionStartService:
             ExternalServiceException: The controller failed otherwise
         """
         with scoped_session(self._container) as db:
-            work = db.get_one(Work, session_id)
-            repo = work.repo
-            slug = db.get_one(Project, work.project_id).slug
+            session = db.get_one(AgentSession, session_id)
+            pool = self._uses().of(session).pool(db, session)
         # `start_work` places every Session with no Environment by repository.
-        assert repo is not None
-        created = self._pool.create(repo, slug)
+        assert pool is not None
+        created = self._pool.create(pool.repo, pool.slug)
         with scoped_session(self._container) as db:
-            return created.env_id, self._created(db, session_id, created, repo)
+            return created.env_id, self._created(db, session_id, created, pool.repo)
 
     def _created(
         self,
@@ -2280,10 +2254,10 @@ class SessionStartService:
         send `recorded` one. Then its environment is handed to the shutdown
         timer (`_hand_to_timer`), and a work item's slot opens once this
         commits. A Block the failure leaves to a person is handed at it
-        (`hand_over`). A job's failed start ends its run, which a loop of its
-        own takes up once this commits (`_job_start_failed`). A Session no
-        longer `starting` to send that Turn is left as it is. Its project's
-        row is held shared before the Session's (the lock order,
+        (`SessionUse.sides`). What its use has follow the failure runs on a
+        loop of its own once this commits (`SessionUse.start_failed`). A
+        Session no longer `starting` to send that Turn is left as it is. Its
+        project's row is held shared before the Session's (the lock order,
         `SessionRecordService.lock_project`)."""
         records = self._records(db)
         records.lock_project(session_id)
@@ -2296,7 +2270,8 @@ class SessionStartService:
                 payload={"type": START_FAILED, "reason": reason},
             )
         session = records.lock_session(session_id)
-        handing = sides(db, session.project_id)
+        use = self._uses().of(session)
+        handing = use.sides(db, session)
         turn = _latest_turn(db, session_id)
         if turn.ended_at is None:
             turn.ended_at = datetime.now(UTC)
@@ -2304,30 +2279,24 @@ class SessionStartService:
         session.state_code = SessionState.FAILED
         session.error = reason
         session.current_line = None
-        hand_over(db, handing, turn.ended_at)
+        if handing is not None:
+            hand_over(db, handing, turn.ended_at)
         self._moved(session, state=True)
         self._hand_to_timer(db, session)
-        self._slots.left(session, SessionState.STARTING, self._uses().of(session).gate)
-        if session.kind_code == JOB_KIND:
-            after_commit(_StartFailed(self, session_id))
+        self._slots.left(session, SessionState.STARTING, use.gate)
+        follow_up = use.start_failed(db, session)
+        if follow_up is not None:
+            after_commit(_StartFailed(self, session_id, follow_up))
         logger.warning("Session %s failed to start: %s", session_id, reason)
 
-    def _job_start_failed(self, session_id: uuid.UUID, handle: LoopHandle) -> None:
-        """A job's start failed, its first turn's or its continuation's, its
-        nudge's, which ends its run: a pass's end, as a failed turn's is, the
-        debrief's notice of the run it followed placed (DB 609) and its
-        questions put to the writer (DB 254), under its project's row and
-        then its own. The run of a loop of its own, once the failure has
+    def _follow(
+        self, follow_up: FollowUp, session_id: uuid.UUID, handle: LoopHandle
+    ) -> None:
+        """What a use has follow an act on the Session `session_id`, run in a
+        transaction of its own, on a loop of its own once the act has
         committed."""
         with scoped_session(self._container) as db:
-            unlocked = db.get_one(AgentSession, session_id)
-            # Before the Session's lock (the lock order): the notice's and
-            # the clarification run's placements are Items' births.
-            _standing(db, unlocked.project_id, births=True)
-            session = self._records(db).lock_session(session_id)
-            handing = sides(db, session.project_id)
-            self._container.clarification_service().pass_ended(session)
-            hand_over(db, handing, datetime.now(UTC))
+            follow_up(db, session_id)
 
     def pass_stopped(self, db: Session, session: AgentSession) -> None:
         """The job `session` was stopped under its turn by a stop made
@@ -2348,7 +2317,7 @@ class SessionStartService:
         a run a notice carries already (`debrief_notice_after_pass`)."""
         with scoped_session(self._container) as db:
             work = db.get_one(Work, session_id)
-            project = _standing(db, work.project_id, births=True)
+            project = standing(db, work.project_id, births=True)
             self._container.record_service().debrief_notice_after_pass(project, work)
 
     def _settle_missed(self, db: Session, session_id: uuid.UUID) -> None:
@@ -2363,7 +2332,7 @@ class SessionStartService:
         unlocked = db.get_one(AgentSession, session_id)
         # Before the Session's lock (the lock order): the notice's and the
         # clarification run's placements are Items' births.
-        project = _standing(db, unlocked.project_id, births=True)
+        project = standing(db, unlocked.project_id, births=True)
         session = self._records(db).lock_session(session_id)
         if not db.scalar(
             select(_missed().where(AgentSession.id == session_id).exists())
@@ -2383,125 +2352,52 @@ class SessionStartService:
             session_id,
         )
 
-    def _held(
-        self,
-        db: Session,
-        project: Project,
-        use: SessionUse,
-        *,
-        queued: bool,
-        session: AgentSession | None = None,
-    ) -> Held | None:
-        """Why the gate holds a start of the use `use` in `project` now, of
-        the reasons its gate takes (`SessionUse.gate`), a job's `queued`
-        behind another of its project or not, its `session` when it is
-        written already, a setup's let through the pause
-        (`SessionUse.setup`); None while it is open. One the usage halts can
-        hold reads them (`UsageHalts.halted`). One the slot can hold counts
-        it under the slot's lock (`WorkSlots.lock`), held to the
-        transaction's end, so the next start's count sees the Session this
-        one moves to `starting`. One the conversation can hold reads, under
-        that lock, whether another Session carries the conversation `session`
-        resumes (`carried`). One the store's update can hold reads it
-        (`unlifted`), which holds from its row's commit."""
+    def _held(self, db: Session, session: AgentSession) -> Held | None:
+        """Why the gate holds the start of `session` now, its row written or
+        about to be, of the reasons its use's gate takes (`SessionUse.gate`);
+        None while it is open. Of those reasons, a usage halt's reads the
+        halts (`UsageHalts.halted`); the pause's asks its use
+        (`SessionUse.paused`), a setup's let through (`SessionUse.setup`);
+        the slot's asks its use for the count (`SessionUse.filled`) under the
+        slot's lock (`WorkSlots.lock`), held to the transaction's end, so the
+        next start's count sees the Session this one moves to `starting`;
+        the conversation's reads, under that lock, whether another Session
+        carries the conversation it resumes (`carried`); the store's update's
+        reads it (`unlifted`), which holds from its row's commit; the
+        queue's, whether another job of its project is before it, `held`
+        (`queued`)."""
+        use = self._uses().of(session)
         gate = use.gate
         halted = None
+        paused = False
         filled = None
         conversing = False
         updating = False
+        waiting = False
         if not HALTS.isdisjoint(gate):
             halted = self._halts.halted(db)
+        if HeldReason.PAUSED in gate:
+            paused = use.paused(db, session)
         if HeldReason.SLOT in gate:
             self._slots.lock(db)
-            filled = self._slots.filled(db, [project.id]).get(project.id)
+            filled = use.filled(db, session, self._slots)
         if HeldReason.CONVERSATION in gate:
-            conversing = session is not None and carried(db, session)
+            conversing = carried(db, session)
         if HeldReason.STORE_UPDATE in gate:
             updating = unlifted(db) is not None
+        if HeldReason.QUEUE in gate:
+            waiting = session.id in queued(db, [session.id])
         return held_reason(
             gate=gate,
             halted=halted,
-            paused=project.paused,
-            setup=session is not None and use.setup(db, session),
+            paused=paused,
+            setup=use.setup(db, session),
             updating=updating,
             unreachable=self._outage.holds,
             filled=filled,
-            queued=queued,
+            queued=waiting,
             conversing=conversing,
         )
-
-    def _brief(
-        self, db: Session, project: Project, session: AgentSession, at: datetime
-    ) -> None:
-        """A job leaving the queue or the pause with no Turn yet, in the
-        transaction that moves it to `starting`: its brief composed from the
-        record as it stands at `at` (F59; `BriefService.job`), its trigger's
-        instant its Session's creation, a Retry's that of the job its trigger
-        placed first (`_triggered`), sent as its first Turn, and its Work's
-        switch the one that brief states, which the session keeps (F54.7).
-        The job after an item's close consumes the item it is briefed with,
-        which takes Undo from it (F14.1): under the Session's lock, which the
-        item's Undo takes before it reads the item. A Retry's finds it
-        consumed by the job it retries, and consumed is final (DB 56). A
-        wait's run takes its wait's pending firings first (`_wait_run`)."""
-        work = db.get_one(Work, session.id)
-        if work.trigger_code is WorkTrigger.WAIT_FIRED:
-            message = self._wait_run(db, project, session, work, at)
-            cause = TurnCause.WAIT_RUN
-        else:
-            work.autopilot = project.autopilot
-            message = self._container.brief_service().job(
-                project, work, _triggered(db, session), at
-            )
-            cause = TurnCause.BRIEF
-        db.add(
-            Turn(
-                session_id=session.id,
-                seq=1,
-                message=message,
-                started_at=at,
-                cause_code=cause,
-            )
-        )
-        if work.trigger_code is WorkTrigger.ITEM_DONE:
-            # The job after an item's close names the item.
-            assert work.trigger_item_id is not None
-            closed = db.get_one(Item, work.trigger_item_id)
-            if closed.consumed_at is None:
-                closed.consumed_at = at
-                closed.consumed_session_id = session.id
-        db.flush()
-        session.turns = 1
-        session.turn_started_at = at
-
-    def _wait_run(
-        self,
-        db: Session,
-        project: Project,
-        session: AgentSession,
-        work: Work,
-        at: datetime,
-    ) -> str:
-        """The first Turn of the wait's run `work`, briefed at `at`, once it
-        took its wait's pending firings (`WaitService.take`): within
-        `cache_expiration_ttl` of its previous run's turn's end, the
-        follow-up alone, on that run's conversation and under the switch
-        that run's brief stated, which the conversation keeps (F136.5,
-        F54.7); else the full brief, fresh. A resume the controller refuses
-        fails the run at its create, as any refused create does (F125)."""
-        waits = self._container.wait_service()
-        briefs = self._container.brief_service()
-        waits.take(project, work)
-        resumed = waits.resumed(work, at)
-        if resumed is None:
-            work.autopilot = project.autopilot
-            return briefs.job(project, work, _triggered(db, session), at)
-        session.conversation_id = resumed.conversation_id
-        work.autopilot = db.get_one(Work, resumed.id).autopilot
-        logger.info(
-            "Session %s resumes session %s's conversation", session.id, resumed.id
-        )
-        return briefs.wait_follow_up(work)
 
     def withdraw(self, db: Session, session: AgentSession, at: datetime) -> None:
         """A job held before its brief, its Session locked by the caller,
@@ -2548,35 +2444,13 @@ def _pilot(db: Session) -> User:
     return db.scalars(select(User).where(User.kind_code == UserKind.AGENT)).one()
 
 
-def _unbriefed(session: AgentSession) -> bool:
-    """Whether the Session is a job held before its brief: placed with no
-    Turn, which `_brief` writes."""
-    return session.kind_code == JOB_KIND and session.turns == 0
-
-
-def _triggered(db: Session, session: AgentSession) -> datetime:
-    """The instant of the job's trigger: its Session's creation, or, for a
-    Retry's job, that of the first job of the chain its Retries make."""
-    first = session
-    while (
-        earlier := db.scalar(select(Work.id).where(Work.retried_by_id == first.id))
-    ) is not None:
-        first = db.get_one(AgentSession, earlier)
-    return first.created_at
-
-
-def _queued(db: Session, session: AgentSession) -> bool:
-    """Whether the Session is a job behind another of its project
-    (`queued`)."""
-    return session.kind_code == JOB_KIND and session.id in queued(db, [session.id])
-
-
 def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending | None:
     """The Session's start as its rows have it, its create scoped by its use
     among `uses`; None when it is not `starting`."""
     session = db.get_one(AgentSession, session_id)
     if session.state_code != SessionState.STARTING:
         return None
+    use = uses.of(session)
     turn = _latest_turn(db, session_id)
     environment = _environment(db, session)
     return _Pending(
@@ -2584,12 +2458,12 @@ def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending 
         bringing_up=environment is not None
         and environment.server_started_at is not None
         and environment.started_pod_at is None,
-        unreset=environment is not None and _unreset(db, session, environment),
-        brain=session.kind_code != WORK_KIND,
+        unreset=environment is not None and _unreset(db, use, session, environment),
+        in_store=use.in_store,
         controller_session=session.controller_session,
         token_hash=session.token_hash,
         conversation_id=session.conversation_id,
-        create=scoped_create(db, session, uses.of(session)),
+        create=scoped_create(db, session, use),
         turn_id=turn.id,
         resuming=turn.seq > 1,
     )
@@ -2611,17 +2485,15 @@ def _environment(db: Session, session: AgentSession) -> Environment | None:
     return db.get_one(Environment, session.environment_id, populate_existing=True)
 
 
-def _placed_by_name(db: Session, session: AgentSession) -> bool:
-    """Whether the Session is a work item's placed in its Environment by
-    name: its Work keeps no repository (DB 344). A `work` Session with no
-    Work, the testing routes' project session, has none either."""
-    return (
-        session.kind_code == WORK_KIND
-        and db.scalar(select(Work.repo).where(Work.id == session.id)) is None
-    )
+def _placed_by_name(db: Session, use: SessionUse, session: AgentSession) -> bool:
+    """Whether the Session of the use `use` is placed in its Environment by
+    name (DB 344): its start takes neither the store nor the pool's."""
+    return not use.in_store and use.pool(db, session) is None
 
 
-def _unreset(db: Session, session: AgentSession, environment: Environment) -> bool:
+def _unreset(
+    db: Session, use: SessionUse, session: AgentSession, environment: Environment
+) -> bool:
     """Whether the Session's environment is still to be named, stopped and
     reset: the pool's with no claim, the take's or the fresh Resume's
     cleared, for a start on a new conversation (review B3); never one the
@@ -2630,11 +2502,13 @@ def _unreset(db: Session, session: AgentSession, environment: Environment) -> bo
         environment.use_code == EnvironmentUse.POOL
         and environment.server_started_at is None
         and session.conversation_id is None
-        and not _placed_by_name(db, session)
+        and not _placed_by_name(db, use, session)
     )
 
 
-def _bringing_up(db: Session, session: AgentSession, environment: Environment) -> str:
+def _bringing_up(
+    db: Session, use: SessionUse, session: AgentSession, environment: Environment
+) -> str:
     """The phase that brings the Session's environment up (decision 38):
     "Preparing" one of the pool's for a start on a new conversation, which
     created or reset it, else "Starting" it, as one a work item was placed
@@ -2642,7 +2516,7 @@ def _bringing_up(db: Session, session: AgentSession, environment: Environment) -
     if (
         environment.use_code == EnvironmentUse.POOL
         and session.conversation_id is None
-        and not _placed_by_name(db, session)
+        and not _placed_by_name(db, use, session)
     ):
         return f"Preparing {environment.name}…"
     return f"Starting {environment.name}…"
@@ -2732,27 +2606,6 @@ def _refusal_recorded(db: Session, run_id: uuid.UUID, item_id: uuid.UUID) -> str
         # (`WriteBackService`).
         assert len(page) == _RECORD_PAGE
         before = page[-1].record.seq
-
-
-def _standing(db: Session, project_id: uuid.UUID, *, births: bool) -> Project:
-    """The project, its row locked until the transaction ends, so no change
-    of its standing interleaves, read as the lock found it. A transaction
-    that `births` an Item locks it as `next_seq` does, which then takes no
-    stronger lock than the one it holds (the lock order); any other shares
-    it.
-
-    Raises:
-        RecordNotFoundException: No Project has the id
-    """
-    project = db.scalars(
-        select(Project)
-        .where(Project.id == project_id)
-        .with_for_update(read=not births)
-        .execution_options(populate_existing=True)
-    ).one_or_none()
-    if project is None:
-        raise RecordNotFoundException("Project", str(project_id))
-    return project
 
 
 def _nudge_words(db: Session, session: AgentSession) -> str:

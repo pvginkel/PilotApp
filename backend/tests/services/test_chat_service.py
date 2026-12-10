@@ -1484,7 +1484,7 @@ class TestUnderTheStoresUpdate:
 
         run = _read(session, turn.session_id)
         assert run.state_code == SessionState.HELD
-        assert services[0].held(session, opened, run) == Held(HeldReason.STORE_UPDATE)
+        assert services[0].held(session, run) == Held(HeldReason.STORE_UPDATE)
         assert fake.calls == []
 
 

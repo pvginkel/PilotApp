@@ -23,11 +23,12 @@ PROBE_KIND = "probe"
 
 
 class ProbeUse(SessionUse):
-    """A use on no project: its start held for the controller alone, its
-    create its columns with no box and no surface."""
+    """A use on no project: its start held for the controller alone, in the
+    store, its create its columns with no box and no surface."""
 
     kind = PROBE_KIND
     gate = frozenset({HeldReason.CONTROLLER_UNREACHABLE})
+    in_store = True
 
     def scope(self, db: Session, session: AgentSession) -> Scope:
         return Scope(None, None)

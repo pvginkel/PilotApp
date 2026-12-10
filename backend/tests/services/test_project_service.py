@@ -2289,16 +2289,13 @@ class TestCreateProjectPaused:
         assert session.get_one(models.Session, setup.id).state_code is (
             SessionState.STARTING
         )
-        assert (
-            starts.held(session, draft, session.get_one(models.Session, setup.id))
-            is None
-        )
+        assert starts.held(session, session.get_one(models.Session, setup.id)) is None
 
         _setup_running(session, draft)
         work = _placed(starts, session, draft)
 
         run = session.get_one(models.Session, work.id)
-        held = starts.held(session, draft, run)
+        held = starts.held(session, run)
         assert run.state_code is SessionState.HELD
         assert held is not None and held.reason is HeldReason.PAUSED
         assert _status(container, draft) is ProjectStatus.PAUSING
@@ -2318,7 +2315,7 @@ class TestCreateProjectPaused:
         container.project_service().transition(ADA, draft.id, TransitionKind.RESUMED)
 
         assert _ready_after(container, draft) is None
-        assert starts.held(session, draft, run) is None
+        assert starts.held(session, run) is None
         starts.release(LoopHandle("start:held"))
         assert (
             session.get_one(models.Session, work.id, populate_existing=True).state_code
@@ -2556,7 +2553,7 @@ class TestPilotsCreate:
 
         run = session.get_one(models.Session, work.id)
         assert run.state_code is SessionState.STARTING
-        assert starts.held(session, draft, run) is None
+        assert starts.held(session, run) is None
         _turn_ended(container, session, setup)
         assert _ready_after(container, draft) is None
 

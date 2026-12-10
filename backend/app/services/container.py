@@ -279,7 +279,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         uses=providers.List(
             providers.Singleton(ProjectChatUse),
             providers.Singleton(ConversationUse),
-            providers.Singleton(JobUse),
+            providers.Singleton(JobUse, container=__self__),
             providers.Singleton(WorkItemUse),
         ),
     )

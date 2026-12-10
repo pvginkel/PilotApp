@@ -1,14 +1,26 @@
-"""What the project's uses share: the project's folder in the store, and a
-brain session's scope boxed to it, read as the database has the project (F50,
-F5.5; design 3 §12; D067; V27)."""
+"""What the project's uses share: the project's folder in the store, a brain
+session's scope boxed to it, read as the database has the project, its pause,
+the Blocks of it a move hands, and its row's lock (F50, F5.5; design 3 §12;
+D067; V27)."""
 
+import uuid
+
+import pytest
 from sqlalchemy import text as sql
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.exceptions import RecordNotFoundException
 from app.models import Project
 from app.models.reference import ProjectState, SessionState, Surface
-from app.services.project_uses import project_folder, project_scope
+from app.services.handing import Sides
+from app.services.project_uses import (
+    project_folder,
+    project_paused,
+    project_scope,
+    project_sides,
+    standing,
+)
 from app.services.session_use import Box, Scope
 
 
@@ -96,3 +108,41 @@ class TestProjectScope:
         assert scope.surface is None
         assert scope.box is not None
         assert scope.box.writable == ()
+
+
+class TestProjectPaused:
+    def test_it_is_read_as_the_database_has_it(
+        self, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        session.execute(
+            sql("UPDATE projects SET paused = true WHERE id = :id"),
+            {"id": project.id},
+        )
+
+        assert project_paused(session, run) is True
+
+
+class TestProjectSides:
+    def test_they_are_the_sessions_projects(
+        self, session: DbSession, project: Project
+    ) -> None:
+        assert project_sides(session, _session(session, project)) == Sides(
+            project.id, frozenset()
+        )
+
+
+class TestStanding:
+    def test_it_is_read_as_the_lock_found_it(
+        self, session: DbSession, project: Project
+    ) -> None:
+        session.execute(
+            sql("UPDATE projects SET paused = true WHERE id = :id"),
+            {"id": project.id},
+        )
+
+        assert standing(session, project.id, births=False).paused is True
+
+    def test_no_project_has_the_id(self, session: DbSession) -> None:
+        with pytest.raises(RecordNotFoundException):
+            standing(session, uuid.uuid4(), births=True)

@@ -386,7 +386,7 @@ class JobService:
             line.done_cause_code = CANCELLED
             line.done_by_user_id = by.id
             self.db.flush()
-        self.session_start_service.start_brain(self.db, project, session, operation)
+        self.session_start_service.start_brain(self.db, session, operation)
         return work
 
 

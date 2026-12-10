@@ -2,12 +2,14 @@
 has finding its use, and a use added beside the project's with no change to a
 shared step (design 7 decisions 1, 5 and 7; F184.1, F184.3, F184.7)."""
 
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Project, SessionKind
+from app.models import Project, SessionKind, Turn
 from app.models.reference import SessionState, Surface
 from app.schemas.timeline import HeldReason
 from app.services.container import ServiceContainer
@@ -15,7 +17,7 @@ from app.services.conversation_use import ConversationUse
 from app.services.job_use import JobUse
 from app.services.project_chat_use import ProjectChatUse
 from app.services.session_use import SessionUse, SessionUses, kind_surface
-from app.services.start_gate import Held, held_reason
+from app.services.start_gate import Held, WorkSlots, held_reason
 from app.services.work_item_use import WorkItemUse
 from tests.support.uses import PROBE_KIND, ProbeUse, probe_session
 
@@ -89,6 +91,34 @@ class TestSetup:
         self, session: DbSession, project: Project, probe_use: ProbeUse
     ) -> None:
         assert probe_use.setup(session, probe_session(session, project)) is False
+
+
+class TestWhatAUseLeavesOut:
+    """A use that answers its kind, its gate, where it starts and its scope
+    alone, as a use on no project does: no pause and no slot hold it, the
+    pool places it nowhere, its release locks nothing first, it writes no
+    brief, a move of it hands no Block, and its failed start asks for
+    nothing (F184.7)."""
+
+    def test_the_shared_steps_find_no_project_in_its_answers(
+        self, session: DbSession, project: Project, probe_use: ProbeUse
+    ) -> None:
+        project.paused = True
+        run = probe_session(session, project)
+        slots = WorkSlots(work_max=0, project_max=0)
+
+        probe_use.lock_release(session, run)
+        probe_use.brief(session, run, datetime.now(UTC))
+
+        assert probe_use.in_store is True
+        assert probe_use.paused(session, run) is False
+        assert probe_use.filled(session, run, slots) is None
+        assert probe_use.pool(session, run) is None
+        assert probe_use.sides(session, run) is None
+        assert probe_use.start_failed(session, run) is None
+        assert (
+            session.scalars(select(Turn).where(Turn.session_id == run.id)).all() == []
+        )
 
 
 class TestGate:

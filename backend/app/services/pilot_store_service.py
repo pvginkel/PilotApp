@@ -382,7 +382,7 @@ class PilotStoreService:
             started = self.db.get_one(AgentSession, added.id)
             # The gate leaves a work item's start `held` or `starting`.
             state = "held" if started.state_code is SessionState.HELD else "starting"
-            held = self.session_start_service.held(self.db, project, started)
+            held = self.session_start_service.held(self.db, started)
         elif item.kind in WAITS:
             added = self._wait(project, session, item)
         else:

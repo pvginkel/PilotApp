@@ -168,6 +168,7 @@ from tests.support.supervisor import (
     loops_asked,
     wait_until,
 )
+from tests.support.uses import PROBE_KIND
 from tests.support.working_on import AT, Camp
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -2359,7 +2360,7 @@ class TestStartWorkIn:
         run = _place_in(starts, session, project)
 
         assert (run.state_code, run.environment_id) == (SessionState.HELD, NAMED)
-        held = starts.held(session, project, run)
+        held = starts.held(session, run)
         assert held is not None and held.reason == "paused"
         assert _server(session, run.id) == []
         assert _verbs(fake, NAMED) == []
@@ -2380,7 +2381,7 @@ class TestStartWorkIn:
 
         assert first.state_code == SessionState.STARTING
         assert second.state_code == SessionState.HELD
-        held = starts.held(session, project, second)
+        held = starts.held(session, second)
         assert held is not None and (held.reason, held.running) == ("slot", 1)
 
     def test_two_placed_in_one_environment_are_both_placed(
@@ -3199,7 +3200,7 @@ class TestHeld:
 
         run = _start(starts, session, project)
 
-        assert starts.held(session, project, run) == Held(reason)
+        assert starts.held(session, run) == Held(reason)
 
     def test_a_slot_held_session_is_held_for_the_slot_with_its_count(
         self,
@@ -3214,7 +3215,7 @@ class TestHeld:
 
         run = _start(starts, session, project)
 
-        assert starts.held(session, project, run) == Held(HeldReason.SLOT, 1)
+        assert starts.held(session, run) == Held(HeldReason.SLOT, 1)
 
     def test_a_starting_session_and_one_the_gate_holds_no_longer_are_held_for_nothing(
         self,
@@ -3230,8 +3231,8 @@ class TestHeld:
         project.paused = False
         session.flush()
 
-        assert starts.held(session, project, starting) is None
-        assert starts.held(session, project, held) is None
+        assert starts.held(session, starting) is None
+        assert starts.held(session, held) is None
 
 
 def _usage(db: DbSession, *, week: float, five_hour: float) -> None:
@@ -3282,7 +3283,7 @@ class TestUsageHalt:
         work = _held(starts, session, project)
 
         run = _read(session, work.id)
-        assert starts.held(session, project, run) == Held(reason)
+        assert starts.held(session, run) == Held(reason)
         status = work_status(
             session,
             [work.id],
@@ -3310,7 +3311,7 @@ class TestUsageHalt:
 
         run = _read(session, _held(starts, session, project).id)
 
-        assert starts.held(session, project, run) == Held(HeldReason.WEEK_HALT)
+        assert starts.held(session, run) == Held(HeldReason.WEEK_HALT)
 
     def test_a_work_items_resume_is_held(
         self,
@@ -3326,7 +3327,7 @@ class TestUsageHalt:
         run = starts.resume(session, stopped.id)
 
         assert run.state_code == SessionState.HELD
-        assert starts.held(session, project, run) == Held(HeldReason.FIVE_HOUR_HALT)
+        assert starts.held(session, run) == Held(HeldReason.FIVE_HOUR_HALT)
 
     def test_a_chats_start_goes_on(
         self,
@@ -9469,7 +9470,7 @@ def _brain(
         )
     )
     db.flush()
-    starts.start_brain(db, project, run, CHATTING)
+    starts.start_brain(db, run, CHATTING)
     return _read(db, run.id)
 
 
@@ -9962,6 +9963,105 @@ def _held_reason(
 
 
 @pytest.mark.usefixtures("continues")
+def _probe(
+    starts: SessionStartService, db: DbSession, project: Project
+) -> models.Session:
+    """A Session of the tests' own use, on no project, its rows as its caller
+    writes them, its first Turn the brief, and its start through the gate."""
+    run = models.Session(
+        project_id=project.id,
+        kind_code=PROBE_KIND,
+        cwd=STORE_REPO,
+        model="opus",
+        reasoning_effort="xhigh",
+        token_hash=uuid.uuid4().hex,
+        state_code=SessionState.STARTING,
+        turns=1,
+        turn_started_at=datetime.now(UTC),
+    )
+    db.add(run)
+    db.flush()
+    db.add(
+        Turn(
+            session_id=run.id,
+            seq=1,
+            message=BRIEF,
+            started_at=datetime.now(UTC),
+            cause_code=TurnCause.BRIEF,
+        )
+    )
+    db.flush()
+    starts.start_brain(db, run, CHATTING)
+    return _read(db, run.id)
+
+
+@pytest.mark.usefixtures("probe_use")
+class TestStartOfAUseOnNoProject:
+    """A use added as a module of its own, its answers naming no project, is
+    started by the start loop as it asks it, with no change to the loop
+    (design 7 decisions 1 and 7; F184.7)."""
+
+    def test_it_takes_the_store_and_creates_with_its_columns_alone(
+        self,
+        boxing: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        _store(fake, "stopped")
+        _store_tree(fake)
+        run = _probe(boxing, session, project)
+
+        _run(boxing, run)
+
+        run = _read(session, run.id)
+        assert (run.environment_id, run.state_code) == (
+            STORE_ENVIRONMENT_ID,
+            SessionState.RUNNING,
+        )
+        assert fake.create_bodies == [
+            {"cwd": STORE_REPO, "model": "opus", "reasoningEffort": "xhigh"}
+        ]
+        assert fake.sent == [BRIEF]
+
+    def test_held_in_a_paused_project_it_goes_on_unbriefed_at_the_release(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        controller_outage: ControllerOutage,
+    ) -> None:
+        project.paused = True
+        session.flush()
+        controller_outage.call_unanswered()
+        run = _probe(starts, session, project)
+        clear_after_commit_callbacks()
+        assert run.state_code == SessionState.HELD
+        controller_outage.probe_answered()
+
+        _release(starts)
+
+        assert _read(session, run.id).state_code == SessionState.STARTING
+        assert [turn.message for turn in _turns(session, run.id)] == [BRIEF]
+
+    def test_its_failed_start_hands_nothing_and_asks_for_nothing_after(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        run = _probe(starts, session, project)
+        clear_after_commit_callbacks()
+        [brief] = _turns(session, run.id)
+
+        starts._fail(session, run.id, brief.id, "refused", recorded=False)
+
+        assert _read(session, run.id).state_code == SessionState.FAILED
+        assert "_StartFailed" not in _callbacks()
+
+
 class TestClarify:
     """A pass that asked its writer places its clarification run on the run's
     conversation through the gate, and the run's continuation and it wait for
@@ -10052,9 +10152,7 @@ class TestClarify:
         assert _held_reason(session, continues, continuation) is (
             HeldReason.CONVERSATION
         )
-        assert continues.held(session, project, continuation) == Held(
-            HeldReason.CONVERSATION
-        )
+        assert continues.held(session, continuation) == Held(HeldReason.CONVERSATION)
         # The release loop, run on any slot's change, holds it while the run
         # still runs.
         _release(continues)
@@ -10502,7 +10600,7 @@ class TestUnderTheStoresUpdate:
         chat = _brain(starts, session, project)
 
         assert chat.state_code == SessionState.HELD
-        assert starts.held(session, project, chat) == Held(HeldReason.STORE_UPDATE)
+        assert starts.held(session, chat) == Held(HeldReason.STORE_UPDATE)
         clear_after_commit_callbacks()
         _release(starts)
         assert _read(session, chat.id).state_code == SessionState.HELD
@@ -10550,15 +10648,13 @@ class TestUnderTheStoresUpdate:
         controller_outage.call_unanswered()
         update = hold(session)
 
-        assert starts.held(session, project, job) == Held(HeldReason.PAUSED)
+        assert starts.held(session, job) == Held(HeldReason.PAUSED)
         assert _held_reason(session, starts, job) is HeldReason.PAUSED
         _transition(session, project, person, TransitionKind.RESUMED)
-        assert starts.held(session, project, job) == Held(HeldReason.STORE_UPDATE)
+        assert starts.held(session, job) == Held(HeldReason.STORE_UPDATE)
         assert _held_reason(session, starts, job) is HeldReason.STORE_UPDATE
         lift(session, update)
-        assert starts.held(session, project, job) == Held(
-            HeldReason.CONTROLLER_UNREACHABLE
-        )
+        assert starts.held(session, job) == Held(HeldReason.CONTROLLER_UNREACHABLE)
 
     def test_the_setup_goes_through_the_pause_and_not_through_it(
         self,
@@ -10574,7 +10670,7 @@ class TestUnderTheStoresUpdate:
         _transition(session, project, person, TransitionKind.PAUSED)
         hold(session)
 
-        assert starts.held(session, project, setup) == Held(HeldReason.STORE_UPDATE)
+        assert starts.held(session, setup) == Held(HeldReason.STORE_UPDATE)
 
     def test_a_jobs_nudge_at_the_quota_wall_waits_for_the_lift(
         self,
@@ -11230,7 +11326,7 @@ class TestHoldOpens:
         _job(container, session, project, environment, SessionState.RUNNING)
         job = _queued_job(container, session, project)
 
-        starts.start_brain(session, project, job, "place the job")
+        starts.start_brain(session, job, "place the job")
         clear_after_commit_callbacks()
 
         assert _read(session, job.id).state_code == SessionState.HELD
@@ -11395,7 +11491,7 @@ class TestHoldOfAStartSentBack:
 
         assert controller_outage.holds
         assert _read(session, run.id).state_code == SessionState.HELD
-        assert starts.held(session, project, _read(session, run.id)) is None
+        assert starts.held(session, _read(session, run.id)) is None
         assert _kinds(session, run.id) == [(HoldKind.OUTAGE, True)]
 
     def test_a_job_sent_back_behind_none_is_held_by_the_outage(
@@ -11558,7 +11654,7 @@ class TestHoldTurns:
         _job(container, session, project, environment, SessionState.RUNNING)
         _transition(session, project, person, TransitionKind.PAUSED)
         job = _queued_job(container, session, project)
-        starts.start_brain(session, project, job, "place the job")
+        starts.start_brain(session, job, "place the job")
         clear_after_commit_callbacks()
 
         _transition(session, project, person, TransitionKind.RESUMED)
@@ -11794,7 +11890,7 @@ class TestHoldEnds:
     ) -> None:
         controller_outage.call_unanswered()
         job = _queued_job(container, session, project)
-        starts.start_brain(session, project, job, "place the job")
+        starts.start_brain(session, job, "place the job")
         clear_after_commit_callbacks()
         assert _kinds(session, job.id) == [(HoldKind.OUTAGE, True)]
 
@@ -11820,7 +11916,7 @@ class TestHoldEnds:
     ) -> None:
         _transition(session, project, person, TransitionKind.PAUSED)
         job = _queued_job(container, session, project)
-        starts.start_brain(session, project, job, "place the job")
+        starts.start_brain(session, job, "place the job")
         clear_after_commit_callbacks()
         at = datetime.now(UTC)
 
@@ -12986,7 +13082,7 @@ class TestTheTimelineFollowsTheRun:
         container.record_service().place_work(
             project, job, "Setting up the project", trigger=WorkTrigger.SETUP
         )
-        boxing.start_brain(session, project, job, "place the job")
+        boxing.start_brain(session, job, "place the job")
         clear_after_commit_callbacks()
         cut = LoopHandle(f"start:{job.id}")
         cut._request_stop()
