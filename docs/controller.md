@@ -6,7 +6,7 @@ deletes them, starts and stops environments, drives headless Claude Code session
 writes their files, and follows the fleet on the controller's `/stream`. This page is the client,
 the outage, the fleet stream's consumer, the environments started on demand, the upkeep sweep that
 stops them, Pilot's own environments, the pool's and the store, the room made at the node's cap,
-and the fake the suites run against. The sessions the client drives are
+the index of where each repository of the fleet sits, and the fake the suites run against. The sessions the client drives are
 [`sessions.md`](sessions.md), and the threads it all runs on [`jobs.md`](jobs.md).
 
 ## The client
@@ -67,7 +67,13 @@ session or a Claude turn is in it, else the newest use KubeCoder recorded, None 
 none. A `state` frame carries the last use as of that frame, which moves only when use starts or
 ends, so a read of it now is the list or the environment's own read. Both fields are required on
 the wire. A pod's `started_at` is its identity: a container's restart in it leaves it as it is, and
-a new pod has another.
+a new pod has another. `repos`, required on the wire too, is every repository the environment
+declares, at least one, each a `DeclaredRepo(url, dir, shared)`, KubeCoder's `ref` beside them
+unread: its own first, at `/work/<Name>`, then the extras its `.kubecoder/config.yaml` lists, in
+their order, each `url` as the file writes it and `dir` the checkout's absolute folder in the pod,
+`shared` the project's one clone, mounted into each of its environments. One whose manifest cannot
+be read, in `recovery` mode among them, lists its own alone; KubeCoder reads the manifest on disk at
+each read, so after an edit it may list what the pod has not cloned yet.
 
 **Failures.** An answer of `404 not-found`, `409 conflict`, `409 name-conflict` (a name the
 fleet holds already: KubeCoder's names are unique across it), `409 session-busy`, `409
@@ -484,6 +490,45 @@ pick and its stop alone, so that bring-ups refused at once each stop a different
 `stopped` is outside it. Each stop is logged (`Stopped environment <id> to make room at the node's
 cap, last used <iso>`, `never` for none), and recorded nowhere.
 
+## Where each repository sits
+
+`RepositoryIndexService.index(text=None)` (`backend/app/services/repository_index_service.py`, the
+container's `repository_index_service`) answers where each repository of the fleet sits, so that
+Pilot knows where to place work on a repository and where to read it. It keeps nothing: each call
+is one `list_environments()`, every environment whatever its status, so a stopped one is in it, a
+deleted one is gone at once, and an edited `config.yaml` shows as soon as KubeCoder reads it on
+disk. Its repository is `owner/Name`, as GitHub names it, never the record's Repository, a
+checkout's folder name ([`record.md`](record.md)), and its types are named apart from the record's
+and the collector's.
+
+- **A repository** is each one an environment declares: its own, keyed from its `repo` and held at
+  its first `repos` entry's `dir`, and each extra, keyed from its `url`. A GitHub URL,
+  `https://github.com/`, `ssh://git@github.com/` or `git@github.com:`, case-blind, with or without
+  `.git` and a trailing `/`, is `owner/Name`; any other URL is a repository as written. Keys compare
+  case-blind, and a repository is named in the case of the environment whose own it is, else of the
+  first that holds it.
+- **Its holders** are grouped by their environments' own repository, `{repo, own, environments}`:
+  the group whose own it is first, `own` true, then the others by repository, case-blind. Each
+  environment, in the controller's order, is `{env_id, name, status, managed_by, dir, shared}`, its
+  `status` in KubeCoder's words, one Pilot does not know included. An environment that declares one
+  repository twice holds it twice, each with its `dir`.
+- **The index** is `{repositories, unprojectable}`: each repository `{repo, holders}`, by name,
+  case-blind, and the ids of the environments the controller could not describe, in which a
+  repository not answered may sit. With `text`, the repositories whose key holds it, case-blind,
+  the slash included, each with all its holders; none where it matches nothing.
+
+`GET /api/repositories` (`backend/app/api/repositories.py`), with `q` for the text, answers it to
+any caller the API's sign-in gate admits ([`sign-in.md`](sign-in.md)), the projects surface's
+service user among them: it is what `find_repositories` reads
+([`mcp.md`](mcp.md#the-projects-surface)), and no screen reads it. With no controller configured it
+is refused `409`, "Cannot read the index of the fleet's repositories because no controller is
+configured"; a controller that does not answer is the client's `ControllerUnreachable`, a `502` that
+turns the outage on ([above](#the-outage)), and its other failures are `502`s too: nothing old is
+answered. The suites' app sets no `CONTROLLER_URL`, so a test that reads the index overrides the
+container's `repository_index_service` with one built `controller_configured=True` on the fake's
+client (`backend/tests/api/test_repositories.py`'s `configured`, and the OIDC app's in
+`backend/tests/pilot_mcp/test_tools.py`).
+
 ## Settings
 
 | Setting | Default | |
@@ -511,7 +556,10 @@ poll behind it, on `GET /usage` and as the fleet stream's `usage` frame: the fir
 connect, latest-wins, pushed at any change but its `takenAt`'s; a fresh fake's is `no-reading-yet`. An environment's pod has a `startedAt` from its move out of `stopped` until it
 stops, in whole seconds and later than every pod's before it. It serves the create, the reset,
 the restart, the rename and the delete with the controller's refusals in its order, and the list
-filtered by `managedBy`, `repo` and `status`. Its restart, of a `running` environment alone (`409
+filtered by `managedBy`, `repo` and `status`. Each environment's `repos` lists its own repository
+first, `<CLONE_HOST>/<owner>/<Name>.git` (`CLONE_HOST`, `https://clone.example`) at
+`/work/<Name>`, then the extras a test gave it, each with a null `ref`, none while its mode is
+`recovery`. Its restart, of a `running` environment alone (`409
 conflict` otherwise), brings up a new pod with a later `startedAt`, its sessions gone and its drift
 cleared, held with `wait` and answered with `KubeCoder-Wait`; `GET …/image-drift` answers the drift
 a test set, empty with no pod; `GET /timers` lists the timers' runs a test set. Its node's cap is a
@@ -564,7 +612,10 @@ roots, none unboxed, and its `create_body` the create's fields as sent.
 
 A test drives it through its verbs, in process, or over HTTP as `POST <base>/fake/<verb>` with the
 verb hyphenated and its keyword arguments as the JSON body: `add_environment` (its `managed_by`,
-the client that manages it, none by default), `remove_environment`, `set_status` (`stopping` keeps
+the client that manages it, none by default, and its `extras`, each `{url, dir, shared}`, the
+repositories its `config.yaml` lists beside its own), `set_extras` (an edit of its `config.yaml`:
+the extras its next read lists, whatever its status, with no restart and no `state` frame),
+`remove_environment`, `set_status` (`stopping` keeps
 a pod's slot held), `set_exempt`, `set_mode`, `setup_running`, `last_use` (KubeCoder's last use:
 `at`, None while none is recorded, or `in_use`, each read answering its own instant),
 `image_drift` (`stale` and `unchecked`, until the pod is gone or replaced), `exempt_repository` (an

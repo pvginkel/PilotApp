@@ -18,7 +18,8 @@ the brain's tools serve is [`chats.md`](chats.md)'s.
 
 Beside the two, the same process serves `pilot-projects`, the projects surface, to any session of
 KubeCoder's production fleet, Pilot's own included: tools that read the projects Pilot manages,
-their items and their files, `start_project`, which starts a draft, the tools of a conversation
+their items and their files, `find_repositories`, which answers where each repository of the fleet
+sits, `start_project`, which starts a draft, the tools of a conversation
 with Pilot about one ([`conversations.md`](conversations.md)), and `load_workflow_views`, the
 workflow plugin's load of its views and ratios into the dashboard
 ([`dashboard.md`](dashboard.md#the-workflows-load)). Its callers present one
@@ -38,9 +39,9 @@ write each document under `/work`, register it, attach what backs it and end its
 waiting for the answers (`server.py`'s `WORK_INSTRUCTIONS`); `pilot-store`'s say that its tools act on the one project `$PILOT_PROJECT`
 names, only while the session's turn runs, how an item and a block are named, and that a call the
 record refuses changes nothing (`STORE_INSTRUCTIONS`); `pilot-projects`' say what the surface is,
-Pilot and its projects, that its tools read a project, its documents and its items, start one, and
-talk to Pilot about one, and ask the session to load the skill `kubecoder:pilot-usage` before it uses them
-(`PROJECTS_INSTRUCTIONS`).
+Pilot and its projects, that its tools read a project, its documents and its items, and the index of
+where each repository of the fleet sits, start a project, and talk to Pilot about one, and ask the
+session to load the skill `kubecoder:pilot-usage` before it uses them (`PROJECTS_INSTRUCTIONS`).
 
 - **The bearer gate** (`server.py`, `BearerRequired`): a request with no `Authorization: Bearer
   <token>` is a `401` (`AUTHENTICATION_REQUIRED`), but for `GET /health/healthz` and
@@ -616,7 +617,7 @@ record's place: a work item's session log ([`work.md`](work.md)), the Chat tab a
 ## The projects surface
 
 `pilot-projects` is any session's: its tools read the projects Pilot manages, their items and their
-files, start a draft, talk to Pilot about one, and load the workflow's views and ratios into the
+files, answer where each repository of the fleet sits, start a draft, talk to Pilot about one, and load the workflow's views and ratios into the
 dashboard, for a session in any environment that holds the surface's token, which
 every environment of KubeCoder's production fleet does ([`deployment.md`](deployment.md#secrets)).
 Nothing of it is a session's of Pilot's: it takes no session's bearer, and its calls write no
@@ -662,6 +663,7 @@ its id. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 | `list_files(path?, offset, limit)` | `GET /api/tree/entries?path=` | `{files: [{path, isDirectory}], totalCount, limitHit}`, folders first |
 | `find_files(path_pattern, offset, limit)` | `GET /api/tree/matches?pattern=` | `{pattern, files, totalCount, limitHit}`, the paths in path order |
 | `read_file(path, start_line?, end_line?, tail_lines?)` | `GET /api/tree/text?path=` | `{content, sha256, totalCount, limitHit, lineCut}` |
+| `find_repositories(text?)` | `GET /api/repositories[?q=]` | `{repositories, unprojectable}`, the index, or with `text` the repositories whose `owner/Name` holds it, field for field the route's ([`controller.md`](controller.md#where-each-repository-sits)); an empty `text` is refused before any call |
 | `start_project(brief, title?, for?, autopilot?, unattended?)` | `POST /api/projects` `{words, title?, for?, autopilot?, unattended?}` | `{id, folder, url}`, the draft |
 | `start_conversation(project, text)` | `POST /api/conversations` `{address, words}` | the conversation, its first turn running |
 | `send(conversation, text)` | `POST /api/conversations/<id>/messages` `{words}` | `{turn}`, the message's Turn's `seq` |
@@ -739,7 +741,8 @@ otherwise, by a restart of a proxy or of Pilot, is called again, and the reply s
 stands.
 
 **The words are the outside's.** A session anywhere in the fleet reads the surface, so every tool's
-description names "project(s) Pilot manages" before its first comma, and no word of the surface,
+description names "project(s) Pilot manages" before its first comma, but `find_repositories`', which
+names "the fleet's repositories" there, and no word of the surface,
 its instructions, its descriptions, its parameters or its answers, names the brain, the store, the
 record or the tree (`TestTheProjectsSurface`). What the tools do not say, the map of a project's
 folder and which file answers which question, is the skill `kubecoder:pilot-usage` in
