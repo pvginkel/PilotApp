@@ -32,10 +32,11 @@ class TestEnumTypes:
 
         assert dict(rows) == {enum.name: list(enum.enums) for enum in ENUM_TYPES}
 
-    def test_the_enums_are_twenty_six(self) -> None:
+    def test_the_enums_are_twenty_seven(self) -> None:
         """Twenty-one of DB §2.4, with the five tables its 26 reference
         entities, and Turn Cause, Hold Kind, Favourite Menu, Origin and
-        Number Format, Pilot's own of DB §2.11."""
+        Number Format, Pilot's own of DB §2.11, and Store Update Act, the
+        store update's act (decision 89, point 3)."""
         assert {enum.name for enum in ENUM_TYPES} == {
             "user_kind",
             "overrule_kind",
@@ -63,6 +64,7 @@ class TestEnumTypes:
             "favourite_menu",
             "origin",
             "number_format",
+            "store_update_act",
         }
 
     def test_the_number_formats_are_the_catalogues(self) -> None:
