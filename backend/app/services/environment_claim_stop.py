@@ -1,0 +1,178 @@
+"""The claim's stop: the upkeep sweep's rule for an environment under Pilot's
+claim, the pool's and one started by name (F86.9) (design 2 §13.3; design 6
+decision 5; F88.1, F171.4; DB 233).
+
+At every round it ends the claim on every overdue environment the claim's stop
+may stop (`EnvironmentService.claim_stoppable`): not the store, not exempt, no
+Session `running` or `starting` there. One of Pilot's own, whose every pod is
+Pilot's (§13.5), is stopped whatever pod runs there; any other is stopped while
+its pod is the claim's, and left running when its pod is gone, another's or
+unknown. Neither is stopped while someone is in it now — a window, an SSH
+session or a Claude turn, read off the environment afresh — but left, still
+overdue, for a later round (F171.4). A claim with no pod yet is kept while a
+start of Pilot's waits there to resume, `held`; otherwise it ends, the
+environment stopped when it is Pilot's own, left running when it is not.
+Then it arms every such environment that has no `stop_due_at`, which a
+restart between a Session's end and its arm leaves. Each environment's action
+is a transaction of its own, under the row's lock: a row another process's
+round holds is skipped.
+"""
+
+import logging
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Environment
+from app.services.controller_client import (
+    ControllerClient,
+    ControllerEnvironment,
+    ControllerProblem,
+    ControllerProblemType,
+)
+from app.services.environment_service import (
+    EnvironmentService,
+    busy_there,
+    end_claim,
+    in_use_now,
+    pod_started_at,
+    starting_there,
+    try_lock_environment,
+)
+from app.services.environment_upkeep import EnvironmentUpkeep
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
+
+logger = logging.getLogger(__name__)
+
+CLAIM_RULE = "claim-stop"
+
+
+class ClaimStop:
+    """Stops the environments under Pilot's claim once their shutdown timer's
+    deadline has passed."""
+
+    def __init__(
+        self,
+        container: "ServiceContainer",
+        upkeep: EnvironmentUpkeep,
+        environment_service: EnvironmentService,
+    ) -> None:
+        """Register the rule on the sweep, at every round.
+
+        Args:
+            container: Gives the rule the client
+            upkeep: The sweep the rule runs in
+            environment_service: Arms the deadline, and says whether the
+                claim's stop may stop an environment
+        """
+        self._container = container
+        self._environments = environment_service
+        upkeep.register_rule(CLAIM_RULE, self.run)
+
+    def run(self, db: Session) -> None:
+        """The rule's round: the overdue stopped or left, then the unarmed
+        armed, each environment a transaction of its own."""
+        now = datetime.now(UTC)
+        overdue = db.scalars(
+            select(Environment.id)
+            .where(Environment.stop_due_at <= now)
+            .order_by(Environment.stop_due_at, Environment.id)
+        ).all()
+        for env_id in overdue:
+            self._stop_if_overdue(db, env_id, now)
+            db.commit()
+
+        unarmed = db.scalars(
+            select(Environment.id)
+            .where(
+                Environment.stop_due_at.is_(None),
+                Environment.server_started_at.is_not(None),
+                Environment.exempt.is_(False),
+                ~busy_there(Environment.id),
+            )
+            .order_by(Environment.id)
+        ).all()
+        for env_id in unarmed:
+            row = try_lock_environment(db, env_id)
+            if row is not None and row.stop_due_at is None:
+                self._environments.arm_locked(db, row)
+            db.commit()
+
+    def _stop_if_overdue(self, db: Session, env_id: str, now: datetime) -> None:
+        row = try_lock_environment(db, env_id)
+        if (
+            row is None
+            or row.stop_due_at is None
+            or row.stop_due_at > now
+            or not self._environments.claim_stoppable(db, row)
+        ):
+            return
+        if row.started_pod_at is None and db.scalar(select(starting_there(env_id))):
+            return
+        due = row.stop_due_at
+        if row.use_code is None and row.started_pod_at is None:
+            logger.info(
+                "Environment %s has no pod of Pilot's start: its claim, due "
+                "%s, ends with no stop",
+                env_id,
+                due.isoformat(),
+            )
+            end_claim(row)
+            return
+        read_at = datetime.now(UTC)
+        environment = self._read(env_id)
+        if environment is None:
+            logger.info(
+                "Environment %s is gone: its shutdown, due %s, is cleared",
+                env_id,
+                due.isoformat(),
+            )
+        elif row.use_code is None and pod_started_at(environment) != row.started_pod_at:
+            logger.info(
+                "Environment %s no longer runs the pod Pilot's start brought up: "
+                "its claim, due %s, ends with no stop",
+                env_id,
+                due.isoformat(),
+            )
+        elif in_use_now(environment, read_at):
+            logger.debug(
+                "Environment %s is in use now: its shutdown, due %s, waits",
+                env_id,
+                due.isoformat(),
+            )
+            return
+        else:
+            self._stop(env_id, due)
+        end_claim(row)
+
+    def _read(self, env_id: str) -> ControllerEnvironment | None:
+        """The environment read afresh with no wait; None when the controller
+        no longer has it."""
+        try:
+            return self._client().get_environment(env_id)
+        except ControllerProblem as problem:
+            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
+                raise
+            return None
+
+    def _stop(self, env_id: str, due: datetime) -> None:
+        try:
+            self._client().stop_environment(env_id)
+        except ControllerProblem as problem:
+            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
+                raise
+            logger.info(
+                "Environment %s is gone: its shutdown, due %s, is cleared",
+                env_id,
+                due.isoformat(),
+            )
+        else:
+            logger.info("Stopped environment %s, due %s", env_id, due.isoformat())
+
+    def _client(self) -> ControllerClient:
+        client: ControllerClient = self._container.controller_client()
+        return client

@@ -936,6 +936,7 @@ class TestFakeController:
         self, fake: FakeController, http: Client
     ) -> None:
         fake.add_environment("env-1")
+        fake.add_environment("env-2", managed_by="telegram")
         managed = _create(http, {"repo": "example/Example", "managed": True})
         unmanaged = _create(http, {"repo": "example/Example"})
 
@@ -944,6 +945,7 @@ class TestFakeController:
         managers = {item["envId"]: item["managedBy"] for item in listing["items"]}
         assert managers == {
             "env-1": None,
+            "env-2": "telegram",
             managed.get_json()["envId"]: CLIENT_NAME,
             unmanaged.get_json()["envId"]: None,
         }

@@ -129,7 +129,6 @@ def _built(
     supervisor, coordinator = supervise(container, tick=tick)
     environments = EnvironmentService(
         container=container,
-        supervisor=supervisor,
         stop_after_seconds=1800,
     )
     pool = EnvironmentPool(

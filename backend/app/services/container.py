@@ -55,9 +55,12 @@ from app.services.conversation_service import ConversationService
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
+from app.services.environment_claim_stop import ClaimStop
+from app.services.environment_idle_stop import IdleStop
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.environment_store import EnvironmentStore
+from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
 from app.services.fake_push_service import FakePushService
@@ -389,10 +392,18 @@ class ServiceContainer(containers.DeclarativeContainer):
     environment_service = providers.Singleton(
         EnvironmentService,
         container=__self__,
-        supervisor=supervisor,
         stop_after_seconds=app_config.provided.environment_stop_after_seconds,
     )
-    register_for_background_startup(lambda c: c.environment_service())
+    # The upkeep sweep (design 6 decision 5); its timer registers on the
+    # supervisor, and each rule on the sweep, when built, before STARTUP.
+    environment_upkeep = providers.Singleton(EnvironmentUpkeep, supervisor=supervisor)
+    environment_claim_stop = providers.Singleton(
+        ClaimStop,
+        container=__self__,
+        upkeep=environment_upkeep,
+        environment_service=environment_service,
+    )
+    register_for_background_startup(lambda c: c.environment_claim_stop())
     environment_pool = providers.Singleton(
         EnvironmentPool,
         container=__self__,
@@ -406,6 +417,14 @@ class ServiceContainer(containers.DeclarativeContainer):
         EnvironmentStore,
         store_environment_id=app_config.provided.store_environment_id,
     )
+    environment_idle_stop = providers.Singleton(
+        IdleStop,
+        container=__self__,
+        upkeep=environment_upkeep,
+        environment_store=environment_store,
+        idle_after_seconds=app_config.provided.environment_idle_stop_after_seconds,
+    )
+    register_for_background_startup(lambda c: c.environment_idle_stop())
 
     # Temp file manager
     temp_file_manager = providers.Singleton(

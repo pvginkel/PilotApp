@@ -75,7 +75,7 @@ from app.services.controller_client import (
     EnvironmentStatus,
     HeadlessCreateRequest,
 )
-from app.services.environment_service import SHUTDOWN_TIMER, EnvironmentService
+from app.services.environment_service import EnvironmentService
 from app.services.fake_controller import FakeControllerProblem, FinishOutcome
 from app.services.halt_file_service import HaltFileService
 from app.services.job_service import NEXT_TITLE
@@ -109,7 +109,7 @@ from app.services.session_start_service import (
 )
 from app.services.sse_connection_manager import SSEConnection
 from app.services.start_gate import WorkSlots
-from app.services.supervisor import TIMER_RUNS_TOTAL, LoopHandle, LoopRun
+from app.services.supervisor import LoopHandle, LoopRun
 from app.services.token_counts import CACHE_READ, CACHE_WRITE, INPUT, OUTPUT
 from app.services.turn_end_read_service import READ_JOB, TurnEndReadService
 from app.services.usage_halts import UsageHalts
@@ -171,7 +171,6 @@ def _relay_service(
     )
     environments = EnvironmentService(
         container=container,
-        supervisor=supervisor,
         stop_after_seconds=STOP_AFTER.total_seconds(),
     )
     relays = RelayService(
@@ -6465,48 +6464,6 @@ class TestTwoProcesses:
         assert fake.calls.count(create) == creates + 1
         assert _read(container, run_id).controller_session == name
         assert _committed_records(container, run_id) == []
-
-    def test_two_shutdown_timers_stop_an_environment_once(
-        self,
-        committed_app: Flask,
-        committed_controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        supervise: Supervise,
-    ) -> None:
-        container = committed_app.container
-        fake_controller.add_environment(ENV, status="running")
-        with scoped_session(container) as db:
-            _environment_row(
-                db,
-                pod=fake_controller.environment(ENV).pod_started_at,
-                due=datetime.now(UTC) - timedelta(seconds=1),
-            )
-        _, one = _relay_service(container, supervise)
-        _, other = _relay_service(container, supervise)
-        ticks = metric_value(TIMER_RUNS_TOTAL, timer=SHUTDOWN_TIMER, outcome="ok")
-
-        with listening("app.services.environment_service") as log:
-            one.fire_startup()
-            other.fire_startup()
-            log.wait_for(rf"Stopped environment {ENV}, due .*")
-            wait_until(
-                lambda: (
-                    metric_value(TIMER_RUNS_TOTAL, timer=SHUTDOWN_TIMER, outcome="ok")
-                    >= ticks + 6
-                ),
-                "three ticks of each",
-            )
-
-        assert fake_controller.calls.count(f"POST /environments/{ENV}/stop") == 1
-        assert len(log.matching(r"Stopped environment .*")) == 1
-        assert _row_committed(container).server_started_at is None
-
-
-def _row_committed(container: ServiceContainer) -> Environment:
-    with scoped_session(container) as db:
-        row = _row(db)
-        db.expunge(row)
-        return row
 
 
 CAMP = json.loads(raw_turn("turn_text")[0])["session_id"]

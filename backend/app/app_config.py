@@ -175,7 +175,7 @@ class AppEnvironment(BaseSettings):
         gt=0,
         description=(
             "Seconds an environment Pilot started stands with no session running "
-            "or starting there before its shutdown timer stops it"
+            "or starting there before the claim's stop stops it"
         ),
     )
     ENVIRONMENT_DELETE_AFTER_SECONDS: float = Field(
@@ -184,6 +184,14 @@ class AppEnvironment(BaseSettings):
         description=(
             "Seconds an environment Pilot created stands free before its delete "
             "timer deletes it"
+        ),
+    )
+    ENVIRONMENT_IDLE_STOP_AFTER_SECONDS: float | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Seconds a running environment Pilot does not hold stands unused "
+            "before the idle stop stops it; unset, the idle stop is off (F171.3)"
         ),
     )
     WORK_PARALLELISM_MAX: int = Field(
@@ -518,11 +526,15 @@ class AppSettings(BaseModel):
 
     environment_stop_after_seconds: float = 1800.0
     """How long an environment Pilot started stands with no Session running or
-    starting there before the shutdown timer stops it (design 2 §13.3)."""
+    starting there before the claim's stop stops it (design 2 §13.3)."""
 
     environment_delete_after_seconds: float = 604800.0
     """How long an environment of Pilot's own stands free before the delete
     timer deletes it (design 2 §13.5)."""
+
+    environment_idle_stop_after_seconds: float | None = None
+    """How long a running environment Pilot does not hold stands unused before
+    the idle stop stops it; None for the idle stop off (F171.3)."""
 
     work_parallelism_max: int = 3
     """The work items running or starting across every Project at which the
@@ -682,6 +694,7 @@ class AppSettings(BaseModel):
             scheduler_tick_seconds=env.SCHEDULER_TICK_SECONDS,
             environment_stop_after_seconds=env.ENVIRONMENT_STOP_AFTER_SECONDS,
             environment_delete_after_seconds=env.ENVIRONMENT_DELETE_AFTER_SECONDS,
+            environment_idle_stop_after_seconds=env.ENVIRONMENT_IDLE_STOP_AFTER_SECONDS,
             work_parallelism_max=env.WORK_PARALLELISM_MAX,
             project_parallelism_max=(
                 env.WORK_PARALLELISM_MAX

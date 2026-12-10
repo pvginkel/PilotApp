@@ -598,10 +598,14 @@ class FakeController:
         repo: str = "example/Example",
         status: EnvironmentStatus = "stopped",
         exempt: bool = False,
+        managed_by: str | None = None,
     ) -> None:
-        """An environment of the fleet; a `state` frame announces it."""
+        """An environment of the fleet, managed by the client `managed_by`;
+        a `state` frame announces it."""
         with self._changed:
-            environment = FakeEnvironment(env_id, name, repo, status, exempt)
+            environment = FakeEnvironment(
+                env_id, name, repo, status, exempt, managed_by=managed_by
+            )
             if status != "stopped":
                 environment.pod_started_at = self._new_pod_started_at()
             self._environments[env_id] = environment

@@ -219,6 +219,26 @@ class TestAppSettings:
         with pytest.raises(ValidationError, match="ENVIRONMENT_STOP_AFTER_SECONDS"):
             AppEnvironment(_env_file=None, ENVIRONMENT_STOP_AFTER_SECONDS=0)
 
+    def test_the_idle_stop_is_off_by_default(self) -> None:
+        settings = AppSettings.load(AppEnvironment(_env_file=None))
+
+        assert settings.environment_idle_stop_after_seconds is None
+
+    def test_load_reads_the_idle_stops_threshold_from_the_environment(
+        self,
+    ) -> None:
+        settings = AppSettings.load(
+            AppEnvironment(_env_file=None, ENVIRONMENT_IDLE_STOP_AFTER_SECONDS=7200)
+        )
+
+        assert settings.environment_idle_stop_after_seconds == 7200
+
+    def test_load_refuses_an_idle_stop_threshold_that_is_not_positive(self) -> None:
+        with pytest.raises(
+            ValidationError, match="ENVIRONMENT_IDLE_STOP_AFTER_SECONDS"
+        ):
+            AppEnvironment(_env_file=None, ENVIRONMENT_IDLE_STOP_AFTER_SECONDS=0)
+
     def test_an_environment_stands_free_seven_days_by_default(self) -> None:
         settings = AppSettings.load(AppEnvironment(_env_file=None))
 
@@ -651,6 +671,7 @@ class TestAppSettings:
             "scheduler_tick_seconds": repr(10.0),
             "environment_stop_after_seconds": repr(1800.0),
             "environment_delete_after_seconds": repr(604800.0),
+            "environment_idle_stop_after_seconds": "None",
             "work_parallelism_max": "3",
             "project_parallelism_max": "3",
             "estimate_window_steps": "20",
@@ -770,6 +791,7 @@ class TestAppSettings:
             "scheduler_tick_seconds": repr(10.0),
             "environment_stop_after_seconds": repr(1800.0),
             "environment_delete_after_seconds": repr(604800.0),
+            "environment_idle_stop_after_seconds": "None",
             "work_parallelism_max": "3",
             "project_parallelism_max": "3",
             "estimate_window_steps": "20",

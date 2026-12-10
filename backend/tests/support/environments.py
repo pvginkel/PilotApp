@@ -14,8 +14,12 @@ from app.models import Document, Environment, Item, Project, User
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState, UserKind
 from app.services.container import ServiceContainer
+from app.services.environment_claim_stop import ClaimStop
+from app.services.environment_service import EnvironmentService
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
+from app.services.environment_upkeep import EnvironmentUpkeep
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.supervisor import Supervise
 
 STOP_AFTER = timedelta(minutes=30)
 DELETE_AFTER = timedelta(days=7)
@@ -195,3 +199,16 @@ def committed_column(container: ServiceContainer, column: str) -> Any:
     with scoped_session(container) as db:
         row = environment_row(db)
         return None if row is None else getattr(row, column)
+
+
+def claim_stop(
+    container: ServiceContainer,
+    environments: EnvironmentService,
+    supervise: Supervise,
+) -> ClaimStop:
+    """The claim's stop over `environments`, on an upkeep sweep of its own."""
+    return ClaimStop(
+        container=container,
+        upkeep=EnvironmentUpkeep(supervise(container)[0]),
+        environment_service=environments,
+    )

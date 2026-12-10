@@ -84,7 +84,6 @@ def starts(container: ServiceContainer, supervise: Supervise) -> Iterator[None]:
     supervisor, _ = supervise(container)
     environments = EnvironmentService(
         container=container,
-        supervisor=supervisor,
         stop_after_seconds=1800,
     )
     pool = EnvironmentPool(

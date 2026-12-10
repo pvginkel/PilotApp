@@ -40,6 +40,7 @@ from tests.support.environments import (
     STOP_AFTER,
     agent_session,
     claim_of,
+    claim_stop,
     committed_column,
     environment_row,
     invented_project,
@@ -73,7 +74,6 @@ def _services(
     supervisor = supervise(container)[0]
     environments = EnvironmentService(
         container=container,
-        supervisor=supervisor,
         stop_after_seconds=stop_after.total_seconds(),
     )
     return environments, EnvironmentPool(
@@ -237,8 +237,9 @@ class TestStopUntaken:
             pool.stop_untaken(created.env_id)
         fake_controller.outage(on=False)
 
-        service.run_shutdown_timer(session)  # armed
-        service.run_shutdown_timer(session)
+        claims = claim_stop(container, service, supervise)
+        claims.run(session)  # armed
+        claims.run(session)
 
         assert fake_controller.environment(created.env_id).status == "stopped"
         assert claim_of(environment_row(session, created.env_id)) == NO_CLAIM
@@ -851,7 +852,7 @@ class TestReclaim:
 
         pool.reclaim(session, ENV)
         service.arm_shutdown_timer(session, ENV)
-        service.run_shutdown_timer(session)
+        claim_stop(container, service, supervise).run(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
         assert claim_of(environment_row(session)) == NO_CLAIM

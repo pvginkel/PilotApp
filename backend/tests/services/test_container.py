@@ -61,8 +61,11 @@ from app.services.container import (
     start_controller_client,
 )
 from app.services.controller_client import HeadlessCreateRequest
+from app.services.environment_claim_stop import ClaimStop
+from app.services.environment_idle_stop import IdleStop
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
+from app.services.environment_upkeep import UPKEEP_TIMER
 from app.services.fleet_consumer import FleetConsumer
 from app.services.halt_file_service import HALT_FILE, HaltFileService
 from app.services.notification_reconcile_service import (
@@ -437,7 +440,7 @@ class TestSupervisorWiring:
 
 
 class TestEnvironmentWiring:
-    def test_the_fleet_consumer_and_the_shutdown_timer_run_from_startup(
+    def test_the_fleet_consumer_and_the_claims_stop_run_from_startup(
         self, committed_app: Flask, fake_controller: ServedFakeController
     ) -> None:
         container = committed_app.container
@@ -470,13 +473,14 @@ class TestEnvironmentWiring:
             )
         assert isinstance(container.fleet_consumer(), FleetConsumer)
         assert isinstance(container.environment_service(), EnvironmentService)
+        assert isinstance(container.environment_claim_stop(), ClaimStop)
         coordinator = container.lifecycle_coordinator()
 
         coordinator.fire_startup()
         try:
             wait_until(
                 lambda: fake_controller.environment("env-pilots").status == "stopped",
-                "stopped by the timer",
+                "stopped by the claim's stop",
             )
             wait_until(
                 lambda: _last_state(container, "env-pilots") == "stopped",
@@ -487,6 +491,49 @@ class TestEnvironmentWiring:
 
         assert fake_controller.environment("env-other").status == "running"
         assert _last_state(container, "env-other") == "running"
+
+    @pytest.mark.parametrize("threshold", [None, 3600.0])
+    def test_the_idle_stop_runs_from_startup_with_its_threshold_set(
+        self,
+        committed_app: Flask,
+        fake_controller: ServedFakeController,
+        threshold: float | None,
+    ) -> None:
+        container = committed_app.container
+        container.app_config.override(
+            AppSettings(
+                controller_url=fake_controller.url,
+                scheduler_tick_seconds=0.05,
+                environment_idle_stop_after_seconds=threshold,
+            )
+        )
+        client_of(container, fake_controller)
+        fake_controller.add_environment("env-idle", status="running")
+        fake_controller.last_use("env-idle", at=datetime.now(UTC) - timedelta(hours=2))
+        assert isinstance(container.environment_idle_stop(), IdleStop)
+        coordinator = container.lifecycle_coordinator()
+        rounds = metric_value(TIMER_RUNS_TOTAL, timer=UPKEEP_TIMER, outcome="ok")
+
+        coordinator.fire_startup()
+        try:
+            if threshold is None:
+                wait_until(
+                    lambda: (
+                        metric_value(TIMER_RUNS_TOTAL, timer=UPKEEP_TIMER, outcome="ok")
+                        >= rounds + 2
+                    ),
+                    "two rounds of the sweep",
+                )
+            else:
+                wait_until(
+                    lambda: fake_controller.environment("env-idle").status == "stopped",
+                    "stopped by the idle stop",
+                )
+        finally:
+            coordinator.shutdown()
+
+        stopped = fake_controller.environment("env-idle").status == "stopped"
+        assert stopped is (threshold is not None)
 
     def test_the_pools_delete_timer_runs_from_startup(
         self, committed_app: Flask, fake_controller: ServedFakeController

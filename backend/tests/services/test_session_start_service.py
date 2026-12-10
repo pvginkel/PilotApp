@@ -94,9 +94,11 @@ from app.services.controller_client import (
     HeadlessCreateRequest,
 )
 from app.services.controller_outage import ControllerOutage
+from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store import NO_STORE
+from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_controller import (
     CLIENT_NAME,
     FakeControllerProblem,
@@ -140,7 +142,11 @@ from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.chats import ChatWriter, open_chat
 from tests.support.debriefs import give_debrief, pass_after
-from tests.support.environments import names_the_store, store_environment
+from tests.support.environments import (
+    claim_stop,
+    names_the_store,
+    store_environment,
+)
 from tests.support.estimates import ESTIMATES
 from tests.support.fake_controller import (
     FAKE_CONTROLLER_TOKEN,
@@ -339,17 +345,22 @@ def _services(
 ) -> tuple[
     SessionStartService, EnvironmentService, EnvironmentPool, LifecycleCoordinator
 ]:
-    """The start's services on a supervisor of their own, on the client's
-    outage unless `outage` gives another, on the container's usage halts
-    unless `halts` gives others, and on a slot of their own of `work_max` and
-    `project_max`, as a process of its own has; their creates
-    hand Pilot's MCP server at `mcp_url`, none when it is None. The start is
-    the container's, which the job after a worker's turn starts through."""
+    """The start's services on a supervisor of their own, the claim's stop
+    among them, on the client's outage unless `outage` gives another, on the
+    container's usage halts unless `halts` gives others, and on a slot of
+    their own of `work_max` and `project_max`, as a process of its own has;
+    their creates hand Pilot's MCP server at `mcp_url`, none when it is None.
+    The start is the container's, which the job after a worker's turn starts
+    through."""
     supervisor, coordinator = supervise(container)
     environments = EnvironmentService(
         container=container,
-        supervisor=supervisor,
         stop_after_seconds=stop_after.total_seconds(),
+    )
+    ClaimStop(
+        container=container,
+        upkeep=EnvironmentUpkeep(supervisor),
+        environment_service=environments,
     )
     pool = EnvironmentPool(
         container=container,
@@ -1851,7 +1862,7 @@ class TestRunResets:
         assert not controller_outage.holds
         # Bound to its item, which shows Resume (D1), and under the timer.
         assert run.environment_id == FREE
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
         assert _verbs(fake, FREE)[-1] == "stop"
         assert fake.environment(FREE).status == "stopped"
 
@@ -2017,7 +2028,7 @@ class TestRunResets:
 
         row = _row(session, FREE)
         assert row.server_started_at is not None and row.stop_due_at is not None
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
         assert fake.environment(FREE).status == "stopped"
         assert fake.environment(FREE).resets == 0
         row = _row(session, FREE)
@@ -2844,7 +2855,7 @@ class TestRunPlacedByName:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
 
         assert _read(session, run.id).state_code == SessionState.STOPPED
         assert _claim(_row(session, FREE)) == (None, None, None)
@@ -2987,7 +2998,7 @@ class TestRunFails:
         _assert_failed(session, run.id)
         env_id = _env(session, run.id)
         assert _row(session, env_id).stop_due_at is not None
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
         assert fake.environment(env_id).status == "stopped"
         row = _row(session, env_id)
         assert (row.stop_due_at, row.server_started_at) == (None, None)
@@ -3035,7 +3046,7 @@ class TestRunFails:
         run = _start(starts, session, project)
 
         _run(starts, run)
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
 
         _assert_failed(session, run.id)
         assert session.scalars(select(Environment.id)).all() == [STORE_ENVIRONMENT_ID]
@@ -3759,7 +3770,7 @@ class TestStartLoop:
         )
         wait_until(
             lambda: committed_fake.environment(env_id).status == "stopped",
-            "the shutdown timer stopped the environment",
+            "the claim's stop stopped the environment",
         )
         with scoped_session(container) as db:
             kinds = [stored.record.kind_code for stored in _records(db, work_id)]
@@ -4229,7 +4240,7 @@ class TestRunOvertaken:
 
         _turn_ends(starts, committed_fake, run, "success")
         with scoped_session(container) as db:
-            environments.run_shutdown_timer(db)
+            claim_stop(container, environments, supervise).run(db)
 
         assert committed_fake.environment(env_id).status == "stopped"
 
@@ -4675,7 +4686,7 @@ class TestStop:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
 
         assert fake.environment(env_id).status == "stopped"
         row = _row(session, env_id)
@@ -5249,7 +5260,7 @@ class TestResume:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
-        environments.run_shutdown_timer(session)
+        claim_stop(container, environments, supervise).run(session)
 
         assert fake.environment(env_id).status == "stopped"
         assert fake.environment(env_id).resets == 0

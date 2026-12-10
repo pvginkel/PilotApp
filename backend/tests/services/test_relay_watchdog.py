@@ -111,7 +111,6 @@ def _watch(
     )
     environments = EnvironmentService(
         container=container,
-        supervisor=supervisor,
         stop_after_seconds=timedelta(minutes=30).total_seconds(),
     )
     relays = RelayService(

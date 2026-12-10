@@ -259,7 +259,7 @@ class TestSyncService:
         environments = container.environment_service()
 
         settled = environments.start(STORE_ENVIRONMENT_ID)
-        environments.run_shutdown_timer(session)
+        container.environment_claim_stop().run(session)
 
         assert settled.status == "running"
         store = session.scalars(
