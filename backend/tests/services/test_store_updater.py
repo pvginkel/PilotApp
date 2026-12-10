@@ -533,6 +533,29 @@ class TestRun:
         assert _update(session, update.id).stopped_at is not None
         assert _session(session, work.id).state_code == SessionState.RUNNING
 
+    def test_it_waits_for_no_turn_of_a_work_item_stopped_in_an_environment_of_its_own(
+        self,
+        updater: StoreUpdater,
+        session: DbSession,
+        camp: Project,
+    ) -> None:
+        """A work item stopped by a person during the update, its turn still
+        in flight, is no Session of the store's (DB decision 96)."""
+        work = _work_item(session, camp)
+        update = hold(session)
+        now = datetime.now(UTC)
+        work.state_code, work.stopped_at = SessionState.STOPPED, now
+        work.stopped_by_user_id = camp.created_by_user_id
+        work.turns, work.turn_started_at = 1, now
+        session.flush()
+        handle = RoundsHandle(STORE_UPDATE_JOB, lambda waits: None)
+
+        _run(updater, handle)
+
+        assert handle.waits == 0
+        assert _session(session, work.id).turn_ended_at is None
+        assert _update(session, update.id).stopped_at is not None
+
     def test_a_store_no_report_has_reached_takes_the_controllers_first(
         self,
         updater: StoreUpdater,
