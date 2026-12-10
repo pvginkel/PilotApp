@@ -6,8 +6,9 @@
  * the send or after. A send the server refuses takes its stand-in away. A new project's first
  * message stands the same way, under the new project's key until its draft is made and under the
  * draft's chat's from then on, so that it shows through the switch to the draft's screen (R42).
- * Kept in the page, by their composer's key: the one its unsent text is kept by, a project chat's
- * `chat/<project id>` (use-discuss.ts), and a new project's `new`.
+ * Kept in the page, by their composer's key, which the shared composer keeps its unsent text by
+ * too: a project chat's `chat/<project id>` (use-discuss.ts). A new project's stand under `new`,
+ * while its words are kept under `chat/new-project` (new-project.tsx).
  */
 
 import { useSyncExternalStore } from 'react';
