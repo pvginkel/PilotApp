@@ -91,8 +91,8 @@ from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.debriefs import give_debrief
 from tests.support.environments import names_the_store, store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
-from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
-from tests.support.locks import lock_waits
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN, FakeSidecar
+from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold, lift, stopped_job
 from tests.support.supervisor import (
     LogWaiter,
@@ -113,6 +113,8 @@ TALKED = "conversation-1"
 """An environment of the fleet that is not the store."""
 UPDATER_LOGGER = "app.services.store_updater"
 START_LOGGER = "app.services.session_start_service"
+MISSPELT_PLAN = b'{"tickets": "MD-9"}\n'
+"""A plan the store's sidecar puts, its Save Error held."""
 
 
 def _built(
@@ -1073,6 +1075,37 @@ class TestCreate:
         assert resumed.session_id == TALKED
         run = _session(session, run.id)
         assert (run.environment_id, run.controller_session) == (new, resumed.name)
+
+    def test_its_switch_waits_for_a_sync_call_of_the_one_it_replaces_and_deletes_its_save_errors(
+        self,
+        committed_app: Flask,
+        committed_fake: ServedFakeController,
+        supervise: Supervise,
+    ) -> None:
+        """A put of the store it replaces, let through before the switch, keys
+        its Save Error under that store, which the switch deletes, never under
+        the new one (DB 647)."""
+        container = committed_app.container
+        with scoped_session(container) as db:
+            _project(db, _person(db), "camp")
+            _hand_made(container, db, store_environment(db))
+            hold(db, StoreUpdateAct.CREATE)
+        updater = _built(container, supervise)[0]
+
+        with scoped_session(container):
+            sync = container.sync_service()
+            sync.admit(f"Bearer {SYNC_TOKEN}", STORE_ENVIRONMENT_ID, "2")
+            creating = in_thread(lambda: _run(updater))
+            wait_until(
+                lambda: lock_waits(container) == 1, "the switch waiting for the call"
+            )
+            assert "POST /environments" in committed_fake.calls
+            assert sync.put("camp/plan.json", MISSPELT_PLAN, None, None).held
+
+        creating.result()
+        with scoped_session(container) as db:
+            assert recorded_store(db) not in (None, STORE_ENVIRONMENT_ID)
+            assert db.scalars(select(SaveError)).all() == []
 
 
 def _at_lift(db: DbSession, *, asked: bool = False) -> StoreUpdate:
