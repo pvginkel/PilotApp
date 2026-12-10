@@ -452,9 +452,11 @@ def _state(
             "envId": env_id,
             "repo": "example/Example",
             "status": status,
+            "mode": "normal",
             "pod": {"restartCount": restarts},
             "setupRunning": False,
             "capabilities": {"capacityExempt": {"enabled": False}},
+            "lastEnvActivity": None,
         }
     )
 

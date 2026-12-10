@@ -11,7 +11,10 @@ whatever its status, as the controller does off its share. A boxed headless
 session keeps the worker's rules: its create refused for a folder not on that
 tree or a pod without the sandbox profile, and a turn failing at its spawn
 once a folder of its box is gone. It serves the subscription's usage reading as a test sets it,
-on its route and as the fleet stream's `usage` frame.
+on its route and as the fleet stream's `usage` frame. Its node's cap is a count of the
+environments holding a slot, which a stop frees and a create takes before any exemption is
+read. It restarts an environment onto a new pod, and serves its image drift, its last use
+and the timers' runs as a test sets them.
 
 A test drives it through its verbs, the public methods below: in process under
 pytest, and over HTTP as `POST /fake/<verb>`, the verb's name hyphenated and its
@@ -27,9 +30,12 @@ Simplifications of the real controller: a session keeps the first conversation
 it is bound to, where the worker takes the last id a turn's stream reports, so
 no suite meets a conversation bound anew; an environment that is not `running` holds no
 headless session; `wait=settled` is `wait=ready`, since no setup runs here; the
-create and the reset answer at once, taking no `wait`; a delete's teardown ends
-as it is answered; the node's cap is a flag, of the node or of one environment,
-not a count. An environment's `/work` holds files alone, with no link, shared
+create and the reset answer at once, taking no `wait`; a restart goes from
+`running` to `starting`, with no `stopped` between, and validates no manifest; a
+stop's and a delete's teardown end as they are answered, the pod gone with them;
+the node's cap is set as the slots held at a test's word, and one environment's
+bring-up may be refused whatever the count; a timer is a run a test names, with
+no schedule. An environment's `/work` holds files alone, with no link, shared
 repo or mode, a folder there while a file is under it, and its path is
 normalised before it is checked; a write takes no `expectedSha256`, and a
 write or a delete is refused while the environment reads `provisioning` or
@@ -55,7 +61,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Annotated, Any, Literal, get_args
+from typing import TYPE_CHECKING, Annotated, Any, Literal, TypedDict, get_args
 
 from pydantic import AfterValidator, AwareDatetime, ValidationError, validate_call
 from werkzeug.exceptions import HTTPException
@@ -66,6 +72,7 @@ from app.services.controller_client import (
     CONTENT_SHA256_HEADER,
     FILE_SIZE_CAP,
     LISTING_PAGE_CAP,
+    WAIT_HEADER,
     WAIT_MS_CAP,
     EnvironmentStatus,
     HeadlessStatus,
@@ -126,6 +133,23 @@ _WORK = "/work"
 _BRINGING_UP: tuple[EnvironmentStatus, ...] = ("provisioning", "starting")
 """The statuses of an environment whose bring-up is under way: its tree takes
 no write."""
+
+_SLOT_HOLDING: tuple[EnvironmentStatus, ...] = ("provisioning", "starting", "running")
+"""The statuses in which an environment holds a slot on its node, as one with a
+pod does whatever its status."""
+
+_AT_REST: tuple[EnvironmentStatus, ...] = ("running", "error", "stopped", "deleting")
+"""The statuses that end a wait: there, or none coming without a new op."""
+
+
+class ComposedImage(TypedDict):
+    """An image of a pod, named by what carries it there, as the drift route
+    lists it."""
+
+    kind: Literal["container", "image-volume"]
+    name: str
+    image: str
+
 
 CLIENT_NAME = "pilot"
 """The named client the fake's one credential authenticates as: what a managed
@@ -220,6 +244,25 @@ class FakeEnvironment:
     """Its pod's `startedAt`; None while it has no pod, `stopped`."""
     files: dict[str, bytes] = field(default_factory=dict)
     """Its `/work`: each file's bytes by its absolute path."""
+    mode: str = "normal"
+    """The mode its pod was composed in: one Pilot may not know."""
+    last_use: datetime | None = None
+    """The last use KubeCoder recorded; None while none is."""
+    in_use: bool = False
+    """A window, an SSH session or a Claude turn is in it now: its last use
+    reads the read's own instant."""
+    stale: list[ComposedImage] = field(default_factory=list)
+    """Its pod's images whose tag moved on, until the pod is gone."""
+    unchecked: list[ComposedImage] = field(default_factory=list)
+    """Its pod's images whose tag got no answer, until the pod is gone."""
+
+    @property
+    def holds_slot(self) -> bool:
+        """Whether it counts against its node's cap: not exempt, and coming
+        up, running or holding a pod."""
+        return not self.exempt and (
+            self.status in _SLOT_HOLDING or self.pod_started_at is not None
+        )
 
     def holds_folder(self, path: str) -> bool:
         """Whether `path`, normalised, is a folder: `/work`, or one a file is under."""
@@ -237,6 +280,7 @@ class FakeEnvironment:
                 "restartReason": self.restart_reason,
                 "restartExitCode": None,
             }
+        last_use = datetime.now(UTC) if self.in_use else self.last_use
         return {
             "envId": self.env_id,
             "name": self.name,
@@ -244,13 +288,48 @@ class FakeEnvironment:
             "repo": self.repo,
             "ref": "main",
             "status": self.served_status or self.status,
-            "mode": "normal",
+            "mode": self.mode,
             "statusReason": None,
             "pod": pod,
             "setup": {"overall": "succeeded", "steps": []} if running else None,
             "setupRunning": False,
             "issues": [],
             "capabilities": {"capacityExempt": {"enabled": self.exempt}},
+            "lastEnvActivity": None if last_use is None else _utc_second(last_use),
+        }
+
+
+@dataclass(eq=False)
+class FakeTimer:
+    """A timer of a project, which a test names by a run of it."""
+
+    timer_id: str
+    repo: str
+    created_at: datetime
+    running: dict[str, Any] | None = None
+    """Its run in flight, as the controller's `running` reads it."""
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "timerId": self.timer_id,
+            "repo": self.repo,
+            "title": "An example timer",
+            "prompt": "An example prompt.",
+            "at": None,
+            "cron": "0 3 * * *",
+            "timezone": "UTC",
+            "model": None,
+            "reasoningEffort": None,
+            "createdAt": _utc_second(self.created_at),
+            "nextRunAt": None,
+            "lastScheduledFor": None,
+            "running": self.running,
+            "lastSuccess": None,
+            "lastFailure": None,
+            "lastForcedStop": None,
+            "failedRuns": None,
+            "retryAt": None,
+            "inError": False,
         }
 
 
@@ -320,6 +399,7 @@ _ROUTES = Map(
         Rule("/readyz", endpoint="readyz", methods=["GET"]),
         Rule("/stream", endpoint="fleet_stream", methods=["GET"]),
         Rule("/usage", endpoint="usage", methods=["GET"]),
+        Rule("/timers", endpoint="list_timers", methods=["GET"]),
         Rule("/environments", endpoint="list_environments", methods=["GET"]),
         Rule("/environments", endpoint="create_environment", methods=["POST"]),
         Rule("/environments/<env_id>", endpoint="get_environment", methods=["GET"]),
@@ -328,6 +408,16 @@ _ROUTES = Map(
         ),
         Rule("/environments/<env_id>/start", endpoint="start", methods=["POST"]),
         Rule("/environments/<env_id>/stop", endpoint="stop", methods=["POST"]),
+        Rule(
+            "/environments/<env_id>/restart",
+            endpoint="restart_environment",
+            methods=["POST"],
+        ),
+        Rule(
+            "/environments/<env_id>/image-drift",
+            endpoint="image_drift",
+            methods=["GET"],
+        ),
         Rule(
             "/environments/<env_id>/reset",
             endpoint="reset_environment",
@@ -399,8 +489,10 @@ class FakeController:
         self._drops = 0
         self._closed = False
         self._unanswered: Unanswered | None = None
-        self._node_capped = False
+        self._max_environments: int | None = None
         self._unlisted_owners: set[str] = set()
+        self._exempt_repositories: set[str] = set()
+        self._timers: dict[str, FakeTimer] = {}
         self._creates_settle_to: EnvironmentStatus | None = "running"
         self._last_pod_started_at = datetime.min.replace(tzinfo=UTC)
         self._usage = dict(_NO_READING_YET)
@@ -411,12 +503,15 @@ class FakeController:
             "readyz": self._readyz,
             "fleet_stream": self._fleet_stream,
             "usage": self._usage_reading,
+            "list_timers": self._list_timers,
             "list_environments": self._list_environments,
             "create_environment": self._create_environment,
             "get_environment": self._get_environment,
             "delete_environment": self._delete_environment,
             "start": self._start,
             "stop": self._stop,
+            "restart_environment": self._restart_environment,
+            "image_drift": self._image_drift,
             "reset_environment": self._reset_environment,
             "rename": self._rename,
             "read_file": self._read_file,
@@ -438,6 +533,11 @@ class FakeController:
             "remove-environment": self.remove_environment,
             "set-status": self.set_status,
             "set-exempt": self.set_exempt,
+            "set-mode": self.set_mode,
+            "last-use": self.last_use,
+            "image-drift": self.image_drift,
+            "exempt-repository": self.exempt_repository,
+            "timer-run": self.timer_run,
             "settle-starts": self.settle_starts,
             "settle-creates": self.settle_creates,
             "restart": self.restart,
@@ -527,6 +627,81 @@ class FakeController:
             self._publish(self._state_frame(environment))
 
     @validate_call
+    def set_mode(self, env_id: str, mode: str) -> None:
+        """The mode its pod was composed in, `normal` or `recovery`, or one
+        Pilot may not know; a `state` frame announces it."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.mode = mode
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def last_use(
+        self, env_id: str, at: AwareDatetime | None = None, in_use: bool = False
+    ) -> None:
+        """KubeCoder's last use of the environment: `in_use`, a window, an SSH
+        session or a Claude turn in it now, reads each read's own instant;
+        else `at`, None while none is recorded. A `state` frame announces it."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.last_use = at
+            environment.in_use = in_use
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def image_drift(
+        self,
+        env_id: str,
+        stale: list[ComposedImage] | None = None,
+        unchecked: list[ComposedImage] | None = None,
+    ) -> None:
+        """The registry's tags against the environment's pod: `stale` the
+        images whose tag moved on, `unchecked` those whose tag got no answer,
+        until the pod is gone or replaced."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.stale = list(stale or [])
+            environment.unchecked = list(unchecked or [])
+
+    @validate_call
+    def exempt_repository(self, repo: str, on: bool = True) -> None:
+        """The repository's configuration asks for `capacityExempt`: an
+        environment a create makes of it is counted at the create, whose answer
+        reads it not exempt, and reads exempt from then on."""
+        with self._changed:
+            if on:
+                self._exempt_repositories.add(repo.casefold())
+            else:
+                self._exempt_repositories.discard(repo.casefold())
+
+    @validate_call
+    def timer_run(
+        self,
+        timer_id: str,
+        env_id: str | None = None,
+        repo: str = "example/Example",
+        on: bool = True,
+    ) -> None:
+        """A run of the timer `timer_id`, of the project `repo`, in flight: on
+        `env_id` once it has picked one, None while it picks one or waits for
+        a slot; `on=False`, its run over. The timers' list holds it from its
+        first run on."""
+        now = datetime.now(UTC)
+        with self._changed:
+            timer = self._timers.setdefault(timer_id, FakeTimer(timer_id, repo, now))
+            timer.repo = repo
+            timer.running = None
+            if on:
+                timer.running = {
+                    "scheduledFor": _utc_second(now),
+                    "startedAt": _utc_second(now),
+                    "envId": env_id,
+                    "sessionName": None,
+                    "startedEnvironment": False,
+                    "queuedUntil": None,
+                }
+
+    @validate_call
     def settle_starts(self, env_id: str, status: EnvironmentStatus | None) -> None:
         """What a start or a reset brings the environment to at once; None
         leaves it `starting` until `set_status`."""
@@ -559,7 +734,7 @@ class FakeController:
         environment `starting` until `set_status` brings it back."""
         with self._changed:
             environment = self._environment(env_id)
-            environment.pod_started_at = self._new_pod_started_at()
+            self._new_pod(environment)
             self._set_status(environment, "starting")
 
     @validate_call
@@ -583,14 +758,24 @@ class FakeController:
 
     @validate_call
     def capped(self, env_id: str | None = None, on: bool = True) -> None:
-        """The node is at its cap for the environment, or with no `env_id` for
-        every one: a start or a reset is `409 admission-blocked` unless the
-        environment is exempt, and with no `env_id` every create is too."""
+        """With no `env_id`, the node at its cap: its `maxEnvironments` the
+        slots held now, by each environment not exempt that is coming up,
+        running or holding a pod. A start, a reset or a restart that would take
+        one more is then `409 admission-blocked`, an exempt environment's
+        never, and so is every create, before it reads any exemption; a stop
+        frees its slot once its pod is gone. `on=False` lifts the cap. With an
+        `env_id`, that environment's start, reset and restart are refused
+        whatever the count, unless it is exempt."""
         with self._changed:
-            if env_id is None:
-                self._node_capped = on
-            else:
+            if env_id is not None:
                 self._environment(env_id).capped = on
+            elif on:
+                self._max_environments = sum(
+                    environment.holds_slot
+                    for environment in self._environments.values()
+                )
+            else:
+                self._max_environments = None
 
     @validate_call
     def not_whitelisted(self, owner: str, on: bool = True) -> None:
@@ -824,15 +1009,17 @@ class FakeController:
             self._changed.notify_all()
 
     def reset(self) -> None:
-        """Forget every environment, session and call, any outage, the node's
-        cap, every owner refused, how creates settle and the usage reading;
-        drop every stream."""
+        """Forget every environment, session, timer and call, any outage, the
+        node's cap, every owner refused and repository exempt, how creates
+        settle and the usage reading; drop every stream."""
         with self._changed:
             self._usage = dict(_NO_READING_YET)
             self._window_resets = {}
             self._unanswered = None
-            self._node_capped = False
+            self._max_environments = None
             self._unlisted_owners.clear()
+            self._exempt_repositories.clear()
+            self._timers.clear()
             self._creates_settle_to = "running"
             self._environments.clear()
             self._sessions.clear()
@@ -966,7 +1153,7 @@ class FakeController:
             env_id = self._new_env_id(repo)
             if label is not None:
                 self._require_unique_label(env_id, label)
-            if self._node_capped:
+            if self._at_cap(None):
                 raise _admission_blocked()
             environment = FakeEnvironment(
                 env_id,
@@ -980,6 +1167,7 @@ class FakeController:
             self._environments[env_id] = environment
             self._publish(self._state_frame(environment))
             created = environment.to_json()
+            environment.exempt = repo.casefold() in self._exempt_repositories
             if environment.settles_to is not None:
                 self._set_status(environment, environment.settles_to)
         response = _json(created, 202)
@@ -1045,11 +1233,7 @@ class FakeController:
                     request.args.get("waitMs", 900_000, type=int), WAIT_MS_CAP
                 )
                 self._changed.wait_for(
-                    lambda: (
-                        self._closed
-                        or environment.status
-                        in ("running", "error", "stopped", "deleting")
-                    ),
+                    lambda: self._closed or environment.status in _AT_REST,
                     timeout=wait_ms / 1000,
                 )
             body = environment.to_json()
@@ -1078,6 +1262,51 @@ class FakeController:
             body = environment.to_json()
             self._set_status(environment, "stopped")
         return _json(body, 202)
+
+    def _restart_environment(self, request: Request, env_id: str) -> Response:
+        """A running environment onto a new pod, refused before its stop; held
+        with `wait` until that pod's bring-up is there or comes to rest."""
+        wait = request.args.get("wait", "none")
+        if wait not in ("none", "ready", "settled"):
+            raise FakeControllerProblem(422, "validation-error", f"wait={wait}")
+        with self._changed:
+            environment = self._environment(env_id)
+            if environment.status != "running":
+                raise FakeControllerProblem(
+                    409, "conflict", f"{env_id} is {environment.status}, not running"
+                )
+            if self._blocked(environment):
+                raise _admission_blocked()
+            snapshot = environment.to_json()
+            self._new_pod(environment)
+            self._bring_up(environment)
+            if wait == "none":
+                return _json(snapshot, 202)
+            wait_ms = min(request.args.get("waitMs", 900_000, type=int), WAIT_MS_CAP)
+            self._changed.wait_for(
+                lambda: self._closed or environment.status in _AT_REST,
+                timeout=wait_ms / 1000,
+            )
+            answered = environment.status in _AT_REST
+            body = environment.to_json()
+        response = _json(body, 202)
+        response.headers[WAIT_HEADER] = "answered" if answered else "not-answered"
+        return response
+
+    def _image_drift(self, request: Request, env_id: str) -> Response:
+        with self._changed:
+            environment = self._readable(env_id)
+            pod = environment.pod_started_at is not None
+            drift = {
+                "stale": list(environment.stale) if pod else [],
+                "unchecked": list(environment.unchecked) if pod else [],
+            }
+        return _json(drift)
+
+    def _list_timers(self, request: Request) -> Response:
+        with self._changed:
+            items = [timer.to_json() for timer in self._timers.values()]
+        return _json({"items": items})
 
     def _read_file(self, request: Request, env_id: str) -> Response:
         raw = _path_argument(request)
@@ -1432,8 +1661,23 @@ class FakeController:
                 )
 
     def _blocked(self, environment: FakeEnvironment) -> bool:
-        """Whether a start or a reset of the environment meets the node's cap."""
-        return not environment.exempt and (environment.capped or self._node_capped)
+        """Whether a start, a reset or a restart of the environment meets the
+        node's cap, its own slot left out of the count."""
+        return not environment.exempt and (
+            environment.capped or self._at_cap(environment)
+        )
+
+    def _at_cap(self, admitted: FakeEnvironment | None) -> bool:
+        """Whether the slots held, `admitted`'s left out, have reached the
+        node's cap; a create is admitted with no environment."""
+        if self._max_environments is None:
+            return False
+        held = sum(
+            environment.holds_slot
+            for environment in self._environments.values()
+            if environment is not admitted
+        )
+        return held >= self._max_environments
 
     def _bring_up(self, environment: FakeEnvironment) -> dict[str, Any]:
         """A start's bring-up, a reset's with it: the `starting` snapshot it
@@ -1470,8 +1714,9 @@ class FakeController:
         """A stopped environment has no pod, and one leaving `stopped` a new one."""
         if status == "stopped":
             environment.pod_started_at = None
+            environment.stale, environment.unchecked = [], []
         elif environment.pod_started_at is None:
-            environment.pod_started_at = self._new_pod_started_at()
+            self._new_pod(environment)
         environment.status = status
         if status != "running":
             self._sweep(environment)
@@ -1488,6 +1733,11 @@ class FakeController:
             del self._sessions[key]
         if names:
             self._publish(self._sessions_frame(environment.env_id))
+
+    def _new_pod(self, environment: FakeEnvironment) -> None:
+        """A new pod, composed from the images as they stand: no drift."""
+        environment.pod_started_at = self._new_pod_started_at()
+        environment.stale, environment.unchecked = [], []
 
     def _new_pod_started_at(self) -> datetime:
         """A new pod's `startedAt`, in the controller's whole seconds and later

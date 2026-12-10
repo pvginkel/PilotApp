@@ -11,14 +11,27 @@ import pytest
 from pydantic import ValidationError
 from werkzeug.test import Client, TestResponse
 
+from app.services.controller_client import WAIT_HEADER, EnvironmentStatus
 from app.services.fake_controller import (
     CLIENT_NAME,
+    ComposedImage,
     FakeController,
     FakeControllerProblem,
 )
 
 TOKEN = "fake-token"
 BEARER = {"Authorization": f"Bearer {TOKEN}"}
+
+HOME_LOCAL: ComposedImage = {
+    "kind": "image-volume",
+    "name": "home-local",
+    "image": "registry.example/home-local:latest",
+}
+DEV: ComposedImage = {
+    "kind": "container",
+    "name": "dev",
+    "image": "registry.example/dev:latest",
+}
 
 NO_READING_YET = {
     "takenAt": None,
@@ -71,6 +84,11 @@ class TestFakeController:
             "remove-environment",
             "set-status",
             "set-exempt",
+            "set-mode",
+            "last-use",
+            "image-drift",
+            "exempt-repository",
+            "timer-run",
             "settle-starts",
             "settle-creates",
             "restart",
@@ -625,6 +643,8 @@ class TestFakeController:
         fake.capped()
         fake.not_whitelisted("example")
         fake.settle_creates(None)
+        fake.exempt_repository("example/Example")
+        fake.timer_run("timer-1", "env-1")
         fake.usage(seven_day=0.5)
 
         fake.reset()
@@ -633,9 +653,11 @@ class TestFakeController:
         assert http.get("/usage", headers=BEARER).get_json() == NO_READING_YET
         listing = http.get("/environments", headers=BEARER).get_json()
         assert listing == {"items": [], "unprojectable": []}
+        assert http.get("/timers", headers=BEARER).get_json() == {"items": []}
         created = _create(http, {"repo": "example/Example"})
         assert created.status_code == 202
-        assert fake.environment(created.get_json()["envId"]).status == "running"
+        environment = fake.environment(created.get_json()["envId"])
+        assert (environment.status, environment.exempt) == ("running", False)
 
     def test_the_fleet_stream_carries_the_frames_published_on_demand(
         self, fake: FakeController, http: Client
@@ -1065,6 +1087,106 @@ class TestFakeController:
         )
         assert started.status_code == 202
 
+    def test_the_caps_count_is_the_slots_held_and_a_stop_frees_one(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.add_environment("env-2")
+        fake.add_environment("env-3", status="running", exempt=True)
+        fake.capped()
+
+        refused = http.post("/environments/env-2/start", headers=BEARER)
+        http.post("/environments/env-1/stop", headers=BEARER)
+        started = http.post("/environments/env-2/start", headers=BEARER)
+        taken = http.post("/environments/env-1/start", headers=BEARER)
+
+        assert (refused.status_code, refused.get_json()["type"]) == (
+            409,
+            "admission-blocked",
+        )
+        assert started.status_code == 202
+        assert (taken.status_code, taken.get_json()["type"]) == (
+            409,
+            "admission-blocked",
+        )
+        assert fake.environment("env-1").status == "stopped"
+
+    def test_a_stopping_environment_holds_its_slot_until_its_pod_is_gone(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.add_environment("env-2")
+        fake.capped()
+        fake.set_status("env-1", "stopping")
+
+        refused = http.post("/environments/env-2/start", headers=BEARER)
+        fake.set_status("env-1", "stopped")
+        started = http.post("/environments/env-2/start", headers=BEARER)
+
+        assert refused.status_code == 409
+        assert started.status_code == 202
+
+    def test_a_start_leaves_its_own_slot_out_of_the_count(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="error")
+        fake.capped()
+
+        assert http.post("/environments/env-1/start", headers=BEARER).status_code == 202
+
+    def test_a_held_create_holds_its_slot(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.settle_creates(None)
+        _create(http, {"repo": "example/Example"})
+        fake.capped()
+
+        refused = _create(http, {"repo": "example/Example"})
+
+        assert refused.get_json()["type"] == "admission-blocked"
+
+    def test_a_create_is_counted_before_its_repositorys_exemption_is_read(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.exempt_repository("example/Store")
+        fake.add_environment("env-1", status="running")
+        fake.capped()
+
+        refused = _create(http, {"repo": "example/Store"})
+        http.post("/environments/env-1/stop", headers=BEARER)
+        created = _create(http, {"repo": "example/Store"})
+        other = _create(http, {"repo": "example/Example"})
+        over = _create(http, {"repo": "example/Example"})
+
+        assert refused.get_json()["type"] == "admission-blocked"
+        assert created.status_code == 202
+        assert created.get_json()["capabilities"]["capacityExempt"]["enabled"] is False
+        assert fake.environment(created.get_json()["envId"]).exempt is True
+        assert other.status_code == 202
+        assert over.get_json()["type"] == "admission-blocked"
+
+    def test_lifting_the_cap_lets_every_bring_up_through(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1")
+        fake.capped()
+
+        fake.capped(on=False)
+
+        assert http.post("/environments/env-1/start", headers=BEARER).status_code == 202
+        assert _create(http, {"repo": "example/Example"}).status_code == 202
+
+    def test_one_environments_refusal_stands_whatever_the_count(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1")
+        fake.capped("env-1")
+
+        refused = http.post("/environments/env-1/start", headers=BEARER)
+
+        assert refused.get_json()["type"] == "admission-blocked"
+        assert _create(http, {"repo": "example/Example"}).status_code == 202
+
     def test_a_reset_ends_in_a_running_pod_through_starting(
         self, fake: FakeController, http: Client
     ) -> None:
@@ -1394,6 +1516,210 @@ class TestFakeController:
         )
         assert read.status_code == 200
 
+    # -- Restart, drift, last use, mode and timers ----------------------------
+
+    def test_a_restart_answers_the_old_pods_snapshot_and_brings_up_a_new_one(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        old_pod = fake.environment("env-1").pod_started_at
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+
+        response = http.post("/environments/env-1/restart", headers=BEARER)
+
+        assert response.status_code == 202
+        assert WAIT_HEADER not in response.headers
+        assert response.get_json()["status"] == "running"
+        assert response.get_json()["pod"]["startedAt"] == _second(old_pod)
+        environment = fake.environment("env-1")
+        assert environment.status == "running"
+        assert environment.pod_started_at is not None and old_pod is not None
+        assert environment.pod_started_at > old_pod
+        assert fake.sessions("env-1") == []
+
+    def test_a_held_restart_answers_its_bring_up_once_there(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+
+        response = http.post(
+            "/environments/env-1/restart?wait=settled&waitMs=10000", headers=BEARER
+        )
+
+        assert response.status_code == 202
+        assert response.headers[WAIT_HEADER] == "answered"
+        assert response.get_json()["pod"]["startedAt"] == _second(
+            fake.environment("env-1").pod_started_at
+        )
+
+    def test_a_held_restart_whose_wait_runs_out_is_not_answered(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.settle_starts("env-1", None)
+
+        response = http.post(
+            "/environments/env-1/restart?wait=ready&waitMs=50", headers=BEARER
+        )
+
+        assert response.headers[WAIT_HEADER] == "not-answered"
+        assert response.get_json()["status"] == "starting"
+
+    @pytest.mark.parametrize(
+        "status", ["provisioning", "starting", "stopping", "stopped", "error"]
+    )
+    def test_a_restart_of_one_not_running_is_a_conflict(
+        self, fake: FakeController, http: Client, status: EnvironmentStatus
+    ) -> None:
+        fake.add_environment("env-1", status=status)
+
+        response = http.post("/environments/env-1/restart", headers=BEARER)
+
+        assert (response.status_code, response.get_json()["type"]) == (
+            409,
+            "conflict",
+        )
+        assert fake.environment("env-1").status == status
+
+    def test_a_restart_at_the_cap_is_refused_before_its_stop(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.add_environment("env-2")
+        fake.capped()
+        fake.set_status("env-2", "running")
+        pod = fake.environment("env-1").pod_started_at
+
+        refused = http.post("/environments/env-1/restart", headers=BEARER)
+        http.post("/environments/env-2/stop", headers=BEARER)
+        restarted = http.post("/environments/env-1/restart", headers=BEARER)
+
+        assert refused.get_json()["type"] == "admission-blocked"
+        assert restarted.status_code == 202
+        assert fake.environment("env-1").pod_started_at != pod
+
+    def test_a_restart_refuses_an_unknown_wait(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+
+        response = http.post("/environments/env-1/restart?wait=soon", headers=BEARER)
+
+        assert response.status_code == 422
+
+    def test_the_drift_is_the_pods_and_goes_with_it(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.add_environment("env-2", status="running")
+        fake.add_environment("env-3", status="running")
+        for env_id in ("env-1", "env-2", "env-3"):
+            fake.image_drift(env_id, stale=[HOME_LOCAL], unchecked=[DEV])
+        drifted = http.get("/environments/env-1/image-drift", headers=BEARER)
+
+        http.post("/environments/env-1/restart", headers=BEARER)
+        http.post("/environments/env-2/stop", headers=BEARER)
+        fake.recreate_pod("env-3")
+
+        assert drifted.get_json() == {"stale": [HOME_LOCAL], "unchecked": [DEV]}
+        for env_id in ("env-1", "env-2", "env-3"):
+            assert http.get(
+                f"/environments/{env_id}/image-drift", headers=BEARER
+            ).get_json() == {"stale": [], "unchecked": []}
+
+    def test_a_drift_given_while_stopped_is_none(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1")
+        fake.image_drift("env-1", stale=[HOME_LOCAL])
+
+        response = http.get("/environments/env-1/image-drift", headers=BEARER)
+
+        assert response.get_json() == {"stale": [], "unchecked": []}
+
+    def test_the_drift_of_an_unknown_or_unreadable_environment_is_refused(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.unreadable("env-1")
+
+        unknown = http.get("/environments/env-2/image-drift", headers=BEARER)
+        unreadable = http.get("/environments/env-1/image-drift", headers=BEARER)
+
+        assert unknown.status_code == 404
+        assert unreadable.status_code == 503
+
+    def test_a_drift_row_of_another_kind_is_refused(self, http: Client) -> None:
+        http.post("/fake/add-environment", json={"env_id": "env-1"})
+
+        response = http.post(
+            "/fake/image-drift",
+            json={"env_id": "env-1", "stale": [{**HOME_LOCAL, "kind": "volume"}]},
+        )
+
+        assert response.status_code == 422
+
+    def test_the_last_use_is_the_one_set_and_now_while_in_use(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        unused = http.get("/environments/env-1", headers=BEARER).get_json()
+        used = datetime(2026, 3, 1, 9, 30, 15, 400000, tzinfo=UTC)
+        fake.last_use("env-1", at=used)
+        recorded = http.get("/environments/env-1", headers=BEARER).get_json()
+        fake.last_use("env-1", at=used, in_use=True)
+        before = datetime.now(UTC).replace(microsecond=0)
+        now = http.get("/environments/env-1", headers=BEARER).get_json()
+
+        assert unused["lastEnvActivity"] is None
+        assert recorded["lastEnvActivity"] == "2026-03-01T09:30:15Z"
+        assert datetime.fromisoformat(now["lastEnvActivity"]) >= before
+
+    def test_a_last_use_and_a_mode_are_announced(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        stream = http.get("/stream", headers=BEARER, buffered=False)
+        frames = iter(stream.response)
+        assert next(frames) == b""
+        assert next(frames).startswith(b"event: usage\n")
+        next(frames)
+
+        fake.last_use("env-1", at=datetime(2026, 3, 1, 9, 30, tzinfo=UTC))
+        fake.set_mode("env-1", "recovery")
+        published = [_state(next(frames)), _state(next(frames))]
+        fake.close()
+        stream.close()
+
+        assert [(state["lastEnvActivity"], state["mode"]) for state in published] == [
+            ("2026-03-01T09:30:00Z", "normal"),
+            ("2026-03-01T09:30:00Z", "recovery"),
+        ]
+
+    def test_the_timers_list_names_each_runs_environment(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.timer_run("timer-1", "env-1")
+        fake.timer_run("timer-2", repo="example/Other")
+        fake.timer_run("timer-3", "env-3")
+        fake.timer_run("timer-3", on=False)
+
+        items = http.get("/timers", headers=BEARER).get_json()["items"]
+
+        assert [
+            (
+                item["timerId"],
+                item["repo"],
+                item["running"] and item["running"]["envId"],
+            )
+            for item in items
+        ] == [
+            ("timer-1", "example/Example", "env-1"),
+            ("timer-2", "example/Other", None),
+            ("timer-3", "example/Example", None),
+        ]
+        assert items[2]["running"] is None
+
 
 def _create(http: Client, body: object) -> TestResponse:
     return http.post("/environments", json=body, headers=BEARER)
@@ -1404,6 +1730,12 @@ def _listing(http: Client) -> list[dict[str, object]]:
         "/environments", headers=BEARER
     ).get_json()["items"]
     return items
+
+
+def _second(at: datetime | None) -> str:
+    """A pod's `startedAt` as the fake writes it."""
+    assert at is not None
+    return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _state(frame: bytes) -> dict[str, object]:

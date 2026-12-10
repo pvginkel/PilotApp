@@ -996,8 +996,10 @@ class TestScope:
                 "name": "Recipes-1",
                 "repo": "example/RecipeBox",
                 "status": "stopped",
+                "mode": "normal",
                 "setupRunning": False,
                 "capabilities": {"capacityExempt": {"enabled": True}},
+                "lastEnvActivity": None,
             }
         )
         monkeypatch.setattr(

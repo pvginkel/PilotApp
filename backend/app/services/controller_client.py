@@ -40,6 +40,11 @@ FILE_SIZE_CAP = 16 * 1024 * 1024
 CONTENT_SHA256_HEADER = "KubeCoder-Content-Sha256"
 """The header a file read or write answers with: the bytes' lowercase hex SHA-256."""
 
+WAIT_HEADER = "KubeCoder-Wait"
+"""The header a held call of an op route answers with: `answered` when the
+environment it carries satisfies the wait, `not-answered` when the wait ran out
+first."""
+
 LISTING_PAGE_CAP = 1000
 """The most entries a page of a folder's listing holds: its `limit`'s bound."""
 
@@ -163,9 +168,19 @@ class ReportedEnvironment(_ControllerModel):
     """The client that manages it, recorded by a create with `managed: true`."""
     repo: str
     status: str
+    mode: str
+    """`normal`, its pod composed from its own `.kubecoder/config.yaml`, or
+    `recovery`, from KubeCoder's floor where that file was refused; a stopped
+    environment keeps the mode of its last bring-up."""
     pod: ControllerPod | None = None
     setup_running: bool
     capabilities: _Capabilities
+    last_env_activity: datetime | None
+    """When the environment was last used: the read's own instant while a
+    window, an SSH or SFTP session or a Claude turn is in it, else the newest
+    use KubeCoder recorded; None while none is. A state frame carries it as of
+    that frame, which moves only when use starts or ends: a read of it now is
+    the list or the environment's own read."""
 
     @property
     def exempt(self) -> bool:
@@ -292,6 +307,41 @@ class ControllerUsageReading(_ControllerModel):
     """A window the endpoint left out is missing; empty before the first answer."""
 
 
+class DriftedImage(_ControllerModel):
+    """An image of the environment's pod, named by what carries it there."""
+
+    kind: str
+    """`container`, or `image-volume` for the volume `home-local`, which
+    carries Claude Code."""
+    name: str
+    image: str
+    """The catalog's reference, repository and tag."""
+
+
+class ImageDrift(_ControllerModel):
+    """The environment's pod's images against the registry as it stands; both
+    lists are empty while it has no pod."""
+
+    stale: list[DriftedImage]
+    """The images whose tag resolves to another digest than the pod's."""
+    unchecked: list[DriftedImage]
+    """The images whose tag the registry did not answer for: no verdict."""
+
+
+class _TimerRun(_ControllerModel):
+    env_id: str | None = None
+    """None until the run has picked an environment, as while it waits for a
+    slot."""
+
+
+class _Timer(_ControllerModel):
+    running: _TimerRun | None
+
+
+class _TimerList(_ControllerModel):
+    items: list[_Timer]
+
+
 @dataclass(frozen=True)
 class FileContent:
     """A file as a read of it answered."""
@@ -318,6 +368,15 @@ class StartOutcome:
     started: bool
     """True on `202`: this call scheduled the bring-up. False on `200`: the
     environment was running already."""
+
+
+@dataclass(frozen=True)
+class RestartOutcome:
+    environment: ControllerEnvironment
+    answered: bool
+    """True when `environment` is the restart's own bring-up's, there or come
+    to rest (`error`, `stopped`, `deleting`). False when the wait ran out
+    first: `environment` may then be the old pod's, still `running`."""
 
 
 @dataclass(frozen=True)
@@ -669,6 +728,52 @@ class ControllerClient:
             expect=(202,),
         )
         return _parse(ControllerEnvironment, response.text, operation)
+
+    def restart_environment(
+        self, env_id: str, wait: EnvironmentWait, wait_ms: int = WAIT_MS_CAP
+    ) -> RestartOutcome:
+        """Restart the running environment onto a new pod, its manifest and its
+        images read afresh, held until that bring-up is there (`wait`) or
+        `wait_ms` ran out. A refusal before the stop leaves it running: `409
+        conflict` for one not running, `409 admission-blocked` at the node's
+        cap, `422 validation-error` for a manifest that does not compose. One
+        after the stop leaves it `error`."""
+        operation = f"restart environment {env_id}"
+        response = self._call(
+            "POST",
+            f"/environments/{_segment(env_id)}/restart",
+            operation,
+            expect=(202,),
+            params={"wait": wait, "waitMs": wait_ms},
+            timeout=_CALL_TIMEOUT_SECONDS + min(wait_ms, WAIT_MS_CAP) / 1000,
+        )
+        environment = _parse(ControllerEnvironment, response.text, operation)
+        return RestartOutcome(environment, _wait_answered(response, operation))
+
+    def image_drift(self, env_id: str) -> ImageDrift:
+        """The environment's pod's images whose tag has moved on since it was
+        composed, and those the registry did not answer for. Nothing restarts
+        it: the remedy is `restart_environment`."""
+        operation = f"read the image drift of environment {env_id}"
+        response = self._call(
+            "GET",
+            f"/environments/{_segment(env_id)}/image-drift",
+            operation,
+            expect=(200,),
+        )
+        return _parse(ImageDrift, response.text, operation)
+
+    def timer_run_environments(self) -> frozenset[str]:
+        """The environments a timer's run is running on, every project's: the
+        `envId` of each run in flight that has picked one."""
+        operation = "list the controller's timers"
+        response = self._call("GET", "/timers", operation, expect=(200,))
+        timers = _parse(_TimerList, response.text, operation).items
+        return frozenset(
+            timer.running.env_id
+            for timer in timers
+            if timer.running is not None and timer.running.env_id is not None
+        )
 
     def rename_environment(self, env_id: str, name: str) -> ControllerEnvironment:
         """Set the environment's display name; a blank `name` clears it."""
@@ -1028,6 +1133,16 @@ def _content_sha256(response: requests.Response, operation: str) -> str:
             operation, f"the answer came without its {CONTENT_SHA256_HEADER}"
         )
     return sha256
+
+
+def _wait_answered(response: requests.Response, operation: str) -> bool:
+    answer = response.headers.get(WAIT_HEADER)
+    if answer not in ("answered", "not-answered"):
+        raise ExternalServiceException(
+            operation,
+            f"the answer's {WAIT_HEADER} is {answer!r}, not answered or not-answered",
+        )
+    return answer == "answered"
 
 
 def _response_frame(event: _Event, operation: str) -> ResponseFrame:

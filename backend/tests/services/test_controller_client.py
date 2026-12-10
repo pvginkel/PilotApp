@@ -21,6 +21,7 @@ from app.services.controller_client import (
     CONTENT_SHA256_HEADER,
     FILE_SIZE_CAP,
     LISTING_PAGE_CAP,
+    WAIT_HEADER,
     ControllerClient,
     ControllerEnvironment,
     ControllerProblem,
@@ -158,6 +159,24 @@ class TestControllerClient:
         )
         assert b.exempt is False
         assert b.pod is None
+
+    def test_list_environments_reads_the_mode_and_the_last_use(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        used = datetime(2026, 3, 1, 9, 30, tzinfo=UTC)
+        fake_controller.add_environment("env-a", status="running")
+        fake_controller.add_environment("env-b")
+        fake_controller.add_environment("env-c", status="running")
+        fake_controller.last_use("env-a", at=used)
+        fake_controller.set_mode("env-b", "recovery")
+        fake_controller.last_use("env-c", in_use=True)
+        before = datetime.now(UTC).replace(microsecond=0)
+
+        a, b, c = controller_client.list_environments().items
+
+        assert (a.mode, a.last_env_activity) == ("normal", used)
+        assert (b.mode, b.last_env_activity) == ("recovery", None)
+        assert c.last_env_activity is not None and c.last_env_activity >= before
 
     def test_list_environments_gives_one_in_a_status_pilot_does_not_know_as_reported(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -310,6 +329,20 @@ class TestControllerClient:
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
+    def test_a_stop_frees_its_slot_at_the_nodes_cap(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment("env-a", status="running")
+        fake_controller.add_environment(ENV)
+        fake_controller.capped()
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.start_environment(ENV)
+        controller_client.stop_environment("env-a")
+
+        assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        assert controller_client.start_environment(ENV).started is True
+
     def test_stop_environment(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
@@ -427,6 +460,22 @@ class TestControllerClient:
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert controller_client.list_environments().items == []
 
+    def test_create_environment_at_the_cap_is_counted_whatever_its_exemption(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.exempt_repository("example/Store")
+        fake_controller.add_environment("env-a", status="running")
+        fake_controller.capped()
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.create_environment("example/Store")
+        controller_client.stop_environment("env-a")
+        created = controller_client.create_environment("example/Store")
+
+        assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        assert created.exempt is False
+        assert controller_client.get_environment(created.env_id).exempt is True
+
     def test_reset_environment_of_a_stopped_one_brings_it_up_cleared(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
@@ -493,6 +542,154 @@ class TestControllerClient:
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert caught.value.operation == "reset environment no-such-env"
+
+    def test_restart_environment_answers_its_new_pod_once_there(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        old = running.environment(ENV).pod_started_at
+
+        outcome = controller_client.restart_environment(
+            ENV, wait="settled", wait_ms=10_000
+        )
+
+        assert outcome.answered is True
+        assert outcome.environment.status == "running"
+        pod = outcome.environment.pod
+        assert pod is not None and pod.started_at is not None and old is not None
+        assert pod.started_at == running.environment(ENV).pod_started_at > old
+        assert running.calls == [
+            f"POST /environments/{ENV}/restart?wait=settled&waitMs=10000"
+        ]
+
+    def test_restart_environment_whose_wait_runs_out_is_not_answered(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        running.settle_starts(ENV, None)
+
+        outcome = controller_client.restart_environment(ENV, wait="ready", wait_ms=100)
+
+        assert outcome.answered is False
+        assert outcome.environment.status == "starting"
+
+    def test_restart_environment_of_one_not_running_is_a_conflict(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV)
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.restart_environment(ENV, wait="settled")
+
+        assert caught.value.problem_type is ControllerProblemType.CONFLICT
+        assert caught.value.operation == f"restart environment {ENV}"
+        assert fake_controller.environment(ENV).status == "stopped"
+
+    def test_restart_environment_at_the_cap_is_refused_before_its_stop(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        pod = running.environment(ENV).pod_started_at
+        running.capped(ENV)
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.restart_environment(ENV, wait="settled")
+
+        assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        environment = running.environment(ENV)
+        assert (environment.status, environment.pod_started_at) == ("running", pod)
+
+    def test_restart_environment_of_an_unknown_one_is_not_found(
+        self, controller_client: ControllerClient
+    ) -> None:
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.restart_environment("no-such-env", wait="settled")
+
+        assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
+
+    @pytest.mark.parametrize("header", [None, "maybe"])
+    def test_a_restart_answer_without_its_wait_verdict_is_a_failing_upstream(
+        self, health_service: HealthService, header: str | None
+    ) -> None:
+        environment = {
+            "envId": ENV,
+            "repo": "example/Example",
+            "status": "running",
+            "mode": "normal",
+            "setupRunning": False,
+            "capabilities": {"capacityExempt": {"enabled": False}},
+            "lastEnvActivity": None,
+        }
+        headers = [("Content-Type", "application/json")]
+        if header is not None:
+            headers.append((WAIT_HEADER, header))
+        body = [json.dumps(environment).encode()]
+        with _scripted("202 Accepted", headers, body) as url:
+            client = ControllerClient(url, "t", health_service, ControllerOutage())
+            with pytest.raises(ExternalServiceException) as caught:
+                client.restart_environment(ENV, wait="settled")
+
+        assert not isinstance(caught.value, ControllerProblem)
+        assert caught.value.cause == (
+            f"the answer's {WAIT_HEADER} is {header!r}, not answered or not-answered"
+        )
+
+    def test_image_drift_reads_the_stale_and_the_unchecked(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        running.image_drift(
+            ENV,
+            stale=[
+                {
+                    "kind": "image-volume",
+                    "name": "home-local",
+                    "image": "registry.example/home-local:latest",
+                }
+            ],
+            unchecked=[
+                {"kind": "container", "name": "dev", "image": "registry.example/dev:1"}
+            ],
+        )
+
+        drift = controller_client.image_drift(ENV)
+
+        assert [(i.kind, i.name, i.image) for i in drift.stale] == [
+            ("image-volume", "home-local", "registry.example/home-local:latest")
+        ]
+        assert [(i.kind, i.name, i.image) for i in drift.unchecked] == [
+            ("container", "dev", "registry.example/dev:1")
+        ]
+        assert running.calls == [f"GET /environments/{ENV}/image-drift"]
+
+    def test_image_drift_of_one_with_no_pod_is_none(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV)
+
+        drift = controller_client.image_drift(ENV)
+
+        assert (drift.stale, drift.unchecked) == ([], [])
+
+    def test_image_drift_of_an_unknown_one_is_not_found(
+        self, controller_client: ControllerClient
+    ) -> None:
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.image_drift("no-such-env")
+
+        assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
+        assert (
+            caught.value.operation == "read the image drift of environment no-such-env"
+        )
+
+    def test_timer_run_environments_names_each_run_in_flight_where_it_runs(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        assert controller_client.timer_run_environments() == frozenset()
+        fake_controller.timer_run("timer-1", "env-a")
+        fake_controller.timer_run("timer-2")
+        fake_controller.timer_run("timer-3", "env-c")
+        fake_controller.timer_run("timer-3", on=False)
+        fake_controller.timer_run("timer-4", "env-d", repo="example/Other")
+
+        assert controller_client.timer_run_environments() == {"env-a", "env-d"}
+        assert fake_controller.calls[-1] == "GET /timers"
 
     @pytest.mark.parametrize(
         ("name", "stored"),
@@ -1498,6 +1695,8 @@ class TestControllerClient:
             swept, gone = next(frames), next(frames)
 
         assert isinstance(added, StateFrame) and added.environment.exempt is True
+        assert added.environment.mode == "normal"
+        assert added.environment.last_env_activity is None
         assert [starting.environment.status, running.environment.status] == [  # type: ignore[union-attr]
             "starting",
             "running",
@@ -1610,8 +1809,10 @@ class TestControllerClient:
             "envId": ENV,
             "repo": "example/Example",
             "status": "stopped",
+            "mode": "normal",
             "setupRunning": False,
             "capabilities": {"capacityExempt": {"enabled": False}},
+            "lastEnvActivity": None,
         }
         body = [
             b": keepalive\n\n",
