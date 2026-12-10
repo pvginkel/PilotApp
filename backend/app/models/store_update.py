@@ -31,13 +31,16 @@ class StoreUpdate(db.Model):  # type: ignore[name-defined]
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the store's running and starting jobs and chats were stopped by
-    Pilot and their turns had ended or the bounded wait had passed."""
+    Pilot and their turns had ended or the bounded wait had passed; never for
+    a `restart`, which stops nothing."""
     acted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    """When the act returned the store running: the reset, or the create's
-    bring-up with the stop of the store it replaces."""
+    """When the act returned the store running: the reset, the create's
+    bring-up with the stop of the store it replaces, or the restart's new
+    pod."""
     reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """When the store's sidecar first posted a manifest with an empty shadow
-    after `stopped_at`."""
+    after `stopped_at`; for a `restart`, its first manifest after
+    `acted_at`."""
     lift_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """The command's `--lift`: the server writes no phase not yet written but
     `lifted_at`."""

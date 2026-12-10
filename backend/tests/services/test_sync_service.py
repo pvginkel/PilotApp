@@ -26,7 +26,7 @@ from app.exceptions import (
     SyncProtocolUnsupportedException,
 )
 from app.models import Environment, Project, SaveError, User
-from app.models.reference import ErrorKind, ProjectState
+from app.models.reference import ErrorKind, ProjectState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
     ControllerClient,
@@ -643,6 +643,22 @@ class TestSyncService:
 
         session.flush()
         assert update.reconciled_at is None
+
+    @pytest.mark.parametrize("acted", [True, False])
+    def test_a_manifest_with_a_shadow_reconciles_a_restart_after_its_act(
+        self, container: ServiceContainer, session: DbSession, acted: bool
+    ) -> None:
+        """The sidecar keeps its shadow across a restart: its first manifest
+        after `acted_at` is the restarted store's (DB 279)."""
+        update = hold(session, StoreUpdateAct.RESTART)
+        if acted:
+            update.acted_at = datetime.now(UTC)
+        session.flush()
+
+        _sync(container).reconcile({"camp/plan.json": HASH}, {"camp/plan.json": HASH})
+
+        session.flush()
+        assert (update.reconciled_at is not None) is acted
 
     def test_manifest_hash_hashes_the_manifests_entries_in_path_order(
         self, container: ServiceContainer, project: Project

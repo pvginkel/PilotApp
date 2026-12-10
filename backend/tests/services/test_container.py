@@ -45,6 +45,7 @@ from app.models.reference import (
     HoldKind,
     ProjectState,
     SessionState,
+    StoreUpdateAct,
     TurnCause,
     UserKind,
     WorkTrigger,
@@ -65,6 +66,7 @@ from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_idle_stop import IdleStop
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
+from app.services.environment_store_refresh import StoreRefresh
 from app.services.environment_upkeep import UPKEEP_TIMER
 from app.services.fleet_consumer import FleetConsumer
 from app.services.halt_file_service import HALT_FILE, HaltFileService
@@ -534,6 +536,37 @@ class TestEnvironmentWiring:
 
         stopped = fake_controller.environment("env-idle").status == "stopped"
         assert stopped is (threshold is not None)
+
+    def test_the_stores_refresh_restarts_the_drifted_store_from_startup(
+        self, committed_app: Flask, fake_controller: ServedFakeController
+    ) -> None:
+        container = committed_app.container
+        container.app_config.override(
+            AppSettings(controller_url=fake_controller.url, scheduler_tick_seconds=0.05)
+        )
+        client_of(container, fake_controller)
+        with scoped_session(container) as db:
+            store_environment(db)
+        fake_controller.add_environment(
+            STORE_ENVIRONMENT_ID, status="running", exempt=True
+        )
+        fake_controller.image_drift(
+            STORE_ENVIRONMENT_ID,
+            stale=[
+                {"kind": "container", "name": "pilot-sync", "image": "pilot-sync:main"}
+            ],
+        )
+        assert isinstance(container.environment_store_refresh(), StoreRefresh)
+        coordinator = container.lifecycle_coordinator()
+
+        coordinator.fire_startup()
+        try:
+            wait_until(
+                lambda: _restart_acted(container),
+                "the store restarted by the update its drift made",
+            )
+        finally:
+            coordinator.shutdown()
 
     def test_the_pools_delete_timer_runs_from_startup(
         self, committed_app: Flask, fake_controller: ServedFakeController
@@ -1621,6 +1654,20 @@ def _turns_ended(container: ServiceContainer, run_id: uuid.UUID) -> int | None:
     with scoped_session(container) as db:
         run = db.get_one(AgentSession, run_id)
         return run.turns if run.state_code == SessionState.IDLE else None
+
+
+def _restart_acted(container: ServiceContainer) -> bool:
+    """Whether a Store Update of act `restart` has its `acted_at`."""
+    with scoped_session(container) as db:
+        return (
+            db.scalar(
+                select(StoreUpdate.id).where(
+                    StoreUpdate.act_code == StoreUpdateAct.RESTART,
+                    StoreUpdate.acted_at.is_not(None),
+                )
+            )
+            is not None
+        )
 
 
 def _last_state(container: ServiceContainer, env_id: str) -> str | None:

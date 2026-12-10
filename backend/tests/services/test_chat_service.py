@@ -42,6 +42,7 @@ from app.models.reference import (
     ProjectState,
     RecordKind,
     SessionState,
+    StoreUpdateAct,
     TransitionKind,
     TurnCause,
     UserKind,
@@ -1400,6 +1401,7 @@ class TestUnderTheStoresUpdate:
         assert session.scalars(select(Turn)).all() == []
         assert fake.calls == []
 
+    @pytest.mark.parametrize("act", list(StoreUpdateAct))
     def test_a_message_to_the_open_chat_is_refused_and_nothing_sent(
         self,
         session: DbSession,
@@ -1408,9 +1410,11 @@ class TestUnderTheStoresUpdate:
         fake: _Sent,
         opened: Project,
         person: User,
+        act: StoreUpdateAct,
     ) -> None:
+        """Whatever the act: a restart holds as an update does (F172.3)."""
         run = _idle_chat(services, chats, session, fake, opened, person)
-        hold(session)
+        hold(session, act)
 
         with pytest.raises(
             InvalidOperationException, match="because Pilot is updating"

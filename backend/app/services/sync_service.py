@@ -234,8 +234,9 @@ class SyncService:
         record never bore is in neither the manifest nor the shadow, and so
         in no list.
 
-        A manifest with an empty shadow is a fresh sidecar's, the store's
-        reset's: the store's update notes its reconcile (`reconciled`).
+        The store's update notes every reconcile (`reconciled`): a manifest
+        with an empty shadow is a fresh sidecar's, the store's reset's, and
+        any manifest after a restart's act is the restarted store's.
         """
         manifest = self.tree_service.manifest()
         listed = {entry.path for entry in manifest}
@@ -247,8 +248,7 @@ class SyncService:
             if path in listed and shadow.get(path) != disk_hash
         )
         self.ingest_service.write_down(entry.path for entry in write_down)
-        if not shadow:
-            self.store_updater.reconciled(self.db)
+        self.store_updater.reconciled(self.db, fresh=not shadow)
         RECONCILES_TOTAL.inc()
         logger.info(
             "Sync reconcile: %d paths listed, %d to write down, %d to delete",

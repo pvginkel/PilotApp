@@ -1,25 +1,27 @@
-"""The operator's update of the store while Pilot runs (F144, F170.3; DB Store
-Update, decisions 68 and 89, assertions 276, 279, 280 and 647).
+"""The updates of the store while Pilot runs (F144, F170.3, F172.2; DB Store
+Update, decisions 68 and 89, assertions 276, 279, 280, 647 and 648).
 
 `update-store` makes an update, the hold on the store's work while it is
 unlifted, and asks its lift. The update it makes creates the store while the
 record names none, and resets it otherwise. Both write the row and nothing else: no listener
-is told, and the server takes the row up from the record. The jobs an update
-stopped are derived from their stop, never linked (`stopped_by`).
+is told, and the server takes the row up from the record. The server makes an
+update of its own, a `restart`, when the store's images drift (`StoreRefresh`).
+The jobs an update stopped are derived from their stop, never linked
+(`stopped_by`).
 """
 
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select, text
+from sqlalchemy import ColumnElement, Exists, and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session, aliased
 
 from app.engine.record import FINISHED
 from app.exceptions import InvalidOperationException
 from app.models import Item, StoreUpdate, User
 from app.models import Session as AgentSession
-from app.models.reference import StoreUpdateAct, UserKind
+from app.models.reference import SessionState, StoreUpdateAct, UserKind
 from app.services.environment_store import recorded_store
-from app.services.start_gate import JOB_KIND
+from app.services.start_gate import JOB_KIND, STORE_KINDS
 
 
 def utc_time(at: datetime) -> str:
@@ -32,6 +34,15 @@ def unlifted(db: Session) -> StoreUpdate | None:
     return db.scalars(
         select(StoreUpdate).where(StoreUpdate.lifted_at.is_(None))
     ).one_or_none()
+
+
+def under_way() -> Exists:
+    """Whether the store's work is under way: a job's, a Chat's or a
+    Conversation's Session `running` or `starting` (DB 648)."""
+    return exists().where(
+        AgentSession.kind_code.in_(STORE_KINDS),
+        AgentSession.state_code.in_((SessionState.RUNNING, SessionState.STARTING)),
+    )
 
 
 def stopped_by(update: StoreUpdate) -> ColumnElement[bool]:
@@ -96,7 +107,8 @@ def _stopped_by_pilot() -> ColumnElement[bool]:
 
 
 class StoreUpdateService:
-    """The updates the operator makes, and the lifts they ask."""
+    """The updates the operator makes and the lifts they ask, and the
+    server's restarts."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -108,10 +120,7 @@ class StoreUpdateService:
         Raises:
             InvalidOperationException: an update is not lifted yet.
         """
-        # One make at a time, so that a second one is refused here rather
-        # than by the unique index at its commit (DB 276).
-        self.db.execute(text("LOCK TABLE store_updates IN SHARE ROW EXCLUSIVE MODE"))
-        standing = unlifted(self.db)
+        standing = self._standing()
         if standing is not None:
             raise InvalidOperationException(
                 "update the store",
@@ -122,10 +131,15 @@ class StoreUpdateService:
             if recorded_store(self.db) is None
             else StoreUpdateAct.RESET
         )
-        made = StoreUpdate(act_code=act, made_at=datetime.now(UTC))
-        self.db.add(made)
-        self.db.flush()
-        return made
+        return self._made(act)
+
+    def make_restart(self) -> StoreUpdate | None:
+        """The server's update of act `restart`, its hold standing from its
+        commit, made only while no update is unlifted and the store's work is
+        not under way (`under_way`; DB 648); None otherwise."""
+        if self._standing() is not None or self.db.scalar(select(under_way())):
+            return None
+        return self._made(StoreUpdateAct.RESTART)
 
     def request_lift(self) -> StoreUpdate:
         """The update not lifted yet, its lift asked: `lift_requested_at`
@@ -149,3 +163,17 @@ class StoreUpdateService:
     def get(self, update_id: int) -> StoreUpdate:
         """The update, as its row stands now."""
         return self.db.get_one(StoreUpdate, update_id)
+
+    def _standing(self) -> StoreUpdate | None:
+        """The unlifted update, read with every make shut out until the
+        caller's transaction ends: one make at a time, so that a second is
+        refused by its caller rather than by the unique index at its commit
+        (DB 276)."""
+        self.db.execute(text("LOCK TABLE store_updates IN SHARE ROW EXCLUSIVE MODE"))
+        return unlifted(self.db)
+
+    def _made(self, act: StoreUpdateAct) -> StoreUpdate:
+        made = StoreUpdate(act_code=act, made_at=datetime.now(UTC))
+        self.db.add(made)
+        self.db.flush()
+        return made

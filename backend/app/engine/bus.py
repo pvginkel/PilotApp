@@ -85,7 +85,8 @@ class WriteBackOwed(EngineEvent):
 @dataclass(frozen=True)
 class ManifestChanged(EngineEvent):
     """The set of syncing projects changed (design 1 §5.4, decision 24): the
-    manifest lists other folders."""
+    manifest lists other folders. The store's restart raises it too, for the
+    reconcile its update waits on (`StoreUpdater`)."""
 
 
 Subscriber = Callable[[EngineEvent], None]

@@ -1,7 +1,8 @@
 """The operator's update of the store (F144.1, F170.3; DB Store Update,
 assertions 276, 279, 280 and 647): made while none is unlifted, a create while
 the record names no store and a reset otherwise, its lift asked once, and the
-jobs it stopped derived from their stop."""
+jobs it stopped derived from their stop; and the server's restart (F172.2; DB
+648), made while none is unlifted and the store's work is not under way."""
 
 import threading
 import uuid
@@ -173,6 +174,76 @@ class TestMake:
             "Cannot update the store because an update is under way since "
             "2026-10-13 06:02:11 UTC"
         )
+        assert session.scalar(select(func.count()).select_from(StoreUpdate)) == 1
+
+
+def _session_of(
+    db: Session, camp: Project, kind: str, state: SessionState
+) -> models.Session:
+    run = models.Session(
+        project_id=camp.id,
+        kind_code=kind,
+        cwd="/work/PilotProjects" if kind != "work" else "/work/Example",
+        token_hash=uuid.uuid4().hex,
+        state_code=state,
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
+class TestMakeRestart:
+    """The server's restart of the store (F172.2; DB 648)."""
+
+    def test_it_makes_a_restart_while_the_stores_work_is_not_under_way(
+        self, container: ServiceContainer, session: Session
+    ) -> None:
+        camp = _camp(session)
+        # Neither a held start nor one ended, nor a work item's, is the
+        # store's work under way.
+        _session_of(session, camp, "job", SessionState.HELD)
+        _session_of(session, camp, "chat", SessionState.IDLE)
+        _session_of(session, camp, "conversation", SessionState.STOPPED)
+        _session_of(session, camp, "work", SessionState.RUNNING)
+        _lifted(session, 1)
+        before = datetime.now(UTC)
+
+        made = container.store_update_service().make_restart()
+
+        assert made is not None and unlifted(session) is made
+        assert made.act_code == StoreUpdateAct.RESTART
+        assert before <= made.made_at <= datetime.now(UTC)
+        assert (
+            made.stopped_at,
+            made.acted_at,
+            made.reconciled_at,
+            made.lift_requested_at,
+            made.lifted_at,
+            made.error,
+        ) == (None, None, None, None, None, None)
+
+    @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_it_makes_none_while_the_stores_work_is_under_way(
+        self,
+        container: ServiceContainer,
+        session: Session,
+        kind: str,
+        state: SessionState,
+    ) -> None:
+        _session_of(session, _camp(session), kind, state)
+
+        assert container.store_update_service().make_restart() is None
+        assert unlifted(session) is None
+
+    @pytest.mark.parametrize("act", list(StoreUpdateAct))
+    def test_it_makes_none_while_an_update_is_unlifted(
+        self, container: ServiceContainer, session: Session, act: StoreUpdateAct
+    ) -> None:
+        session.add(StoreUpdate(act_code=act, made_at=MADE_AT))
+        session.flush()
+
+        assert container.store_update_service().make_restart() is None
         assert session.scalar(select(func.count()).select_from(StoreUpdate)) == 1
 
 

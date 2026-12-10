@@ -4,13 +4,13 @@ per kind of environment (design 6 decision 5; F171.3):
 | Kind | Rule |
 |---|---|
 | under Pilot's claim: the pool's, and one started by name (F86.9) | the claim's stop (`ClaimStop`) |
-| the store | never stopped |
+| the store | never stopped; restarted when its images drift (`StoreRefresh`) |
 | managed by another client, or exempt | never touched |
 | any other running one Pilot does not hold | the idle stop (`IdleStop`) |
 
 Each rule registers itself on the sweep when built, before STARTUP, with how
 often it runs: the claim's stop at every tick, the idle stop every few
-minutes. A round runs the rules due, in registration order, each on the
+minutes, the store's refresh every hour. A round runs the rules due, in registration order, each on the
 timer's database session; a rule that raises is rolled back, logged and
 counted, and the rules after it still run.
 """

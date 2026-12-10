@@ -1,16 +1,16 @@
 """The store's update, which the server runs from its row (F144.3, F170.3 to
-F170.5; design 5 D2, D4, D6, D7; DB Store Update, decision 89, assertions 279
-to 281 and 647).
+F170.5, F172.2; design 5 D2, D4, D6, D7; DB Store Update, decision 89,
+assertions 279 to 281, 647 and 648).
 
 The job `store-update` runs the unlifted Store Update's sequence on one loop,
 from the row's columns. Each phase is a transaction of its own that locks the
 row and writes its column once, in order, while it is unwritten and no lift
 is asked (`lift_requested_at`):
 
-1. `stopped_at`: every job's, Chat's and Conversation's Session `running` or
-   `starting` stopped by Pilot (`SessionStartService.stop_for_update`), one by
-   one, a held one left held and a Chat and a Conversation left open; then a
-   wait, bounded by
+1. `stopped_at`, for a `reset` or a `create`: every job's, Chat's and
+   Conversation's Session `running` or `starting` stopped by Pilot
+   (`SessionStartService.stop_for_update`), one by one, a held one left held
+   and a Chat and a Conversation left open; then a wait, bounded by
    `turn_wait_seconds`, for the turns those stops interrupted to end. Past
    it, the store's stop ends what is left as a stop made elsewhere. One gone
    `running` or `starting` since is stopped before the column is written.
@@ -29,6 +29,14 @@ is asked (`lift_requested_at`):
      or stopped again. A `create` resumed after its `202` waits on the store
      it recorded and creates nothing more. With no store to replace, it
      replaces none.
+   - `restart`, which the server makes when the store's images drift
+     (`StoreRefresh`) and which stops nothing: first, under the row's lock,
+     the store's work read again (`under_way`), a job's, Chat's or
+     Conversation's Session `running` or `starting` lifting the update there
+     with no act, since a start begun just before the update is `starting`,
+     not `held`; else the store restarted onto a new pod with `wait=settled`
+     (`EnvironmentService.restart`), then `acted_at`, and a `manifest` event
+     at its commit asking the store's sidecar for a reconcile.
    The step takes a turn across processes (`advisory_turn`): a second
    process's waits for the first's and then finds `acted_at` written, rather
    than stopping the store the first is bringing up or creating a second. A
@@ -36,8 +44,11 @@ is asked (`lift_requested_at`):
    failure the controller answers is the row's `error`, cleared at the next
    attempt, which the supervisor's backoff makes; a call the controller did
    not answer writes none.
-3. `reconciled_at`, the sync's (`reconciled`): the loop ends here, and runs
-   again at that commit or when the timer finds it written.
+3. `reconciled_at`, the sync's (`reconciled`), at the store's sidecar's first
+   manifest with an empty shadow after `stopped_at`, a fresh sidecar's, or,
+   for a `restart`, its first manifest after `acted_at`: nothing in a manifest
+   marks a restart, whose sidecar keeps its shadow. The loop ends here, and
+   runs again at that commit or when the timer finds it written.
 4. `lifted_at`, after each job the update stopped whose item is open and
    which no Work retries is retried once, through a person's Retry, by Pilot,
    which closes the job it retries (DB 278), in the order the jobs were made,
@@ -77,7 +88,7 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.engine.bus import ProjectChanged
+from app.engine.bus import ManifestChanged, ProjectChanged
 from app.exceptions import InvalidOperationException
 from app.models import Environment, Item, Project, SaveError, StoreUpdate, User, Work
 from app.models import Session as AgentSession
@@ -108,7 +119,7 @@ from app.services.handing import hand_over, sides
 from app.services.job_service import TURN_ENDING
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import JOB_KIND, STORE_KINDS
-from app.services.store_update_service import stopped_by, unlifted
+from app.services.store_update_service import stopped_by, under_way, unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.utils.after_commit import after_commit
 
@@ -185,12 +196,13 @@ class StoreUpdater:
             STORE_UPDATE_TIMER, self.run_timer, needs_controller=False
         )
 
-    def reconciled(self, db: Session) -> None:
-        """The store's sidecar posted a manifest with an empty shadow, a fresh
-        sidecar's, in the caller's transaction: the unlifted update's
-        `reconciled_at` written under its lock when it has `stopped_at` and
-        neither `reconciled_at` nor a lift asked (DB 279), and the sequence
-        run once that commits."""
+    def reconciled(self, db: Session, *, fresh: bool) -> None:
+        """The store's sidecar posted a manifest, `fresh` with an empty shadow,
+        a fresh sidecar's, in the caller's transaction: the unlifted update's
+        `reconciled_at` written under its lock when it has neither
+        `reconciled_at` nor a lift asked, and, for a `restart`, has
+        `acted_at`, for any other act `stopped_at` and the manifest fresh (DB
+        279); the sequence run once that commits."""
         update = db.scalars(
             select(StoreUpdate)
             .where(StoreUpdate.lifted_at.is_(None))
@@ -199,10 +211,14 @@ class StoreUpdater:
         ).one_or_none()
         if (
             update is None
-            or update.stopped_at is None
             or update.reconciled_at is not None
             or update.lift_requested_at is not None
         ):
+            return
+        if update.act_code is StoreUpdateAct.RESTART:
+            if update.acted_at is None:
+                return
+        elif update.stopped_at is None or not fresh:
             return
         update.reconciled_at = datetime.now(UTC)
         after_commit(self._wake)
@@ -235,6 +251,13 @@ class StoreUpdater:
                 case _Phase.LIFT:
                     self._lift(update_id)
                     return
+
+    def made(self, update: StoreUpdate) -> None:
+        """The server made `update` in the caller's transaction
+        (`StoreUpdateService.make_restart`): once that commits, the
+        conditions told and its sequence run."""
+        after_commit(partial(self._turned, update.id))
+        after_commit(self._wake)
 
     def _reconcile(self, db: Session) -> None:
         """At STARTUP: the sequence of an update left unlifted run again."""
@@ -281,9 +304,11 @@ class StoreUpdater:
 
     def _act(self, handle: LoopHandle, update_id: int) -> None:
         """Phase 2, in the act's turn: the update's act, then `acted_at`; no
-        store to reset, or a failure the controller answers, the row's
+        store to act on, or a failure the controller answers, the row's
         `error`, and raised for the backoff; nothing written when the loop
-        is told to stop or a lift is asked before the act returns."""
+        is told to stop or a lift is asked before the act returns. A
+        `restart` that finds the store's work under way at its read under
+        the row's lock is lifted there, with no act (DB 279, 648)."""
         with advisory_turn(self._container.session_maker(), ACT_LOCK, 0):
             with scoped_session(self._container) as db:
                 update = _locked(db, update_id)
@@ -291,6 +316,15 @@ class StoreUpdater:
                     return
                 update.error = None
                 act = update.act_code
+                if act is StoreUpdateAct.RESTART and db.scalar(select(under_way())):
+                    update.lifted_at = datetime.now(UTC)
+                    after_commit(self._lifted)
+                    logger.info(
+                        "The store's update %s: lifted with no restart, the "
+                        "store's work under way",
+                        update_id,
+                    )
+                    return
             try:
                 match act:
                     case StoreUpdateAct.RESET:
@@ -298,6 +332,8 @@ class StoreUpdater:
                     case StoreUpdateAct.CREATE:
                         if not self._create(handle, update_id):
                             return
+                    case StoreUpdateAct.RESTART:
+                        self._restart(update_id)
             except ControllerUnreachable:
                 raise
             except ExternalServiceException as error:
@@ -310,6 +346,12 @@ class StoreUpdater:
                 update = _locked(db, update_id)
                 if _acting(update):
                     update.acted_at = datetime.now(UTC)
+                    if act is StoreUpdateAct.RESTART:
+                        # The new pod's sidecar may have posted its first
+                        # manifest before this commit, and a later one comes
+                        # only when asked: the reconcile waits for one after
+                        # `acted_at`.
+                        self._container.engine_bus().emit(ManifestChanged())
 
     def _reset(self, update_id: int) -> None:
         """The act `reset`: the store as it stands now reset, its row made
@@ -321,6 +363,20 @@ class StoreUpdater:
             self._environments.ensure_environment(db, store)
         self._environments.reset(store)
         logger.info("The store's update %s: reset the store %s", update_id, store)
+
+    def _restart(self, update_id: int) -> None:
+        """The act `restart` (F172.2): the store as it stands now restarted
+        onto a new pod, its row made first when it has none. It stops no
+        Session: the restart ends the store's controller sessions, and an
+        open chat's or conversation's next message re-creates its own
+        (`RelayService.send`)."""
+        with scoped_session(self._container) as db:
+            store = self._stores.store_id(db)
+            if store is None:
+                raise ExternalServiceException("restart the store", NO_STORE)
+            self._environments.ensure_environment(db, store)
+        self._environments.restart(store)
+        logger.info("The store's update %s: restarted the store %s", update_id, store)
 
     def _create(self, handle: LoopHandle, update_id: int) -> bool:
         """The act `create` (F170.3; DB 647): the store it replaces stopped
@@ -557,10 +613,10 @@ class StoreUpdater:
 
 
 def _phase(update: StoreUpdate) -> _Phase:
-    """The update's next phase, from its row."""
+    """The update's next phase, from its row; a `restart` stops nothing."""
     if update.lift_requested_at is not None:
         return _Phase.LIFT
-    if update.stopped_at is None:
+    if update.stopped_at is None and update.act_code is not StoreUpdateAct.RESTART:
         return _Phase.STOP
     if update.acted_at is None:
         return _Phase.ACT
@@ -581,7 +637,7 @@ def _acting(update: StoreUpdate) -> bool:
     return (
         update.lifted_at is None
         and update.lift_requested_at is None
-        and update.stopped_at is not None
+        and (update.stopped_at is not None or update.act_code is StoreUpdateAct.RESTART)
         and update.acted_at is None
     )
 

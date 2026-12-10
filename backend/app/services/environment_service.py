@@ -1,6 +1,6 @@
 """Environments on demand: the core every use of Pilot's own shares, the
-managed create, the claim, the start, the settle, the stop and the reset, and
-the claim's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239).
+managed create, the claim, the start, the settle, the stop, the reset and the
+restart, and the claim's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239).
 
 Pilot starts an environment knowing whether it started it, and stops only what
 it started, but the store at its update and, outside its claim, an idle one
@@ -311,9 +311,7 @@ class EnvironmentService:
                 the controller failed otherwise
         """
         settled = self._client().get_environment(env_id, wait="settled")
-        with scoped_session(self._container) as db:
-            _settle_claim(lock_environment(db, env_id), settled)
-            self.arm_shutdown_timer(db, env_id)
+        self._check_claim(env_id, settled)
         if settled.status in _FAILED_SETTLES:
             raise EnvironmentStartFailed(env_id, f"it settled {settled.status}")
         if settled.status != "running":
@@ -321,6 +319,40 @@ class EnvironmentService:
                 f"start environment {env_id}",
                 f"it was still {settled.status} when the wait ran out",
             )
+        return settled
+
+    def restart(self, env_id: str) -> ControllerEnvironment:
+        """Restart the running environment onto a new pod, its images read
+        afresh, and wait until that bring-up settles: one call with
+        `wait=settled`, since without it the answer is the old pod's
+        snapshot, the claim checked against the pod it settles on as `settle`
+        checks it. The room made at the node's cap is not asked: KubeCoder
+        admits the restart of an environment exempt from the cap, as the
+        store, the one Pilot restarts, is.
+
+        Returns:
+            The environment as the wait left it, `running` on its new pod
+
+        Raises:
+            ControllerUnreachable: The controller did not answer
+            ExternalServiceException: The controller refused the restart
+                (`409 conflict` for one not running), the wait ran out before
+                the new pod settled, the new pod settled other than
+                `running`, or the controller failed otherwise
+        """
+        operation = f"restart environment {env_id}"
+        outcome = self._client().restart_environment(env_id, wait="settled")
+        if not outcome.answered:
+            raise ExternalServiceException(
+                operation, "the wait for its new pod ran out"
+            )
+        settled = outcome.environment
+        self._check_claim(env_id, settled)
+        if settled.status != "running":
+            raise ExternalServiceException(
+                operation, f"its new pod settled {settled.status}"
+            )
+        logger.info("Restarted environment %s", env_id)
         return settled
 
     def arm_shutdown_timer(self, db: Session, env_id: str) -> None:
@@ -363,6 +395,14 @@ class EnvironmentService:
         if store.is_a_store(db, row.id):
             return False
         return not db.scalar(select(busy_there(row.id)))
+
+    def _check_claim(self, env_id: str, settled: ControllerEnvironment) -> None:
+        """The claim checked against the pod a settled wait found, a claim
+        with no pod yet taking it, and the shutdown timer armed if nothing
+        runs or starts there."""
+        with scoped_session(self._container) as db:
+            _settle_claim(lock_environment(db, env_id), settled)
+            self.arm_shutdown_timer(db, env_id)
 
     def _take_claim(self, env_id: str) -> None:
         """The claim of a bring-up Pilot's call scheduled, in a transaction of

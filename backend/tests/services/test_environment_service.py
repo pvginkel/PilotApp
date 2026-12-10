@@ -1,6 +1,6 @@
 """Environments on demand, the core every use of Pilot's own shares: the
-managed create, the start, the settle, the reset, and the shutdown timer's
-deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239). The pool's
+managed create, the start, the settle, the reset, the restart, and the
+shutdown timer's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239). The pool's
 rules are `test_environment_pool.py`'s, the claim's stop
 `test_environment_claim_stop.py`'s.
 
@@ -31,6 +31,7 @@ from app.services.controller_client import (
     ControllerProblem,
     ControllerProblemType,
     EnvironmentStatus,
+    RestartOutcome,
 )
 from app.services.environment_service import (
     EnvironmentService,
@@ -1091,6 +1092,124 @@ class TestReset:
 
         assert outcome.result().status == "running"
         assert committed_column(container, "started_pod_at") == _pod(fake_controller)
+
+
+class TestRestart:
+    """A running environment restarted onto a new pod, its images read afresh,
+    for the store's refresh (F172.2; design 6's risk "A restart answered
+    `running` before it happened")."""
+
+    def test_one_of_pilots_own_is_restarted_with_wait_its_claim_taking_the_new_pod(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        pool_environment(session, state="running", claimed=True)
+        fake_controller.add_environment(ENV, status="running")
+        old = _pod(fake_controller)
+        row = environment_row(session)
+        assert row is not None
+        row.started_pod_at = old
+        session.flush()
+        started = row.server_started_at
+
+        settled = environments.restart(ENV)
+
+        assert settled.status == "running"
+        pod = _pod(fake_controller)
+        assert pod > old
+        assert settled.pod is not None and settled.pod.started_at == pod
+        assert fake_controller.calls == [f"POST /environments/{ENV}/restart{WAIT}"]
+        assert fake_controller.environment(ENV).resets == 0
+        assert claim_of(environment_row(session))[:2] == (started, pod)
+
+    def test_a_claim_on_the_old_pod_of_one_not_pilots_own_ends(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        _unreported(
+            session,
+            server_started_at=datetime.now(UTC),
+            started_pod_at=_pod(fake_controller),
+        )
+
+        environments.restart(ENV)
+
+        assert claim_of(environment_row(session)) == NO_CLAIM
+
+    def test_one_with_no_claim_takes_none(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        _unreported(session)
+
+        environments.restart(ENV)
+
+        assert claim_of(environment_row(session)) == NO_CLAIM
+
+    def test_a_new_pod_that_settles_other_than_running_fails_it(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        fake_controller.settle_starts(ENV, "error")
+        _unreported(session)
+
+        with pytest.raises(
+            ExternalServiceException,
+            match=f"restart environment {ENV} because .*: its new pod settled error",
+        ):
+            environments.restart(ENV)
+
+    def test_one_not_running_is_refused(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        _unreported(session)
+
+        with pytest.raises(ControllerProblem) as refused:
+            environments.restart(ENV)
+
+        assert refused.value.problem_type is ControllerProblemType.CONFLICT
+
+    def test_a_wait_run_out_fails_it_with_the_claim_unchecked(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The answer may be the old pod's, still `running`: never settled on."""
+        fake_controller.add_environment(ENV, status="running")
+        old = _pod(fake_controller)
+        _unreported(session, server_started_at=datetime.now(UTC), started_pod_at=old)
+        snapshot = ControllerClient.get_environment
+        monkeypatch.setattr(
+            ControllerClient,
+            "restart_environment",
+            lambda client, env_id, wait, wait_ms=0: RestartOutcome(
+                snapshot(client, env_id), answered=False
+            ),
+        )
+
+        with pytest.raises(
+            ExternalServiceException, match="the wait for its new pod ran out"
+        ):
+            environments.restart(ENV)
+
+        assert claim_of(environment_row(session))[1] == old
 
 
 class TestArmShutdownTimer:

@@ -1,8 +1,9 @@
 """The store's update, run by the server from its row (F144.3, F170.3 to
-F170.5; design 5 D2, D4, D6, D7, D9; DB Store Update, assertions 279 to 281
-and 647): the stops by Pilot, the act — the store's reset, or the create of
-`pilot-store` where the record names no store, with the switch of the store's
-work to it — the wait for its sidecar's reconcile, the retries of the jobs it
+F170.5, F172.2; design 5 D2, D4, D6, D7, D9; DB Store Update, assertions 279
+to 281, 647 and 648): the stops by Pilot, the act — the store's reset, the
+create of `pilot-store` where the record names no store, with the switch of
+the store's work to it, or the server's restart of the store, which stops
+nothing — the wait for its sidecar's reconcile, the retries of the jobs it
 stopped and the lift, each phase written once and in order, through a roll, a
 cut and an outage.
 
@@ -26,7 +27,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
+from app.engine.bus import EngineEvent, ManifestChanged, ProjectChanged, TreeHashMoved
 from app.models import (
     Chat,
     Conversation,
@@ -1133,6 +1134,216 @@ class TestCreate:
             assert db.scalars(select(SaveError)).all() == []
 
 
+def _pod(fake: ServedFakeController) -> datetime:
+    """The `startedAt` of the store's pod at the fake."""
+    started_at = fake.environment(STORE_ENVIRONMENT_ID).pod_started_at
+    assert started_at is not None
+    return started_at
+
+
+def _restarts(fake: ServedFakeController) -> list[str]:
+    return [
+        call
+        for call in fake.calls
+        if call.startswith(f"POST /environments/{STORE_ENVIRONMENT_ID}/restart")
+    ]
+
+
+class TestRestart:
+    """The act `restart`, the server's when the store's images drift (F172.2;
+    DB 279, 281, 648): no stop, the store's work read again under the row's
+    lock, the store restarted onto a new pod, and its sidecar's next manifest
+    awaited."""
+
+    def test_it_restarts_the_store_onto_a_new_pod_stopping_nothing_and_asks_for_a_manifest(
+        self,
+        container: ServiceContainer,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        idle = _brain(container, session, camp, "chat", SessionState.IDLE)
+        held = _brain(container, session, camp, "job", SessionState.HELD, briefed=False)
+        work = _work_item(session, camp)
+        old = _pod(fake)
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        _run(updater)
+
+        restarted = _update(session, update.id)
+        assert restarted.acted_at is not None
+        assert restarted.acted_at >= restarted.made_at
+        assert (
+            restarted.stopped_at,
+            restarted.reconciled_at,
+            restarted.lifted_at,
+            restarted.error,
+        ) == (None, None, None, None)
+        assert _restarts(fake) == [
+            f"POST /environments/{STORE_ENVIRONMENT_ID}/restart"
+            "?wait=settled&waitMs=3600000"
+        ]
+        assert _pod(fake) > old
+        assert fake.environment(STORE_ENVIRONMENT_ID).status == "running"
+        assert fake.environment(STORE_ENVIRONMENT_ID).resets == 0
+        assert _session(session, idle.id).state_code == SessionState.IDLE
+        assert _session(session, held.id).state_code == SessionState.HELD
+        assert _session(session, work.id).state_code == SessionState.RUNNING
+        # Nothing in a manifest marks a restart: the sidecar is asked for one
+        # after `acted_at`.
+        assert ManifestChanged() in engine_events
+
+    @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_the_stores_work_under_way_at_its_read_lifts_it_with_no_restart(
+        self,
+        container: ServiceContainer,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        monkeypatch: pytest.MonkeyPatch,
+        kind: str,
+        state: SessionState,
+    ) -> None:
+        """A start begun just before the update is `starting`, not `held`."""
+        update = hold(session, StoreUpdateAct.RESTART)
+        run = _brain(container, session, camp, kind, state)
+        old = _pod(fake)
+        loops = _asked(updater, monkeypatch)
+        told = _tells(container)
+
+        _run(updater)
+
+        lifted = _update(session, update.id)
+        assert lifted.lifted_at is not None
+        assert (
+            lifted.stopped_at,
+            lifted.acted_at,
+            lifted.reconciled_at,
+            lifted.error,
+        ) == (None, None, None, None)
+        assert _restarts(fake) == []
+        assert _pod(fake) == old
+        assert _session(session, run.id).state_code == state
+        assert f"{START_JOB}:{RELEASE_KEY}" in loops
+        assert told == [None]
+
+    def test_a_restart_refused_is_the_rows_error_raised_for_the_backoff_and_cleared_at_the_next(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+    ) -> None:
+        fake.set_status(STORE_ENVIRONMENT_ID, "stopped")
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        with pytest.raises(ControllerProblem) as raised:
+            _run(updater)
+
+        failed = _update(session, update.id)
+        assert failed.error == str(raised.value)
+        assert raised.value.problem_type is ControllerProblemType.CONFLICT
+        assert failed.acted_at is None and failed.lifted_at is None
+        fake.set_status(STORE_ENVIRONMENT_ID, "running")
+
+        _run(updater)
+
+        restarted = _update(session, update.id)
+        assert restarted.acted_at is not None and restarted.error is None
+
+    def test_a_new_pod_settled_other_than_running_is_the_rows_error(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+    ) -> None:
+        fake.settle_starts(STORE_ENVIRONMENT_ID, "error")
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        with pytest.raises(ExternalServiceException, match="its new pod settled error"):
+            _run(updater)
+
+        failed = _update(session, update.id)
+        assert failed.error is not None and "its new pod settled error" in failed.error
+        assert failed.acted_at is None
+
+    def test_a_lift_asked_before_its_act_restarts_nothing(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+    ) -> None:
+        update = hold(session, StoreUpdateAct.RESTART)
+        update.lift_requested_at = datetime.now(UTC)
+        session.flush()
+
+        _run(updater)
+
+        lifted = _update(session, update.id)
+        assert lifted.lifted_at is not None and lifted.acted_at is None
+        assert _restarts(fake) == []
+
+    def test_its_lift_retries_no_job(
+        self,
+        container: ServiceContainer,
+        updater: StoreUpdater,
+        session: DbSession,
+        camp: Project,
+    ) -> None:
+        """A job stopped by Pilot at an earlier update, left to a person's
+        Retry, is not the restart's (DB 280, 281)."""
+        earlier = datetime.now(UTC) - timedelta(minutes=5)
+        job = stopped_job(container, session, camp, earlier)
+        update = hold(session, StoreUpdateAct.RESTART)
+        update.acted_at = update.reconciled_at = datetime.now(UTC)
+        session.flush()
+        jobs = _jobs(session)
+
+        _run(updater)
+
+        assert _update(session, update.id).lifted_at is not None
+        assert _jobs(session) == jobs
+        assert _retry_of(session, job) is None
+
+    def test_the_timer_runs_it_until_it_waits_for_the_sync(
+        self,
+        updater: StoreUpdater,
+        session: DbSession,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        loops = _asked(updater, monkeypatch)
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        updater.run_timer(session)
+        assert loops == [STORE_UPDATE_JOB]
+        update.acted_at = datetime.now(UTC)
+        session.flush()
+        updater.run_timer(session)
+        assert loops == [STORE_UPDATE_JOB]
+
+    def test_one_the_server_made_tells_the_conditions_and_runs_once_it_commits(
+        self,
+        container: ServiceContainer,
+        updater: StoreUpdater,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        loops = _asked(updater, monkeypatch)
+        told = _tells(container)
+
+        with scoped_session(container):
+            made = container.store_update_service().make_restart()
+            assert made is not None
+            updater.made(made)
+            assert (loops, told) == ([], [])
+
+        assert STORE_UPDATE_JOB in loops
+        assert f"{START_JOB}:{RELEASE_KEY}" in loops
+        assert told == [None]
+
+
 def _at_lift(db: DbSession, *, asked: bool = False) -> StoreUpdate:
     """An update at its lift: the store reset and its tree reconciled, or its
     lift asked."""
@@ -1557,7 +1768,7 @@ class TestReconciled:
         loops = _asked(updater, monkeypatch)
 
         with scoped_session(updater._container) as db:
-            updater.reconciled(db)
+            updater.reconciled(db, fresh=True)
 
         reconciled = _update(session, update.id)
         assert reconciled.reconciled_at is not None
@@ -1572,7 +1783,7 @@ class TestReconciled:
         session.flush()
         first = update.reconciled_at
 
-        updater.reconciled(session)
+        updater.reconciled(session, fresh=True)
 
         assert _update(session, update.id).reconciled_at == first
 
@@ -1598,7 +1809,7 @@ class TestReconciled:
                 lift(session, update)
             session.flush()
 
-        updater.reconciled(session)
+        updater.reconciled(session, fresh=True)
         clear_after_commit_callbacks()
 
         assert (
@@ -1607,6 +1818,54 @@ class TestReconciled:
             )
             is None
         )
+
+    def test_a_manifest_that_kept_its_shadow_is_no_resets(
+        self, updater: StoreUpdater, session: DbSession
+    ) -> None:
+        """A sidecar that kept its shadow is the store's before its stop."""
+        update = hold(session)
+        update.stopped_at = datetime.now(UTC)
+        session.flush()
+
+        updater.reconciled(session, fresh=False)
+        clear_after_commit_callbacks()
+
+        assert _update(session, update.id).reconciled_at is None
+
+    @pytest.mark.parametrize("fresh", [True, False])
+    def test_any_manifest_after_a_restarts_act_writes_it_and_runs_the_sequence(
+        self,
+        updater: StoreUpdater,
+        session: DbSession,
+        monkeypatch: pytest.MonkeyPatch,
+        fresh: bool,
+    ) -> None:
+        """The sidecar keeps its shadow across a restart (DB 279)."""
+        update = hold(session, StoreUpdateAct.RESTART)
+        update.acted_at = datetime.now(UTC)
+        session.flush()
+        loops = _asked(updater, monkeypatch)
+
+        with scoped_session(updater._container) as db:
+            updater.reconciled(db, fresh=fresh)
+
+        reconciled = _update(session, update.id)
+        assert reconciled.reconciled_at is not None
+        assert reconciled.reconciled_at >= update.acted_at
+        assert reconciled.stopped_at is None
+        assert loops == [STORE_UPDATE_JOB]
+
+    @pytest.mark.parametrize("fresh", [True, False])
+    def test_a_manifest_before_a_restarts_act_writes_nothing(
+        self, updater: StoreUpdater, session: DbSession, fresh: bool
+    ) -> None:
+        """The old pod's sidecar, or the new one's before `acted_at`."""
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        updater.reconciled(session, fresh=fresh)
+        clear_after_commit_callbacks()
+
+        assert _update(session, update.id).reconciled_at is None
 
 
 def _committed_people(container: ServiceContainer) -> tuple[uuid.UUID, uuid.UUID]:
@@ -2020,6 +2279,86 @@ class TestSequence:
             "the hold lifted",
         )
         assert _committed(container, update_id).reconciled_at is None
+        coordinator.shutdown()
+
+
+class TestRestartSequence:
+    def test_a_restart_holds_from_its_row_to_the_sidecars_first_manifest_after_its_act(
+        self,
+        committed_app: Flask,
+        committed_fake: ServedFakeController,
+        supervise: Supervise,
+    ) -> None:
+        """F172.2 and F172.3: the hold "Pilot is updating" while the store
+        restarts, its sidecar's manifest before the new pod is up no
+        reconcile of the restart's, and the one the restart asks for after
+        it, with the shadow the sidecar kept, the lift."""
+        container = committed_app.container
+        updater, starts, coordinator = _built(container, supervise)
+        _, soup_id = _committed_people(container)
+        sidecar = FakeSidecar(committed_app.test_client())
+        sidecar.connect()
+        assert sidecar.shadow
+        old = _pod(committed_fake)
+        # The new pod stays `starting`, the restart's wait with it.
+        committed_fake.settle_starts(STORE_ENVIRONMENT_ID, None)
+        coordinator.fire_startup()
+
+        with scoped_session(container):
+            made = container.store_update_service().make_restart()
+            assert made is not None
+            update_id = made.id
+            updater.made(made)
+        wait_until(
+            lambda: (
+                committed_fake.environment(STORE_ENVIRONMENT_ID).status == "starting"
+            ),
+            "the store restarting",
+        )
+        with scoped_session(container) as db:
+            codes = [
+                c.code for c in container.condition_service().conditions().conditions
+            ]
+            assert codes == ["store_update"]
+            soup = db.get_one(Project, soup_id)
+            held = _brain(container, db, soup, "chat", SessionState.STARTING)
+            starts.start_brain(db, soup, held, "start the chat")
+            held_id = held.id
+        assert _state(container, held_id).state_code == SessionState.HELD
+        sidecar.reconcile()
+        assert _committed(container, update_id).reconciled_at is None
+
+        committed_fake.set_status(STORE_ENVIRONMENT_ID, "running")
+        wait_until(
+            lambda: _committed(container, update_id).acted_at is not None,
+            "the store restarted",
+        )
+        assert _pod(committed_fake) > old
+        _folders(committed_fake)
+
+        def lifted() -> bool:
+            sidecar.drain()
+            return _committed(container, update_id).lifted_at is not None
+
+        wait_until(lifted, "the sidecar's manifest asked for, and the hold lifted")
+        sidecar.close()
+
+        lifted = _committed(container, update_id)
+        assert lifted.stopped_at is None
+        assert lifted.acted_at is not None and lifted.reconciled_at is not None
+        phases = [
+            lifted.made_at,
+            lifted.acted_at,
+            lifted.reconciled_at,
+            lifted.lifted_at,
+        ]
+        assert phases == sorted(phases)
+        assert _restarts(committed_fake) != []
+        assert committed_fake.environment(STORE_ENVIRONMENT_ID).resets == 0
+        wait_until(
+            lambda: _state(container, held_id).state_code == SessionState.RUNNING,
+            "the held chat started",
+        )
         coordinator.shutdown()
 
 

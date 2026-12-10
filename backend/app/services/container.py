@@ -61,6 +61,7 @@ from app.services.environment_pool import EnvironmentPool
 from app.services.environment_room import EnvironmentRoom
 from app.services.environment_service import EnvironmentService
 from app.services.environment_store import EnvironmentStore
+from app.services.environment_store_refresh import StoreRefresh
 from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
@@ -546,6 +547,15 @@ class ServiceContainer(containers.DeclarativeContainer):
         environment_store=environment_store,
     )
     register_for_background_startup(lambda c: c.store_updater())
+    # The store's refresh (F172), the upkeep sweep's rule for the store.
+    environment_store_refresh = providers.Singleton(
+        StoreRefresh,
+        container=__self__,
+        upkeep=environment_upkeep,
+        environment_store=environment_store,
+        store_updater=store_updater,
+    )
+    register_for_background_startup(lambda c: c.environment_store_refresh())
 
     # Task service - in-memory task management
     task_service = providers.Singleton(

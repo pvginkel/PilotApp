@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.app_config import HaltSetting
 from app.database import scoped_session
 from app.models import UsageReading, User, WindowShare
-from app.models.reference import UsageWindow
+from app.models.reference import StoreUpdateAct, UsageWindow
 from app.services.condition_service import CONDITIONS_JOB, ConditionService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
@@ -237,10 +237,13 @@ class TestConditionService:
             "setting": None,
         }
 
+    @pytest.mark.parametrize("act", list(StoreUpdateAct))
     def test_the_stores_update_holds_until_its_lift(
-        self, conditions: ConditionService, session: DbSession
+        self, conditions: ConditionService, session: DbSession, act: StoreUpdateAct
     ) -> None:
-        update = hold(session)
+        """ "Pilot is updating" on the gold bar, whatever the act: a restart
+        holds as an update does (F172.3)."""
+        update = hold(session, act)
         assert [c.code for c in conditions.conditions().conditions] == ["store_update"]
 
         lift(session, update)
