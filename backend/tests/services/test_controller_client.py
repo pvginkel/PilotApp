@@ -29,6 +29,7 @@ from app.services.controller_client import (
     ControllerUnreachable,
     ControllerUsageReading,
     ControllerUsageWindow,
+    DeclaredRepo,
     EnvironmentStatus,
     FileContent,
     GoneFrame,
@@ -44,7 +45,7 @@ from app.services.controller_client import (
     UsageFrame,
 )
 from app.services.controller_outage import ControllerOutage
-from app.services.fake_controller import CLIENT_NAME, FinishOutcome
+from app.services.fake_controller import CLIENT_NAME, CLONE_HOST, FinishOutcome
 from app.services.health_service import CheckStatus, HealthService
 from tests.support.fake_controller import (
     FAKE_CONTROLLER_TOKEN,
@@ -54,6 +55,25 @@ from tests.support.fake_controller import (
 from tests.support.tls import InventedCa, invent_ca
 
 ENV = "example-env-1"
+
+_ENVIRONMENT = {
+    "envId": ENV,
+    "repo": "example/Example",
+    "repos": [
+        {
+            "url": "https://github.com/example/Example.git",
+            "dir": "/work/Example",
+            "shared": False,
+            "ref": "main",
+        }
+    ],
+    "status": "stopped",
+    "mode": "normal",
+    "setupRunning": False,
+    "capabilities": {"capacityExempt": {"enabled": False}},
+    "lastEnvActivity": None,
+}
+"""An environment as the controller writes it, for a scripted answer."""
 
 
 @pytest.fixture
@@ -177,6 +197,51 @@ class TestControllerClient:
         assert (a.mode, a.last_env_activity) == ("normal", used)
         assert (b.mode, b.last_env_activity) == ("recovery", None)
         assert c.last_env_activity is not None and c.last_env_activity >= before
+
+    def test_list_environments_reads_each_ones_declared_repos(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(
+            "env-a",
+            repo="example/RecipeBox",
+            extras=[
+                {
+                    "url": "git@github.com:example/RecipeBoxSpecs.git",
+                    "dir": "/work/specs",
+                    "shared": True,
+                }
+            ],
+        )
+        fake_controller.add_environment("env-b", repo="example/Other")
+
+        a, b = controller_client.list_environments().items
+
+        assert a.repos == [
+            DeclaredRepo(
+                url=f"{CLONE_HOST}/example/RecipeBox.git",
+                dir="/work/RecipeBox",
+                shared=False,
+            ),
+            DeclaredRepo(
+                url="git@github.com:example/RecipeBoxSpecs.git",
+                dir="/work/specs",
+                shared=True,
+            ),
+        ]
+        assert [repo.dir for repo in b.repos] == ["/work/Other"]
+
+    def test_an_environment_declaring_no_repo_does_not_parse(
+        self, health_service: HealthService
+    ) -> None:
+        environment = {**_ENVIRONMENT, "repos": []}
+        body = [json.dumps({"items": [environment], "unprojectable": []}).encode()]
+        headers = [("Content-Type", "application/json")]
+        with _scripted("200 OK", headers, body) as url:
+            client = ControllerClient(url, "t", health_service, ControllerOutage())
+            with pytest.raises(ExternalServiceException) as caught:
+                client.list_environments()
+
+        assert caught.value.cause.startswith("the controller's answer does not parse")
 
     def test_list_environments_gives_one_in_a_status_pilot_does_not_know_as_reported(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -608,15 +673,7 @@ class TestControllerClient:
     def test_a_restart_answer_without_its_wait_verdict_is_a_failing_upstream(
         self, health_service: HealthService, header: str | None
     ) -> None:
-        environment = {
-            "envId": ENV,
-            "repo": "example/Example",
-            "status": "running",
-            "mode": "normal",
-            "setupRunning": False,
-            "capabilities": {"capacityExempt": {"enabled": False}},
-            "lastEnvActivity": None,
-        }
+        environment = {**_ENVIRONMENT, "status": "running"}
         headers = [("Content-Type", "application/json")]
         if header is not None:
             headers.append((WAIT_HEADER, header))
@@ -1805,15 +1862,7 @@ class TestControllerClient:
     def test_the_fleet_stream_skips_the_channels_pilot_does_not_read(
         self, health_service: HealthService
     ) -> None:
-        environment = {
-            "envId": ENV,
-            "repo": "example/Example",
-            "status": "stopped",
-            "mode": "normal",
-            "setupRunning": False,
-            "capabilities": {"capacityExempt": {"enabled": False}},
-            "lastEnvActivity": None,
-        }
+        environment = _ENVIRONMENT
         body = [
             b": keepalive\n\n",
             b'event: notification\nid: 7\ndata: {"envId":"x","message":"hi"}\n\n',

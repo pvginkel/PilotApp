@@ -94,6 +94,7 @@ from app.services.quota_overrule_service import QuotaOverruleService
 from app.services.quota_week_service import QuotaWeekService
 from app.services.relay_service import RelayService
 from app.services.relay_watchdog import RelayWatchdog
+from app.services.repository_index_service import RepositoryIndexService
 from app.services.repository_service import RepositoryService
 from app.services.scenario_service import ScenarioService
 from app.services.session_record_service import SessionRecordService
@@ -865,6 +866,16 @@ class ServiceContainer(containers.DeclarativeContainer):
     caller_environment_service = providers.Factory(
         CallerEnvironmentService,
         db=db_session,
+        controller_client=controller_client.provider,
+        controller_configured=providers.Callable(
+            lambda url: url is not None, app_config.provided.controller_url
+        ),
+    )
+    # Where each repository of the fleet sits (F173), read from the controller
+    # at each call; the client is built at the call, so the service is built
+    # without a controller
+    repository_index_service = providers.Factory(
+        RepositoryIndexService,
         controller_client=controller_client.provider,
         controller_configured=providers.Callable(
             lambda url: url is not None, app_config.provided.controller_url

@@ -995,6 +995,14 @@ class TestScope:
                 "envId": "env-9c41",
                 "name": "Recipes-1",
                 "repo": "example/RecipeBox",
+                "repos": [
+                    {
+                        "url": "https://github.com/example/RecipeBox.git",
+                        "dir": "/work/RecipeBox",
+                        "shared": False,
+                        "ref": "main",
+                    }
+                ],
                 "status": "stopped",
                 "mode": "normal",
                 "setupRunning": False,

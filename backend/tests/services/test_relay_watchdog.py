@@ -450,6 +450,14 @@ def _state(
         {
             "envId": env_id,
             "repo": "example/Example",
+            "repos": [
+                {
+                    "url": "https://github.com/example/Example.git",
+                    "dir": "/work/Example",
+                    "shared": False,
+                    "ref": "main",
+                }
+            ],
             "status": status,
             "mode": "normal",
             "pod": {"restartCount": restarts},

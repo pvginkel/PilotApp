@@ -20382,6 +20382,195 @@
         "title": "HeldRepositorySchema",
         "type": "object"
       },
+      "RepositoryIndexQuerySchema.fcf339c": {
+        "description": "The index's find.",
+        "properties": {
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A text the repository's `owner/Name` holds, case-blind, the slash included; without it, every repository",
+            "examples": [
+              "pilot"
+            ],
+            "title": "Q"
+          }
+        },
+        "title": "RepositoryIndexQuerySchema",
+        "type": "object"
+      },
+      "RepositoryIndexSchema.fcf339c": {
+        "description": "Where each repository of the fleet sits, read from KubeCoder now.",
+        "properties": {
+          "repositories": {
+            "description": "By name, case-blind; none where a find matches nothing",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryIndexSchema.fcf339c.IndexedRepositorySchema"
+            },
+            "title": "Repositories",
+            "type": "array"
+          },
+          "unprojectable": {
+            "description": "The ids of the environments KubeCoder could not read: a repository not answered may sit in one of them",
+            "examples": [
+              [
+                "example-ledger-4d5e6f"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unprojectable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories",
+          "unprojectable"
+        ],
+        "title": "RepositoryIndexSchema",
+        "type": "object"
+      },
+      "RepositoryIndexSchema.fcf339c.HolderGroupSchema": {
+        "description": "The environments of one repository that hold the repository.",
+        "properties": {
+          "environments": {
+            "description": "In KubeCoder's order",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryIndexSchema.fcf339c.RepositoryHolderSchema"
+            },
+            "title": "Environments",
+            "type": "array"
+          },
+          "own": {
+            "description": "Whether the repository they hold is their own",
+            "title": "Own",
+            "type": "boolean"
+          },
+          "repo": {
+            "description": "Their own repository, `owner/Name`",
+            "examples": [
+              "example/RecipeBox"
+            ],
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "own",
+          "environments"
+        ],
+        "title": "HolderGroupSchema",
+        "type": "object"
+      },
+      "RepositoryIndexSchema.fcf339c.IndexedRepositorySchema": {
+        "description": "A repository an environment holds, its own or one its\n`.kubecoder/config.yaml` clones beside it.",
+        "properties": {
+          "holders": {
+            "description": "The environments that hold it, by their own repository: the group whose own it is first, where it has one, then the others by repository, case-blind",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryIndexSchema.fcf339c.HolderGroupSchema"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
+          "repo": {
+            "description": "`owner/Name`, in the case of the environment that has it as its own, else of the first that holds it; a URL that is not GitHub's, as written",
+            "examples": [
+              "example/RecipeBoxSpecs"
+            ],
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "holders"
+        ],
+        "title": "IndexedRepositorySchema",
+        "type": "object"
+      },
+      "RepositoryIndexSchema.fcf339c.RepositoryHolderSchema": {
+        "description": "An environment holding the repository, and its checkout of it.",
+        "properties": {
+          "dir": {
+            "description": "The checkout's absolute folder in the environment",
+            "examples": [
+              "/work/RecipeBoxSpecs"
+            ],
+            "title": "Dir",
+            "type": "string"
+          },
+          "env_id": {
+            "description": "The environment's id",
+            "examples": [
+              "example-recipebox-1a2b3c"
+            ],
+            "title": "Env Id",
+            "type": "string"
+          },
+          "managed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client that manages it; null where none does",
+            "examples": [
+              "pilot"
+            ],
+            "title": "Managed By"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its display name; null where it has none",
+            "examples": [
+              "RecipeBox-2"
+            ],
+            "title": "Name"
+          },
+          "shared": {
+            "description": "Whether the checkout is its project's one clone, mounted into each of the project's environments",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "Its status in KubeCoder's words, a status Pilot does not know included",
+            "examples": [
+              "running"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "env_id",
+          "name",
+          "status",
+          "managed_by",
+          "dir",
+          "shared"
+        ],
+        "title": "RepositoryHolderSchema",
+        "type": "object"
+      },
       "RepositoryReadSchema.8c3a6c7": {
         "additionalProperties": false,
         "description": "What a read of one Repository's clone gave: the commits Pilot\nlacked.",
@@ -37477,6 +37666,106 @@
           }
         ],
         "summary": "Overrule the week's usage halt, as the signed-in person, now.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/repositories": {
+      "get": {
+        "description": "Returns:     200: The index, read from the controller now     401: No one is signed in     403: The caller lacks the editor role     409: No controller is configured     502: The controller did not answer, or failed",
+        "operationId": "get__api_repositories",
+        "parameters": [
+          {
+            "description": "A text the repository's `owner/Name` holds, case-blind, the slash included; without it, every repository",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A text the repository's `owner/Name` holds, case-blind, the slash included; without it, every repository",
+              "examples": [
+                "pilot"
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryIndexSchema.fcf339c"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the index of the fleet's repositories, or with `q` the repositories whose `owner/Name` holds it, case-blind, each with the environments that hold it, and the environments KubeCoder could not read.",
         "tags": [],
         "x-required-role": "editor"
       }

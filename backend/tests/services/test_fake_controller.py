@@ -14,7 +14,9 @@ from werkzeug.test import Client, TestResponse
 from app.services.controller_client import WAIT_HEADER, EnvironmentStatus
 from app.services.fake_controller import (
     CLIENT_NAME,
+    CLONE_HOST,
     ComposedImage,
+    ExtraRepo,
     FakeController,
     FakeControllerProblem,
 )
@@ -81,6 +83,7 @@ class TestFakeController:
         "verb",
         [
             "add-environment",
+            "set-extras",
             "remove-environment",
             "set-status",
             "set-exempt",
@@ -156,6 +159,70 @@ class TestFakeController:
         listing = http.get("/environments", headers=BEARER).get_json()
         assert [item["envId"] for item in listing["items"]] == ["env-2"]
         assert listing["unprojectable"] == ["env-1"]
+
+    def test_an_environment_lists_its_own_repository_alone_on_the_clone_host(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", repo="example/RecipeBox")
+
+        (item,) = http.get("/environments", headers=BEARER).get_json()["items"]
+
+        assert item["repos"] == [
+            {
+                "url": f"{CLONE_HOST}/example/RecipeBox.git",
+                "dir": "/work/RecipeBox",
+                "shared": False,
+                "ref": "main",
+            }
+        ]
+
+    def test_an_environments_extras_follow_its_own_and_an_edit_replaces_them(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        specs: ExtraRepo = {
+            "url": "https://github.com/example/RecipeBoxSpecs",
+            "dir": "/work/RecipeBoxSpecs",
+            "shared": True,
+        }
+        fake.add_environment("env-1", repo="example/RecipeBox", extras=[specs])
+
+        def extras() -> list[dict[str, object]]:
+            (item,) = http.get("/environments", headers=BEARER).get_json()["items"]
+            return item["repos"][1:]
+
+        assert extras() == [{**specs, "ref": None}]
+
+        edited = {"url": "git@github.com:example/Ledger.git", "dir": "/work/l"}
+        response = http.post(
+            "/fake/set-extras",
+            json={"env_id": "env-1", "extras": [{**edited, "shared": False}]},
+        )
+
+        assert response.status_code == 204
+        assert extras() == [{**edited, "shared": False, "ref": None}]
+        assert http.get("/environments/env-1", headers=BEARER).get_json()["repos"][
+            1:
+        ] == [{**edited, "shared": False, "ref": None}]
+
+    def test_an_environment_in_recovery_lists_its_own_repository_alone(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment(
+            "env-1",
+            repo="example/RecipeBox",
+            extras=[
+                {
+                    "url": "https://github.com/example/A",
+                    "dir": "/work/A",
+                    "shared": False,
+                }
+            ],
+        )
+        fake.set_mode("env-1", "recovery")
+
+        (item,) = http.get("/environments", headers=BEARER).get_json()["items"]
+
+        assert [repo["dir"] for repo in item["repos"]] == ["/work/RecipeBox"]
 
     def test_an_environment_is_served_in_the_status_given_until_none(
         self, fake: FakeController, http: Client

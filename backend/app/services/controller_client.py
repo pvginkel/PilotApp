@@ -156,6 +156,22 @@ class _Capabilities(_ControllerModel):
     capacity_exempt: _Enabled
 
 
+class DeclaredRepo(_ControllerModel):
+    """A repository an environment declares: its primary, or an extra its
+    `.kubecoder/config.yaml` lists."""
+
+    url: str
+    """The primary's on the deployment's clone host; an extra's as its
+    `config.yaml` writes it."""
+    dir: str
+    """The checkout's absolute folder in the pod: `/work/<Name>` for the
+    primary, `/work/<path>` for an extra, a shared one's where the pod mounts
+    the project's clone."""
+    shared: bool
+    """The project's one clone, mounted into each of its environments; never
+    the primary."""
+
+
 class ReportedEnvironment(_ControllerModel):
     """An environment as the controller projects it, its status in the
     controller's words. The fleet stream and its connect's list give one in a
@@ -167,6 +183,11 @@ class ReportedEnvironment(_ControllerModel):
     managed_by: str | None = None
     """The client that manages it, recorded by a create with `managed: true`."""
     repo: str
+    repos: Annotated[list[DeclaredRepo], Field(min_length=1)]
+    """Every repository it declares, its primary first, then its extras in
+    their declared order; one with no readable manifest, in `recovery` mode
+    among them, lists its primary alone. Read off the manifest on disk at each
+    read, so after an edit it may list what the pod has not cloned yet."""
     status: str
     mode: str
     """`normal`, its pod composed from its own `.kubecoder/config.yaml`, or

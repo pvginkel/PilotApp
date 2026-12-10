@@ -10,8 +10,9 @@ reads, writes, deletes and lists the files of an environment's `/work`,
 whatever its status, as the controller does off its share. A boxed headless
 session keeps the worker's rules: its create refused for a folder not on that
 tree or a pod without the sandbox profile, and a turn failing at its spawn
-once a folder of its box is gone. It serves the subscription's usage reading as a test sets it,
-on its route and as the fleet stream's `usage` frame. Its node's cap is a count of the
+once a folder of its box is gone. It lists each environment's declared repositories, its
+primary first and then the extras a test gives it. It serves the subscription's usage reading as a
+test sets it, on its route and as the fleet stream's `usage` frame. Its node's cap is a count of the
 environments holding a slot, which a stop frees and a create takes before any exemption is
 read. It restarts an environment onto a new pod, and serves its image drift, its last use
 and the timers' runs as a test sets them.
@@ -40,7 +41,8 @@ repo or mode, a folder there while a file is under it, and its path is
 normalised before it is checked; a write takes no `expectedSha256`, and a
 write or a delete is refused while the environment reads `provisioning` or
 `starting`, a bring-up under way, or `deleting`; a reset clears the tree, and a bring-up clones nothing
-into it. A box's roots on that tree are its cwd and its writable folders:
+into it. A primary's URL is on the fake's own clone host, `CLONE_HOST`, and an
+extra's `ref` is null. A box's roots on that tree are its cwd and its writable folders:
 `$HOME` and `/tmp`, writable roots of every box, are off it, so a read-only cwd
 meets no writable root but a listed folder. The usage reading is the one a
 verb last set, with no poll behind it.
@@ -148,6 +150,17 @@ _AT_REST: tuple[EnvironmentStatus, ...] = ("running", "error", "stopped", "delet
 """The statuses that end a wait: there, or none coming without a new op."""
 
 
+class ExtraRepo(TypedDict):
+    """A repository an environment's `.kubecoder/config.yaml` lists beside its
+    own, as the controller's `repos` gives it."""
+
+    url: str
+    """As the file writes it."""
+    dir: str
+    """The checkout's absolute folder in the pod, under `/work`."""
+    shared: bool
+
+
 class ComposedImage(TypedDict):
     """An image of a pod, named by what carries it there, as the drift route
     lists it."""
@@ -156,6 +169,10 @@ class ComposedImage(TypedDict):
     name: str
     image: str
 
+
+CLONE_HOST = "https://clone.example"
+"""The host the fake's environments clone their own repository from: an
+environment's primary is listed as `<CLONE_HOST>/<owner>/<Name>.git`."""
 
 CLIENT_NAME = "pilot"
 """The named client the fake's one credential authenticates as: what a managed
@@ -263,6 +280,9 @@ class FakeEnvironment:
     """Its pod's images whose tag moved on, until the pod is gone."""
     unchecked: list[ComposedImage] = field(default_factory=list)
     """Its pod's images whose tag got no answer, until the pod is gone."""
+    extras: list[ExtraRepo] = field(default_factory=list)
+    """The repositories its `config.yaml` lists beside its own, in its order;
+    listed while its mode is not `recovery`."""
 
     @property
     def holds_slot(self) -> bool:
@@ -289,12 +309,20 @@ class FakeEnvironment:
                 "restartExitCode": None,
             }
         last_use = datetime.now(UTC) if self.in_use else self.last_use
+        primary = {
+            "url": f"{CLONE_HOST}/{self.repo}.git",
+            "dir": f"{_WORK}/{self.repo.partition('/')[2]}",
+            "shared": False,
+            "ref": "main",
+        }
+        extras = [] if self.mode == "recovery" else self.extras
         return {
             "envId": self.env_id,
             "name": self.name,
             "managedBy": self.managed_by,
             "repo": self.repo,
             "ref": "main",
+            "repos": [primary, *({**extra, "ref": None} for extra in extras)],
             "status": self.served_status or self.status,
             "mode": self.mode,
             "statusReason": None,
@@ -538,6 +566,7 @@ class FakeController:
         }
         self._verbs: dict[str, Callable[..., Any]] = {
             "add-environment": self.add_environment,
+            "set-extras": self.set_extras,
             "remove-environment": self.remove_environment,
             "set-status": self.set_status,
             "set-exempt": self.set_exempt,
@@ -608,17 +637,33 @@ class FakeController:
         status: EnvironmentStatus = "stopped",
         exempt: bool = False,
         managed_by: str | None = None,
+        extras: list[ExtraRepo] | None = None,
     ) -> None:
-        """An environment of the fleet, managed by the client `managed_by`;
-        a `state` frame announces it."""
+        """An environment of the fleet, managed by the client `managed_by`,
+        its `config.yaml` listing `extras` beside its own repository; a
+        `state` frame announces it."""
         with self._changed:
             environment = FakeEnvironment(
-                env_id, name, repo, status, exempt, managed_by=managed_by
+                env_id,
+                name,
+                repo,
+                status,
+                exempt,
+                managed_by=managed_by,
+                extras=list(extras or []),
             )
             if status != "stopped":
                 environment.pod_started_at = self._new_pod_started_at()
             self._environments[env_id] = environment
             self._publish(self._state_frame(environment))
+
+    @validate_call
+    def set_extras(self, env_id: str, extras: list[ExtraRepo]) -> None:
+        """An edit of the environment's `config.yaml`: it lists `extras` beside
+        its own repository, which the next read of it lists, whatever its
+        status, with no restart and no frame."""
+        with self._changed:
+            self._environment(env_id).extras = list(extras)
 
     @validate_call
     def remove_environment(self, env_id: str) -> None:
@@ -641,8 +686,9 @@ class FakeController:
 
     @validate_call
     def set_mode(self, env_id: str, mode: str) -> None:
-        """The mode its pod was composed in, `normal` or `recovery`, or one
-        Pilot may not know; a `state` frame announces it."""
+        """The mode its pod was composed in, `normal` or `recovery`, in which
+        it lists its own repository alone, or one Pilot may not know; a
+        `state` frame announces it."""
         with self._changed:
             environment = self._environment(env_id)
             environment.mode = mode

@@ -66,6 +66,7 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
         from app.api.project_conversations import project_conversations_bp
         from app.api.projects import projects_bp
         from app.api.quota_overrules import quota_overrules_bp
+        from app.api.repositories import repositories_bp
         from app.api.sessions import sessions_bp
         from app.api.testing_record import testing_record_bp
         from app.api.tree import tree_bp
@@ -84,6 +85,7 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
         api_bp.register_blueprint(project_conversations_bp)
         api_bp.register_blueprint(projects_bp)
         api_bp.register_blueprint(quota_overrules_bp)
+        api_bp.register_blueprint(repositories_bp)
         api_bp.register_blueprint(sessions_bp)
         api_bp.register_blueprint(testing_record_bp)
         api_bp.register_blueprint(tree_bp)
