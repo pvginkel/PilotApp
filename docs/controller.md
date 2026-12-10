@@ -338,13 +338,20 @@ of environment <id>, due <iso>`). The rule reads the Sessions as committed.
 `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` is set; unset, the backend's start logs `The idle stop is off:
 ENVIRONMENT_IDLE_STOP_AFTER_SECONDS is unset`. Every 5 minutes it reads the fleet's list, whose last
 use is as of the read. Of each environment `running` there, not exempt, neither the store nor the
-one a create replaced, and whose last use, KubeCoder's, is set and at least the threshold old, it
-stops the one in its reach: Pilot does not hold it (`pilot_holds`: no claim of Pilot's there, and no
-Session `running`, `starting` or `held` there, read under its row's lock where Pilot has a row, a
-row another transaction holds counting as held), and no other client manages it, its `managedBy`
-null or its row one of Pilot's own. One of Pilot's own that another client starts again once the
+one a create replaced, whose last use, KubeCoder's, is set and at least the threshold old, and whose
+pod's start, where the list gives one, is the threshold old too, it stops the one in its reach:
+Pilot does not hold it (`pilot_holds`: no claim of Pilot's there, and no Session `running`,
+`starting` or `held` there, read under its row's lock where Pilot has a row, a row another
+transaction holds counting as held), and no other client manages it, its `managedBy` null or its
+row one of Pilot's own. One of Pilot's own that another client starts again once the
 claim's stop has stopped it takes no claim, so the shutdown timer is never armed on it: it is in the
 idle stop's reach, and stopped once it has stood unused for the threshold (D322).
+KubeCoder records no use at a start, so the pod's start counts with its last use (D323): an
+environment last used days ago that someone starts outside Pilot, from KubeCoder's UI, `kc`, the
+fleet tools or a KubeCoder timer's run, stands the threshold from its start before the idle stop
+reaches it, where it would otherwise be stopped at the next round, before anyone is in it. A new pod
+delays the stop the same way; a container's restart in the same pod moves nothing. The room made at
+the node's cap keeps its order by KubeCoder's last use alone.
 Just before the stop it reads the environment's sessions: one `working` leaves it running
 (`Environment <id> idle since <iso> is left running: <names> working`), and so does a read the
 controller refuses. Each stop is logged (`Stopped idle environment <id>, last used <iso>`; a `404`,
@@ -486,7 +493,7 @@ cap, last used <iso>`, `never` for none), and recorded nowhere.
 | `CONTROLLER_CA_FILE` | empty | a PEM file of the CAs that verify the controller's certificate; empty leaves it to requests' own trust, and a path that is no file fails the app's start |
 | `ENVIRONMENT_STOP_AFTER_SECONDS` | 1800 | how long an environment Pilot started stands with no Session running or starting there before the claim's stop stops it; above 0 |
 | `ENVIRONMENT_DELETE_AFTER_SECONDS` | 604800 | how long an environment of the pool stands free before the delete timer deletes it, 7 days; above 0 |
-| `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` | unset | how long a running environment Pilot does not hold stands unused, by KubeCoder's last use, before the idle stop stops it; above 0; unset, the idle stop is off |
+| `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` | unset | how long a running environment Pilot does not hold stands unused, by KubeCoder's last use and its pod's start, before the idle stop stops it; above 0; unset, the idle stop is off |
 
 Each deployed stage's are in [`deployment.md`](deployment.md). The dev stack runs with no controller
 unless `backend/.env` sets one, as the fleet's live check does against KubeCoder's dev stage

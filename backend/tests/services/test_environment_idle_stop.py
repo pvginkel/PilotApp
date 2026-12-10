@@ -4,7 +4,8 @@ not hold (design 6 decisions 5 and 7; F171.1 to F171.3; DB 649's first case).
 The rules that protect the most: what another client manages, what KubeCoder
 exempts, the store, and what Pilot holds are never stopped
 (`test_..._is_never_stopped`), nor one with a session working, nor one whose
-sessions could not be read (`TestIdleStop`)."""
+sessions could not be read, nor one whose pod started within the threshold
+(`TestIdleStop`; D323)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -78,9 +79,11 @@ def _unused_for(
     exempt: bool = False,
     managed_by: str | None = None,
 ) -> datetime:
-    """A running environment of the fleet, last used `hours` ago; that use."""
+    """A running environment of the fleet, last used `hours` ago, its pod
+    started a day before that use; that use."""
     fake.add_environment(env_id, status="running", exempt=exempt, managed_by=managed_by)
     last_use = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=hours)
+    fake.environment(env_id).pod_started_at = last_use - timedelta(days=1)
     fake.last_use(env_id, at=last_use)
     return last_use
 
@@ -136,6 +139,53 @@ class TestIdleStop:
         idle.run(session)
 
         assert fake_controller.calls == [LISTED]
+
+    @pytest.mark.parametrize("hours", [0, 1.9])
+    def test_one_whose_pod_started_more_recently_is_left(
+        self,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        hours: float,
+    ) -> None:
+        # Started outside Pilot, or onto a new pod: KubeCoder records no use
+        # at a start, and the start buys the threshold (D323).
+        _unused_for(fake_controller, hours=72)
+        fake_controller.environment(ENV).pod_started_at = datetime.now(UTC).replace(
+            microsecond=0
+        ) - timedelta(hours=hours)
+
+        idle.run(session)
+
+        assert fake_controller.calls == [LISTED]
+        assert fake_controller.environment(ENV).status == "running"
+
+    def test_one_whose_pod_started_the_threshold_ago_is_stopped(
+        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+    ) -> None:
+        last_use = _unused_for(fake_controller, hours=72)
+        fake_controller.environment(ENV).pod_started_at = datetime.now(UTC).replace(
+            microsecond=0
+        ) - timedelta(hours=2, minutes=1)
+
+        with listening("app.services.environment_idle_stop") as log:
+            idle.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
+        # Logged with its last use, KubeCoder's (F171.2).
+        assert log.matching(r"Stopped idle environment .*") == [
+            f"Stopped idle environment {ENV}, last used {last_use.isoformat()}"
+        ]
+
+    def test_one_whose_pod_start_the_list_does_not_give_goes_by_its_last_use(
+        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+    ) -> None:
+        _unused_for(fake_controller)
+        fake_controller.environment(ENV).pod_started_at = None
+
+        idle.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
 
     def test_one_never_used_is_left(
         self, idle: IdleStop, fake_controller: ServedFakeController, session: Session

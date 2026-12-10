@@ -9,9 +9,11 @@ where a stream frame's moves only when use starts or ends. Of each environment
 does not exempt, that is neither the store nor the one a `create` replaced
 (`EnvironmentStore`), and that Pilot does not hold: no claim of Pilot's on it,
 no Session `running`, `starting` or `held` there, read again under its row's
-lock where Pilot has a row. Its last use, KubeCoder's, must be the threshold
-old or more, never `null`; a live read of its sessions must then find none
-working, and a read the controller refuses stops nothing. One managed by Pilot's
+lock where Pilot has a row. Its last use, KubeCoder's, must be set, never
+`null`, and the threshold old or more, and so must its pod's start where the
+list gives one: a start outside Pilot, which KubeCoder records no use for, or a
+new pod buys the threshold (D323). A live read of its sessions must then find
+none working, and a read the controller refuses stops nothing. One managed by Pilot's
 own client is in reach once its claim has ended, as when another client
 started it again. Each environment is stopped once per round at most, the stop
 logged with its last use and counted, and recorded nowhere (649). With no
@@ -92,7 +94,7 @@ class IdleStop:
                 environment.status != "running"
                 or environment.exempt
                 or last_use is None
-                or read_at - last_use < self._idle_after
+                or read_at - _idle_since(environment, last_use) < self._idle_after
                 or self._store.is_a_store(db, environment.env_id)
             ):
                 continue
@@ -150,3 +152,11 @@ class IdleStop:
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
         return client
+
+
+def _idle_since(environment: ReportedEnvironment, last_use: datetime) -> datetime:
+    """The later of its last use and its pod's start, where the list gives one:
+    KubeCoder records no use at a start, so a start outside Pilot buys the
+    threshold, as does a new pod (D323)."""
+    started_at = environment.pod.started_at if environment.pod else None
+    return last_use if started_at is None else max(last_use, started_at)

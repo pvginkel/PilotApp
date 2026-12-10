@@ -511,7 +511,10 @@ class TestEnvironmentWiring:
         )
         client_of(container, fake_controller)
         fake_controller.add_environment("env-idle", status="running")
-        fake_controller.last_use("env-idle", at=datetime.now(UTC) - timedelta(hours=2))
+        unused_since = datetime.now(UTC) - timedelta(hours=2)
+        # Its pod started before that use: a start buys the threshold (D323).
+        fake_controller.environment("env-idle").pod_started_at = unused_since
+        fake_controller.last_use("env-idle", at=unused_since)
         assert isinstance(container.environment_idle_stop(), IdleStop)
         coordinator = container.lifecycle_coordinator()
         rounds = metric_value(TIMER_RUNS_TOTAL, timer=UPKEEP_TIMER, outcome="ok")
