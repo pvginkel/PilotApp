@@ -9968,7 +9968,6 @@ def _held_reason(
     )[run.id].held_reason
 
 
-@pytest.mark.usefixtures("continues")
 def _probe(
     starts: SessionStartService, db: DbSession, project: Project
 ) -> models.Session:
@@ -10106,6 +10105,7 @@ class TestStartOfAUseOnNoProject:
         assert row_locks(statements, "projects") == []
 
 
+@pytest.mark.usefixtures("continues")
 class TestClarify:
     """A pass that asked its writer places its clarification run on the run's
     conversation through the gate, and the run's continuation and it wait for
