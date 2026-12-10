@@ -30,7 +30,13 @@ A use answers:
 - what the browsers are told when what it shows moves (`moved`), when its
   run's row does (`run_moved`), when a record of it is written (`recorded`)
   and when a send to it fails (`send_failed`);
-- who reads its records, its Turns and its stream (`admit_reader`).
+- who reads its records, its Turns and its stream (`admit_reader`);
+- what follows a turn of it, however it ends: what it was writing let go
+  (`let_go`); what the end with its `result` does to it (`ended`) and the
+  server's next Turn once that left it `idle` (`next_turn`); what a stop
+  made elsewhere owes (`stopped`) and what follows the end of the turn a
+  stop left it under (`stopped_turn_ended`); and the message that carries
+  it on after its controller session was created anew (`carry_on`).
 """
 
 import uuid
@@ -43,8 +49,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
-from app.models import SessionKind
-from app.models.reference import RecordKind, Surface
+from app.models import SessionKind, Turn
+from app.models.reference import RecordKind, Surface, TurnCause
 from app.schemas.timeline import HeldReason
 
 if TYPE_CHECKING:
@@ -87,6 +93,34 @@ class Scope:
     """None for a create with its columns alone."""
     surface: Surface | None
     """None for a create Pilot's server hands no token (F5.5)."""
+
+
+@dataclass(frozen=True)
+class TurnEnd:
+    """The end of a Session's turn with its `result` (§9.2), as the relay
+    read it."""
+
+    turn: Turn
+    """The Turn it ended, its `error` written where it ended in one."""
+    at: datetime
+    """When it ended."""
+    result: str | None
+    """The `result`'s text."""
+    error: bool
+    """Whether it ended in an error."""
+    interrupted: bool
+    """Whether it ended interrupted."""
+    held: tuple[str, ...]
+    """The paths of the documents the Session was writing whose latest save
+    is still held, from the tree's root (`SessionUse.let_go`)."""
+
+
+@dataclass(frozen=True)
+class ServerTurn:
+    """A Turn the server sends a Session next, with no author."""
+
+    message: str
+    cause: TurnCause
 
 
 class SessionUse(ABC):
@@ -207,6 +241,45 @@ class SessionUse(ABC):
         decision 3): every caller the API's `editor` gate admitted. A use
         that admits fewer refuses by raising, with the status its routes
         document."""
+        return None
+
+    def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:
+        """At the end of a turn of `session`, however it ended, under its
+        lock: what it was writing let go, and the paths of the documents
+        whose latest save is still held, from the tree's root. None for a use
+        that writes no document."""
+        return ()
+
+    def ended(self, db: Session, session: AgentSession, end: TurnEnd) -> None:
+        """What the `end` of a turn of `session` with its `result` does to
+        it, under its lock and the rows `lock_turn_end` took, no later Turn
+        in flight and the Session not stopped before it: the relay wrote it
+        `idle`, or `stopped` when `end` was interrupted, by no one, and the
+        use may write it `failed` instead. Nothing more by default."""
+        return None
+
+    def next_turn(
+        self, db: Session, session: AgentSession, end: TurnEnd
+    ) -> ServerTurn | None:
+        """The server's next Turn of `session`, whose turn's `end` left it
+        `idle`, under the same locks: the relay sends it. None for none."""
+        return None
+
+    def stopped(self, db: Session, session: AgentSession) -> None:
+        """What `session` owes, stopped under its turn by a stop made
+        elsewhere, its environment stopped or gone under it, which nothing of
+        the server's retries; under its lock. Nothing by default."""
+        return None
+
+    def stopped_turn_ended(self, db: Session, session: AgentSession) -> None:
+        """What follows the end of the turn a stop left `session` under,
+        under its lock. Nothing by default."""
+        return None
+
+    def carry_on(self, db: Session, session: AgentSession) -> str | None:
+        """The message that carries `session` on once its controller session
+        was created anew after a Turn of it went out (§9.6, F71); None for the
+        relay's "continue"."""
         return None
 
 

@@ -277,7 +277,11 @@ class ServiceContainer(containers.DeclarativeContainer):
     session_uses = providers.Singleton(
         SessionUses,
         uses=providers.List(
-            providers.Singleton(ProjectChatUse, container=__self__),
+            providers.Singleton(
+                ProjectChatUse,
+                container=__self__,
+                create_refusals_max=app_config.provided.create_refusals_max,
+            ),
             providers.Singleton(ConversationUse, container=__self__),
             providers.Singleton(JobUse, container=__self__),
             providers.Singleton(WorkItemUse, container=__self__),
@@ -521,9 +525,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         environment_service=environment_service,
         work_slots=work_slots,
         pilot_server=pilot_server,
-        turn_end_reads=turn_end_read_service,
         chat_closes=chat_close_service,
-        create_refusals_max=app_config.provided.create_refusals_max,
     )
     register_for_background_startup(lambda c: c.relay_service())
     # The relays' watchdog, on the fleet stream (design 2 §9.3); its timer

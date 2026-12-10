@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
-from app.models import Project, User
+from app.models import Item, Project, User
 from app.models.reference import ProjectState, RecordKind, SessionState, Surface
+from app.services.brief_service import RESTARTED
 from app.services.container import ServiceContainer
 from app.services.handing import Sides
 from app.services.session_use import Pooled, Scope
@@ -23,6 +24,7 @@ from app.services.work_item_use import WorkItemUse
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import open_chat
 from tests.support.statements import row_locks, sent
+from tests.support.uses import turn_end
 
 
 def _session(db: DbSession, project: Project) -> models.Session:
@@ -222,3 +224,67 @@ class TestWhatTheBrowsersAreTold:
                 f"draft-{project.number}/timeline.json", views.timeline(project).hash
             )
         ]
+
+
+def _run(container: ServiceContainer, project: Project) -> models.Session:
+    """A work item's run, placed with its Work, `idle` at its turn's end."""
+    db = container.db_session()
+    run = _session(db, project)
+    container.record_service().place_work(project, run, "Renaming the badge")
+    run.state_code = SessionState.IDLE
+    return run
+
+
+class TestItsTurnsEnd:
+    """Its turn's end in error fails it, and one under its project's pause
+    leaves it open, its nudge owed (F125; F141.3; DB 232); a restart carries
+    it on with its brief again (F71); a `work` Session with no Work, the
+    testing routes' project session, has no run to end. The ends' own
+    outcomes: the relay's tests."""
+
+    def test_a_turn_ended_in_error_fails_it(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        db = container.db_session()
+        run = _run(container, project)
+
+        WorkItemUse(container).ended(db, run, turn_end(db, run, error=True))
+
+        assert run.state_code == SessionState.FAILED
+
+    def test_one_under_its_projects_pause_leaves_it_open_its_nudge_owed(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        db = container.db_session()
+        project.paused = True
+        run = _run(container, project)
+        end = turn_end(db, run)
+
+        WorkItemUse(container).ended(db, run, end)
+
+        assert (run.state_code, run.nudge_owed_at) == (SessionState.IDLE, end.at)
+        assert db.get_one(Item, run.id).done_at is None
+
+    def test_a_work_session_with_no_work_is_left_as_the_relay_wrote_it(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        run.state_code = SessionState.IDLE
+        use = WorkItemUse(container)
+
+        use.ended(session, run, turn_end(session, run, error=True))
+
+        assert run.state_code == SessionState.IDLE
+        assert use.carry_on(session, run) is None
+
+    def test_a_restart_carries_its_run_on_with_its_brief_again(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        db = container.db_session()
+        run = _run(container, project)
+        turn_end(db, run, "Rename the badge")
+
+        carried_on = WorkItemUse(container).carry_on(db, run)
+
+        assert carried_on is not None
+        assert carried_on.startswith(RESTARTED)

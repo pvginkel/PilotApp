@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
-from app.models import Project, Turn, User
+from app.models import Item, Project, Turn, User
 from app.models.reference import (
     ProjectState,
     RecordKind,
@@ -27,10 +27,13 @@ from app.services.brief_service import PLAN_SKILL
 from app.services.container import ServiceContainer
 from app.services.handing import Sides
 from app.services.job_use import JobUse
+from app.services.session_use import ServerTurn
 from app.services.start_gate import WorkSlots
+from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.pilot_notes import a_turn, noted
 from tests.support.statements import row_locks, sent
+from tests.support.uses import turn_end
 
 OFFERED = """---
 title: Put the key into OpenBao
@@ -323,3 +326,62 @@ class TestWhatTheBrowsersAreTold:
                 container.view_service().timeline(project).hash,
             )
         ]
+
+
+class TestItsTurnsEnd:
+    """A save of its own still held at its turn's end gets the server's
+    follow-up turn, and its work item is done at its last turn's end, the
+    follow-up's when it gets one (F79; design 3 §5.1); a pass stopped by a
+    stop made elsewhere owes the debrief's notice of the run it followed (DB
+    609). The ends' own outcomes: `TestFollowUpTurn` and
+    `TestDebriefNoticeAtThePassEnd` in the relay's tests."""
+
+    HELD = ("Projects/camp-site/notes.md",)
+
+    def test_a_save_still_held_gets_the_follow_up_turn(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        db = container.db_session()
+        run = _job(container, project, WorkTrigger.SETUP)
+        end = turn_end(db, run, held=self.HELD)
+
+        assert JobUse(container).next_turn(db, run, end) == ServerTurn(
+            container.brief_service().follow_up(self.HELD), TurnCause.FOLLOW_UP
+        )
+
+    def test_its_work_item_is_done_at_its_last_turns_end(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        db = container.db_session()
+        run = _job(container, project, WorkTrigger.SETUP)
+        use = JobUse(container)
+
+        use.ended(db, run, turn_end(db, run, held=self.HELD))
+        followed = db.get_one(Item, run.id).done_at
+        use.ended(db, run, turn_end(db, run))
+
+        assert followed is None
+        assert db.get_one(Item, run.id, populate_existing=True).done_at is not None
+
+    @pytest.mark.parametrize(
+        ("trigger", "owed"),
+        [(WorkTrigger.WORKER_TURN_ENDED, True), (WorkTrigger.SETUP, False)],
+    )
+    def test_a_pass_stopped_elsewhere_owes_its_notice_once_this_commits(
+        self,
+        container: ServiceContainer,
+        project: Project,
+        trigger: WorkTrigger,
+        owed: bool,
+    ) -> None:
+        db = container.db_session()
+        run = _job(container, project, trigger)
+        clear_after_commit_callbacks()
+
+        JobUse(container).stopped(db, run)
+
+        waiting = {
+            type(callback).__name__ for callback in after_commit_module._callbacks.get()
+        }
+        clear_after_commit_callbacks()
+        assert ("_PassStopped" in waiting) is owed

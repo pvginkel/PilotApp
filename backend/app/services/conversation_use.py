@@ -9,6 +9,9 @@ Pilot's store surface, which a finished project's goes without (F5.5). Its
 turns hold no Block. A send, a resume and a turn's end take its project's
 row before its Session's, shared. A move of its state and a failed send tell
 its project's screens, and a record `chat.md` shows moves that file's hash.
+Its turn's end lets go of the documents it was writing (the engine's turn
+end) and gets the server's follow-up turn while a save of its own is still
+held (F79; design 3 §5.1).
 """
 
 from typing import TYPE_CHECKING, Any
@@ -18,13 +21,14 @@ from sqlalchemy.orm import Session
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind
 from app.schemas.timeline import HeldReason
+from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (
     lock_project,
     project_changed,
     project_scope,
     transcript_recorded,
 )
-from app.services.session_use import Scope, SessionUse
+from app.services.session_use import Scope, ServerTurn, SessionUse, TurnEnd
 from app.services.start_gate import CONVERSATION_KIND
 
 if TYPE_CHECKING:
@@ -70,3 +74,13 @@ class ConversationUse(SessionUse):
         """Its project's change: a conversation's title on the timeline reads
         every Turn's words, the failed one's among them (DB 641)."""
         project_changed(self._container, session)
+
+    def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:
+        """The engine's turn end (`let_go`)."""
+        return let_go(self._container, session)
+
+    def next_turn(
+        self, db: Session, session: AgentSession, end: TurnEnd
+    ) -> ServerTurn | None:
+        """The follow-up turn (`follow_up`)."""
+        return follow_up(self._container, session, end)

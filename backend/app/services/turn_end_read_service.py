@@ -67,7 +67,6 @@ from app.services.refusal_waits import (
 )
 from app.services.session_record_service import SessionRecordService
 from app.services.session_stream_service import SessionStreamService
-from app.services.start_gate import WORK_KIND
 from app.services.supervisor import LoopHandle, Supervisor
 from app.utils.after_commit import after_commit
 
@@ -168,12 +167,12 @@ class TurnEndReadService:
         )
 
     def run_closed(self, db: Session, session: AgentSession) -> None:
-        """The Session's work item closed for good, or its turn ended since,
-        in the caller's transaction, which holds the Session: where it is a
-        worker's run so closed whose stopped turn has ended, the documents it
+        """The worker's Session's work item closed for good, or its turn ended
+        since, in the caller's transaction, which holds the Session: where it
+        is a run so closed whose stopped turn has ended, the documents it
         registered are read once that commits (DB 349). No job follows them
         (`_settled`)."""
-        if session.kind_code == WORK_KIND and _owed(db, session.id):
+        if _owed(db, session.id):
             after_commit(_ReadStart(self, session.id))
 
     def read(self, session_id: uuid.UUID, handle: LoopHandle) -> None:

@@ -140,6 +140,15 @@ def _built(
     )
     slots = WorkSlots(work_max=3, project_max=3)
     pilot_server = PilotServer(None)
+    container.turn_end_read_service.override(
+        providers.Object(
+            TurnEndReadService(
+                container=container,
+                supervisor=supervisor,
+                session_streams=container.session_stream_service(),
+            )
+        )
+    )
     relays = RelayService(
         container=container,
         supervisor=supervisor,
@@ -147,18 +156,12 @@ def _built(
         environment_service=environments,
         work_slots=slots,
         pilot_server=pilot_server,
-        turn_end_reads=TurnEndReadService(
-            container=container,
-            supervisor=supervisor,
-            session_streams=container.session_stream_service(),
-        ),
         chat_closes=ChatCloseService(
             container=container,
             supervisor=supervisor,
             session_streams=container.session_stream_service(),
             close_after_seconds=3300,
         ),
-        create_refusals_max=3,
     )
     starts = SessionStartService(
         container=container,

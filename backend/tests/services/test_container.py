@@ -81,6 +81,7 @@ from app.services.relay_watchdog import WATCHDOG_TIMER, RelayWatchdog
 from app.services.session_start_service import NUDGE, SessionStartService
 from app.services.store_updater import StoreUpdater
 from app.services.supervisor import TIMER_RUNS_TOTAL, Supervisor
+from app.services.turn_end_read_service import TurnEndReadService
 from app.services.usage_halts import TIMER as USAGE_TIMER
 from app.services.usage_halts import UsageWatcher
 from app.services.wait_batcher import WaitBatcher
@@ -867,6 +868,7 @@ class TestNudgeWiring:
         assert isinstance(container.usage_watcher(), UsageWatcher)
         assert isinstance(container.halt_file_service(), HaltFileService)
         assert isinstance(container.session_start_service(), SessionStartService)
+        assert isinstance(container.turn_end_read_service(), TurnEndReadService)
         coordinator = container.lifecycle_coordinator()
 
         coordinator.fire_startup()

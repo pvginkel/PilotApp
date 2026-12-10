@@ -3,6 +3,8 @@ a test says otherwise, for the tests that place work items or talk to Pilot
 through a surface of Pilot's: its loops never run, and its creates hand no
 MCP server."""
 
+from dependency_injector import providers
+
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.environment_pool import EnvironmentPool
@@ -60,6 +62,15 @@ def configured_starts_and_relays(
     )
     slots = WorkSlots(work_max=3, project_max=project_max)
     pilot_server = PilotServer(None)
+    container.turn_end_read_service.override(
+        providers.Object(
+            TurnEndReadService(
+                container=container,
+                supervisor=supervisor,
+                session_streams=container.session_stream_service(),
+            )
+        )
+    )
     relays = RelayService(
         container=container,
         supervisor=supervisor,
@@ -67,18 +78,12 @@ def configured_starts_and_relays(
         environment_service=environments,
         work_slots=slots,
         pilot_server=pilot_server,
-        turn_end_reads=TurnEndReadService(
-            container=container,
-            supervisor=supervisor,
-            session_streams=container.session_stream_service(),
-        ),
         chat_closes=ChatCloseService(
             container=container,
             supervisor=supervisor,
             session_streams=container.session_stream_service(),
             close_after_seconds=3300,
         ),
-        create_refusals_max=3,
     )
     starts = SessionStartService(
         container=container,

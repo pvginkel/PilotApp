@@ -19,12 +19,18 @@ from app.models.reference import (
     RecordKind,
     SessionState,
     Surface,
+    TurnCause,
 )
 from app.services.container import ServiceContainer
 from app.services.project_chat_use import ProjectChatUse
-from app.services.session_use import Box, Scope
+from app.services.session_use import Box, Scope, ServerTurn
 from tests.support.chats import open_chat
 from tests.support.statements import row_locks, sent
+from tests.support.uses import turn_end
+
+
+def _use(container: ServiceContainer) -> ProjectChatUse:
+    return ProjectChatUse(container, create_refusals_max=3)
 
 
 def _session(db: DbSession, project: Project) -> models.Session:
@@ -47,7 +53,7 @@ class TestScope:
         project.state_code, project.slug = ProjectState.OPEN, "soup-club"
         run = _session(session, project)
 
-        assert ProjectChatUse(container).scope(session, run) == Scope(
+        assert _use(container).scope(session, run) == Scope(
             Box(
                 (
                     "PILOT_PROJECT=/work/Projects/soup-club",
@@ -64,7 +70,7 @@ class TestScope:
         project.state_code, project.slug = ProjectState.FINISHED, "soup-club"
         run = _session(session, project)
 
-        assert ProjectChatUse(container).scope(session, run) == Scope(
+        assert _use(container).scope(session, run) == Scope(
             Box(
                 (
                     "PILOT_PROJECT=/work/Projects/soup-club",
@@ -77,7 +83,7 @@ class TestScope:
     def test_a_chat_keeps_claude_codes_own_prompt_cache(
         self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
-        box = ProjectChatUse(container).scope(session, _session(session, project)).box
+        box = _use(container).scope(session, _session(session, project)).box
 
         assert box is not None
         assert not any(
@@ -93,16 +99,14 @@ class TestItsStart:
         self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         assert ProjectChatUse.in_store is True
-        assert (
-            ProjectChatUse(container).pool(session, _session(session, project)) is None
-        )
+        assert _use(container).pool(session, _session(session, project)) is None
 
     def test_its_caller_writes_its_turn(
         self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
         run = _session(session, project)
 
-        ProjectChatUse(container).brief(session, run, datetime.now(UTC))
+        _use(container).brief(session, run, datetime.now(UTC))
 
         assert run.turns == 0
         assert (
@@ -115,8 +119,8 @@ class TestItsStart:
         run = _session(session, project)
 
         assert (
-            ProjectChatUse(container).sides(session, run),
-            ProjectChatUse(container).start_failed(session, run),
+            _use(container).sides(session, run),
+            _use(container).start_failed(session, run),
         ) == (
             None,
             None,
@@ -130,7 +134,7 @@ class TestLocks:
         run = _session(session, project)
 
         with sent(session) as statements:
-            ProjectChatUse(container).lock(session, run)
+            _use(container).lock(session, run)
 
         assert row_locks(statements, "projects") == ["KEY SHARE"]
 
@@ -140,7 +144,7 @@ class TestLocks:
         run = open_chat(session, project, kind=ChatKind.DEFINITION)
 
         with sent(session) as statements:
-            ProjectChatUse(container).lock_turn_end(session, run)
+            _use(container).lock_turn_end(session, run)
 
         assert row_locks(statements, "projects") == ["KEY SHARE"]
 
@@ -152,7 +156,7 @@ class TestLocks:
         run = open_chat(session, project, kind=ChatKind.DEFINITION)
 
         with sent(session) as statements:
-            ProjectChatUse(container).lock_turn_end(session, run)
+            _use(container).lock_turn_end(session, run)
 
         assert row_locks(statements, "projects") == ["UPDATE"]
 
@@ -166,7 +170,7 @@ class TestWhatTheBrowsersAreTold:
         engine_events: list[EngineEvent],
     ) -> None:
         run = _session(session, project)
-        use = ProjectChatUse(container)
+        use = _use(container)
 
         with scoped_session(container) as db:
             use.moved(db, run)
@@ -186,7 +190,7 @@ class TestWhatTheBrowsersAreTold:
         run = _session(session, project)
 
         with scoped_session(container) as db:
-            ProjectChatUse(container).moved(db, run, state=True)
+            _use(container).moved(db, run, state=True)
 
         assert engine_events == [ProjectChanged(project.id)]
 
@@ -198,7 +202,7 @@ class TestWhatTheBrowsersAreTold:
         engine_events: list[EngineEvent],
     ) -> None:
         run = open_chat(session, project)
-        use = ProjectChatUse(container)
+        use = _use(container)
 
         with scoped_session(container) as db:
             use.recorded(db, run, RecordKind.RESULT, {"turn": 1})
@@ -210,3 +214,40 @@ class TestWhatTheBrowsersAreTold:
                 container.view_service().chat(project).hash,
             )
         ]
+
+
+class TestItsTurnsEnd:
+    """A save of its own still held at its turn's end gets the server's
+    follow-up turn (F79; design 3 §5.1); a definition chat gets Create only
+    where its draft is unattended and its refusals are not spent (DB 342):
+    the Create itself, `TestCreateAtTheTurnEnd` in the relay's tests."""
+
+    def test_a_save_still_held_gets_the_follow_up_turn(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        held = ("Projects/camp-site/notes.md",)
+
+        assert _use(container).next_turn(
+            session, run, turn_end(session, run, held=held)
+        ) == ServerTurn(container.brief_service().follow_up(held), TurnCause.FOLLOW_UP)
+
+    def test_its_refusals_spent_the_server_tries_create_no_more(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        """The bound is the use's own setting (DB 342): none of Create's
+        refusals went to the draft, and it tries no Create, which this draft,
+        with no text of its own, could not run."""
+        project.unattended = True
+        run = open_chat(session, project, kind=ChatKind.DEFINITION)
+        use = ProjectChatUse(container, create_refusals_max=0)
+
+        assert use.next_turn(session, run, turn_end(session, run)) is None
+
+    def test_an_attended_drafts_definition_chat_gets_no_turn(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        run = open_chat(session, project, kind=ChatKind.DEFINITION)
+
+        assert _use(container).next_turn(session, run, turn_end(session, run)) is None
+        assert project.state_code is ProjectState.DRAFT

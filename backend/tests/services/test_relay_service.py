@@ -82,6 +82,7 @@ from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import PilotServer, token_hash
 from app.services.pilot_store_service import Brain
 from app.services.pilot_work_service import Worker
+from app.services.project_chat_use import ProjectChatUse
 from app.services.project_uses import project_folder
 from app.services.relay_service import (
     CONTINUE,
@@ -107,6 +108,7 @@ from app.services.session_start_service import (
     START_JOB,
     SessionStartService,
 )
+from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnection
 from app.services.start_gate import WorkSlots
 from app.services.supervisor import LoopHandle, LoopRun
@@ -160,20 +162,40 @@ def _relay_service(
     container: ServiceContainer,
     supervise: Supervise,
     mcp_url: str | None = None,
-    create_refusals_max: int = 3,
+    create_refusals_max: int | None = None,
 ) -> tuple[RelayService, LifecycleCoordinator]:
     """The relays on a supervisor of their own; their re-creates hand Pilot's
     MCP server at `mcp_url`, none when it is None, and an unattended draft's
-    chat is sent `create_refusals_max` of Create's refusals. The container's
-    start is the one the job after a worker's turn starts through, its loops
-    never run."""
+    chat is sent `create_refusals_max` of Create's refusals, the setting's
+    where it is None. The container's start is the one the job after a
+    worker's turn starts through, and its turn-end reads the ones a work
+    item's run asks for; their loops never run."""
     supervisor, coordinator = supervise(container)
+    if create_refusals_max is not None:
+        chats = ProjectChatUse(container, create_refusals_max)
+        container.session_uses.override(
+            providers.Object(
+                SessionUses(
+                    chats if use.kind == chats.kind else use
+                    for use in container.session_uses()
+                )
+            )
+        )
     container.session_start_service.override(
         providers.Object(configured_starts(container, supervise))
     )
     environments = EnvironmentService(
         container=container,
         stop_after_seconds=STOP_AFTER.total_seconds(),
+    )
+    container.turn_end_read_service.override(
+        providers.Object(
+            TurnEndReadService(
+                container=container,
+                supervisor=supervisor,
+                session_streams=container.session_stream_service(),
+            )
+        )
     )
     relays = RelayService(
         container=container,
@@ -182,18 +204,12 @@ def _relay_service(
         environment_service=environments,
         work_slots=WorkSlots(work_max=3, project_max=3),
         pilot_server=PilotServer(mcp_url),
-        turn_end_reads=TurnEndReadService(
-            container=container,
-            supervisor=supervisor,
-            session_streams=container.session_stream_service(),
-        ),
         chat_closes=ChatCloseService(
             container=container,
             supervisor=supervisor,
             session_streams=container.session_stream_service(),
             close_after_seconds=3300,
         ),
-        create_refusals_max=create_refusals_max,
     )
     return relays, coordinator
 
@@ -1979,14 +1995,21 @@ class TestRelayTokens:
     def test_every_session_kinds_turn_keeps_its_result_lines_counts_and_cost(
         self,
         session: DbSession,
+        container: ServiceContainer,
         relays: RelayService,
         fake_controller: ServedFakeController,
         controller_session: str,
+        project: Project,
         idle: models.Session,
         kind: str,
     ) -> None:
         idle.kind_code = kind
         session.flush()
+        if kind == "job":
+            # A job is placed with its Work.
+            container.record_service().place_work(
+                project, idle, "Setting up", trigger=WorkTrigger.SETUP
+            )
         turn = _send(relays, session, idle)
         _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
 
@@ -4875,6 +4898,42 @@ class TestRelayOfAUseOnNoProject:
         assert row_locks(statements, "projects") == []
         assert session.get_one(Turn, turn.id).ended_at is not None
         assert idle.state_code == SessionState.STOPPED
+        assert engine_events == []
+
+    @pytest.mark.parametrize(
+        ("outcome", "state"),
+        [
+            ("success", SessionState.IDLE),
+            ("error", SessionState.IDLE),
+            ("interrupted", SessionState.STOPPED),
+        ],
+    )
+    def test_its_turns_end_takes_no_projects_row_and_tells_no_project(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        idle: models.Session,
+        person: User,
+        engine_events: list[EngineEvent],
+        outcome: FinishOutcome,
+        state: SessionState,
+    ) -> None:
+        """The relay's own end: the Session `idle`, or `stopped` when
+        interrupted, and nothing its use does not ask for."""
+        idle.kind_code = PROBE_KIND
+        session.flush()
+        turn = _send(relays, session, idle, "Book the hall", author=person)
+        _turn_of(fake_controller, controller_session, raw_turn("turn_text"), outcome)
+
+        with sent(session) as statements:
+            _relay(relays, idle)
+
+        assert row_locks(statements, "projects") == []
+        assert session.get_one(Turn, turn.id).ended_at is not None
+        assert idle.state_code == state
+        assert [t.id for t in _turns(session, idle)] == [turn.id]
         assert engine_events == []
 
 

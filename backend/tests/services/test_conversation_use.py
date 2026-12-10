@@ -13,11 +13,18 @@ from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.models import Project, Turn
-from app.models.reference import ProjectState, RecordKind, SessionState, Surface
+from app.models.reference import (
+    ProjectState,
+    RecordKind,
+    SessionState,
+    Surface,
+    TurnCause,
+)
 from app.services.container import ServiceContainer
 from app.services.conversation_use import ConversationUse
-from app.services.session_use import Box, Scope
+from app.services.session_use import Box, Scope, ServerTurn
 from tests.support.statements import row_locks, sent
+from tests.support.uses import turn_end
 
 
 def _session(db: DbSession, project: Project) -> models.Session:
@@ -163,3 +170,35 @@ class TestWhatTheBrowsersAreTold:
                 container.view_service().chat(project).hash,
             )
         ]
+
+
+class TestItsTurnsEnd:
+    """A save of its own still held at its turn's end gets the server's
+    follow-up turn, one per turn (F79; design 3 §5.1; D065)."""
+
+    HELD = ("Projects/camp-site/notes.md",)
+
+    def test_a_save_still_held_gets_the_follow_up_turn(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        end = turn_end(session, run, held=self.HELD)
+
+        assert ConversationUse(container).next_turn(session, run, end) == ServerTurn(
+            container.brief_service().follow_up(self.HELD), TurnCause.FOLLOW_UP
+        )
+
+    def test_a_follow_up_and_a_turn_that_holds_none_get_no_turn(
+        self, container: ServiceContainer, session: DbSession, project: Project
+    ) -> None:
+        run = _session(session, project)
+        use = ConversationUse(container)
+        follow_up = container.brief_service().follow_up(self.HELD)
+
+        assert use.next_turn(session, run, turn_end(session, run)) is None
+        assert (
+            use.next_turn(
+                session, run, turn_end(session, run, follow_up, held=self.HELD)
+            )
+            is None
+        )

@@ -7,16 +7,18 @@ Its Session still names a Project, since `sessions.project_id` is not null;
 nothing of its use's reads it."""
 
 import uuid
+from datetime import UTC, datetime
 
 from dependency_injector import providers
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Project, SessionKind
+from app.models import Project, SessionKind, Turn
 from app.models import Session as AgentSession
-from app.models.reference import SessionState, Surface
+from app.models.reference import SessionState, Surface, TurnCause
 from app.schemas.timeline import HeldReason
 from app.services.container import ServiceContainer
-from app.services.session_use import Scope, SessionUse, SessionUses
+from app.services.session_use import Scope, SessionUse, SessionUses, TurnEnd
 
 PROBE_KIND = "probe"
 """The tests' own Session Kind, written by `plug_in`."""
@@ -79,3 +81,36 @@ def probe_session(db: Session, project: Project) -> AgentSession:
     db.add(run)
     db.flush()
     return run
+
+
+def turn_end(
+    db: Session,
+    session: AgentSession,
+    message: str = "Book the hall",
+    *,
+    held: tuple[str, ...] = (),
+    error: bool = False,
+    interrupted: bool = False,
+) -> TurnEnd:
+    """The end of `session`'s next Turn, carrying `message` with no author,
+    written ended now, as the relay reads it; `held` the saves still held."""
+    at = datetime.now(UTC)
+    last = db.scalar(select(func.max(Turn.seq)).where(Turn.session_id == session.id))
+    turn = Turn(
+        session_id=session.id,
+        seq=(last or 0) + 1,
+        message=message,
+        started_at=at,
+        ended_at=at,
+        cause_code=TurnCause.BRIEF,
+    )
+    db.add(turn)
+    db.flush()
+    return TurnEnd(
+        turn=turn,
+        at=at,
+        result="Done.",
+        error=error,
+        interrupted=interrupted,
+        held=held,
+    )

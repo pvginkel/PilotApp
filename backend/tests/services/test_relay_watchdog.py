@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from dependency_injector import providers
 from flask import Flask
 from sqlalchemy.orm import Session as DbSession
 
@@ -113,6 +114,15 @@ def _watch(
         container=container,
         stop_after_seconds=timedelta(minutes=30).total_seconds(),
     )
+    container.turn_end_read_service.override(
+        providers.Object(
+            TurnEndReadService(
+                container=container,
+                supervisor=supervisor,
+                session_streams=container.session_stream_service(),
+            )
+        )
+    )
     relays = RelayService(
         container=container,
         supervisor=supervisor,
@@ -120,18 +130,12 @@ def _watch(
         environment_service=environments,
         work_slots=WorkSlots(work_max=3, project_max=3),
         pilot_server=container.pilot_server(),
-        turn_end_reads=TurnEndReadService(
-            container=container,
-            supervisor=supervisor,
-            session_streams=container.session_stream_service(),
-        ),
         chat_closes=ChatCloseService(
             container=container,
             supervisor=supervisor,
             session_streams=container.session_stream_service(),
             close_after_seconds=3300,
         ),
-        create_refusals_max=3,
     )
     RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
     return relays, coordinator

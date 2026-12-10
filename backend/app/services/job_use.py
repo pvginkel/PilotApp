@@ -16,6 +16,19 @@ take its project's row before its Session's, shared, and so does its turn's
 end, but a pass's, exclusively. A move of it tells the browsers its work
 status (`work_moved`), and one of its run's row its project's timeline's
 hash.
+
+Its turn's end lets go of the documents it was writing (the engine's turn
+end) and gets the server's follow-up turn while a save of its own is still
+held (F79; design 3 §5.1): its work item is done at its last turn's end, the
+follow-up's when it gets one. A turn ended otherwise than interrupted or in
+error makes it done (decision 44); one in error fails it (F125), as does the
+turn its environment's restart left it that came back empty. A pass's end
+places the debrief's notice of the run it followed (DB 609) and, where it
+asked its writer, its clarification run (DB 254, 255); one stopped by a stop
+made elsewhere places the notice alone. One failed whose turn's stream shows
+the quota wall has its nudge owed from its end and asks nothing yet: a
+reading decides the wall, and the nudges' loop the rest (the ruling on the
+wall).
 """
 
 import logging
@@ -31,6 +44,13 @@ from app.models import Session as AgentSession
 from app.models.reference import TurnCause, WorkTrigger
 from app.schemas.timeline import HeldReason
 from app.services.handing import Sides, hand_over, sides
+from app.services.project_turn_ends import (
+    came_back_empty,
+    ended_at_wall,
+    follow_up,
+    follows_up,
+    let_go,
+)
 from app.services.project_uses import (
     lock_project,
     project_paused,
@@ -39,7 +59,13 @@ from app.services.project_uses import (
     standing,
     timeline_row_moved,
 )
-from app.services.session_use import FollowUp, Scope, SessionUse
+from app.services.session_use import (
+    FollowUp,
+    Scope,
+    ServerTurn,
+    SessionUse,
+    TurnEnd,
+)
 from app.services.start_gate import JOB_KIND, setups
 from app.services.work_status import work_moved
 
@@ -180,6 +206,45 @@ class JobUse(SessionUse):
     def run_moved(self, db: Session, session: AgentSession) -> None:
         """Its project's timeline's hash (`timeline_row_moved`)."""
         timeline_row_moved(self._container, db, session)
+
+    def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:
+        """The engine's turn end (`let_go`)."""
+        return let_go(self._container, session)
+
+    def ended(self, db: Session, session: AgentSession, end: TurnEnd) -> None:
+        """Its run's end: interrupted, the debrief's notice of the run a
+        pass followed placed (`debrief_notice_after_pass`); in error, `failed`,
+        its questions put to the writer (`ClarificationService.pass_ended`)
+        unless its stream shows the quota wall (`ended_at_wall`); `failed` too
+        where its restart came back empty (`came_back_empty`); else, unless
+        the follow-up turn `follows_up`, its work item done and a pass's end
+        placed (`pass_ended`)."""
+        if end.interrupted:
+            # A stop of Pilot's or a person's writes the Session `stopped`
+            # before it interrupts the turn, and never comes here: this
+            # interrupt was made elsewhere, and nothing retries the job.
+            self._container.record_service().debrief_notice_after_pass(
+                db.get_one(Project, session.project_id),
+                db.get_one(Work, session.id),
+            )
+        elif end.error:
+            if not ended_at_wall(self._container, db, session, self, end):
+                self._container.clarification_service().pass_ended(session)
+        elif not came_back_empty(db, session, end) and not follows_up(end):
+            clarifications = self._container.clarification_service()
+            self._container.record_service().work_done(session.id, end.at)
+            clarifications.pass_ended(session)
+
+    def next_turn(
+        self, db: Session, session: AgentSession, end: TurnEnd
+    ) -> ServerTurn | None:
+        """The follow-up turn (`follow_up`)."""
+        return follow_up(self._container, session, end)
+
+    def stopped(self, db: Session, session: AgentSession) -> None:
+        """A pass has the debrief's notice of the run it followed placed
+        once this commits (`SessionStartService.pass_stopped`; DB 609)."""
+        self._container.session_start_service().pass_stopped(db, session)
 
     def _wait_run(
         self,

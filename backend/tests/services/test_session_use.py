@@ -22,7 +22,7 @@ from app.services.session_use import SessionUse, SessionUses, kind_surface
 from app.services.start_gate import Held, WorkSlots, held_reason
 from app.services.work_item_use import WorkItemUse
 from tests.support.statements import sent
-from tests.support.uses import PROBE_KIND, ProbeUse, probe_session
+from tests.support.uses import PROBE_KIND, ProbeUse, probe_session, turn_end
 
 USES: dict[str, type[SessionUse]] = {
     "chat": ProjectChatUse,
@@ -145,6 +145,35 @@ class TestWhatAUseLeavesOut:
             probe_use.send_failed(db, run)
 
         assert statements.texts == []
+        assert engine_events == []
+
+    def test_its_turns_end_asks_for_nothing(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        probe_use: ProbeUse,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        """A use on no project lets nothing go at its turn's end, leaves its
+        Session as the relay wrote it, gets no server's Turn after it, owes
+        nothing for a stop, and is carried on by the relay's "continue"
+        (design 7 decision 3)."""
+        run = probe_session(session, project)
+        run.state_code = SessionState.IDLE
+        end = turn_end(session, run, held=("Projects/camp-site/notes.md",))
+
+        with scoped_session(container) as db, sent(db) as statements:
+            let_go = probe_use.let_go(db, run)
+            probe_use.ended(db, run, end)
+            following = probe_use.next_turn(db, run, end)
+            probe_use.stopped(db, run)
+            probe_use.stopped_turn_ended(db, run)
+            carried_on = probe_use.carry_on(db, run)
+
+        assert (let_go, following, carried_on) == ((), None, None)
+        assert statements.texts == []
+        assert run.state_code == SessionState.IDLE
         assert engine_events == []
 
 

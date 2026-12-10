@@ -32,38 +32,17 @@ its state stays `stopped`, its line none. A turn the controller never got, or
 whose controller session is gone, ends there with no `result`. The interrupt
 runs on a loop of its own, `interrupt:<id>`, once the stop commits.
 
-A work item's turn that ends neither interrupted nor in error makes it done
-(decision 44), unless a usage halt whose setting is the cooperative stop
-holds then, or its project's pause: the halt file's holders
-(`HaltFileService`). Such a run stays open, `idle`, its nudge owed, a
-clarification run's reply recorded; the nudge carries it on once nothing
-holds it (`SessionStartService.send_nudges`), and it is done at its first
-normal turn end with neither holding (F135.3, F135.6, F141.3; DB 232).
-The turn a work item's environment's restart left it, ended with no text and
-no tool call in its records, fails it instead, its documents unread until its
-Resume's run ends.
-A work item's or a job's turn that ends in error with its stream showing the
-quota wall (`quota_wall`) is `failed` with its nudge owed from its end, and a
-job's pass puts no question to the writer then: a reading decides the wall,
-and the nudges' loop the rest (the ruling on the wall).
-
-A brain session's turn that ends with a save of its own still held (the
-engine's turn end, `DocumentService.turn_ended`) gets the Session the server's
-follow-up turn, naming each such path and its faults (F79; design 3 §5.1),
-written in flight in the turn end's transaction and sent by the relay's next
-run; a follow-up turn that itself ends so gets none. A job's work item is done
-at its last turn's end, the follow-up's when it gets one. A Turn's end in a chat
-closed while it ran writes the close's record after it
+A turn's end, whatever ends it, asks the Session's use what follows it
+(design 7 decision 3; `SessionUse`): what it was writing let go (the engine's
+turn end for a brain session's, `DocumentService.turn_ended`); what its
+`result` does to it, a work item's or a job's run done or failed; the
+server's next Turn of one it left `idle`, written in flight in the turn end's
+transaction and sent by the relay's next run, a brain session's follow-up
+turn (F79; design 3 §5.1) or the Create's refusal an unattended draft's
+definition chat is sent (F151.2; DB 342); what a stop made elsewhere owes;
+and what follows the end of a turn a stop left it under. A Turn's end in a
+chat closed while it ran writes the close's record after it
 (`ChatCloseService.turn_ended`).
-
-A turn of an unattended draft's definition chat that leaves its Session `idle`
-with no Turn after it, ended in error or not, is followed in the turn end's
-transaction by the server's Create project, by Pilot, the project not paused
-(F151.2; DB 342). A refusal changes nothing and goes to the chat as the
-server's next Turn, `create_refusal`, in Create's words; once
-`create_refusals_max` such Turns went to the draft, the end of the turn the
-last one started tries Create once more, sends nothing, and none after tries
-again.
 
 Each run first asks the controller whether it has the turn in flight (§8.2): a
 Turn written before its send that the controller never got is sent then. That
@@ -75,12 +54,10 @@ holding another is the controller session gone, as a `404` is (F59.2). A
 controller session that is gone is resumed (§9.6, F71): re-created with the
 Session's conversation in the same environment, Pilot's MCP server handed to it
 with a token minted for it (`PilotServer`), and carried on by a server-own
-Turn: a work item's names each document its run registered and where it
-stands, then gives its brief again (`BriefService.restarted`); a job's and a
-chat's is "continue"; and the ended Turn's message goes again while no Turn of
-the Session went out. An environment that is not running is waited for, the
-running Session's line saying it restarts while it reads `provisioning` or
-`starting`.
+Turn: its use's (`SessionUse.carry_on`), or "continue"; and the ended Turn's
+message goes again while no Turn of the Session went out. An environment that
+is not running is waited for, the running Session's line saying it restarts
+while it reads `provisioning` or `starting`.
 One that settles `stopped` or `deleting`, or is gone, was stopped elsewhere,
 which no restart reads as: the Turn ends with a `server` record naming the
 cause, and a running Session is `stopped` as Stop stops it, by no one. At
@@ -104,7 +81,7 @@ from sqlalchemy.orm import Session
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
-from app.models import Chat, Environment, Project, Turn, Work
+from app.models import Environment, Turn
 from app.models import Session as AgentSession
 from app.models.reference import (
     RecordKind,
@@ -112,7 +89,6 @@ from app.models.reference import (
     TurnCause,
 )
 from app.schemas.timeline import StopCause
-from app.services.brief_service import create_refused, is_follow_up, is_restarted
 from app.services.chat_close_service import ChatCloseService
 from app.services.controller_client import (
     ControllerClient,
@@ -132,12 +108,9 @@ from app.services.current_line import (
     while_starting,
 )
 from app.services.environment_service import EnvironmentService
-from app.services.handing import Sides, hand_over, sides
-from app.services.holds import turn_rest
+from app.services.handing import hand_over
 from app.services.launch_placement import conversation_named
 from app.services.pilot_server import PilotServer, hold_send
-from app.services.project_chat_use import creates
-from app.services.quota_wall import turn_shows_wall
 from app.services.session_record_service import (
     SessionRecordService,
     read_records,
@@ -145,11 +118,10 @@ from app.services.session_record_service import (
 )
 from app.services.session_scope import scoped_create
 from app.services.session_stream_service import SessionStreamService
-from app.services.session_use import SessionUses
-from app.services.start_gate import JOB_KIND, WORK_KIND, WorkSlots
+from app.services.session_use import SessionUse, SessionUses, TurnEnd
+from app.services.start_gate import WorkSlots
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.token_counts import count_tokens
-from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
@@ -189,8 +161,8 @@ STORE_REPLACED = "its store was replaced, and it moved to the new store"
 moved, which has no controller session there (DB 647)."""
 
 CONTINUE = "continue"
-"""The message of the server's own Turn that carries a resumed job or chat on
-(F71), and of a person's Resume (D037)."""
+"""The message of the server's own Turn that carries a resumed Session on
+whose use gives none of its own (F71), and of a person's Resume (D037)."""
 
 _NEW_CONTROLLER_SESSION = (SESSION_GONE, STARTING)
 """The `type`s of the `server` records a new controller session's lines follow:
@@ -212,12 +184,6 @@ _STOPS: dict[str, tuple[StopCause, str]] = {
 of its reason."""
 
 _TURN_FAILED = "The turn ended in an error"
-
-_RESTART_EMPTY = (
-    "The turn after the environment's restart ended with no text and no tool call"
-)
-
-_PAGE = 64
 
 # What jsonb refuses in a string: a NUL, and a surrogate no pair completes.
 _REFUSED = re.compile(r"[\x00\ud800-\udfff]")
@@ -305,9 +271,7 @@ class RelayService:
         environment_service: EnvironmentService,
         work_slots: WorkSlots,
         pilot_server: PilotServer,
-        turn_end_reads: TurnEndReadService,
         chat_closes: ChatCloseService,
-        create_refusals_max: int,
     ) -> None:
         """Register the `relay` job, whose loops are one per Session, and whose
         reconcile runs the relay of every Session with a Turn in flight; and the
@@ -324,13 +288,8 @@ class RelayService:
             work_slots: Opened by a work item's run that ends under its turn
             pilot_server: Hands each re-create Pilot's MCP server, with a token
                 minted for it
-            turn_end_reads: Reads the documents a work item's run registered,
-                once the turn that ends the run commits
             chat_closes: Writes a closed chat's close after its last turn's
                 end
-            create_refusals_max: The refusals of Create project sent to an
-                unattended draft's definition chats before the server tries
-                once more and then no more (DB 342)
         """
         self._container = container
         self._supervisor = supervisor
@@ -338,9 +297,7 @@ class RelayService:
         self._environments = environment_service
         self._slots = work_slots
         self._pilot_server = pilot_server
-        self._reads = turn_end_reads
         self._closes = chat_closes
-        self._create_refusals_max = create_refusals_max
         supervisor.register_job(
             RELAY_JOB, needs_controller=True, reconcile=self._reconcile
         )
@@ -728,13 +685,12 @@ class RelayService:
         """The message of the resume's Turn: the ended Turn's while no Turn of
         the Session went out — it has no conversation yet, or a
         continuation's from its placement — which the new session would not
-        know; a work item's the restart's line and its run's brief again
-        (`BriefService.restarted`); else "continue"."""
+        know; else its use's (`SessionUse.carry_on`), "continue" where it has
+        none."""
         if session.conversation_id is None or stream_position(db, session.id) is None:
             return opening.message
-        if session.kind_code == WORK_KIND and db.get(Work, session.id) is not None:
-            return self._container.brief_service().restarted(session)
-        return CONTINUE
+        message = self._uses().of(session).carry_on(db, session)
+        return CONTINUE if message is None else message
 
     def _recreate(self, db: Session, session: AgentSession, reason: str) -> None:
         """Under the Session's lock: a `server` record outside any Turn saying
@@ -886,15 +842,15 @@ class RelayService:
         flight `turn_id`, a stop made elsewhere (§9.6, F71). A `server` record
         naming the `cause` is the Turn's last, every Turn in flight ends with
         no `result`, and a `running` Session is `stopped` as Stop stops it, by
-        no one, with no current line; one stopped already keeps its stop. The
-        documents it was writing are let go, as at a turn's end, and the
-        environment's shutdown timer is armed. A work item's slot opens once
-        this commits. A Block its stop leaves to a person is handed then
-        (`hand_over`). A pass stopped here, which nothing retries, has the
-        debrief's notice of the run it followed placed once this commits
-        (`SessionStartService.pass_stopped`; DB 609); one stopped already
-        keeps what its stop owes."""
-        handing = _sides(db, session)
+        no one, with no current line, and owes what its use's stop made
+        elsewhere owes (`SessionUse.stopped`); one stopped already keeps its
+        stop and what it owes. What it was writing is let go, as at a turn's
+        end (`SessionUse.let_go`), its use's end of a stopped turn follows
+        (`SessionUse.stopped_turn_ended`), and the environment's shutdown
+        timer is armed. A work item's slot opens once this commits. A Block
+        its stop leaves to a person is handed then (`hand_over`)."""
+        use = self._uses().of(session)
+        handing = use.sides(db, session)
         self._records(db).append(
             session.id,
             RecordKind.SERVER,
@@ -913,14 +869,11 @@ class RelayService:
             session.stopped_by_user_id = None
             session.current_line = None
             self._moved(db, session, state=True)
-            self._slots.left(
-                session, SessionState.RUNNING, self._uses().of(session).gate
-            )
-            if session.kind_code == JOB_KIND:
-                self._container.session_start_service().pass_stopped(db, session)
-        self._container.document_service().turn_ended(session)
+            self._slots.left(session, SessionState.RUNNING, use.gate)
+            use.stopped(db, session)
+        use.let_go(db, session)
         self._closes.turn_ended(db, session)
-        self._reads.run_closed(db, session)
+        use.stopped_turn_ended(db, session)
         if handing is not None:
             hand_over(db, handing, now)
         self._environments.arm_shutdown_timer(db, _environment_id(session))
@@ -1002,9 +955,10 @@ class RelayService:
     ) -> None:
         """A stopped Session's turn in flight ended with no `result`: one the
         controller never got, or, with `problem`, whose controller session is
-        gone, a `server` record saying so (§9.6). The documents it was writing
-        are let go, as at a turn's end. Nothing is done when the Session has
-        moved on."""
+        gone, a `server` record saying so (§9.6). What it was writing is let
+        go, as at a turn's end (`SessionUse.let_go`), and its use's end of a
+        stopped turn follows (`SessionUse.stopped_turn_ended`). Nothing is
+        done when the Session has moved on."""
         with scoped_session(self._container) as db:
             records = self._records(db)
             records.lock_ahead(opening.session_id)
@@ -1025,9 +979,10 @@ class RelayService:
             turn.ended_at = datetime.now(UTC)
             _refresh_turns(db, session, turn)
             self._moved(db, session)
-            self._container.document_service().turn_ended(session)
+            use = self._uses().of(session)
+            use.let_go(db, session)
             self._closes.turn_ended(db, session)
-            self._reads.run_closed(db, session)
+            use.stopped_turn_ended(db, session)
             self._environments.arm_shutdown_timer(db, _environment_id(session))
 
     def _relay_turn(self, opening: _Opening, handle: LoopHandle) -> bool:
@@ -1133,33 +1088,19 @@ class RelayService:
 
     def _end_turn(self, opening: _Opening, frame: ResultFrame, offset: int) -> None:
         """The Turn's end, in one transaction (§9.2): the `result` record at the
-        offset of the stream's last raw frame, the Turn ended, the Session
-        `idle` (`stopped` when interrupted, by no one) with no current line,
-        and the engine's turn end. A worker's run closed for good under its
-        stopped turn has the documents it registered read from here on
-        (`TurnEndReadService.run_closed`). A work item's Session whose turn ended in
-        error is `failed` instead, the error the Turn's (F125), as is one
-        whose restart's turn came back empty, and one that ended otherwise,
-        neither interrupted nor in error, makes the work item done (decision
-        44), or, under a cooperative usage halt or its project's pause, leaves
-        it open with its nudge owed (`_ended`). A Session
-        stopped under the turn stays as its stop left it. A brain session left `idle` with a save of its own still held
-        stays `running` with the follow-up turn (`_follow_up`), a job's work
-        item done at that turn's end, not this one's. A worker's done run
-        that registered nothing has the job after its turn placed here
-        (`TurnEndReadService.run_ended`); a pass's end places the debrief's
-        notice of the run it followed and, where it asked its writer, its
-        clarification run (`ClarificationService.pass_ended`). Every turn end
-        locks its project's row before its Session's, the start's lock order:
-        a worker's and a pass's exclusively, any other's shared. After the
-        commit, a work item's slot opens, the documents its done run
-        registered are read, and the environment's shutdown timer is armed if
-        nothing runs there. A Block that the end of a work item's turn or a
-        job's leaves to a person is handed at the turn's end (`hand_over`).
-        An unattended draft's definition chat left `idle` with no Turn after
-        this one is followed by the server's Create (`_create_unattended`),
-        under the project's row held exclusively from the start, as Create
-        takes it.
+        offset of the stream's last raw frame, the Turn ended, what the
+        Session was writing let go (`SessionUse.let_go`), the Session `idle`
+        (`stopped` when interrupted, by no one) with no current line, and its
+        use's end (`SessionUse.ended`), which may fail it. A Session stopped
+        under the turn stays as its stop left it, and its use's end of a
+        stopped turn follows (`SessionUse.stopped_turn_ended`). A Session left
+        `idle` gets the server's next Turn its use gives
+        (`SessionUse.next_turn`), and stays `running` with it. Every turn end
+        locks the rows its use takes before its Session's
+        (`SessionUse.lock_turn_end`). After the commit, a work item's slot
+        opens, and the environment's shutdown timer is armed if nothing runs
+        there. A Block that the turn's end leaves to a person is handed at it
+        (`hand_over`).
 
         A later Turn in flight is a send the controller accepted once this
         turn's result was out, committed first: the Session stays `running`
@@ -1173,7 +1114,8 @@ class RelayService:
             session = records.lock_session(opening.session_id)
             ended = _in_flight(db, opening.turn_id)
             if ended:
-                handing = _sides(db, session)
+                use = self._uses().of(session)
+                handing = use.sides(db, session)
                 records.append(
                     opening.session_id,
                     RecordKind.RESULT,
@@ -1197,25 +1139,29 @@ class RelayService:
                     earlier.ended_at = ended_at
                 following = _turn_in_flight(db, opening.session_id)
                 before = session.state_code
-                held = self._container.document_service().turn_ended(session)
-                follows_up = bool(held) and _follows_up(session, turn)
+                end = TurnEnd(
+                    turn=turn,
+                    at=ended_at,
+                    result=frame.result,
+                    error=frame.is_error,
+                    interrupted=frame.interrupted,
+                    held=use.let_go(db, session),
+                )
                 if following is None:
                     _refresh_turns(db, session, turn)
                     if before != SessionState.STOPPED:
-                        self._ended(db, session, turn, frame, ended_at, follows_up)
+                        self._ended(db, session, use, end)
                     else:
-                        self._reads.run_closed(db, session)
+                        use.stopped_turn_ended(db, session)
                     session.current_line = None
                 else:
                     session.current_line = at_send(None, following.started_at)
-                if follows_up and session.state_code == SessionState.IDLE:
-                    self._follow_up(db, session, held)
-                elif session.state_code == SessionState.IDLE and creates(
-                    db, session.id
-                ):
-                    self._create_unattended(db, session)
+                if session.state_code == SessionState.IDLE:
+                    then = use.next_turn(db, session, end)
+                    if then is not None:
+                        self._server_turn(db, session, then.message, then.cause)
                 self._moved(db, session, state=session.state_code != before)
-                self._slots.left(session, before, self._uses().of(session).gate)
+                self._slots.left(session, before, use.gate)
                 self._closes.turn_ended(db, session)
                 if handing is not None:
                     hand_over(db, handing, ended_at)
@@ -1227,149 +1173,19 @@ class RelayService:
             self._environments.arm_shutdown_timer(db, opening.env_id)
 
     def _ended(
-        self,
-        db: Session,
-        session: AgentSession,
-        turn: Turn,
-        frame: ResultFrame,
-        at: datetime,
-        follows_up: bool,
+        self, db: Session, session: AgentSession, use: SessionUse, end: TurnEnd
     ) -> None:
-        """The Session's state at its `turn`'s end with no later Turn in
-        flight: `stopped` when interrupted, by no one, `failed` for a work
-        item's turn ended in error, or for the turn its environment's restart
-        left it that ended with no text and no tool call (`_came_back_empty`),
-        the Turn's error saying so, else `idle`, its work item done (§9.2; DB
-        Session State; decision 44) unless the follow-up turn `follows_up`: a
-        job's is done at its last turn's end (design 3 §5.1). A worker's done
-        run has its documents read, the job after its turn following them,
-        and a clarification run's reply recorded; a pass's last turn ended
-        `idle` or `failed` places the debrief's notice of the run it followed
-        (DB 609) and puts the questions it asked to the writer (DB 254, 255),
-        and one ended interrupted, a stop made elsewhere, places the notice
-        alone.
-        A worker's run whose turn ends `idle` while the halt file is
-        wanted for it, a cooperative usage halt holding or its project
-        paused, is not done: its nudge is owed, and a clarification run's
-        reply is recorded now, as the turn's final text (DB 232, 255). One
-        `failed` whose turn's stream shows the quota wall has its nudge owed,
-        a pass asking nothing yet: it is not at its end (the ruling on the
-        wall). A Session whose nudge is owed from `at` is held from `at` by
-        what withholds it (`turn_rest`)."""
-        work = db.get(Work, session.id) is not None
-        if frame.interrupted:
+        """The Session's state at its turn's `end` with no later Turn in
+        flight: `stopped` when interrupted, by no one, else `idle` (§9.2; DB
+        Session State), then its use's end (`SessionUse.ended`), which may
+        fail it."""
+        if end.interrupted:
             session.state_code = SessionState.STOPPED
-            session.stopped_at = at
+            session.stopped_at = end.at
             session.stopped_by_user_id = None
-            if session.kind_code == JOB_KIND:
-                # A stop of Pilot's or a person's writes the Session
-                # `stopped` before it interrupts the turn, and never comes
-                # here: this interrupt was made elsewhere, and nothing
-                # retries the job.
-                self._container.record_service().debrief_notice_after_pass(
-                    db.get_one(Project, session.project_id),
-                    db.get_one(Work, session.id),
-                )
-        elif work and frame.is_error:
-            session.state_code = SessionState.FAILED
-            if turn_shows_wall(db, session.id, turn.id):
-                session.nudge_owed_at = at
-                turn_rest(
-                    db,
-                    session,
-                    self._container.usage_halts(),
-                    self._uses().of(session),
-                    at,
-                )
-                logger.info(
-                    "Session %s ended its turn at the quota wall, its nudge owed "
-                    "once a reading confirms it",
-                    session.id,
-                )
-            elif session.kind_code == JOB_KIND:
-                self._container.clarification_service().pass_ended(session)
-        elif work and _came_back_empty(db, session, turn, frame):
-            session.state_code = SessionState.FAILED
-            turn.error = _RESTART_EMPTY
-            logger.info(
-                "Session %s came back empty from its restart: it fails", session.id
-            )
         else:
             session.state_code = SessionState.IDLE
-            if work and not follows_up:
-                clarifications = self._container.clarification_service()
-                if session.kind_code == WORK_KIND and self._halted(db, session):
-                    session.nudge_owed_at = at
-                    turn_rest(
-                        db,
-                        session,
-                        self._container.usage_halts(),
-                        self._uses().of(session),
-                        at,
-                    )
-                    clarifications.replied(session, frame.result, at)
-                    logger.info(
-                        "Session %s ended its turn halted or paused, its nudge owed",
-                        session.id,
-                    )
-                    return
-                self._container.record_service().work_done(session.id, at)
-                if session.kind_code == WORK_KIND:
-                    clarifications.replied(session, frame.result, at)
-                    self._reads.run_ended(db, session)
-                else:
-                    clarifications.pass_ended(session)
-
-    def _halted(self, db: Session, session: AgentSession) -> bool:
-        """Whether the halt file is wanted for the worker's Session now: a
-        usage halt whose setting is the cooperative stop holds, or its
-        project, whose row the turn's end holds, is paused (F135.6,
-        F141.3)."""
-        return db.get_one(
-            Project, session.project_id
-        ).paused or self._container.halt_file_service().halting(db)
-
-    def _follow_up(self, db: Session, session: AgentSession, held: list[str]) -> None:
-        """Under the Session's lock, its turn ended `idle` with its saves of
-        `held` still held: the server's follow-up turn in flight, no author,
-        naming them (`BriefService.follow_up`), the Session `running` with it,
-        and its relay run again once this commits to send it (F79)."""
-        message = self._container.brief_service().follow_up(held)
-        self._server_turn(db, session, message, TurnCause.FOLLOW_UP)
-        logger.info(
-            "Session %s gets the follow-up turn: %s held", session.id, ", ".join(held)
-        )
-
-    def _create_unattended(self, db: Session, session: AgentSession) -> None:
-        """Under the project's row, held `FOR UPDATE`, and the Session's lock,
-        the turn of an unattended draft's definition chat ended `idle` with
-        no Turn after it: the server's Create project, Pilot's
-        (`ProjectService.create_as_pilot`; F151.2; DB 342). A refusal goes to
-        the chat as the server's next Turn, `create_refusal`, while fewer than
-        `create_refusals_max` went to the draft's definition chats, counted
-        from those Turns (DB decision 77). Once that many did, Create is tried
-        once more at the end of the turn the last one started, and not after:
-        refused then, nothing is sent and the draft's Create is a member's."""
-        sent = _refusals_sent(db, session.project_id)
-        spent = sent >= self._create_refusals_max
-        if spent and not _answers_a_refusal(db, session.id):
-            return
-        refusal = self._container.project_service().create_as_pilot(session.project_id)
-        if refusal is None:
-            logger.info("Session %s's turn end created its draft", session.id)
-        elif spent:
-            logger.info(
-                "Session %s's turn end found Create refused after %d refusals"
-                " sent: the server tries no more: %s",
-                session.id,
-                sent,
-                refusal,
-            )
-        else:
-            self._server_turn(
-                db, session, create_refused(refusal), TurnCause.CREATE_REFUSAL
-            )
-            logger.info("Session %s gets Create's refusal: %s", session.id, refusal)
+        use.ended(db, session, end)
 
     def _server_turn(
         self, db: Session, session: AgentSession, message: str, cause: TurnCause
@@ -1415,37 +1231,6 @@ _RELAYED = (SessionState.RUNNING, SessionState.STOPPED)
 """The states in which a Session's turn in flight is relayed."""
 
 
-def _refusals_sent(db: Session, project_id: uuid.UUID) -> int:
-    """The Turns carrying Create's refusal to the draft's definition chats."""
-    return (
-        db.scalar(
-            select(func.count())
-            .select_from(Turn)
-            .join(Chat, Chat.id == Turn.session_id)
-            .where(
-                Chat.project_id == project_id,
-                Turn.cause_code == TurnCause.CREATE_REFUSAL,
-            )
-        )
-        or 0
-    )
-
-
-def _answers_a_refusal(db: Session, session_id: uuid.UUID) -> bool:
-    """Whether the Session's latest Turn that carries no other on, neither
-    the follow-up nor a re-create's, carried Create's refusal."""
-    latest = db.scalar(
-        select(Turn.cause_code)
-        .where(
-            Turn.session_id == session_id,
-            Turn.cause_code.not_in((TurnCause.FOLLOW_UP, TurnCause.CARRY_ON)),
-        )
-        .order_by(Turn.seq.desc())
-        .limit(1)
-    )
-    return latest is TurnCause.CREATE_REFUSAL
-
-
 def _opening(db: Session, session_id: uuid.UUID) -> _Opening | None:
     """The Session's turn in flight and where its stream resumes: at its last
     line's offset in the same controller session, else at the start of a
@@ -1477,15 +1262,6 @@ def _opening(db: Session, session_id: uuid.UUID) -> _Opening | None:
     )
 
 
-def _sides(db: Session, session: AgentSession) -> Sides | None:
-    """The Blocks of the Session's project that are Pilot's, read before a
-    work item's Session or a job's moves; none for a chat's, whose turns hold
-    no Block."""
-    if session.kind_code not in (WORK_KIND, JOB_KIND):
-        return None
-    return sides(db, session.project_id)
-
-
 def _moved_on(session: AgentSession, opening: _Opening) -> bool:
     """Whether the Session, read under its lock, has another controller
     session than the one `opening` is for: another name, or the same name
@@ -1510,13 +1286,6 @@ def _with_turn_in_flight(
             .order_by(AgentSession.id)
         )
     )
-
-
-def _follows_up(session: AgentSession, turn: Turn) -> bool:
-    """Whether a brain session's turn `turn`, ended with a save of its own
-    still held, gets the follow-up turn once it leaves the Session `idle`:
-    it is no follow-up itself (one per turn, D065)."""
-    return session.kind_code != WORK_KIND and not is_follow_up(turn)
 
 
 def _environment_id(session: AgentSession) -> str:
@@ -1563,50 +1332,6 @@ def _recorded_turn(db: Session, session_id: uuid.UUID, controller_session: str) 
         return 0
     turn = last.record.payload.get("turn")
     return turn if isinstance(turn, int) else 0
-
-
-def _came_back_empty(
-    db: Session, session: AgentSession, turn: Turn, frame: ResultFrame
-) -> bool:
-    """Whether the `turn` the Session's environment's restart left it
-    (`is_restarted`) ended with no text, in its result or in its recorded
-    stream, and no tool call there."""
-    if not is_restarted(turn) or (frame.result or "").strip():
-        return False
-    after = 0
-    while True:
-        page = read_records(
-            db,
-            session.id,
-            after=after,
-            turn_id=turn.id,
-            kind=RecordKind.CLAUDE,
-            payload_type="assistant",
-            limit=_PAGE,
-        )
-        if any(_says_or_calls(stored.record.payload) for stored in page):
-            return False
-        if len(page) < _PAGE:
-            return True
-        after = page[-1].record.seq
-
-
-def _says_or_calls(line: dict[str, Any]) -> bool:
-    """Whether an `assistant` line holds text or a tool call."""
-    message = line.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    return isinstance(content, list) and any(
-        isinstance(block, dict)
-        and (
-            block.get("type") == "tool_use"
-            or (
-                block.get("type") == "text"
-                and isinstance(block.get("text"), str)
-                and bool(block["text"].strip())
-            )
-        )
-        for block in content
-    )
 
 
 def _has_turn(snapshot: SessionSnapshot, recorded_turn: int) -> bool:
