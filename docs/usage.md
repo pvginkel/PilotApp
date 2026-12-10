@@ -189,7 +189,7 @@ carries it on.
 
 A work item's turn that ends neither interrupted nor in error makes it done
 ([`sessions.md`](sessions.md)), unless the halt file is wanted for it then: a usage halt whose
-setting is the cooperative stop holds, or its project is paused (`RelayService._halted`). Such a run
+setting is the cooperative stop holds, or its project is paused (`WorkItemUse._halted`). Such a run
 is not done (D097): its Session `idle`, its item open, its `nudge_owed_at` its turn's end, and a
 clarification run's reply recorded then, its turn's final text, which no later turn replaces
 ([`round-trip.md`](round-trip.md)). Nothing of its end follows yet, neither the read of the

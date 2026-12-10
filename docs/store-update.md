@@ -101,12 +101,18 @@ within a tick.
 ## The sequence
 
 The job `store-update` runs the unlifted update's sequence on one loop, from the row's columns.
+Its acts, the stop, the wait for the turns it ends and the restart's read of the store's work,
+select a Session by where it runs (`EnvironmentStore.in_store`): in the store, an Environment that
+is or was the store, the one the setting names or any of use `store`, gone or not; or, holding no
+Environment yet, while its use's start takes the store (`SessionUse.in_store`,
+[`sessions.md`](sessions.md#a-sessions-use)), a job's, a Chat's and a Conversation's. A work item
+runs in an environment of its own, never the store, and none of them takes it.
 Each phase is a transaction of its own that locks the row. Each writes its column once, in order,
 while the column is unwritten and no lift is asked:
 
 1. **`stopped_at`**, for a reset or a create; a restart stops nothing and goes to step 2. Every
-   job's, Chat's and Conversation's Session `running` or `starting` is stopped by Pilot,
-   one by one, in `created_at` order, as Stop stops one (`SessionStartService.stop_for_update`,
+   Session in the store `running` or `starting`, a job's, a Chat's or a Conversation's, is stopped
+   by Pilot, one by one, in `created_at` order, as Stop stops one (`SessionStartService.stop_for_update`,
    [`sessions.md`](sessions.md)). A turn in flight is interrupted once its stop commits. A start
    under way ends its Turn unsent. A Chat and a Conversation stay open with their conversation, and
    a held Session stays held. The update then waits up to 60 s, reading every 0.5 s, for the turns those stops
@@ -121,8 +127,8 @@ while the column is unwritten and no lift is asked:
      `EnvironmentService.reset`. The reset clones PilotProjects' `main` again and empties the
      sidecar's data, its shadow with it (`The store's update <id>: reset the store <env id>`).
    - **`create`**: the switch ([below](#the-switch)).
-   - **`restart`**: first, under the row's lock, the store's work is read again: a job's, Chat's or
-     Conversation's Session `running` or `starting`, a start begun just before the update being
+   - **`restart`**: first, under the row's lock, the store's work is read again: a Session in the
+     store `running` or `starting`, a start begun just before the update being
      `starting` and not `held`, lifts the update there with no act (`lifted with no restart, the
      store's work under way`). Else the store as it stands then, its row made first where Pilot has
      none, is restarted onto a new pod by `EnvironmentService.restart`, which awaits the new pod's

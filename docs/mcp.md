@@ -150,8 +150,8 @@ gate answers: a bearer acts only while its turn does, so the bearer of a run Fin
 stopped, or of one that has ended, adds nothing to the record. A call that reads its Session with
 no turn running is read again once a send under way has committed (`turn_running`,
 `backend/app/services/pilot_server.py`): the gate waits for the Session's send lock shared, which
-the start loop's send holds from before the controller's call to its commit, then takes the
-project's row `FOR UPDATE`, which a chat's send holds shared to its commit, in a savepoint it
+the start loop's send holds from before the controller's call to its commit, then takes the rows
+its use takes ahead of its Session's, the project's row, `FOR UPDATE`, which a chat's send holds shared to its commit, in a savepoint it
 rolls back, so it holds neither after ([`sessions.md`](sessions.md)). So a call the turn makes as
 soon as the controller has accepted it reads the Session `running`; one with no send under way is
 refused. Both gates read it so. An answer outside 2xx is
@@ -777,7 +777,7 @@ transport admits it. The routes are `tests/api/test_pilot_work.py`, whose
 `tests/api/test_pilot_store.py`, whose `test_the_surface_is_twelve_routes_outside_the_api` holds
 its blueprint's rules, and `tests/services/test_pilot_store_service.py`, each tool's served schema
 `STORE_SURFACE` in `tests/pilot_mcp/test_server.py`, the scope
-`tests/services/test_session_scope.py`, the effects `tests/services/test_effect_service.py`; the
+`tests/services/test_session_scope.py` and each use's (`test_project_uses.py`, `test_job_use.py`, …), the effects `tests/services/test_effect_service.py`; the
 copies `tests/engine/test_attachments.py`. The fake controller serves the file routes
 ([`controller.md`](controller.md)), and the record's testing routes `POST
 /api/testing/items/<id>/registrations`, `…/worker-attachments`, `…/progress` and `…/debrief`

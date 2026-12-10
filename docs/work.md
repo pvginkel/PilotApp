@@ -627,7 +627,7 @@ trigger, never one for several; a wait's run is one trigger, however many firing
 **The prompt cache.** A job of trigger `setup`, `worker_turn_ended`, `item_done` or `offer_taken` runs on Claude
 Code's 5-minute prompt cache (D141): its create's `env` carries `CLAUDE_CODE_PROMPT_CACHE_TTL=5m`
 after `PILOT_SESSION`, at its start and at the relay's create of it anew alike, a finished
-project's job's too (`FIVE_MINUTE_JOBS`, `backend/app/services/session_scope.py`). Such a job
+project's job's too (`FIVE_MINUTE_JOBS`, `backend/app/services/job_use.py`). Such a job
 starts fresh and ends in one turn, so an hour's cache, whose writes cost more than the 5-minute
 cache's, buys it nothing. A wait's run, which may resume its previous run's conversation within
 `CACHE_EXPIRATION_TTL` (below), a chat and a work item's run carry no such entry and keep Claude
@@ -976,7 +976,8 @@ Markdown is the app's one renderer ([`ui.md`](ui.md)).
 ## Testing it
 
 The status, its event and the routes are pinned in `backend/tests/services/test_work_status.py`,
-`test_timeline_service.py`, `test_project_event_service.py`, and
+`test_timeline_service.py`, `test_project_event_service.py`, the work item's and the job's uses'
+`test_work_item_use.py` and `test_job_use.py`, and
 `backend/tests/api/test_sessions.py` and `test_testing_record.py`. The browser suites are
 `frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
 `progress.spec.ts`, the progress button and its popover, a step's why among them,

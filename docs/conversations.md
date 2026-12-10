@@ -25,6 +25,7 @@ work it asks for by repository, never in the caller's environment.
 | `ConversationReadService` (`conversation_read_service.py`) | whose a conversation is, the caller's list, the reply to the latest message, and one of a project's conversations as a person's Stop answers it |
 | `conversation_timeline.py` | a project's conversations as its timeline draws them: each one's place, its title and whether Pilot answers in it |
 | `ChatCloseService` (`chat_close_service.py`) | the close, a chat's and a conversation's ([`chats.md`](chats.md#the-close)) |
+| `ConversationUse` (`conversation_use.py`) | a conversation's Session's use, what the shared steps ask of it ([`sessions.md`](sessions.md#a-sessions-use)): its project's box and row, its project and `chat.md` told what moved, a failed send among them, its close and the follow-up turn |
 | `BriefService` (`brief_service.py`) | the brief, `BriefService.conversation` |
 | `CallerEnvironmentService` (`caller_environment_service.py`) | the caller's Environment row ([`controller.md`](controller.md)) |
 
@@ -276,7 +277,8 @@ interrupt, the end, the transitions and a message meeting one, the transcript, a
 project's, the reply), `tests/services/test_conversation_timeline.py` (the title's every step, the
 place's edges, whether Pilot answers, the title's moves), `TestConversations` in
 `test_timeline_service.py`, `TestConversation` in `test_brief_service.py`,
-`TestCloseConversations` in `test_chat_close_service.py`, `tests/api/test_conversations.py` and
+`TestCloseConversations` in `test_chat_close_service.py`, its use's `test_conversation_use.py`,
+`tests/api/test_conversations.py` and
 `tests/api/test_project_conversations.py` (the Stop), `tests/models/test_conversation.py` and the
 revisions' tests, `tests/migrations/test_0043_conversations.py` and
 `test_0063_a_conversation_on_the_timeline.py`; the tools are in

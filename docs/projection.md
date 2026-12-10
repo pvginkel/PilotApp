@@ -158,7 +158,8 @@ The values the agent writes from a closed list:
     and none of how far the run got or what it waits on (D240). Each write that moves a work item's
     or a job's Session's state, or sets or clears its environment or controller session, at its
     start, a fresh Resume and a gone controller session replaced ([`sessions.md`](sessions.md)),
-    moves the file's hash once it commits, with no `ProjectChanged` (`ViewService.run_moved`);
+    moves the file's hash once it commits, with no `ProjectChanged` (the work item's and the job's
+    uses' `run_moved`, `timeline_row_moved` in `project_uses.py`);
   - a debrief's notice these fields, its `path` null, and `notable`, Pilot's lines on the debriefs it
     carries, one text per work item that has them, in the work items' timeline order, `[]` where
     none has: no debrief is in the tree, neither a work item's nor what a notice carries

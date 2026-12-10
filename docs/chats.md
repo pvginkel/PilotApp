@@ -24,7 +24,8 @@ tables are [`record.md`](record.md)'s. The skill the brief opens with is PilotPr
 | `BriefService` (`brief_service.py`) | the chat's brief, the definition chat's, a conversation's and each job's ([`work.md`](work.md)), the follow-up turn, a resumed wait's run's first turn ([`waits.md`](waits.md)), and the server's lines after a worker's brief ([`mcp.md`](mcp.md)) |
 | `ChatCloseService` (`chat_close_service.py`) | a chat's close and a conversation's: at Create project, Finish, Reopen and Archive, at a conversation's end, and on the timer `chat-close` |
 | `ChatReadService` (`chat_read_service.py`) | a project's chats in their order, and a person's place in them |
-| `session_scope.py` | what a brain session's create is handed: its box, its surface, its `PILOT_PROJECT` and its `PILOT_SESSION`, and a job's prompt cache ([`sessions.md`](sessions.md)) |
+| `ProjectChatUse` (`project_chat_use.py`) | the chat's Session's use, a draft's definition chat's with it, what the shared steps ask of it ([`sessions.md`](sessions.md#a-sessions-use)): its project's box and row, its project and `chat.md` told what moved, its close, the follow-up turn and an unattended draft's Create |
+| `project_uses.py` | what the project's uses share, a brain session's box among it (`project_scope`): its cwd, its folder, its surface, its `PILOT_PROJECT` and its `PILOT_SESSION`, which every create of it is handed (`scoped_create`, [`sessions.md`](sessions.md)) |
 
 All are in `backend/app/services/`; `chat.md` is the engine's `ViewService.chat`
 (`backend/app/engine/views.py`).
@@ -285,7 +286,8 @@ Either way the Turn's `words`, and so its `send` record, are the words alone.
 
 A brain session's turn that ends with a save of its own still held, the paths the engine's turn end
 returns ([`engine.md`](engine.md)), and that leaves the Session `idle`, gets a turn of the server's
-(`RelayService._follow_up`, `BriefService.follow_up`): no author, a line per held path,
+(`follow_up`, `project_turn_ends.py`, the chat's, the conversation's and the job's uses' next turn;
+`BriefService.follow_up`): no author, a line per held path,
 ``Your save of `<path>` is held: `<path>:<line>: <message>`, `…`.``, the path from the tree's root
 and each parse fault as the store's hooks print it (`<path>: <message>` with no line), then `Fix
 it and end your turn.`. It is written in flight in the transaction that ends the turn, the Session
@@ -308,7 +310,7 @@ through the hooks.
 A turn of an unattended draft's definition chat ([`projects.md`](projects.md#an-unattended-project))
 that leaves its Session `idle` with no Turn after it, one ended in error included, is followed in
 the transaction that ends it by the server's Create project, by Pilot
-(`RelayService._create_unattended`, `ProjectService.create_as_pilot`): the project opened as the
+(`ProjectChatUse.next_turn`, `ProjectService.create_as_pilot`): the project opened as the
 button opens it, not paused, and the chat closed `created`. A turn a person stopped is not, nor one
 that gets the follow-up turn, whose own end is the one that runs it, nor one a member's message
 already follows, whose turn's end runs it instead. So that it can, such a chat's turn end takes the
@@ -441,7 +443,7 @@ it: Pilot's
 reply to a follow-up continues its run. A record of a chat's or a conversation's Session that the
 file shows, a `send`,
 an effect, Pilot's text or a main-thread tool call, moves it in the record's own transaction
-(`SessionRecordService.append`, through `ViewService.recorded`); a record that shows nothing moves
+(`SessionRecordService.append`, through its use's `recorded`); a record that shows nothing moves
 nothing, and no work item's record moves it. A render reads an open chat's or conversation's
 records, three kinds of record, filtered, a page at a time. A closed one's paragraphs are kept (`ClosedChats`,
 `backend/app/engine/closed_chats.py`, a singleton of the container) with the id of its last record,
@@ -526,7 +528,12 @@ closed.
 On a phone it is the Chat tab among the tabs at the bottom, the same column between the project's
 head and the tabs ([`projects.md`](projects.md)).
 
-**The composer** (`composer.tsx`) lies over the transcript's foot, across it, with no divider, the
+**The composer** (`ProjectComposer`, `project-composer.tsx`) is the shared one (`Composer`,
+`composer.tsx`) with the project chat's own parts over it, Discuss's quote and the archived line:
+the shared one has no project in it, and takes from its use the key its words and its stand-ins are
+kept by, the send, the stop and the party, who answers, whom its field and Stop name and whose
+avatar a reply ends on (`PILOT`, `party.ts`: "Message Pilot", "Stop Pilot’s answer" and "Waiting
+for Pilot", the cue before a reply's first step). It lies over the transcript's foot, across it, with no divider, the
 transcript's drawn scrollbar ([`ui.md`](ui.md)) ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a
 band, over a tint, the glass the composer's box, in a draft the column's width alone (`ChatColumn`,
 `.composer .glass` in `panel.css`). The transcript is padded at its foot by the composer's height
@@ -545,8 +552,9 @@ the earliest message of the person's with its words that the stream did not hold
 Meanwhile the field takes the next words, and Send waits until the server has answered. A send the
 server refuses takes the stand-in away and puts the words back in the field, what was typed since
 under them on a new line, the quote back over it, the refusal the query client's toast in the API's
-words. Stand-ins are kept in the page by the project, and only the project's latest chat draws
-them.
+words. Stand-ins are kept in the page by their composer's key, the project's `chat/<project id>`, a new
+project's `new` until its draft is made and its draft's from then on ([`projects.md`](projects.md)),
+and only the project's latest chat draws them.
 While Pilot answers in the latest chat (`answering`), Stop stands in Send's place, in every member's
 composer whoever sent the message, and the field stays open for the next message. Neither button
 takes the focus from the field, and Send and Stop put it back there for a keyboard press. Its words
@@ -613,7 +621,8 @@ starts sub-agents where it wants another model. Each stage's values set the firs
 ## Testing it
 
 The tests are in `backend/tests/services/` (`test_chat_service.py`, `test_chat_close_service.py`,
-`test_chat_read_service.py`, `test_brief_service.py`, `test_session_scope.py`, and the brain's
+`test_chat_read_service.py`, `test_brief_service.py`, `test_session_scope.py`, the chat's use's
+`test_project_chat_use.py` and what the project's uses share `test_project_uses.py`, and the brain's
 start and the chat's Stop in `test_session_start_service.py`, its follow-up turn in
 `test_relay_service.py`), `backend/tests/api/test_chats.py` and `backend/tests/engine/test_views.py`
 (`TestChatView`); `backend/tests/support/chats.py` writes a chat's records. On the fake controller
