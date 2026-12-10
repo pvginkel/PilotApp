@@ -824,6 +824,67 @@ class StartedProject(BaseModel):
     url: str = Field(description="Its page in Pilot's app")
 
 
+class RepositoryHolder(BaseModel):
+    """An environment holding a repository, and its checkout of it."""
+
+    env_id: str = Field(description="Its id, which KubeCoder's tools take")
+    name: str | None = Field(description="Its name; none where it has none")
+    status: str = Field(
+        description="Its status in KubeCoder's words, one Pilot does not know included"
+    )
+    managed_by: str | None = Field(
+        description="The client that manages it, such as `pilot`; none where none does"
+    )
+    dir: str = Field(description="The checkout's folder in it, an absolute path")
+    shared: bool = Field(
+        description=(
+            "Whether the clone is shared, one checkout for all of a repository's"
+            " environments"
+        )
+    )
+
+
+class HolderGroup(BaseModel):
+    """The environments of one repository that hold the repository."""
+
+    repo: str = Field(description="Their own repository, `owner/Name`")
+    own: bool = Field(description="Whether the repository they hold is their own")
+    environments: list[RepositoryHolder] = Field(description="In KubeCoder's order")
+
+
+class IndexedRepository(BaseModel):
+    """A repository an environment holds, its own or one it clones beside it."""
+
+    repo: str = Field(
+        description=(
+            "`owner/Name`, in the case of the environment that has it as its own,"
+            " else of the first that holds it; a URL that is not GitHub's, as"
+            " written"
+        )
+    )
+    holders: list[HolderGroup] = Field(
+        description=(
+            "The environments that hold it, by their own repository: the group"
+            " whose own it is first, where it has one, then the others by"
+            " repository, case-blind"
+        )
+    )
+
+
+class RepositoryIndex(BaseModel):
+    """Where each repository of the fleet sits, read from KubeCoder now."""
+
+    repositories: list[IndexedRepository] = Field(
+        description="By name, case-blind; none where a text matches nothing"
+    )
+    unprojectable: list[str] = Field(
+        description=(
+            "The ids of the environments KubeCoder could not read: a repository"
+            " not answered may sit in one of them"
+        )
+    )
+
+
 ConversationCloseCause = Literal["ended", "timeout", "finished", "reopened", "archived"]
 
 
@@ -1632,6 +1693,13 @@ class PilotProjectsApi:
             name: str(number) for name, number in lines.items() if number is not None
         }
         return FileText.model_validate(await self._get("/api/tree/text", caller, query))
+
+    async def find_repositories(
+        self, caller: Caller, text: str | None
+    ) -> RepositoryIndex:
+        return RepositoryIndex.model_validate(
+            await self._get("/api/repositories", caller, _given(q=text))
+        )
 
     async def start_conversation(
         self, caller: Caller, project: str, text: str

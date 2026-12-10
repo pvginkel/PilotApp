@@ -10,23 +10,34 @@ from typing import get_args
 import httpx
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
+from pydantic import BaseModel
 
 from app import models
 from app.models.reference import ProgressState
 from app.models.reference import ProjectState as RecordedProjectState
 from app.schemas import dashboard_store, pilot_store, pilot_work
 from app.schemas.projects import ProjectStatus as ApiProjectStatus
+from app.schemas.repository_index import (
+    HolderGroupSchema,
+    IndexedRepositorySchema,
+    RepositoryHolderSchema,
+    RepositoryIndexSchema,
+)
 from app.schemas.timeline import HeldReason, ItemKindCode
 from pilot_mcp import api as pilot_mcp_api
 from pilot_mcp.api import (
     Added,
     Caller,
+    HolderGroup,
+    IndexedRepository,
     ItemKind,
     PilotProjectsApi,
     PilotStoreApi,
     PilotWorkApi,
     ProjectState,
     ProjectStatus,
+    RepositoryHolder,
+    RepositoryIndex,
     StepState,
 )
 from pilot_mcp.config import McpSettings
@@ -72,6 +83,21 @@ def test_a_projects_state_and_status_take_every_value_the_api_answers() -> None:
 
 def test_a_listed_items_kind_takes_every_kind_the_api_indexes() -> None:
     assert get_args(ItemKind) == get_args(ItemKindCode)
+
+
+@pytest.mark.parametrize(
+    ("ours", "answered"),
+    [
+        (RepositoryIndex, RepositoryIndexSchema),
+        (IndexedRepository, IndexedRepositorySchema),
+        (HolderGroup, HolderGroupSchema),
+        (RepositoryHolder, RepositoryHolderSchema),
+    ],
+)
+def test_the_index_has_every_field_the_api_answers(
+    ours: type[BaseModel], answered: type[BaseModel]
+) -> None:
+    assert list(ours.model_fields) == list(answered.model_fields)
 
 
 def test_the_pages_are_the_fleets_file_tools() -> None:

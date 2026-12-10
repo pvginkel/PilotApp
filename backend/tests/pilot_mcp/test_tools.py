@@ -2,8 +2,9 @@
 (F86) driven through a real MCP client to the API's routes: each one REST call
 under the caller's bearer as it came, its answer the route's, and the route's
 refusal the tool's error, its reason whole. And `pilot-projects`' (F150.5 to
-F150.9), each one REST call to a route under `/api/`, behind the sign-in gate,
-under the service user's token and never the caller's bearer (F150.13)."""
+F150.9, F173.4), each one REST call to a route under `/api/`, behind the
+sign-in gate, under the service user's token and never the caller's bearer
+(F150.13)."""
 
 import json
 import uuid
@@ -14,6 +15,7 @@ from typing import Any
 import httpx
 import pytest
 from dependency_injector import providers
+from flask import Flask
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 from starlette.applications import Starlette
@@ -61,6 +63,7 @@ from app.models.reference import (
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
+from app.services.repository_index_service import RepositoryIndexService
 from app.services.session_record_service import read_records
 from pilot_mcp.api import (
     ENVIRONMENT_HEADER,
@@ -75,7 +78,7 @@ from tests.support.adoption import FIRST_MENUS
 from tests.support.chats import ChatWriter, close_conversation, open_conversation
 from tests.support.debriefs import DEBRIEF, FIGURES, give_debrief, placed_notice
 from tests.support.environments import reported_environment
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.grants import store_grants
 from tests.support.pilot_mcp import (
     API_URL,
@@ -3806,6 +3809,198 @@ class TestReadFile:
         assert gated_routes.calls == []
 
 
+@pytest.fixture
+def fleet(
+    oidc_app: Flask, fake_controller: ServedFakeController
+) -> ServedFakeController:
+    """The gated routes' index on a controller configured, the fake one:
+    two environments of RecipeBox's, one of them cloning its spec repo, one
+    of the spec repo itself, and one the controller cannot read."""
+    container = oidc_app.container
+    client_of(container, fake_controller)
+    container.repository_index_service.override(
+        providers.Factory(
+            RepositoryIndexService,
+            controller_client=container.controller_client.provider,
+            controller_configured=True,
+        )
+    )
+    fake_controller.add_environment(
+        "env-1",
+        name="RecipeBox-1",
+        repo="example/RecipeBox",
+        status="running",
+        managed_by="pilot",
+        extras=[
+            {
+                "url": "git@github.com:example/RecipeBoxSpecs.git",
+                "dir": "/work/RecipeBoxSpecs",
+                "shared": True,
+            }
+        ],
+    )
+    fake_controller.add_environment("env-2", repo="example/RecipeBoxSpecs")
+    fake_controller.add_environment("env-3", repo="example/Ledger")
+    fake_controller.unprojectable("env-3")
+    return fake_controller
+
+
+_RECIPE_BOX_1 = {
+    "env_id": "env-1",
+    "name": "RecipeBox-1",
+    "status": "running",
+    "managed_by": "pilot",
+}
+
+
+@pytest.mark.anyio
+class TestFindRepositories:
+    async def test_the_index_is_read_through_its_route(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        fleet: ServedFakeController,
+    ) -> None:
+        result = await _ask(projects_app, "find_repositories", {})
+
+        assert not result.isError
+        assert result.structuredContent == {
+            "repositories": [
+                {
+                    "repo": "example/RecipeBox",
+                    "holders": [
+                        {
+                            "repo": "example/RecipeBox",
+                            "own": True,
+                            "environments": [
+                                {
+                                    **_RECIPE_BOX_1,
+                                    "dir": "/work/RecipeBox",
+                                    "shared": False,
+                                }
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "repo": "example/RecipeBoxSpecs",
+                    "holders": [
+                        {
+                            "repo": "example/RecipeBoxSpecs",
+                            "own": True,
+                            "environments": [
+                                {
+                                    "env_id": "env-2",
+                                    "name": None,
+                                    "status": "stopped",
+                                    "managed_by": None,
+                                    "dir": "/work/RecipeBoxSpecs",
+                                    "shared": False,
+                                }
+                            ],
+                        },
+                        {
+                            "repo": "example/RecipeBox",
+                            "own": False,
+                            "environments": [
+                                {
+                                    **_RECIPE_BOX_1,
+                                    "dir": "/work/RecipeBoxSpecs",
+                                    "shared": True,
+                                }
+                            ],
+                        },
+                    ],
+                },
+            ],
+            "unprojectable": ["env-3"],
+        }
+        [(request, answer)] = gated_routes.calls
+        assert (request.method, str(request.url)) == (
+            "GET",
+            f"{API_URL}/api/repositories",
+        )
+        assert answer.status_code == 200
+
+    @pytest.mark.parametrize(
+        ("text", "found"),
+        [
+            ("SPECS", ["example/RecipeBoxSpecs"]),
+            ("example/recipe", ["example/RecipeBox", "example/RecipeBoxSpecs"]),
+            ("nothing", []),
+        ],
+    )
+    async def test_a_text_keeps_the_repositories_it_matches(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        fleet: ServedFakeController,
+        text: str,
+        found: list[str],
+    ) -> None:
+        result = await _ask(projects_app, "find_repositories", {"text": text})
+
+        assert not result.isError
+        index = result.structuredContent
+        assert [entry["repo"] for entry in index["repositories"]] == found
+        assert index["unprojectable"] == ["env-3"]
+        [(request, _)] = gated_routes.calls
+        assert dict(request.url.params) == {"q": text}
+
+    async def test_a_found_repository_keeps_all_its_holders(
+        self, projects_app: Starlette, fleet: ServedFakeController
+    ) -> None:
+        result = await _ask(projects_app, "find_repositories", {"text": "specs"})
+
+        [specs] = result.structuredContent["repositories"]
+        assert [group["repo"] for group in specs["holders"]] == [
+            "example/RecipeBoxSpecs",
+            "example/RecipeBox",
+        ]
+
+    async def test_a_controller_that_does_not_answer_is_the_routes_reason_whole(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        fleet: ServedFakeController,
+    ) -> None:
+        fleet.outage(answer="ingress")
+
+        result = await _ask(projects_app, "find_repositories", {})
+
+        assert error_text(result) == _refusal(gated_routes, "find_repositories")
+        [(_, answer)] = gated_routes.calls
+        assert answer.status_code == 502
+        assert answer.json()["error"].startswith(
+            "Cannot list the controller's environments because external service"
+            " failed: the controller did not answer"
+        )
+
+    async def test_a_pilot_with_no_controller_is_the_routes_refusal(
+        self, projects_app: Starlette, gated_routes: ApiRoutes
+    ) -> None:
+        result = await _ask(projects_app, "find_repositories", {})
+
+        assert error_text(result) == (
+            "Error executing tool find_repositories: Cannot read the index of the"
+            " fleet's repositories because no controller is configured"
+        )
+        [(_, answer)] = gated_routes.calls
+        assert answer.status_code == 409
+
+    async def test_an_empty_text_is_refused_before_any_call(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        token_endpoint: TokenEndpoint,
+    ) -> None:
+        result = await _ask(projects_app, "find_repositories", {"text": ""})
+
+        assert result.isError
+        assert gated_routes.calls == []
+        assert token_endpoint.forms == []
+
+
 BRIEF = "Sort the inbox.\n\nStart with the oldest card."
 
 
@@ -4044,6 +4239,7 @@ class TestStartProject:
         ("list_files", {}),
         ("find_files", {"path_pattern": "**"}),
         ("read_file", {"path": "reference.json"}),
+        ("find_repositories", {}),
     ],
 )
 async def test_each_read_is_one_call_under_the_minted_token_with_the_callers_headers(

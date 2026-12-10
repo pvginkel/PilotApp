@@ -11,8 +11,9 @@ tool-use id Claude Code sends in the call's `_meta`, which the call's effect
 names, where it records one. A call to `pilot-projects` hands on its caller,
 never its bearer (`api.py`), and its words are the outside's (F150.3): Pilot,
 a project, its items and documents, a conversation with Pilot about one,
-whose tools are KubeCoder's session tools one for one (F150.10), and the
-load of the workflow's views and ratios into the dashboard (F155.3).
+whose tools are KubeCoder's session tools one for one (F150.10), the load
+of the workflow's views and ratios into the dashboard (F155.3), and the index
+of where each repository of the fleet sits (F173.4).
 """
 
 import functools
@@ -70,6 +71,7 @@ from pilot_mcp.api import (
     Recorded,
     RegisteredDebrief,
     RegisteredDocument,
+    RepositoryIndex,
     Researched,
     SeededStepTimings,
     SentMessage,
@@ -1289,6 +1291,44 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         return await api.find_files(
             _caller(ctx), path_pattern, offset, min(limit, FIND_LIMIT_MAX)
         )
+
+    @mcp.tool()
+    async def find_repositories(
+        ctx: Call,
+        text: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                description=(
+                    "A text the repository's `owner/Name` holds, case-blind, the"
+                    " slash included (e.g. `recipe`, `example/recipebox`). Omit"
+                    " for every repository."
+                ),
+            ),
+        ] = None,
+    ) -> RepositoryIndex:
+        """Find where the fleet's repositories sit, in KubeCoder's
+        environments: every repository an environment holds, its own or one
+        its `.kubecoder/config.yaml` clones beside it, once by `owner/Name`,
+        compared case-blind, in name order. Use it to learn which environments
+        hold a repository and at which folder, rather than from memory: where
+        to place work on it, or where to read it. Returns `{repositories,
+        unprojectable}`: a repository's `holders` are the environments that
+        hold it, grouped by their own repository, the group whose own it is
+        first, its `own` true, then the others by name; each environment, in
+        KubeCoder's order, has its `env_id`, its `name`, its `status` in
+        KubeCoder's words, `managed_by`, the client that manages it, `dir`,
+        the checkout's folder there, and `shared`, whether the clone is
+        shared. With `text`, the repositories whose `owner/Name` holds it,
+        case-blind, each with all its holders; a text that matches nothing
+        answers none. `unprojectable` lists the ids of the environments
+        KubeCoder could not read, in every answer: a repository not answered
+        may sit in one of them. Each call reads KubeCoder's environments then
+        and keeps nothing: a stopped environment is listed, a deleted one is
+        gone. When KubeCoder does not answer, the call fails with the reason
+        and nothing old is answered; a Pilot with no KubeCoder configured
+        refuses the same way."""
+        return await api.find_repositories(_caller(ctx), text)
 
     @mcp.tool()
     @_taking_for
