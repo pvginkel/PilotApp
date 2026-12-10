@@ -5,13 +5,15 @@ F5.5; design 3 §12; D067). A work item's and a job's start is held while
 their Project is paused, and the Blocks a move of theirs hands to a person
 are their Project's (`handing`). A send, a resume and a turn's end take
 their Project's row before their Session's (the lock order), and what the
-browsers are told of them is their Project's.
+browsers are told of them is their Project's. A chat's and a conversation's
+close is written on its own row and moves its Project's `chat.md`.
 
 No column holds the box: a Chat closes when its Project finishes or reopens,
 so the Project's state at a create is the state its chat was opened under.
 """
 
 import uuid
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
@@ -21,9 +23,9 @@ from app.engine.bus import ProjectChanged
 from app.engine.paths import folder
 from app.engine.views import ViewService, shows_in_chat
 from app.exceptions import RecordNotFoundException
-from app.models import Project
+from app.models import Chat, Conversation, Project
 from app.models import Session as AgentSession
-from app.models.reference import ProjectState, RecordKind
+from app.models.reference import CloseCause, ProjectState, RecordKind
 from app.services.handing import Sides, sides
 from app.services.session_use import Box, Scope, kind_surface
 
@@ -150,6 +152,23 @@ def transcript_recorded(
     record."""
     if shows_in_chat(kind, payload):
         _views(container, db).chat_moved(db.get_one(Project, session.project_id))
+
+
+def talk_closed(
+    container: "ServiceContainer",
+    db: Session,
+    talk: Chat | Conversation,
+    cause: CloseCause,
+    at: datetime,
+) -> None:
+    """A chat or a conversation closed with `cause` at `at`, under its
+    Session's lock: its row written, and the bus told, once the transaction
+    commits, that its Project's `chat.md` has a new hash and that what the
+    Project's screens show moved."""
+    talk.closed_at = at
+    talk.close_cause_code = cause
+    db.flush()
+    _views(container, db).chats_moved(db.get_one(Project, talk.project_id))
 
 
 def _views(container: "ServiceContainer", db: Session) -> ViewService:

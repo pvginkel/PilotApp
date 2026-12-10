@@ -143,9 +143,11 @@ from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.chats import ChatWriter, open_chat
 from tests.support.debriefs import give_debrief, pass_after
 from tests.support.environments import (
+    ELSEWHERE,
     claim_stop,
     idle_pool_environment,
     names_the_store,
+    store_elsewhere,
     store_environment,
 )
 from tests.support.estimates import ESTIMATES
@@ -10994,6 +10996,54 @@ class TestStopForUpdate:
 
         after = _read(session, run.id)
         assert (after.state_code, after.stopped_at) == (SessionState.RUNNING, None)
+
+    @pytest.mark.parametrize("where", ELSEWHERE)
+    @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_one_in_a_store_the_record_does_not_name_is_named_and_stopped(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        where: str,
+        kind: str,
+        state: SessionState,
+    ) -> None:
+        """The store is every Environment that is or was it (DB decision
+        96): the hand-made one, and one the record named and lost; a work
+        item, in an environment of its own, is not."""
+        store = session.get_one(Environment, store_elsewhere(container, session, where))
+        starts = _services(container, supervise)[0]
+        if kind == "job":
+            run = _job(container, session, project, store, state)
+        else:
+            run = _chat(session, project, store, state)
+        if kind == "conversation":
+            run.kind_code = "conversation"
+            session.flush()
+            session.add(
+                Conversation(
+                    id=run.id,
+                    project_id=project.id,
+                    session_kind_code="conversation",
+                    caller_environment_id=store.id,
+                )
+            )
+        work = _running(starts, session, project)
+
+        assert starts.stoppable_for_update(session) == [run.id]
+        starts.stop_for_update(session, run.id)
+        starts.stop_for_update(session, work.id)
+
+        stopped = _read(session, run.id)
+        assert (stopped.state_code, stopped.stopped_by_user_id) == (
+            SessionState.STOPPED,
+            _pilot_id(session),
+        )
+        assert _read(session, work.id).state_code == SessionState.RUNNING
+        clear_after_commit_callbacks()
 
 
 @pytest.mark.usefixtures("person")

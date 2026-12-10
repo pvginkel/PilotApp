@@ -17,7 +17,9 @@ A use answers:
   project's pause lets through (`setup`), and the slot's count that leaves
   it none (`filled`);
 - where its start goes: the store (`in_store`), or the environment its
-  placing named or the pool's (`pool`);
+  placing named or the pool's (`pool`), which is also where the store's acts
+  find a Session of it that holds no Environment
+  (`EnvironmentStore.in_store`);
 - the brief its start sends, where it is placed with none (`brief`), and the
   rows the release locks before its Session's (`lock_release`);
 - the Blocks a move of it may hand to a person (`sides`), and what follows a
@@ -31,6 +33,9 @@ A use answers:
   run's row does (`run_moved`), when a record of it is written (`recorded`)
   and when a send to it fails (`send_failed`);
 - who reads its records, its Turns and its stream (`admit_reader`);
+- which of its Sessions the close timer closes (`timed_close`), the cause
+  one closed with (`closed`), and what its close writes and tells the
+  browsers (`close`), the close's record the core's;
 - what follows a turn of it, however it ends: what it was writing let go
   (`let_go`); what the end with its `result` does to it (`ended`) and the
   server's next Turn once that left it `idle` (`next_turn`); what a stop
@@ -46,11 +51,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
 from app.models import SessionKind, Turn
-from app.models.reference import RecordKind, Surface, TurnCause
+from app.models.reference import CloseCause, RecordKind, Surface, TurnCause
 from app.schemas.timeline import HeldReason
 
 if TYPE_CHECKING:
@@ -134,7 +140,8 @@ class SessionUse(ABC):
 
     in_store: ClassVar[bool]
     """Whether its start takes the store as it stands, its Session holding
-    no Environment until then (design 3 §12); else it is placed in an
+    no Environment until then (design 3 §12), and the store's acts take it
+    while it holds none (design 7 decision 8); else it is placed in an
     environment of its own (`pool`)."""
 
     def paused(self, db: Session, session: AgentSession) -> bool:
@@ -241,6 +248,26 @@ class SessionUse(ABC):
         decision 3): every caller the API's `editor` gate admitted. A use
         that admits fewer refuses by raising, with the status its routes
         document."""
+        return None
+
+    def timed_close(self) -> ColumnElement[bool] | None:
+        """The condition a Session of its meets while the close timer closes
+        it once its last turn ended long enough ago: open, and of a kind
+        that closes so. None for a use the timer never closes."""
+        return None
+
+    def closed(self, db: Session, session: AgentSession) -> CloseCause | None:
+        """The cause `session` closed with, read afresh; None while it is
+        open, and for a use that never closes."""
+        return None
+
+    def close(
+        self, db: Session, session: AgentSession, cause: CloseCause, at: datetime
+    ) -> None:
+        """`session` closed with `cause` at `at`, under its lock, after the
+        close's record, which the caller writes: its close written and told to
+        the browsers once the transaction commits. Nothing for a use that
+        never closes."""
         return None
 
     def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:

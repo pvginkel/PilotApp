@@ -1,8 +1,9 @@
 """The use of a Conversation with Pilot: its create is boxed to its project's
 folder with Pilot's store surface, which a finished project's goes without;
-it locks its project's row before its Session's, and tells its project's
-screens and `chat.md` what moves (design 7 decision 2; DB decision 77; F50,
-F5.5; DB 228, 641)."""
+it locks its project's row before its Session's, tells its project's screens
+and `chat.md` what moves, and closes on its Conversation's row, on the timer
+too (design 7 decision 2; DB decision 77; F50, F5.5, F150.12; DB 228, 334,
+641)."""
 
 from datetime import UTC, datetime
 
@@ -12,8 +13,9 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
-from app.models import Project, Turn
+from app.models import Conversation, Environment, Project, Turn
 from app.models.reference import (
+    CloseCause,
     ProjectState,
     RecordKind,
     SessionState,
@@ -23,6 +25,7 @@ from app.models.reference import (
 from app.services.container import ServiceContainer
 from app.services.conversation_use import ConversationUse
 from app.services.session_use import Box, Scope, ServerTurn
+from tests.support.chats import close_conversation, open_conversation
 from tests.support.statements import row_locks, sent
 from tests.support.uses import turn_end
 
@@ -169,6 +172,69 @@ class TestWhatTheBrowsersAreTold:
                 f"draft-{project.number}/chat.md",
                 container.view_service().chat(project).hash,
             )
+        ]
+
+
+class TestItsClose:
+    """It closes on the timer as a project's chat does, on its
+    Conversation's row, told to its project's screens and `chat.md`
+    (F150.12; DB 334)."""
+
+    def test_the_timer_closes_an_open_one(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        closed = open_conversation(session, project, environment)
+        close_conversation(session, closed, datetime.now(UTC), CloseCause.ENDED)
+        run = open_conversation(session, project, environment)
+        condition = ConversationUse(container).timed_close()
+
+        assert set(session.scalars(select(models.Session.id).where(condition))) == {
+            run.id
+        }
+
+    def test_it_reads_its_conversations_close_cause(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        environment: Environment,
+    ) -> None:
+        run = open_conversation(session, project, environment)
+        use = ConversationUse(container)
+
+        assert use.closed(session, run) is None
+        close_conversation(session, run, datetime.now(UTC), CloseCause.ENDED)
+        assert use.closed(session, run) is CloseCause.ENDED
+
+    def test_its_close_writes_its_conversation_and_moves_the_project_and_chat_md(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        project: Project,
+        environment: Environment,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        run = open_conversation(session, project, environment)
+        at = datetime.now(UTC)
+
+        with scoped_session(container) as db:
+            ConversationUse(container).close(db, run, CloseCause.TIMEOUT, at)
+
+        conversation = session.get_one(Conversation, run.id, populate_existing=True)
+        assert (conversation.closed_at, conversation.close_cause_code) == (
+            at,
+            CloseCause.TIMEOUT,
+        )
+        assert engine_events == [
+            TreeHashMoved(
+                f"draft-{project.number}/chat.md",
+                container.view_service().chat(project).hash,
+            ),
+            ProjectChanged(project.id),
         ]
 
 

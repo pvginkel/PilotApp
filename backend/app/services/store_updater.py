@@ -7,8 +7,8 @@ from the row's columns. Each phase is a transaction of its own that locks the
 row and writes its column once, in order, while it is unwritten and no lift
 is asked (`lift_requested_at`):
 
-1. `stopped_at`, for a `reset` or a `create`: every job's, Chat's and
-   Conversation's Session `running` or `starting` stopped by Pilot
+1. `stopped_at`, for a `reset` or a `create`: every Session in the store
+   (`EnvironmentStore.in_store`) `running` or `starting` stopped by Pilot
    (`SessionStartService.stop_for_update`), one by one, a held one left held
    and a Chat and a Conversation left open; then a wait, bounded by
    `turn_wait_seconds`, for the turns those stops interrupted to end. Past
@@ -31,8 +31,8 @@ is asked (`lift_requested_at`):
      replaces none.
    - `restart`, which the server makes when the store's images drift
      (`StoreRefresh`) and which stops nothing: first, under the row's lock,
-     the store's work read again (`under_way`), a job's, Chat's or
-     Conversation's Session `running` or `starting` lifting the update there
+     the store's work read again (`under_way`), a Session in the store
+     `running` or `starting` lifting the update there
      with no act, since a start begun just before the update is `starting`,
      not `held`; else the store restarted onto a new pod with `wait=settled`
      (`EnvironmentService.restart`), then `acted_at`, and a `manifest` event
@@ -83,7 +83,16 @@ from enum import Enum, auto
 from functools import partial
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Exists, Select, case, delete, exists, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Exists,
+    Select,
+    case,
+    delete,
+    exists,
+    select,
+    update,
+)
 from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
@@ -118,7 +127,7 @@ from app.services.environment_store import (
 from app.services.handing import hand_over, sides
 from app.services.job_service import TURN_ENDING
 from app.services.session_start_service import SessionStartService
-from app.services.start_gate import JOB_KIND, STORE_KINDS
+from app.services.start_gate import JOB_KIND
 from app.services.store_update_service import stopped_by, under_way, unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.utils.after_commit import after_commit
@@ -288,7 +297,9 @@ class StoreUpdater:
                 update = db.get_one(StoreUpdate, update_id, populate_existing=True)
                 if not _stopping(update):
                     return
-                ending = db.scalar(select(_turns_ending(update.made_at)))
+                ending = db.scalar(
+                    select(_turns_ending(update.made_at, self._in_store()))
+                )
             if not ending or time.perf_counter() >= deadline:
                 break
             if handle.wait(self._turn_poll):
@@ -316,7 +327,9 @@ class StoreUpdater:
                     return
                 update.error = None
                 act = update.act_code
-                if act is StoreUpdateAct.RESTART and db.scalar(select(under_way())):
+                if act is StoreUpdateAct.RESTART and db.scalar(
+                    select(under_way(self._in_store()))
+                ):
                     update.lifted_at = datetime.now(UTC)
                     after_commit(self._lifted)
                     logger.info(
@@ -416,7 +429,9 @@ class StoreUpdater:
                 update = db.get_one(StoreUpdate, update_id, populate_existing=True)
                 if not _acting(update):
                     return False
-                if not db.scalar(select(_turns_ending(update.made_at))):
+                if not db.scalar(
+                    select(_turns_ending(update.made_at, self._in_store()))
+                ):
                     return True
             if handle.wait(self._turn_poll):
                 return False
@@ -499,6 +514,10 @@ class StoreUpdater:
             ).one_or_none()
             if row is not None:
                 end_claim(row)
+
+    def _in_store(self) -> ColumnElement[bool]:
+        """Whether a Session is in the store (`EnvironmentStore.in_store`)."""
+        return self._stores.in_store(self._container.session_uses())
 
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
@@ -664,12 +683,12 @@ def _retriable(update: StoreUpdate) -> Select[uuid.UUID]:
     )
 
 
-def _turns_ending(since: datetime) -> Exists:
-    """Whether a job's, a Chat's or a Conversation's Session stopped since
-    `since` has its turn still in flight, which its relay ends at the
-    interrupt's result."""
+def _turns_ending(since: datetime, in_store: ColumnElement[bool]) -> Exists:
+    """Whether a Session in the store, `in_store` (`EnvironmentStore.in_store`),
+    stopped since `since` has its turn still in flight, which its relay ends
+    at the interrupt's result."""
     return exists().where(
-        AgentSession.kind_code.in_(STORE_KINDS),
+        in_store,
         AgentSession.state_code == SessionState.STOPPED,
         AgentSession.stopped_at >= since,
         AgentSession.turns > 0,

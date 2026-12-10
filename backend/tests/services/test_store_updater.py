@@ -90,7 +90,13 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.debriefs import give_debrief
-from tests.support.environments import names_the_store, store_environment
+from tests.support.environments import (
+    ELSEWHERE,
+    HAND_MADE_STORE,
+    names_the_store,
+    store_elsewhere,
+    store_environment,
+)
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN, FakeSidecar
 from tests.support.locks import in_thread, lock_waits
@@ -486,6 +492,46 @@ class TestRun:
         assert stopped.turn_ended_at is None
         assert handle.waits > 0
         assert session.get_one(Conversation, talk.id).closed_at is None
+
+    @pytest.mark.parametrize("where", ELSEWHERE)
+    @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
+    def test_it_stops_and_waits_for_the_sessions_of_a_store_the_record_does_not_name(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        where: str,
+        kind: str,
+    ) -> None:
+        """The store is every Environment that is or was it (DB decision
+        96): the hand-made one, and one the record named and lost, whose
+        Sessions a create leaves where they are (P-558); a work item, in an
+        environment of its own, is not."""
+        env_id = store_elsewhere(container, session, where)
+        fake.add_environment(
+            HAND_MADE_STORE, name="PilotProjects-hand-made", status="running"
+        )
+        updater = _built(container, supervise, turn_wait=0.1)[0]
+        run = _brain(container, session, camp, kind, SessionState.RUNNING)
+        run.environment_id, run.controller_session = env_id, "claude-chat"
+        work = _work_item(session, camp)
+        update = hold(session)
+        handle = RoundsHandle(STORE_UPDATE_JOB, lambda waits: None)
+
+        _run(updater, handle)
+
+        stopped = _session(session, run.id)
+        assert (stopped.state_code, stopped.stopped_by_user_id) == (
+            SessionState.STOPPED,
+            _pilot_id(session),
+        )
+        # Its turn is its relay's to end; none runs here, so the wait ran.
+        assert stopped.turn_ended_at is None
+        assert handle.waits > 0
+        assert _update(session, update.id).stopped_at is not None
+        assert _session(session, work.id).state_code == SessionState.RUNNING
 
     def test_a_store_no_report_has_reached_takes_the_controllers_first(
         self,

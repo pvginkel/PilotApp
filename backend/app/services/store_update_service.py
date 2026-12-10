@@ -20,8 +20,9 @@ from app.exceptions import InvalidOperationException
 from app.models import Item, StoreUpdate, User
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, StoreUpdateAct, UserKind
-from app.services.environment_store import recorded_store
-from app.services.start_gate import JOB_KIND, STORE_KINDS
+from app.services.environment_store import EnvironmentStore, recorded_store
+from app.services.session_use import SessionUses
+from app.services.start_gate import JOB_KIND
 
 
 def utc_time(at: datetime) -> str:
@@ -36,11 +37,12 @@ def unlifted(db: Session) -> StoreUpdate | None:
     ).one_or_none()
 
 
-def under_way() -> Exists:
-    """Whether the store's work is under way: a job's, a Chat's or a
-    Conversation's Session `running` or `starting` (DB 648)."""
+def under_way(in_store: ColumnElement[bool]) -> Exists:
+    """Whether the store's work is under way: a Session in the store,
+    `in_store` (`EnvironmentStore.in_store`), `running` or `starting` (DB
+    648)."""
     return exists().where(
-        AgentSession.kind_code.in_(STORE_KINDS),
+        in_store,
         AgentSession.state_code.in_((SessionState.RUNNING, SessionState.STARTING)),
     )
 
@@ -110,8 +112,23 @@ class StoreUpdateService:
     """The updates the operator makes and the lifts they ask, and the
     server's restarts."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(
+        self,
+        db: Session,
+        environment_store: EnvironmentStore,
+        session_uses: SessionUses,
+    ) -> None:
+        """Make and lift the updates on `db`.
+
+        Args:
+            db: The caller's database session
+            environment_store: Says which Sessions are in the store
+            session_uses: Says where a Session that holds no Environment
+                starts
+        """
         self.db = db
+        self._stores = environment_store
+        self._uses = session_uses
 
     def make(self) -> StoreUpdate:
         """A new update, its hold standing from its commit: of act `create`
@@ -137,7 +154,9 @@ class StoreUpdateService:
         """The server's update of act `restart`, its hold standing from its
         commit, made only while no update is unlifted and the store's work is
         not under way (`under_way`; DB 648); None otherwise."""
-        if self._standing() is not None or self.db.scalar(select(under_way())):
+        if self._standing() is not None or self.db.scalar(
+            select(under_way(self._stores.in_store(self._uses)))
+        ):
             return None
         return self._made(StoreUpdateAct.RESTART)
 

@@ -54,10 +54,6 @@ job's (DB 243)."""
 JOB_KIND = "job"
 """The Session Kind of Pilot's own background jobs (F59)."""
 
-STORE_KINDS = (JOB_KIND, CHAT_KIND, CONVERSATION_KIND)
-"""The Session Kinds the store's update stops, and holds the starts of (DB
-229, 279)."""
-
 COUNTED = (SessionState.RUNNING, SessionState.STARTING)
 """The states a work item holds a slot in."""
 

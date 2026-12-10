@@ -919,7 +919,12 @@ class ServiceContainer(containers.DeclarativeContainer):
         usage_watcher=usage_watcher,
     )
     # The operator's update of the store, made and lifted by `update-store` (F144.1)
-    store_update_service = providers.Factory(StoreUpdateService, db=db_session)
+    store_update_service = providers.Factory(
+        StoreUpdateService,
+        db=db_session,
+        environment_store=environment_store,
+        session_uses=session_uses,
+    )
     link_service = providers.Factory(LinkService, db=db_session)
 
     # The brain's waits, fixed at add and closed by its `done` (F27), and a

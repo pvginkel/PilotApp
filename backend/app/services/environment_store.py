@@ -14,14 +14,24 @@ The switch's transaction holds the store's turn alone, and every sync call
 holds it beside the others from before it reads the store to its commit
 (`store_turn`): a call from the replaced store either commits before the
 switch moves its rows, or reads the new store and is refused.
+
+The store's acts, its update's stop and its restart's wait and check, take a
+Session by where it runs (DB decision 96; `in_store`).
 """
 
-from sqlalchemy import Integer, cast, func, literal, select
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+from sqlalchemy import ColumnElement, Integer, and_, cast, func, literal, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Environment
+from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse
 from app.services.environment_service import GONE
+
+if TYPE_CHECKING:
+    from app.services.session_use import SessionUse
 
 STORE_REPOSITORY = "pvginkel/PilotProjects"
 """The repository the store is created from (F170.1)."""
@@ -85,3 +95,26 @@ class EnvironmentStore:
         """Whether `env_id` is the store, or the one a `create` replaced,
         which the setting names once the record names another."""
         return env_id == self._setting or env_id == self.store_id(db)
+
+    def in_store(self, uses: Iterable["SessionUse"]) -> ColumnElement[bool]:
+        """Whether a Session is in the store, to the store's acts (DB
+        decision 96): it runs in an Environment that is or was the store, or
+        it holds none and its use's start takes the store
+        (`SessionUse.in_store`; design 7 decision 8). That Environment is the
+        one the setting names, the hand-made store, whose row has no use, or
+        one of use `store`, gone or not: a store the record named and lost
+        keeps its Sessions when a `create` records another, which moves the
+        setting's alone (`replaced`)."""
+        stores = select(Environment.id).where(
+            Environment.use_code == EnvironmentUse.STORE
+        )
+        runs: ColumnElement[bool] = AgentSession.environment_id.in_(stores)
+        if self._setting:
+            runs = or_(runs, AgentSession.environment_id == self._setting)
+        return or_(
+            runs,
+            and_(
+                AgentSession.environment_id.is_(None),
+                AgentSession.kind_code.in_([use.kind for use in uses if use.in_store]),
+            ),
+        )

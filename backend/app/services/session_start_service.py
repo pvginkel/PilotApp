@@ -208,7 +208,6 @@ from app.services.session_use import FollowUp, SessionUse, SessionUses
 from app.services.start_gate import (
     HALTS,
     JOB_KIND,
-    STORE_KINDS,
     WORK_KIND,
     Held,
     WorkSlots,
@@ -282,9 +281,9 @@ STOPPABLE = (SessionState.RUNNING, SessionState.STARTING, SessionState.HELD)
 held at the gate."""
 
 UPDATE_STOPS = (SessionState.RUNNING, SessionState.STARTING)
-"""The states the store's update stops a job's, a Chat's or a Conversation's
-Session in: a turn in flight or a start under way. A held one has not started, and goes on at
-the lift (DB 279)."""
+"""The states the store's update stops a Session in the store in: a turn in
+flight or a start under way. A held one has not started, and goes on at the
+lift (DB 279)."""
 
 _STOP_REFUSALS = {
     SessionState.IDLE: "its turn has ended",
@@ -1164,14 +1163,14 @@ class SessionStartService:
                 self._stop_halted(db, session_id)
 
     def stoppable_for_update(self, db: Session) -> list[uuid.UUID]:
-        """The Sessions the store's update stops (DB 279): every job's,
-        Chat's and Conversation's `running` or `starting`, in `created_at`
-        order."""
+        """The Sessions the store's update stops (DB 279): every one in the
+        store (`EnvironmentStore.in_store`) `running` or `starting`, in
+        `created_at` order."""
         return list(
             db.scalars(
                 select(AgentSession.id)
                 .where(
-                    AgentSession.kind_code.in_(STORE_KINDS),
+                    self._stores.in_store(self._uses()),
                     AgentSession.state_code.in_(UPDATE_STOPS),
                 )
                 .order_by(AgentSession.created_at, AgentSession.id)
@@ -1179,14 +1178,21 @@ class SessionStartService:
         )
 
     def stop_for_update(self, db: Session, session_id: uuid.UUID) -> None:
-        """The store's update's stop of a job's, a Chat's or a Conversation's
-        Session, by Pilot, in the caller's transaction, as `_stop` writes a
-        Stop, under its lock while it is still `running` or `starting` (DB
-        279, 280): a turn in flight is interrupted once this commits, and a
-        Chat and a Conversation stay open, each with its thread. A work
-        item's is never stopped so."""
+        """The store's update's stop of a Session in the store, by Pilot, in
+        the caller's transaction, as `_stop` writes a Stop, under its lock
+        while it is still `running` or `starting` (DB 279, 280): a turn in
+        flight is interrupted once this commits, and a Chat and a
+        Conversation stay open, each with its thread. A work item's, which
+        runs in an environment of its own, is never stopped so."""
         session = self._records(db).lock_session(session_id)
-        if session.kind_code == WORK_KIND or session.state_code not in UPDATE_STOPS:
+        if session.state_code not in UPDATE_STOPS or not db.scalar(
+            select(
+                exists().where(
+                    AgentSession.id == session_id,
+                    self._stores.in_store(self._uses()),
+                )
+            )
+        ):
             return
         self._stop(db, session, _pilot(db), datetime.now(UTC))
 

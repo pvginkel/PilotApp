@@ -76,7 +76,9 @@ class StoreRefresh:
             self._owed_since = None
             return
         drifted = ", ".join(image.name for image in stale)
-        made = StoreUpdateService(db).make_restart()
+        made = StoreUpdateService(
+            db, self._store, self._container.session_uses()
+        ).make_restart()
         if made is not None:
             self._owed_since = None
             self._updater.made(made)

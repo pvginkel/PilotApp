@@ -1,26 +1,28 @@
-"""A project chat's close (F130, F5.5, F128.1, F48.2; DB decisions 57, 60,
-assertions 244, 245; design 2 §13): at Create project, the definition chat,
-`created`, at Finish, `finished`, at Reopen, `reopened`, and at Archive,
-`archived`, in the transition's transaction; and `chat_close_timeout`
-after its last turn ended with no turn in flight, `timeout`, on the
-scheduler's tick. A closed chat is never sent to again: the next message
-starts a chat of its own (`ChatService`).
+"""The close of a session (F130, F5.5, F128.1, F48.2; DB decisions 57, 60,
+assertions 244, 245; design 2 §13; design 7 decision 3): a project chat's at
+Create project, the definition chat, `created`, at Finish, `finished`, at
+Reopen, `reopened`, and at Archive, `archived`, in the transition's
+transaction; and every use's the timer closes, `timeout`, its last turn ended
+`chat_close_timeout` ago with no turn in flight, on the scheduler's tick.
+Which of its Sessions the timer closes, how one closed and what its close
+writes are its use's (`SessionUse.timed_close`, `closed` and `close`). A
+closed chat is never sent to again: the next message starts a chat of its
+own (`ChatService`).
 
 The close's `server` record, `{"type": "closed", "cause": <cause>}`, is the
-chat's last (F130.1). The close writes it when no Turn of the chat's Session is
+session's last (F130.1). The close writes it when no Turn of the Session is
 in flight; else the end of that Turn writes it (`turn_ended`) — a turn the
 transition stopped, whose relay records the interrupt's end after the
 transition commits.
 
-The tick ends the chat's controller session, under its Session's lock, before
-it closes the chat, its Session then `ended`, its `ended_at` the close's
-instant; a controller that does not answer leaves the chat open for the next
-tick. A name that holds another
-conversation than the chat's is another session's, which the tick never ends
-(`ControllerClient.get_session_holding`). Create project, Finish, Reopen
+The tick ends the session's controller session, under its Session's lock,
+before it closes it, its Session then `ended`, its `ended_at` the close's
+instant; a controller that does not answer leaves the session open for the
+next tick. A name that holds another
+conversation than the session's is another session's, which the tick never
+ends (`ControllerClient.get_session_holding`). Create project, Finish, Reopen
 and Archive call no controller: a chat they close keeps its controller
-session, idle or interrupted, and nothing sends to it again. The definition chat never closes
-by timeout (F130.2).
+session, idle or interrupted, and nothing sends to it again.
 
 A Conversation closes as a project chat does (F150.12; DB 334): every open
 one of the project at Finish, Reopen and Archive, each on the timer, and by
@@ -36,10 +38,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
-from app.engine.views import ViewService
 from app.models import Chat, Conversation, Project, Turn
 from app.models import Session as AgentSession
-from app.models.reference import ChatKind, CloseCause, RecordKind, SessionState
+from app.models.reference import CloseCause, RecordKind, SessionState
 from app.services.controller_client import (
     ControllerClient,
     ControllerProblem,
@@ -47,7 +48,7 @@ from app.services.controller_client import (
 )
 from app.services.session_record_service import SessionRecordService, read_records
 from app.services.session_stream_service import SessionStreamService
-from app.services.start_gate import CHAT_KIND, CONVERSATION_KIND
+from app.services.session_use import SessionUses
 from app.services.supervisor import Supervisor
 
 if TYPE_CHECKING:
@@ -71,8 +72,8 @@ environment gone, or not running, which no headless session outlives."""
 
 class ChatCloseService:
     """Closes the project chats, at Create project, Finish, Reopen and
-    Archive, and on the timer; and the conversations, at Finish, Reopen and
-    Archive, on the timer, and at their caller's end."""
+    Archive; the conversations, at Finish, Reopen and Archive, and at their
+    caller's end; and every use's Sessions the timer closes."""
 
     def __init__(
         self,
@@ -88,7 +89,7 @@ class ChatCloseService:
             supervisor: Runs the timer on its tick
             session_streams: Woken by the close's record
             close_after_seconds: How long after its last turn ended an open
-                project chat or conversation with no turn in flight is closed
+                session the timer closes, with no turn in flight, is closed
         """
         self._container = container
         self._streams = session_streams
@@ -122,7 +123,8 @@ class ChatCloseService:
         chat = self.open_chat(db, project)
         if chat is None:
             return
-        self._close(db, self._records(db), chat, cause, at)
+        session = db.get_one(AgentSession, chat.id)
+        self._close(db, self._records(db), session, cause, at)
 
     def close_conversations(
         self, db: Session, project: Project, cause: CloseCause, at: datetime
@@ -142,12 +144,12 @@ class ChatCloseService:
             )
             .order_by(Conversation.id)
         ).all():
-            records.lock_session(conversation_id)
+            session = records.lock_session(conversation_id)
             conversation = db.get_one(
                 Conversation, conversation_id, populate_existing=True
             )
             if conversation.closed_at is None:
-                self._close(db, records, conversation, cause, at)
+                self._close(db, records, session, cause, at)
 
     def end(self, db: Session, conversation: Conversation, at: datetime) -> None:
         """The open Conversation closed by its caller at `at`, `ended` (DB
@@ -155,47 +157,39 @@ class ChatCloseService:
         and has stopped a Turn of it in flight. No controller is called: its
         controller session stays, idle or interrupted, and nothing sends to
         it again."""
-        self._close(db, self._records(db), conversation, CloseCause.ENDED, at)
+        session = db.get_one(AgentSession, conversation.id)
+        self._close(db, self._records(db), session, CloseCause.ENDED, at)
 
     def turn_ended(self, db: Session, session: AgentSession) -> None:
-        """A Turn of the Session ended, under its lock: a chat or a
-        conversation closed while the Turn was in flight has the close's
-        record written now that none is, so the close stands last; once."""
-        closed = _talk(db, session)
+        """A Turn of the Session ended, under its lock: one closed while the
+        Turn was in flight has the close's record written now that none is,
+        so the close stands last; once."""
+        cause = self._uses().of(session).closed(db, session)
         if (
-            closed is None
-            or closed.close_cause_code is None
+            cause is None
             or _in_flight(db, session.id)
             or _close_recorded(db, session.id)
         ):
             return
-        self._records(db).append(
-            session.id, RecordKind.SERVER, payload=_closed(closed.close_cause_code)
-        )
+        self._records(db).append(session.id, RecordKind.SERVER, payload=_closed(cause))
 
     def run_close_timer(self, db: Session) -> None:
         """The close timer's tick, and its reconcile (F130; design 2 §13):
-        every open project chat and every open conversation whose Session's
-        last Turn ended `chat_close_timeout` ago or more, with no Turn in
-        flight, closed `timeout`, its controller session ended. Each one's
+        every Session its use has the timer close (`SessionUse.timed_close`)
+        whose last Turn ended `chat_close_timeout` ago or more, with no Turn
+        in flight, closed `timeout`, its controller session ended. Each one's
         close is a transaction of its own, under its Session's lock: one
         another transaction holds, a message's send among them, is
         skipped."""
+        timed = [
+            and_(AgentSession.kind_code == use.kind, closes)
+            for use in self._uses()
+            if (closes := use.timed_close()) is not None
+        ]
         cutoff = datetime.now(UTC) - self._close_after
         due = db.scalars(
             select(AgentSession.id)
-            .outerjoin(Chat, Chat.id == AgentSession.id)
-            .outerjoin(Conversation, Conversation.id == AgentSession.id)
-            .where(
-                or_(
-                    and_(Chat.closed_at.is_(None), Chat.kind_code == ChatKind.PROJECT),
-                    and_(
-                        Conversation.id.is_not(None),
-                        Conversation.closed_at.is_(None),
-                    ),
-                ),
-                AgentSession.turn_ended_at <= cutoff,
-            )
+            .where(or_(*timed), AgentSession.turn_ended_at <= cutoff)
             .order_by(AgentSession.turn_ended_at, AgentSession.id)
         ).all()
         for session_id in due:
@@ -213,11 +207,9 @@ class ChatCloseService:
         ).one_or_none()
         if session is None:
             return
-        chat = _talk(db, session)
-        # The tick's select names a chat's or a conversation's Session alone.
-        assert chat is not None
+        use = self._uses().of(session)
         if (
-            chat.closed_at is not None
+            use.closed(db, session) is not None
             or session.turn_ended_at is None
             or session.turn_ended_at > cutoff
             or _in_flight(db, session_id)
@@ -236,8 +228,8 @@ class ChatCloseService:
             session.state_code = SessionState.ENDED
             session.ended_at = at
             session.current_line = None
-            self._container.session_uses().of(session).moved(db, session, state=True)
-        self._close(db, self._records(db), chat, CloseCause.TIMEOUT, at)
+            use.moved(db, session, state=True)
+        self._close(db, self._records(db), session, CloseCause.TIMEOUT, at)
 
     def _end(self, env_id: str, name: str, conversation_id: str | None) -> None:
         """End the controller session; one its environment no longer runs
@@ -261,28 +253,24 @@ class ChatCloseService:
         self,
         db: Session,
         records: SessionRecordService,
-        chat: Chat | Conversation,
+        session: AgentSession,
         cause: CloseCause,
         at: datetime,
     ) -> None:
-        """Under the chat's or the conversation's Session's lock: closed with
-        `cause` at `at`, and the close's record written unless a Turn is in
-        flight; the close told to the browsers and to `chat.md`."""
-        chat.closed_at = at
-        chat.close_cause_code = cause
-        db.flush()
-        if not _in_flight(db, chat.id):
-            records.append(chat.id, RecordKind.SERVER, payload=_closed(cause))
-        self._views(db).chats_moved(db.get_one(Project, chat.project_id))
-        logger.info("%s %s closed: %s", type(chat).__name__, chat.id, cause)
+        """Under the Session's lock: the close's record written unless a Turn
+        is in flight, then its use's close with `cause` at `at`, written and
+        told to the browsers (`SessionUse.close`)."""
+        if not _in_flight(db, session.id):
+            records.append(session.id, RecordKind.SERVER, payload=_closed(cause))
+        self._uses().of(session).close(db, session, cause, at)
+        logger.info("Session %s closed: %s", session.id, cause)
 
     def _records(self, db: Session) -> SessionRecordService:
-        return SessionRecordService(db, self._streams, self._container.session_uses())
+        return SessionRecordService(db, self._streams, self._uses())
 
-    def _views(self, db: Session) -> ViewService:
-        return ViewService(
-            db, self._container.engine_bus(), self._container.closed_chats()
-        )
+    def _uses(self) -> SessionUses:
+        uses: SessionUses = self._container.session_uses()
+        return uses
 
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
@@ -291,16 +279,6 @@ class ChatCloseService:
 
 def _closed(cause: CloseCause) -> dict[str, str]:
     return {"type": CLOSED, "cause": cause}
-
-
-def _talk(db: Session, session: AgentSession) -> Chat | Conversation | None:
-    """The Chat or the Conversation the Session is, read afresh; None for a
-    work item's and a job's."""
-    if session.kind_code == CHAT_KIND:
-        return db.get(Chat, session.id, populate_existing=True)
-    if session.kind_code == CONVERSATION_KIND:
-        return db.get(Conversation, session.id, populate_existing=True)
-    return None
 
 
 def _in_flight(db: Session, session_id: uuid.UUID) -> bool:

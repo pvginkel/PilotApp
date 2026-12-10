@@ -26,7 +26,13 @@ from app.services.store_update_service import (
     unlifted,
     utc_time,
 )
-from tests.support.environments import names_the_store, store_environment
+from tests.support.environments import (
+    ELSEWHERE,
+    names_the_store,
+    pool_environment,
+    store_elsewhere,
+    store_environment,
+)
 from tests.support.store_updates import pilot, stopped_job
 from tests.support.supervisor import wait_until
 
@@ -235,6 +241,35 @@ class TestMakeRestart:
 
         assert container.store_update_service().make_restart() is None
         assert unlifted(session) is None
+
+    @pytest.mark.parametrize("where", ELSEWHERE)
+    @pytest.mark.parametrize("kind", ["job", "chat", "conversation"])
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_it_makes_none_while_the_work_of_a_store_the_record_does_not_name_is_under_way(
+        self,
+        container: ServiceContainer,
+        session: Session,
+        where: str,
+        kind: str,
+        state: SessionState,
+    ) -> None:
+        """The store is every Environment that is or was it (DB decision
+        96): the hand-made one, and one the record named and lost."""
+        run = _session_of(session, _camp(session), kind, state)
+        run.environment_id = store_elsewhere(container, session, where)
+        session.flush()
+
+        assert container.store_update_service().make_restart() is None
+        assert unlifted(session) is None
+
+    def test_a_work_item_running_in_an_environment_of_its_own_is_not_the_stores_work(
+        self, container: ServiceContainer, session: Session
+    ) -> None:
+        run = _session_of(session, _camp(session), "work", SessionState.RUNNING)
+        run.environment_id = pool_environment(session).id
+        session.flush()
+
+        assert container.store_update_service().make_restart() is not None
 
     @pytest.mark.parametrize("act", list(StoreUpdateAct))
     def test_it_makes_none_while_an_update_is_unlifted(

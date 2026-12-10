@@ -15,7 +15,7 @@ from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState, UserKind
 from app.services.container import ServiceContainer
 from app.services.environment_claim_stop import ClaimStop
-from app.services.environment_service import EnvironmentService
+from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_controller import CLIENT_NAME, FakeController
@@ -169,6 +169,41 @@ def store_environment(
     db.add(row)
     db.flush()
     return row
+
+
+HAND_MADE_STORE = "example-hand-made-store"
+"""The hand-made store `store_elsewhere` makes."""
+
+LOST_STORE = "example-lost-store"
+"""The store the record named and lost that `store_elsewhere` makes."""
+
+ELSEWHERE = ("hand-made", "lost")
+"""The stores `store_elsewhere` makes."""
+
+
+def store_elsewhere(container: ServiceContainer, db: Session, where: str) -> str:
+    """A store that holds a store's Sessions outside the one the record names
+    (DB decision 96), its id: `hand-made`, the hand-made store before the
+    first switch, the one `STORE_ENVIRONMENT_ID` names, its row of no use
+    (F170.2), for every service the test builds after this; or `lost`, a
+    store the record named and lost, gone, whose Sessions the `create` that
+    recorded another left in it (P-558). The record's own store is the
+    test's to make."""
+    if where == "hand-made":
+        db.add(
+            Environment(
+                id=HAND_MADE_STORE,
+                name="PilotProjects-hand-made",
+                exempt=True,
+                last_state="running",
+                last_seen_at=datetime.now(UTC),
+            )
+        )
+        db.flush()
+        names_the_store(container, HAND_MADE_STORE)
+        return HAND_MADE_STORE
+    store_environment(db, LOST_STORE, name="pilot-store-lost", state=GONE)
+    return LOST_STORE
 
 
 def names_the_store(container: ServiceContainer, env_id: str) -> None:

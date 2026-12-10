@@ -1,7 +1,8 @@
 """A project chat's close: at Finish and Reopen, the close's record kept last
 when a turn of the chat still runs, and on the close timer's tick (F130,
-F130.1, F130.2, F5.5; DB decision 57; design 2 §13; V05, V28); and a
-conversation's, as a chat's (F150.12; DB 334)."""
+F130.1, F130.2, F5.5; DB decision 57; design 2 §13; V05, V28); a
+conversation's, as a chat's (F150.12; DB 334); and any use's the timer
+closes, through its answers (design 7 decision 3)."""
 
 import threading
 import uuid
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 from flask import Flask
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -41,6 +42,7 @@ from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread
 from tests.support.supervisor import WAIT_SECONDS, Supervise
+from tests.support.uses import PROBE_KIND, ProbeUse, plug_in
 
 CLOSE_AFTER = timedelta(minutes=55)
 CONVERSATION = "conversation-1"
@@ -791,6 +793,140 @@ def _committed_chat(container: ServiceContainer, ended: datetime) -> uuid.UUID:
         db.add(project)
         db.flush()
         return _chat(db, project, ended).id
+
+
+class _Closing(ProbeUse):
+    """The tests' own use on no project, which the timer closes while it is
+    open: each close noted with its cause."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.closes: dict[uuid.UUID, CloseCause] = {}
+        """Each Session closed, by its id, and its cause."""
+
+    def timed_close(self) -> ColumnElement[bool]:
+        return models.Session.id.not_in(list(self.closes))
+
+    def closed(self, db: DbSession, session: models.Session) -> CloseCause | None:
+        return self.closes.get(session.id)
+
+    def close(
+        self,
+        db: DbSession,
+        session: models.Session,
+        cause: CloseCause,
+        at: datetime,
+    ) -> None:
+        self.closes[session.id] = cause
+
+
+@pytest.fixture
+def closing(container: ServiceContainer, session: DbSession) -> Iterator[_Closing]:
+    use = _Closing()
+    plug_in(container, session, use)
+    try:
+        yield use
+    finally:
+        container.session_uses.reset_last_overriding()
+
+
+class TestAUsesClose:
+    """Which of a use's Sessions the timer closes, how one closed and what
+    its close writes are its use's; the controller session's end, the
+    Session's `ended` and the close's record are the core's, for a use on no
+    project as for a chat (design 7 decision 3; V15, V16)."""
+
+    def test_the_timer_closes_a_session_of_a_use_on_no_project_through_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        closes: ChatCloseService,
+        running_store: ServedFakeController,
+        controller_client: ControllerClient,
+        engine_events: list[EngineEvent],
+        opened: Project,
+        closing: _Closing,
+    ) -> None:
+        """Its Session still names a project, which its use never reads: a
+        chat of another project closes on the same tick and tells that
+        project alone."""
+        other = Project(
+            created_by_user_id=opened.created_by_user_id,
+            state_code=ProjectState.OPEN,
+            slug="tea-club",
+        )
+        session.add(other)
+        session.flush()
+        ended = _ago(CLOSE_AFTER + timedelta(seconds=5))
+        name = _headless(controller_client)
+        run = _run(session, other, ended, PROBE_KIND, SessionState.IDLE, name, False)
+        chat = _chat(session, opened, ended)
+
+        with scoped_session(container) as db:
+            closes.run_close_timer(db)
+
+        assert closing.closes == {run.id: CloseCause.TIMEOUT}
+        assert _last(session, run.id) == {"type": CLOSED, "cause": "timeout"}
+        probe = session.get_one(models.Session, run.id, populate_existing=True)
+        assert (probe.state_code, probe.controller_session) == (
+            SessionState.ENDED,
+            name,
+        )
+        assert probe.ended_at is not None
+        assert running_store.sessions(STORE_ENVIRONMENT_ID) == []
+        assert _chat_row(session, chat).close_cause_code is CloseCause.TIMEOUT
+        assert ProjectChanged(opened.id) in engine_events
+        assert ProjectChanged(other.id) not in engine_events
+
+    def test_one_it_says_is_closed_is_left_to_it(
+        self,
+        session: DbSession,
+        closes: ChatCloseService,
+        opened: Project,
+        closing: _Closing,
+    ) -> None:
+        run = _run(
+            session,
+            opened,
+            _ago(CLOSE_AFTER * 2),
+            PROBE_KIND,
+            SessionState.IDLE,
+            None,
+            False,
+        )
+        closing.closes[run.id] = CloseCause.FINISHED
+
+        closes.run_close_timer(session)
+
+        assert closing.closes == {run.id: CloseCause.FINISHED}
+        assert _servers(session, run.id) == []
+
+    def test_a_turns_end_writes_the_close_its_use_says_once(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        closes: ChatCloseService,
+        opened: Project,
+        closing: _Closing,
+    ) -> None:
+        run = _run(
+            session,
+            opened,
+            _ago(timedelta(minutes=2)),
+            PROBE_KIND,
+            SessionState.STOPPED,
+            None,
+            True,
+        )
+        closing.closes[run.id] = CloseCause.FINISHED
+        _end_turn(container, session, run)
+
+        closes.turn_ended(session, run)
+        closes.turn_ended(session, run)
+
+        assert _servers(session, run.id) == [
+            (None, {"type": CLOSED, "cause": "finished"})
+        ]
 
 
 class TestCloseTimerLocks:

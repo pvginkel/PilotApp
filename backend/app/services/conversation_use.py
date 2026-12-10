@@ -11,21 +11,26 @@ row before its Session's, shared. A move of its state and a failed send tell
 its project's screens, and a record `chat.md` shows moves that file's hash.
 Its turn's end lets go of the documents it was writing (the engine's turn
 end) and gets the server's follow-up turn while a save of its own is still
-held (F79; design 3 §5.1).
+held (F79; design 3 §5.1). It closes on the close timer as a project's chat
+does, on its Conversation's row (F150.12; DB 334).
 """
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import ColumnElement, exists
 from sqlalchemy.orm import Session
 
+from app.models import Conversation
 from app.models import Session as AgentSession
-from app.models.reference import RecordKind
+from app.models.reference import CloseCause, RecordKind
 from app.schemas.timeline import HeldReason
 from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (
     lock_project,
     project_changed,
     project_scope,
+    talk_closed,
     transcript_recorded,
 )
 from app.services.session_use import Scope, ServerTurn, SessionUse, TurnEnd
@@ -74,6 +79,26 @@ class ConversationUse(SessionUse):
         """Its project's change: a conversation's title on the timeline reads
         every Turn's words, the failed one's among them (DB 641)."""
         project_changed(self._container, session)
+
+    def timed_close(self) -> ColumnElement[bool]:
+        """Its Conversation open."""
+        return exists().where(
+            Conversation.id == AgentSession.id, Conversation.closed_at.is_(None)
+        )
+
+    def closed(self, db: Session, session: AgentSession) -> CloseCause | None:
+        """Its Conversation's close cause."""
+        return db.get_one(
+            Conversation, session.id, populate_existing=True
+        ).close_cause_code
+
+    def close(
+        self, db: Session, session: AgentSession, cause: CloseCause, at: datetime
+    ) -> None:
+        """Its Conversation closed (`talk_closed`)."""
+        talk_closed(
+            self._container, db, db.get_one(Conversation, session.id), cause, at
+        )
 
     def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:
         """The engine's turn end (`let_go`)."""

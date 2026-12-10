@@ -9,7 +9,8 @@ project's goes without (F5.5). Its turns hold no Block. A send, a resume and
 a turn's end take its project's row before its Session's, shared, but an
 unattended draft's definition chat's turn end, which Create may follow. A
 move of its state tells its project's screens, and a record `chat.md` shows
-moves that file's hash.
+moves that file's hash. A project's chat closes on the close timer, the
+definition chat never (F130.2); either closes on its Chat's row.
 
 Its turn's end lets go of the documents it was writing (the engine's turn
 end) and gets the server's follow-up turn while a save of its own is still
@@ -25,14 +26,21 @@ after tries again.
 
 import logging
 import uuid
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Chat, Project, Turn
 from app.models import Session as AgentSession
-from app.models.reference import ChatKind, ProjectState, RecordKind, TurnCause
+from app.models.reference import (
+    ChatKind,
+    CloseCause,
+    ProjectState,
+    RecordKind,
+    TurnCause,
+)
 from app.schemas.timeline import HeldReason
 from app.services.brief_service import create_refused
 from app.services.project_turn_ends import follow_up, let_go
@@ -40,6 +48,7 @@ from app.services.project_uses import (
     lock_project,
     project_changed,
     project_scope,
+    talk_closed,
     transcript_recorded,
 )
 from app.services.session_use import Scope, ServerTurn, SessionUse, TurnEnd
@@ -100,6 +109,25 @@ class ProjectChatUse(SessionUse):
         """`chat.md`'s hash, where the file shows the record
         (`transcript_recorded`)."""
         transcript_recorded(self._container, db, session, kind, payload)
+
+    def timed_close(self) -> ColumnElement[bool]:
+        """A project's chat open: the definition chat never closes by
+        timeout (F130.2)."""
+        return exists().where(
+            Chat.id == AgentSession.id,
+            Chat.closed_at.is_(None),
+            Chat.kind_code == ChatKind.PROJECT,
+        )
+
+    def closed(self, db: Session, session: AgentSession) -> CloseCause | None:
+        """Its Chat's close cause."""
+        return db.get_one(Chat, session.id, populate_existing=True).close_cause_code
+
+    def close(
+        self, db: Session, session: AgentSession, cause: CloseCause, at: datetime
+    ) -> None:
+        """Its Chat closed (`talk_closed`)."""
+        talk_closed(self._container, db, db.get_one(Chat, session.id), cause, at)
 
     def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:
         """The engine's turn end (`let_go`)."""

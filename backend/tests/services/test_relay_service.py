@@ -2010,6 +2010,8 @@ class TestRelayTokens:
             container.record_service().place_work(
                 project, idle, "Setting up", trigger=WorkTrigger.SETUP
             )
+        if kind == "chat":
+            _project_chat(session, idle)
         turn = _send(relays, session, idle)
         _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
 
@@ -2478,6 +2480,8 @@ class TestFollowUpTurn:
         relays, fake, name = answering
         run = _agent_session(session, project, name)
         run.kind_code = kind
+        if kind == "chat":
+            _project_chat(session, run)
         _send(relays, session, run, "Write the palette")
         path = _held_save(container, session, project, run)
 
@@ -2512,7 +2516,7 @@ class TestFollowUpTurn:
     ) -> None:
         relays, fake, name = answering
         run = _agent_session(session, project, name)
-        run.kind_code = "chat"
+        _project_chat(session, run)
         _send(relays, session, run, "Write the palette")
         path = _held_save(container, session, project, run)
         _relay(relays, run)
@@ -2636,7 +2640,7 @@ class TestFollowUpTurn:
     ) -> None:
         relays, fake, name = answering
         run = _agent_session(session, project, name)
-        run.kind_code = "chat"
+        _project_chat(session, run)
         container.document_service().bear_draft(project, "# Badges\n")
         _send(relays, session, run, "Write the palette")
         container.ingest_service().ingest(
@@ -2662,7 +2666,7 @@ class TestFollowUpTurn:
         project: Project,
         idle: models.Session,
     ) -> None:
-        idle.kind_code = "chat"
+        _project_chat(session, idle)
         _send(relays, session, idle)
         _held_save(container, session, project, idle)
         _stopped(idle)
@@ -3840,8 +3844,7 @@ class TestRelayWall:
     ) -> None:
         """The ruling on a chat: the person sees its turn fail and sends
         again."""
-        idle.kind_code = "chat"
-        session.flush()
+        _project_chat(session, idle)
         _send(relays, session, idle)
         _turn_of(
             fake_controller, controller_session, raw_turn("turn_wall"), "error", LIMIT
@@ -4592,6 +4595,21 @@ class TestEnvironmentUnderATurn:
         assert opened.calls == 1
         assert _row(session).stop_due_at is not None
         assert ProjectChanged(project.id) in engine_events
+
+
+def _project_chat(db: DbSession, run: models.Session) -> None:
+    """`run` a project chat's Session, its Chat open."""
+    run.kind_code = "chat"
+    db.flush()
+    db.add(
+        Chat(
+            id=run.id,
+            project_id=run.project_id,
+            session_kind_code="chat",
+            kind_code=ChatKind.PROJECT,
+        )
+    )
+    db.flush()
 
 
 def _closed_chat(db: DbSession, run: models.Session) -> None:
