@@ -878,6 +878,33 @@ class TestAUsesClose:
         assert ProjectChanged(opened.id) in engine_events
         assert ProjectChanged(other.id) not in engine_events
 
+    def test_its_condition_closes_none_of_another_uses_sessions(
+        self,
+        session: DbSession,
+        closes: ChatCloseService,
+        running_store: ServedFakeController,
+        controller_client: ControllerClient,
+        opened: Project,
+        closing: _Closing,
+    ) -> None:
+        """A use's condition is read on its own Sessions alone: the probe's,
+        which names no kind, leaves a work item's run past the timeout as it
+        is, beside the probe's Session it closes."""
+        ended = _ago(CLOSE_AFTER + timedelta(seconds=5))
+        name = _headless(controller_client)
+        work = _run(session, opened, ended, "work", SessionState.IDLE, name, False)
+        run = _run(session, opened, ended, PROBE_KIND, SessionState.IDLE, None, False)
+
+        closes.run_close_timer(session)
+
+        assert closing.closes == {run.id: CloseCause.TIMEOUT}
+        assert _servers(session, work.id) == []
+        left = session.get_one(models.Session, work.id, populate_existing=True)
+        assert (left.state_code, left.ended_at) == (SessionState.IDLE, None)
+        assert [held.name for held in running_store.sessions(STORE_ENVIRONMENT_ID)] == [
+            name
+        ]
+
     def test_one_it_says_is_closed_is_left_to_it(
         self,
         session: DbSession,
