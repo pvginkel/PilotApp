@@ -1,20 +1,26 @@
 # The store's update
 
-The store's update brings the store environment onto PilotProjects' `main` while Pilot runs. One
-command makes an app-wide hold on the store's work. The server then stops the store's running jobs,
-chats and conversations, resets the store, waits for its sidecar's first manifest, retries the jobs it stopped
-and lifts the hold. A PilotProjects change reaches a store this way ([`deployment.md`](deployment.md)).
-This page is the update as built: the command, the hold, the sequence, the retry and the testing
-route. The gate it holds starts at is [`sessions.md`](sessions.md)'s, the store's reset
-[`controller.md`](controller.md)'s, and the manifest [`sync.md`](sync.md)'s.
+The store's update acts on the store environment while Pilot runs, under one hold on the store's
+work. Its act is one of three: a `reset` brings the store onto PilotProjects' `main`; a `create`,
+made where the record names no store, creates the store Pilot's own, `pilot-store`, in place of the
+hand-made one, the switch; and a `restart`, the server's own, brings the store onto current images
+when they drift. The operator's command makes a reset or a create, an app-wide hold on the store's
+work. The server then stops the store's running jobs, chats and conversations, acts on the store,
+waits for its sidecar's manifest, retries the jobs it stopped and lifts the hold. A PilotProjects
+change reaches a store this way ([`deployment.md`](deployment.md)). This page is the update as
+built: the command, the hold, the sequence, the switch, the store's refresh, the retry and the
+testing route. The gate it holds starts at is [`sessions.md`](sessions.md)'s, the store and the
+core's reset, create and restart [`controller.md`](controller.md)'s, and the manifest
+[`sync.md`](sync.md)'s.
 
 | Piece | Does |
 |---|---|
 | `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](slice-test-plan.md)): makes an update or asks its lift, and prints each phase |
-| `StoreUpdateService` (`store_update_service.py`) | makes an update and asks its lift, writing the row and nothing else; `unlifted(db)`, the hold |
+| `StoreUpdateService` (`store_update_service.py`) | makes an update and asks its lift, writing the row and nothing else; makes the server's restart; `unlifted(db)`, the hold |
 | `StoreUpdater` (`store_updater.py`) | the job and the timer `store-update`, which run the update's sequence from its row |
+| `StoreRefresh` (`environment_store_refresh.py`) | the upkeep sweep's rule `store-refresh`, which makes a restart when the store's images drift |
 
-The two services are in `backend/app/services/`. The record is the table `store_updates`
+The three services are in `backend/app/services/`. The record is the table `store_updates`
 ([`record.md`](record.md)).
 
 ## The command
@@ -24,12 +30,17 @@ kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app
 ```
 
 The command runs inside the stage's backend container, `-n pilot-dev` on the dev stage. It makes an
-update and waits until the server lifts it, printing each phase once, as the server first writes
-it. Times are in UTC, to the second:
+update, a `create` while the record names no store and a `reset` otherwise, and waits until the
+server lifts it, printing each phase once, as the server first writes it. Times are in UTC, to the
+second:
 
-- `Update made at <time>: Pilot's chats and jobs are held.`
-- `The store's chats and jobs stopped at <time>.`
-- `The store reset and running again at <time>.`
+- `Update made at <time>, <what>: Pilot's chats and jobs are held.`, `<what>` by its act: `a reset
+  of the store`, `the store's create, Pilot having none`, or, for the server's own,
+  `the server's restart of the store onto current images`;
+- `The store's chats and jobs stopped at <time>.`, but for a restart, which stops nothing;
+- the act's line: `The store reset and running again at <time>.`; `The store <id> created and
+  running at <time>; <replaced id>, which it replaces, stopped.`, or `…; it replaces none.` where
+  the setting named no store; `The store restarted onto current images at <time>.`;
 - `The store's tree written down again at <time>.`
 - `Lift asked at <time>: the server skips what remains, retries what the update stopped and lifts
   the hold.`, once a lift is asked;
@@ -63,6 +74,8 @@ An update not yet lifted is the hold, and at most one stands (`uq_store_updates_
 locks the table, so of two makes at once the second is refused. The hold stands from the make's
 commit:
 
+The hold is the same whatever the update's act, the server's restart's included:
+
 - **At the gate**, a job's start, a Chat's and a Conversation's are held, `held_reason` `store_update`. The update is
   read after the pause and before the outage. The setup is held too, though the pause lets it
   through. A work item's start, Resume and nudge go on: a worker's run is in an environment of its
@@ -91,7 +104,8 @@ The job `store-update` runs the unlifted update's sequence on one loop, from the
 Each phase is a transaction of its own that locks the row. Each writes its column once, in order,
 while the column is unwritten and no lift is asked:
 
-1. **`stopped_at`.** Every job's, Chat's and Conversation's Session `running` or `starting` is stopped by Pilot,
+1. **`stopped_at`**, for a reset or a create; a restart stops nothing and goes to step 2. Every
+   job's, Chat's and Conversation's Session `running` or `starting` is stopped by Pilot,
    one by one, in `created_at` order, as Stop stops one (`SessionStartService.stop_for_update`,
    [`sessions.md`](sessions.md)). A turn in flight is interrupted once its stop commits. A start
    under way ends its Turn unsent. A Chat and a Conversation stay open with their conversation, and
@@ -100,22 +114,39 @@ while the column is unwritten and no lift is asked:
    does. A Session gone `running` or `starting` since, one whose gate read came before the make's
    commit, is stopped before the column is written. The log says `The store's update <id>:
    stopped <n> sessions`.
-2. **`reset_at`.** The store's Environment row is made first where Pilot has none. Then
-   `EnvironmentService.reset` gets the store by `STORE_ENVIRONMENT_ID` alone: it stops the store,
-   resets it and brings it up. The reset clones PilotProjects' `main` again and empties the
-   sidecar's data, its shadow with it ([`controller.md`](controller.md)). The column is written once
-   the reset returns with the store running (`The store's update <id>: reset the store <env id>`).
+2. **`acted_at`**, once the update's act has returned the store running, the act the row's
+   `act_code`:
+   - **`reset`**: the store as it stands then ([`controller.md`](controller.md#the-store)), its
+     Environment row made first where Pilot has none, is stopped, reset and brought up by
+     `EnvironmentService.reset`. The reset clones PilotProjects' `main` again and empties the
+     sidecar's data, its shadow with it (`The store's update <id>: reset the store <env id>`).
+   - **`create`**: the switch ([below](#the-switch)).
+   - **`restart`**: first, under the row's lock, the store's work is read again: a job's, Chat's or
+     Conversation's Session `running` or `starting`, a start begun just before the update being
+     `starting` and not `held`, lifts the update there with no act (`lifted with no restart, the
+     store's work under way`). Else the store as it stands then, its row made first where Pilot has
+     none, is restarted onto a new pod by `EnvironmentService.restart`, which awaits the new pod's
+     settle. It stops no Session: the restart ends the store's controller sessions, and an open
+     chat's or conversation's next message re-creates its own (`RelayService.send`). At the
+     commit that writes `acted_at` the sidecar is asked for a reconcile, the `manifest` event
+     ([`sync.md`](sync.md)), since the new pod's sidecar keeps its shadow and may have posted its
+     first manifest before that commit (`The store's update <id>: restarted the store <env id>`).
+
    The step takes a turn across processes, an advisory lock (`advisory_turn`, key `279`, `0`). In
-   a roll's overlap, a second process waits for the first's reset and then finds `reset_at`
-   written, rather than stopping the store the first is bringing up. Some failures are the
-   controller's own answer: a refusal, a settle other than `running`, any other. Each is written to
-   the row's `error` and raised, so the supervisor's backoff makes the next attempt, which clears
-   it. A call the controller does not answer writes no `error`.
-3. **`reconciled_at`.** This is the sync's column: the store's sidecar posts a manifest with an
-   empty shadow, a fresh sidecar's, while `stopped_at` is set and neither `reconciled_at` nor a lift
-   is ([`sync.md`](sync.md)). The loop ends while the update waits for it, and runs again at that
-   commit (`The store's update <id>: its tree reconciled`). The sidecar may post before the reset
-   returns, so the column can come before `reset_at`.
+   a roll's overlap, a second process waits for the first's act and then finds `acted_at`
+   written, rather than stopping the store the first is bringing up or creating a second. Some
+   failures are the controller's own answer: a refusal, a name the fleet holds, a settle other
+   than `running`, any other. Each is written to the row's `error` and raised, so the
+   supervisor's backoff makes the next attempt, which clears it. A call the controller does not
+   answer writes no `error`. With no store to reset or restart, the row's `error` ends "Pilot has
+   no store environment", retried in the same way.
+3. **`reconciled_at`.** This is the sync's column, written at a manifest the store's sidecar posts
+   while neither `reconciled_at` nor a lift is ([`sync.md`](sync.md)): for a reset or a create, a
+   manifest with an empty shadow, a fresh sidecar's, once `stopped_at` is set; for a restart, any
+   manifest once `acted_at` is set, nothing in a manifest marking a restart. The loop ends while
+   the update waits for it, and runs again at that commit (`The store's update <id>: its tree
+   reconciled`). A fresh sidecar may post before the reset or the create returns, so the column can
+   come before `acted_at`; a restart's cannot.
 4. **`lifted_at`.** Some jobs the update stopped have an open item and no Work retrying them. Each
    is retried once, in the order the jobs were made, by a person's Retry made by Pilot
    (`JobService.retry`, [`sessions.md`](sessions.md)), which closes the job it retries, done
@@ -138,7 +169,7 @@ while the column is unwritten and no lift is asked:
 A lift asked goes to step 4 from wherever the sequence stands. The job's reconcile at STARTUP and
 the timer `store-update`, on every tick, start the loop while an update is unlifted and not waiting
 for the sync. A roll, a crash or an outage costs a restart of the sequence and never a phase: the
-next process meets the columns the last one wrote, and a reset cut before `reset_at` is made again.
+next process meets the columns the last one wrote, and an act cut before `acted_at` is made again.
 The job needs the controller ([`jobs.md`](jobs.md)). With none configured, no loop runs, so
 nothing runs the sequence, the lift included.
 
@@ -155,25 +186,77 @@ Pilot's update · <time>", and its session log ends "Stopped by Pilot for its up
 retried, the item shows the retry's job in its place, and the setup reads as its line under an
 orange triangle, its session log adding "Retried as a new job · <time>" ([`work.md`](work.md)).
 
+## The switch
+
+An update made while the record names no store is a `create`, and its act makes the store Pilot's
+own ([`controller.md`](controller.md#the-store)):
+
+1. The store it replaces, the one `STORE_ENVIRONMENT_ID` names, is stopped (`Stopped <id>, the
+   store a create replaces`; a `404`, `The store <id> a create replaces is gone already`), and
+   Pilot's claim there ended. The update then waits for the turns that stop ends, as their relays
+   end them, so that no Session moves with a turn in flight its relay could end no more. With no
+   setting, it replaces none, and nothing is stopped or moved.
+2. `pilot-store` is created from `pvginkel/PilotProjects` through the core's create, which makes
+   room at the node's cap where KubeCoder refuses it ([`controller.md`](controller.md#room-made-at-the-nodes-cap)):
+   KubeCoder counts a create before it reads the new store's exemption. A name the fleet holds,
+   `409 name-conflict`, is the row's `error`, as any refusal is.
+3. The transaction that takes the create's `202` holds the store's turn alone (`store_turn`, an
+   advisory lock, key `645`, `0`), which every sync call holds shared from before it reads the store
+   to its commit, so that a call from the replaced store either commits before the switch or reads
+   the new store and is refused ([`sync.md`](sync.md)). In it the new store is recorded, its row of
+   use `store` with its claim from the `202` and `exempt` false until a fleet report says
+   otherwise; every Session of the replaced store is moved to it, the `controller_session` of each
+   not `ended` cleared; and the Save Errors the replaced store holds are deleted. Each project with
+   a Session moved is told it changed (`The store's update: recorded the store <id>, moved <n>
+   sessions from <id>`).
+4. The new store's bring-up is awaited (`settle`; `The store's update <id>: created the store <id>,
+   in place of <id>`, or `none`). A create resumed after its `202` finds the record naming the store,
+   and only awaits it: it creates and stops nothing more.
+
+A moved chat's or conversation's next message re-creates its controller session in the new store,
+resuming its conversation, its `session-gone` record's reason "its store was replaced, and it moved
+to the new store" ([`sessions.md`](sessions.md)). The store it replaced is never started, reset or
+stopped by the server again, and deleting it is the operator's.
+
+## The store's refresh
+
+`StoreRefresh` is the upkeep sweep's rule `store-refresh`
+([`controller.md`](controller.md#the-upkeep-sweep)), every hour, its first read at the sweep's first
+round. It reads the image drift of the store as it stands, the setting's while the record names
+none, and does nothing with no store. When an image of its pod is `stale` (`unchecked` alone never
+restarts it), it makes an update of act `restart` (`StoreUpdateService.make_restart`), only while no
+update is unlifted and the store's work is not under way: no job's, Chat's or Conversation's Session
+`running` or `starting`. It hands it to `StoreUpdater.made`, which at its commit tells the
+conditions and starts the loop (`The store <id>'s images drifted (<names>): made the store's update
+<n>, a restart`). Not made, it logs `…: its restart waits for it at rest`; once a refresh has been
+owed for more than a day, stale at every read since as this process read it, each read warns `The
+store <id>'s refresh is owed since <iso>: it has not been at rest at any read since`.
+
+The restart's hold is any update's: the gold bar's "Pilot is updating" and a chat's message refused
+until the lift. Its lift retries nothing, since it stopped no job. A restart that fails is retried
+with the backoff, as any act is, the hold standing meanwhile: a store its new pod left other than
+`running` is refused `409 conflict` at each retry, until a lift is asked.
+
 ## Testing it
 
 **`POST /api/testing/store-update`** `{lift?}` is one of the record's testing routes, open on
 every stage but `prd` ([`projects.md`](projects.md)). With no `lift` it makes an update as the
 command does, `201`. With `{"lift": true}` it asks the unlifted update's lift, `200`. It answers
 `409` in the service's words for what the command refuses, and `400` for an invalid body and on
-`prd`. Each answer is the row as it stood at the request: `id`, `made_at`, `stopped_at`,
-`reset_at`, `reconciled_at`, `lift_requested_at`, `lifted_at` and `error`. The route wakes nothing:
+`prd`. Each answer is the row as it stood at the request: `id`, `act`, `made_at`, `stopped_at`,
+`acted_at`, `reconciled_at`, `lift_requested_at`, `lifted_at` and `error`. The route wakes nothing:
 the server takes the row up at its timer's next tick, `SCHEDULER_TICK_SECONDS` after the last. On
 `pilot-dev` it is how a check updates the dev store ([`slice-test-plan.md`](slice-test-plan.md)
 §4 step 7).
 
-In the browser suite the worker's backend runs the update on its fake controller, whose reset
-clears the fake store's tree. No sidecar posts a manifest there, so an update stands at the
+In the browser suite the worker's backend runs the update on its fake controller, whose record
+names its store from its first test on ([`controller.md`](controller.md#the-fake)), so every update
+there is a `reset`, which clears the fake store's tree. No sidecar posts a manifest there, so an update stands at the
 reconcile until its lift. The `storeUpdate` fixture (`frontend/tests/support/store-update.ts`)
 gives:
 
-- `make()`, which puts the store in the fake first: with none, the reset fails `not-found`, and
-  the supervisor's backoff delays the lift past a spec's wait;
+- `make()`, which stocks the store's tree first (`chats.stock()`), so that `reset()` can see the
+  reset clear it;
 - `reset()`, which returns once the reset has cleared the tree;
 - `lift()`, which returns once the condition is gone.
 
@@ -182,5 +265,6 @@ cases are `tests/shell/gold-bar.spec.ts` (the condition before the week's halt),
 `tests/chat/composer.spec.ts` (a message refused, its words kept) and
 `tests/work/store-update.spec.ts` (a held job's button and its log's cue, a stopped job's and its log's tail, its retry in its place
 at the lift). The backend's are
-`tests/services/test_store_updater.py`, `test_store_update_service.py`, `tests/test_cli.py`
+`tests/services/test_store_updater.py`, `test_store_update_service.py`,
+`test_environment_store_refresh.py`, `tests/test_cli.py`
 `TestUpdateStore` and `tests/api/test_testing_record.py` `TestCreateStoreUpdate`.

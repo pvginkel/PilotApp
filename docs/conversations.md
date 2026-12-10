@@ -67,7 +67,7 @@ Turns, and `in_flight` whether one is in flight, when it takes no message.
 An opening is a `400` with no words, no address or no environment header, a `404` for no project
 at the address, and a `409` for a draft ("its project is a draft"), an archived project ("its
 project is archived"), while the store's update is unlifted ("Pilot is updating",
-[`store-update.md`](store-update.md)), and with no controller or no store environment configured.
+[`store-update.md`](store-update.md)), and with no controller configured or no store.
 A list is a `400` for an empty address and a `404` for no project at it. A message is a `400`
 with no words and a `409` for a closed conversation ("its conversation is closed"), an archived
 project's, while the store's update is unlifted, and while a Turn of it is in flight ("a turn of

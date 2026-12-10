@@ -112,10 +112,11 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
 **Sessions and environments**
 
 - `environments`: a KubeCoder environment Pilot has touched, keyed by its environment id. A work
-  item's start writes the row of an environment it creates from the create's answer, and an
-  environment's start makes one from the controller's report when it first touches it; the store's
-  sidecar's first sync call makes the store's the same way ([`sync.md`](sync.md)), or by its id
-  alone while no controller is configured. The fleet stream keeps its `name`, `last_state`,
+  item's start writes the row of an environment it creates from the create's answer, and so does
+  the store's update for the store it creates; an environment's start makes one from the
+  controller's report when it first touches it; the store's sidecar's first sync call makes the
+  store's the same way ([`sync.md`](sync.md)), or by its id alone while no controller is
+  configured. The fleet stream keeps its `name`, `last_state`,
   `last_seen_at` and `exempt` current. A publication that names an environment Pilot has no row
   for makes one as the stream reports it, else by its id with no `last_seen_at`
   ([`collection.md`](collection.md)); a conversation's opening from an environment the controller
@@ -124,9 +125,12 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   ([`controller.md`](controller.md#environments-on-demand)). A placement by name makes one from the
   controller's report ([`sessions.md`](sessions.md)); `server_started_at` and `started_pod_at` are Pilot's claim,
   that it started the environment and the pod's start that bring-up settled on, and `stop_due_at`
-  is when Pilot stops it. An environment Pilot created is its own: `server_created_at` and `repo`,
-  the repository it was made from, set together, and `delete_due_at`, when Pilot deletes it while
-  it stays free, which only one of its own has ([`controller.md`](controller.md)).
+  is when the claim's stop stops it. An environment Pilot created is its own: its use, `use_code`,
+  `pool` or `store`, `server_created_at` and `repo`, the repository it was made from, set together
+  at the create and the use never changed (`ck_environments_repo`); and `delete_due_at`, when Pilot
+  deletes it while it stays free, which only the pool's has (`ck_environments_delete_due_at`). The
+  take's index covers the pool's alone, and at most one store is not `gone`
+  (`ix_environments_store`): the store the record names ([`controller.md`](controller.md#pilots-own-environments)).
   `halt_requested_at` says the halt file may be there: set before its write goes out, cleared once
   its delete is answered; while it is set and the file wanted, the file is written again at every
   tick ([`usage.md`](usage.md)).
@@ -500,9 +504,11 @@ a Tool Call did in a Repository, as its call showed it and as the Repository's h
 **The store's update** ([`store-update.md`](store-update.md))
 
 - `store_updates`: an update of the store, the hold on the store's work while it is not lifted:
-  `made_at`, written by its make. The server writes the phases, each once, in order: `stopped_at`,
-  `reset_at` and `reconciled_at`, though `reconciled_at` can come before `reset_at`. Then
-  `lift_requested_at`, written by a lift's ask, and `lifted_at`. `error` is the sequence's last
+  its act, `act_code` (`reset`, `create`, `restart`), and `made_at`, written by its make. The server
+  writes the phases, each once, in order: `stopped_at`, which a restart never writes, `acted_at`,
+  when its act returned the store running, and `reconciled_at`, though a reset's or a create's
+  `reconciled_at` can come before `acted_at`. Then `lift_requested_at`, written by a lift's ask, and
+  `lifted_at`. `error` is the sequence's last
   failure, cleared at the next attempt. At most one is not lifted, its `lifted_at` none
   (`uq_store_updates_unlifted`). No column names the jobs an update stopped: they are read from
   their stop, a job's Session stopped by Pilot while the update stood.

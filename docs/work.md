@@ -1029,11 +1029,12 @@ Each Playwright backend's controller is the fake it serves itself
 it, each read from its work item (`projects.environment`, below); by the environment's id,
 `play(env, session, lines)` (answering the lines' offsets), `finish(env, session, outcome?,
 result?)`, `restart`, `setStatus`, `settleStarts`, `removeEnvironment` and `unreachable`; then
-`capped(on?)`, the node at its cap, refusing creates, starts and resets; `settleCreates(status)`,
+`capped(on?)`, the node at a cap of 0, which no stop lifts, so that a create, a start or a reset is
+refused even once the room made there has stopped an environment ([`controller.md`](controller.md#room-made-at-the-nodes-cap)); `settleCreates(status)`,
 what a create brings its environment to, null holding it `provisioning`; `outage(on, answer?)`,
 returning once the backend reads the controller as asked; and `dropStreams()`, once the fleet stream
-has reconnected; `addEnvironment(env, repo, {exempt?})` puts an environment in the fake, as the
-`chats` fixture puts the store ([`chats.md`](chats.md)), and `sessions(env)` and `sessionViews(env)`
+has reconnected; `addEnvironment(env, repo, {exempt?})` puts an environment in the fake, running, as
+`recordStore()` puts the store ([`chats.md`](chats.md)), and `sessions(env)` and `sessionViews(env)`
 read its headless sessions; and the files of an environment as a process in it writes them,
 `putFile(env, path, content)`, `removeFile(env, path)` and `fileText(env, path)`, null where there
 is none. The fake's verbs that act on every environment hold across a worker's specs, so the

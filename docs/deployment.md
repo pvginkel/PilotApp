@@ -25,7 +25,7 @@ number):
 | `STAGE` | `dev` | `prd` |
 | The record's testing endpoints ([`projects.md`](projects.md)) | answer a signed-in editor | refused, `400` |
 | KubeCoder | `https://kubecoder-dev.home` | `https://kubecoder.home` |
-| Store environment | `pvginkel-pilotprojects-d75970` | `pvginkel-pilotprojects-8b0225` |
+| Store environment ([below](#the-store-environments)) | the record's `pilot-store`, `pvginkel-pilotprojects-160b95` | the record's `pilot-store` once the store's update has created it; until then the hand-made `pvginkel-pilotprojects-8b0225` |
 | The store's `pilot-sync` | `:dev-latest` | `:prd-latest` |
 | The collector's fleet's home, on srvk8s4 | `/zpool5/kubecoder-dev/system/home` | `/zpool5/kubecoder/system/home` |
 | OpenBao leaves | `eso/prd/pilot/dev/{oidc,kubecoder,sync,vapid,service-user}` and the shared `eso/prd/pilot/projects-token` | `eso/prd/pilot/prd/{oidc,kubecoder,sync,vapid,service-user,youtrack-webhook-token}` and the shared `eso/prd/pilot/projects-token` |
@@ -172,8 +172,9 @@ objects into each stage's namespace:
   `BRAIN_REASONING_EFFORT` and `chatCloseTimeout` as `CHAT_CLOSE_TIMEOUT`, `opus`, `xhigh` and 3300
   on both stages, the backend's own defaults. `migrate` sets none of them.
   The backend serves the store's sync routes, `/api/sync/` ([`sync.md`](sync.md)), to the stage's
-  store environment alone ([below](#the-store-environments)): `store.environmentId` in the values
-  as `STORE_ENVIRONMENT_ID`, and the store's bearer as `SYNC_TOKEN`, from the Secret `pilot-sync`.
+  store alone ([below](#the-store-environments)): the one its record names, else the hand-made one
+  `store.environmentId` in the values names, as `STORE_ENVIRONMENT_ID`; and the store's bearer as
+  `SYNC_TOKEN`, from the Secret `pilot-sync`.
   That reference is optional: a backend started while the Secret is absent runs with `SYNC_TOKEN`
   unset, which refuses every sync call, until its next start, and never fails to start for it.
   `migrate` sets neither. Where the stage has a collector (below), the backend takes the
@@ -215,7 +216,7 @@ objects into each stage's namespace:
   Environment rows current. A session starts only in a project: the record's testing route
   `POST /api/testing/projects/<id>/work`, which `prd` refuses, places a work item by repository on
   the dev stage, whose start takes or creates an environment of Pilot's own on `kubecoder-dev` and
-  starts its session there; the shutdown timer then stops that environment, and the delete timer
+  starts its session there; the claim's stop then stops that environment, and the delete timer
   deletes it once it has stood free for 7 days ([`work.md`](work.md), [`sessions.md`](sessions.md),
   [`controller.md`](controller.md)). A message to a project's chat, a draft's definition chat among
   them, starts the stage's store where it is stopped, and the chat's session there
@@ -223,7 +224,13 @@ objects into each stage's namespace:
   production as on dev. On either stage a controller that does not answer shows on the gold bar,
   a badge in the top bar or a line on a phone ([`ui.md`](ui.md)), as does the store's update
   ([`store-update.md`](store-update.md)); `kubecoder-dev` is on the dev
-  cluster, which is often powered off, and the dev stage's bar then says so. Each stage's usage
+  cluster, which is often powered off, and the dev stage's bar then says so. The idle stop's
+  threshold comes from `environments` in the values, `idleStopAfterSeconds` as
+  `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS`, 7200 on both stages: the backend stops a running
+  environment of its fleet that no other client manages and that Pilot does not hold once it has
+  stood unused for two hours ([`controller.md`](controller.md#the-upkeep-sweep)). Where the values
+  leave it out it is not set at all, and the idle stop is off; `migrate`, `mcp` and `ui` never get
+  it. Each stage's usage
   limits read the subscription's usage as its own controller serves it on the fleet stream, and run
   on the backend's default limits and halt settings, which the chart does not set
   ([`usage.md`](usage.md)).
@@ -274,10 +281,19 @@ objects into each stage's namespace:
 ## The store environments
 
 Each stage has a store: a KubeCoder environment of `pvginkel/PilotProjects` on the stage's fleet,
-whose `pilot-sync` sidecar is the one sidecar the stage's sync admits ([`sync.md`](sync.md)). The
-dev stage's is `pvginkel-pilotprojects-d75970` on `kubecoder-dev`, production's
-`pvginkel-pilotprojects-8b0225` on KubeCoder's production fleet, each named by
-`store.environmentId` in `config/<stage>/values.yaml`. Nothing PilotDeploy renders runs
+whose `pilot-sync` sidecar is the one sidecar the stage's sync admits ([`sync.md`](sync.md)). It is
+`pilot-store`, Pilot's own, a managed environment of Pilot's client that the store's update created
+where the stage's record named no store, and which the record names from then on
+([`store-update.md`](store-update.md#the-switch), [`controller.md`](controller.md#the-store)): the
+dev stage's is `pvginkel-pilotprojects-160b95` on `kubecoder-dev`. Until a stage's update has
+created it, the stage's store is the hand-made one `store.environmentId` in
+`config/<stage>/values.yaml` names, `STORE_ENVIRONMENT_ID`: `pvginkel-pilotprojects-d75970` on
+`kubecoder-dev`, `pvginkel-pilotprojects-8b0225` on KubeCoder's production fleet. The update that
+creates `pilot-store` stops the hand-made store and moves the store's chats, conversations and jobs
+to the new one; the server never starts, resets or stops the hand-made one again, and deleting it
+is the operator's. The chart sets `STORE_ENVIRONMENT_ID` on both stages; a stage whose record names
+its store reads it only to keep the hand-made store out of every act of the server's. Nothing
+PilotDeploy renders runs
 `pilot-sync`, the one image no pin names: KubeCoder composes it into the store's pod from its catalog entry,
 which is KubeCoderDeploy's. The brain's sessions there are boxed ([`sessions.md`](sessions.md)),
 which needs the store's pod composed with KubeCoder's sandbox profile: one started before its fleet
@@ -290,7 +306,10 @@ had the profile answers a boxed create `409 capability-unavailable` until it is 
 KubeCoderDeploy's `config/dev/values.yaml` and `:prd-latest` in its `config/prd/values.yaml`, with
 no pull policy: `registry:5000` is one of KubeCoder's digest registries, so each start of the store
 composes the sidecar at the digest its tag names then. A new build reaches the dev store at its next
-start, and a promotion reaches production's at its next. A pinned tag would make every sidecar
+start, and a promotion reaches production's at its next, unless the store's refresh restarts the
+store first: at its hourly read of the store's image drift, an image of its pod stale, the
+sidecar's among them, and the store's work at rest
+([`store-update.md`](store-update.md#the-stores-refresh)). A pinned tag would make every sidecar
 change a KubeCoderDeploy commit, and on production a KubeCoder promotion after each of Pilot's.
 Until the store's next start its sidecar may be older than the server, and the sync's protocol
 version keeps an incompatible one out: a sidecar outside the server's range is answered `426`.
@@ -299,8 +318,9 @@ version keeps an incompatible one out: a sidecar outside the server's range is a
 controller onto the catalog entry, and production's reaches KubeCoder's production fleet through
 KubeCoder's own promotion, `KubeCoder/Promote-PRD`. PilotProjects' files, the service list and the
 hooks among them, reach a store's checkout through the store's update, which holds the store's
-work, stops the store's jobs, chats and conversations, and resets the store. The reset clones the repo again and
-empties the sidecar's data, its shadow with it; a restart does not pull it. The update is the
+work, stops the store's jobs, chats and conversations, and resets the store, or creates it where the
+record names none. The reset clones the repo again and empties the sidecar's data, its shadow with
+it; a restart, the store's refresh's among them, does not pull it. The update is the
 backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m
 app.cli update-store`, `-n pilot-dev` on dev, and the testing route
 `POST /api/testing/store-update` on dev ([`store-update.md`](store-update.md)). A reset through

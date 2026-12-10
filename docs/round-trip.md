@@ -418,9 +418,9 @@ one stays as it was closed.
 
 ## The environment
 
-An environment of Pilot's own stays bound while a document a work item's run registered there is
+An environment of the pool stays bound while a document a work item's run registered there is
 open, so that no other start takes, resets or deletes it before the continuation is placed, and the
-continuation's Session names it from then ([`controller.md`](controller.md)). The shutdown timer
+continuation's Session names it from then ([`controller.md`](controller.md)). The claim's stop
 may still stop it: neither the read nor the write-back needs it running. Once none of the run's
 documents is open, the continuation's Session holds it as any Session holds its environment.
 

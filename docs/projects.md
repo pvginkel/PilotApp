@@ -96,7 +96,7 @@ as any message to a draft with no chat open is, starting its definition chat
 flight. Once it commits, `ManifestChanged` writes its folder, `draft-<number>`, into the store's
 tree ([`sync.md`](sync.md)), which the chat's start waits for. It is a `400` with no words, and a
 `409` for a caller who has not chosen a handle, while the store's update is unlifted ("Pilot is
-updating") and with no controller or no store environment configured; a refused message rolls
+updating") and with no controller configured or no store; a refused message rolls
 the draft back with it, so that it leaves no project behind. A person's create names neither `title`
 nor `for` and turns on neither `autopilot` nor `unattended`, each a `400`: "Cannot start a new
 project with a title, for a person, with auto pilot or unattended because a call alone names
@@ -183,7 +183,7 @@ names no slug"), or names one that is not lower-case letters, digits and hyphens
 is another project's ("the draft's slug `<slug>` …", [`block-dsl.md`](block-dsl.md)), or one that
 reads as a project's id ("the draft's slug `<slug>` reads as a project's id"), so that every
 address a project is given names it alone. And it is
-refused with no controller or no store environment configured, which the setup needs. An ask the
+refused with no controller configured or no store, which the setup needs. An ask the
 draft leaves open never refuses it: the ask stays open, and unanswerable, in the project document.
 The head's `create_refusal` gives each reason but the last. Two Creates racing to one slug end at
 the record's unique index, a `409`. Past Create the store's ingest reads `project.md` under the
@@ -532,7 +532,7 @@ the button left of the line, and above it at 900px and below, as on a phone. Pre
 `opened` transition (above) and stays pending until the page's queries are read again, a press meanwhile
 doing nothing. The head then reads the open project's, the route draws the timeline in the
 definition chat's place, and the address moves to the project's slug, its `draft-<number>` still
-opening it. A refusal the head cannot give, no controller or no store environment,
+opening it. A refusal the head cannot give, no controller or no store,
 comes back as the request's error, the query client's toast.
 
 ## A project on a phone
@@ -644,8 +644,10 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
 - `POST /api/testing/service-users` `{handle, name, subject}` makes a service user's row as
   `create-service-user` does ([`deployment.md`](deployment.md)), on a stage where no one runs the
   command, and answers `201` with the same body; it refuses what the command refuses.
-- `POST /api/testing/environments` `{id, name}` puts an environment on the record (`409` for a taken
-  id).
+- `POST /api/testing/environments` `{id, name, store?}` puts an environment on the record (`409` for a
+  taken id); with `"store": true` it is the store the record names, Pilot's own of use `store`
+  created from PilotProjects' repository and exempt, as the store's update records the store it
+  creates (`409` where the record names a store already).
 - `POST /api/testing/projects` makes a project in the standing given and answers `201` `{id,
   folder}`, `folder` its folder in the store's tree, `draft-<number>` for a draft, else its slug:
   `name`, `state` (`draft`, `open` or `finished`, `open` by default), `archived`, `autopilot`,

@@ -40,7 +40,7 @@ caller who has not chosen a handle, in an archived project ("its project is arch
 while the store's update is unlifted ("Pilot is updating", [`store-update.md`](store-update.md)),
 while the chat's start is under way or held ("its chat is starting"), while a turn of it is in
 flight ("a turn is in flight", the controller's `409 session-busy`, or "a turn of its chat is in
-flight"), and with no controller or no store environment configured.
+flight"), and with no controller configured or no store.
 
 The message is a Turn of the project's chat: its author the person, its `words` the words as they
 came, quote tags and all, and its `message` what goes to the session, the words with what the
@@ -106,15 +106,17 @@ draft, a fresh definition chat.
 The chat's Session passes the gate as a work item's does ([`sessions.md`](sessions.md)), held while
 the store's update is unlifted and while the controller is unreachable, never for the pause or a
 usage halt, and taking no slot
-(`SessionStartService.start_brain`); it is refused with no controller or no store environment
-configured (`STORE_ENVIRONMENT_ID`, [`sync.md`](sync.md)). A chat's turn that dies at the quota
+(`SessionStartService.start_brain`); it is refused with no controller configured or no store, the
+store being the one the record names, else the one `STORE_ENVIRONMENT_ID` names
+([`controller.md`](controller.md#the-store)). A chat's turn that dies at the quota
 wall fails as any failed turn does, with no nudge after it: the person sends again (D096,
 [`usage.md`](usage.md)). Its start loop takes the store: the
 store's Environment row made from the controller's report where Pilot has none yet, the Session's
 Environment written under its lock with "Starting <store's name>…", and the store started and its
 settle awaited, as a stopped store is started on demand ([`controller.md`](controller.md)). The
-store is exempt, so the shutdown timer never stops it: only the store's update stops and resets it,
-stopping a chat's running turn first and leaving the chat open
+store is exempt, and no stop of the upkeep sweep's or the room made at the node's cap ever stops it
+([`controller.md`](controller.md#the-store)): only the store's update stops and resets it, stopping a
+chat's running turn first and leaving the chat open, or restarts it when its images drift
 ([`store-update.md`](store-update.md)). Then "Creating the session…", and the
 create as `scoped_create` derives it ([`sessions.md`](sessions.md)): the cwd read-only, the
 project's folder, `/work/Projects/<folder>`, the one folder under `/work` it writes, `PILOT_PROJECT`
@@ -623,9 +625,10 @@ The browser suites are `frontend/tests/chat/` (`chat-tab.spec.ts`, `composer.spe
 `discuss.spec.ts`, `in-chat.spec.ts`, `steps.spec.ts`, a step line's colour, words and hold),
 `tests/timeline/quotes.spec.ts` for the chips, and
 `tests/projects/new-project.spec.ts` and `create-project.spec.ts` for the definition chat. The
-Playwright backends start every chat in the store environment of their own fake, `playwright-store`
-(`STORE_ENVIRONMENT_ID`, `loadAppBackendEnv()`), which the `chats` fixture
-(`frontend/tests/support/chats.ts`) puts there once per backend. `stock()` puts the store repo on
+Playwright backends start every chat in the store environment of their own fake, `playwright-store`,
+which `recordStore()` (`frontend/tests/support/chats.ts`) puts there, running and exempt, and records
+as the store the backend's record names (`POST /api/testing/environments` with `store`), once per
+backend before its first test. `stock()` puts the store repo on
 its tree, on every call, since the store's update's reset clears the tree
 ([`store-update.md`](store-update.md)), and `stocked()` says whether it is there. `chats.start(project, words, other?)` sends a message and answers
 `{chat, session}` once the store's session works, and `chats.opening(project, folder?)` readies the

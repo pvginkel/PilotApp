@@ -252,7 +252,7 @@ Five of the record's testing routes, open on every stage but `prd` (D027,
 - `POST /api/testing/waits/due` runs the timer's tick now and answers `200` `{fired}`.
 - `POST /api/testing/waits/<id>/run` places the wait's run now, as the batcher places it once the
   window has passed, and answers `201` `{id}`, the run's. It answers `409` where no run is due, or
-  with no controller or no store environment configured.
+  with no controller configured or no store.
 - `POST /api/testing/waits/<id>/close` `{note}` closes the open wait as `mark` does, by the wait's
   latest run briefed, else by the project's session, and answers `204`. It answers `409` where the
   wait has no run briefed and its project no session, where the project is archived, or where the

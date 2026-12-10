@@ -66,7 +66,8 @@ or an Archive never interleave, and two starts of one project go one after the o
 in the environment `environment_id` by name, as `start_work` places one by repository but for its
 placement: its Work keeps no `repo`, and its Session is in that environment from its birth, held or
 not, counted for the slot as any. It makes no controller call either, and refuses the store's
-environment too ("it is the store's environment, where no work item runs"). The environment's row
+environment too, and the one a store's create replaced ("it is the store's environment, where no
+work item runs", [`controller.md`](controller.md#the-store)). The environment's row
 is the caller's to make first, `named_environment(db, environment_id)`, which asks the controller
 before the placing takes a lock, makes the row from its report where Pilot has none and leaves one
 that exists as it is; an environment the controller does not have is `RecordNotFoundException`,
@@ -74,7 +75,7 @@ that exists as it is; an environment the controller does not have is `RecordNotF
 among them ([`conversations.md`](conversations.md)). A work item is placed by name exactly when its
 Work has no `repo`. Its start, and its Resume on no conversation, take, make, rename and reset no
 environment: they start the one named where it is stopped, under Pilot's claim, so that the
-shutdown timer stops it again once nothing runs there, and leave one already running under none
+claim's stop stops it again once nothing runs there, and leave one already running under none
 ([`controller.md`](controller.md)); its phase reads "Starting <environment name>…", never
 "Preparing". Two placed in one environment are both placed there, beside whatever else runs there. No
 start by repository takes an environment while a placement by name in it is uncommitted or its
@@ -190,10 +191,11 @@ runs the start from the rows, its environment first:
   settle is awaited, never a second scheduled.
 - **Any other**: started ([`controller.md`](controller.md)).
 
-A brain session's environment is the store, `STORE_ENVIRONMENT_ID`, never one of Pilot's own: its
-loop writes it under the Session's lock with "Starting <name>…", the store's row made from the
-controller's report where Pilot has none yet, then starts the store and awaits its settle
-([`chats.md`](chats.md)).
+A brain session's environment is the store as it stands at its start, the one the record names,
+else the one `STORE_ENVIRONMENT_ID` names ([`controller.md`](controller.md#the-store)), never one of
+the pool's: its loop writes it under the Session's lock with "Starting <name>…", the store's row made
+from the controller's report where Pilot has none yet, then starts the store and awaits its settle
+([`chats.md`](chats.md)). A start that finds no store fails ("Pilot has no store environment").
 
 A continuation's start first writes back what the documents it carries still owe, before its
 environment is brought up ([`round-trip.md`](round-trip.md)). Then it writes `{"type": "starting",
@@ -247,7 +249,8 @@ as they stand, its last current line kept, and is released from them once the ga
 says `Session <id> is held: <error>`.
 
 **A start that fails.** Every other `ExternalServiceException` of the start fails the Session: a
-refusal of the environment's create (`409 admission-blocked` at the node's cap, `403
+refusal of the environment's create (`409 admission-blocked` at the node's cap once the room made
+there has not sufficed, [`controller.md`](controller.md#room-made-at-the-nodes-cap), `403
 namespace-not-whitelisted`, `422 validation-error`), of its rename, its stop, its reset or its
 start, of the headless session's create (a boxed one's `422 validation-error` for a folder not on
 disk, which a create with a folder to write first meets again for 60 s, [`chats.md`](chats.md), or
@@ -256,9 +259,9 @@ other than `running` after its bring-up, a wait running out, a `5xx` the control
 own problem+json. In one
 transaction: the `server` record `{"type": "start-failed", "reason": <error>}` in no Turn, the Turn
 it sends ended, the Session `failed` with `error`, its current line cleared, its slot given back,
-and its environment, when it has one, handed to the shutdown timer: armed, so that an environment
-Pilot started for it is stopped, one whose reset was still to make claimed first, so that the timer
-stops it too. The log says `Session <id> failed to start: <error>`. A Turn whose send fails fails
+and its environment, when it has one, handed to the shutdown timer: armed, so that the claim's stop
+stops an environment Pilot started for it, one whose reset was still to make claimed first, so that
+it is stopped too. The log says `Session <id> failed to start: <error>`. A Turn whose send fails fails
 the Session the same way, with its Turn's `send-failed` record (below) instead of a `start-failed`
 one. Nothing is retried but by a Resume. A job's failed start, its first turn's or a
 continuation's, ends its run once that commits, on the loop `start:start-failed:<session id>`:
@@ -445,7 +448,10 @@ the same environment as its scope gives it (above), `resume` its `conversation_i
 minted for it, whose hash is the Session's from then; then the `server` record `{"type":
 "session-gone", "reason": <error>}` in no Turn, every Turn in flight ended with no `result`, and
 `controller_session` the new name, which may be the old one. The log says `Session <id> lost
-controller session <name>; resumed as <name> in environment <id>`. A send that met the `404` has
+controller session <name>; resumed as <name> in environment <id>`. A Session with a conversation
+and no controller session, one the store's switch moved to the new store, is resumed so at its
+next send, its record's reason "its store was replaced, and it moved to the new store"
+([`store-update.md`](store-update.md#the-switch)). A send that met the `404` has
 its own Turn sent instead (above). In the relay, the turn is carried on with a Turn of the
 server's own, with no author, which its next round sends (`RelayService._carrying_on`), its lines
 read from offset 0 of the new controller session:
@@ -594,7 +600,7 @@ one is briefed, under the project's row and then the job's Session. The new job 
 is briefed as any job ([`work.md`](work.md)). The one retried keeps its state, `failed` or
 `stopped`. It answers `200` the retried job's work status, which names the new job, `401` and `403`
 as the API's gate does, and `404` for an unknown Session. It is a `409` for a caller with no
-handle, with no controller or no store environment configured, for a Session that is no work item's, a worker's run ("it is a worker's run,
+handle, with no controller configured or no store, for a Session that is no work item's, a worker's run ("it is a worker's run,
 which Resume carries on"), a job done ("it is done") or withdrawn by an Undo ("an Undo withdrew it
 before its brief went out"), one retried already ("it was retried already"), one neither failed nor
 stopped (as Resume's refusals word it), one whose nudge is owed at the quota wall ("it waits for its
@@ -840,7 +846,7 @@ The tests are in `backend/tests/services/` (`test_session_start_service.py`, `te
 (`test_sessions.py`, `test_testing_record.py`), on the fake controller
 ([`controller.md`](controller.md)): a test plays a turn's lines with `play` and ends it with
 `finish`, and calls the relay's run on its own session once the fake holds the turn. The tests that
-run a loop from STARTUP, a start through its turn to the shutdown timer's stop included, build their
+run a loop from STARTUP, a start through its turn to the claim's stop included, build their
 services on `committed_app` with the `supervise` fixture ([`jobs.md`](jobs.md)). The races of the
 lock order, a Resume against a start, two starts in one project and two starts in two projects
 against the last slot, run on `committed_app` too (`TestLockOrder`), with the threads and lock waits

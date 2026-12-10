@@ -267,12 +267,16 @@ a KubeCoder instance of its own, not production. The check places two work items
 for the first, Pilot creates an environment of its own there, a managed one of Pilot's bearer; the
 second takes it once it is free and resets it; Pilot's timers then stop it and delete it. The
 stopped `pvginkel/KubeCoderTestRepo` environments the controller lists are the operator's: Pilot
-takes only what it created, and the check touches none of them. Its waits come to 56 minutes at most
+takes, resets and deletes only what it created, and the one act it may make on one of the operator's
+is the stop that makes room where the node's cap refuses one of its starts
+([`controller.md`](controller.md#room-made-at-the-nodes-cap)), which a node below its cap, the
+check's precondition, keeps from happening. Its waits come to 56 minutes at most
 (the create and the first turn 20, the reset and the second turn 20, the delete timer 10, the rest
 6), so a slice that runs it starts the stack with `timeout 4500` rather than `timeout 900`. The node
 admits `maxEnvironments` environments that are not exempt (2 on `kubecoder-dev`), and a create or a
-reset beyond them is refused `409 admission-blocked`, F125's failed start; the check holds one at a
-time, so it needs `runningEnvironments` below `maxEnvironments`. Without the token in this
+reset beyond them is refused `409 admission-blocked`: Pilot then stops one idle environment and makes
+it once more, and a second refusal, or nothing to stop, is F125's failed start. The check holds one
+at a time, so it needs `runningEnvironments` below `maxEnvironments`. Without the token in this
 environment, with the dev controller down, or with its node full, nothing below runs, and everything
 it would prove is *not verified*:
 
@@ -298,7 +302,14 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    into the file as `CONTROLLER_TOKEN` and is never printed; the backend's start logs its settings
    with the token as `***`. `ENVIRONMENT_STOP_AFTER_SECONDS=60` and
    `ENVIRONMENT_DELETE_AFTER_SECONDS=300` shorten the shutdown timer and the delete timer to fit the
-   check. `CONTROLLER_CA_FILE` stays unset: the `modern-app` container's `REQUESTS_CA_BUNDLE` is the
+   check; `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` stays unset, so the stack's idle stop is off (`The
+   idle stop is off: …` in its log). A worker's turn end places a job in the store, which needs a
+   store: `STORE_ENVIRONMENT_ID=fleet-check-store`, an id no environment of `kubecoder-dev` has, lets
+   the job be placed, and its start then fails at the store's read, `not-found`, as the store's
+   refresh does at the sweep's first round (`Upkeep rule store-refresh raised`); neither touches the
+   fleet. With no store the job's placing refuses, and the worker's turn never ends. The store's
+   update is no way to a store here: its create names the store `pilot-store`, which `pilot-dev`'s
+   store holds on `kubecoder-dev`, a name the fleet holds once. `CONTROLLER_CA_FILE` stays unset: the `modern-app` container's `REQUESTS_CA_BUNDLE` is the
    system bundle, which holds the homelab root. The dev seed goes in first, for the person the
    check's projects are made by, and the operator's environments of the repository, those no client
    manages, are read with their name, status and `updatedAt` for step 7 to read again. `updatedAt`
@@ -319,7 +330,8 @@ and only that, before it runs again: step 1's seed recreates the database step 8
      sort | tee tmp/fleet/operators-before                                             # the operator's, about twelve
    { echo; echo FLASK_ENV=testing; echo CONTROLLER_URL=https://kubecoder-dev.home
      printf 'CONTROLLER_TOKEN=%s\n' "$PILOT_DEV_CONTROLLER_TOKEN"
-     echo ENVIRONMENT_STOP_AFTER_SECONDS=60; echo ENVIRONMENT_DELETE_AFTER_SECONDS=300; } >> backend/.env
+     echo ENVIRONMENT_STOP_AFTER_SECONDS=60; echo ENVIRONMENT_DELETE_AFTER_SECONDS=300
+     echo STORE_ENVIRONMENT_ID=fleet-check-store; } >> backend/.env
    SECONDS=0; until curl -s -m 5 http://localhost:3501/health/readyz | grep -q '"controller"' || [ $SECONDS -ge 90 ]; do sleep 1; done
    curl -s -m 10 http://localhost:3501/health/readyz                                   # checks.controller.status "ok"
    curl -s -m 10 http://localhost:3501/metrics | grep '^pilot_fleet_stream_connected'  # 1.0
@@ -539,9 +551,12 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    ```
 
    Both lists `[]`. An id the log names fails the check, a finding: Pilot acted on an environment it
-   did not create. One changed that the log does not name was changed by someone else, the operator
-   or KubeCoder's own timers, whose pick takes only environments no client manages, and is no
-   finding.
+   did not create; but for one whose every line in `logs/backend.log` is the room made at the node's
+   cap's (`Stopped environment <id> to make room at the node's cap, …`, `Environment <id> is passed
+   over: …`), the stop F171.5 rules, which is no finding. One changed that the log does not name was
+   changed by someone else, and is no finding: the operator; KubeCoder's own timers, whose pick takes
+   only environments no client manages; or `pilot-dev`, whose idle stop stops an operator's
+   environment that has stood unused for two hours, and whose own starts make room at the cap.
 
 8. **The backend put back, and what the check created deleted**, whatever happened before:
    `backend/.env`'s original bytes written back and the backend restarted on them, which ends the
@@ -1059,8 +1074,9 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    script prints the first line of an error's message alone, never the error whole.
    When the phase ends, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
 
-   **The dev stage's store**, `pvginkel-pilotprojects-d75970` on `kubecoder-dev`
-   ([`deployment.md`](deployment.md)), is the slices' own, as `pilot-dev` is. A check that needs it
+   **The dev stage's store**, `pilot-store`, `pvginkel-pilotprojects-160b95` on `kubecoder-dev`
+   ([`deployment.md`](deployment.md#the-store-environments)), is the slices' own, as `pilot-dev`
+   is. A check that needs it
    reads its sidecar's log. A session there whose working directory is `/work/PilotProjects` gets
    the store's hooks ([`sync.md`](sync.md)). The dev stage's chats run there: a message to a
    project's chat on `pilot-dev`, `POST /api/projects/<id>/chat/messages` as the signed-in person,
@@ -1071,19 +1087,22 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    ([`store-update.md`](store-update.md)), `POST /api/testing/store-update` on `pilot-dev` as the
    signed-in person, and never through a stop or a
    reset on `kubecoder-dev`'s API, which takes the store from under `pilot-dev`'s running sessions.
-   The route makes the update, `201`, or answers `409` while one is under way. Its hold on the
+   The route makes the update, `201`, a `reset` since the dev stage's record names its store, or
+   answers `409` while one is under way. Its hold on the
    store's work stands from the request's commit, a chat's message refused and a job's start held
    from then. At its timer's next tick the server stops the store's running jobs, chats and conversations, stops,
    resets and starts the store, which clones PilotProjects' `main` again and empties the sidecar's
    data, waits for the sidecar's first manifest, retries the jobs it stopped and lifts the hold.
    The update stands while `GET /api/conditions` holds `store_update`, and the backend's log has a
-   line a phase. `{"lift": true}` asks the lift of one that stands, skipping the phases it has not
+   line a phase. The server makes an update of its own, a `restart`, when the store's images drift
+   and its work is at rest ([`store-update.md`](store-update.md#the-stores-refresh)); a make the
+   route asks while it stands answers `409`. `{"lift": true}` asks the lift of one that stands, skipping the phases it has not
    reached, and answers its row, its `error` in it. A check of the chat after a PilotProjects
    change runs the update first, so the chat runs the skill as pushed. Production's store is never
    touched:
 
    ```bash
-   STORE=pvginkel-pilotprojects-d75970
+   STORE=pvginkel-pilotprojects-160b95
    cexec iac kubectl -n kubecoder-dev logs $STORE -c pilot-sync --tail=50
    curl -s -m 15 -b $S -c $S -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
      -d '{}' https://pilot-dev.home/api/testing/store-update   # 201; with '{"lift": true}', 200
@@ -1137,7 +1156,9 @@ kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app
 
 It holds the store's work, stops, resets and starts production's store onto PilotProjects' `main`,
 which carries what the slice pushed, retries the jobs it stopped and lifts the hold, printing each
-phase until the lift. The entry says how: no PilotApp environment can `exec` into `pilot-prd`, and
+phase until the lift; while production's record names no store, it is the switch instead, which
+creates production's `pilot-store` ([`store-update.md`](store-update.md#the-switch)). The entry says
+how: no PilotApp environment can `exec` into `pilot-prd`, and
 PilotApp takes no `kubePrdWrite`, so the agent hands the command to a session in an Ansible
 environment, which has production's write, and reads its output back. Where the promotion's action is due too, it comes
 after that one, since production's store runs against production's build. Its Consequence:

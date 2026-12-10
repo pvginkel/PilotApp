@@ -18,14 +18,17 @@ this order before anything is read:
 | Header | Refused |
 |---|---|
 | `Authorization: Bearer <token>`, the setting `SYNC_TOKEN` | `401`, and every call while `SYNC_TOKEN` is empty: an empty setting and a wrong bearer answer the same message |
-| `X-Pilot-Environment: <id>`, the store environment's KubeCoder id, the setting `STORE_ENVIRONMENT_ID` | `403`, and every call while `STORE_ENVIRONMENT_ID` is empty |
+| `X-Pilot-Environment: <id>`, the store's KubeCoder id: the store the record names, else the setting `STORE_ENVIRONMENT_ID` ([`controller.md`](controller.md#the-store)) | `403`, and every call while Pilot has no store |
 | `X-Pilot-Sync-Protocol: <version>` | `426` with `{"min", "max"}`, the versions the server serves, for a version outside them, a value that is not decimal digits, or none |
 
-A call the gate refuses touches nothing. One it lets through makes the store's Environment row when
-there is none. While a controller is configured ([`controller.md`](controller.md)), the row is the
+A call past the bearer takes the store's turn before the gate reads the store, an advisory lock
+held shared to the call's commit, which the store's switch takes alone, so that a call from the store
+a switch replaces either commits first or reads the new store and is refused
+([`store-update.md`](store-update.md#the-switch)). A call the gate refuses touches nothing. One it
+lets through makes the store's Environment row when there is none. While a controller is configured ([`controller.md`](controller.md)), the row is the
 controller's report of the store (`EnvironmentService.ensure_environment`), so its name and its
 exemption, PilotProjects' `capacityExempt`, are the fleet's from the row's first moment: the start
-job can start the store, and the shutdown timer never stops it. While that row is still to be
+job can start the store, and the claim's stop never stops it. While that row is still to be
 made, a call is answered `502`, and makes none, when the controller does not report the store or
 cannot be reached. With no controller, the row is named by the store's id and not exempt.
 
@@ -107,9 +110,11 @@ sidecar last synced it, `shadow`, each a map of path to hash. It answers `{"mani
 - `send_up`: every manifest path whose hash on disk is not its shadow's. The sidecar sends those up
   before it asks, so the list is a cross-check, logged as a warning and never acted on.
 
-A manifest with an empty shadow is a fresh sidecar's, as after the store's reset. Its reconcile
-tells the store's update (`StoreUpdater.reconciled`), which writes its `reconciled_at` while it
-waits for one ([`store-update.md`](store-update.md)).
+Every reconcile tells the store's update (`StoreUpdater.reconciled`), and whether the manifest's
+shadow was empty, a fresh sidecar's, as after the store's reset or its create. The unlifted update
+writes its `reconciled_at` under its row's lock while it waits for one: a reset or a create at a
+fresh sidecar's manifest, a restart, whose sidecar keeps its shadow, at any manifest after its act
+([`store-update.md`](store-update.md)).
 
 A file the record never bore is in neither the manifest nor the shadow, so it is in no list, and a
 reconcile never removes it. A held document's tree hash is its ingest's, so a file still holding
@@ -146,7 +151,7 @@ A folder of no syncing project, an archived project's included, is answered its 
 | Setting | Default | |
 |---|---|---|
 | `SYNC_TOKEN` | empty | the store's bearer, a secret; empty refuses every call |
-| `STORE_ENVIRONMENT_ID` | empty | the store environment's KubeCoder id; empty refuses every call |
+| `STORE_ENVIRONMENT_ID` | empty | the hand-made store's KubeCoder id, the store while the record names none; with neither, every call is refused |
 | `SYNC_PUT_MAX_BYTES` | 2 MiB | the largest body a put takes |
 | `SYNC_HEARTBEAT_SECONDS` | 15 | how long the change stream waits for an event before a heartbeat |
 
@@ -344,8 +349,8 @@ edit. `kaniko --no-push --context sidecar` builds it here; every green build of 
 ## In the store
 
 `pilot-sync` runs in each stage's store environment, a KubeCoder environment of
-`pvginkel/PilotProjects` on the stage's fleet, the one `STORE_ENVIRONMENT_ID` names
-([`deployment.md`](deployment.md)). PilotProjects' `.kubecoder/config.yaml` lists the service
+`pvginkel/PilotProjects` on the stage's fleet, the one the record names, else the one
+`STORE_ENVIRONMENT_ID` names ([`deployment.md`](deployment.md#the-store-environments)). PilotProjects' `.kubecoder/config.yaml` lists the service
 `pilot-sync`, and KubeCoder composes the sidecar into the store's pod from its catalog entry,
 `controllerConfig.services.pilot-sync` in `pvginkel/KubeCoderDeploy`. Its `chart/values.yaml` holds
 what the stages share: `mountWork: true`, so the sidecar sees `/work` and the tree in it;

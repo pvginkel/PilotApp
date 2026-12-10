@@ -25,11 +25,11 @@ the job, never its work.
 | `halt-file:<env id>` | a loop of the job `halt-file` | writes or deletes the halt file in the environment until it is as the rows want it ([`usage.md`](usage.md)) |
 | `read:<session id>` | a loop of the job `read` | reads the documents a work item's ended run registered, and publishes each or fails its read ([`round-trip.md`](round-trip.md)) |
 | `write-back:<session id>` | a loop of the job `write-back` | writes a run's closed registered documents back to their files ([`round-trip.md`](round-trip.md)) |
-| `store-update` | a job with one loop | runs the unlifted store's update's sequence from its row: the stop, the reset, the retry and the lift ([`store-update.md`](store-update.md)) |
+| `store-update` | a job with one loop | runs the unlifted store's update's sequence from its row: the stop, the act (a reset, the store's create or a restart), the retry and the lift ([`store-update.md`](store-update.md)) |
 | `usage-halts` | a timer | decides the usage halts again, for a stale reading's window past its reset ([`usage.md`](usage.md)) |
 | `halt-file` | a timer | sweeps the halt files ([`usage.md`](usage.md)) |
-| `environment-shutdown` | a timer | stops the idle environments Pilot started ([`controller.md`](controller.md)) |
-| `environment-delete` | a timer | clears the name of a free environment of Pilot's own, and deletes one that stays free ([`controller.md`](controller.md)) |
+| `environment-upkeep` | a timer | the upkeep sweep, a rule per kind of environment: the claim's stop of the environments Pilot started, the idle stop, and the store's refresh when its images drift ([`controller.md`](controller.md#the-upkeep-sweep)) |
+| `environment-delete` | a timer | clears the name of a free environment of the pool, and deletes one that stays free ([`controller.md`](controller.md)) |
 | `chat-close` | a timer | closes the project chats and the conversations that have stood quiet past their timeout ([`chats.md`](chats.md)) |
 | `relay-watchdog` | a timer | restarts a relay the fleet stream shows stuck or stopped ([`sessions.md`](sessions.md)) |
 | `controller-probe` | a timer | while the controller is unreachable, asks whether it answers ([`controller.md`](controller.md)) |
@@ -83,7 +83,7 @@ a registration after STARTUP raises `InvalidOperationException`.
   returns. `interrupt_loop(job, key=None) -> bool` closes what a live loop's run holds without
   stopping the loop, and is True when it closed something.
 - **A timer**: `register_timer(timer, run, *, needs_controller)`. The scheduler runs the timers in
-  registration order (`usage-halts`, `halt-file`, `environment-shutdown`, `environment-delete`,
+  registration order (`usage-halts`, `halt-file`, `environment-upkeep`, `environment-delete`,
   `chat-close`, `relay-watchdog`, `controller-probe`, `nudges`, `store-update`,
   `app-page-expiry`, `alarm-due`, `wait-due`, then `wait-batch`), the first round at STARTUP,
   then each round `SCHEDULER_TICK_SECONDS` after the last ended. Each run has a database session of its
