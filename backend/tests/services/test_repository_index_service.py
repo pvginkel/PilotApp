@@ -124,6 +124,14 @@ class TestRepositoryIndexService:
             ),
         )
 
+    def test_the_repositories_are_by_name_case_blind(
+        self, index: RepositoryIndexService, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment("env-1", repo="example/Zeta")
+        fake_controller.add_environment("env-2", repo="example/alpha")
+
+        assert _names(index.index()) == ["example/alpha", "example/Zeta"]
+
     def test_holders_are_grouped_by_their_own_repository_its_own_first_then_by_name(
         self, index: RepositoryIndexService, fake_controller: ServedFakeController
     ) -> None:
