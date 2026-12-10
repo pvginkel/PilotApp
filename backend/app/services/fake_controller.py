@@ -63,7 +63,13 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypedDict, get_args
 
-from pydantic import AfterValidator, AwareDatetime, ValidationError, validate_call
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    NonNegativeInt,
+    ValidationError,
+    validate_call,
+)
 from werkzeug.exceptions import HTTPException
 from werkzeug.routing import Map, Rule
 from werkzeug.wrappers import Request, Response
@@ -246,6 +252,8 @@ class FakeEnvironment:
     """Its `/work`: each file's bytes by its absolute path."""
     mode: str = "normal"
     """The mode its pod was composed in: one Pilot may not know."""
+    setup_running: bool = False
+    """A setup step of its pod is under way."""
     last_use: datetime | None = None
     """The last use KubeCoder recorded; None while none is."""
     in_use: bool = False
@@ -292,7 +300,7 @@ class FakeEnvironment:
             "statusReason": None,
             "pod": pod,
             "setup": {"overall": "succeeded", "steps": []} if running else None,
-            "setupRunning": False,
+            "setupRunning": self.setup_running,
             "issues": [],
             "capabilities": {"capacityExempt": {"enabled": self.exempt}},
             "lastEnvActivity": None if last_use is None else _utc_second(last_use),
@@ -534,6 +542,7 @@ class FakeController:
             "set-status": self.set_status,
             "set-exempt": self.set_exempt,
             "set-mode": self.set_mode,
+            "setup-running": self.setup_running,
             "last-use": self.last_use,
             "image-drift": self.image_drift,
             "exempt-repository": self.exempt_repository,
@@ -637,6 +646,15 @@ class FakeController:
         with self._changed:
             environment = self._environment(env_id)
             environment.mode = mode
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def setup_running(self, env_id: str, on: bool = True) -> None:
+        """A setup step of the environment's pod under way, or (`on` false)
+        none; a `state` frame announces it."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.setup_running = on
             self._publish(self._state_frame(environment))
 
     @validate_call
@@ -761,25 +779,33 @@ class FakeController:
                 self._changed.notify_all()
 
     @validate_call
-    def capped(self, env_id: str | None = None, on: bool = True) -> None:
-        """With no `env_id`, the node at its cap: its `maxEnvironments` the
-        slots held now, by each environment not exempt that is coming up,
-        running or holding a pod. A start, a reset or a restart that would take
-        one more is then `409 admission-blocked`, an exempt environment's
-        never, and so is every create, before it reads any exemption; a stop
-        frees its slot once its pod is gone. `on=False` lifts the cap. With an
-        `env_id`, that environment's start, reset and restart are refused
-        whatever the count, unless it is exempt."""
+    def capped(
+        self,
+        env_id: str | None = None,
+        on: bool = True,
+        max_environments: NonNegativeInt | None = None,
+    ) -> None:
+        """With no `env_id`, the node at its cap: its `maxEnvironments`
+        `max_environments`, else the slots held now, by each environment not
+        exempt that is coming up, running or holding a pod. A start, a reset or
+        a restart that would take one more is then `409 admission-blocked`, an
+        exempt environment's never, and so is every create, before it reads
+        any exemption; a stop frees its slot once its pod is gone, and at a
+        `max_environments` of 0 frees none enough. `on=False` lifts the cap.
+        With an `env_id`, that environment's start, reset and restart are
+        refused whatever the count, unless it is exempt."""
         with self._changed:
             if env_id is not None:
                 self._environment(env_id).capped = on
-            elif on:
+            elif not on:
+                self._max_environments = None
+            elif max_environments is not None:
+                self._max_environments = max_environments
+            else:
                 self._max_environments = sum(
                     environment.holds_slot
                     for environment in self._environments.values()
                 )
-            else:
-                self._max_environments = None
 
     @validate_call
     def not_whitelisted(self, owner: str, on: bool = True) -> None:

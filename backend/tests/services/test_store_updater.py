@@ -956,7 +956,7 @@ class TestCreate:
         assert recorded_store(session) is None
         assert fake.calls.count("POST /environments") == 1
 
-    def test_a_create_refused_at_the_nodes_cap_is_the_rows_error(
+    def test_a_create_refused_at_the_nodes_cap_is_made_once_room_is_made(
         self,
         container: ServiceContainer,
         supervise: Supervise,
@@ -965,10 +965,36 @@ class TestCreate:
         store: Environment,
     ) -> None:
         """KubeCoder counts a create before it reads the new store's
-        exemption (F170.3); the room made is a later phase's."""
+        exemption (F170.3): the room made stops the operator's idle one."""
         _hand_made(container, session, store)
         updater = _built(container, supervise)[0]
         fake.capped()
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        _run(updater)
+
+        assert _update(session, update.id).acted_at is not None
+        assert _created(session).name == STORE_NAME
+        assert fake.environment(OTHER_ENV).status == "stopped"
+        assert fake.calls.count("POST /environments") == 2
+
+    @pytest.mark.parametrize("room", ["nothing to stop", "refused again"])
+    def test_a_create_refused_at_the_nodes_cap_room_does_not_lift_is_the_rows_error(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        store: Environment,
+        room: str,
+    ) -> None:
+        _hand_made(container, session, store)
+        updater = _built(container, supervise)[0]
+        if room == "nothing to stop":
+            fake.set_status(OTHER_ENV, "stopped")
+            fake.capped()
+        else:
+            fake.capped(max_environments=0)
         update = hold(session, StoreUpdateAct.CREATE)
 
         with pytest.raises(ControllerProblem) as raised:

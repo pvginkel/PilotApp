@@ -18,6 +18,7 @@ from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_service import EnvironmentService
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
+from app.services.fake_controller import CLIENT_NAME, FakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
 
@@ -118,6 +119,25 @@ def pool_environment(
         delete_due_at=delete_due,
     )
     db.add(row)
+    db.flush()
+    return row
+
+
+def idle_pool_environment(
+    db: Session,
+    fake: FakeController,
+    env_id: str = ENV,
+    *,
+    repo: str = REPO,
+    due_in: timedelta = timedelta(minutes=20),
+) -> Environment:
+    """An environment of Pilot's pool made from `repo`, running at the fake,
+    managed by Pilot's client, and idle under Pilot's claim on its pod: its
+    shutdown due `due_in` from now."""
+    fake.add_environment(env_id, repo=repo, status="running", managed_by=CLIENT_NAME)
+    row = pool_environment(db, env_id, state="running", repo=repo, claimed=True)
+    row.started_pod_at = fake.environment(env_id).pod_started_at
+    row.stop_due_at = datetime.now(UTC) + due_in
     db.flush()
     return row
 

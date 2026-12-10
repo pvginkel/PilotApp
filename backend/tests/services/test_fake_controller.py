@@ -85,6 +85,7 @@ class TestFakeController:
             "set-status",
             "set-exempt",
             "set-mode",
+            "setup-running",
             "last-use",
             "image-drift",
             "exempt-repository",
@@ -1189,6 +1190,34 @@ class TestFakeController:
         assert refused.get_json()["type"] == "admission-blocked"
         assert _create(http, {"repo": "example/Example"}).status_code == 202
 
+    def test_a_count_of_none_refuses_whatever_a_stop_frees(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.add_environment("env-2")
+        fake.add_environment("env-3", exempt=True)
+        fake.capped(max_environments=0)
+
+        http.post("/environments/env-1/stop", headers=BEARER)
+        refused = http.post("/environments/env-2/start", headers=BEARER)
+        exempt = http.post("/environments/env-3/start", headers=BEARER)
+
+        assert refused.get_json()["type"] == "admission-blocked"
+        assert _create(http, {"repo": "example/Example"}).status_code == 409
+        assert exempt.status_code == 202
+
+    def test_a_count_given_is_the_caps(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.capped(max_environments=2)
+
+        created = _create(http, {"repo": "example/Example"})
+        over = _create(http, {"repo": "example/Example"})
+
+        assert created.status_code == 202
+        assert over.get_json()["type"] == "admission-blocked"
+
     def test_a_reset_ends_in_a_running_pod_through_starting(
         self, fake: FakeController, http: Client
     ) -> None:
@@ -1697,6 +1726,28 @@ class TestFakeController:
             ("2026-03-01T09:30:00Z", "normal"),
             ("2026-03-01T09:30:00Z", "recovery"),
         ]
+
+    def test_a_setup_under_way_is_reported_and_announced(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        stream = http.get("/stream", headers=BEARER, buffered=False)
+        frames = iter(stream.response)
+        assert next(frames) == b""
+        assert next(frames).startswith(b"event: usage\n")
+        next(frames)
+
+        fake.setup_running("env-1")
+        published = _state(next(frames))
+        read = http.get("/environments/env-1", headers=BEARER).get_json()
+        fake.setup_running("env-1", on=False)
+        done = http.get("/environments/env-1", headers=BEARER).get_json()
+        fake.close()
+        stream.close()
+
+        assert published["setupRunning"] is True
+        assert read["setupRunning"] is True
+        assert done["setupRunning"] is False
 
     def test_the_timers_list_names_each_runs_environment(
         self, fake: FakeController, http: Client

@@ -4,15 +4,17 @@ the claim's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239
 
 Pilot starts an environment knowing whether it started it, and stops only what
 it started, but the store at its update and, outside its claim, an idle one
-(`IdleStop`; DB 649). The claim is `server_started_at`, set when Pilot's own
-`start` or create scheduled the bring-up, and `started_pod_at`, the `pod.startedAt` that
-bring-up settled on (D12; DB 233). An environment Pilot created is its own,
-its use, `server_created_at` and `repo` set (DB 239, 644); the pool's rules
-are the pool's module (`EnvironmentPool`), the store's the store's
-(`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is armed
-only while the claim's stop may stop the environment: Pilot started it, it is
-not the store, it is not exempt, and no Session is `running` or `starting`
-there. The claim's stop, at that deadline, is the upkeep sweep's
+(`IdleStop`) or one stopped to make room at the node's cap (`EnvironmentRoom`;
+DB 649). A create, a start or a reset the node's cap refuses is made once more
+after that room is made (F171.5). The claim is `server_started_at`, set when
+Pilot's own `start` or create scheduled the bring-up, and `started_pod_at`, the
+`pod.startedAt` that bring-up settled on (D12; DB 233). An environment Pilot
+created is its own, its use, `server_created_at` and `repo` set (DB 239, 644);
+the pool's rules are the pool's module (`EnvironmentPool`), the store's the
+store's (`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is
+armed only while the claim's stop may stop the environment: Pilot started it,
+it is not the store, it is not exempt, and no Session is `running` or
+`starting` there. The claim's stop, at that deadline, is the upkeep sweep's
 (`ClaimStop`); on one not Pilot's own, a pod gone, another's or unknown ends
 the claim with no stop, at the sweep or at a settled start; the claim's three
 columns, its deadline among them, end together. The fleet consumer writes none
@@ -47,6 +49,7 @@ from app.services.controller_client import (
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
+    from app.services.environment_room import EnvironmentRoom
     from app.services.environment_store import EnvironmentStore
 
 logger = logging.getLogger(__name__)
@@ -56,6 +59,9 @@ GONE = "gone"
 
 _BUSY_STATES = (SessionState.RUNNING, SessionState.STARTING)
 _START_STATES = (SessionState.HELD, SessionState.STARTING)
+_HOLDING_STATES = (SessionState.RUNNING, SessionState.STARTING, SessionState.HELD)
+"""The states of a Session of Pilot's that holds its environment from a stop
+outside the claim (DB 649)."""
 IN_USE_MARGIN = timedelta(seconds=60)
 """How far behind its read a last use may read and still read now: a read of
 an environment in use answers its own instant, to the second, by the
@@ -167,13 +173,15 @@ class EnvironmentService:
 
         Raises:
             ControllerProblem: The controller refused it: `409
-                admission-blocked` at the node's cap, `409 name-conflict`
-                where the fleet holds the name, `403
+                admission-blocked` at the node's cap once the room made
+                there has not sufficed (`EnvironmentRoom`), `409
+                name-conflict` where the fleet holds the name, `403
                 namespace-not-whitelisted`, `422 validation-error`
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise
         """
-        return self._client().create_environment(repo, name)
+        client = self._client()
+        return self._room().admitted(lambda: client.create_environment(repo, name))
 
     def record_created(
         self,
@@ -213,8 +221,9 @@ class EnvironmentService:
 
         Raises:
             EnvironmentStartFailed: The controller refused the start (`409
-                admission-blocked`), or the environment settled `error`,
-                `stopped` or `deleting`
+                admission-blocked`) once the room made at the node's cap has
+                not sufficed (`EnvironmentRoom`), or the environment settled
+                `error`, `stopped` or `deleting`
             ControllerUnreachable: The controller did not answer a call
             ExternalServiceException: The wait ran out before it settled, or
                 the controller failed otherwise
@@ -223,7 +232,7 @@ class EnvironmentService:
             self.ensure_environment(db, env_id)
         client = self._client()
         try:
-            outcome = client.start_environment(env_id)
+            outcome = self._room().admitted(lambda: client.start_environment(env_id))
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED:
                 raise
@@ -253,9 +262,10 @@ class EnvironmentService:
 
         Raises:
             EnvironmentStartFailed: The controller refused the reset (`409
-                admission-blocked`), or the environment settled other than
-                `stopped` after its stop, or `error`, `stopped` or `deleting`
-                after its reset
+                admission-blocked`) once the room made at the node's cap has
+                not sufficed (`EnvironmentRoom`), or the environment settled
+                other than `stopped` after its stop, or `error`, `stopped` or
+                `deleting` after its reset
             ControllerUnreachable: The controller did not answer a call
             ExternalServiceException: A wait ran out before it settled, or
                 the controller failed otherwise
@@ -273,7 +283,7 @@ class EnvironmentService:
                     env_id, f"it settled {stopped.status} after its stop"
                 )
         try:
-            client.reset_environment(env_id)
+            self._room().admitted(lambda: client.reset_environment(env_id))
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED:
                 raise
@@ -366,6 +376,10 @@ class EnvironmentService:
         client: ControllerClient = self._container.controller_client()
         return client
 
+    def _room(self) -> "EnvironmentRoom":
+        room: EnvironmentRoom = self._container.environment_room()
+        return room
+
 
 def lock_environment(db: Session, env_id: str) -> Environment:
     """The Environment row, locked and read afresh."""
@@ -443,6 +457,29 @@ def busy_there(env_id: InstrumentedAttribute[str] | str) -> Exists:
     return exists().where(
         AgentSession.environment_id == env_id,
         AgentSession.state_code.in_(_BUSY_STATES),
+    )
+
+
+def pilot_holds(db: Session, env_id: str) -> bool:
+    """Whether Pilot holds the environment from a stop outside its claim (DB
+    649): a claim of Pilot's there, or a Session `running`, `starting` or
+    `held` there, read under its row's lock, held to the end of `db`'s
+    transaction; a row another transaction holds is held. One Pilot has no
+    row of holds no Session of Pilot's."""
+    if db.get(Environment, env_id) is None:
+        return False
+    row = try_lock_environment(db, env_id)
+    if row is None or row.server_started_at is not None:
+        return True
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    AgentSession.environment_id == env_id,
+                    AgentSession.state_code.in_(_HOLDING_STATES),
+                )
+            )
+        )
     )
 
 

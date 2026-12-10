@@ -246,9 +246,13 @@ export class Controller {
     await this.verb('remove-environment', { env_id: envId });
   }
 
-  /** The node at its cap, or (`on` false) under it: a create, a start and a reset are `409 admission-blocked`. */
+  /**
+   * The node at a cap of none, or (`on` false) under it: a create, a start and a reset are `409
+   * admission-blocked`, made again after the room Pilot makes at the cap and refused again, whatever
+   * environments the worker's earlier specs left running.
+   */
   async capped(on = true): Promise<void> {
-    await this.verb('capped', { on });
+    await this.verb('capped', on ? { on, max_environments: 0 } : { on });
     this.nodeCapped = on;
   }
 

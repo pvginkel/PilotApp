@@ -9,7 +9,6 @@ is never armed (`test_it_never_arms_...`); an environment Pilot did not create
 is never reset but the store at its update (`TestResetCallers`)."""
 
 import ast
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,7 +18,6 @@ import pytest
 from flask import Flask
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
-from werkzeug.wrappers import Request, Response
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
@@ -49,18 +47,24 @@ from tests.support.environments import (
     claim_of,
     committed_column,
     environment_row,
+    idle_pool_environment,
     invented_project,
     names_the_store,
     pool_environment,
     reported_environment,
     store_environment,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ServedFakeController,
+    SlowStop,
+    client_of,
+)
 from tests.support.locks import in_thread, lock_waits
 from tests.support.publications import whole
 from tests.support.supervisor import Supervise, wait_until
 
 WAIT = "?wait=settled&waitMs=3600000"
+OTHER = "env-b"
 
 
 @pytest.fixture
@@ -403,7 +407,6 @@ class TestCreate:
     @pytest.mark.parametrize(
         ("refusal", "repo", "problem_type"),
         [
-            ("capped", REPO, ControllerProblemType.ADMISSION_BLOCKED),
             ("named", REPO, ControllerProblemType.NAME_CONFLICT),
             (
                 "not-whitelisted",
@@ -422,9 +425,7 @@ class TestCreate:
         problem_type: ControllerProblemType,
     ) -> None:
         """A name the fleet holds among them: the core takes no other."""
-        if refusal == "capped":
-            fake_controller.capped()
-        elif refusal == "named":
+        if refusal == "named":
             fake_controller.add_environment("operators-env", name="pilot-store")
         elif refusal == "not-whitelisted":
             fake_controller.not_whitelisted("example")
@@ -434,6 +435,41 @@ class TestCreate:
 
         assert raised.value.problem_type is problem_type
         assert fake_controller.calls == ["POST /environments"]
+
+    def test_a_refusal_at_the_nodes_cap_is_made_again_once_room_is_made(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.capped()
+
+        created = environments.create(REPO, "pilot-store")
+
+        assert created.name == "pilot-store"
+        assert fake_controller.environment(OTHER).status == "stopped"
+        assert fake_controller.calls.count("POST /environments") == 2
+
+    @pytest.mark.parametrize(("room", "creates"), [(False, 1), (True, 2)])
+    def test_a_refusal_at_the_nodes_cap_room_does_not_lift_is_the_controllers_problem(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+        room: bool,
+        creates: int,
+    ) -> None:
+        """Nothing to stop, or a second refusal once one is stopped."""
+        if room:
+            idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.capped(max_environments=0)
+
+        with pytest.raises(ControllerProblem) as raised:
+            environments.create(REPO, "pilot-store")
+
+        assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        assert fake_controller.calls.count("POST /environments") == creates
 
 
 class TestRecordCreated:
@@ -679,7 +715,7 @@ class TestStart:
         assert row is not None and row.server_started_at is not None
         assert row.stop_due_at is None
 
-    def test_admission_blocked_is_the_starts_failure(
+    def test_admission_blocked_with_nothing_to_stop_is_the_starts_failure(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
@@ -695,7 +731,47 @@ class TestStart:
         assert isinstance(raised.value.__cause__, ControllerProblem)
         row = environment_row(session)
         assert row is not None and row.server_started_at is None
-        assert fake_controller.calls[-1] == f"POST /environments/{ENV}/start"
+        # The room made read the fleet and found nothing to stop.
+        assert fake_controller.calls[-2:] == [
+            f"POST /environments/{ENV}/start",
+            "GET /environments",
+        ]
+
+    def test_admission_blocked_is_started_once_room_is_made(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.capped()
+
+        settled = environments.start(ENV)
+
+        assert settled.status == "running"
+        assert fake_controller.environment(OTHER).status == "stopped"
+        assert fake_controller.calls.count(f"POST /environments/{ENV}/start") == 2
+        row = environment_row(session)
+        assert row is not None and row.server_started_at is not None
+
+    def test_admission_blocked_again_once_room_is_made_is_the_starts_failure(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.capped(ENV)
+
+        with pytest.raises(EnvironmentStartFailed, match="refused it"):
+            environments.start(ENV)
+
+        assert fake_controller.environment(OTHER).status == "stopped"
+        assert fake_controller.calls.count(f"POST /environments/{ENV}/start") == 2
+        row = environment_row(session)
+        assert row is not None and row.server_started_at is None
 
     @pytest.mark.parametrize("settles", ["error", "stopped"])
     def test_a_wait_that_ends_on_error_or_stopped_is_the_starts_failure(
@@ -846,7 +922,7 @@ class TestReset:
     ) -> None:
         # The fake's stop leaves it `stopping` until the wait, and its reset
         # refuses one not `stopped`, as KubeCoder's does.
-        fake = _SlowStop()
+        fake = SlowStop()
         try:
             client_of(container, fake)
             service = _service(container)
@@ -875,7 +951,7 @@ class TestReset:
         session: Session,
         settles: EnvironmentStatus,
     ) -> None:
-        fake = _SlowStop(stop_settles_to=settles)
+        fake = SlowStop(stop_settles_to=settles)
         try:
             client_of(container, fake)
             service = _service(container)
@@ -900,7 +976,7 @@ class TestReset:
         supervise: Supervise,
         session: Session,
     ) -> None:
-        fake = _SlowStop(stop_settles_to="stopping")
+        fake = SlowStop(stop_settles_to="stopping")
         try:
             client_of(container, fake)
             service = _service(container)
@@ -916,7 +992,7 @@ class TestReset:
         assert "still stopping when the wait for its stop ran out" in str(raised.value)
         assert f"POST /environments/{ENV}/reset" not in fake.calls
 
-    def test_admission_blocked_is_the_starts_failure(
+    def test_admission_blocked_with_nothing_to_stop_is_the_starts_failure(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
@@ -933,7 +1009,29 @@ class TestReset:
         assert isinstance(raised.value.__cause__, ControllerProblem)
         assert fake_controller.environment(ENV).resets == 0
         assert claim_of(environment_row(session)) == NO_CLAIM
-        assert fake_controller.calls[-1] == f"POST /environments/{ENV}/reset"
+        # The room made read the fleet and found nothing to stop.
+        assert fake_controller.calls[-2:] == [
+            f"POST /environments/{ENV}/reset",
+            "GET /environments",
+        ]
+
+    def test_admission_blocked_is_reset_once_room_is_made(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        pool_environment(session)
+        fake_controller.add_environment(ENV, status="stopped")
+        idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.capped()
+
+        settled = environments.reset(ENV)
+
+        assert settled.status == "running"
+        assert fake_controller.environment(ENV).resets == 1
+        assert fake_controller.environment(OTHER).status == "stopped"
+        assert fake_controller.calls.count(f"POST /environments/{ENV}/reset") == 2
 
     def test_a_stop_refused_otherwise_is_the_controllers_problem(
         self,
@@ -1181,34 +1279,6 @@ class TestClearShutdownTimer:
         assert row is not None
         assert row.stop_due_at is None
         assert row.server_started_at is not None
-
-
-class _SlowStop(ServedFakeController):
-    """The fake, whose stop leaves the environment `stopping` until a settled
-    `GET` finds it `stop_settles_to`; `stopping` there answers as a wait run
-    out does."""
-
-    def __init__(self, stop_settles_to: EnvironmentStatus = "stopped") -> None:
-        super().__init__(keepalive_seconds=0.2)
-        self.stop_settles_to = stop_settles_to
-
-    def _stop(self, request: Request, env_id: str) -> Response:
-        response = super()._stop(request, env_id)
-        if response.status_code == 202:
-            self.set_status(env_id, "stopping")
-        return response
-
-    def _get_environment(self, request: Request, env_id: str) -> Response:
-        stopping = self.environment(env_id).status == "stopping"
-        if stopping and request.args.get("wait") == "settled":
-            if self.stop_settles_to == "stopping":
-                return Response(
-                    json.dumps(self.environment(env_id).to_json()),
-                    status=200,
-                    content_type="application/json",
-                )
-            self.set_status(env_id, self.stop_settles_to)
-        return super()._get_environment(request, env_id)
 
 
 def _service(

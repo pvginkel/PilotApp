@@ -43,6 +43,7 @@ from tests.support.environments import (
     claim_stop,
     committed_column,
     environment_row,
+    idle_pool_environment,
     invented_project,
     past_due,
     pool_environment,
@@ -130,7 +131,6 @@ class TestCreate:
     @pytest.mark.parametrize(
         ("refusal", "repo", "problem_type"),
         [
-            ("capped", REPO, ControllerProblemType.ADMISSION_BLOCKED),
             (
                 "not-whitelisted",
                 REPO,
@@ -147,9 +147,7 @@ class TestCreate:
         repo: str,
         problem_type: ControllerProblemType,
     ) -> None:
-        if refusal == "capped":
-            fake_controller.capped()
-        elif refusal == "not-whitelisted":
+        if refusal == "not-whitelisted":
             fake_controller.not_whitelisted("example")
 
         with pytest.raises(ControllerProblem) as raised:
@@ -157,6 +155,23 @@ class TestCreate:
 
         assert raised.value.problem_type is problem_type
         assert fake_controller.calls == ["POST /environments"]
+
+    def test_a_refusal_at_the_nodes_cap_is_made_again_once_room_is_made(
+        self,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        # Another repository's free environment makes room for the create
+        # (P-429's second gap).
+        idle_pool_environment(session, fake_controller, "env-b", repo="example/Other")
+        fake_controller.capped()
+
+        created = pool.create(REPO, "camp")
+
+        assert created.name == "camp"
+        assert fake_controller.environment("env-b").status == "stopped"
+        assert fake_controller.calls.count("POST /environments") == 2
 
 
 class TestRecordCreated:

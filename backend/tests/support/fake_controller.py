@@ -1,13 +1,15 @@
 """The fake controller served over real HTTP, as the client meets the real one."""
 
+import json
 import threading
 from pathlib import Path
 
 from dependency_injector import providers
 from werkzeug.serving import make_server
+from werkzeug.wrappers import Request, Response
 
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
+from app.services.controller_client import ControllerClient, EnvironmentStatus
 from app.services.fake_controller import FakeController
 from app.services.health_service import HealthService
 from tests.support.tls import InventedCa
@@ -48,6 +50,34 @@ class ServedFakeController(FakeController):
         self._server.shutdown()
         self._server.server_close()
         self._thread.join()
+
+
+class SlowStop(ServedFakeController):
+    """The fake, whose stop leaves the environment `stopping` until a settled
+    `GET` finds it `stop_settles_to`; `stopping` there answers as a wait run
+    out does."""
+
+    def __init__(self, stop_settles_to: EnvironmentStatus = "stopped") -> None:
+        super().__init__(keepalive_seconds=0.2)
+        self.stop_settles_to = stop_settles_to
+
+    def _stop(self, request: Request, env_id: str) -> Response:
+        response = super()._stop(request, env_id)
+        if response.status_code == 202:
+            self.set_status(env_id, "stopping")
+        return response
+
+    def _get_environment(self, request: Request, env_id: str) -> Response:
+        stopping = self.environment(env_id).status == "stopping"
+        if stopping and request.args.get("wait") == "settled":
+            if self.stop_settles_to == "stopping":
+                return Response(
+                    json.dumps(self.environment(env_id).to_json()),
+                    status=200,
+                    content_type="application/json",
+                )
+            self.set_status(env_id, self.stop_settles_to)
+        return super()._get_environment(request, env_id)
 
 
 def client_of(

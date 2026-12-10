@@ -144,6 +144,7 @@ from tests.support.chats import ChatWriter, open_chat
 from tests.support.debriefs import give_debrief, pass_after
 from tests.support.environments import (
     claim_stop,
+    idle_pool_environment,
     names_the_store,
     store_environment,
 )
@@ -2860,6 +2861,34 @@ class TestRunPlacedByName:
         assert _read(session, run.id).state_code == SessionState.STOPPED
         assert _claim(_row(session, FREE)) == (None, None, None)
         assert _calls_on(fake, FREE) == []
+
+
+class TestRoomMade:
+    """A work item's bring-up refused at the node's cap stops one idle
+    environment and is made once more (F171.5, F143.5); the refused start
+    fails only where nothing could be stopped (`TestRunFails`)."""
+
+    def test_another_repositorys_free_environment_makes_room_for_its_create(
+        self,
+        starts: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+    ) -> None:
+        # P-429's second gap: a free environment of the pool serves the start
+        # of a repository it was not made from.
+        other = "example-other-free"
+        idle_pool_environment(session, fake, other, repo="example/Other")
+        fake.capped()
+        run = _start(starts, session, project)
+
+        _run(starts, run)
+
+        run = _read(session, run.id)
+        assert run.state_code == SessionState.RUNNING
+        assert run.environment_id == fake.created[0]
+        assert fake.environment(other).status == "stopped"
+        assert fake.calls.count(CREATE_ENVIRONMENT) == 2
 
 
 class TestRunFails:

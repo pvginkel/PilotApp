@@ -1,0 +1,263 @@
+"""Room made at the node's cap: on KubeCoder's refusal of a bring-up of
+Pilot's, `409 admission-blocked`, one environment stopped and the bring-up
+made once more (design 6; F171.5, F143.5, F170.3; DB 649's second case).
+
+The bring-ups are the core's create, start and reset (`EnvironmentService`):
+a work item's, and the store's create at the switch. The environment stopped
+is, first, one of Pilot's pool idle under the claim, the one due soonest: one
+the claim's stop may stop (`EnvironmentService.claim_stoppable`), running,
+and nobody in it now (F171.4). Else it is one of the operator's that
+KubeCoder's timer pick would find available, by the controller's facts:
+managed by no client, running, in mode `normal`, no setup running, not
+exempt, no timer's run on it, neither the store nor the one a `create`
+replaced, and not held by Pilot (`pilot_holds`); the one used longest ago
+first, one never used before any. A window or an SSH session there makes its
+last use read now, which puts it last. Where KubeCoder's own pick differs, by
+its order by name and by its exemption read only of a stopped one, these
+conditions and this order govern.
+
+Of either, a read of its sessions just before its stop passes over one where a
+session is working, and a read the controller refuses passes over it. The
+picks take turns across processes (`ROOM_LOCK`), each pick's stop answered
+and its claim ended before the next pick reads, so that starts refused at
+once each stop a different one. The bring-up is made again once the one
+stopped reads `stopped`, its pod gone and its slot with it. Nothing to stop,
+a stop that comes to rest otherwise, or a second refusal leaves the refusal as
+it came: a work item's failed start (F125), the store's update's error. Each
+stop is logged with the environment's last use, and recorded nowhere (649).
+"""
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Environment
+from app.models.reference import EnvironmentUse
+from app.services.advisory_turn import advisory_turn
+from app.services.controller_client import (
+    ControllerClient,
+    ControllerEnvironment,
+    ControllerProblem,
+    ControllerProblemType,
+    ReportedEnvironment,
+)
+from app.services.environment_service import (
+    EnvironmentService,
+    end_claim,
+    in_use_now,
+    pilot_holds,
+    try_lock_environment,
+)
+from app.services.environment_store import EnvironmentStore
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
+
+logger = logging.getLogger(__name__)
+
+ROOM_LOCK = 649
+"""The advisory lock's class of the room's pick, its second key 0."""
+
+_NEVER = datetime.min.replace(tzinfo=UTC)
+
+
+class EnvironmentRoom:
+    """Makes room at the node's cap for a bring-up of Pilot's it refused."""
+
+    def __init__(
+        self,
+        container: "ServiceContainer",
+        environment_service: EnvironmentService,
+        environment_store: EnvironmentStore,
+    ) -> None:
+        """Keep what the pick reads.
+
+        Args:
+            container: Gives the pick its database sessions and the client
+            environment_service: Says whether the claim's stop may stop one
+                of the pool
+            environment_store: Names the store, never stopped
+        """
+        self._container = container
+        self._environments = environment_service
+        self._store = environment_store
+
+    def admitted[T](self, bring_up: Callable[[], T]) -> T:
+        """`bring_up`'s answer: on the node's refusal, room made and
+        `bring_up` made once more, its refusal then raised as it came.
+
+        Raises:
+            ControllerProblem: `409 admission-blocked` with nothing stopped,
+                or refused again; any other refusal of `bring_up`'s
+            ControllerUnreachable: The controller did not answer
+            ExternalServiceException: The wait for the stop ran out, or the
+                controller failed otherwise
+        """
+        try:
+            return bring_up()
+        except ControllerProblem as problem:
+            if (
+                problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED
+                or not self._made()
+            ):
+                raise
+        return bring_up()
+
+    def _made(self) -> bool:
+        """One environment stopped, and its stop awaited: False when none
+        was, or the one stopped came to rest other than `stopped`."""
+        with advisory_turn(self._container.session_maker(), ROOM_LOCK, 0) as db:
+            stopped = self._pools(db) or self._operators(db)
+        if stopped is None:
+            logger.info("Nothing to stop to make room at the node's cap")
+            return False
+        if stopped.status != "stopped":
+            stopped = self._client().get_environment(stopped.env_id, wait="settled")
+        if stopped.status != "stopped":
+            logger.warning(
+                "Environment %s, stopped to make room at the node's cap, is %s: "
+                "the refused bring-up is not made again",
+                stopped.env_id,
+                stopped.status,
+            )
+            return False
+        return True
+
+    def _pools(self, db: Session) -> ControllerEnvironment | None:
+        """One of the pool's idle under the claim stopped, the one due
+        soonest, and its claim ended; None when none is."""
+        due = db.scalars(
+            select(Environment.id)
+            .where(
+                Environment.use_code == EnvironmentUse.POOL,
+                Environment.stop_due_at.is_not(None),
+            )
+            .order_by(Environment.stop_due_at, Environment.id)
+        ).all()
+        for env_id in due:
+            candidate = db.begin_nested()
+            row = try_lock_environment(db, env_id)
+            if (
+                row is not None
+                and row.stop_due_at is not None
+                and self._environments.claim_stoppable(db, row)
+            ):
+                stopped = self._stop_unused(env_id)
+                if stopped is not None:
+                    end_claim(row)
+                    candidate.commit()
+                    return stopped
+            candidate.rollback()
+        return None
+
+    def _stop_unused(self, env_id: str) -> ControllerEnvironment | None:
+        """The pool's environment stopped where it runs and nobody is in it
+        now (F171.4), as a read of it afresh answers; None when it is not."""
+        read_at = datetime.now(UTC)
+        try:
+            environment = self._client().get_environment(env_id)
+        except ControllerProblem as problem:
+            logger.info(
+                "Environment %s is passed over: it could not be read: %s",
+                env_id,
+                problem,
+            )
+            return None
+        if environment.status != "running" or in_use_now(environment, read_at):
+            return None
+        return self._stop(environment)
+
+    def _operators(self, db: Session) -> ControllerEnvironment | None:
+        """One of the operator's stopped, the one used longest ago first;
+        None when none is available."""
+        client = self._client()
+        try:
+            listing = client.list_environments()
+        except ControllerProblem as problem:
+            logger.info("The fleet could not be read to make room: %s", problem)
+            return None
+        available = sorted(
+            (e for e in listing.items if self._available(db, e)), key=_longest_unused
+        )
+        if not available:
+            return None
+        try:
+            timer_runs = client.timer_run_environments()
+        except ControllerProblem as problem:
+            logger.info("The timers could not be read to make room: %s", problem)
+            return None
+        for environment in available:
+            if environment.env_id in timer_runs:
+                continue
+            candidate = db.begin_nested()
+            if not pilot_holds(db, environment.env_id):
+                stopped = self._stop(environment)
+                if stopped is not None:
+                    candidate.commit()
+                    return stopped
+            candidate.rollback()
+        return None
+
+    def _available(self, db: Session, environment: ReportedEnvironment) -> bool:
+        """Whether the list's facts leave it to KubeCoder's timer pick."""
+        return (
+            environment.managed_by is None
+            and environment.status == "running"
+            and environment.mode == "normal"
+            and not environment.setup_running
+            and not environment.exempt
+            and not self._store.is_a_store(db, environment.env_id)
+        )
+
+    def _stop(self, environment: ReportedEnvironment) -> ControllerEnvironment | None:
+        """Stop the environment, its sessions read just before: None, with
+        nothing stopped, when one is working there, or the read or the stop
+        is refused."""
+        env_id = environment.env_id
+        client = self._client()
+        try:
+            sessions = client.list_sessions(env_id)
+        except ControllerProblem as problem:
+            logger.info(
+                "Environment %s is passed over: its sessions could not be read: %s",
+                env_id,
+                problem,
+            )
+            return None
+        working = [session.name for session in sessions if session.working]
+        if working:
+            logger.info(
+                "Environment %s is passed over: %s working",
+                env_id,
+                ", ".join(working),
+            )
+            return None
+        try:
+            stopped = client.stop_environment(env_id)
+        except ControllerProblem as problem:
+            logger.info(
+                "Environment %s is passed over: its stop was refused: %s",
+                env_id,
+                problem,
+            )
+            return None
+        last_use = environment.last_env_activity
+        logger.info(
+            "Stopped environment %s to make room at the node's cap, last used %s",
+            env_id,
+            "never" if last_use is None else last_use.isoformat(),
+        )
+        return stopped
+
+    def _client(self) -> ControllerClient:
+        client: ControllerClient = self._container.controller_client()
+        return client
+
+
+def _longest_unused(environment: ReportedEnvironment) -> tuple[datetime, str]:
+    """The pick's order: KubeCoder's last use, one never used first."""
+    return (environment.last_env_activity or _NEVER, environment.env_id)

@@ -58,6 +58,7 @@ from app.services.effect_service import EffectService
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_idle_stop import IdleStop
 from app.services.environment_pool import EnvironmentPool
+from app.services.environment_room import EnvironmentRoom
 from app.services.environment_service import EnvironmentService
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
@@ -425,6 +426,14 @@ class ServiceContainer(containers.DeclarativeContainer):
         idle_after_seconds=app_config.provided.environment_idle_stop_after_seconds,
     )
     register_for_background_startup(lambda c: c.environment_idle_stop())
+    # The room made at the node's cap (F171.5), which the core's create, start
+    # and reset ask for at its refusal.
+    environment_room = providers.Singleton(
+        EnvironmentRoom,
+        container=__self__,
+        environment_service=environment_service,
+        environment_store=environment_store,
+    )
 
     # Temp file manager
     temp_file_manager = providers.Singleton(

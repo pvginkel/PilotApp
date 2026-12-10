@@ -23,19 +23,16 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from prometheus_client import Counter
-from sqlalchemy import Exists, exists, select
 from sqlalchemy.orm import Session
 
 from app.models import Environment
-from app.models import Session as AgentSession
-from app.models.reference import SessionState
 from app.services.controller_client import (
     ControllerClient,
     ControllerProblem,
     ControllerProblemType,
     ReportedEnvironment,
 )
-from app.services.environment_service import try_lock_environment
+from app.services.environment_service import pilot_holds
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
 
@@ -53,10 +50,6 @@ IDLE_STOPS_TOTAL = Counter(
     "pilot_environment_idle_stops_total",
     "Environments the upkeep sweep's idle stop stopped",
 )
-
-_HOLDING_STATES = (SessionState.RUNNING, SessionState.STARTING, SessionState.HELD)
-"""The states of a Session of Pilot's that holds its environment from the
-idle stop (F171.1)."""
 
 
 class IdleStop:
@@ -108,20 +101,17 @@ class IdleStop:
             db.commit()
 
     def _in_reach(self, db: Session, environment: ReportedEnvironment) -> bool:
-        """Whether no other client manages it and Pilot does not hold it,
-        Pilot's row locked to the end of the transaction where it has one: a
-        row another transaction holds is left for a later round."""
+        """Whether no other client manages it and Pilot does not hold it
+        (`pilot_holds`), Pilot's row locked to the end of the transaction
+        where it has one: a row another transaction holds is left for a
+        later round."""
         env_id = environment.env_id
-        if db.get(Environment, env_id) is None:
-            return environment.managed_by is None
-        row = try_lock_environment(db, env_id)
-        if row is None:
+        if pilot_holds(db, env_id):
             return False
-        if environment.managed_by is not None and row.use_code is None:
-            return False
-        return row.server_started_at is None and not db.scalar(
-            select(_held_by_a_session(env_id))
-        )
+        if environment.managed_by is None:
+            return True
+        row = db.get(Environment, env_id)
+        return row is not None and row.use_code is not None
 
     def _stop_if_unworked(self, env_id: str, last_use: datetime) -> None:
         client = self._client()
@@ -160,10 +150,3 @@ class IdleStop:
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
         return client
-
-
-def _held_by_a_session(env_id: str) -> Exists:
-    return exists().where(
-        AgentSession.environment_id == env_id,
-        AgentSession.state_code.in_(_HOLDING_STATES),
-    )
