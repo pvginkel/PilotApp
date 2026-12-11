@@ -103,8 +103,20 @@ def _for_person(db: Session, env_id: str, at: datetime) -> None:
     reported_environment(db, env_id, started=False, for_person=at)
 
 
+_now: list[datetime] = []
+
+
+@pytest.fixture(autouse=True)
+def _one_moment_per_test() -> None:
+    """A test reads one moment, so a stamp and the line expected of it never
+    straddle a second."""
+    _now.clear()
+
+
 def _hours_ago(hours: float) -> datetime:
-    return datetime.now(UTC).replace(microsecond=0) - timedelta(hours=hours)
+    if not _now:
+        _now.append(datetime.now(UTC).replace(microsecond=0))
+    return _now[0] - timedelta(hours=hours)
 
 
 def _stops(fake: FakeController) -> list[str]:
