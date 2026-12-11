@@ -70,9 +70,54 @@ export class EnvPickerPage {
 }
 
 /**
+ * The Environments popup (F177) by its test id: its frame, its head's title, description, swap
+ * button (the eye, or Back on the hidden list), help link, cross and, on a phone, its arrow back;
+ * its body, the rows of its list, and the empty default list's line and link.
+ */
+export class EnvPopupPage {
+  readonly root: Locator;
+  readonly title: Locator;
+  readonly description: Locator;
+  readonly swap: Locator;
+  readonly help: Locator;
+  readonly close: Locator;
+  readonly exit: Locator;
+  readonly body: Locator;
+  /** The rows, in the list's order. */
+  readonly rows: Locator;
+  readonly empty: Locator;
+  readonly emptyLink: Locator;
+
+  constructor(page: Page, testId: string) {
+    this.root = page.getByTestId(testId);
+    this.title = page.getByTestId(`${testId}.title`);
+    this.description = page.getByTestId(`${testId}.description`);
+    this.swap = page.getByTestId(`${testId}.swap`);
+    this.help = page.getByTestId(`${testId}.help`);
+    this.close = page.getByTestId(`${testId}.close`);
+    this.exit = page.getByTestId(`${testId}.exit`);
+    this.body = page.getByTestId(`${testId}.body`);
+    this.rows = page.getByTestId(`${testId}.env`);
+    this.empty = page.getByTestId(`${testId}.empty`);
+    this.emptyLink = page.getByTestId(`${testId}.empty.link`);
+  }
+
+  /** The environment's row. */
+  env(envId: string): Locator {
+    return this.rows.and(this.root.locator(`[data-env-id="${envId}"]`));
+  }
+
+  /** The ids of the rows listed, in their order. */
+  async ids(): Promise<string[]> {
+    return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-env-id')!));
+  }
+}
+
+/**
  * The Chat screen (F175) at a new chat's address, `#chat/new`: its head, "New chat" over the line a
- * pick puts under it and that line's parts, its New chat button and, on a phone, its arrow back; the
- * picker's page form in its column, and the modal New chat opens.
+ * pick puts under it and that line's parts, its New chat button, KubeCoder's icon and, on a phone,
+ * its arrow back; the picker's page form in its column, the modal New chat opens, and the
+ * Environments popup KubeCoder's icon opens.
  */
 export class ChatScreenPage {
   readonly root: Locator;
@@ -85,11 +130,14 @@ export class ChatScreenPage {
   readonly linePilot: Locator;
   readonly back: Locator;
   readonly newChat: Locator;
+  /** KubeCoder's icon, which opens the Environments popup. */
+  readonly envs: Locator;
   readonly conversation: Locator;
   /** The picker's page form. */
   readonly picker: EnvPickerPage;
   /** The picker's modal, New chat's. */
   readonly modal: EnvPickerPage;
+  readonly popup: EnvPopupPage;
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('chats');
@@ -101,9 +149,11 @@ export class ChatScreenPage {
     this.linePilot = page.getByTestId('chats.line.pilot');
     this.back = page.getByTestId('chats.back');
     this.newChat = page.getByTestId('chats.new');
+    this.envs = page.getByTestId('chats.envs');
     this.conversation = page.getByTestId('chats.conversation');
     this.picker = new EnvPickerPage(page, 'chats.picker');
     this.modal = new EnvPickerPage(page, 'chats.new.picker');
+    this.popup = new EnvPopupPage(page, 'chats.envs.popup');
   }
 
   /** Opens a new chat's page by its address, the app's path with `#chat/new` after it. */

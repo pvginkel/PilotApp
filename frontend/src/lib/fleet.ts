@@ -26,9 +26,12 @@ function compare(left: FleetEnvironment, right: FleetEnvironment): number {
   return left.env_id < right.env_id ? -1 : left.env_id > right.env_id ? 1 : 0;
 }
 
+/** The environments in KubeCoder's order. */
+export const inOrder = (environments: readonly FleetEnvironment[]): FleetEnvironment[] => [...environments].sort(compare);
+
 /** Yours and the managed ones, each in KubeCoder's order. */
 export function splitFleet(environments: readonly FleetEnvironment[]): { mine: FleetEnvironment[]; managed: FleetEnvironment[] } {
-  const sorted = [...environments].sort(compare);
+  const sorted = inOrder(environments);
   return { mine: sorted.filter((environment) => environment.managed_by === null), managed: sorted.filter((environment) => environment.managed_by !== null) };
 }
 

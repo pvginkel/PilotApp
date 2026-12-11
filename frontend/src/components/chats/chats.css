@@ -3,9 +3,11 @@
    section stands and when it shows is the shell's (shell.css, "The screens"). */
 
 @layer components {
+  /* What stands over the whole screen, the Environments popup, is placed in it. */
+  .chats { position: relative; }
   .chats .cv { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   /* The head, on the side's tint: the title over the line a pick puts under it, which keeps its
-     height while nothing is picked; New chat at its right end. */
+     height while nothing is picked; at its right end New chat and, 4 px from it, KubeCoder's icon. */
   .chats .cv-head {
     flex: none;
     display: flex;
@@ -20,6 +22,9 @@
   .chats .cv-title { margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
   .chats .cv-line { min-height: calc(var(--text-sm) * 1.6); margin-top: 2px; overflow: hidden; font-size: var(--text-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
   .chats .cv-new { flex: none; }
+  .chats .cv-new + .ek-open { flex: none; margin-left: -8px; }
+  /* The two at the size the mockup's list head draws them (chat.css, `.cl-head .btn-icon .icon`). */
+  .chats .cv-new .icon { width: 18px; height: 18px; }
 
   /* The column, the timeline's width; a new chat's picker in it, 90 % of its text width, centred
      both ways by its margins, so that a column shorter than it overflows at its foot alone. */
@@ -31,6 +36,7 @@
      across the column at its top. */
   @media (max-width: 900px) {
     .chats .cv-head { min-height: var(--head); gap: 6px; padding: 6px 12px 6px 8px; }
+    .chats .cv-new + .ek-open { margin-left: 4px; }
     .chats .cv-back { --h: 36px; flex: none; }
     .chats .cv-back .icon { width: 20px; height: 20px; }
     .chats .cv-inner { padding: 12px; }

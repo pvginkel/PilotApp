@@ -5,10 +5,12 @@
  * inert, and what lies under it is out of view (`ScreenInView`).
  *
  * Its head, on the side's tint, "New chat" over the line a pick puts under it, which keeps its
- * height while nothing is picked (F179.2), and New chat at its right end, which opens the picker as
- * a modal over the conversation column, its Pilot row first (F179.1). Under it the column holds the
- * picker's page form, centred both ways, 90 % of the column's text width and 560 px high, until a
- * pick takes it away (F176.1). A pick on either form puts what it chose on the line: the environment
+ * height while nothing is picked (F179.2), and at its right end New chat, which opens the picker as
+ * a modal over the conversation column, its Pilot row first (F179.1), and beside it KubeCoder's
+ * icon, which opens the Environments popup over the screen, pressed while the popup is open, a
+ * press again closing it (F177.1); the popup closes as the screen goes out of sight. Under it the
+ * column holds the picker's page form, centred both ways, 90 % of the column's text width and
+ * 560 px high, until a pick takes it away (F176.1). A pick on either form puts what it chose on the line: the environment
  * and the folder in their one form (F176.14), the environment's name as the fleet has it now, or
  * Pilot's mark and "Pilot"; another pick is New chat's. It lives in the page alone: a reload shows
  * nothing picked. The modal closes on a pick, on its cross, Esc, a press outside it or on New chat
@@ -17,27 +19,32 @@
  * On a phone it is a new chat's view over the home (F175.6, F176.12): its entry lies on the home's,
  * put under it where it does not, its head a view's, the arrow back at its left, the pick's line
  * inside it under "New chat"; the page form
- * stands across the view under the head. The modal is a view of its own, an entry in the browser's
- * history over the page's, which its arrow, Esc and Back take off, and a window that crosses a
- * phone's width closes it.
+ * stands across the view under the head. The modal and the popup are each a view of its own, an
+ * entry in the browser's history over the page's, which its arrow, Esc and Back take off, and a
+ * window that crosses a phone's width closes it.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
+import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
+import { EnvPopup } from '@/components/environments/env-popup';
 import { EnvWhere, PilotWhere } from '@/components/environments/env-where';
 import { useFleet } from '@/hooks/use-fleet';
 import { usePhone } from '@/hooks/use-phone';
 import { putHomeUnder } from '@/hooks/use-phone-home';
 import { ScreenInView } from '@/hooks/use-screens';
 import { whereText } from '@/lib/fleet';
+import { cn } from '@/lib/utils';
 import './chats.css';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** On a phone, the picker's view over the page. */
     envPicker?: boolean;
+    /** On a phone, the Environments popup's view over the page. */
+    envPopup?: boolean;
   }
 }
 
@@ -45,12 +52,17 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   const phone = usePhone();
   const router = useRouter();
   const [picked, setPicked] = useState<Pick | null>(null);
-  // Off a phone the modal is the page's; on one, its entry in the history.
+  // Off a phone the modal and the popup are the page's; on one, each its entry in the history.
   const [deskModal, setDeskModal] = useState(false);
   const viewModal = useRouterState({ select: (state) => state.location.state.envPicker === true });
   if (deskModal && (!shown || phone)) setDeskModal(false);
   const modal = phone ? viewModal : deskModal;
   const newChat = useRef<HTMLButtonElement>(null);
+  const [deskPopup, setDeskPopup] = useState(false);
+  const viewPopup = useRouterState({ select: (state) => state.location.state.envPopup === true });
+  if (deskPopup && (!shown || phone)) setDeskPopup(false);
+  const popup = phone ? viewPopup : deskPopup;
+  const environments = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     if (!phone || !shown) return;
@@ -59,8 +71,8 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   }, [phone, shown, router]);
   // A window that crosses a phone's width takes the view's entry off.
   useEffect(() => {
-    if (!phone && viewModal) router.history.back();
-  }, [phone, viewModal, router]);
+    if (!phone && (viewModal || viewPopup)) router.history.back();
+  }, [phone, viewModal, viewPopup, router]);
 
   const open = () => {
     if (!phone) setDeskModal(true);
@@ -71,6 +83,15 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     else setDeskModal(false);
   }, [phone, router]);
   const opener = useCallback((target: Element) => newChat.current!.contains(target), []);
+  const openPopup = () => {
+    if (!phone) setDeskPopup(true);
+    else router.history.push(router.history.location.href, { ...router.history.location.state, envPopup: true });
+  };
+  const closePopup = useCallback(() => {
+    if (phone) router.history.back();
+    else setDeskPopup(false);
+  }, [phone, router]);
+  const popupOpener = useCallback((target: Element) => environments.current!.contains(target), []);
   const pick = (chosen: Pick) => {
     if (modal) close();
     setPicked(chosen);
@@ -112,6 +133,19 @@ export function ChatScreen({ shown }: { shown: boolean }) {
             >
               <MessageSquarePlus className="icon" aria-hidden="true" />
             </button>
+            <button
+              ref={environments}
+              type="button"
+              className={cn('btn btn-ghost btn-icon ek-open', popup && 'on')}
+              onClick={openPopup}
+              title="Environments"
+              aria-label="Environments"
+              aria-haspopup="dialog"
+              aria-expanded={popup}
+              data-testid="chats.envs"
+            >
+              <KubeCoderIcon />
+            </button>
           </header>
           <div className="cv-feed">
             <div className="cv-inner">
@@ -124,6 +158,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
           </div>
           {modal && <EnvPicker form="modal" pilot onPick={pick} onClose={close} opener={opener} testId="chats.new.picker" />}
         </main>
+        {popup && <EnvPopup onClose={closePopup} opener={popupOpener} testId="chats.envs.popup" />}
       </section>
     </ScreenInView>
   );

@@ -56,11 +56,23 @@ function haltsOf(shares: Shares): ConditionCode[] {
 }
 
 type EnvironmentStatus = 'provisioning' | 'starting' | 'running' | 'stopping' | 'stopped' | 'deleting' | 'error';
-/** An entry of an environment's issues, as the fake takes it. */
+/** An entry of an environment's issues, as the fake takes it: `time` when it was recorded, an ISO instant. */
 interface Issue {
   severity: 'error' | 'warning';
   title: string;
   detail?: string | null;
+  time?: string | null;
+}
+/** A step of the setup an environment's pod runs, as the fake takes it. */
+interface SetupStep {
+  command: string;
+  status: 'running' | 'succeeded' | 'failed' | 'skipped';
+  output_tail?: string;
+}
+/** A port an environment exposes, as the fake takes it: an `http` one with its `url`, a `tcp` one without. */
+interface Port {
+  port: number;
+  url?: string | null;
 }
 /** How a turn ends: `claude`'s own result, a failed one, an interrupt, or the spawn failing or the session ending, which the worker alone reports. */
 type FinishOutcome = 'success' | 'error' | 'interrupted' | 'spawn-failure' | 'ended';
@@ -256,6 +268,34 @@ export class Controller {
    */
   async settleStarts(envId: string, status: EnvironmentStatus | null, issue?: Issue): Promise<void> {
     await this.verb('settle-starts', issue === undefined ? { env_id: envId, status } : { env_id: envId, status, issue });
+  }
+
+  /** The mode its pod was composed in: `recovery`, from KubeCoder's floor, or `normal`; a `state` frame announces it. */
+  async setMode(envId: string, mode: 'normal' | 'recovery'): Promise<void> {
+    await this.verb('set-mode', { env_id: envId, mode });
+  }
+
+  /**
+   * The controller's phrase for the environment's bring-up, "Starting pod", its reason while it is
+   * `provisioning` or `starting` with no error issue; null, none. A `state` frame announces it.
+   */
+  async setReason(envId: string, reason: string | null): Promise<void> {
+    await this.verb('set-reason', { env_id: envId, reason });
+  }
+
+  /** An issue recorded on the environment, after its others; a stop or a kill drops the errors. A `state` frame announces it. */
+  async addIssue(envId: string, issue: Issue): Promise<void> {
+    await this.verb('add-issue', { env_id: envId, issue });
+  }
+
+  /** The steps of its pod's setup as its worker last reported them, served while it runs; a `state` frame announces them. */
+  async setupSteps(envId: string, steps: SetupStep[]): Promise<void> {
+    await this.verb('setup-steps', { env_id: envId, steps });
+  }
+
+  /** The ports its repository exposes and its services with theirs; a `state` frame announces them. */
+  async setPorts(envId: string, ports: (Port & { name: string })[], services: { name: string; exposed_ports: Port[] }[] = []): Promise<void> {
+    await this.verb('set-ports', { env_id: envId, ports, services });
   }
 
   /**
