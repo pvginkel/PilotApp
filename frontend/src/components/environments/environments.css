@@ -1,0 +1,84 @@
+/* The environment picker (env-picker.tsx; PilotAppSpecs design/mockup/shared/shared.css, its find
+   field and `.env-picker`), loaded with the screen that holds it, on the popover frame's chrome
+   (shared.css, `.pop-sheet`). */
+
+@layer components {
+  /* ---- The find field: one line, the search icon inside its left edge ------------------------ */
+
+  .find {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 38px;
+    border: 1px solid hsl(var(--input));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    cursor: text;
+  }
+  .find:focus-within { border-color: hsl(var(--ring)); box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2); }
+  .find > .icon { position: absolute; left: 11px; width: 16px; height: 16px; color: hsl(var(--muted-foreground)); pointer-events: none; }
+  .find > input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 12px 0 35px;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-base);
+    outline: none;
+  }
+  .find > input::placeholder { color: hsl(var(--muted-foreground)); }
+
+  /* ---- The picker: the modal over its host, 420 by 440 px and never more than the host less 16 px
+     each side, centred in it with no backdrop; the page form the block's width, 560 px high. On a
+     phone the modal is a view over the screen, with no edge, shadow or radius, its head a view's. */
+
+  .env-picker { --ep-row: 28px; font-size: var(--text-base); line-height: 1.4; text-align: left; }
+  .env-picker.modal { position: absolute; inset: 0; z-index: 20; width: min(420px, calc(100% - 32px)); height: min(440px, calc(100% - 32px)); margin: auto; }
+  .env-picker.page { width: 100%; height: 560px; }
+  .env-picker.modal.phone { z-index: 28; width: auto; height: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .env-picker.phone > .pop-head { --title-line: calc(var(--text-lg) * 1.35); padding: 8px 12px 8px 8px; }
+  .env-picker.phone > .pop-head h2 { font-size: var(--text-lg); }
+  .env-picker .ep-back { margin-left: -8px; }
+  .env-picker.phone .ep-back { --h: 36px; margin-left: 0; }
+  .env-picker.phone .ep-back .icon { width: 20px; height: 20px; }
+
+  /* The content: the find field at its top over the list and the swap row, padded 12 by 16 px. */
+  .env-picker .ep-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; }
+  .env-picker .find { flex: none; height: 34px; margin-bottom: 4px; }
+  .env-picker .ep-list { flex: 1; min-height: 0; overflow-y: auto; outline: none; scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent; }
+
+  /* The small muted head over the managed ones in a search. */
+  .env-picker .ep-head { display: flex; align-items: center; min-height: var(--ep-row); padding: 4px 7px 2px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
+
+  /* A row, the dashboard's view row: one line, 28 px, the glyph, 16 px and muted, and the name, or
+     the id in mono; its hover and the keys' highlight the dashboard's. */
+  .env-picker .ep-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-height: var(--ep-row);
+    padding: 3.5px 7px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .env-picker .ep-row:hover, .env-picker .ep-row.hl { background: hsl(var(--accent)); }
+  .env-picker .ep-row > .icon { flex: none; width: 16px; height: 16px; color: hsl(var(--muted-foreground)); }
+  .env-picker .ep-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .env-picker .ep-name.mono { font-size: var(--text-sm); }
+  .env-picker .ep-none { padding: 4px 7px; color: hsl(var(--muted-foreground)); }
+
+  /* The swap to the managed ones, under the list, always in view: a rule over it, their count, the chevron. */
+  .env-picker .ep-through { flex: none; min-height: calc(var(--ep-row) + 1px); margin-top: 4px; padding-top: 4px; border-top: 1px solid hsl(var(--border)); border-radius: 0 0 var(--radius) var(--radius); }
+  .env-picker .ep-through .ep-name { flex: 1; }
+  .env-picker .ep-count { flex: none; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
+}

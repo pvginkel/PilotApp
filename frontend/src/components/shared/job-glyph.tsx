@@ -10,15 +10,20 @@ import { useId, type ReactNode } from 'react';
 import { PILOT_MARK } from '@/components/shared/pilot-mark';
 
 /** Lucide's play, as the mockup draws it. */
-const PLAY = 'M6 3l14 9-14 9z';
-const PLAY_AT = 'translate(12.2 11.6) scale(.5)';
+export const PLAY = 'M6 3l14 9-14 9z';
+const AT = 'translate(12.2 11.6) scale(.5)';
 
-function JobGlyph() {
-  // A mask's id is the document's: each mark cuts its own play out with a mask of its own.
-  const mask = `job-knockout-${useId().replace(/[^\w-]/g, '')}`;
+/**
+ * `base`'s strokes with `glyph` at their lower right, hollow, in their stroke, cut out of them with
+ * a clear gap around it, in the icon's own colour: the job's mark here, an environment's in the
+ * picker (`env-glyph.tsx`).
+ */
+export function CutGlyph({ base, glyph, className }: { base: readonly string[]; glyph: string; className: string }) {
+  // A mask's id is the document's: each glyph cuts its own out with a mask of its own.
+  const mask = `knockout-${useId().replace(/[^\w-]/g, '')}`;
   return (
     <svg
-      className="icon job-glyph"
+      className={`icon ${className}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -30,15 +35,15 @@ function JobGlyph() {
       <defs>
         <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
           <rect width="24" height="24" fill="#fff" />
-          <path transform={PLAY_AT} d={PLAY} fill="#000" stroke="#000" strokeWidth={13} strokeLinejoin="round" />
+          <path transform={AT} d={glyph} fill="#000" stroke="#000" strokeWidth={13} strokeLinejoin="round" />
         </mask>
       </defs>
       <g mask={`url(#${mask})`}>
-        {PILOT_MARK.map((d) => (
+        {base.map((d) => (
           <path key={d} d={d} />
         ))}
       </g>
-      <path transform={PLAY_AT} d={PLAY} strokeWidth={4} />
+      <path transform={AT} d={glyph} strokeWidth={4} />
     </svg>
   );
 }
@@ -48,7 +53,7 @@ export function StartsWork({ children: icon }: { children: ReactNode }) {
   return (
     <span className="starts-work">
       {icon}
-      <JobGlyph />
+      <CutGlyph base={PILOT_MARK} glyph={PLAY} className="job-glyph" />
     </span>
   );
 }

@@ -1,0 +1,90 @@
+import type { Locator, Page } from '@playwright/test';
+
+/**
+ * The environment picker (F176), its page form or its modal by its test id: its frame, its head's
+ * title, arrow back and cross, the find field, the rows of the list, the Pilot row, the row that
+ * swaps to the managed ones with their count, the managed ones' heading in a search and the line of
+ * no match.
+ */
+export class EnvPickerPage {
+  readonly root: Locator;
+  readonly title: Locator;
+  readonly back: Locator;
+  readonly close: Locator;
+  readonly find: Locator;
+  readonly list: Locator;
+  /** The environments' rows, in the list's order. */
+  readonly rows: Locator;
+  readonly pilot: Locator;
+  readonly managed: Locator;
+  readonly managedCount: Locator;
+  readonly managedHead: Locator;
+  readonly none: Locator;
+
+  constructor(page: Page, testId: string) {
+    this.root = page.getByTestId(testId);
+    this.title = page.getByTestId(`${testId}.title`);
+    this.back = page.getByTestId(`${testId}.back`);
+    this.close = page.getByTestId(`${testId}.close`);
+    this.find = page.getByTestId(`${testId}.find`);
+    this.list = page.getByTestId(`${testId}.list`);
+    this.rows = page.getByTestId(`${testId}.env`);
+    this.pilot = page.getByTestId(`${testId}.pilot`);
+    this.managed = page.getByTestId(`${testId}.managed`);
+    this.managedCount = page.getByTestId(`${testId}.managed.count`);
+    this.managedHead = page.getByTestId(`${testId}.managed-head`);
+    this.none = page.getByTestId(`${testId}.none`);
+  }
+
+  /** The environment's row. */
+  env(envId: string): Locator {
+    return this.rows.and(this.root.locator(`[data-env-id="${envId}"]`));
+  }
+
+  /** The ids of the rows listed, in their order. */
+  async ids(): Promise<string[]> {
+    return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-env-id')!));
+  }
+
+  /** The row highlighted by the keys: its test id and, for an environment's, its id. */
+  highlighted(): Locator {
+    return this.root.locator('.ep-row.hl');
+  }
+}
+
+/**
+ * The Chat screen (F175) at a new chat's address, `#chat/new`: its head, "New chat" over the line a
+ * pick puts under it, its New chat button and, on a phone, its arrow back; the picker's page form in
+ * its column, and the modal New chat opens.
+ */
+export class ChatScreenPage {
+  readonly root: Locator;
+  readonly head: Locator;
+  readonly title: Locator;
+  readonly line: Locator;
+  readonly back: Locator;
+  readonly newChat: Locator;
+  readonly conversation: Locator;
+  /** The picker's page form. */
+  readonly picker: EnvPickerPage;
+  /** The picker's modal, New chat's. */
+  readonly modal: EnvPickerPage;
+
+  constructor(private readonly page: Page) {
+    this.root = page.getByTestId('chats');
+    this.head = page.getByTestId('chats.head');
+    this.title = page.getByTestId('chats.title');
+    this.line = page.getByTestId('chats.line');
+    this.back = page.getByTestId('chats.back');
+    this.newChat = page.getByTestId('chats.new');
+    this.conversation = page.getByTestId('chats.conversation');
+    this.picker = new EnvPickerPage(page, 'chats.picker');
+    this.modal = new EnvPickerPage(page, 'chats.new.picker');
+  }
+
+  /** Opens a new chat's page by its address, the app's path with `#chat/new` after it. */
+  async open(path = '/'): Promise<void> {
+    await this.page.goto(`${path}#chat/new`);
+    await this.root.waitFor();
+  }
+}

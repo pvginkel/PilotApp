@@ -17,7 +17,7 @@ import { Link } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
 import { AskPop } from '@/components/shared/ask';
 import { Avatar } from '@/components/shared/avatar';
-import { PILOT_MARK } from '@/components/shared/pilot-mark';
+import { PilotIcon } from '@/components/shared/pilot-icon';
 import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
@@ -158,25 +158,5 @@ function Retry({ job, testId, onLanded }: { job: Job; testId: string; onLanded: 
         testId={`${testId}-ask`}
       />
     </>
-  );
-}
-
-/** Pilot's mark without the avatar's circle, at an icon's size. */
-function PilotIcon() {
-  return (
-    <svg
-      className="icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {PILOT_MARK.map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
   );
 }

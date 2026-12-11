@@ -1,0 +1,39 @@
+/* The Chat screen (chat-screen.tsx; PilotAppSpecs design/mockup/chat/chat.css, `.cv`), loaded with
+   its screen's module: the conversation's head and its column, a new chat's picker in it. Where the
+   section stands and when it shows is the shell's (shell.css, "The screens"). */
+
+@layer components {
+  .chats .cv { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  /* The head, on the side's tint: the title over the line a pick puts under it, which keeps its
+     height while nothing is picked; New chat at its right end. */
+  .chats .cv-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 8px 16px 8px 24px;
+    border-bottom: 1px solid hsl(var(--border));
+    background: hsl(var(--side));
+  }
+  .chats .cv-titles { flex: 1; min-width: 0; }
+  .chats .cv-title { margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .chats .cv-line { min-height: calc(var(--text-sm) * 1.6); margin-top: 2px; overflow: hidden; font-size: var(--text-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
+  .chats .cv-new { flex: none; }
+
+  /* The column, the timeline's width; a new chat's picker in it, 90 % of its text width, centred
+     both ways by its margins, so that a column shorter than it overflows at its foot alone. */
+  .chats .cv-feed { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-gutter: stable; }
+  .chats .cv-inner { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; max-width: var(--column); margin: 0 auto; padding: 20px 24px; }
+  .chats .cn { display: flex; flex-direction: column; align-items: center; width: 90%; margin: auto; }
+
+  /* On a phone a view over the home: the head a view's, the arrow back at its left; the picker
+     across the column at its top. */
+  @media (max-width: 900px) {
+    .chats .cv-head { min-height: var(--head); gap: 6px; padding: 6px 12px 6px 8px; }
+    .chats .cv-back { --h: 36px; flex: none; }
+    .chats .cv-back .icon { width: 20px; height: 20px; }
+    .chats .cv-inner { padding: 12px; }
+    .chats .cn { width: 100%; margin: 0 auto auto; }
+  }
+}

@@ -193,9 +193,26 @@ export class Controller {
     return (await this.sessionViews(envId)).map((session) => session.name);
   }
 
-  /** An environment of the fleet, not Pilot's own, running: a `state` frame announces it. */
-  async addEnvironment(envId: string, repo: string, { exempt = false } = {}): Promise<void> {
-    await this.verb('add-environment', { env_id: envId, repo, status: 'running', exempt });
+  /**
+   * An environment of the fleet, not one Pilot created, running unless `status` says otherwise,
+   * named `name` or by no name, and managed by the client `managedBy` or by none: a `state` frame
+   * announces it.
+   */
+  async addEnvironment(
+    envId: string,
+    repo: string,
+    { exempt = false, name = null, status = 'running', managedBy = null }: { exempt?: boolean; name?: string | null; status?: EnvironmentStatus; managedBy?: string | null } = {},
+  ): Promise<void> {
+    await this.verb('add-environment', { env_id: envId, repo, status, exempt, name, managed_by: managedBy });
+  }
+
+  /** The environment renamed `name` through the controller's own route, as a client of it renames it: a `state` frame carries it. */
+  async rename(envId: string, name: string): Promise<void> {
+    const response = await this.page.request.post(`${this.backendUrl}/api/testing/controller/environments/${envId}/rename`, {
+      data: { name },
+      headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
+    });
+    expect(response.status(), await response.text()).toBe(200);
   }
 
   /** A process in the environment writes `content` as the file at `path`, whatever its status. */

@@ -4,9 +4,9 @@
  * project list beside the centre, the Projects screen. At the narrow width (F98.2) the side column
  * is a drawer over the centre, behind its scrim, opened from the top bar's toggle, under the top
  * bar. At a first sign-in the handle step stands under the top bar in their place (F137). The
- * loading bar lies at the top of what is under the top bar. While the dashboard shows, the Projects
- * screen is out of sight, inert, and the top bar has no drawer's toggle (F160.2), and what lies
- * under it is out of view (`ScreenInView`, F160.5).
+ * loading bar lies at the top of what is under the top bar. While Chat or the dashboard shows, the
+ * Projects screen is out of sight, inert, and the top bar has no drawer's toggle (F160.2), and what
+ * lies under it is out of view (`ScreenInView`, F160.5).
  */
 
 import { useRef, type ReactNode } from 'react';

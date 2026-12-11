@@ -21,7 +21,8 @@
  * `waits` adds the brain's waits, fires them, places their runs and closes them. `dashboard` is the
  * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's timeout and
  * `savedViews` saves and removes its views through the API, `customRatios` makes its ratios and
- * loads the workflow's.
+ * loads the workflow's. `chatScreen` is the Chat screen at a new chat's address, with the
+ * environment picker's page form and its modal.
  * `conditions`, the worker's, reads what the gold bar reads, `store` puts the store on the worker's
  * backend before its first test, and `warmFrontend` has the worker's dev server serve the app once
  * before the worker's first test. `poolGuard` fails a test where a thread of
@@ -54,6 +55,7 @@ import { OverlayPage } from './page-objects/overlay-page';
 import { PanelPage } from './page-objects/panel-page';
 import { PhoneTabsPage } from './page-objects/phone-tabs-page';
 import { ProfilePage } from './page-objects/profile-page';
+import { ChatScreenPage } from './page-objects/chat-screen-page';
 import { ProjectHeadPage } from './page-objects/project-head-page';
 import { ProjectListPage } from './page-objects/project-list-page';
 import { SessionLogPage } from './page-objects/session-log-page';
@@ -76,6 +78,7 @@ interface DomainFixtures {
   shell: ShellPage;
   handleStep: HandleStepPage;
   profile: ProfilePage;
+  chatScreen: ChatScreenPage;
   projectList: ProjectListPage;
   projectHead: ProjectHeadPage;
   timeline: TimelinePage;
@@ -183,6 +186,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   },
   profile: async ({ page }, use) => {
     await use(new ProfilePage(page));
+  },
+  chatScreen: async ({ page }, use) => {
+    await use(new ChatScreenPage(page));
   },
   projectList: async ({ page }, use) => {
     await use(new ProjectListPage(page));
