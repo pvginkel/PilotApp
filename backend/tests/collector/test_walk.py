@@ -8,6 +8,7 @@ labeller's vocabularies, and of the commits read from the clones of a
 mirror the test serves from a folder of its own and the Files' classes
 (F152.11, F158.5)."""
 
+import gc
 import json
 import logging
 import os
@@ -18,6 +19,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
@@ -325,6 +327,18 @@ def _read_under(monkeypatch: pytest.MonkeyPatch, version: str) -> None:
     monkeypatch.setattr(walk, "VERSION", version)
 
 
+@contextmanager
+def _gc_paused() -> Generator[None]:
+    """Python's garbage collector paused while it lasts: a full pass over
+    the heap of a worker deep in the suite takes up to most of a second,
+    which a walk on a short interval counts against its turn."""
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.enable()
+
+
 def _set_aside(caplog: pytest.LogCaptureFixture) -> list[str]:
     """The walk's lines for the transcripts it set aside."""
     return [
@@ -602,7 +616,7 @@ class TestAWalksOrder:
                 "COLLECTOR_LABELLER_SECONDS": 1.0,
             }
 
-        with Pilot(pilot_url, COLLECTOR_TOKEN) as pilot:
+        with Pilot(pilot_url, COLLECTOR_TOKEN) as pilot, _gc_paused():
             walked = Walker(pilot, _settings(pilot_url, home, **given), stop).walk()
 
         assert (walked.published, walked.waiting) == (3, 0)
