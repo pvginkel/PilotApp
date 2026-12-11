@@ -1618,8 +1618,13 @@ class TestResetCallers:
         """A start resets an environment it took, Pilot's own (`_take`), or
         one it was placed in whose reset is still to make, which the start
         fails unless it is Pilot's own (NOT_PILOTS); the store's update
-        resets the store, by its setting's id."""
+        resets the store, by its setting's id; a person's press of the
+        popup's Reset passes through the acts' own `reset` (P7: "The popup
+        acts on any environment at a person's press (F143.1 as changed;
+        F177.6, F177.7, F177.10, F177.11): Stop, Kill, Restart with no wait,
+        Reset, ...")."""
         assert _callers("reset") == {
+            ("api/environments.py", "reset_environment"),
             ("services/session_start_service.py", "_bring_up"),
             ("services/store_updater.py", "_reset"),
         }
