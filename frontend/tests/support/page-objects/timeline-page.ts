@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
+import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
 import { topUnder } from '../landing';
 import { projectAddress } from '../projects';
@@ -20,8 +21,9 @@ import { projectAddress } from '../projects';
  * project's ready box at its foot (F48.3), and where it stands scrolled; opened at its
  * project's address or at an item's or a block's under it (F97). A work item open shows its env
  * chip, its running time, Session log's and Stop's icons in its head, its one line — the working
- * cue and the latest step — and the row under it, with Stop's question, or the progress button and
- * its popover and Resume or Retry (F26, F26.8, F67, F145.2, F145.3). A wait open shows its request's
+ * cue and the latest step — and the row under it, with the progress button and its popover and
+ * Resume and Close or Retry, Stop and Close asking in the app's one question (F26, F26.8, F67,
+ * F67.1, F145.2, F145.3). A wait open shows its request's
  * button, what it waits on — a card wait's cards and states and since when, a timed wait's due
  * time — and its firings; done, the note Pilot closed it with, and on a phone the menu its line
  * opens (F27, F13.9). A debrief's notice open shows the work items it carries, each with its
@@ -136,7 +138,7 @@ export class TimelinePage {
       undo: root.getByTestId('timeline.line.undo'),
       open: root.getByTestId('timeline.line.open'),
       lineDiscuss: root.getByTestId('timeline.line.discuss'),
-      /** A done work item's Close among the line's actions while its run waits on its documents; its question is `work.closeConfirm`. */
+      /** A done work item's Close among the line's actions while its run waits on its documents; its question is `work.closeAsk`. */
       lineClose: root.getByTestId('timeline.line.close'),
       /** A done work item's Debrief, shown always where its stage session gave a debrief (F26.6). */
       debrief: root.getByTestId('timeline.line.debrief'),
@@ -243,21 +245,11 @@ export class TimelinePage {
         resume: root.getByTestId('timeline.work.resume'),
         /** A job's Retry, once it stopped or failed. */
         retry: root.getByTestId('timeline.work.retry'),
-        /** Stop's question, in the row's place: its words, Stop it and Cancel. */
-        stopConfirm: {
-          root: root.getByTestId('timeline.work.stop-confirm'),
-          text: root.getByTestId('timeline.work.stop-confirm.text'),
-          yes: root.getByTestId('timeline.work.stop-confirm.yes'),
-          cancel: root.getByTestId('timeline.work.stop-confirm.cancel'),
-        },
-        /** Close, beside Resume on a stopped or failed item, and its question in the row's place, or under a done line's title: its words, Close it and Cancel. */
+        /** Stop's question, the app's one question under Stop's icon: its act Stop and Cancel. */
+        stopAsk: askOf(this.page, 'timeline.work.stop-ask'),
+        /** Close, beside Resume on a stopped or failed item, and its question under it, or under a done line's Close: its act Close for good and Cancel. */
         close: root.getByTestId('timeline.work.close'),
-        closeConfirm: {
-          root: root.getByTestId('timeline.work.close-confirm'),
-          text: root.getByTestId('timeline.work.close-confirm.text'),
-          yes: root.getByTestId('timeline.work.close-confirm.yes'),
-          cancel: root.getByTestId('timeline.work.close-confirm.cancel'),
-        },
+        closeAsk: askOf(this.page, 'timeline.work.close-ask'),
         /** The reason Pilot closed it for good with, under its done line's title. */
         closeNote: root.getByTestId('timeline.line.close-note'),
       },

@@ -121,7 +121,7 @@ test.describe('A conversation on the timeline', () => {
     await stopped;
     await expect(box.stop).toHaveCount(0);
     await expect(box.live).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Stop it' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Stop' })).toHaveCount(0);
     await expect(box.root).toHaveAttribute('data-state', 'open');
 
     await caller.send(id, 'And the lint?');

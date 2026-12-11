@@ -16,15 +16,14 @@
  * ended in error left, shown as a stopped one is (F125); what holds the nudge owed to a run whose turn ended under
  * a halt or a pause, as a held start's reason, "Halted at the week’s limit", "Paused" (F135.3,
  * F141.3). Session log, in every state, opens the session's records in the overlay (F26.3, F69).
- * Stop, while it runs, starts or is held, or idle with its nudge owed (D169), asks first in the row
- * under the line, Esc dismissing the question; Resume, in that row once it stopped or failed, carries it on (F67), disabled while the
+ * Stop, while it runs, starts or is held, or idle with its nudge owed (D169), asks first in the
+ * app's one question under its icon, its act Stop (F67.1; ask.tsx); Resume, in the row under the line once it stopped or failed, carries it on (F67), disabled while the
  * project is archived, as its head's switch is (D012). Close stands beside every Resume, a stopped item's or a failed one's: it closes
- * the item for good, cancelled by the person, and asks first in the row's place, as Stop does, Close it and Cancel, Cancel focused as
- * the question opens and Esc dismissing it, the focus back on Close once cancelled; closed, the item's line stands for it under the
+ * the item for good, cancelled by the person, and asks first in the one question under it, its act Close for good; closed, the item's line stands for it under the
  * cancelled mark (item.tsx). A worker's run whose turn ended while a document of its conversation is open, which the
  * timeline says it takes (`waiting_on_documents`), has that Close on its done line, among the line's actions, an icon
- * named Close, kept on a phone as Undo is; its question stands under the line's title, in words of its own, that answering
- * the run's documents no longer carries it on, and takes the row's focus, and once it lands the focus is on the line's title, the line under the cancelled mark. Pilot's own work, the setup, the one job
+ * named Close, kept on a phone as Undo is; it asks in the same question, its act's words its own, that answering
+ * the run's documents no longer carries it on, and once it lands the focus is on the line's title, the line under the cancelled mark. Pilot's own work, the setup, the one job
  * drawn here (every other shows on the item it follows from, job.tsx), has no env chip and no Stop
  * or Resume (F26.3, F59.1), and Retry where Resume is once it stopped or failed: a fresh job for
  * the same trigger at the project's next place, disabled while the project is archived. Retried, it
@@ -34,14 +33,15 @@
  * browser's Stop or Resume swaps the two, the keyboard focus on the button that went goes to the
  * other, Resume or Stop's icon, and once its Retry or its Close lands, to the line that takes the tile's place
  * (item.tsx); a swap another browser's act made moves no focus, and a refused act gives it back to
- * the button pressed, Resume, Retry, Stop it or Close it. Stop's question tells a running item that its turn
+ * the button pressed, Resume, Retry, or the question's Stop or Close for good. Stop's act's words tell a running item that its turn
  * ends where it is, and no other (status-labels.ts).
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Play, RotateCw, ScrollText, Square, X } from 'lucide-react';
 import { WorkingCue } from '@/components/chat/working-cue';
+import { AskPop } from '@/components/shared/ask';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { EtaBadge } from '@/components/shared/eta-badge';
@@ -49,15 +49,16 @@ import { LinkedText } from '@/components/shared/linked-text';
 import { StepsButton } from '@/components/shared/steps-button';
 import { Time } from '@/components/shared/time';
 import { ItemHead } from '@/components/timeline/item-head';
+import { useAsk, type Ask } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useNow } from '@/hooks/use-now';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived } from '@/hooks/use-projects';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
-import { offersRetry, offersStop, RESUMABLE, useClose, useCloseAsk, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
+import { offersRetry, offersStop, RESUMABLE, useClose, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
 import type { components } from '@/lib/api/generated/types';
-import { useEscape } from '@/lib/keys';
-import { CLOSE_QUESTION, LINE_CLOSE_QUESTION, progressStepMark, stopQuestion, workLine } from '@/lib/utils/status-labels';
+import { cn } from '@/lib/utils';
+import { CLOSE_WORDS, LINE_CLOSE_WORDS, progressStepMark, stopActWords, workLine } from '@/lib/utils/status-labels';
 
 type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 
@@ -85,17 +86,6 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
   const work = item.work!;
   const actions = actionsOf(work);
   const handoff = useHandoff(actions);
-  const [asked, setAsked] = useState(false);
-  // The question goes with Stop, whichever browser's act took Stop away.
-  if (asked && actions !== 'stop') setAsked(false);
-  const asking = asked && actions === 'stop';
-  const stopButton = useRef<HTMLButtonElement | null>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (asking) cancelButton.current?.focus();
-  }, [asking]);
-  const closes = actions === 'resume';
-  const close = useCloseAsk(closes);
   return (
     <div className="item-body">
       <ItemHead item={item}>
@@ -104,50 +94,13 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
         {underWay(work) && <Live since={work.state === 'running' ? work.started_at : null} scope="timeline.work" />}
         {work.estimate !== null && <Eta estimate={work.estimate} />}
         <SessionLog item={item} />
-        {actions === 'stop' && (
-          <button
-            ref={(element) => {
-              stopButton.current = element;
-              handoff.button(element);
-            }}
-            type="button"
-            className="btn btn-ghost btn-sm btn-icon work-stop"
-            onClick={() => (asking ? cancelButton.current?.focus() : setAsked(true))}
-            title="Stop"
-            aria-label="Stop"
-            data-testid="timeline.work.stop"
-          >
-            <Square className="icon" aria-hidden="true" />
-          </button>
-        )}
+        {actions === 'stop' && <Stop item={item} handoff={handoff} />}
       </ItemHead>
       <div className="item-title" data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <Line work={work} />
-      {asking ? (
-        <StopQuestion
-          item={item}
-          handoff={handoff}
-          cancelButton={cancelButton}
-          onCancel={() => {
-            stopButton.current?.focus();
-            setAsked(false);
-          }}
-        />
-      ) : close.closing ? (
-        <CloseQuestion item={item} focus={lineFocus} onCancel={close.cancel} />
-      ) : (
-        <Row
-          item={item}
-          actions={actions}
-          handoff={handoff}
-          lineFocus={lineFocus}
-          steps={work.progress}
-          closeButton={close.button}
-          onClose={closes ? close.ask : null}
-        />
-      )}
+      <Row item={item} actions={actions} handoff={handoff} lineFocus={lineFocus} steps={work.progress} />
     </div>
   );
 }
@@ -189,134 +142,100 @@ function useHandoff(shown: Actions): Handoff {
   };
 }
 
-interface StopQuestionProps {
-  item: TimelineItem;
-  handoff: Handoff;
-  cancelButton: RefObject<HTMLButtonElement | null>;
-  /** Ends the question, the focus back on Stop's icon. */
-  onCancel: () => void;
-}
-
 /**
- * Stop's question, in the row's place under the line, worded by the item's state: Stop it ends the
- * session; Cancel, focused as the question opens so that Enter pressed again cancels, and Esc
- * dismiss it.
+ * Stop's icon in the head, its square red, and its question under it: its act Stop, in the
+ * danger's colour, ends the session where it is, its words by the item's state its tooltip.
  */
-function StopQuestion({ item, handoff, cancelButton, onCancel }: StopQuestionProps) {
+function Stop({ item, handoff }: { item: TimelineItem; handoff: Handoff }) {
+  const ask = useAsk();
+  const { anchor } = ask;
+  const { button } = handoff;
   const { act, pending } = useStop(item.id);
-  const cancel = () => {
-    if (!pending) onCancel();
-  };
-  useEscape('menu', true, cancel);
+  const ref = useCallback(
+    (element: HTMLButtonElement | null) => {
+      anchor(element);
+      button(element);
+    },
+    [anchor, button],
+  );
   return (
-    <div className="item-actions confirm" data-testid="timeline.work.stop-confirm">
-      <span className="confirm-text" data-testid="timeline.work.stop-confirm.text">
-        {stopQuestion(item.work!)}
-      </span>
+    <>
       <button
+        ref={ref}
         type="button"
-        className="btn btn-sm btn-danger"
-        disabled={pending}
-        onClick={(event) => {
-          handoff.start(event.currentTarget, 'resume');
-          void act(event.currentTarget).then(handoff.land);
+        className={cn('btn btn-ghost btn-sm btn-icon work-stop', ask.open && 'asking')}
+        {...ask.trigger}
+        title="Stop"
+        aria-label="Stop"
+        data-testid="timeline.work.stop"
+      >
+        <Square className="icon" aria-hidden="true" />
+      </button>
+      <AskPop
+        ask={ask}
+        label="Stop"
+        icon={Square}
+        tone="danger"
+        title={stopActWords(item.work!)}
+        pending={pending}
+        onAct={(pressed) => {
+          handoff.start(pressed, 'resume');
+          void act(pressed).then(handoff.land);
         }}
-        data-testid="timeline.work.stop-confirm.yes"
-      >
-        <BusyIcon busy={pending}>
-          <Square className="icon" aria-hidden="true" />
-        </BusyIcon>
-        Stop it
-      </button>
-      <button
-        ref={cancelButton}
-        type="button"
-        className="btn btn-sm"
-        disabled={pending}
-        onClick={cancel}
-        data-testid="timeline.work.stop-confirm.cancel"
-      >
-        Cancel
-      </button>
-    </div>
+        testId="timeline.work.stop-ask"
+      />
+    </>
   );
 }
 
 /**
  * The Close on the done line of a worker's run waiting on its documents, where the timeline offers
- * it (`waiting_on_documents`), among the line's actions: an icon, its name its tooltip, opening its
- * question under the line's title and writing nothing (item.tsx).
+ * it (`waiting_on_documents`), among the line's actions: an icon, its name its tooltip, asking first
+ * in words of its own (item.tsx).
  */
-export function LineClose({ button, onAsk }: { button: RefObject<HTMLButtonElement | null>; onAsk: () => void }) {
+export function LineClose({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
+  const ask = useAsk();
+  const { anchor } = ask;
   return (
-    <button
-      ref={button}
-      type="button"
-      className="btn btn-ghost btn-sm btn-icon"
-      onClick={onAsk}
-      title="Close"
-      aria-label="Close"
-      data-testid="timeline.line.close"
-    >
-      <X className="icon" aria-hidden="true" />
-    </button>
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={cn('btn btn-ghost btn-sm btn-icon', ask.open && 'asking')}
+        {...ask.trigger}
+        title="Close"
+        aria-label="Close"
+        data-testid="timeline.line.close"
+      >
+        <X className="icon" aria-hidden="true" />
+      </button>
+      <CloseAsk ask={ask} item={item} focus={focus} words={LINE_CLOSE_WORDS} />
+    </>
   );
 }
 
-interface CloseQuestionProps {
-  item: TimelineItem;
-  focus: LineFocus;
-  /** Ends the question, the focus back on Close. */
-  onCancel: () => void;
-  /** It stands in a done line, under its title, not in the row's place. */
-  inLine?: boolean;
-}
-
 /**
- * Close's question, in the row's place under the line, as Stop's stands there, or under a done
- * line's title, with a question of its own (`inLine`): Close it closes the item for good; Cancel, focused as the question opens so that
- * Enter pressed again cancels, and Esc dismiss it. Once a done line's close lands the line is drawn
- * anew, under the cancelled mark, and `focus` has the focus onto its title (item.tsx).
+ * Close's question, under the Close beside Resume or a done line's: its act Close for good, in the
+ * danger's colour, closes the item for good, `words` its tooltip. Once it lands the item's line
+ * stands in its tile's place, or a done line is drawn anew, under the cancelled mark, and `focus`
+ * has the focus onto its title (item.tsx).
  */
-export function CloseQuestion({ item, focus, onCancel, inLine = false }: CloseQuestionProps) {
+function CloseAsk({ ask, item, focus, words }: { ask: Ask<HTMLButtonElement>; item: TimelineItem; focus: LineFocus; words: string }) {
   const { act, pending } = useClose(item.id);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancelButton.current?.focus(), []);
-  const cancel = () => {
-    if (!pending) onCancel();
-  };
-  useEscape('menu', true, cancel);
   return (
-    <div className={inLine ? 'item-actions confirm line-confirm' : 'item-actions confirm'} data-testid="timeline.work.close-confirm">
-      <span className="confirm-text" data-testid="timeline.work.close-confirm.text">
-        {inLine ? LINE_CLOSE_QUESTION : CLOSE_QUESTION}
-      </span>
-      <button
-        type="button"
-        className="btn btn-sm btn-danger"
-        disabled={pending}
-        onClick={(event) => {
-          focus.start(event.currentTarget);
-          void act(event.currentTarget).then(focus.land);
-        }}
-        data-testid="timeline.work.close-confirm.yes"
-      >
-        <BusyIcon busy={pending}>
-          <X className="icon" aria-hidden="true" />
-        </BusyIcon>
-        Close it
-      </button>
-      <button
-        ref={cancelButton}
-        type="button"
-        className="btn btn-sm"
-        disabled={pending}
-        onClick={cancel}
-        data-testid="timeline.work.close-confirm.cancel"
-      >
-        Cancel
-      </button>
-    </div>
+    <AskPop
+      ask={ask}
+      label="Close for good"
+      icon={X}
+      tone="danger"
+      title={words}
+      pending={pending}
+      onAct={(pressed) => {
+        focus.start(pressed);
+        void act(pressed).then(focus.land);
+      }}
+      testId="timeline.work.close-ask"
+    />
   );
 }
 
@@ -326,36 +245,45 @@ interface RowProps {
   handoff: Handoff;
   lineFocus: LineFocus;
   steps: Work['progress'];
-  closeButton: RefObject<HTMLButtonElement | null>;
-  /** The press on Close beside Resume, which asks its question, on a stopped worker's item; none elsewhere. */
-  onClose: (() => void) | null;
 }
 
 /** The row under the line, with the progress button, Resume and Close beside it, or a job's Retry; none where it has none of them. */
-function Row({ item, actions, handoff, lineFocus, steps, closeButton, onClose }: RowProps) {
+function Row({ item, actions, handoff, lineFocus, steps }: RowProps) {
   if (steps.length === 0 && actions !== 'resume' && actions !== 'retry') return null;
   return (
     <div className="item-actions" data-testid="timeline.work.row">
       {steps.length > 0 && <Progress steps={steps} />}
       {actions === 'resume' && <Resume item={item} handoff={handoff} />}
-      {onClose !== null && <Close button={closeButton} onAsk={onClose} />}
+      {actions === 'resume' && <Close item={item} focus={lineFocus} />}
       {actions === 'retry' && <Retry item={item} focus={lineFocus} />}
     </div>
   );
 }
 
 /**
- * Close, beside Resume: it opens its question in the row's place and writes nothing; disabled while
- * the project is archived, which the API refuses until Bring back.
+ * Close, beside Resume, asking first; disabled while the project is archived, which the API refuses
+ * until Bring back.
  */
-function Close({ button, onAsk }: { button: RefObject<HTMLButtonElement | null>; onAsk: () => void }) {
+function Close({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
   const { id: projectId } = useShownProject();
   const archived = useArchived(projectId);
+  const ask = useAsk();
+  const { anchor } = ask;
   return (
-    <button ref={button} type="button" className="btn btn-sm" disabled={archived} onClick={onAsk} data-testid="timeline.work.close">
-      <X className="icon" aria-hidden="true" />
-      Close
-    </button>
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={cn('btn btn-sm', ask.open && 'asking')}
+        disabled={archived}
+        {...ask.trigger}
+        data-testid="timeline.work.close"
+      >
+        <X className="icon" aria-hidden="true" />
+        Close
+      </button>
+      <CloseAsk ask={ask} item={item} focus={focus} words={CLOSE_WORDS} />
+    </>
   );
 }
 

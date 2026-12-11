@@ -65,7 +65,7 @@ import { sectionOpenings } from '@/components/timeline/sections';
 import { SendAlert } from '@/components/timeline/send-alert';
 import { UserAvatar } from '@/components/timeline/user-avatar';
 import { WaitItem } from '@/components/timeline/wait';
-import { CloseQuestion, LineClose, WorkItem, type LineFocus } from '@/components/timeline/work';
+import { LineClose, WorkItem, type LineFocus } from '@/components/timeline/work';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useNoChoice } from '@/hooks/use-choice';
 import { useDiscuss } from '@/hooks/use-discuss';
@@ -87,7 +87,6 @@ import {
   type TimelineUser,
 } from '@/hooks/use-timeline';
 import { usePerson } from '@/hooks/use-self';
-import { useCloseAsk } from '@/hooks/use-work-acts';
 import { cn } from '@/lib/utils';
 import { jobForm } from '@/lib/utils/status-labels';
 
@@ -348,12 +347,12 @@ function inChatOf(item: TimelineItem) {
  * It does not expand. Its actions, the mark of Pilot's job on it once the job ended, Open where
  * something is behind it, Undo while the record offers it, a work item's Close while its run waits
  * on its documents (work.tsx) and Discuss, show while the mouse is on
- * it or the focus in it, and always where nothing hovers (timeline.css, F13.8); the Close's question
- * stands under the title; the Debrief after
+ * it or the focus in it, and always where nothing hovers (timeline.css, F13.8), and while the Close
+ * asks; the Debrief after
  * them shows always and never moves as they show (F26.6, D158); a job not ended
  * stands at its end beside the time, shown always (F59.1). On a phone the job's mark, Open and
- * Discuss leave it, and a tap on it anywhere but on a control of its own or the Close's question
- * opens what its title opens, or the menu of a line with nothing behind it (F13.9).
+ * Discuss leave it, and a tap on it anywhere but on a control of its own opens what its title
+ * opens, or the menu of a line with nothing behind it (F13.9).
  */
 function DoneLine({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocus }) {
   const phone = usePhone();
@@ -426,7 +425,6 @@ function Line({ item, lineFocus, onTap }: LineProps) {
   const me = usePerson();
   const phone = usePhone();
   const closes = item.work?.waiting_on_documents ?? false;
-  const close = useCloseAsk(closes);
   const title = titleOf(item);
   const said = saidIn(item);
   const place = inChatOf(item);
@@ -451,14 +449,13 @@ function Line({ item, lineFocus, onTap }: LineProps) {
         {!phone && ended && <JobMark job={job} />}
         {!phone && hasBehind(item) && <Open item={item} />}
         {item.done?.undo && <Undo itemId={item.id} testId="timeline.line.undo" />}
-        {closes && !close.closing && <LineClose button={close.button} onAsk={close.ask} />}
+        {closes && <LineClose item={item} focus={lineFocus} />}
         {!phone && <DiscussButton quote={quoteOfItem(item)} testId="timeline.line.discuss" />}
       </span>
       {item.work?.debriefed && <DebriefButton itemId={item.id} testId="timeline.line.debrief" />}
       <LineAttachments item={item} />
       {job !== null && !ended && <JobButton job={job} />}
       <Time at={at} format="clock" testId="timeline.line.time" />
-      {close.closing && <CloseQuestion item={item} focus={lineFocus} onCancel={close.cancel} inLine />}
       {(said || place) && (
         <span className="said" data-testid="timeline.line.said">
           {said && (

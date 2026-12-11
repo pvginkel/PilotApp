@@ -180,7 +180,7 @@ test.describe('The progress button', () => {
     expect(Math.abs(head.ring - head.capitals)).toBeLessThanOrEqual(0.5);
   });
 
-  test('goes with the row while Stop asks and comes back with it; stays on the stopped item beside Resume and Close, on its held start and on the run resumed', async ({
+  test('stays in the row while Stop asks; stays on the stopped item beside Resume and Close, on its held start and on the run resumed', async ({
     people,
     projects,
     timeline,
@@ -194,14 +194,13 @@ test.describe('The progress button', () => {
     await expect(item.progress).toHaveText('Step b');
 
     await item.stop.click();
-    await expect(item.stopConfirm.root).toBeVisible();
-    await expect(item.row).toHaveCount(0);
-    await expect(item.progress).toHaveCount(0);
-    await item.stopConfirm.cancel.click();
+    await expect(item.stopAsk.root).toBeVisible();
+    await expect(item.progress).toHaveText('Step b');
+    await item.stopAsk.cancel.click();
     await expect(item.progress).toHaveText('Step b');
 
     await item.stop.click();
-    await item.stopConfirm.yes.click();
+    await item.stopAsk.yes.click();
     await expect(item.line).toHaveAttribute('data-state', 'stopped');
     await expect(item.resume).toBeVisible();
     expect(await rowButtons(item.row)).toEqual(['timeline.work.progress', 'timeline.work.resume', 'timeline.work.close']);

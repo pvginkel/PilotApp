@@ -165,7 +165,7 @@ test.describe('A conversation’s transcript', () => {
     await conversation.stop.click();
     await stopped;
     await expect(conversation.stop).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Stop it' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Stop' })).toHaveCount(0);
     await expect(conversation.replyEnds).toContainText(['· Stopped']);
     await expect(conversation.state).toHaveText('· Open');
     await expect(conversation.closed).toHaveCount(0);

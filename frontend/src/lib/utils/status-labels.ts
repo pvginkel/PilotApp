@@ -493,20 +493,21 @@ const cue = (activity: Activity, step: Words[] | null = null, detail: string | n
 });
 
 /**
- * Stop's question on a work item (F67): a running one's turn ends where it is; one that starts, is
- * held, or is idle with its nudge owed (D169) runs no turn to end.
+ * The words of Stop's act on a work item, its tooltip in Stop's question (F67, F67.1): a running
+ * one's turn ends where it is; one that starts, is held, or is idle with its nudge owed (D169) runs
+ * no turn to end.
  */
-export const stopQuestion = (work: Work) =>
-  work.state === 'running' ? 'Stop the session? Its turn ends where it is; Resume sends it on.' : 'Stop the session? Resume sends it on.';
+export const stopActWords = (work: Work) =>
+  work.state === 'running' ? 'Stop the session: its turn ends where it is; Resume sends it on' : 'Stop the session: Resume sends it on';
 
-/** Close's question on a stopped work item: the close is for good, as Stop's is not. */
-export const CLOSE_QUESTION = 'Close it for good? It takes no Resume afterwards, and what it put to you stays open.';
+/** The words of Close for good on a stopped work item: the close is for good, as Stop's is not. */
+export const CLOSE_WORDS = 'Close it for good: it takes no Resume afterwards, and what it put to you stays open';
 
 /**
- * Close's question on the done line of a run waiting on its documents, which never shows Resume: the
- * close takes away the run its documents' answers would otherwise carry on (DB 651).
+ * The words of Close for good on the done line of a run waiting on its documents, which never shows
+ * Resume: the close takes away the run its documents' answers would otherwise carry on (DB 651).
  */
-export const LINE_CLOSE_QUESTION = 'Close it for good? What it put to you stays open, and answering it no longer carries this run on.';
+export const LINE_CLOSE_WORDS = 'Close it for good: what it put to you stays open, and answering it no longer carries this run on';
 
 /**
  * A work item's one line (F26.1, F26.2): why the gate holds its start; the current line as the

@@ -1,8 +1,9 @@
 /**
  * Stop and Resume on a work item (F67, F26.8): Stop, on an item that runs, starts or is held, an
  * icon in the item's head after Session log's, before Discuss, its square red, asks first in the
- * row under the line, Esc and Cancel dismissing the question (UC, *Keys*), which tells a running
- * item alone that its turn ends where it is; Stop it ends the session
+ * app's one question under it (F67.1; ask.spec.ts), Esc, Cancel and Stop pressed again dismissing
+ * it (UC, *Keys*); its act Stop, in the danger's colour, whose words, its tooltip, tell a running
+ * item alone that its turn ends where it is, ends the session
  * where it is, the item "Stopped · <time>" and waiting on you, Resume in the row under the line,
  * Close beside it (close.spec.ts).
  * Resume, on a stopped item, a failed start or a turn ended in error, carries it on in the same
@@ -26,9 +27,10 @@ test.use({ timezoneId: ZONE });
 const clock = (at: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE }).format(new Date(at));
 
 const TITLE = 'Surveying the stylesheets';
-const QUESTION = 'Stop the session? Its turn ends where it is; Resume sends it on.';
-/** Stop's question on an item that runs no turn: one that starts, or is held. */
-const QUESTION_NO_TURN = 'Stop the session? Resume sends it on.';
+/** The words of Stop's act, its tooltip. */
+const WORDS = 'Stop the session: its turn ends where it is; Resume sends it on';
+/** The words of Stop's act on an item that runs no turn: one that starts, or is held. */
+const WORDS_NO_TURN = 'Stop the session: Resume sends it on';
 
 interface Fixtures {
   people: People;
@@ -78,7 +80,7 @@ async function turnEnded(projects: Projects, work: string): Promise<void> {
 }
 
 test.describe('Stop', () => {
-  test('is a red icon in the head after Session log’s, the item no row; asks first in the row under the line, Cancel taking the focus; Esc and Cancel dismiss the question, and nothing stops', async ({
+  test('is a red icon in the head after Session log’s, the item no row; asks first in the one question under it, its act Stop in the danger’s colour, Cancel taking the focus; Esc, Cancel and Stop pressed again dismiss the question, the focus back on Stop, and nothing stops', async ({
     people,
     projects,
     timeline,
@@ -102,25 +104,40 @@ test.describe('Stop', () => {
     await expect(item.row).toHaveCount(0);
 
     await item.stop.click();
-    await expect(item.stopConfirm.text).toHaveText(QUESTION);
-    await expect(item.stopConfirm.yes).toHaveText('Stop it');
-    await expect(item.stopConfirm.cancel).toHaveText('Cancel');
-    await expect(item.stopConfirm.cancel).toBeFocused();
-    expect(await bodyParts(tile.root)).toEqual(['item-head', 'item-title', 'work-line', 'item-actions confirm']);
+    await expect(item.stopAsk.root).toHaveText('StopCancel');
+    await expect(item.stopAsk.yes).toHaveText('Stop');
+    await expect(item.stopAsk.yes).toHaveAttribute('title', WORDS);
+    await expect(item.stopAsk.yes).toHaveClass(/\bbtn-danger\b/);
+    await expect(item.stopAsk.yes.locator('svg')).toHaveClass(/\blucide-square\b/);
+    await expect(item.stopAsk.cancel).toHaveText('Cancel');
+    await expect(item.stopAsk.cancel).toBeFocused();
+    await expect(item.stop).toHaveAttribute('aria-expanded', 'true');
+    // The question stands over the page, nothing of it in the tile.
+    expect(await bodyParts(tile.root)).toEqual(['item-head', 'item-title', 'work-line']);
     await expect(item.sessionLog).toBeVisible();
     await expect(item.stop).toBeVisible();
-    // Stop pressed again keeps the question, its Cancel focused.
-    await item.stop.press('Enter');
-    await expect(item.stopConfirm.cancel).toBeFocused();
 
     await page.keyboard.press('Escape');
-    await expect(item.stopConfirm.root).toHaveCount(0);
+    await expect(item.stopAsk.root).toHaveCount(0);
     await expect(item.stop).toBeFocused();
+    await expect(item.stop).toHaveAttribute('aria-expanded', 'false');
     await expect(item.row).toHaveCount(0);
 
     await item.stop.click();
-    await item.stopConfirm.cancel.click();
-    await expect(item.stopConfirm.root).toHaveCount(0);
+    await item.stopAsk.cancel.click();
+    await expect(item.stopAsk.root).toHaveCount(0);
+    await expect(item.stop).toBeFocused();
+
+    // Stop pressed again, by the mouse, which the layer over the page takes, or by its key.
+    await item.stop.click();
+    await item.stop.click({ force: true });
+    await expect(item.stopAsk.root).toHaveCount(0);
+    await expect(item.stop).toBeFocused();
+    await item.stop.press('Enter');
+    await expect(item.stopAsk.cancel).toBeFocused();
+    await item.stop.focus();
+    await item.stop.press('Enter');
+    await expect(item.stopAsk.root).toHaveCount(0);
     await expect(item.stop).toBeFocused();
     expect((await projects.work(project, work)).state).toBe('running');
   });
@@ -143,11 +160,11 @@ test.describe('Stop', () => {
     await expect(projectList.badge(name)).toHaveCount(0);
 
     await item.stop.click();
-    await item.stopConfirm.yes.click();
+    await item.stopAsk.yes.click();
     await expect(item.line).toHaveAttribute('data-state', 'stopped');
     const { stopped_at } = await projects.work(project, work);
     await expect(item.line).toHaveText(`Stopped · ${clock(stopped_at!)}`);
-    await expect(item.stopConfirm.root).toHaveCount(0);
+    await expect(item.stopAsk.root).toHaveCount(0);
     await expect(item.stop).toHaveCount(0);
     // Stopped, it can be closed for good too (close.spec.ts).
     await expect(item.row).toHaveText('ResumeClose');
@@ -187,8 +204,8 @@ test.describe('Stop', () => {
     await expect(item.cue).toHaveText(`Preparing ${environment.name}`);
 
     await item.stop.click();
-    await expect(item.stopConfirm.text).toHaveText(QUESTION_NO_TURN);
-    await item.stopConfirm.yes.click();
+    await expect(item.stopAsk.yes).toHaveAttribute('title', WORDS_NO_TURN);
+    await item.stopAsk.yes.click();
     await expect(item.line).toHaveAttribute('data-state', 'stopped');
     const { stopped_at } = await projects.work(project, work);
     await expect(item.line).toHaveText(`Stopped · ${clock(stopped_at!)}`);
@@ -218,8 +235,8 @@ test.describe('Stop', () => {
     await expect(item.cue).toHaveText('Paused');
 
     await item.stop.click();
-    await expect(item.stopConfirm.text).toHaveText(QUESTION_NO_TURN);
-    await item.stopConfirm.yes.click();
+    await expect(item.stopAsk.yes).toHaveAttribute('title', WORDS_NO_TURN);
+    await item.stopAsk.yes.click();
     await expect(item.line).toHaveAttribute('data-state', 'stopped');
     const { stopped_at } = await projects.work(project, work);
     await expect(item.line).toHaveText(`Stopped · ${clock(stopped_at!)}`);
@@ -256,7 +273,7 @@ test.describe('The keyboard focus', () => {
 
     const restore = await slowNetwork(page, 1_000);
     await item.stop.click();
-    await item.stopConfirm.yes.click();
+    await item.stopAsk.yes.click();
     await projectHead.menuButton.focus();
     await expect(item.resume).toBeVisible();
     await expect(projectHead.menuButton).toBeFocused();
@@ -267,7 +284,7 @@ test.describe('The keyboard focus', () => {
     await expect(item.stop).toBeFocused();
   });
 
-  test('goes back to the button a refused act was pressed on: Stop it refused to a session without the editor role, and Resume refused while the stopped turn is still ending', async ({
+  test('goes back to the button a refused act was pressed on: the question’s Stop refused to a session without the editor role, and Resume refused while the stopped turn is still ending', async ({
     page,
     people,
     projects,
@@ -287,20 +304,20 @@ test.describe('The keyboard focus', () => {
 
     // The browser's session now lacks the editor role, and the API refuses the Stop.
     await item.stop.click();
-    await item.stopConfirm.yes.focus();
+    await item.stopAsk.yes.focus();
     await expectConsoleError(page, /403/);
     await people.withoutRole({ subject });
     const stopRefused = refused('timeline.stop');
-    await item.stopConfirm.yes.press('Enter');
+    await item.stopAsk.yes.press('Enter');
     await stopRefused;
-    await expect(item.stopConfirm.yes).toBeEnabled();
-    await expect(item.stopConfirm.yes).toBeFocused();
+    await expect(item.stopAsk.yes).toBeEnabled();
+    await expect(item.stopAsk.yes).toBeFocused();
     await people.firstSignIn({ subject });
     expect((await projects.work(project, work)).state).toBe('running');
 
     // The interrupt meets the unreachable worker, so the stopped turn runs on.
     await controller.unreachable(environment);
-    await item.stopConfirm.yes.press('Enter');
+    await item.stopAsk.yes.press('Enter');
     await expect(item.resume).toBeFocused();
     const resumeRefused = refused('timeline.resume');
     await item.resume.press('Enter');
@@ -393,7 +410,7 @@ test.describe('Resume', () => {
     // The interrupt meets the unreachable worker, so the stopped turn runs on.
     await controller.unreachable(environment);
     await item.stop.click();
-    await item.stopConfirm.yes.click();
+    await item.stopAsk.yes.click();
     await expect(item.line).toHaveAttribute('data-state', 'stopped');
 
     await item.resume.click();

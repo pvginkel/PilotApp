@@ -15,7 +15,7 @@
  * or none where it was refused or did nothing, another press waiting.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useShownProject } from '@/hooks/use-project-address';
 import { usePress } from '@/hooks/use-press';
@@ -123,33 +123,4 @@ export function useClose(itemId: string) {
 
 export function useRetry(itemId: string) {
   return useAct(usePostSessionsRetryBySessionId(), 'timeline.retry', itemId, RESUMABLE);
-}
-
-interface CloseAsk {
-  /** Close's question stands. */
-  closing: boolean;
-  /** Close's button, which has the focus back once its question is cancelled. */
-  button: RefObject<HTMLButtonElement | null>;
-  /** Close pressed: its question opens. */
-  ask: () => void;
-  /** The question cancelled. */
-  cancel: () => void;
-}
-
-/**
- * Close's question and the focus across it, a work item's row's and a done line's, while the item
- * `closes`: the question goes with Close, whichever browser's act took Close away; Cancel has the
- * focus as it opens (work.tsx), and Close once it is cancelled.
- */
-export function useCloseAsk(closes: boolean): CloseAsk {
-  const [asked, setAsked] = useState(false);
-  if (asked && !closes) setAsked(false);
-  const closing = asked && closes;
-  const button = useRef<HTMLButtonElement>(null);
-  const wasAsked = useRef(false);
-  useEffect(() => {
-    if (!closing && wasAsked.current) button.current?.focus();
-    wasAsked.current = closing;
-  }, [closing]);
-  return { closing, button, ask: () => setAsked(true), cancel: () => setAsked(false) };
 }

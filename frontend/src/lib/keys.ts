@@ -10,8 +10,8 @@ import { useEffect, useRef } from 'react';
 import { useScreenInView } from '@/hooks/use-screens';
 
 // Each layer's rank, bottom to top: Esc closes the highest ranked open, and within a rank the one
-// opened last. Other's consoles lie under everything; a menu shares its rank with Stop's
-// confirmation.
+// opened last. Other's consoles lie under everything; a menu shares its rank with the one
+// question of an act that asks first (ask.tsx).
 const RANKS = { console: 0, overlay: 1, plan: 2, menu: 3, dialog: 4, keys: 5 } as const;
 type EscapeLayer = keyof typeof RANKS;
 

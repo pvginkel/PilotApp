@@ -154,8 +154,6 @@
      the capitals' middle, and the donut's on it, is the 28px button's, where a small button's own
      text stands above it. */
   .progress-anchor .plan-ring { margin-top: calc(0.5cap - 3px); }
-  /* A question asked in the actions' place: Stop's, in a work item's row under its line. */
-  .item-actions.confirm .confirm-text { flex: 1 1 260px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
   /* The attachments hung on an item, a chip each (attachments.tsx). */
   .attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .attachments .btn { max-width: 100%; }
@@ -626,12 +624,6 @@
   .line .said .note { white-space: nowrap; }
   .line .said .note .icon { margin-right: 4px; }
   .line time { flex: none; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
-  /* A work item's Close's question on its done line (work.tsx) takes a row of its own under the
-     title, as an answer does, in the line's size, its buttons whole where the quiet line's are faded
-     and overhang its row. */
-  .line .line-confirm { flex-basis: 100%; margin: 4px 0 4px 24px; }
-  .line .line-confirm .confirm-text { font-size: inherit; }
-  .quiet .line .line-confirm .btn { margin-block: 0; font-size: var(--text-sm); opacity: 1; }
 
   /* An item Pilot is working on (F13.7): its line's dashed circle in the time's grey, where a done
      line has the kind's icon in blue. What Pilot does is a ghost button beside Open and Discuss: the
@@ -682,7 +674,7 @@
   .quiet .line .kind-icon { font-size: var(--text-xs); color: inherit; }
   .quiet .line time { font-size: var(--text-xs); line-height: 20px; }
   .quiet .line .btn { margin-block: -3px; font-size: var(--text-xs); opacity: 0.7; }
-  .quiet .line .btn:hover, .quiet .line .btn:focus-visible { opacity: 1; }
+  .quiet .line .btn:is(:hover, :focus-visible, .asking) { opacity: 1; }
 
   /* A done line's actions (F13.8) show only while the mouse is on the line or the focus in it,
      taking no room until then, and always on a screen with no hover wider than a phone; a phone's
@@ -690,13 +682,13 @@
      quiet one's, so they add no height. The attachments' indicator after them touches them while
      they show. Hidden, each stays a box of no size that can take the focus, which shows them: a
      sheet closing gives the focus back to the one that opened it. One whose press waits on its
-     spinner stays (F148). */
+     spinner stays (F148), and they show while one of them asks (ask.tsx). */
   .line-acts { display: contents; }
   .line .line-acts .btn { margin-block: -4px; }
   .line .line-acts:not(:empty) + :is(.btn-icon, .menu-anchor) { margin-left: -10px; }
   @media (hover: hover) and (min-width: 901px) {
-    .line:not(:hover):not(:focus-within) .line-acts > :not(:has(.spinner)) { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
-    .line:not(:hover):not(:focus-within) .line-acts + :is(.btn-icon, .menu-anchor) { margin-left: 0; }
+    .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts > :not(:has(.spinner)) { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
+    .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts + :is(.btn-icon, .menu-anchor) { margin-left: 0; }
   }
 
   /* ---- Work: a running session, updated in place ---------------------------------------- */

@@ -1,17 +1,18 @@
 /**
  * A stopped or failed work item closed for good (DB decision 78; slice 042's D1; DB 345): Close stands
- * beside Resume in a stopped or failed item's row, and asks first in the row's place, as Stop does,
- * Cancel taking the focus, Esc and Cancel dismissing the question with the focus back on Close.
- * Close it closes the item for good: done, cancelled by the person, its quiet line led by the
+ * beside Resume in a stopped or failed item's row, and asks first in the app's one question under
+ * it, as Stop does (F67.1; ask.spec.ts), Cancel taking the focus, Esc and Cancel dismissing the
+ * question with the focus back on Close; its act Close for good, in the danger's colour, its words
+ * its tooltip, closes the item for good: done, cancelled by the person, its quiet line led by the
  * cancelled mark, its kind's icon in the time's grey with a small cross at its foot (F13.1), with
  * no Undo and no Resume; it waits on nobody, so the badge loses it; and the server refuses a
  * Resume of it; a failed one's session stays failed. It closes no document: one its stopped run registered, Pilot's line until then,
  * is read at the close and is the person's, open with its text, and no job follows. Pilot's `stop_work` with a reason stops a running item and closes it in the same
  * act, its line carrying the reason under its title, live. Close stands disabled while the project
  * is archived. A worker's run whose turn ended while a document it registered is open has Close
- * among its done line's actions, kept on a phone, its question under the line's title, in words of
- * its own, that answering its documents no longer carries the run on, with the row's focus, a tap
- * on it there opening nothing; confirmed, the line stands under the cancelled mark, done anew by
+ * among its done line's actions, kept on a phone and shown while it asks, its act's words its own,
+ * that answering its documents no longer carries the run on, a tap on the question or on the page
+ * under it opening nothing; confirmed, the line stands under the cancelled mark, done anew by
  * the person, the focus on its title, its document open. Close leaves the line when Pilot closes the
  * run with a reason and once no document of the run is open, live.
  */
@@ -27,8 +28,9 @@ import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 
 const TITLE = 'Surveying the stylesheets';
-const QUESTION = 'Close it for good? It takes no Resume afterwards, and what it put to you stays open.';
-const LINE_QUESTION = 'Close it for good? What it put to you stays open, and answering it no longer carries this run on.';
+/** The words of Close for good, its tooltip, beside Resume and on a done line. */
+const WORDS = 'Close it for good: it takes no Resume afterwards, and what it put to you stays open';
+const LINE_WORDS = 'Close it for good: what it put to you stays open, and answering it no longer carries this run on';
 const REASON = 'Replaced by the survey that takes the print sheets in';
 const PITCH_PATH = '/work/Example/pitch.md';
 const PITCH = '# Where do we pitch?\n\nThe lake or the hill.\n\n```question id=Q1\n```\n';
@@ -96,7 +98,7 @@ async function bodyParts(item: Locator): Promise<string[]> {
 }
 
 test.describe('Close', () => {
-  test('stands beside Resume on a stopped item and asks first in the row’s place, Cancel taking the focus; Esc and Cancel dismiss the question, the focus back on Close, and nothing closes', async ({
+  test('stands beside Resume on a stopped item and asks first in the one question under it, its act Close for good in the danger’s colour, Cancel taking the focus; Esc and Cancel dismiss the question, the focus back on Close, and nothing closes', async ({
     people,
     projects,
     timeline,
@@ -112,22 +114,25 @@ test.describe('Close', () => {
     await expect(item.close.locator('svg')).toHaveClass(/\blucide-x\b/);
 
     await item.close.click();
-    await expect(item.closeConfirm.text).toHaveText(QUESTION);
-    await expect(item.closeConfirm.yes).toHaveText('Close it');
-    await expect(item.closeConfirm.cancel).toHaveText('Cancel');
-    await expect(item.closeConfirm.cancel).toBeFocused();
-    expect(await bodyParts(tile.root)).toEqual(['item-head', 'item-title', 'work-line ended', 'item-actions confirm']);
-    await expect(item.resume).toHaveCount(0);
-    await expect(item.close).toHaveCount(0);
+    await expect(item.closeAsk.yes).toHaveText('Close for good');
+    await expect(item.closeAsk.yes).toHaveAttribute('title', WORDS);
+    await expect(item.closeAsk.yes).toHaveClass(/\bbtn-danger\b/);
+    await expect(item.closeAsk.yes.locator('svg')).toHaveClass(/\blucide-x\b/);
+    await expect(item.closeAsk.cancel).toHaveText('Cancel');
+    await expect(item.closeAsk.cancel).toBeFocused();
+    // The row stays as it is under the question, Close in it.
+    expect(await bodyParts(tile.root)).toEqual(['item-head', 'item-title', 'work-line ended', 'item-actions']);
+    await expect(item.row).toHaveText('ResumeClose');
+    await expect(item.close).toHaveAttribute('aria-expanded', 'true');
 
     await page.keyboard.press('Escape');
-    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(item.closeAsk.root).toHaveCount(0);
     await expect(item.close).toBeFocused();
     await expect(item.row).toHaveText('ResumeClose');
 
     await item.close.click();
-    await item.closeConfirm.cancel.click();
-    await expect(item.closeConfirm.root).toHaveCount(0);
+    await item.closeAsk.cancel.click();
+    await expect(item.closeAsk.root).toHaveCount(0);
     await expect(item.close).toBeFocused();
     const open = await projects.item(project, work);
     expect([open.done, open.work?.state]).toEqual([null, 'stopped']);
@@ -151,11 +156,11 @@ test.describe('Close', () => {
     await expect(projectList.badge(name)).toHaveText('1');
 
     await item.close.click();
-    await item.closeConfirm.yes.click();
+    await item.closeAsk.yes.click();
 
     await expect(tile.root).toHaveAttribute('data-state', 'done');
     await expect(tile.root).toHaveClass(/\bquiet\b/);
-    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(item.closeAsk.root).toHaveCount(0);
     await expect(item.resume).toHaveCount(0);
     await expect(item.close).toHaveCount(0);
     await expect(tile.undo).toHaveCount(0);
@@ -208,7 +213,7 @@ test.describe('Close', () => {
     await expect(document.root).toHaveAttribute('data-state', 'pilots');
 
     await tile.work.close.click();
-    await tile.work.closeConfirm.yes.click();
+    await tile.work.closeAsk.yes.click();
 
     await expect(tile.root).toHaveAttribute('data-state', 'done');
     await expect(document.root).toHaveAttribute('data-state', 'open');
@@ -241,8 +246,8 @@ test.describe('Close', () => {
     await expect(item.row).toHaveText('ResumeClose');
 
     await item.close.click();
-    await expect(item.closeConfirm.text).toHaveText(QUESTION);
-    await item.closeConfirm.yes.click();
+    await expect(item.closeAsk.yes).toHaveAttribute('title', WORDS);
+    await item.closeAsk.yes.click();
 
     await expect(tile.root).toHaveAttribute('data-state', 'done');
     await expect(tile.lineKind).toHaveClass('kind-icon cancelled');
@@ -318,7 +323,7 @@ test.describe('A work item Pilot closed', () => {
 });
 
 test.describe('A run waiting on its documents', () => {
-  test('has Close among its done line’s actions, which asks first under the line’s title, Cancel taking the focus; Esc and Cancel dismiss the question, the focus back on Close, and nothing closes', async ({
+  test('has Close among its done line’s actions, which asks first in the one question under it, shown while it asks, Cancel taking the focus; Esc and Cancel dismiss the question, the focus back on Close, and nothing closes', async ({
     people,
     projects,
     controller,
@@ -338,25 +343,26 @@ test.describe('A run waiting on its documents', () => {
     await expect(tile.lineClose.locator('svg')).toHaveClass(/\blucide-x\b/);
 
     await tile.lineClose.click();
-    await expect(item.closeConfirm.text).toHaveText(LINE_QUESTION);
-    await expect(item.closeConfirm.yes).toHaveText('Close it');
-    await expect(item.closeConfirm.cancel).toHaveText('Cancel');
-    await expect(item.closeConfirm.cancel).toBeFocused();
-    await expect(tile.lineClose).toHaveCount(0);
-    // In the line, a row of its own under the title, its buttons whole where the quiet line's are faded.
-    await expect(tile.line.getByTestId('timeline.work.close-confirm')).toHaveCount(1);
-    const title = (await tile.lineTitle.boundingBox())!;
-    const question = (await item.closeConfirm.root.boundingBox())!;
-    expect(question.y).toBeGreaterThanOrEqual(title.y + title.height);
-    await expect(item.closeConfirm.yes).toHaveCSS('opacity', '1');
+    await expect(item.closeAsk.yes).toHaveText('Close for good');
+    await expect(item.closeAsk.yes).toHaveAttribute('title', LINE_WORDS);
+    await expect(item.closeAsk.yes).toHaveClass(/\bbtn-danger\b/);
+    await expect(item.closeAsk.cancel).toHaveText('Cancel');
+    await expect(item.closeAsk.cancel).toBeFocused();
+    // Close stays shown while it asks, the mouse and the focus off the line, whole where the quiet
+    // line's buttons are faded; the question stands under it.
+    await expect(tile.lineClose).toBeVisible();
+    await expect(tile.lineClose).toHaveCSS('opacity', '1');
+    const close = (await tile.lineClose.boundingBox())!;
+    const question = (await item.closeAsk.root.boundingBox())!;
+    expect(question.y).toBeGreaterThanOrEqual(close.y + close.height);
 
     await page.keyboard.press('Escape');
-    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(item.closeAsk.root).toHaveCount(0);
     await expect(tile.lineClose).toBeFocused();
 
     await tile.lineClose.click();
-    await item.closeConfirm.cancel.click();
-    await expect(item.closeConfirm.root).toHaveCount(0);
+    await item.closeAsk.cancel.click();
+    await expect(item.closeAsk.root).toHaveCount(0);
     await expect(tile.lineClose).toBeFocused();
     const open = await projects.item(project, work);
     expect([open.done?.cause, open.work?.waiting_on_documents]).toEqual(['turn_ended', true]);
@@ -379,7 +385,7 @@ test.describe('A run waiting on its documents', () => {
 
     await tile.line.hover();
     await tile.lineClose.click();
-    await item.closeConfirm.yes.click();
+    await item.closeAsk.yes.click();
 
     const mark = tile.lineKind;
     await expect(mark).toHaveAttribute('title', 'Cancelled');
@@ -387,7 +393,7 @@ test.describe('A run waiting on its documents', () => {
     await expect(mark.locator('g[mask] > svg')).toHaveClass(/\blucide-terminal\b/);
     await expect(mark).toHaveCSS('color', await cssColour(page, 'hsl(var(--muted-foreground))'));
     await expect(tile.root).toHaveClass(/\bquiet\b/);
-    await expect(item.closeConfirm.root).toHaveCount(0);
+    await expect(item.closeAsk.root).toHaveCount(0);
     await expect(tile.lineTitle).toBeFocused();
     // The focus in the line shows its actions, Close no more among them.
     await expect(tile.lineDiscuss).toBeVisible();
@@ -426,14 +432,14 @@ test.describe('A run waiting on its documents', () => {
     const tile = timeline.item(work);
     await tile.line.hover();
     await tile.lineClose.click();
-    await expect(tile.work.closeConfirm.root).toBeVisible();
+    await expect(tile.work.closeAsk.root).toBeVisible();
 
     const { session } = await chats.start(project, 'The other survey covers the camp; drop this one.');
     await controller.play(chats.store, session, [toolUse('toolu_stop', 'mcp__pilot__stop_work', { item: work, reason: REASON })]);
     await chats.stopWork(project, work, { reason: REASON, toolUseId: 'toolu_stop' });
 
     await expect(tile.lineKind).toHaveClass('kind-icon cancelled');
-    await expect(tile.work.closeConfirm.root).toHaveCount(0);
+    await expect(tile.work.closeAsk.root).toHaveCount(0);
     await expect(tile.lineClose).toHaveCount(0);
     await expect(tile.work.closeNote).toHaveText(REASON);
     const closed = await projects.item(project, work);
@@ -471,7 +477,7 @@ test.describe('A run waiting on its documents', () => {
 test.describe('A run waiting on its documents on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('keeps Close on its line, as Undo is kept, Open and Discuss gone; a tap on its question opens nothing', async ({
+  test('keeps Close on its line, as Undo is kept, Open and Discuss gone; a tap on its question, or on the line under it, opens nothing', async ({
     people,
     projects,
     controller,
@@ -488,8 +494,16 @@ test.describe('A run waiting on its documents on a phone', () => {
     await expect(tile.lineDiscuss).toHaveCount(0);
 
     await tile.lineClose.click();
-    await tile.work.closeConfirm.text.click();
-    await tile.work.closeConfirm.cancel.click();
+    await tile.work.closeAsk.root.click({ position: { x: 3, y: 3 } });
+    await tile.work.closeAsk.cancel.click();
+    await expect(tile.work.closeAsk.root).toHaveCount(0);
+    await expect(tile.lineClose).toBeFocused();
+    await expect(page).toHaveURL(projectAddress(project));
+
+    // The line's title under the layer drops the question alone.
+    await tile.lineClose.click();
+    await tile.lineTitle.click({ force: true });
+    await expect(tile.work.closeAsk.root).toHaveCount(0);
     await expect(tile.lineClose).toBeFocused();
     await expect(page).toHaveURL(projectAddress(project));
   });

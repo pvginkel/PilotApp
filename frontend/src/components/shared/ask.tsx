@@ -1,0 +1,181 @@
+/**
+ * The app's one question for every act that asks first (F67.1; ui-conventions.md, "One question
+ * for every act that asks first"), the mockup's `askOn()`, `placeAskPop()` and `dropAsk()`: a press
+ * on the act's button opens a popover under it, centred on it and 9px off it, kept 8px inside the
+ * window and over the button where the room under it is short, a triangle on its edge pointing at
+ * the button's middle. It holds the act and Cancel and no words, the act's button carrying them in
+ * its tooltip, and the button that asks keeps its hover's look while it asks (`asking`). Cancel has
+ * the focus as it opens; Cancel, Esc and a press anywhere outside the popover, that button's own
+ * included, drop it, the focus back on that button. While it stands a clear layer lies over the
+ * page under it: a press there drops the question and reaches nothing else, the page does not
+ * scroll under the wheel or a swipe, and nothing under the pointer shows its hover. A button gone,
+ * or out of sight, drops it. The act is a press that writes (F148), in the danger's colour where it
+ * stops work and leaves it stopped and the primary's where it starts or pauses work, with Pilot's
+ * mark where it starts Pilot's work (F59.3); while its press is on its way, Cancel is disabled and
+ * nothing drops the question. What the act's landing does to the question is its caller's: an act
+ * that takes its button away takes the question with it.
+ */
+
+import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react';
+import { createPortal } from 'react-dom';
+import type { LucideIcon } from 'lucide-react';
+import { BusyIcon } from '@/components/shared/busy-icon';
+import type { Ask } from '@/hooks/use-ask';
+import { useEscape } from '@/lib/keys';
+import { cn } from '@/lib/utils';
+
+interface AskPopProps<T extends HTMLElement> {
+  ask: Ask<T>;
+  /** The act's words on its button, its icon, and its colour. */
+  label: string;
+  icon: LucideIcon;
+  tone: 'danger' | 'primary';
+  /** The act's words in full, its button's tooltip. */
+  title: string;
+  /** The act starts Pilot's work. */
+  starts?: boolean;
+  /** The act's press is on its way. */
+  pending: boolean;
+  /** The act, pressed on its button. */
+  onAct: (button: HTMLButtonElement) => void;
+  /** The popover's; its act's is `<testId>.yes`, its Cancel's `<testId>.cancel` and the layer's `<testId>.layer`. */
+  testId: string;
+}
+
+/** The question, while `ask` has it open. */
+export function AskPop<T extends HTMLElement>(props: AskPopProps<T>) {
+  return props.ask.open ? <Question {...props} /> : null;
+}
+
+/** The popover's distance from its button, the least it keeps from the window's edge, and the least its pointer keeps from its corners, in pixels. */
+const GAP = 9;
+const EDGE = 8;
+const CORNER = 12;
+
+// The popover stands in the page's body, outside every pane that could cut it; a press in it, or on
+// the layer, reaches nothing the button that asks stands in.
+const kept = (event: SyntheticEvent) => event.stopPropagation();
+const KEPT = {
+  onClick: kept,
+  onAuxClick: kept,
+  onDoubleClick: kept,
+  onContextMenu: kept,
+  onPointerDown: kept,
+  onPointerUp: kept,
+  onMouseDown: kept,
+  onMouseUp: kept,
+  onTouchStart: kept,
+  onTouchEnd: kept,
+  onKeyUp: kept,
+};
+
+function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, starts = false, pending, onAct, testId }: AskPopProps<T>) {
+  const { button, drop, close } = ask;
+  const pop = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const waits = useRef(pending);
+  useLayoutEffect(() => {
+    waits.current = pending;
+  });
+  const dismiss = () => {
+    if (!waits.current) drop();
+  };
+  useEscape('menu', true, dismiss);
+
+  useLayoutEffect(() => {
+    place(pop.current!, button!);
+    cancel.current!.focus({ preventScroll: true });
+  }, [button]);
+
+  // It follows its button wherever the page moves it, and goes where the button goes or leaves the
+  // sight; meanwhile the page holds still under the wheel and a swipe.
+  useEffect(() => {
+    const own = pop.current!;
+    let frame = 0;
+    let last = '';
+    const follow = () => {
+      if (button === null || !button.isConnected) return close();
+      const box = button.getBoundingClientRect();
+      const now = [box.left, box.top, box.width, box.height, own.offsetWidth, own.offsetHeight, window.innerWidth, window.innerHeight].join();
+      if (now !== last) {
+        if (outOfSight(button)) return close();
+        last = now;
+        place(own, button);
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    const still = (event: Event) => event.preventDefault();
+    window.addEventListener('wheel', still, { passive: false });
+    window.addEventListener('touchmove', still, { passive: false });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('wheel', still);
+      window.removeEventListener('touchmove', still);
+    };
+  }, [button, close]);
+
+  return createPortal(
+    <div
+      className="ask"
+      {...KEPT}
+      // The page's keys are not the question's: Esc drops it here, as the shell's Esc would.
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        dismiss();
+      }}
+    >
+      <div className="ask-layer" onClick={dismiss} data-testid={`${testId}.layer`} />
+      <div ref={pop} className="ask-pop" role="dialog" aria-label={label} data-testid={testId}>
+        <button
+          type="button"
+          className={cn('btn btn-sm', tone === 'danger' ? 'btn-danger' : 'btn-primary')}
+          disabled={pending}
+          title={title}
+          onClick={(event) => onAct(event.currentTarget)}
+          data-testid={`${testId}.yes`}
+        >
+          <BusyIcon busy={pending} starts={starts}>
+            <Icon className="icon" aria-hidden="true" />
+          </BusyIcon>
+          {label}
+        </button>
+        <button ref={cancel} type="button" className="btn btn-sm" disabled={pending} onClick={dismiss} data-testid={`${testId}.cancel`}>
+          Cancel
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * The popover under its button and centred on it, kept inside the window, over the button where
+ * the room under it is short; its pointer at the button's middle, kept inside its corners.
+ */
+function place(pop: HTMLElement, anchor: HTMLElement): void {
+  const box = anchor.getBoundingClientRect();
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  const below = box.bottom + GAP + pop.offsetHeight <= height - EDGE;
+  const middle = box.left + box.width / 2;
+  const left = Math.max(EDGE, Math.min(width - pop.offsetWidth - EDGE, middle - pop.offsetWidth / 2));
+  pop.style.left = `${left}px`;
+  pop.style.top = `${below ? box.bottom + GAP : box.top - GAP - pop.offsetHeight}px`;
+  pop.style.setProperty('--arrow-x', `${Math.max(CORNER, Math.min(pop.offsetWidth - CORNER, middle - left))}px`);
+  pop.classList.toggle('above', !below);
+}
+
+/** A button out of sight: outside the window, or scrolled out of a pane that cuts it. */
+function outOfSight(element: HTMLElement): boolean {
+  const box = element.getBoundingClientRect();
+  if (box.width === 0 || box.right <= 0 || box.left >= window.innerWidth || box.bottom <= 0 || box.top >= window.innerHeight) return true;
+  for (let pane = element.parentElement; pane !== null && pane !== document.body; pane = pane.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(pane);
+    if (overflowX === 'visible' && overflowY === 'visible') continue;
+    const cut = pane.getBoundingClientRect();
+    if (box.bottom <= cut.top || box.top >= cut.bottom || box.right <= cut.left || box.left >= cut.right) return true;
+  }
+  return false;
+}
