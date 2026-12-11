@@ -25,15 +25,16 @@
  * named Close, kept on a phone as Undo is; it asks in the same question, its act's words its own, that answering
  * the run's documents no longer carries it on, and once it lands the focus is on the line's title, the line under the cancelled mark. Pilot's own work, the setup, the one job
  * drawn here (every other shows on the item it follows from, job.tsx), has no env chip and no Stop
- * or Resume (F26.3, F59.1), and Retry where Resume is once it stopped or failed: a fresh job for
- * the same trigger at the project's next place, disabled while the project is archived. Retried, it
+ * or Resume (F26.3, F59.1), and Retry where Resume is once it stopped or failed, asking first in
+ * the same question, its act Retry: a fresh job for the same trigger at the project's next place,
+ * disabled while the project is archived. Retried, it
  * is drawn here no more: its line stands for it (item.tsx, F26.4). The row leads with the progress button once its run published its steps,
  * the plan's donut and the first step in progress, opening their list (F145.2, F145.3), until the
  * list is emptied; a job publishes none. A tile with nothing for the row has no row. Once this
  * browser's Stop or Resume swaps the two, the keyboard focus on the button that went goes to the
  * other, Resume or Stop's icon, and once its Retry or its Close lands, to the line that takes the tile's place
  * (item.tsx); a swap another browser's act made moves no focus, and a refused act gives it back to
- * the button pressed, Resume, Retry, or the question's Stop or Close for good. Stop's act's words tell a running item that its turn
+ * the button pressed, Resume, or the question's Stop, Close for good or Retry. Stop's act's words tell a running item that its turn
  * ends where it is, and no other (status-labels.ts).
  */
 
@@ -58,7 +59,7 @@ import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import { offersRetry, offersStop, RESUMABLE, useClose, useResume, useRetry, useStop } from '@/hooks/use-work-acts';
 import type { components } from '@/lib/api/generated/types';
 import { cn } from '@/lib/utils';
-import { CLOSE_WORDS, LINE_CLOSE_WORDS, progressStepMark, stopActWords, workLine } from '@/lib/utils/status-labels';
+import { CLOSE_WORDS, LINE_CLOSE_WORDS, progressStepMark, RETRY_WORDS, stopActWords, workLine } from '@/lib/utils/status-labels';
 
 type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 
@@ -325,27 +326,46 @@ function Resume({ item, handoff }: { item: TimelineItem; handoff: Handoff }) {
   );
 }
 
-/** A job's Retry, where a worker's Resume is; disabled while the project is archived, which the API refuses until Bring back; it starts Pilot's work (F59.3). */
+/**
+ * A job's Retry, where a worker's Resume is, asking first in the one question under it, its act
+ * Retry in the primary; disabled while the project is archived, which the API refuses until Bring
+ * back. The act starts Pilot's work, so it carries the job's mark, Retry, which only asks, keeping
+ * its own (F59.3).
+ */
 function Retry({ item, focus }: { item: TimelineItem; focus: LineFocus }) {
   const { id: projectId } = useShownProject();
   const { act, pending } = useRetry(item.id);
   const archived = useArchived(projectId);
+  const ask = useAsk();
+  const { anchor } = ask;
   return (
-    <button
-      type="button"
-      className="btn btn-sm btn-primary"
-      disabled={pending || archived}
-      onClick={(event) => {
-        focus.start(event.currentTarget);
-        void act(event.currentTarget).then(focus.land);
-      }}
-      data-testid="timeline.work.retry"
-    >
-      <BusyIcon busy={pending} starts>
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={cn('btn btn-sm btn-primary', ask.open && 'asking')}
+        disabled={archived}
+        {...ask.trigger}
+        data-testid="timeline.work.retry"
+      >
         <RotateCw className="icon" aria-hidden="true" />
-      </BusyIcon>
-      Retry
-    </button>
+        Retry
+      </button>
+      <AskPop
+        ask={ask}
+        label="Retry"
+        icon={RotateCw}
+        tone="primary"
+        title={RETRY_WORDS}
+        starts
+        pending={pending}
+        onAct={(pressed) => {
+          focus.start(pressed);
+          void act(pressed).then(focus.land);
+        }}
+        testId="timeline.work.retry-ask"
+      />
+    </>
   );
 }
 

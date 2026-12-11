@@ -2,26 +2,31 @@
  * The strip under an opened document's head while the document is Pilot's (F28.9), gold as the gold
  * bar is: Pilot's mark, what Pilot does on it in a sentence, linking the work item doing it or the
  * run's document awaiting the person's answer, and *Stop and take over* while something of Pilot's
- * on it runs. The take-over stops, by the person, what holds the document, and the document is
- * theirs on the read that follows it, a press that writes (F148); a refusal is the query client's
- * toast, the API's words. Its
- * form events are `overlay.take-over`'s. While the document awaits its read, a read one waits on
+ * on it runs. It asks first, in the app's one question under it (F67.1; ask.tsx), its act *Stop
+ * and take over* in the danger's colour, with the button's tooltip for its own. The act stops, by
+ * the person, what holds the document, and the document is theirs on the read that follows it,
+ * which takes the strip away and the question with it, a press that writes (F148); a refusal is the
+ * query client's toast, the API's words, the question standing. Its form events are
+ * `overlay.take-over`'s. While the document awaits its read, a read one waits on
  * another document of its run, or the run holding its blocks waits on the person, there is no Stop.
  */
 
 import { Link } from '@tanstack/react-router';
 import { Square } from 'lucide-react';
+import { AskPop } from '@/components/shared/ask';
 import { Avatar } from '@/components/shared/avatar';
-import { BusyIcon } from '@/components/shared/busy-icon';
+import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { usePress } from '@/hooks/use-press';
 import { useShownProject } from '@/hooks/use-project-address';
 import type { PilotsWork } from '@/hooks/use-timeline';
 import { usePostItemsTakeOverByItemId } from '@/lib/api/generated/hooks';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
+import { cn } from '@/lib/utils';
 import { pilotsStripWords } from '@/lib/utils/status-labels';
 
 const FORM = 'overlay.take-over';
+const WORDS = 'Stop Pilot’s work on it: the document is yours then';
 
 interface PilotStripProps {
   itemId: string;
@@ -100,8 +105,10 @@ function stops(doing: PilotsWork['doing']): boolean {
 function TakeOver({ itemId }: { itemId: string }) {
   const takeOver = usePostItemsTakeOverByItemId();
   const press = usePress();
+  const ask = useAsk();
+  const { anchor } = ask;
   const fields = { item: itemId };
-  // From the click until the document is read back as the person's, which takes the strip away.
+  // From the act's press until the document is read back as the person's, which takes the strip away.
   const busy = press.held !== null || takeOver.isPending || takeOver.isSuccess;
   const take = () => {
     press.run(() => {
@@ -113,18 +120,28 @@ function TakeOver({ itemId }: { itemId: string }) {
     });
   };
   return (
-    <button
-      type="button"
-      className="gold-btn"
-      onClick={take}
-      disabled={busy}
-      title="Stop Pilot’s work on it: the document is yours then"
-      data-testid="overlay.pilot-strip.stop"
-    >
-      <BusyIcon busy={busy}>
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={cn('gold-btn', ask.open && 'asking')}
+        {...ask.trigger}
+        title={WORDS}
+        data-testid="overlay.pilot-strip.stop"
+      >
         <Square className="icon" aria-hidden="true" />
-      </BusyIcon>
-      Stop and take over
-    </button>
+        Stop and take over
+      </button>
+      <AskPop
+        ask={ask}
+        label="Stop and take over"
+        icon={Square}
+        tone="danger"
+        title={WORDS}
+        pending={busy}
+        onAct={take}
+        testId="overlay.pilot-strip.stop-ask"
+      />
+    </>
   );
 }

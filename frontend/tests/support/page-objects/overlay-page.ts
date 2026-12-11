@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
+import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
 import { topUnder } from '../landing';
 import { alertParts, blockParts, documentNoteParts, settledHeadParts, settledParts } from './timeline-page';
@@ -49,9 +50,9 @@ export class OverlayPage {
   readonly copy: Locator;
   /**
    * Pilot's job on the document's item in its head (F28.10), in whichever form it stands, as
-   * `TimelinePage.item(id).job` has it, `data-form` and `data-state` on its root.
+   * `TimelinePage.item(id).job` has it, `data-form` and `data-state` on its root, and Retry's question.
    */
-  readonly job: { root: Locator; pulse: Locator; retry: Locator };
+  readonly job: { root: Locator; pulse: Locator; retry: Locator; retryAsk: ReturnType<typeof askOf> };
   /** The head's Undo, while the record offers it (F14.1). */
   readonly undo: Locator;
   readonly body: Locator;
@@ -69,15 +70,15 @@ export class OverlayPage {
   readonly failed: Locator;
   /** A registered document's body while it awaits its read. */
   readonly unread: Locator;
-  /** The strip under the head while the document is Pilot's (F28.9). */
-  readonly strip: { root: Locator; text: Locator; link: Locator; stop: Locator };
+  /** The strip under the head while the document is Pilot's (F28.9), and its Stop's question: its act Stop and take over and Cancel. */
+  readonly strip: { root: Locator; text: Locator; link: Locator; stop: Locator; stopAsk: ReturnType<typeof askOf> };
   /** The foot's Cancel of a document a run of Pilot's put to the person (F28.9): its line, the line's links, its button. */
   readonly cancel: {
     line: Locator;
     links: Locator;
     button: Locator;
-    /** The Cancel's question, in its button's place: its words, Confirm and Keep. */
-    confirm: { root: Locator; text: Locator; yes: Locator; keep: Locator };
+    /** The Cancel's question, the app's one question under its button: its act End that work and Cancel. */
+    ask: ReturnType<typeof askOf>;
   };
   readonly foot: Locator;
   readonly done: Locator;
@@ -128,6 +129,7 @@ export class OverlayPage {
       root: this.head.getByTestId('overlay.job'),
       pulse: this.head.getByTestId('overlay.job.pulse'),
       retry: this.head.getByTestId('overlay.job.retry'),
+      retryAsk: askOf(page, 'overlay.job.retry-ask'),
     };
     this.undo = this.head.getByTestId('overlay.undo');
     this.body = this.root.getByTestId('overlay.body');
@@ -148,18 +150,14 @@ export class OverlayPage {
       text: strip.getByTestId('overlay.pilot-strip.text'),
       link: strip.getByTestId('overlay.pilot-strip.link'),
       stop: strip.getByTestId('overlay.pilot-strip.stop'),
+      stopAsk: askOf(page, 'overlay.pilot-strip.stop-ask'),
     };
     this.foot = this.root.getByTestId('overlay.foot');
     this.cancel = {
       line: this.foot.getByTestId('overlay.cancel.line'),
       links: this.foot.getByTestId('overlay.cancel.link'),
       button: this.foot.getByTestId('overlay.cancel'),
-      confirm: {
-        root: this.foot.getByTestId('overlay.cancel.confirm'),
-        text: this.foot.getByTestId('overlay.cancel.confirm.text'),
-        yes: this.foot.getByTestId('overlay.cancel.confirm.yes'),
-        keep: this.foot.getByTestId('overlay.cancel.confirm.keep'),
-      },
+      ask: askOf(page, 'overlay.cancel-ask'),
     };
     this.done = this.root.getByTestId('overlay.done');
     this.doneTime = this.root.getByTestId('overlay.done.time');

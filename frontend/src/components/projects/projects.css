@@ -36,7 +36,8 @@
   /* The status line at most two lines, ellipsized (F1.1); a word longer than the line breaks. */
   .tab-status .tab-step { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   /* The project's status after its name's last word (F1.3), the pause or the play glyph in its
-     place under the pointer and the focus (F141.2); the running glyph is the dot, pulsing. The
+     place under the pointer and the focus, and on the hover's tint while it asks (F141.2;
+     status-icon.tsx); the running glyph is the dot, pulsing. The
      name ends in the icon's room, which no line break parts from its last word, and the icon
      stands back into that room, taking none of its own: so no line holds the icon alone. Its
      other margins keep the name's line at its height. */
@@ -53,12 +54,12 @@
     vertical-align: middle;
   }
   .status-icon[role="button"] { cursor: pointer; }
-  .status-icon[role="button"]:hover { background: hsl(var(--muted-foreground) / 0.15); color: hsl(var(--foreground)); }
+  .status-icon[role="button"]:is(:hover, .asking) { background: hsl(var(--muted-foreground) / 0.15); color: hsl(var(--foreground)); }
   .status-icon:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -1px; }
   .status-icon > span { display: grid; place-items: center; }
   .status-icon .glyph-hover { display: none; }
-  .status-icon[role="button"]:focus-visible .glyph-rest { display: none; }
-  .status-icon[role="button"]:focus-visible .glyph-hover { display: grid; }
+  .status-icon[role="button"]:is(:focus-visible, .asking) .glyph-rest { display: none; }
+  .status-icon[role="button"]:is(:focus-visible, .asking) .glyph-hover { display: grid; }
   /* Under the pointer only where it hovers: a phone keeps :hover on what it tapped, and would show
      the next action's glyph in the status's place. */
   @media (hover: hover) {

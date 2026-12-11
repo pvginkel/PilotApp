@@ -3,7 +3,9 @@
  * while Pilot writes or while the draft names no slug, never held back by an ask the draft leaves
  * open, and never in the head; once the project can be created, a box with a border, as wide as what
  * it holds and centred, scrolling with the chat, the button left of its muted line at the small size
- * off a phone and above it on one. Pressed, the timeline opens at once with the opening first, the person's words, the draft's copy
+ * off a phone and above it on one. Pressed, it asks first, in the app's one question (F67.1), its act
+ * Create project in the primary with the job's mark under the mouse (F59.3), Cancel, Esc and a
+ * press outside only dismissing it. Its act pressed, the timeline opens at once with the opening first, the person's words, the draft's copy
  * and the material the definition chat attached on it (F48.2, F18.1, F18.2), the head the open
  * project's and the panel's tabs Chat and Documents, the project document first under Documents
  * (F37.4). The Chat tab shows the definition chat above its line, with no label (F130.1), and
@@ -12,7 +14,8 @@
  * quiet done line once its turn ends. A job placed while it runs, the one after a worker's turn,
  * waits its turn behind it, on the worker's line, its session log saying so, and goes on once the
  * setup's turn ends (F59.1, F59.2).
- * Failed, it offers Retry where a worker's Resume is: a fresh setup at the project's next place,
+ * Failed, it offers Retry where a worker's Resume is, asking first, its act Retry with the job's
+ * mark: a fresh setup at the project's next place,
  * the failed one its line from then on, quiet as a done work item's, an orange triangle before its
  * title, the focus on that title, and its session log's tail saying how it failed and that it was
  * retried, the words opening the retry's log; a running or done job offers none (D2, F26.4). Dead at the quota wall, it offers none while its nudge is
@@ -31,6 +34,7 @@ import { rawTurn, type Controller } from '../support/controller';
 import { cssColour } from '../support/contrast';
 import { expectConsoleError, makeUnique, makeUniqueToken, waitTestEvent } from '../support/helpers';
 import { slowNetwork } from '../support/network';
+import { heardClicks } from '../support/steps';
 import type { ChatPage } from '../support/page-objects/chat-page';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
@@ -194,6 +198,58 @@ test.describe('Create project', () => {
     await expect(definitionChat.createLine).toHaveText(READY);
     await expect(anywhere).toHaveCount(1);
     await expect(projectHead.root.getByTestId('project.create')).toHaveCount(0);
+  });
+
+  test('asks first in the one question under it, its act Create project in the primary with the job’s mark, the button only asking; Cancel, Esc and a press outside only dismiss it, the focus back on the button, and nothing is created', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+    controller,
+    chats,
+    definitionChat,
+  }) => {
+    const me = await people.signIn();
+    const { id } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
+    const button = definitionChat.createButton;
+    const ask = definitionChat.createAsk;
+    const address = page.url();
+    // The button only asks: under the mouse its plus stays.
+    await button.hover();
+    await expect(button.locator('.job-glyph')).toHaveCount(0);
+    await expect(button.locator('.lucide-plus')).toBeVisible();
+
+    await button.click();
+    await expect(ask.root).toHaveText('Create projectCancel');
+    await expect(ask.yes).toHaveClass(/\bbtn-primary\b/);
+    await expect(ask.yes).toHaveAttribute('title', HOW);
+    await expect(ask.cancel).toBeFocused();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // Its act places the setup, Pilot's work: under the mouse its plus gives way to the job's mark (F59.3).
+    await ask.yes.hover();
+    await expect(ask.yes.locator('.job-glyph')).toBeVisible();
+    await expect(ask.yes.locator('.lucide-plus')).toBeHidden();
+
+    const clicks = await heardClicks(page);
+    for (const dismiss of [
+      () => ask.cancel.click(),
+      () => page.keyboard.press('Escape'),
+      // The composer's Send and the head's menu, under the layer.
+      () => definitionChat.send.click({ force: true }),
+      () => projectHead.menuButton.click({ force: true }),
+    ]) {
+      if ((await ask.root.count()) === 0) await button.click();
+      await expect(ask.cancel).toBeFocused();
+      const heard = await clicks();
+      await dismiss();
+      await expect(ask.root).toHaveCount(0);
+      await expect(button).toBeFocused();
+      expect(await clicks()).toBe(heard);
+      expect(page.url()).toBe(address);
+      await expect(projectHead.menu).toHaveCount(0);
+    }
+    expect((await projects.head(id)).state).toBe('draft');
+    await expect(definitionChat.createReady).toBeVisible();
   });
 
   test('stands at the chat’s end, scrolling with it: a box with a border, as wide as what it holds and centred, the button left of its muted line at the small size', async ({
@@ -574,13 +630,26 @@ test.describe('The setup', () => {
     // Failed, it can be acted on, which "N open above" counts; retried, no more.
     await expect(setup.root).toHaveAttribute('data-actionable', 'true');
 
-    // It starts Pilot's work: under the mouse its icon gives way to the job's mark (F59.3).
+    // It asks first, its act Retry in the primary; the act starts Pilot's work, so under the mouse
+    // its icon gives way to the job's mark, Retry's own icon staying (F59.3).
     await setup.work.retry.hover();
-    await expect(setup.work.retry.locator('.job-glyph')).toBeVisible();
-    await expect(setup.work.retry.locator('.lucide-rotate-cw')).toBeHidden();
+    await expect(setup.work.retry.locator('.job-glyph')).toHaveCount(0);
+    await setup.work.retry.click();
+    await expect(setup.work.retryAsk.root).toHaveText('RetryCancel');
+    await expect(setup.work.retryAsk.yes).toHaveClass(/\bbtn-primary\b/);
+    await expect(setup.work.retryAsk.yes).toHaveAttribute('title', 'Retry the job: Pilot runs a fresh one for the same trigger');
+    await expect(setup.work.retryAsk.cancel).toBeFocused();
+    await setup.work.retryAsk.yes.hover();
+    await expect(setup.work.retryAsk.yes.locator('.job-glyph')).toBeVisible();
+    await expect(setup.work.retryAsk.yes.locator('.lucide-rotate-cw')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(setup.work.retryAsk.root).toHaveCount(0);
+    await expect(setup.work.retry).toBeFocused();
+    expect((await projects.work(id, setupId)).retried).toBeNull();
 
     const restarted = await chats.opening(id, slug);
     await setup.work.retry.click();
+    await setup.work.retryAsk.yes.click();
     const again = await restarted();
     // Retried, the tile is its line, as a done work item's: quiet, the triangle in the warning's
     // colour its icon, its title the link to its session log, with the focus Retry had.
@@ -679,7 +748,7 @@ async function readyBoxes(timeline: TimelinePage) {
 }
 
 test.describe('The pause at Create', () => {
-  test('pausing while the setup runs, a work item placed meanwhile held; paused once its turn ends, the ready box at the timeline’s foot, gone at its Resume, which lets the work item go on; a person’s pause shows none; Create project and the Resume each the job’s mark under the mouse', async ({
+  test('pausing while the setup runs, a work item placed meanwhile held; paused once its turn ends, the ready box at the timeline’s foot, gone at its Resume, which lets the work item go on; a person’s pause shows none; the Resume the job’s mark under the mouse', async ({
     page,
     people,
     projects,
@@ -693,10 +762,6 @@ test.describe('The pause at Create', () => {
     const me = await people.signIn();
     const { id, title, slug } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
     const started = await chats.opening(id, slug);
-    // Create project places the setup, Pilot's work: under the mouse its plus gives way to the job's mark (F59.3).
-    await definitionChat.createButton.hover();
-    await expect(definitionChat.createButton.locator('.job-glyph')).toBeVisible();
-    await expect(definitionChat.createButton.locator('.lucide-plus')).toBeHidden();
     await definitionChat.create();
     const session = await started();
     const setupId = (await projects.timeline(id)).items.find((item) => item.work?.pilots_own)!.id;
@@ -753,6 +818,7 @@ test.describe('The pause at Create', () => {
     // The first resume took the box away for good: a person's pause shows none.
     const paused = projectList.written(id, 'paused');
     await icon.root.click();
+    await projectList.pauseAsk.yes.click();
     await paused;
     await expect(icon.root).toHaveAttribute('data-status', /^paus/);
     expect((await projects.timeline(id)).ready_after).toBeNull();

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent } from '@/lib/test/test-events';
+import { askOf } from '../ask';
 import { waitForUiState, waitTestEvent } from '../helpers';
 import { projectAddress } from '../projects';
 
@@ -7,7 +8,7 @@ type Group = 'others' | 'finished';
 
 /**
  * The project list in the side column (F1), or on a phone in the home (F98.6), a tab's status icon,
- * the pause (F1.3, F141), the plus that starts a new project (F46.1), and the archived projects it
+ * the pause and its question (F1.3, F141), the plus that starts a new project (F46.1), and the archived projects it
  * opens (D012, F128.2).
  */
 export class ProjectListPage {
@@ -21,6 +22,8 @@ export class ProjectListPage {
   readonly archived: Locator;
   readonly archivedBack: Locator;
   readonly empty: Locator;
+  /** The question a tab's status icon opens (F141.2), the app's one question under it: its act Pause or Resume and Cancel. */
+  readonly pauseAsk: ReturnType<typeof askOf>;
 
   constructor(private readonly page: Page) {
     this.head = page.getByTestId('projects.head');
@@ -33,6 +36,7 @@ export class ProjectListPage {
     this.archived = page.getByTestId('projects.archived');
     this.archivedBack = page.getByTestId('projects.archived.back');
     this.empty = page.getByTestId('projects.empty');
+    this.pauseAsk = askOf(page, 'projects.tab.pause-ask');
   }
 
   /** Opens a project at its own address, once the person and the list are read. */

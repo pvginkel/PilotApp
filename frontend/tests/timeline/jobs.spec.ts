@@ -4,7 +4,9 @@
  * Pilot's mark and its title, shown always and adding no height, a work item's quiet line's
  * included, the job after its run's turn; once ended, Pilot's mark among the
  * line's actions, first, under the mouse; failed or stopped, the button in the destructive colour
- * saying so, with Retry beside it, whose job then stands in its place. An open card carries it in
+ * saying so, with Retry beside it, asking first in the app's one question (F26.8, F67.1), its act
+ * Retry in the primary with the job's mark under the mouse (F59.3), whose job then stands in its
+ * place. An open card carries it in
  * its head after the time, its dot going with it where the head wraps. Each opens the job's session log, which still opens at its address
  * reached cold. On a phone a running job's button takes a row under the line's title, the ended
  * mark is left to the item's view, and the menu of a line with nothing behind it offers the job
@@ -120,7 +122,7 @@ test.describe('Pilot’s job on a line', () => {
     await expect(sessionLog.tail).toHaveAttribute('data-mark', 'ended');
   });
 
-  test('failed, says so in the destructive colour with Retry beside it; Retry puts the fresh job in its place, the focus on its button from the keyboard, and neither has a line of its own', async ({
+  test('failed, says so in the destructive colour with Retry beside it, asking first, its act Retry in the primary with the job’s mark; the act puts the fresh job in its place, the focus on its button from the keyboard, and neither has a line of its own', async ({
     page,
     people,
     projects,
@@ -151,12 +153,23 @@ test.describe('Pilot’s job on a line', () => {
     await expect(job.root).toHaveCSS('color', await destructive(page));
     await expect(job.retry).toBeVisible();
     await expect(job.retry).toHaveText('Retry');
-    // It starts Pilot's work: under the mouse its icon gives way to the job's mark (F59.3).
+    // It only asks: under the mouse its icon stays.
     await job.retry.hover();
-    await expect(job.retry.locator('.job-glyph')).toBeVisible();
-    await expect(job.retry.locator('.lucide-rotate-cw')).toBeHidden();
-    await away(page);
+    await expect(job.retry.locator('.job-glyph')).toHaveCount(0);
     await expect(job.retry.locator('.lucide-rotate-cw')).toBeVisible();
+    await job.retry.click();
+    await expect(job.retryAsk.root).toHaveText('RetryCancel');
+    await expect(job.retryAsk.yes).toHaveClass(/\bbtn-primary\b/);
+    await expect(job.retryAsk.yes).toHaveAttribute('title', 'Retry the job: Pilot runs a fresh one for the same trigger');
+    await expect(job.retryAsk.cancel).toBeFocused();
+    // Its act starts Pilot's work: under the mouse its icon gives way to the job's mark (F59.3).
+    await job.retryAsk.yes.hover();
+    await expect(job.retryAsk.yes.locator('.job-glyph')).toBeVisible();
+    await expect(job.retryAsk.yes.locator('.lucide-rotate-cw')).toBeHidden();
+    await job.retryAsk.cancel.click();
+    await expect(job.retryAsk.root).toHaveCount(0);
+    await expect(job.retry).toBeFocused();
+    await away(page);
     // The error is its session log's to say.
     await job.root.click();
     await expect(sessionLog.tail).toHaveAttribute('data-mark', 'failed');
@@ -167,12 +180,15 @@ test.describe('Pilot’s job on a line', () => {
     const restarted = await chats.opening(project);
     await job.retry.focus();
     await page.keyboard.press('Enter');
+    await expect(job.retryAsk.cancel).toBeFocused();
+    await job.retryAsk.yes.press('Enter');
     await restarted();
     const retryId = await jobIn(projects, project, [failedId]);
     await expect(job.root).toHaveAttribute('href', sessionLogAddress(project, retryId));
     await expect(job.root).toHaveAttribute('data-form', 'running');
     await expect(job.root).toBeFocused();
     await expect(job.retry).toHaveCount(0);
+    await expect(job.retryAsk.root).toHaveCount(0);
     await expect(timeline.item(failedId).root).toHaveCount(0);
     await expect(timeline.item(retryId).root).toHaveCount(0);
     expect((await projects.work(project, failedId)).retried?.id).toBe(retryId);
@@ -181,7 +197,7 @@ test.describe('Pilot’s job on a line', () => {
     expect([failed.done?.cause, failed.done?.by?.handle, failed.done?.undo]).toEqual(['cancelled', me.handle, false]);
   });
 
-  test('a Retry the API refuses, pressed from the keyboard, has the focus back once it is enabled again, and the failed job stands as it stood', async ({
+  test('a Retry the API refuses, its act pressed from the keyboard, has the focus back on the act once it is enabled again, and the failed job stands as it stood', async ({
     page,
     people,
     projects,
@@ -205,14 +221,15 @@ test.describe('Pilot’s job on a line', () => {
     await expect(job.root).toHaveAttribute('data-form', 'failed');
 
     // The browser's session now lacks the editor role, and the API refuses the Retry.
-    await job.retry.focus();
+    await job.retry.click();
+    await job.retryAsk.yes.focus();
     await expectConsoleError(page, /403/);
     await people.withoutRole({ subject });
     const refused = waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === 'timeline.retry' && event.phase === 'error');
     await page.keyboard.press('Enter');
     await refused;
-    await expect(job.retry).toBeEnabled();
-    await expect(job.retry).toBeFocused();
+    await expect(job.retryAsk.yes).toBeEnabled();
+    await expect(job.retryAsk.yes).toBeFocused();
     await people.firstSignIn({ subject });
     await expect(job.root).toHaveAttribute('data-form', 'failed');
     await expect(job.root).toHaveAttribute('href', sessionLogAddress(project, failedId));
@@ -492,6 +509,7 @@ test.describe('Pilot’s job in what opens', () => {
 
     const restarted = await chats.opening(project);
     await job.retry.click();
+    await job.retryAsk.yes.click();
     const again = await restarted();
     const retryId = await jobIn(projects, project, [failedId]);
     await expect(job.root).toHaveAttribute('href', sessionLogAddress(project, retryId));

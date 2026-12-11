@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent, UiStateTestEvent } from '@/lib/test/test-events';
+import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
 
 /**
@@ -59,6 +60,8 @@ export class ChatPage {
   readonly createReady: Locator;
   readonly createButton: Locator;
   readonly createLine: Locator;
+  /** Create project's question, the app's one question under its button: its act Create project and Cancel. */
+  readonly createAsk: ReturnType<typeof askOf>;
 
   constructor(
     private readonly page: Page,
@@ -102,12 +105,14 @@ export class ChatPage {
     this.createReady = this.root.getByTestId('project.create-ready');
     this.createButton = this.createReady.getByTestId('project.create');
     this.createLine = this.createReady.getByTestId('project.create-ready.line');
+    this.createAsk = askOf(page, 'project.create-ask');
   }
 
-  /** Presses Create project, done once the head is read again: the open project's. */
+  /** Presses Create project and its question's act, done once the head is read again: the open project's. */
   async create(): Promise<void> {
     const done = waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === 'project.create' && event.phase === 'success');
     await this.createButton.click();
+    await this.createAsk.yes.click();
     await done;
   }
 

@@ -5,10 +5,11 @@
  * colour, and opened its controls take nothing, *Send answers* waiting on it; with every other block
  * answered, the document is Pilot's line, "Doing it" going to that work item (F13.7), and opened it
  * reads only under the gold strip, its blocks drawn whole, which links that work item and offers
- * *Stop and take over*, the take-over stopping that work; while the run doing it waits on the
- * person's answer to a document it registered, the strip links that document instead, with no Stop,
- * and that document's Cancel, which asks first in its own place, naming the documents it closes and
- * what it gives back, ends the run, the action the person's again at once (F28.9). Once the
+ * *Stop and take over*, asking first in the app's one question (F67.1), its act in the danger's
+ * colour stopping that work; while the run doing it waits on the person's answer to a document it
+ * registered, the strip links that document instead, with no Stop, and that document's Cancel, which
+ * asks first in the same question, its act End that work, whose words name the documents it closes
+ * and what it gives back (D211), ends the run, the action the person's again at once (F28.9). Once the
  * work doing it fails or is stopped, the action is the person's again, live, unfolded with its
  * controls, its head saying Pilot's work left it undone, and their Done marks it done as any
  * action's Done, the claim gone; while that work is in flight the server takes no Done on it (DB
@@ -376,13 +377,14 @@ test.describe('A claimed action', () => {
     await expect(action.claim).toHaveCount(0);
   });
 
-  test('opened while the work doing it runs, Stop and take over on its strip stops that work, and the action is the person’s, live, its head saying Pilot’s work left it undone, its Done marking it done', async ({
+  test('opened while the work doing it runs, Stop and take over on its strip asks first, its act in the danger’s colour, Cancel, Esc and a press outside leaving the work running; the act stops that work, and the action is the person’s, live, its head saying Pilot’s work left it undone, its Done marking it done', async ({
     people,
     projects,
     controller,
     chats,
     overlay,
     deploymentSse,
+    page,
   }) => {
     const { project, document, rotating } = await claimed({ people, projects, controller, chats });
     await projects.answer(document, 'D1', 'Friday');
@@ -391,9 +393,36 @@ test.describe('A claimed action', () => {
     await expect(overlay.strip.root).toHaveAttribute('data-doing', 'doing');
     const action = overlay.blockAt('A1');
     await expect(action.done).toBeDisabled();
+    const ask = overlay.strip.stopAsk;
 
     await overlay.strip.stop.click();
+    await expect(ask.root).toHaveText('Stop and take overCancel');
+    await expect(ask.yes).toHaveClass(/\bbtn-danger\b/);
+    await expect(ask.yes).toHaveAttribute('title', 'Stop Pilot’s work on it: the document is yours then');
+    await expect(ask.yes.locator('svg')).toHaveClass(/\blucide-square\b/);
+    await expect(ask.cancel).toBeFocused();
+    await expect(overlay.strip.stop).toHaveAttribute('aria-expanded', 'true');
+    const address = page.url();
+    for (const dismiss of [
+      () => ask.cancel.click(),
+      () => page.keyboard.press('Escape'),
+      // The strip's link to the work item, under the layer.
+      () => overlay.strip.link.click({ force: true }),
+    ]) {
+      if ((await ask.root.count()) === 0) await overlay.strip.stop.click();
+      await expect(ask.cancel).toBeFocused();
+      await dismiss();
+      await expect(ask.root).toHaveCount(0);
+      await expect(overlay.strip.stop).toBeFocused();
+      expect(page.url()).toBe(address);
+    }
+    await expect(overlay.root).toBeVisible();
+    expect((await projects.work(project, rotating)).state).toBe('running');
+
+    await overlay.strip.stop.click();
+    await ask.yes.click();
     await expect(overlay.strip.root).toHaveCount(0);
+    await expect(ask.root).toHaveCount(0);
     await expect(action.done).toBeEnabled();
     await expect(action.undone).toBeVisible();
     expect((await projects.work(project, rotating)).state).toBe('stopped');
@@ -403,7 +432,7 @@ test.describe('A claimed action', () => {
     await expect(overlay.send).toBeEnabled();
   });
 
-  test('while the run doing it waits on the person’s answer to a document it registered, its document opened says so on the strip and links that document, with no Stop; that document’s Cancel, saying it is part of the work on the first and naming the action, asks first in its place, Keep and Esc leaving the run as it was, and confirmed closes it, and the action is the person’s, live, its head saying Pilot’s work left it undone', async ({
+  test('while the run doing it waits on the person’s answer to a document it registered, its document opened says so on the strip and links that document, with no Stop; that document’s Cancel, saying it is part of the work on the first and naming the action, asks first in the one question, its act End that work in the danger’s colour naming what it closes and gives back, Cancel, Esc and a press outside leaving the run as it was, and the act closes it, and the action is the person’s, live, its head saying Pilot’s work left it undone', async ({
     people,
     projects,
     controller,
@@ -431,33 +460,39 @@ test.describe('A claimed action', () => {
     await expect(overlay.cancel.line).toHaveText(`Pilot asks this as part of its work on ${CUT_OVER_TITLE}.`);
     await expect(overlay.cancel.links).toHaveAttribute('href', documentAddress(project, document));
     await expect(overlay.cancel.button).toHaveText(`Cancel and take back “${TOKEN}”`);
-    // It asks first, in the button's place, Keep focused: Keep and Esc each leave the run as it was.
+    // It asks first, in the one question under the button, Cancel focused: Cancel, Esc and a press
+    // outside each leave the run as it was, the focus back on the button.
+    const ask = overlay.cancel.ask;
     await overlay.cancel.button.click();
-    await expect(overlay.cancel.button).toHaveCount(0);
-    await expect(overlay.cancel.confirm.text).toHaveText(
-      `End that work? This document closes for good, with no Undo, and “${TOKEN}” is yours again.`,
-    );
-    await expect(overlay.cancel.confirm.yes).toHaveText('Confirm');
-    await expect(overlay.cancel.confirm.keep).toHaveText('Keep');
-    await expect(overlay.cancel.confirm.keep).toBeFocused();
+    await expect(ask.root).toHaveText('End that workCancel');
+    await expect(ask.yes).toHaveClass(/\bbtn-danger\b/);
+    await expect(ask.yes).toHaveAttribute('title', `End that work: this document closes for good, with no Undo, and “${TOKEN}” is yours again`);
+    await expect(ask.yes.locator('svg')).toHaveClass(/\blucide-x\b/);
+    await expect(ask.cancel).toBeFocused();
+    await expect(overlay.cancel.button).toBeVisible();
     await expect(overlay.cancel.line).toBeVisible();
-    await overlay.cancel.confirm.keep.click();
-    await expect(overlay.cancel.confirm.root).toHaveCount(0);
+    await ask.cancel.click();
+    await expect(ask.root).toHaveCount(0);
     await expect(overlay.cancel.button).toBeFocused();
     await overlay.cancel.button.press('Enter');
-    await expect(overlay.cancel.confirm.keep).toBeFocused();
+    await expect(ask.cancel).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(overlay.cancel.confirm.root).toHaveCount(0);
+    await expect(ask.root).toHaveCount(0);
+    await expect(overlay.cancel.button).toBeFocused();
+    // The line's link to the first document, under the layer.
+    await overlay.cancel.button.click();
+    await overlay.cancel.links.click({ force: true });
+    await expect(ask.root).toHaveCount(0);
     await expect(overlay.cancel.button).toBeFocused();
     await expect(page).toHaveURL(documentAddress(project, asking));
     expect((await projects.item(project, asking)).done).toBeNull();
     expect((await projects.item(project, document)).pilots_work?.doing).toBe('waiting_on_answer');
 
     await overlay.cancel.button.click();
-    await overlay.cancel.confirm.yes.click();
+    await ask.yes.click();
     await expect(overlay.done).toBeVisible();
     await expect(overlay.cancel.button).toHaveCount(0);
-    await expect(overlay.cancel.confirm.root).toHaveCount(0);
+    await expect(ask.root).toHaveCount(0);
     const cancelled = (await projects.item(project, asking)).done;
     expect([cancelled?.cause, cancelled?.undo]).toEqual(['cancelled', false]);
 
@@ -500,12 +535,13 @@ test.describe('A claimed action', () => {
     await expect(overlay.cancel.links.nth(1)).toHaveAttribute('href', documentAddress(project, others[0]));
     await expect(overlay.cancel.button).toHaveText(`Cancel and take back “${TOKEN}” and “${ROLL_OUT_TITLE}”`);
     await overlay.cancel.button.click();
-    await expect(overlay.cancel.confirm.text).toHaveText(
-      `End that work? This document closes for good, with no Undo, and “${TOKEN}” and “${ROLL_OUT_TITLE}” are yours again.`,
+    await expect(overlay.cancel.ask.yes).toHaveAttribute(
+      'title',
+      `End that work: this document closes for good, with no Undo, and “${TOKEN}” and “${ROLL_OUT_TITLE}” are yours again`,
     );
   });
 
-  test('the Cancel of a run that put two documents to the person names the other in its question, on either, and confirmed closes both at once', async ({
+  test('the Cancel of a run that put two documents to the person names the other in its act’s words, on either, and its act closes both at once', async ({
     people,
     projects,
     controller,
@@ -516,17 +552,19 @@ test.describe('A claimed action', () => {
 
     await overlay.open(project, noting!);
     await overlay.cancel.button.click();
-    await expect(overlay.cancel.confirm.text).toHaveText(
-      `End that work? This document and “${ASK_TITLE}” close for good, with no Undo, and “${TOKEN}” is yours again.`,
+    await expect(overlay.cancel.ask.yes).toHaveAttribute(
+      'title',
+      `End that work: this document and “${ASK_TITLE}” close for good, with no Undo, and “${TOKEN}” is yours again`,
     );
-    await overlay.cancel.confirm.keep.click();
+    await overlay.cancel.ask.cancel.click();
 
     await overlay.open(project, asking);
     await overlay.cancel.button.click();
-    await expect(overlay.cancel.confirm.text).toHaveText(
-      `End that work? This document and “${NOTES_TITLE}” close for good, with no Undo, and “${TOKEN}” is yours again.`,
+    await expect(overlay.cancel.ask.yes).toHaveAttribute(
+      'title',
+      `End that work: this document and “${NOTES_TITLE}” close for good, with no Undo, and “${TOKEN}” is yours again`,
     );
-    await overlay.cancel.confirm.yes.click();
+    await overlay.cancel.ask.yes.click();
     await expect(overlay.done).toBeVisible();
     for (const each of [asking, noting!]) {
       expect((await projects.item(project, each)).done?.cause).toBe('cancelled');
@@ -664,12 +702,13 @@ test.describe('A researched block', () => {
 test.describe('A claimed action on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('while the run doing it waits on the person’s answer to a document it registered, that document’s Cancel names the action whole, its words wrapping inside the foot, a long name inside itself, and so does its question', async ({
+  test('while the run doing it waits on the person’s answer to a document it registered, that document’s Cancel names the action whole, its words wrapping inside the foot, a long name inside itself; its question stands inside the window, and a press outside only dismisses it', async ({
     people,
     projects,
     controller,
     chats,
     overlay,
+    page,
   }) => {
     const heading = 'Rotate the CI token on Jenkins and in GitHub Actions, then set PILOT_NOTIFICATION_BRIDGE_TOKEN_REFERENCE_NAME';
     const { project, asking } = await waiting({ people, projects, controller, chats }, heading);
@@ -681,15 +720,17 @@ test.describe('A claimed action on a phone', () => {
     expect(button.x + button.width).toBeLessThanOrEqual(foot.x + foot.width);
     expect(await overlay.cancel.button.evaluate((each) => each.scrollWidth <= each.clientWidth)).toBe(true);
 
-    // Its question wraps inside the foot too, Confirm and Keep within it.
+    // Its question stands inside the window, its act and Cancel within it.
+    const ask = overlay.cancel.ask;
     await overlay.cancel.button.click();
-    await expect(overlay.cancel.confirm.keep).toBeFocused();
-    const asked = (await overlay.foot.boundingBox())!;
-    for (const each of [overlay.cancel.confirm.text, overlay.cancel.confirm.yes, overlay.cancel.confirm.keep]) {
-      const box = (await each.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(asked.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(asked.x + asked.width);
-    }
-    expect(await overlay.cancel.confirm.text.evaluate((each) => each.scrollWidth <= each.clientWidth)).toBe(true);
+    await expect(ask.cancel).toBeFocused();
+    for (const each of [ask.root, ask.yes, ask.cancel]) await expect(each).toBeInViewport({ ratio: 1 });
+    // A press on the view's arrow back, under the layer, only dismisses it.
+    const address = page.url();
+    await overlay.back.click({ force: true });
+    await expect(ask.root).toHaveCount(0);
+    await expect(overlay.cancel.button).toBeFocused();
+    expect(page.url()).toBe(address);
+    expect((await projects.item(project, asking)).done).toBeNull();
   });
 });

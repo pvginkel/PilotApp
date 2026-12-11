@@ -157,13 +157,15 @@ export class TimelinePage {
       /**
        * Pilot's job on the item (F59.1), in its line or its head: the button in whichever form it
        * stands, `data-form` `running`, `failed`, `stopped` or `ended` and `data-state` the job's
-       * session's; its dot while it is under way, and its Retry once it failed or stopped. A done
+       * session's; its dot while it is under way, and its Retry once it failed or stopped, with its
+       * question, the app's one question under it: its act Retry and Cancel. A done
        * line's ended mark shows off a phone only while the mouse is on its `line` or the focus in it.
        */
       job: {
         root: root.getByTestId('timeline.job'),
         pulse: root.getByTestId('timeline.job.pulse'),
         retry: root.getByTestId('timeline.job.retry'),
+        retryAsk: askOf(this.page, 'timeline.job.retry-ask'),
       },
       /** *In the chat* after a one-ask item's answer given in the chat. */
       lineInChat: root.getByTestId('timeline.line.in-chat'),
@@ -243,8 +245,9 @@ export class TimelinePage {
           whys: root.getByTestId('timeline.work.steps.step.why'),
         },
         resume: root.getByTestId('timeline.work.resume'),
-        /** A job's Retry, once it stopped or failed. */
+        /** A job's Retry, once it stopped or failed, and its question under it: its act Retry and Cancel. */
         retry: root.getByTestId('timeline.work.retry'),
+        retryAsk: askOf(this.page, 'timeline.work.retry-ask'),
         /** Stop's question, the app's one question under Stop's icon: its act Stop and Cancel. */
         stopAsk: askOf(this.page, 'timeline.work.stop-ask'),
         /** Close, beside Resume on a stopped or failed item, and its question under it, or under a done line's Close: its act Close for good and Cancel. */

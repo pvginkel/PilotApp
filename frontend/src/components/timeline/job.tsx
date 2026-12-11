@@ -2,8 +2,8 @@
  * Pilot's job on the item it follows from (F59.1; the mockup's `jobOn()`), every job but the setup,
  * which keeps a line of its own: while it is queued or runs, F13.7's ghost button, the pulsing dot,
  * Pilot's mark and the job's title; failed or stopped, the same button without the dot in the
- * destructive colour, saying so, with Retry beside it while the job offers it, disabled while the
- * project is archived (D012); once it has ended, Pilot's mark without the avatar's circle, an icon
+ * destructive colour, saying so, with Retry beside it while the job offers it, asking first,
+ * disabled while the project is archived (D012); once it has ended, Pilot's mark without the avatar's circle, an icon
  * button. Each opens the job's session log, whose tail says what these forms have no room for: why
  * it is held, the stop's cause, the error. A done line draws the ended mark first among its actions
  * and the other forms at its end beside the time, on a phone in a row under its title (F13.7,
@@ -15,16 +15,17 @@
 import { useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
+import { AskPop } from '@/components/shared/ask';
 import { Avatar } from '@/components/shared/avatar';
-import { BusyIcon } from '@/components/shared/busy-icon';
 import { PILOT_MARK } from '@/components/shared/pilot-mark';
+import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived } from '@/hooks/use-projects';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { offersRetry, useRetry } from '@/hooks/use-work-acts';
 import { cn } from '@/lib/utils';
-import { jobForm, jobHaltLabel } from '@/lib/utils/status-labels';
+import { jobForm, jobHaltLabel, RETRY_WORDS } from '@/lib/utils/status-labels';
 
 type Job = NonNullable<TimelineItem['job']>;
 
@@ -114,35 +115,49 @@ export function JobMenuRow({ job, onOpen }: { job: Job; onOpen: () => void }) {
 }
 
 /**
- * Retry, placing a fresh job for the same trigger, which the item then shows. Pressed from the
- * keyboard, the focus goes to the job's button once Retry, gone with the retried job, has left it
- * nowhere. It starts Pilot's work (F59.3).
+ * Retry, asking first in the app's one question under it (F26.8, F67.1; ask.tsx), its act Retry in
+ * the primary, placing a fresh job for the same trigger, which the item then shows. It starts
+ * Pilot's work, so the act carries the job's mark, Retry, which only asks, keeping its own (F59.3).
+ * Its act pressed from the keyboard, the focus goes to the job's button once Retry, gone with the
+ * retried job and its question with it, has left it nowhere. The question's test id is `<testId>-ask`.
  */
 function Retry({ job, testId, onLanded }: { job: Job; testId: string; onLanded: () => void }) {
   const { id: projectId } = useShownProject();
   const { act, pending } = useRetry(job.id);
   const archived = useArchived(projectId);
-  const self = useRef<HTMLButtonElement>(null);
+  const ask = useAsk();
+  const { anchor } = ask;
   return (
-    <button
-      ref={self}
-      type="button"
-      className="btn btn-ghost btn-sm job-retry"
-      disabled={pending || archived}
-      onClick={(event) => {
-        const pressed = document.activeElement === event.currentTarget;
-        void act(event.currentTarget).then((work) => {
-          const focused = document.activeElement;
-          if (work !== null && pressed && (focused === null || focused === document.body || focused === self.current)) onLanded();
-        });
-      }}
-      data-testid={testId}
-    >
-      <BusyIcon busy={pending} starts>
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={cn('btn btn-ghost btn-sm job-retry', ask.open && 'asking')}
+        disabled={archived}
+        {...ask.trigger}
+        data-testid={testId}
+      >
         <RotateCw className="icon" aria-hidden="true" />
-      </BusyIcon>
-      Retry
-    </button>
+        Retry
+      </button>
+      <AskPop
+        ask={ask}
+        label="Retry"
+        icon={RotateCw}
+        tone="primary"
+        title={RETRY_WORDS}
+        starts
+        pending={pending}
+        onAct={(pressed) => {
+          const focused = document.activeElement === pressed;
+          void act(pressed).then((work) => {
+            const now = document.activeElement;
+            if (work !== null && focused && (now === null || now === document.body || now === pressed)) onLanded();
+          });
+        }}
+        testId={`${testId}-ask`}
+      />
+    </>
   );
 }
 

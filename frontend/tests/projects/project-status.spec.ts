@@ -1,17 +1,23 @@
 /**
  * A tab's status icon (F1.3, F141.1) and the pause (F141.2): the project's status as one icon in
  * the live dot's place, on no draft and no finished project, the running glyph pulsing as the dot
- * did; a click, a key or a tap on the phone pauses a project that is not paused and resumes one
- * paused or pausing, with no dialog and the icon changing at once, the pause glyph under the
- * pointer before a pause and the play glyph before a resume; a pause while work runs is pausing
- * until its turn ends; a work item started while paused is held until the resume; an archived
- * project's icon is its status alone.
+ * did; a click, a key or a tap on the phone asks first, in the app's one question under the icon
+ * (F67.1; ask.spec.ts), its act Pause on a project that is not paused and Resume on one paused or
+ * pausing, in the primary with its glyph and no mark of Pilot's work (F59.3), the icon holding
+ * that glyph on its hover's tint while it asks, the pause glyph under the pointer before a pause
+ * and the play glyph before a resume; the act pauses or resumes, the question dropped once the list
+ * is read again, the focus back on the icon; Cancel, Esc and a press outside, on the desktop and
+ * the phone, only dismiss it, the tab not opened; a pause while work runs is pausing until its turn
+ * ends; a work item started while paused is held until the resume; an archived project's icon is
+ * its status alone.
  */
 
+import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { heardClicks } from '../support/steps';
 
 const step = (id: string, status: 'pending' | 'in_progress' | 'done') => ({ id, title: `Step ${id}`, status });
 const QUESTION = '```question id=Q1\n```\n';
@@ -85,7 +91,7 @@ test.describe('A tab’s status icon', () => {
     expect(statusOf(finished)).toBeNull();
   });
 
-  test('a click pauses at once with no dialog, the pause glyph under the pointer, and a click resumes, the play glyph there; the tab is not opened', async ({
+  test('a click asks first, its act Pause in the primary with the pause glyph and no mark, the icon holding that glyph on its hover’s tint; the act pauses, the question dropped and the focus back on the icon; a click asks Resume, the play glyph there; the tab is not opened', async ({
     page,
     people,
     projects,
@@ -97,19 +103,36 @@ test.describe('A tab’s status icon', () => {
     const id = await projects.make({ name, members: [me.handle!], tasks: [step('a', 'pending')] });
     await projectList.open(shownId);
     const icon = projectList.statusIcon(name);
+    const ask = projectList.pauseAsk;
     await expect(icon.root).toHaveAttribute('data-status', 'idle');
+    const rest = await icon.root.evaluate((element) => getComputedStyle(element).backgroundColor);
 
     await icon.root.hover();
     await expect(icon.hover).toBeVisible();
     await expect(icon.hover).toHaveAttribute('data-glyph', 'pause');
     await expect(icon.rest).toBeHidden();
 
-    const paused = projectList.written(id, 'paused');
     await icon.root.click();
-    await expect(icon.hover).toHaveAttribute('data-glyph', 'play');
-    await expect(icon.rest).toHaveAttribute('data-glyph', 'paused');
-    await paused;
+    await expect(ask.root).toHaveText('PauseCancel');
+    await expect(ask.yes).toHaveClass(/\bbtn-primary\b/);
+    await expect(ask.yes).toHaveAttribute('title', 'Pause the project');
+    await expect(ask.yes.locator('svg')).toHaveClass(/\blucide-pause\b/);
+    await ask.yes.hover();
+    await expect(ask.yes.locator('.job-glyph')).toHaveCount(0);
+    await expect(ask.cancel).toBeFocused();
+    await expect(icon.root).toHaveAttribute('aria-expanded', 'true');
+    // The mouse is on the question, not on the icon, which holds the glyph it asks for on its hover's tint.
+    await expect(icon.hover).toBeVisible();
+    await expect(icon.rest).toBeHidden();
+    await expect(icon.root).toHaveCSS('background-color', await cssColour(page, 'hsl(var(--muted-foreground) / 0.15)'));
+    expect(rest).not.toBe(await cssColour(page, 'hsl(var(--muted-foreground) / 0.15)'));
+    expect((await projects.head(id)).status).toBe('idle');
 
+    const paused = projectList.written(id, 'paused');
+    await ask.yes.click();
+    await paused;
+    await expect(ask.root).toHaveCount(0);
+    await expect(icon.root).toBeFocused();
     await expect(icon.root).toHaveAttribute('data-status', 'paused');
     await expect(icon.root).toHaveAttribute('aria-busy', 'false');
     await expect(icon.hover).toHaveAttribute('data-glyph', 'play');
@@ -117,9 +140,17 @@ test.describe('A tab’s status icon', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect((await projects.head(id)).status).toBe('paused');
 
-    const resumed = projectList.written(id, 'resumed');
     await icon.root.click();
+    await expect(ask.root).toHaveText('ResumeCancel');
+    await expect(ask.yes).toHaveClass(/\bbtn-primary\b/);
+    await expect(ask.yes).toHaveAttribute('title', 'Resume the project');
+    await expect(ask.yes.locator('svg')).toHaveClass(/\blucide-play\b/);
+    await expect(icon.hover).toHaveAttribute('data-glyph', 'play');
+    await expect(icon.hover).toBeVisible();
+    const resumed = projectList.written(id, 'resumed');
+    await ask.yes.click();
     await resumed;
+    await expect(ask.root).toHaveCount(0);
     await expect(icon.root).toHaveAttribute('data-status', 'idle');
     await expect(icon.hover).toHaveAttribute('data-glyph', 'pause');
     await expect(page).toHaveURL(projectAddress(shownId));
@@ -132,22 +163,64 @@ test.describe('A tab’s status icon', () => {
     await expect(icon.hover).toBeHidden();
   });
 
-  test('Enter pauses and Space resumes, the tab not opened', async ({ page, people, projects, projectList }) => {
+  test('Cancel, Esc, the icon again and a press outside only dismiss the question: nothing is paused, nothing under it acts, the tab is not opened, and the focus is back on the icon', async ({
+    page,
+    people,
+    projects,
+    projectList,
+  }) => {
+    const me = await people.signIn();
+    const shownId = await projects.make({ name: makeUnique('Shown'), members: [me.handle!] });
+    const name = makeUnique('Dismiss');
+    const id = await projects.make({ name, members: [me.handle!] });
+    await projectList.open(shownId);
+    const icon = projectList.statusIcon(name);
+    const ask = projectList.pauseAsk;
+
+    const clicks = await heardClicks(page);
+    for (const dismiss of [
+      () => ask.cancel.click(),
+      () => page.keyboard.press('Escape'),
+      () => icon.root.click({ force: true }),
+      // The tab's name, its link to the project, under the layer.
+      () => projectList.tabName(name).click({ force: true }),
+    ]) {
+      await icon.root.click();
+      await expect(ask.cancel).toBeFocused();
+      const heard = await clicks();
+      await dismiss();
+      await expect(ask.root).toHaveCount(0);
+      await expect(icon.root).toBeFocused();
+      await expect(icon.root).toHaveAttribute('aria-expanded', 'false');
+      expect(await clicks()).toBe(heard);
+      await expect(page).toHaveURL(projectAddress(shownId));
+    }
+    expect((await projects.head(id)).status).toBe('idle');
+  });
+
+  test('Enter asks to pause and Space to resume, the tab not opened', async ({ page, people, projects, projectList }) => {
     const me = await people.signIn();
     const shownId = await projects.make({ name: makeUnique('Shown'), members: [me.handle!] });
     const name = makeUnique('Keys');
     const id = await projects.make({ name, members: [me.handle!] });
     await projectList.open(shownId);
     const icon = projectList.statusIcon(name);
+    const ask = projectList.pauseAsk;
 
     await icon.root.focus();
-    const paused = projectList.written(id, 'paused');
     await page.keyboard.press('Enter');
+    await expect(ask.yes).toHaveText('Pause');
+    await expect(ask.cancel).toBeFocused();
+    const paused = projectList.written(id, 'paused');
+    await ask.yes.press('Enter');
     await paused;
     await expect(icon.root).toHaveAttribute('data-status', 'paused');
+    await expect(icon.root).toBeFocused();
 
-    const resumed = projectList.written(id, 'resumed');
     await page.keyboard.press(' ');
+    await expect(ask.yes).toHaveText('Resume');
+    const resumed = projectList.written(id, 'resumed');
+    await ask.yes.press(' ');
     await resumed;
     await expect(icon.root).toHaveAttribute('data-status', 'idle');
     await expect(page).toHaveURL(projectAddress(shownId));
@@ -169,17 +242,21 @@ test.describe('A tab’s status icon', () => {
 
     const paused = projectList.written(project, 'paused');
     await icon.root.click();
+    await projectList.pauseAsk.yes.click();
     await paused;
     await expect(icon.root).toHaveAttribute('data-status', 'pausing');
     await expect(icon.root).toHaveAttribute('aria-label', 'Pausing · Resume the project');
 
     const resumed = projectList.written(project, 'resumed');
     await icon.root.click();
+    await expect(projectList.pauseAsk.yes).toHaveText('Resume');
+    await projectList.pauseAsk.yes.click();
     await resumed;
     await expect(icon.root).toHaveAttribute('data-status', 'running');
 
     const pausedAgain = projectList.written(project, 'paused');
     await icon.root.click();
+    await projectList.pauseAsk.yes.click();
     await pausedAgain;
     await expect(icon.root).toHaveAttribute('data-status', 'pausing');
     // The turn runs to its end; the tab follows without a read of its own.
@@ -202,6 +279,7 @@ test.describe('A tab’s status icon', () => {
     const icon = projectList.statusIcon(name);
     const paused = projectList.written(project, 'paused');
     await icon.root.click();
+    await projectList.pauseAsk.yes.click();
     await paused;
 
     const work = await projects.startWork(project, {
@@ -215,6 +293,7 @@ test.describe('A tab’s status icon', () => {
 
     const resumed = projectList.written(project, 'resumed');
     await icon.root.click();
+    await projectList.pauseAsk.yes.click();
     await resumed;
     await expect(item.line).toHaveAttribute('data-state', 'running');
     await expect(icon.root).toHaveAttribute('data-status', 'running');
@@ -240,25 +319,68 @@ test.describe('A tab’s status icon', () => {
 test.describe('A tab’s status icon on the phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a tap on a row of the home pauses and a tap resumes, the home staying where it is', async ({ page, people, projects, projectList, shell }) => {
+  test('a tap on a row of the home asks to pause, its act pausing, and a tap asks to resume, its act resuming, the home staying where it is', async ({
+    page,
+    people,
+    projects,
+    projectList,
+    shell,
+  }) => {
     const me = await people.signIn();
     const name = makeUnique('Tap');
     const id = await projects.make({ name, members: [me.handle!] });
     await shell.open('/');
     await expect(shell.home).toBeVisible();
     const icon = projectList.statusIcon(name);
+    const ask = projectList.pauseAsk;
 
-    const paused = projectList.written(id, 'paused');
     await icon.root.tap();
+    await expect(ask.yes).toHaveText('Pause');
+    await expect(ask.root).toBeInViewport({ ratio: 1 });
+    const paused = projectList.written(id, 'paused');
+    await ask.yes.tap();
     await paused;
+    await expect(ask.root).toHaveCount(0);
     await expect(icon.root).toHaveAttribute('data-status', 'paused');
     await expect(shell.home).toBeVisible();
     await expect(page).toHaveURL('/');
 
-    const resumed = projectList.written(id, 'resumed');
     await icon.root.tap();
+    await expect(ask.yes).toHaveText('Resume');
+    const resumed = projectList.written(id, 'resumed');
+    await ask.yes.tap();
     await resumed;
     await expect(icon.root).toHaveAttribute('data-status', 'idle');
+    await expect(page).toHaveURL('/');
+  });
+
+  test('a tap outside the question only dismisses it: the row under it opens nothing, nothing is paused, the home staying where it is', async ({
+    page,
+    people,
+    projects,
+    projectList,
+    shell,
+  }) => {
+    const me = await people.signIn();
+    const name = makeUnique('Outside');
+    const id = await projects.make({ name, members: [me.handle!] });
+    await shell.open('/');
+    await expect(shell.home).toBeVisible();
+    const icon = projectList.statusIcon(name);
+    const ask = projectList.pauseAsk;
+
+    await icon.root.tap();
+    await expect(ask.cancel).toBeFocused();
+    const clicks = await heardClicks(page);
+    // The row's name, its link to the project, under the layer.
+    const row = (await projectList.tabName(name).boundingBox())!;
+    await page.touchscreen.tap(row.x + 4, row.y + row.height / 2);
+    await expect(ask.root).toHaveCount(0);
+    await expect(icon.root).toBeFocused();
+    expect(await clicks()).toBe(0);
+    await expect(shell.home).toBeVisible();
+    await expect(page).toHaveURL('/');
+    expect((await projects.head(id)).status).toBe('idle');
   });
 
   test('shows the status, not the next action’s glyph, under the hover a phone keeps after a tap', async ({ page, people, projects, projectList, shell }) => {

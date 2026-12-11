@@ -162,6 +162,7 @@ test.describe('Live updates', () => {
     const fetches = new PageFetches(page);
     const paused = projectList.written(id, 'paused');
     await icon.click();
+    await projectList.pauseAsk.yes.click();
     await paused;
     // No wait: the write succeeded once the list was read again.
     expect(await icon.getAttribute('data-status')).toBe('paused');

@@ -292,10 +292,11 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .gold-btn:hover:not(:disabled) { background: hsl(0 0% 100% / 0.6); }
+  /* A button that asks keeps its hover's look while its question stands (ask.tsx). */
+  .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.6); }
   .gold-btn:disabled { opacity: 0.45; cursor: default; }
   :root[data-theme="dark"] .gold-btn { background: hsl(0 0% 100% / 0.06); }
-  :root[data-theme="dark"] .gold-btn:hover:not(:disabled) { background: hsl(0 0% 100% / 0.14); }
+  :root[data-theme="dark"] .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.14); }
 
   /* ---- The keys list -------------------------------------------------------------------- */
 

@@ -7,7 +7,8 @@
  * beside Pilot's; then published as written, its title its text's, its kind's icon back, the pass's
  * mark in its head, live (F59.1). Opened meanwhile, it reads only, under the gold strip saying what
  * Pilot does on it (F28.9): awaiting its read, that nothing of it has been read yet, with no Stop;
- * under its pass, *Stop and take over*, which stops the pass, shown stopped with Retry in the head
+ * under its pass, *Stop and take over*, which asks first in the app's one question (F67.1) and
+ * stops the pass, shown stopped with Retry in the head
  * of each document it covers, and hands every one of them to the person, live. A read that
  * fails keeps its file's name and no text, *Did not load* beside it: it opens to "The document did
  * not load", closes with Reviewed, and its work item's session log says why (ruling D1). Its close
@@ -368,6 +369,7 @@ test.describe('A registered document', () => {
     }
 
     await overlay.strip.stop.click();
+    await overlay.strip.stopAsk.yes.click();
     await expect(overlay.strip.root).toHaveCount(0);
     await expect(dome).toBeEnabled();
     await expect(overlay.send).toBeVisible();

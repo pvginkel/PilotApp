@@ -500,6 +500,9 @@ const cue = (activity: Activity, step: Words[] | null = null, detail: string | n
 export const stopActWords = (work: Work) =>
   work.state === 'running' ? 'Stop the session: its turn ends where it is; Resume sends it on' : 'Stop the session: Resume sends it on';
 
+/** The words of Retry on a failed or stopped job of Pilot's. */
+export const RETRY_WORDS = 'Retry the job: Pilot runs a fresh one for the same trigger';
+
 /** The words of Close for good on a stopped work item: the close is for good, as Stop's is not. */
 export const CLOSE_WORDS = 'Close it for good: it takes no Resume afterwards, and what it put to you stays open';
 
