@@ -3,7 +3,9 @@ controller's fleet stream (design 2 §8.2, §13.1), and the subscription's usage
 readings handed to the usage service (design 4 §6).
 
 On every connect it subscribes to `/stream`, lists the environments, applies the
-list, and then the frames. It updates the rows that exist and creates none.
+list, and then the frames. It updates the rows that exist and creates none. Its
+listeners hear each list and each environment's frame once applied, on its
+loop's thread (`subscribe`).
 
 An environment's status or a session's state or mode Pilot does not know is
 logged and never fails the stream: such an environment's row takes the
@@ -16,7 +18,7 @@ open or its drop turns the outage on, and its reconnect turns it off.
 import logging
 import threading
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from prometheus_client import Gauge
 from sqlalchemy import update
@@ -55,9 +57,22 @@ FLEET_STREAM_CONNECTED = Gauge(
 )
 
 
+class FleetListener(Protocol):
+    """Hears the fleet as the consumer applies it."""
+
+    def listed(self, environments: list[ControllerEnvironment]) -> None:
+        """The fleet as a connect's list gave it: each environment in a status
+        Pilot knows."""
+
+    def changed(self, env_id: str, environment: ControllerEnvironment | None) -> None:
+        """The environment as a frame gave it; None where it left the fleet or
+        is in a status Pilot does not know."""
+
+
 class FleetConsumer:
     """Keeps the Environment rows current, and each environment's latest
-    state and session set; hands on each usage reading."""
+    state and session set; hands on each usage reading, and tells its
+    listeners of each list and each environment's frame."""
 
     def __init__(
         self,
@@ -78,9 +93,15 @@ class FleetConsumer:
         self._lock = threading.Lock()
         self._environments: dict[str, ControllerEnvironment] = {}
         self._sessions: dict[str, tuple[ReportedSession, ...]] = {}
+        self._listeners: tuple[FleetListener, ...] = ()
         supervisor.register_job(
             FLEET_JOB, needs_controller=True, reconcile=self._reconcile
         )
+
+    def subscribe(self, listener: FleetListener) -> None:
+        """Tell `listener` of each list and each environment's frame, once
+        applied, in the loop's thread."""
+        self._listeners = (*self._listeners, listener)
 
     def sessions(self, env_id: str) -> tuple[ReportedSession, ...] | None:
         """The environment's session set, as the latest `sessions` frame gave it;
@@ -154,6 +175,8 @@ class FleetConsumer:
                 .values(last_state=GONE)
                 .execution_options(synchronize_session=False)
             )
+        for listener in self._listeners:
+            listener.listed(known)
 
     def _apply(self, frame: FleetFrame) -> None:
         match frame:
@@ -162,12 +185,14 @@ class FleetConsumer:
                     self._environments[environment.env_id] = environment
                 with scoped_session(self._container) as db:
                     _report(db, environment, datetime.now(UTC))
+                self._tell(environment.env_id, environment)
             case StateFrame(environment=environment):
                 _unknown_status(environment)
                 with self._lock:
                     self._environments.pop(environment.env_id, None)
                 with scoped_session(self._container) as db:
                     _report(db, environment, datetime.now(UTC))
+                self._tell(environment.env_id, None)
             case GoneFrame(env_id=env_id):
                 with self._lock:
                     self._environments.pop(env_id, None)
@@ -179,6 +204,7 @@ class FleetConsumer:
                         .values(last_state=GONE)
                         .execution_options(synchronize_session=False)
                     )
+                self._tell(env_id, None)
             case SessionsFrame(env_id=env_id, sessions=sessions):
                 for view in sessions:
                     if not isinstance(view, SessionView):
@@ -194,6 +220,10 @@ class FleetConsumer:
                     self._sessions[env_id] = sessions
             case UsageFrame(reading=reading):
                 self._container.usage_service().receive(reading)
+
+    def _tell(self, env_id: str, environment: ControllerEnvironment | None) -> None:
+        for listener in self._listeners:
+            listener.changed(env_id, environment)
 
 
 def _unknown_status(environment: ReportedEnvironment) -> None:

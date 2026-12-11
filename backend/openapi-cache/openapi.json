@@ -4529,6 +4529,408 @@
         "title": "FinishRequestSchema",
         "type": "object"
       },
+      "FleetSchema.ccd2dc9": {
+        "description": "The fleet's environments as Pilot last read them, kept while the\ncontroller does not answer.",
+        "properties": {
+          "environments": {
+            "description": "Each environment in a status Pilot knows, by its id; KubeCoder's order is the reader's to put them in",
+            "items": {
+              "$ref": "#/components/schemas/FleetSchema.ccd2dc9.EnvironmentSchema"
+            },
+            "title": "Environments",
+            "type": "array"
+          },
+          "read": {
+            "description": "Whether Pilot has read the fleet since it started; false, with no environment, before its first read",
+            "title": "Read",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read",
+          "environments"
+        ],
+        "title": "FleetSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.ApplicationPortSchema": {
+        "description": "A port the environment's own repository exposes.",
+        "properties": {
+          "name": {
+            "examples": [
+              "frontend"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "examples": [
+              3500
+            ],
+            "title": "Port",
+            "type": "integer"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`http(s)://…` for an `http` or `https` port; null for one addressed as `host:port`",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "port",
+          "url",
+          "name"
+        ],
+        "title": "ApplicationPortSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.EnvironmentIssueSchema": {
+        "description": "An entry of the environment's one channel of errors and warnings.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the controller says beyond the title; null where it says nothing",
+            "examples": [
+              "Its container keeps crashing"
+            ],
+            "title": "Detail"
+          },
+          "severity": {
+            "description": "`error` where the environment cannot start, else `warning`",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was recorded; null for one derived afresh at each read",
+            "title": "Time"
+          },
+          "title": {
+            "examples": [
+              "The environment's pod cannot start"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "title",
+          "detail",
+          "time"
+        ],
+        "title": "EnvironmentIssueSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.EnvironmentSchema": {
+        "description": "An environment of the fleet as Pilot last read it from KubeCoder's\ncontroller: what the environment picker and the Environments popup show\nand decide on, a row's tooltip included.",
+        "properties": {
+          "env_id": {
+            "description": "KubeCoder's id of it",
+            "examples": [
+              "example-recipebox-1a2b3c"
+            ],
+            "title": "Env Id",
+            "type": "string"
+          },
+          "issues": {
+            "description": "In the order KubeCoder recorded them; a stop or a kill drops the errors",
+            "items": {
+              "$ref": "#/components/schemas/FleetSchema.ccd2dc9.EnvironmentIssueSchema"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "managed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client that manages it; null for one no client manages",
+            "examples": [
+              "pilot"
+            ],
+            "title": "Managed By"
+          },
+          "mode": {
+            "description": "`normal`, its pod composed from its own configuration, or `recovery`, from KubeCoder's floor where that was refused; a stopped one keeps the mode of its last bring-up",
+            "enum": [
+              "normal",
+              "recovery"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its display name; null where it has none, the id standing for it",
+            "examples": [
+              "RecipeBox-2"
+            ],
+            "title": "Name"
+          },
+          "ports": {
+            "description": "The ports its own repository exposes; empty in recovery mode",
+            "items": {
+              "$ref": "#/components/schemas/FleetSchema.ccd2dc9.ApplicationPortSchema"
+            },
+            "title": "Ports",
+            "type": "array"
+          },
+          "profile": {
+            "description": "The profile it is composed on",
+            "examples": [
+              "default"
+            ],
+            "title": "Profile",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The branch its manifest names; null in recovery mode",
+            "examples": [
+              "main"
+            ],
+            "title": "Ref"
+          },
+          "repo": {
+            "description": "Its own repository, `owner/Name`",
+            "examples": [
+              "example/RecipeBox"
+            ],
+            "title": "Repo",
+            "type": "string"
+          },
+          "services": {
+            "description": "The services its pod holds, with their exposed ports; empty in recovery mode",
+            "items": {
+              "$ref": "#/components/schemas/FleetSchema.ccd2dc9.ServicePortsSchema"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetSchema.ccd2dc9.SetupSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the controller holds no status of its worker: stopped, or not heard from yet"
+          },
+          "status": {
+            "description": "Its status, KubeCoder's",
+            "enum": [
+              "provisioning",
+              "starting",
+              "running",
+              "stopping",
+              "stopped",
+              "deleting",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The controller's reason, in its words: the newest error issue's detail, else a phrase while it comes up, \"Downloading <image>\" or \"Starting pod\"; null where it gives none",
+            "examples": [
+              "Starting pod"
+            ],
+            "title": "Status Reason"
+          }
+        },
+        "required": [
+          "env_id",
+          "name",
+          "repo",
+          "ref",
+          "profile",
+          "managed_by",
+          "status",
+          "mode",
+          "status_reason",
+          "issues",
+          "setup",
+          "ports",
+          "services"
+        ],
+        "title": "EnvironmentSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.ExposedPortSchema": {
+        "description": "A port the pod exposes.",
+        "properties": {
+          "port": {
+            "examples": [
+              3500
+            ],
+            "title": "Port",
+            "type": "integer"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`http(s)://…` for an `http` or `https` port; null for one addressed as `host:port`",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "port",
+          "url"
+        ],
+        "title": "ExposedPortSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.ServicePortsSchema": {
+        "description": "A service of the environment's pod, by the ports it exposes.",
+        "properties": {
+          "exposed_ports": {
+            "items": {
+              "$ref": "#/components/schemas/FleetSchema.ccd2dc9.ExposedPortSchema"
+            },
+            "title": "Exposed Ports",
+            "type": "array"
+          },
+          "name": {
+            "examples": [
+              "postgres"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "exposed_ports"
+        ],
+        "title": "ServicePortsSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.SetupSchema": {
+        "description": "The setup the worker runs in a new pod, as it last reported it.",
+        "properties": {
+          "overall": {
+            "description": "`failed` once a step failed, while later steps may still run",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Overall",
+            "type": "string"
+          },
+          "steps": {
+            "description": "In the order they run",
+            "items": {
+              "$ref": "#/components/schemas/FleetSchema.ccd2dc9.SetupStepSchema"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overall",
+          "steps"
+        ],
+        "title": "SetupSchema",
+        "type": "object"
+      },
+      "FleetSchema.ccd2dc9.SetupStepSchema": {
+        "description": "A step of the setup the environment's pod runs.",
+        "properties": {
+          "command": {
+            "examples": [
+              "uv sync"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "output_tail": {
+            "description": "The end of its output, as the worker cut it; empty where it has none",
+            "title": "Output Tail",
+            "type": "string"
+          },
+          "status": {
+            "description": "How the step stands",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "status",
+          "output_tail"
+        ],
+        "title": "SetupStepSchema",
+        "type": "object"
+      },
       "ForceErrorQuerySchema.e510e64": {
         "description": "Query parameters for force-error endpoint.",
         "properties": {
@@ -12805,6 +13207,66 @@
         "title": "WaitSchema",
         "type": "object"
       },
+      "LaunchFoldersSchema.ccd2dc9": {
+        "description": "The folders a session of the running environment may launch in, as\nKubeCoder reads them now, or the read's failure.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The detail of the controller's answer; null where it has none",
+            "title": "Detail"
+          },
+          "folders": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each an absolute path, `/work/` put before one KubeCoder gave relative, in KubeCoder's order, the configured folder first where the read left it out; null where the read failed",
+            "examples": [
+              [
+                "/work/RecipeBox",
+                "/work/RecipeBoxSpecs"
+              ]
+            ],
+            "title": "Folders"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A failed read's: the title of the controller's answer, or \"the controller does not answer\"; null where the controller gives none, the failure \"Failed\" alone, and where it read them",
+            "examples": [
+              "Environment is not running"
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "folders",
+          "reason",
+          "detail"
+        ],
+        "title": "LaunchFoldersSchema",
+        "type": "object"
+      },
       "LinkSettingsSchema.fb10421": {
         "description": "The link settings the deployment's environment sets (F91, F93); a\nsetting left out or null is unset.",
         "properties": {
@@ -13145,6 +13607,102 @@
           "item"
         ],
         "title": "NoteRequestSchema",
+        "type": "object"
+      },
+      "PersonStartSchema.ccd2dc9": {
+        "description": "Pilot's start of an environment for a person, as it stands: the\nanswer to the ask, and the payload of `environment_start_ended` at its\nend.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That refusal's detail; null where it has none or none failed it",
+            "title": "Detail"
+          },
+          "env_id": {
+            "examples": [
+              "example-recipebox-1a2b3c"
+            ],
+            "title": "Env Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A failure's reason, the controller's words: the title of the newest error issue of one that settled in error, a refusal's title, \"It was deleted\", or \"the controller does not answer\"; null where the controller gives none, the failure \"Failed\" alone, and unless `failed`",
+            "examples": [
+              "node example-node is at its environment limit"
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "description": "`waiting`, under way, KubeCoder not having accepted it yet; `accepted`, under way, KubeCoder having accepted it or the environment coming up already; `running`, ended with the environment running, at once for one found running; `failed`, ended in a failure. The end of one `waiting` or `accepted` comes as `environment_start_ended`, never another answer",
+            "enum": [
+              "waiting",
+              "accepted",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "provisioning",
+                  "starting",
+                  "running",
+                  "stopping",
+                  "stopped",
+                  "deleting",
+                  "error"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a failed start left the environment, where it came to rest; `stopped` for one stopped meanwhile; null otherwise",
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The title of the controller's refusal that failed it; null where none did",
+            "examples": [
+              "node example-node is at its environment limit"
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "env_id",
+          "state",
+          "reason",
+          "status",
+          "title",
+          "detail"
+        ],
+        "title": "PersonStartSchema",
         "type": "object"
       },
       "ProgressSchema.ce33d8b": {
@@ -33757,6 +34315,197 @@
           }
         ],
         "summary": "Load the workflow's views and ratios from the entries of its file, each by its key, as the service user, which the workflow's command calls as (F155.3): an entry a system view or a loaded ratio of the workflow's has changes it in place, a view's stars kept; one none has is added; one whose key the entries no longer hold is removed, a view's stars with it. Every entry is checked before any is written, a view's state and a ratio's two measures as any state is, and kept in their normal form; a view's state may name a ratio of the same load.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments": {
+      "get": {
+        "description": "Returns:     200: The fleet     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_environments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the fleet's environments as Pilot last read them from the controller's fleet stream, kept while the controller does not answer.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/folders": {
+      "get": {
+        "description": "Returns:     200: The folders, each an absolute path, or the failure     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_environments_{env_id}_folders",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchFoldersSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the folders a session of the running environment may launch in, from its worker now, or the read's failure in the controller's words.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/start": {
+      "post": {
+        "description": "Returns:     200: The start as it stands: `running`, `failed` with the         controller's reason, `accepted`, or `waiting` on KubeCoder's         acceptance; the end of one `accepted` or `waiting` comes as         `environment_start_ended`     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments_{env_id}_start",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonStartSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Start the environment for a person, any environment of the fleet, or join its start under way, its use stamped either way; it takes no claim. Answered once KubeCoder has accepted the start, at once for one found running; the start carries on when the caller has gone.",
         "tags": [],
         "x-required-role": "editor"
       }

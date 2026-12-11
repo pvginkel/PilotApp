@@ -3,6 +3,7 @@
 and the usage readings recorded from it (design 4 §6; DB 274). Each test runs it as the supervisor does, on a database of its own,
 against the fake controller."""
 
+import threading
 from collections.abc import Callable, Generator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -18,14 +19,17 @@ from app.models.reference import UsageWindow
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
     ControllerClient,
+    ControllerEnvironment,
     HeadlessCreateRequest,
     ReportedSession,
     SessionView,
 )
 from app.services.fleet_consumer import (
+    FLEET_JOB,
     FLEET_STREAM_CONNECTED,
     GONE,
     FleetConsumer,
+    FleetListener,
 )
 from app.services.usage_service import READING_AGE
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
@@ -61,7 +65,9 @@ def consume(committed_app: Flask, supervise: Supervise) -> Consume:
     until it has applied its first list."""
 
     def start(
-        *, backoff: tuple[float, float] = (0.05, 0.2)
+        *,
+        backoff: tuple[float, float] = (0.05, 0.2),
+        listeners: tuple[FleetListener, ...] = (),
     ) -> tuple[FleetConsumer, LifecycleCoordinator]:
         supervisor, coordinator = supervise(committed_app.container, backoff=backoff)
         consumer = FleetConsumer(
@@ -69,6 +75,8 @@ def consume(committed_app: Flask, supervise: Supervise) -> Consume:
             supervisor=supervisor,
             controller_outage=committed_app.container.controller_outage(),
         )
+        for listener in listeners:
+            consumer.subscribe(listener)
         coordinator.fire_startup()
         wait_until(_connected, "connected")
         return consumer, coordinator
@@ -106,6 +114,22 @@ def _column(container: ServiceContainer, env_id: str, column: str) -> Any:
     columns = _columns(container, env_id)
     assert columns is not None
     return columns[column]
+
+
+class _Heard:
+    """A listener that keeps what it hears: the ids, the status a frame
+    gave, and the thread it heard it in."""
+
+    def __init__(self) -> None:
+        self.heard: list[tuple[Any, ...]] = []
+
+    def listed(self, environments: list[ControllerEnvironment]) -> None:
+        ids = [environment.env_id for environment in environments]
+        self.heard.append(("listed", ids, threading.current_thread().name))
+
+    def changed(self, env_id: str, environment: ControllerEnvironment | None) -> None:
+        status = None if environment is None else environment.status
+        self.heard.append(("changed", env_id, status, threading.current_thread().name))
 
 
 class TestFleetConsumer:
@@ -358,6 +382,42 @@ class TestFleetConsumer:
 
         wait_until(lambda: _column(container, "env-a", "last_state") == GONE, "gone")
         assert consumer.sessions("env-a") is None
+
+    def test_its_listeners_hear_each_list_and_each_environments_frame(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        consume: Consume,
+    ) -> None:
+        """Each in the loop's thread, once applied: a status Pilot does not
+        know and a departure heard as no environment."""
+        container = committed_app.container
+        fake_controller.add_environment("env-a", status="running")
+        fake_controller.add_environment("env-b")
+        fake_controller.add_environment("env-c")
+        fake_controller.serve_status("env-c", "hibernating")
+        _add(container, Environment(id="env-b", name="Beta", exempt=False))
+        first, second = _Heard(), _Heard()
+        consume(listeners=(first, second))
+
+        fake_controller.set_status("env-b", "starting")
+        fake_controller.serve_status("env-a", "hibernating")
+        fake_controller.remove_environment("env-b")
+
+        wait_until(lambda: len(second.heard) == 4, "the list and three frames")
+        loop = f"job-{FLEET_JOB}"
+        assert (
+            first.heard
+            == second.heard
+            == [
+                ("listed", ["env-a", "env-b"], loop),
+                ("changed", "env-b", "starting", loop),
+                ("changed", "env-a", None, loop),
+                ("changed", "env-b", None, loop),
+            ]
+        )
+        assert _column(container, "env-b", "last_state") == GONE
 
     def test_it_keeps_each_environments_latest_session_set(
         self,

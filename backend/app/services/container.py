@@ -57,6 +57,7 @@ from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
 from app.services.environment_claim_stop import ClaimStop
+from app.services.environment_folders import EnvironmentFolders
 from app.services.environment_idle_stop import IdleStop
 from app.services.environment_person_start import PersonStart
 from app.services.environment_pool import EnvironmentPool
@@ -69,6 +70,7 @@ from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
 from app.services.fake_push_service import FakePushService
 from app.services.fleet_consumer import FleetConsumer
+from app.services.fleet_view import FleetView
 from app.services.frontend_version_service import FrontendVersionService
 from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService
@@ -458,14 +460,6 @@ class ServiceContainer(containers.DeclarativeContainer):
         environment_service=environment_service,
         environment_store=environment_store,
     )
-    # Pilot's start of any environment for a person (F183.1), one under way
-    # per environment, which an ask meanwhile joins.
-    environment_person_start = providers.Singleton(
-        PersonStart,
-        container=__self__,
-        environment_service=environment_service,
-        outage=controller_outage,
-    )
 
     # Temp file manager
     temp_file_manager = providers.Singleton(
@@ -494,6 +488,30 @@ class ServiceContainer(containers.DeclarativeContainer):
         SSEConnectionManager,
         lifecycle_coordinator=lifecycle_coordinator,
         queue_max_frames=config.provided.sse_queue_max_frames,
+    )
+
+    # Pilot's start of any environment for a person (F183.1), one under way
+    # per environment, which an ask meanwhile joins; each start's end told to
+    # every person's connections.
+    environment_person_start = providers.Singleton(
+        PersonStart,
+        container=__self__,
+        environment_service=environment_service,
+        outage=controller_outage,
+        sse_connection_manager=sse_connection_manager,
+    )
+    # The fleet as the browser reads it, live (F176.3, F177.12); built at
+    # startup so that it hears the fleet consumer's first list.
+    fleet_view = providers.Singleton(
+        FleetView,
+        container=__self__,
+        fleet_consumer=fleet_consumer,
+        sse_connection_manager=sse_connection_manager,
+    )
+    register_for_background_startup(lambda c: c.fleet_view())
+    # An environment's folders, read for the picker's folder screen (F176.6)
+    environment_folders = providers.Factory(
+        EnvironmentFolders, controller_client=controller_client
     )
 
     # A Session's hubs, the live frames on the browsers' connections (design 2

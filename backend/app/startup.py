@@ -60,6 +60,7 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
         from app.api.conversations import conversations_bp
         from app.api.dashboard import dashboard_bp
         from app.api.dashboard_store import dashboard_store_bp
+        from app.api.environments import environments_bp
         from app.api.items import items_bp
         from app.api.links import links_bp
         from app.api.people import people_bp
@@ -79,6 +80,7 @@ def register_blueprints(api_bp: Blueprint, app: Flask) -> None:
         api_bp.register_blueprint(conversations_bp)
         api_bp.register_blueprint(dashboard_bp)
         api_bp.register_blueprint(dashboard_store_bp)
+        api_bp.register_blueprint(environments_bp)
         api_bp.register_blueprint(items_bp)
         api_bp.register_blueprint(links_bp)
         api_bp.register_blueprint(people_bp)
