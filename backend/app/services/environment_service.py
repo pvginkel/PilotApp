@@ -26,7 +26,8 @@ The core's create, start, reset and settle serve a use its caller brings
 cap by the use's rule and settles it; whether a bring-up it scheduled takes
 the claim, and what its failure says, is the use's. A Session's start and the
 store's update bring the claim's (`ClaimedStart`), whose settled start checks
-the claim.
+the claim; a start for a person brings its own, which takes none
+(`PersonStart`; DB 683).
 
 Nothing that is not Pilot's own is reset but the store `STORE_ENVIRONMENT_ID`
 names while the record names none (`EnvironmentStore`), which the store's
@@ -635,15 +636,16 @@ def pilot_holds(db: Session, env_id: str) -> bool:
     row = try_lock_environment(db, env_id)
     if row is None or row.server_started_at is not None:
         return True
-    return bool(
-        db.scalar(
-            select(
-                exists().where(
-                    AgentSession.environment_id == env_id,
-                    AgentSession.state_code.in_(_HOLDING_STATES),
-                )
-            )
-        )
+    return bool(db.scalar(select(holding_there(env_id))))
+
+
+def holding_there(env_id: str) -> Exists:
+    """Whether a Session of Pilot's holds the environment from a stop outside
+    its claim: one `running`, `starting` or `held` there, a turn in flight or a
+    held start (DB 649)."""
+    return exists().where(
+        AgentSession.environment_id == env_id,
+        AgentSession.state_code.in_(_HOLDING_STATES),
     )
 
 

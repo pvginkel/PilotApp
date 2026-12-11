@@ -58,6 +58,7 @@ from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_idle_stop import IdleStop
+from app.services.environment_person_start import PersonStart
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_room import EnvironmentRoom
 from app.services.environment_service import EnvironmentService
@@ -456,6 +457,14 @@ class ServiceContainer(containers.DeclarativeContainer):
         container=__self__,
         environment_service=environment_service,
         environment_store=environment_store,
+    )
+    # Pilot's start of any environment for a person (F183.1), one under way
+    # per environment, which an ask meanwhile joins.
+    environment_person_start = providers.Singleton(
+        PersonStart,
+        container=__self__,
+        environment_service=environment_service,
+        outage=controller_outage,
     )
 
     # Temp file manager
