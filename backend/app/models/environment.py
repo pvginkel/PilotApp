@@ -71,3 +71,6 @@ class Environment(db.Model):  # type: ignore[name-defined]
     last_state: Mapped[str | None] = mapped_column(Text)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     halt_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_for_person_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )

@@ -1,7 +1,7 @@
 """The idle stop: the upkeep sweep's rule for any running environment of the
 fleet that Pilot does not hold, stopped once nobody has used it for
 ENVIRONMENT_IDLE_STOP_AFTER_SECONDS (design 6 decisions 5 and 7; F171.1 to
-F171.3; DB 649).
+F171.3, F183.7; DB 649).
 
 Every few minutes it reads the fleet's list, whose last use is as of the read,
 where a stream frame's moves only when use starts or ends. Of each environment
@@ -9,15 +9,19 @@ where a stream frame's moves only when use starts or ends. Of each environment
 does not exempt, that is neither the store nor the one a `create` replaced
 (`EnvironmentStore`), and that Pilot does not hold: no claim of Pilot's on it,
 no Session `running`, `starting` or `held` there, read again under its row's
-lock where Pilot has a row. Its last use, KubeCoder's, must be set, never
-`null`, and the threshold old or more, and so must its pod's start where the
-list gives one: a start outside Pilot, which KubeCoder records no use for, or a
-new pod buys the threshold (D323). A live read of its sessions must then find
-none working, and a read the controller refuses stops nothing. One managed by Pilot's
-own client is in reach once its claim has ended, as when another client
-started it again. Each environment is stopped once per round at most, the stop
-logged with its last use and counted, and recorded nowhere (649). With no
-threshold set the rule is off.
+lock where Pilot has a row. Its last use, the later of KubeCoder's and Pilot's
+latest start of it for a person, of the two that are known (`last_use`), must
+be known, one with both `null` passed over, and the threshold old or more, and
+so must its pod's start where the list gives one: a start outside Pilot, which
+KubeCoder records no use for, or a new pod buys the threshold (D323). Pilot's
+start for a person is read again just before the stop, under the row's lock
+where Pilot has a row, so that a pick made meanwhile keeps the environment. A
+live read of its sessions must then find none working, and a read the
+controller refuses stops nothing. One managed by Pilot's own client is in
+reach once its claim has ended, as when another client started it again. Each
+environment is stopped once per round at most, the stop logged with its last
+use and counted, and recorded nowhere (649). With no threshold set the rule is
+off.
 """
 
 import logging
@@ -34,7 +38,11 @@ from app.services.controller_client import (
     ControllerProblemType,
     ReportedEnvironment,
 )
-from app.services.environment_service import pilot_holds
+from app.services.environment_service import (
+    last_use,
+    pilot_holds,
+    started_for_person,
+)
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
 
@@ -88,19 +96,40 @@ class IdleStop:
         reach stopped once its last use is the threshold old."""
         read_at = datetime.now(UTC)
         listing = self._client().list_environments()
+        started = started_for_person(db, [e.env_id for e in listing.items])
         for environment in listing.items:
-            last_use = environment.last_env_activity
+            env_id = environment.env_id
             if (
                 environment.status != "running"
                 or environment.exempt
-                or last_use is None
-                or read_at - _idle_since(environment, last_use) < self._idle_after
-                or self._store.is_a_store(db, environment.env_id)
+                or self._idle(environment, started.get(env_id), read_at) is None
+                or self._store.is_a_store(db, env_id)
             ):
                 continue
             if self._in_reach(db, environment):
-                self._stop_if_unworked(environment.env_id, last_use)
+                row = db.get(Environment, env_id)
+                used = self._idle(
+                    environment,
+                    None if row is None else row.started_for_person_at,
+                    read_at,
+                )
+                if used is not None:
+                    self._stop_if_unworked(env_id, used)
             db.commit()
+
+    def _idle(
+        self,
+        environment: ReportedEnvironment,
+        started_for_person_at: datetime | None,
+        read_at: datetime,
+    ) -> datetime | None:
+        """Its last use where it stands idle at `read_at`: known, and the
+        threshold old or more, as is its pod's start where the list gives
+        one; None otherwise."""
+        used = last_use(environment, started_for_person_at)
+        if used is None or read_at - _idle_since(environment, used) < self._idle_after:
+            return None
+        return used
 
     def _in_reach(self, db: Session, environment: ReportedEnvironment) -> bool:
         """Whether no other client manages it and Pilot does not hold it
@@ -115,7 +144,7 @@ class IdleStop:
         row = db.get(Environment, env_id)
         return row is not None and row.use_code is not None
 
-    def _stop_if_unworked(self, env_id: str, last_use: datetime) -> None:
+    def _stop_if_unworked(self, env_id: str, used: datetime) -> None:
         client = self._client()
         try:
             sessions = client.list_sessions(env_id)
@@ -124,7 +153,7 @@ class IdleStop:
                 "Environment %s idle since %s is left running: its sessions "
                 "could not be read: %s",
                 env_id,
-                last_use.isoformat(),
+                used.isoformat(),
                 problem,
             )
             return
@@ -133,7 +162,7 @@ class IdleStop:
             logger.info(
                 "Environment %s idle since %s is left running: %s working",
                 env_id,
-                last_use.isoformat(),
+                used.isoformat(),
                 ", ".join(working),
             )
             return
@@ -146,7 +175,7 @@ class IdleStop:
             return
         IDLE_STOPS_TOTAL.inc()
         logger.info(
-            "Stopped idle environment %s, last used %s", env_id, last_use.isoformat()
+            "Stopped idle environment %s, last used %s", env_id, used.isoformat()
         )
 
     def _client(self) -> ControllerClient:
@@ -154,9 +183,9 @@ class IdleStop:
         return client
 
 
-def _idle_since(environment: ReportedEnvironment, last_use: datetime) -> datetime:
+def _idle_since(environment: ReportedEnvironment, used: datetime) -> datetime:
     """The later of its last use and its pod's start, where the list gives one:
     KubeCoder records no use at a start, so a start outside Pilot buys the
     threshold, as does a new pod (D323)."""
     started_at = environment.pod.started_at if environment.pod else None
-    return last_use if started_at is None else max(last_use, started_at)
+    return used if started_at is None else max(used, started_at)

@@ -2,16 +2,18 @@
 Pilot's, `409 admission-blocked`, one environment stopped and the bring-up
 made once more (design 6; F171.5, F143.5, F170.3; DB 649's second case).
 
-The bring-ups are the core's create, start and reset (`EnvironmentService`):
-a work item's, and the store's create at the switch. The environment stopped
-is, first, one of Pilot's pool idle under the claim, the one due soonest: one
-the claim's stop may stop (`EnvironmentService.claim_stoppable`), running,
-and nobody in it now (F171.4). Else it is one of the operator's that
-KubeCoder's timer pick would find available, by the controller's facts:
-managed by no client, running, in mode `normal`, no setup running, not
-exempt, no timer's run on it, neither the store nor the one a `create`
-replaced, and not held by Pilot (`pilot_holds`); the one used longest ago
-first, one never used before any. A window or an SSH session there makes its
+The bring-ups are the core's create, start and reset (`EnvironmentService`): a
+work item's, and the store's create at the switch. The environment stopped is,
+first, one of Pilot's pool idle under the claim, the one due soonest: one the
+claim's stop may stop (`EnvironmentService.claim_stoppable`), running, and
+nobody in it now (F171.4). Else it is one of the operator's that KubeCoder's
+timer pick would find available, by the controller's facts: managed by no
+client, running, in mode `normal`, no setup running, not exempt, no timer's
+run on it, neither the store nor the one a `create` replaced, and not held by
+Pilot (`pilot_holds`); the one used longest ago first, by its last use as the
+idle stop counts it, the later of KubeCoder's last use and Pilot's latest
+start of it for a person, of the two that are known (`last_use`), one with
+neither known before any. A window or an SSH session there makes KubeCoder's
 last use read now, which puts it last. Where KubeCoder's own pick differs, by
 its order by name and by its exemption read only of a stopped one, these
 conditions and this order govern.
@@ -49,7 +51,9 @@ from app.services.environment_service import (
     EnvironmentService,
     end_claim,
     in_use_now,
+    last_use,
     pilot_holds,
+    started_for_person,
     try_lock_environment,
 )
 from app.services.environment_store import EnvironmentStore
@@ -147,7 +151,7 @@ class EnvironmentRoom:
                 and row.stop_due_at is not None
                 and self._environments.claim_stoppable(db, row)
             ):
-                stopped = self._stop_unused(env_id)
+                stopped = self._stop_unused(row)
                 if stopped is not None:
                     end_claim(row)
                     candidate.commit()
@@ -155,9 +159,10 @@ class EnvironmentRoom:
             candidate.rollback()
         return None
 
-    def _stop_unused(self, env_id: str) -> ControllerEnvironment | None:
+    def _stop_unused(self, row: Environment) -> ControllerEnvironment | None:
         """The pool's environment stopped where it runs and nobody is in it
         now (F171.4), as a read of it afresh answers; None when it is not."""
+        env_id = row.id
         read_at = datetime.now(UTC)
         try:
             environment = self._client().get_environment(env_id)
@@ -170,7 +175,7 @@ class EnvironmentRoom:
             return None
         if environment.status != "running" or in_use_now(environment, read_at):
             return None
-        return self._stop(environment)
+        return self._stop(environment, last_use(environment, row.started_for_person_at))
 
     def _operators(self, db: Session) -> ControllerEnvironment | None:
         """One of the operator's stopped, the one used longest ago first;
@@ -181,11 +186,12 @@ class EnvironmentRoom:
         except ControllerProblem as problem:
             logger.info("The fleet could not be read to make room: %s", problem)
             return None
-        available = sorted(
-            (e for e in listing.items if self._available(db, e)), key=_longest_unused
-        )
+        available = [e for e in listing.items if self._available(db, e)]
         if not available:
             return None
+        started = started_for_person(db, [e.env_id for e in available])
+        used = {e.env_id: last_use(e, started.get(e.env_id)) for e in available}
+        available.sort(key=lambda e: (used[e.env_id] or _NEVER, e.env_id))
         try:
             timer_runs = client.timer_run_environments()
         except ControllerProblem as problem:
@@ -196,7 +202,7 @@ class EnvironmentRoom:
                 continue
             candidate = db.begin_nested()
             if not pilot_holds(db, environment.env_id):
-                stopped = self._stop(environment)
+                stopped = self._stop(environment, used[environment.env_id])
                 if stopped is not None:
                     candidate.commit()
                     return stopped
@@ -214,10 +220,12 @@ class EnvironmentRoom:
             and not self._store.is_a_store(db, environment.env_id)
         )
 
-    def _stop(self, environment: ReportedEnvironment) -> ControllerEnvironment | None:
-        """Stop the environment, its sessions read just before: None, with
-        nothing stopped, when one is working there, or the read or the stop
-        is refused."""
+    def _stop(
+        self, environment: ReportedEnvironment, used: datetime | None
+    ) -> ControllerEnvironment | None:
+        """Stop the environment, its sessions read just before, the stop
+        logged with its last use, `used`: None, with nothing stopped, when one
+        is working there, or the read or the stop is refused."""
         env_id = environment.env_id
         client = self._client()
         try:
@@ -246,19 +254,13 @@ class EnvironmentRoom:
                 problem,
             )
             return None
-        last_use = environment.last_env_activity
         logger.info(
             "Stopped environment %s to make room at the node's cap, last used %s",
             env_id,
-            "never" if last_use is None else last_use.isoformat(),
+            "never" if used is None else used.isoformat(),
         )
         return stopped
 
     def _client(self) -> ControllerClient:
         client: ControllerClient = self._container.controller_client()
         return client
-
-
-def _longest_unused(environment: ReportedEnvironment) -> tuple[datetime, str]:
-    """The pick's order: KubeCoder's last use, one never used first."""
-    return (environment.last_env_activity or _NEVER, environment.env_id)

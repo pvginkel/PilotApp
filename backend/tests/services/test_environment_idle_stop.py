@@ -1,12 +1,15 @@
 """The idle stop, the upkeep sweep's rule for a running environment Pilot does
-not hold (design 6 decisions 5 and 7; F171.1 to F171.3; DB 649's first case).
+not hold (design 6 decisions 5 and 7; F171.1 to F171.3, F183.7; DB 649's first
+case).
 
 The rules that protect the most: what another client manages, what KubeCoder
 exempts, the store, and what Pilot holds are never stopped
 (`test_..._is_never_stopped`), nor one with a session working, nor one whose
 sessions could not be read, nor one whose pod started within the threshold
-(`TestIdleStop`; D323)."""
+(`TestIdleStop`; D323), nor one Pilot started for a person within it, a start
+made during the round included (`TestItsLastUse`)."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -15,7 +18,7 @@ from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
 from app.database import scoped_session
-from app.models import Project
+from app.models import Environment, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
@@ -186,16 +189,6 @@ class TestIdleStop:
         idle.run(session)
 
         assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
-
-    def test_one_never_used_is_left(
-        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
-    ) -> None:
-        fake_controller.add_environment(ENV, status="running")
-
-        idle.run(session)
-
-        assert fake_controller.calls == [LISTED]
-        assert fake_controller.environment(ENV).status == "running"
 
     @pytest.mark.parametrize("status", ["stopped", "starting", "error"])
     def test_one_not_running_is_left(
@@ -457,6 +450,146 @@ class TestIdleStop:
         assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
 
 
+def _hours_ago(hours: float) -> datetime:
+    return datetime.now(UTC).replace(microsecond=0) - timedelta(hours=hours)
+
+
+def _used(
+    fake: FakeController,
+    db: Session,
+    env_id: str = ENV,
+    *,
+    used: float | None,
+    for_person: float | None,
+    recorded: bool = True,
+) -> None:
+    """A running environment of the fleet, its pod started long before:
+    KubeCoder's last use `used` hours ago, None for never; Pilot's latest
+    start of it for a person `for_person` hours ago, None for none, on a row
+    of Pilot's where `recorded`."""
+    fake.add_environment(env_id, status="running")
+    fake.environment(env_id).pod_started_at = _hours_ago(100)
+    fake.last_use(env_id, at=None if used is None else _hours_ago(used))
+    if recorded:
+        reported_environment(
+            db,
+            env_id,
+            started=False,
+            for_person=None if for_person is None else _hours_ago(for_person),
+        )
+
+
+class TestItsLastUse:
+    """Its last use, the later of KubeCoder's and Pilot's latest start of it
+    for a person, of the two that are known (F171.2, F183.7; DB 649)."""
+
+    @pytest.mark.parametrize(
+        ("used", "for_person", "counted"),
+        [(3, 5, 3), (5, 3, 3), (None, 3, 3), (3, None, 3)],
+    )
+    def test_one_whose_later_known_use_is_the_threshold_old_is_stopped(
+        self,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        used: float | None,
+        for_person: float | None,
+        counted: float,
+    ) -> None:
+        _used(fake_controller, session, used=used, for_person=for_person)
+
+        with listening("app.services.environment_idle_stop") as log:
+            idle.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
+        assert log.matching(r"Stopped idle environment .*") == [
+            f"Stopped idle environment {ENV}, last used "
+            f"{_hours_ago(counted).isoformat()}"
+        ]
+
+    @pytest.mark.parametrize(
+        ("used", "for_person"), [(3, 1), (3, 0), (1, 3), (None, 1.9)]
+    )
+    def test_one_whose_later_known_use_is_more_recent_is_left(
+        self,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        used: float | None,
+        for_person: float | None,
+    ) -> None:
+        # A pick of a running one counts, whether or not Pilot had to start it
+        # (DB decision 95).
+        _used(fake_controller, session, used=used, for_person=for_person)
+
+        idle.run(session)
+
+        assert fake_controller.calls == [LISTED]
+        assert fake_controller.environment(ENV).status == "running"
+
+    @pytest.mark.parametrize("recorded", [False, True])
+    def test_one_never_used_nor_started_for_a_person_is_left(
+        self,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        recorded: bool,
+    ) -> None:
+        _used(fake_controller, session, used=None, for_person=None, recorded=recorded)
+
+        idle.run(session)
+
+        assert fake_controller.calls == [LISTED]
+        assert fake_controller.environment(ENV).status == "running"
+
+    def test_one_started_for_a_person_whose_pod_started_more_recently_is_left(
+        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+    ) -> None:
+        # D323's pod start stands beside the start for a person.
+        _used(fake_controller, session, used=None, for_person=3)
+        fake_controller.environment(ENV).pod_started_at = _hours_ago(1)
+
+        idle.run(session)
+
+        assert fake_controller.calls == [LISTED]
+
+    @pytest.mark.parametrize("recorded", [False, True])
+    def test_a_start_for_a_person_made_during_the_round_keeps_it(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        supervise: Supervise,
+        recorded: bool,
+    ) -> None:
+        """A pick of `env-2` made after the round's read, while it stops
+        `env-1`: read again before `env-2`'s stop, it keeps `env-2` running,
+        on Pilot's row of it or on the row the start made."""
+        container = committed_app.container
+        fake = _StopHook()
+        try:
+            client_of(container, fake)
+            with scoped_session(container) as db:
+                _used(fake, db, "env-1", used=3, for_person=None, recorded=False)
+                _used(fake, db, "env-2", used=3, for_person=None, recorded=recorded)
+
+            def picked() -> None:
+                with scoped_session(container) as db:
+                    if not recorded:
+                        reported_environment(db, "env-2", started=False)
+                    row = db.get_one(Environment, "env-2")
+                    row.started_for_person_at = datetime.now(UTC)
+
+            fake.during_stop = picked
+            with scoped_session(container) as db:
+                _idle_stop(container, supervise)[0].run(db)
+        finally:
+            fake.close()
+
+        assert _stops(fake, "env-1") == ["POST /environments/env-1/stop"]
+        assert _stops(fake, "env-2") == []
+        assert fake.environment("env-2").status == "running"
+
+
 class TestIdleStopOff:
     def test_with_no_threshold_it_never_runs(
         self,
@@ -487,6 +620,21 @@ class TestIdleStopOff:
         upkeep.run(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
+
+
+class _StopHook(ServedFakeController):
+    """The fake, running `during_stop` once while it answers a stop, before
+    the stop."""
+
+    def __init__(self) -> None:
+        super().__init__(keepalive_seconds=0.2)
+        self.during_stop: Callable[[], None] | None = None
+
+    def _stop(self, request: Request, env_id: str) -> Response:
+        hook, self.during_stop = self.during_stop, None
+        if hook is not None:
+            hook()
+        return super()._stop(request, env_id)
 
 
 class _GoneAtStop(ServedFakeController):

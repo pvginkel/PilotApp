@@ -45,10 +45,11 @@ def reported_environment(
     pod: datetime | None = None,
     due: datetime | None = None,
     exempt: bool = False,
+    for_person: datetime | None = None,
 ) -> Environment:
     """An environment's row, as a report of the controller's left it;
     `started` as Pilot's own start leaves it, its claim on the pod that
-    started at `pod`."""
+    started at `pod`; started for a person last at `for_person`."""
     row = Environment(
         id=env_id,
         name=env_id.title(),
@@ -58,6 +59,7 @@ def reported_environment(
         server_started_at=datetime.now(UTC) - timedelta(hours=1) if started else None,
         started_pod_at=pod,
         stop_due_at=due,
+        started_for_person_at=for_person,
     )
     db.add(row)
     db.flush()

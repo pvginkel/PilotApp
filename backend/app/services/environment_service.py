@@ -27,6 +27,7 @@ did not create (F144.3; DB 239).
 """
 
 import logging
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -490,6 +491,32 @@ def in_use_now(environment: ReportedEnvironment, read_at: datetime) -> bool:
     makes its last use read the read's own instant (F171.4)."""
     last_use = environment.last_env_activity
     return last_use is not None and last_use >= read_at - IN_USE_MARGIN
+
+
+def last_use(
+    environment: ReportedEnvironment, started_for_person_at: datetime | None
+) -> datetime | None:
+    """The environment's last use as the idle stop and the room made count it:
+    the later of KubeCoder's last use and Pilot's latest start of it for a
+    person, of the two that are known; None with neither (F171.2, F183.7; DB
+    649)."""
+    known = [
+        at
+        for at in (environment.last_env_activity, started_for_person_at)
+        if at is not None
+    ]
+    return max(known, default=None)
+
+
+def started_for_person(db: Session, env_ids: Iterable[str]) -> dict[str, datetime]:
+    """Pilot's latest start for a person of each of the environments that it
+    has started for one (DB 683)."""
+    rows = db.execute(
+        select(Environment.id, Environment.started_for_person_at).where(
+            Environment.id.in_(env_ids)
+        )
+    )
+    return {env_id: at for env_id, at in rows if at is not None}
 
 
 def busy_there(env_id: InstrumentedAttribute[str] | str) -> Exists:

@@ -83,10 +83,16 @@ def _yours(
     managed_by: str | None = None,
     exempt: bool = False,
 ) -> None:
-    """A running environment of the operator's, last used at `used`: managed
-    by no client, unless `managed_by` names one."""
+    """A running environment of the operator's, last used by KubeCoder's count
+    at `used`: managed by no client, unless `managed_by` names one."""
     fake.add_environment(env_id, status="running", managed_by=managed_by, exempt=exempt)
     fake.last_use(env_id, at=used)
+
+
+def _for_person(db: Session, env_id: str, at: datetime) -> None:
+    """Pilot started the environment for a person last at `at`, holding no
+    claim on it."""
+    reported_environment(db, env_id, started=False, for_person=at)
 
 
 def _hours_ago(hours: float) -> datetime:
@@ -300,6 +306,32 @@ class TestThePoolsPick:
             _stopped_for_room(SOONER, used)
         ]
 
+    @pytest.mark.parametrize(("used", "for_person", "counted"), [(3, 1, 1), (1, 3, 1)])
+    def test_its_stop_is_logged_with_its_last_use(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        session: Session,
+        used: float,
+        for_person: float,
+        counted: float,
+    ) -> None:
+        """The later of KubeCoder's last use and Pilot's latest start of it
+        for a person (F171.2; DB 649)."""
+        row = idle_pool_environment(session, fake_controller, SOONER)
+        row.started_for_person_at = _hours_ago(for_person)
+        session.flush()
+        fake_controller.last_use(SOONER, at=_hours_ago(used))
+        fake_controller.capped()
+
+        with listening(ROOM_LOGGER) as log:
+            _create(_room(container), controller_client)
+
+        assert log.matching(r"Stopped environment .*") == [
+            _stopped_for_room(SOONER, _hours_ago(counted))
+        ]
+
     def test_it_comes_before_the_operators(
         self,
         container: ServiceContainer,
@@ -460,14 +492,21 @@ class TestTheOperatorsPick:
         # The stop is recorded nowhere (DB 649).
         assert environment_row(session, OLDER) is None
 
-    def test_one_never_used_is_first(
+    @pytest.mark.parametrize("recorded", [False, True])
+    def test_one_with_neither_use_known_is_first(
         self,
         container: ServiceContainer,
         controller_client: ControllerClient,
         fake_controller: ServedFakeController,
+        session: Session,
+        recorded: bool,
     ) -> None:
+        """Never used by KubeCoder's count, and never started by Pilot for a
+        person, on a row of Pilot's or none."""
         _yours(fake_controller, OLDER, _hours_ago(5))
         _yours(fake_controller, NEWER)
+        if recorded:
+            reported_environment(session, NEWER, started=False)
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
@@ -476,6 +515,48 @@ class TestTheOperatorsPick:
         assert _stops(fake_controller) == [f"POST /environments/{NEWER}/stop"]
         assert log.matching(r"Stopped environment .*") == [
             _stopped_for_room(NEWER, None)
+        ]
+
+    @pytest.mark.parametrize(
+        ("older", "newer", "stopped", "counted"),
+        [
+            # Pilot's later start for a person makes the older one the newer.
+            ((5, 1), (3, None), NEWER, 3),
+            # KubeCoder's later use stands over Pilot's earlier start.
+            ((5, 6), (3, 4), OLDER, 5),
+            # Pilot's start alone counts where KubeCoder never saw a use.
+            ((None, 4), (3, None), OLDER, 4),
+            ((None, 1), (3, None), NEWER, 3),
+            # Pilot's start alone does not count as never used.
+            ((None, 4), (None, None), NEWER, None),
+        ],
+    )
+    def test_its_last_use_counts_pilots_start_for_a_person(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        session: Session,
+        older: tuple[float | None, float | None],
+        newer: tuple[float | None, float | None],
+        stopped: str,
+        counted: float | None,
+    ) -> None:
+        """Each by the later of KubeCoder's last use and Pilot's latest start
+        of it for a person, `(used, for_person)` hours ago, of the two that
+        are known (F171.2, F171.5; DB 649); logged with that last use."""
+        for env_id, (used, for_person) in ((OLDER, older), (NEWER, newer)):
+            _yours(fake_controller, env_id, None if used is None else _hours_ago(used))
+            if for_person is not None:
+                _for_person(session, env_id, _hours_ago(for_person))
+        fake_controller.capped()
+
+        with listening(ROOM_LOGGER) as log:
+            _create(_room(container), controller_client)
+
+        assert _stops(fake_controller) == [f"POST /environments/{stopped}/stop"]
+        assert log.matching(r"Stopped environment .*") == [
+            _stopped_for_room(stopped, None if counted is None else _hours_ago(counted))
         ]
 
     def test_one_with_a_window_connected_is_the_last_in_the_order(
