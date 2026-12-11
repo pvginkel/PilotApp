@@ -509,6 +509,12 @@
   }
   .ask-pop.above::before { top: auto; bottom: -6px; border: 1px solid hsl(var(--border)); border-top: 0; border-left: 0; }
   .ask-pop .btn .icon { width: 14px; height: 14px; }
+  /* A question in words: its head and lines over the two buttons, at most 400px wide. */
+  .ask-pop.worded { flex-direction: column; gap: 8px; width: max-content; max-width: min(400px, calc(100vw - 16px)); padding: 12px 14px 10px; }
+  .ask-words { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); line-height: 1.5; color: hsl(var(--muted-foreground)); }
+  .ask-words p { margin: 0; }
+  .ask-words .ask-head { font-size: var(--text-base); font-weight: 600; color: hsl(var(--foreground)); }
+  .ask-buttons { display: flex; justify-content: flex-end; gap: 6px; }
   /* Under the popover, the whole page, over the app's bars and popovers and under a dialog: a press
      on it drops the question alone, and a swipe on it scrolls nothing. */
   .ask-layer { position: fixed; inset: 0; z-index: 40; touch-action: none; }

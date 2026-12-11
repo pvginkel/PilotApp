@@ -44,3 +44,9 @@ export function useFleet(): Fleet | undefined {
 
   return query.data;
 }
+
+/** Reads the fleet as the browser holds it when called: a press checks it before it sends (F177.12). */
+export function useFleetNow(): () => Fleet | undefined {
+  const queryClient = useQueryClient();
+  return () => queryClient.getQueryData<Fleet>(KEY);
+}

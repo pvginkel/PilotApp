@@ -5,11 +5,11 @@
  * its titles, the title in the base size and semibold, its buttons level with the title's line,
  * its cross and the head's last line — padded 8 by 16 px, a rule under it. Its place and its size
  * are its user's. One that closes is a dialog: its cross, Esc and a press outside it close it, the
- * press doing what it does, and so does a click on what opened it, a press there leaving it open;
- * it takes the focus as it opens, and again as what it shows changes, where the focus is not in it,
- * and gives it back as it closes to what had it before where the focus is lost then and that is
- * not under an `inert`, what lies under it staying where it was scrolled. One that does not close,
- * standing on its page, has none of these.
+ * press doing what it does, and so does a click on what opened it, a press there or on a toast
+ * leaving it open; it takes the focus as it opens, and again as what it shows changes, where the
+ * focus is not in it, and gives it back as it closes to what had it before where the focus is lost
+ * then and that is not under an `inert`, what lies under it staying where it was scrolled. One that
+ * does not close, standing on its page, has none of these.
  */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -80,7 +80,7 @@ export function PopSheet({
   });
   useEffect(() => {
     if (!closes) return undefined;
-    const outside = (event: Event) => !sheet.current!.contains(event.target as Node);
+    const outside = (event: Event) => !sheet.current!.contains(event.target as Node) && (event.target as Element).closest('[data-toast-id]') === null;
     const own = (event: Event) => opens.current?.(event.target as Element) ?? false;
     const press = (event: PointerEvent) => {
       if (outside(event) && !own(event)) closing.current!();

@@ -72,7 +72,7 @@ export class EnvPickerPage {
 /**
  * The Environments popup (F177) by its test id: its frame, its head's title, description, swap
  * button (the eye, or Back on the hidden list), help link, cross and, on a phone, its arrow back;
- * its body, the rows of its list, and the empty default list's line and link.
+ * its body, the rows of its list, a row's buttons, and the empty default list's line and link.
  */
 export class EnvPopupPage {
   readonly root: Locator;
@@ -88,7 +88,10 @@ export class EnvPopupPage {
   readonly empty: Locator;
   readonly emptyLink: Locator;
 
-  constructor(page: Page, testId: string) {
+  constructor(
+    page: Page,
+    private readonly testId: string,
+  ) {
     this.root = page.getByTestId(testId);
     this.title = page.getByTestId(`${testId}.title`);
     this.description = page.getByTestId(`${testId}.description`);
@@ -110,6 +113,21 @@ export class EnvPopupPage {
   /** The ids of the rows listed, in their order. */
   async ids(): Promise<string[]> {
     return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-env-id')!));
+  }
+
+  /** The row's button of `verb`: `start`, `stop`, `retry` or `kill`. */
+  button(envId: string, verb: string): Locator {
+    return this.env(envId).getByTestId(`${this.testId}.env.${verb}`);
+  }
+
+  /** The box of the row's buttons, collapsed while they are hidden. */
+  acts(envId: string): Locator {
+    return this.env(envId).locator('.ek-acts');
+  }
+
+  /** The verbs of the row's buttons, in their order. */
+  async verbs(envId: string): Promise<string[]> {
+    return this.acts(envId).locator('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-verb')!));
   }
 }
 

@@ -4,7 +4,9 @@
  * on the act's button opens a popover under it, centred on it and 9px off it, kept 8px inside the
  * window and over the button where the room under it is short, a triangle on its edge pointing at
  * the button's middle. It holds the act and Cancel and no words, the act's button carrying them in
- * its tooltip, and the button that asks keeps its hover's look while it asks (`asking`). Cancel has
+ * its tooltip; a question in words (`head`, the Environments popup's) puts its head and its lines
+ * over the two, at most 400px wide. The button that asks keeps its hover's look while it asks
+ * (`asking`). Cancel has
  * the focus as it opens; Cancel, Esc and a press anywhere outside the popover, that button's own
  * included, drop it, the focus back on that button. While it stands a clear layer lies over the
  * page under it: a press there drops the question and reaches nothing else, the page does not
@@ -32,6 +34,9 @@ interface AskPopProps<T extends HTMLElement> {
   tone: 'danger' | 'primary';
   /** The act's words in full, its button's tooltip. */
   title: string;
+  /** The question in words over the two buttons, "Kill PilotApp-1?", and the lines under it. */
+  head?: string;
+  lines?: readonly string[];
   /** The act starts Pilot's work. */
   starts?: boolean;
   /** The act's press is on its way. */
@@ -69,7 +74,7 @@ const KEPT = {
   onKeyUp: kept,
 };
 
-function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, starts = false, pending, onAct, testId }: AskPopProps<T>) {
+function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, head, lines = [], starts = false, pending, onAct, testId }: AskPopProps<T>) {
   const { button, drop, close } = ask;
   const pop = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -115,6 +120,27 @@ function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, 
     };
   }, [button, close]);
 
+  const buttons = (
+    <>
+      <button
+        type="button"
+        className={cn('btn btn-sm', tone === 'danger' ? 'btn-danger' : 'btn-primary')}
+        disabled={pending}
+        title={title}
+        onClick={(event) => onAct(event.currentTarget)}
+        data-testid={`${testId}.yes`}
+      >
+        <BusyIcon busy={pending} starts={starts}>
+          <Icon className="icon" aria-hidden="true" />
+        </BusyIcon>
+        {label}
+      </button>
+      <button ref={cancel} type="button" className="btn btn-sm" disabled={pending} onClick={dismiss} data-testid={`${testId}.cancel`}>
+        Cancel
+      </button>
+    </>
+  );
+
   return createPortal(
     <div
       className="ask"
@@ -128,23 +154,20 @@ function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, 
       }}
     >
       <div className="ask-layer" onClick={dismiss} data-testid={`${testId}.layer`} />
-      <div ref={pop} className="ask-pop" role="dialog" aria-label={label} data-testid={testId}>
-        <button
-          type="button"
-          className={cn('btn btn-sm', tone === 'danger' ? 'btn-danger' : 'btn-primary')}
-          disabled={pending}
-          title={title}
-          onClick={(event) => onAct(event.currentTarget)}
-          data-testid={`${testId}.yes`}
-        >
-          <BusyIcon busy={pending} starts={starts}>
-            <Icon className="icon" aria-hidden="true" />
-          </BusyIcon>
-          {label}
-        </button>
-        <button ref={cancel} type="button" className="btn btn-sm" disabled={pending} onClick={dismiss} data-testid={`${testId}.cancel`}>
-          Cancel
-        </button>
+      <div ref={pop} className={cn('ask-pop', head !== undefined && 'worded')} role="dialog" aria-label={label} data-testid={testId}>
+        {head !== undefined && (
+          <div className="ask-words">
+            <p className="ask-head" data-testid={`${testId}.head`}>
+              {head}
+            </p>
+            {lines.map((line) => (
+              <p key={line} data-testid={`${testId}.line`}>
+                {line}
+              </p>
+            ))}
+          </div>
+        )}
+        {head === undefined ? buttons : <div className="ask-buttons">{buttons}</div>}
       </div>
     </div>,
     document.body,

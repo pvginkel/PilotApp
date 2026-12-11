@@ -1,13 +1,13 @@
 /**
- * The Environments popup's icons (F177.1, F177.4): KubeCoder's icon, its VS Code extension's
+ * The Environments popup's icons (F177.1, F177.4, F177.6): KubeCoder's icon, its VS Code extension's
  * activity-bar icon, a hexagon with a cube inside and a node at three corners, at its own 1.5
- * stroke, which fills its nodes' rings; and a row's state, KubeCoder's codicon in the app's icon set
+ * stroke, which fills its nodes' rings; a row's state, KubeCoder's codicon in the app's icon set
  * (its `vscode-desktop/lib/env-row.ts`, `statusIcon()`), coloured by the state, its codicon's name
- * on `data-icon`.
+ * on `data-icon`; and Stop's codicon, `debug-stop`, a square smaller than Lucide's.
  */
 
 import type { ComponentType, SVGAttributes } from 'react';
-import { CirclePlay, CircleStop, CircleX, Monitor, MonitorPlay, Trash2, TriangleAlert } from 'lucide-react';
+import { CirclePlay, CircleStop, CircleX, LoaderCircle, Monitor, MonitorPlay, Trash2, TriangleAlert } from 'lucide-react';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +26,9 @@ const TOOLS = [
   'M3 3l10 10',
   'M13.99 12.01 21.49 19.51a1.4 1.4 0 0 1-1.98 1.98L12.01 13.99z',
 ];
+
+/** The codicon `debug-stop`: a square, 12 of the icon's 24 across. */
+const DEBUG_STOP = ['M6 6h12v12H6z'];
 
 type Status = FleetEnvironment['status'];
 type Icon = ComponentType<SVGAttributes<SVGSVGElement>>;
@@ -46,6 +49,8 @@ export function KubeCoderIcon() {
 
 const Tools: Icon = (props) => <Paths paths={TOOLS} {...props} />;
 
+export const DebugStop: Icon = (props) => <Paths paths={DEBUG_STOP} {...props} />;
+
 /** The state's codicon, its icon and its colour. */
 const STATE_ICONS: Record<Status, [string, Icon, string]> = {
   provisioning: ['tools', Tools, 'blue'],
@@ -57,9 +62,17 @@ const STATE_ICONS: Record<Status, [string, Icon, string]> = {
   error: ['error', CircleX, 'red'],
 };
 
-/** A running one carrying a warning takes the warning's triangle, in yellow; every other the state's. */
-export function EnvStateIcon({ environment }: { environment: FleetEnvironment }) {
-  const warned = environment.status === 'running' && environment.issues.some((issue) => issue.severity === 'warning');
-  const [name, Glyph, tone]: [string, Icon, string] = warned ? ['warning', TriangleAlert, 'yellow'] : STATE_ICONS[environment.status];
+/**
+ * A Start or a Retry waiting on KubeCoder's answer, while the row still reads stopped or in error,
+ * turns the loader in the stopped grey, under reduced motion too; a running one carrying a warning
+ * takes the warning's triangle, in yellow; every other the state's.
+ */
+export function EnvStateIcon({ environment, starting }: { environment: FleetEnvironment; starting: boolean }) {
+  const { status } = environment;
+  if (starting && (status === 'stopped' || status === 'error')) {
+    return <LoaderCircle className="icon ek-state grey animate-spin" aria-hidden="true" data-icon="loading~spin" />;
+  }
+  const warned = status === 'running' && environment.issues.some((issue) => issue.severity === 'warning');
+  const [name, Glyph, tone]: [string, Icon, string] = warned ? ['warning', TriangleAlert, 'yellow'] : STATE_ICONS[status];
   return <Glyph className={cn('icon ek-state', tone)} aria-hidden="true" data-icon={name} />;
 }

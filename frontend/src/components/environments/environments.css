@@ -146,6 +146,18 @@
      above the row's middle, where a button's border (1 px over, 2 px under) puts its icon. */
   .envpop .ek-badge { flex: none; display: block; width: 16px; margin-bottom: 1px; font-size: var(--text-sm); font-weight: 600; line-height: 1; text-align: center; text-box: trim-both cap alphabetic; color: hsl(var(--muted-foreground)); }
   .envpop.phone .ek-badge { width: 24px; }
+  /* The row's buttons, shown while the row is under the pointer, one of them has the keyboard's
+     focus, a question stands on one or a press of one waits, as a tree row's are; always on a touch
+     screen. Hidden, they are collapsed, with the gap before them, so that the "M" stands at the
+     row's end and moves left as they show; clipped rather than gone, so that Tab still reaches
+     them. */
+  .envpop .ek-acts { flex: none; display: flex; align-items: center; gap: 2px; max-width: 0; margin-left: -2px; overflow: hidden; }
+  .envpop .ek-row:hover .ek-acts, .envpop .ek-acts:has(:focus-visible), .envpop .ek-acts:has(.asking), .envpop .ek-acts:has(:disabled) { max-width: none; margin-left: 0; overflow: visible; }
+  @media (hover: none) { .envpop .ek-acts { max-width: none; margin-left: 0; overflow: visible; } }
+  .envpop.phone .ek-acts { max-width: none; margin-left: 0; overflow: visible; }
+  .envpop .ek-acts .btn-icon { --h: 24px; }
+  .envpop .ek-acts .btn-icon .icon { width: 16px; height: 16px; }
+  .envpop.phone .ek-acts .btn-icon { --h: 32px; }
 
   /* The empty default list: KubeCoder's welcome. */
   .envpop .ek-empty { padding: 10px 9px; color: hsl(var(--muted-foreground)); }
