@@ -207,9 +207,9 @@
     .sheet.tabbed .sheet-head { padding-left: calc(var(--lane) + 24px); padding-right: calc(var(--lane) + 16px); }
     .sheet.tabbed .sheet-foot { padding-left: calc(var(--lane) + 24px); padding-right: calc(var(--lane) + 24px); }
 
-    /* The session log off a phone (the mockup's `.log-pop`): a popover over the tab showing, 90 % of
-       the column's text width and centred on it; between the stage's top and bottom, at most 560px
-       high. */
+    /* The session log off a phone (the mockup's `.log-pop`): a popover over the tab showing, in the
+       popover frame (shared.css, `.pop-sheet`), 90 % of the column's text width and centred on it;
+       between the stage's top and bottom, at most 560px high. */
     .sheet.pop {
       --column-w: calc(min(var(--column), 100%) - 48px);
       right: auto;
@@ -218,14 +218,7 @@
       width: calc(var(--column-w) * 0.9);
       height: min(560px, calc(100% - 32px));
       margin: auto 0;
-      border: 1px solid hsl(var(--border));
-      border-radius: var(--radius);
-      box-shadow: var(--shadow-lg);
-      overflow: hidden;
     }
-    .sheet.pop .sheet-head { --title-line: calc(var(--text-base) * 1.4); gap: 6px; padding: 8px 8px 8px 16px; }
-    .sheet.pop .sheet-head h2 { font-size: var(--text-base); }
-    .sheet.pop .sheet-head .sub { gap: 6px; }
     .sheet.pop .sheet-body .column { max-width: none; padding: 12px 16px 14px; }
     /* The full debrief's: taller (the mockup's `.plan-sheet`). */
     .sheet.pop.tall { height: min(640px, calc(100% - 32px)); }

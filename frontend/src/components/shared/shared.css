@@ -438,6 +438,39 @@
   .popover-body { padding: 10px 0; overflow-y: auto; }
   .popover h3 { margin: 0 0 6px; padding: 0 14px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
 
+  /* ---- The popover frame (pop-sheet.tsx; the mockup's .log-pop and .log-head) ------------- */
+
+  /* The session log's chrome, which the environment picker and the Environments popup take too: on
+     the side's tint, a 1 px edge, the radius and the large shadow; its place and size its user's. */
+  .pop-sheet {
+    --background: var(--side);
+    --card: var(--side);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+  /* It takes the focus as it opens, as a dialog does, with no ring round the whole of it. */
+  .pop-sheet:focus-visible { outline: none; }
+  /* The head: the title in the base size, semibold, and the line under it; its buttons level with the
+     title's line, however many lines the head has. Over a head class of its user's, the overlay's. */
+  .pop-sheet > .pop-head {
+    --title-line: calc(var(--text-base) * 1.4);
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 8px 8px 16px;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .pop-head > .btn-sm { flex: none; margin-block: calc((var(--title-line) - var(--h)) / 2); }
+  .pop-head .titles { flex: 1; min-width: 0; }
+  .pop-sheet > .pop-head h2 { margin: 0; font-size: var(--text-base); font-weight: 600; line-height: var(--title-line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pop-sheet > .pop-head .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
+
   /* ---- The one question (ask.tsx; the mockup's .ask-pop and .ask-layer) ------------------- */
 
   /* The popover, standing in the page's body over every pane, 9px off its button; a triangle on its

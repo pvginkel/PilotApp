@@ -32,8 +32,9 @@
 
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { scrollToIn } from '@/components/overlay/scroll-to';
+import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
@@ -93,57 +94,10 @@ export function Overlay({
   const pop = !view && !inTab;
   // Where its body's scroll is kept while another tab shows, or another view lies over it.
   const kept = ownScroll ? null : (tab ?? phoneView);
-  const sheet = useRef<HTMLElement>(null);
-  const titlesId = useId();
-  const [opener] = useState(() => document.activeElement);
-  useEffect(() => {
-    if (sheet.current!.contains(document.activeElement) || (inTab && !focusLost())) return;
-    sheet.current!.focus({ preventScroll: true });
-  }, [showing, inTab]);
-  useEffect(
-    () => () => {
-      if (!(opener instanceof HTMLElement) || !opener.isConnected) return;
-      // A press outside a popover gives the focus to what it pressed.
-      if (!view && (!focusLost() || opener.closest('[inert]') !== null)) return;
-      // What lies under a popover scrolls while it is open: it stays where it was left.
-      opener.focus({ preventScroll: pop });
-    },
-    [opener, view, pop],
-  );
-  const closing = useRef(onClose);
-  useEffect(() => {
-    closing.current = onClose;
-  });
-  useEffect(() => {
-    if (!pop) return undefined;
-    const outside = (event: Event) => !sheet.current!.contains(event.target as Node);
-    // A link to the address showing, the popover's: its opener, whose click closes it.
-    const own = (event: Event) => {
-      const link = (event.target as Element).closest('a[href]');
-      return link instanceof HTMLAnchorElement && link.origin === window.location.origin && link.pathname === window.location.pathname;
-    };
-    const press = (event: PointerEvent) => {
-      if (outside(event) && !own(event)) closing.current();
-    };
-    // Before the link's own handler, which would go to the address showing.
-    const click = (event: MouseEvent) => {
-      if (!outside(event) || !own(event) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      event.stopPropagation();
-      closing.current();
-    };
-    document.addEventListener('pointerdown', press);
-    document.addEventListener('click', click, true);
-    return () => {
-      document.removeEventListener('pointerdown', press);
-      document.removeEventListener('click', click, true);
-    };
-  }, [pop]);
   const ownBody = useRef<HTMLDivElement>(null);
   const body = bodyRef ?? ownBody;
   const { fresh, flashed, flash } = useFlashes();
   const sections = useSections(at === null ? null : blockKey(at.item, at.block));
-  useEscape('overlay', !inTab, onClose);
   // Its body for what it shows is where it was left, as its body mounts.
   const [left, setLeft] = useState(() => ({ showing, top: kept?.scroll ?? 0 }));
   if (left.showing !== showing) setLeft({ showing, top: kept?.scroll ?? 0 });
@@ -193,79 +147,121 @@ export function Overlay({
     goTo(at.item, at.block, 'instant');
   });
 
+  const held = (
+    <>
+      {strip}
+      <div key={showing} className="scroll-frame">
+        <div
+          ref={body}
+          className="sheet-body scroll-view"
+          onScroll={kept === null ? undefined : (event) => kept.keep(event.currentTarget.scrollTop)}
+          data-testid="overlay.body"
+        >
+          <div className="column">{children}</div>
+        </div>
+        <ScrollBar view={body} testId="overlay.scrollbar" />
+      </div>
+      {foot && (
+        <div className="sheet-foot" data-testid="overlay.foot">
+          {foot}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <FlashContext.Provider value={{ fresh, flashed }}>
       <GoToContext.Provider value={goToSegment}>
         <SectionsContext.Provider value={sections}>
-          <section
-            ref={sheet}
-            className={cn('sheet', inTab && 'tabbed', pop && 'pop', pop && tall && 'tall')}
-            role={inTab ? 'tabpanel' : 'dialog'}
-            aria-labelledby={titlesId}
-            tabIndex={-1}
-            data-testid="overlay"
-          >
-            <div className="sheet-head" data-testid="overlay.head">
-              {view ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-icon view-back"
-                  onClick={onClose}
-                  title="Back"
-                  aria-label="Back"
-                  data-testid="overlay.back"
-                >
-                  <ArrowLeft className="icon" aria-hidden="true" />
-                </button>
-              ) : (
-                back
-              )}
-              <div id={titlesId} className="titles">
-                {titles}
-              </div>
-              {acts}
-              {pop && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm btn-icon"
-                  onClick={onClose}
-                  title="Close (Esc)"
-                  aria-label="Close"
-                  data-testid="overlay.close"
-                >
-                  <X className="icon" aria-hidden="true" />
-                </button>
-              )}
-              {alert}
-            </div>
-            {strip}
-            <div key={showing} className="scroll-frame">
-              <div
-                ref={body}
-                className="sheet-body scroll-view"
-                onScroll={kept === null ? undefined : (event) => kept.keep(event.currentTarget.scrollTop)}
-                data-testid="overlay.body"
-              >
-                <div className="column">{children}</div>
-              </div>
-              <ScrollBar view={body} testId="overlay.scrollbar" />
-            </div>
-            {foot && (
-              <div className="sheet-foot" data-testid="overlay.foot">
-                {foot}
-              </div>
-            )}
-          </section>
+          {pop ? (
+            <PopSheet
+              className={cn('sheet', 'pop', tall && 'tall')}
+              headClassName="sheet-head"
+              back={back}
+              titles={titles}
+              acts={acts}
+              last={alert}
+              onClose={onClose}
+              opener={ownLink}
+              showing={showing}
+              testId="overlay"
+            >
+              {held}
+            </PopSheet>
+          ) : (
+            <Sheet view={view} showing={showing} back={back} titles={titles} acts={acts} alert={alert} onClose={onClose}>
+              {held}
+            </Sheet>
+          )}
         </SectionsContext.Provider>
       </GoToContext.Provider>
     </FlashContext.Provider>
   );
 }
 
-/** No element has the focus, or the one that has it lies under what an `inert` takes out. */
-function focusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || active.closest('[inert]') !== null;
+interface SheetProps extends Pick<OverlayProps, 'showing' | 'back' | 'titles' | 'acts' | 'alert' | 'onClose' | 'children'> {
+  /** A phone's view, else a tab. */
+  view: boolean;
+}
+
+/** A tab, or a phone's view. */
+function Sheet({ view, showing, back, titles, acts, alert, onClose, children }: SheetProps) {
+  const sheet = useRef<HTMLElement>(null);
+  const titlesId = useId();
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => {
+    if (sheet.current!.contains(document.activeElement) || (!view && !focusLost())) return;
+    sheet.current!.focus({ preventScroll: true });
+  }, [showing, view]);
+  useEffect(
+    () => () => {
+      if (!(opener instanceof HTMLElement) || !opener.isConnected) return;
+      if (!view && (!focusLost() || opener.closest('[inert]') !== null)) return;
+      opener.focus();
+    },
+    [opener, view],
+  );
+  useEscape('overlay', view, onClose);
+
+  return (
+    <section
+      ref={sheet}
+      className={cn('sheet', !view && 'tabbed')}
+      role={view ? 'dialog' : 'tabpanel'}
+      aria-labelledby={titlesId}
+      tabIndex={-1}
+      data-testid="overlay"
+    >
+      <div className="sheet-head" data-testid="overlay.head">
+        {view ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon view-back"
+            onClick={onClose}
+            title="Back"
+            aria-label="Back"
+            data-testid="overlay.back"
+          >
+            <ArrowLeft className="icon" aria-hidden="true" />
+          </button>
+        ) : (
+          back
+        )}
+        <div id={titlesId} className="titles">
+          {titles}
+        </div>
+        {acts}
+        {alert}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A link to the address showing, the popover's: its opener. */
+function ownLink(target: Element): boolean {
+  const link = target.closest('a[href]');
+  return link instanceof HTMLAnchorElement && link.origin === window.location.origin && link.pathname === window.location.pathname;
 }
 
 /** The column holds something drawn: its height is more than its padding's. */
