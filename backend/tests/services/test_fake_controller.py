@@ -89,6 +89,14 @@ class TestFakeController:
             "set-exempt",
             "set-mode",
             "setup-running",
+            "setup-steps",
+            "set-reason",
+            "add-issue",
+            "set-ports",
+            "set-folders",
+            "repositories",
+            "recent-repositories",
+            "github-unreachable",
             "last-use",
             "image-drift",
             "exempt-repository",
@@ -714,11 +722,18 @@ class TestFakeController:
         fake.exempt_repository("example/Example")
         fake.timer_run("timer-1", "env-1")
         fake.usage(seven_day=0.5)
+        fake.repositories(["example/Example"])
+        fake.recent_repositories(["example/Example"])
+        fake.github_unreachable()
 
         fake.reset()
 
         assert fake.calls == []
         assert http.get("/usage", headers=BEARER).get_json() == NO_READING_YET
+        recent = http.get("/repos/recent", headers=BEARER)
+        assert recent.get_json() == {"items": []}
+        search = http.get("/repos?q=example", headers=BEARER)
+        assert (search.status_code, search.get_json()) == (200, {"items": []})
         listing = http.get("/environments", headers=BEARER).get_json()
         assert listing == {"items": [], "unprojectable": []}
         assert http.get("/timers", headers=BEARER).get_json() == {"items": []}
@@ -1815,6 +1830,142 @@ class TestFakeController:
         assert published["setupRunning"] is True
         assert read["setupRunning"] is True
         assert done["setupRunning"] is False
+
+    def test_a_reason_an_issue_the_setups_steps_and_the_ports_are_announced(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        stream = http.get("/stream", headers=BEARER, buffered=False)
+        frames = iter(stream.response)
+        assert next(frames) == b""
+        assert next(frames).startswith(b"event: usage\n")
+        next(frames)
+
+        fake.set_reason("env-1", "Starting pod")
+        fake.add_issue(
+            "env-1",
+            {
+                "severity": "error",
+                "title": "Bring-up failed",
+                "detail": "image pull backoff",
+                "time": datetime(2026, 12, 9, 14, 2, 30, 500000, tzinfo=UTC),
+            },
+        )
+        fake.setup_steps("env-1", [{"command": "uv sync", "status": "running"}])
+        fake.set_ports(
+            "env-1",
+            ports=[{"name": "web", "port": 5000, "url": "http://env-1.home:5000"}],
+            services=[{"name": "postgres", "exposed_ports": [{"port": 5432}]}],
+        )
+        reason, issue, setup, ports = (_state(next(frames)) for _ in range(4))
+        fake.close()
+        stream.close()
+
+        assert reason["statusReason"] is None
+        assert issue["statusReason"] == "image pull backoff"
+        assert issue["issues"] == [
+            {
+                "severity": "error",
+                "title": "Bring-up failed",
+                "detail": "image pull backoff",
+                "time": "2026-12-09T14:02:30Z",
+            }
+        ]
+        assert setup["setup"] == {
+            "overall": "running",
+            "steps": [
+                {
+                    "name": "setup-1",
+                    "command": "uv sync",
+                    "status": "running",
+                    "outputTail": "",
+                }
+            ],
+        }
+        assert ports["ports"] == [
+            {
+                "name": "web",
+                "port": 5000,
+                "type": "http",
+                "url": "http://env-1.home:5000",
+            }
+        ]
+        assert ports["services"] == [
+            {
+                "name": "postgres",
+                "state": "ready",
+                "exposedPorts": [{"port": 5432, "type": "tcp", "url": None}],
+                "lastTermination": None,
+            }
+        ]
+
+    def test_the_reason_while_it_comes_up_goes_once_it_leaves_that(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1")
+        fake.settle_starts("env-1", None)
+        http.post("/environments/env-1/start", headers=BEARER)
+        fake.set_reason("env-1", "Downloading registry.example/dev:latest")
+        downloading = http.get("/environments/env-1", headers=BEARER).get_json()
+        fake.set_status("env-1", "error")
+        failed = http.get("/environments/env-1", headers=BEARER).get_json()
+        fake.set_status("env-1", "starting")
+        again = http.get("/environments/env-1", headers=BEARER).get_json()
+
+        assert downloading["statusReason"] == "Downloading registry.example/dev:latest"
+        assert failed["statusReason"] is None
+        assert again["statusReason"] is None
+
+    def test_the_folders_read_answers_its_own_repositorys_folder_by_default(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", repo="example/Recipes", status="running")
+        default = http.get("/environments/env-1/sessions/cwds", headers=BEARER)
+        fake.set_folders("env-1", ["Recipes/docs"])
+        given = http.get("/environments/env-1/sessions/cwds", headers=BEARER)
+
+        assert default.get_json() == {"cwds": ["Recipes"], "configuredCwd": "Recipes"}
+        assert given.get_json() == {
+            "cwds": ["Recipes/docs"],
+            "configuredCwd": "Recipes",
+        }
+
+    def test_the_search_is_served_alone(self, http: Client) -> None:
+        response = http.get("/repos", headers=BEARER)
+
+        assert response.status_code == 422
+        assert response.get_json()["type"] == "validation-error"
+
+    def test_the_search_answers_the_controllers_shape_and_leaves_out_unlisted_owners(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.repositories(["example/Pilot", "other/Pilot"])
+        fake.not_whitelisted("other")
+
+        items = http.get("/repos?q=pil", headers=BEARER).get_json()["items"]
+
+        assert items == [
+            {
+                "repo": "example/Pilot",
+                "namespace": "example",
+                "name": "Pilot",
+                "description": None,
+                "lastActivityAt": None,
+                "distance": 0,
+            }
+        ]
+
+    def test_a_create_refused_leaves_the_recent_repositories_as_they_are(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.recent_repositories(["example/A"])
+        fake.not_whitelisted("other")
+
+        refused = _create(http, {"repo": "other/B"})
+
+        assert refused.status_code == 403
+        recent = http.get("/repos/recent", headers=BEARER).get_json()["items"]
+        assert [item["repo"] for item in recent] == ["example/A"]
 
     def test_the_timers_list_names_each_runs_environment(
         self, fake: FakeController, http: Client

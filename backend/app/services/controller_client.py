@@ -78,6 +78,7 @@ class ControllerProblemType(StrEnum):
     NOT_A_FILE = "not-a-file"
     NOT_A_DIRECTORY = "not-a-directory"
     FILE_TOO_LARGE = "file-too-large"
+    GITHUB_UNREACHABLE = "github-unreachable"
 
 
 _PROBLEM_STATUS = {
@@ -95,6 +96,7 @@ _PROBLEM_STATUS = {
     ControllerProblemType.NOT_A_FILE: 409,
     ControllerProblemType.NOT_A_DIRECTORY: 409,
     ControllerProblemType.FILE_TOO_LARGE: 413,
+    ControllerProblemType.GITHUB_UNREACHABLE: 502,
 }
 
 
@@ -172,6 +174,55 @@ class DeclaredRepo(_ControllerModel):
     the primary."""
 
 
+class EnvironmentIssue(_ControllerModel):
+    """An entry of the environment's one channel of errors and warnings: prose,
+    with nothing to branch on but its severity."""
+
+    severity: str
+    """`error` where the environment cannot start, else `warning`."""
+    title: str
+    detail: str | None = None
+    time: datetime | None = None
+    """When it was recorded; None for one derived afresh at each read."""
+
+
+class SetupStep(_ControllerModel):
+    command: str
+    status: str
+    """`running`, `succeeded`, `failed` or `skipped`."""
+    output_tail: str = ""
+    """The end of its output, as the worker cut it."""
+
+
+class SetupStatus(_ControllerModel):
+    """The setup the worker runs in a new pod: advisory, it holds nothing back."""
+
+    overall: str
+    """`running`, `succeeded` or `failed`: `failed` once a step failed, while
+    later steps may still run."""
+    steps: list[SetupStep] = Field(default_factory=list)
+
+
+class ExposedPort(_ControllerModel):
+    port: int
+    url: str | None = None
+    """`http(s)://…` for an `http` or `https` port; None for one addressed as
+    `host:port`."""
+
+
+class ApplicationPort(ExposedPort):
+    """A port the environment's own repository exposes."""
+
+    name: str
+
+
+class ServicePorts(_ControllerModel):
+    """A service of the environment's pod, by the ports it exposes."""
+
+    name: str
+    exposed_ports: list[ExposedPort] = Field(default_factory=list)
+
+
 class ReportedEnvironment(_ControllerModel):
     """An environment as the controller projects it, its status in the
     controller's words. The fleet stream and its connect's list give one in a
@@ -183,19 +234,36 @@ class ReportedEnvironment(_ControllerModel):
     managed_by: str | None = None
     """The client that manages it, recorded by a create with `managed: true`."""
     repo: str
+    ref: str | None = None
+    """The branch its manifest names; None in `recovery` mode."""
     repos: Annotated[list[DeclaredRepo], Field(min_length=1)]
     """Every repository it declares, its primary first, then its extras in
     their declared order; one with no readable manifest, in `recovery` mode
     among them, lists its primary alone. Read off the manifest on disk at each
     read, so after an edit it may list what the pod has not cloned yet."""
+    profile: str
+    """The profile it is composed on."""
     status: str
     mode: str
     """`normal`, its pod composed from its own `.kubecoder/config.yaml`, or
     `recovery`, from KubeCoder's floor where that file was refused; a stopped
     environment keeps the mode of its last bring-up."""
+    status_reason: str | None = None
+    """The controller's reason, in its words: the newest error issue's detail,
+    else a phrase while it comes up, "Downloading <image>" or "Starting pod";
+    None where it gives none, as for an error issue with no detail."""
     pod: ControllerPod | None = None
+    setup: SetupStatus | None = None
+    """None while the controller holds no status of the pod's worker: stopped,
+    or not heard from yet."""
     setup_running: bool
+    issues: list[EnvironmentIssue] = Field(default_factory=list)
+    """A stop or a kill drops the errors and keeps the warnings."""
     capabilities: _Capabilities
+    services: list[ServicePorts] = Field(default_factory=list)
+    """The services the pod holds; empty in `recovery` mode."""
+    ports: list[ApplicationPort] = Field(default_factory=list)
+    """Empty in `recovery` mode."""
     last_env_activity: datetime | None
     """When the environment was last used: the read's own instant while a
     window, an SSH or SFTP session or a Claude turn is in it, else the newest
@@ -361,6 +429,25 @@ class _Timer(_ControllerModel):
 
 class _TimerList(_ControllerModel):
     items: list[_Timer]
+
+
+class LaunchFolders(_ControllerModel):
+    """The folders a session of the environment may launch in, each in
+    KubeCoder's display form: relative to `/work` where it is under it, else
+    absolute."""
+
+    cwds: list[str]
+    """In KubeCoder's order."""
+    configured_cwd: str
+    """Where a session given no folder launches; it need not be among `cwds`."""
+
+
+class _Repository(_ControllerModel):
+    repo: str
+
+
+class _RepositoryList(_ControllerModel):
+    items: list[_Repository]
 
 
 @dataclass(frozen=True)
@@ -722,14 +809,29 @@ class ControllerClient:
         )
         return _parse(ControllerEnvironment, response.text, operation)
 
+    def kill_environment(self, env_id: str) -> ControllerEnvironment:
+        """Stop the environment from any status, its pod deleted at once with
+        no grace: a stop's answers and refusals otherwise."""
+        operation = f"kill environment {env_id}"
+        response = self._call(
+            "POST",
+            f"/environments/{_segment(env_id)}/kill",
+            operation,
+            expect=(200, 202),
+        )
+        return _parse(ControllerEnvironment, response.text, operation)
+
     def create_environment(
-        self, repo: str, name: str | None = None
+        self, repo: str, name: str | None = None, *, managed: bool = True
     ) -> ControllerEnvironment:
         """Create an environment of `repo`, `owner/Name`, managed by Pilot's
-        client, without `wait`: the answer, `provisioning`, carries its env id
-        before its bring-up ends in a running pod."""
+        client, or with `managed` false by none, without `wait`: the answer,
+        `provisioning`, carries its env id before its bring-up ends in a
+        running pod."""
         operation = f"create an environment of {repo}"
-        body: dict[str, Any] = {"repo": repo, "managed": True}
+        body: dict[str, Any] = {"repo": repo}
+        if managed:
+            body["managed"] = True
         if name is not None:
             body["name"] = name
         response = self._call(
@@ -771,6 +873,18 @@ class ControllerClient:
         environment = _parse(ControllerEnvironment, response.text, operation)
         return RestartOutcome(environment, _wait_answered(response, operation))
 
+    def schedule_restart(self, env_id: str) -> ControllerEnvironment:
+        """`restart_environment`, without `wait`: the answer is the snapshot
+        before the bring-up, still `running` while the old pod goes."""
+        operation = f"restart environment {env_id}"
+        response = self._call(
+            "POST",
+            f"/environments/{_segment(env_id)}/restart",
+            operation,
+            expect=(202,),
+        )
+        return _parse(ControllerEnvironment, response.text, operation)
+
     def image_drift(self, env_id: str) -> ImageDrift:
         """The environment's pod's images whose tag has moved on since it was
         composed, and those the registry did not answer for. Nothing restarts
@@ -795,6 +909,30 @@ class ControllerClient:
             for timer in timers
             if timer.running is not None and timer.running.env_id is not None
         )
+
+    def recent_repositories(self) -> list[str]:
+        """The last repositories an environment was created for, `owner/Name`,
+        the latest first: at most ten."""
+        operation = "list the controller's recent repositories"
+        response = self._call("GET", "/repos/recent", operation, expect=(200,))
+        return [
+            item.repo
+            for item in _parse(_RepositoryList, response.text, operation).items
+        ]
+
+    def search_repositories(self, query: str) -> list[str]:
+        """The repositories of the namespaces KubeCoder takes that its fuzzy
+        match on the owner and the name finds for `query`, `owner/Name`, the
+        best first; none for a blank one. GitHub not answering is the
+        controller's `502 github-unreachable`."""
+        operation = f"search the repositories for {query!r}"
+        response = self._call(
+            "GET", "/repos", operation, expect=(200,), params={"q": query}
+        )
+        return [
+            item.repo
+            for item in _parse(_RepositoryList, response.text, operation).items
+        ]
 
     def rename_environment(self, env_id: str, name: str) -> ControllerEnvironment:
         """Set the environment's display name; a blank `name` clears it."""
@@ -911,6 +1049,19 @@ class ControllerClient:
             expect=(200,),
         )
         return _parse(_SessionList, response.text, operation).sessions
+
+    def list_launch_folders(self, env_id: str) -> LaunchFolders:
+        """The folders a session of the environment may launch in, read off its
+        worker, which answers only while the environment runs: `409 conflict`
+        otherwise, `502 worker-unreachable` where the worker does not answer."""
+        operation = f"list the launch folders of environment {env_id}"
+        response = self._call(
+            "GET",
+            f"/environments/{_segment(env_id)}/sessions/cwds",
+            operation,
+            expect=(200,),
+        )
+        return _parse(LaunchFolders, response.text, operation)
 
     def read_log(
         self, env_id: str, name: str, head: int | None = None, tail: int | None = None

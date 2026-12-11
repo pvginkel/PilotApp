@@ -1003,6 +1003,7 @@ class TestScope:
                         "ref": "main",
                     }
                 ],
+                "profile": "default",
                 "status": "stopped",
                 "mode": "normal",
                 "setupRunning": False,

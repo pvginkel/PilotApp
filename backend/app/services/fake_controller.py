@@ -15,7 +15,12 @@ primary first and then the extras a test gives it. It serves the subscription's 
 test sets it, on its route and as the fleet stream's `usage` frame. Its node's cap is a count of the
 environments holding a slot, which a stop frees and a create takes before any exemption is
 read. It restarts an environment onto a new pod, and serves its image drift, its last use
-and the timers' runs as a test sets them.
+and the timers' runs as a test sets them. It serves an environment's reason, its issues, its
+setup's steps and its ports as a test sets them, each bring-up clearing its issues as it begins
+and a stop or a kill its errors; it kills an environment from any status; it answers the
+folders a session may launch in, which only a running environment's worker reads, and the
+repositories, the recent ones and those a search matches, a create putting its own first among
+the recent ones.
 
 A test drives it through its verbs, the public methods below: in process under
 pytest, and over HTTP as `POST /fake/<verb>`, the verb's name hyphenated and its
@@ -45,7 +50,13 @@ into it. A primary's URL is on the fake's own clone host, `CLONE_HOST`, and an
 extra's `ref` is null. A box's roots on that tree are its cwd and its writable folders:
 `$HOME` and `/tmp`, writable roots of every box, are off it, so a read-only cwd
 meets no writable root but a listed folder. The usage reading is the one a
-verb last set, with no poll behind it.
+verb last set, with no poll behind it. A kill is the fake's stop, which takes no
+time either. The reason is the newest error's detail, else the phrase a test
+gives while the environment comes up. The profile is `default`, every service
+`ready` with no termination, and every port given a URL an `http` one, `tcp`
+without. The search matches where each word of the query begins the owner or
+the name, with no typo allowed, every match at a distance of 0; the fake serves
+the search alone, never the namespaces' whole list.
 """
 
 from __future__ import annotations
@@ -63,7 +74,15 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Annotated, Any, Literal, TypedDict, get_args
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    Literal,
+    NotRequired,
+    TypedDict,
+    get_args,
+)
 
 from pydantic import (
     AfterValidator,
@@ -149,6 +168,9 @@ pod does whatever its status."""
 _AT_REST: tuple[EnvironmentStatus, ...] = ("running", "error", "stopped", "deleting")
 """The statuses that end a wait: there, or none coming without a new op."""
 
+_RECENT_CAP = 10
+"""The most repositories the controller's recent ones hold."""
+
 
 class ExtraRepo(TypedDict):
     """A repository an environment's `.kubecoder/config.yaml` lists beside its
@@ -159,6 +181,45 @@ class ExtraRepo(TypedDict):
     dir: str
     """The checkout's absolute folder in the pod, under `/work`."""
     shared: bool
+
+
+class Issue(TypedDict):
+    """An entry of an environment's `issues`, as a test gives it."""
+
+    severity: Literal["error", "warning"]
+    title: str
+    detail: NotRequired[str | None]
+    time: NotRequired[AwareDatetime | None]
+    """When it was recorded; none for one derived afresh at each read."""
+
+
+class Step(TypedDict):
+    """A step of the setup the worker runs in a new pod, as a test gives it."""
+
+    command: str
+    status: Literal["running", "succeeded", "failed", "skipped"]
+    output_tail: NotRequired[str]
+
+
+class Port(TypedDict):
+    """A port an environment exposes, as a test gives it: an `http` one with
+    its `url`, a `tcp` one without."""
+
+    port: int
+    url: NotRequired[str | None]
+
+
+class NamedPort(Port):
+    """A port an environment's own repository exposes."""
+
+    name: str
+
+
+class Service(TypedDict):
+    """A service of an environment's pod, by the ports it exposes."""
+
+    name: str
+    exposed_ports: list[Port]
 
 
 class ComposedImage(TypedDict):
@@ -250,6 +311,8 @@ class FakeEnvironment:
     restart_reason: str | None = None
     settles_to: EnvironmentStatus | None = "running"
     """What a start or a reset brings it to at once; None leaves it `starting`."""
+    settle_issue: Issue | None = None
+    """The issue a bring-up that settles records there."""
     managed_by: str | None = None
     resets: int = 0
     """How many resets cleared its folder."""
@@ -283,6 +346,21 @@ class FakeEnvironment:
     extras: list[ExtraRepo] = field(default_factory=list)
     """The repositories its `config.yaml` lists beside its own, in its order;
     listed while its mode is not `recovery`."""
+    reason: str | None = None
+    """The controller's phrase while it comes up, served as its reason while
+    it is `provisioning` or `starting` with no error issue, until it leaves
+    them."""
+    issues: list[Issue] = field(default_factory=list)
+    """Its `issues`, which each bring-up clears as it begins."""
+    setup_steps: list[Step] = field(default_factory=list)
+    """The steps of its pod's setup, served while it runs, until a new pod."""
+    ports: list[NamedPort] = field(default_factory=list)
+    services: list[Service] = field(default_factory=list)
+    """Its ports and its services', served while its mode is not `recovery`."""
+    cwds: list[str] | None = None
+    configured_cwd: str | None = None
+    """The folders its launch-folder read answers, in KubeCoder's display form,
+    and the configured one; None for its own repository's folder alone."""
 
     @property
     def holds_slot(self) -> bool:
@@ -309,30 +387,48 @@ class FakeEnvironment:
                 "restartExitCode": None,
             }
         last_use = datetime.now(UTC) if self.in_use else self.last_use
+        recovery = self.mode == "recovery"
+        ref = None if recovery else "main"
         primary = {
             "url": f"{CLONE_HOST}/{self.repo}.git",
-            "dir": f"{_WORK}/{self.repo.partition('/')[2]}",
+            "dir": f"{_WORK}/{self.own_folder}",
             "shared": False,
-            "ref": "main",
+            "ref": ref,
         }
-        extras = [] if self.mode == "recovery" else self.extras
+        extras = [] if recovery else self.extras
         return {
             "envId": self.env_id,
             "name": self.name,
             "managedBy": self.managed_by,
             "repo": self.repo,
-            "ref": "main",
+            "ref": ref,
             "repos": [primary, *({**extra, "ref": None} for extra in extras)],
+            "profile": "default",
             "status": self.served_status or self.status,
             "mode": self.mode,
-            "statusReason": None,
+            "statusReason": self.status_reason,
             "pod": pod,
-            "setup": {"overall": "succeeded", "steps": []} if running else None,
+            "setup": _setup(self.setup_steps) if running else None,
             "setupRunning": self.setup_running,
-            "issues": [],
+            "issues": [_issue(issue) for issue in self.issues],
             "capabilities": {"capacityExempt": {"enabled": self.exempt}},
+            "services": [] if recovery else [_service(s) for s in self.services],
+            "ports": [] if recovery else [_port(port) for port in self.ports],
             "lastEnvActivity": None if last_use is None else _utc_second(last_use),
         }
+
+    @property
+    def own_folder(self) -> str:
+        """Its own repository's folder, relative to `/work`: the repository's name."""
+        return self.repo.partition("/")[2]
+
+    @property
+    def status_reason(self) -> str | None:
+        """The newest error issue's detail, else the phrase while it comes up."""
+        errors = [issue for issue in self.issues if issue["severity"] == "error"]
+        if errors:
+            return errors[-1].get("detail")
+        return self.reason if self.status in _BRINGING_UP else None
 
 
 @dataclass(eq=False)
@@ -436,6 +532,8 @@ _ROUTES = Map(
         Rule("/stream", endpoint="fleet_stream", methods=["GET"]),
         Rule("/usage", endpoint="usage", methods=["GET"]),
         Rule("/timers", endpoint="list_timers", methods=["GET"]),
+        Rule("/repos", endpoint="search_repositories", methods=["GET"]),
+        Rule("/repos/recent", endpoint="recent_repositories", methods=["GET"]),
         Rule("/environments", endpoint="list_environments", methods=["GET"]),
         Rule("/environments", endpoint="create_environment", methods=["POST"]),
         Rule("/environments/<env_id>", endpoint="get_environment", methods=["GET"]),
@@ -444,6 +542,7 @@ _ROUTES = Map(
         ),
         Rule("/environments/<env_id>/start", endpoint="start", methods=["POST"]),
         Rule("/environments/<env_id>/stop", endpoint="stop", methods=["POST"]),
+        Rule("/environments/<env_id>/kill", endpoint="kill", methods=["POST"]),
         Rule(
             "/environments/<env_id>/restart",
             endpoint="restart_environment",
@@ -467,6 +566,11 @@ _ROUTES = Map(
         Rule(
             "/environments/<env_id>/sessions",
             endpoint="list_sessions",
+            methods=["GET"],
+        ),
+        Rule(
+            "/environments/<env_id>/sessions/cwds",
+            endpoint="launch_folders",
             methods=["GET"],
         ),
         Rule(
@@ -529,6 +633,9 @@ class FakeController:
         self._unlisted_owners: set[str] = set()
         self._exempt_repositories: set[str] = set()
         self._timers: dict[str, FakeTimer] = {}
+        self._repositories: list[str] = []
+        self._recent: list[str] = []
+        self._github_unreachable = False
         self._creates_settle_to: EnvironmentStatus | None = "running"
         self._last_pod_started_at = datetime.min.replace(tzinfo=UTC)
         self._usage = dict(_NO_READING_YET)
@@ -540,12 +647,15 @@ class FakeController:
             "fleet_stream": self._fleet_stream,
             "usage": self._usage_reading,
             "list_timers": self._list_timers,
+            "search_repositories": self._search_repositories,
+            "recent_repositories": self._recent_repositories,
             "list_environments": self._list_environments,
             "create_environment": self._create_environment,
             "get_environment": self._get_environment,
             "delete_environment": self._delete_environment,
             "start": self._start,
             "stop": self._stop,
+            "kill": self._kill,
             "restart_environment": self._restart_environment,
             "image_drift": self._image_drift,
             "reset_environment": self._reset_environment,
@@ -555,6 +665,7 @@ class FakeController:
             "delete_file": self._delete_file,
             "list_files": self._list_files,
             "list_sessions": self._list_sessions,
+            "launch_folders": self._launch_folders,
             "create_session": self._create_session,
             "get_session": self._get_session,
             "end_session": self._end_session,
@@ -572,6 +683,14 @@ class FakeController:
             "set-exempt": self.set_exempt,
             "set-mode": self.set_mode,
             "setup-running": self.setup_running,
+            "setup-steps": self.setup_steps,
+            "set-reason": self.set_reason,
+            "add-issue": self.add_issue,
+            "set-ports": self.set_ports,
+            "set-folders": self.set_folders,
+            "repositories": self.repositories,
+            "recent-repositories": self.recent_repositories,
+            "github-unreachable": self.github_unreachable,
             "last-use": self.last_use,
             "image-drift": self.image_drift,
             "exempt-repository": self.exempt_repository,
@@ -704,6 +823,85 @@ class FakeController:
             self._publish(self._state_frame(environment))
 
     @validate_call
+    def setup_steps(self, env_id: str, steps: list[Step]) -> None:
+        """The steps of the setup of the environment's pod, as its worker last
+        reported them, served while it runs until a new pod; a `state` frame
+        announces them. Whether the setup still runs is `setup_running`'s."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.setup_steps = list(steps)
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def set_reason(self, env_id: str, reason: str | None) -> None:
+        """The controller's phrase for the environment's bring-up, "Starting
+        pod" or "Downloading <image>", its reason while it is `provisioning` or
+        `starting` with no error issue, until it leaves them; None, no phrase.
+        A `state` frame announces it."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.reason = reason
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def add_issue(self, env_id: str, issue: Issue) -> None:
+        """An issue recorded on the environment, after its others; the newest
+        error's detail is its reason. A stop or a kill drops the errors. A
+        `state` frame announces it."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.issues.append(issue)
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def set_ports(
+        self,
+        env_id: str,
+        ports: list[NamedPort] | None = None,
+        services: list[Service] | None = None,
+    ) -> None:
+        """The ports the environment's repository exposes and its services
+        with theirs; a `state` frame announces them."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.ports = list(ports or [])
+            environment.services = list(services or [])
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def set_folders(
+        self, env_id: str, cwds: list[str], configured_cwd: str | None = None
+    ) -> None:
+        """The folders the environment's launch-folder read answers, in
+        KubeCoder's display form, and the configured one, its own repository's
+        folder where none is given."""
+        with self._changed:
+            environment = self._environment(env_id)
+            environment.cwds = list(cwds)
+            environment.configured_cwd = configured_cwd
+
+    @validate_call
+    def repositories(self, repos: list[str]) -> None:
+        """The repositories, `owner/Name`, of the namespaces the controller
+        takes, which its search matches over in this order."""
+        with self._changed:
+            self._repositories = list(repos)
+
+    @validate_call
+    def recent_repositories(self, repos: list[str]) -> None:
+        """The repositories an environment was last created for, the latest
+        first; the first ten are kept, and each create puts its own first."""
+        with self._changed:
+            self._recent = list(repos)[:_RECENT_CAP]
+
+    @validate_call
+    def github_unreachable(self, on: bool = True) -> None:
+        """GitHub does not answer the controller: its search of the
+        repositories is `502 github-unreachable`."""
+        with self._changed:
+            self._github_unreachable = on
+
+    @validate_call
     def last_use(
         self, env_id: str, at: AwareDatetime | None = None, in_use: bool = False
     ) -> None:
@@ -770,11 +968,16 @@ class FakeController:
                 }
 
     @validate_call
-    def settle_starts(self, env_id: str, status: EnvironmentStatus | None) -> None:
-        """What a start or a reset brings the environment to at once; None
-        leaves it `starting` until `set_status`."""
+    def settle_starts(
+        self, env_id: str, status: EnvironmentStatus | None, issue: Issue | None = None
+    ) -> None:
+        """What a start or a reset brings the environment to at once, with
+        `issue` recorded there, as a bring-up that fails records its error;
+        None leaves it `starting` until `set_status`."""
         with self._changed:
-            self._environment(env_id).settles_to = status
+            environment = self._environment(env_id)
+            environment.settles_to = status
+            environment.settle_issue = issue
 
     @validate_call
     def settle_creates(self, status: EnvironmentStatus | None) -> None:
@@ -1086,12 +1289,16 @@ class FakeController:
 
     def reset(self) -> None:
         """Forget every environment, session, timer and call, any outage, the
-        node's cap, every owner refused and repository exempt, how creates
-        settle and the usage reading; drop every stream."""
+        node's cap, every owner refused and repository exempt, the
+        repositories and the recent ones, how creates settle and the usage
+        reading; drop every stream."""
         with self._changed:
             self._usage = dict(_NO_READING_YET)
             self._window_resets = {}
             self._unanswered = None
+            self._repositories = []
+            self._recent = []
+            self._github_unreachable = False
             self._max_environments = None
             self._unlisted_owners.clear()
             self._exempt_repositories.clear()
@@ -1242,6 +1449,7 @@ class FakeController:
             )
             self._environments[env_id] = environment
             self._publish(self._state_frame(environment))
+            self._recent = [repo, *(r for r in self._recent if r != repo)][:_RECENT_CAP]
             created = environment.to_json()
             environment.exempt = repo.casefold() in self._exempt_repositories
             if environment.settles_to is not None:
@@ -1328,12 +1536,24 @@ class FakeController:
         return _json(body, 202)
 
     def _stop(self, request: Request, env_id: str) -> Response:
+        return self._halt(env_id)
+
+    def _kill(self, request: Request, env_id: str) -> Response:
+        """A stop whose pod goes at once: the fake's stop takes no time either."""
+        return self._halt(env_id)
+
+    def _halt(self, env_id: str) -> Response:
+        """A stop or a kill: from any status but `deleting`, the error issues
+        dropped and the warnings kept."""
         with self._changed:
             environment = self._environment(env_id)
             if environment.status == "deleting":
                 raise FakeControllerProblem(409, "conflict", f"{env_id} is deleting")
             if environment.status == "stopped":
                 return _json(environment.to_json())
+            environment.issues = [
+                issue for issue in environment.issues if issue["severity"] != "error"
+            ]
             self._set_status(environment, "stopping")
             body = environment.to_json()
             self._set_status(environment, "stopped")
@@ -1382,6 +1602,45 @@ class FakeController:
     def _list_timers(self, request: Request) -> Response:
         with self._changed:
             items = [timer.to_json() for timer in self._timers.values()]
+        return _json({"items": items})
+
+    def _search_repositories(self, request: Request) -> Response:
+        """A repository matches where each word of the query begins its owner
+        or its name, casefolded, at a distance of 0."""
+        query = request.args.get("q")
+        if query is None:
+            raise FakeControllerProblem(
+                422, "validation-error", "the fake serves the search alone"
+            )
+        words = query.casefold().split()
+        if not words:
+            return _json({"items": []})
+        with self._changed:
+            if self._github_unreachable:
+                raise FakeControllerProblem(
+                    502,
+                    "github-unreachable",
+                    "GitHub could not be reached",
+                    "no whitelisted namespace could be enumerated",
+                )
+            repos = [
+                repo
+                for repo in self._repositories
+                if repo.partition("/")[0].casefold() not in self._unlisted_owners
+            ]
+        items = [
+            {**_repository(repo), "distance": 0}
+            for repo in repos
+            if all(
+                any(part.casefold().startswith(word) for part in repo.split("/", 1))
+                for word in words
+            )
+        ]
+        return _json({"items": items})
+
+    def _recent_repositories(self, request: Request) -> Response:
+        with self._changed:
+            items = [_repository(repo) for repo in self._recent]
         return _json({"items": items})
 
     def _read_file(self, request: Request, env_id: str) -> Response:
@@ -1468,6 +1727,14 @@ class FakeController:
             self._gate(env_id)
             views = [s.view() for s in self._sessions.values() if s.env_id == env_id]
         return _json({"sessions": views})
+
+    def _launch_folders(self, request: Request, env_id: str) -> Response:
+        with self._changed:
+            environment = self._gate(env_id)
+            own = environment.own_folder
+            cwds = [own] if environment.cwds is None else environment.cwds
+            configured = environment.configured_cwd or own
+        return _json({"cwds": cwds, "configuredCwd": configured})
 
     def _create_session(self, request: Request, env_id: str) -> Response:
         body = request.get_json(silent=True) or {}
@@ -1756,11 +2023,15 @@ class FakeController:
         return held >= self._max_environments
 
     def _bring_up(self, environment: FakeEnvironment) -> dict[str, Any]:
-        """A start's bring-up, a reset's with it: the `starting` snapshot it
-        answers, the environment then brought to where its starts settle."""
+        """A start's bring-up, a reset's and a restart's with it, its issues
+        cleared as it begins: the `starting` snapshot it answers, the
+        environment then brought to where its starts settle."""
+        environment.issues = []
         self._set_status(environment, "starting")
         body = environment.to_json()
         if environment.settles_to is not None:
+            if environment.settle_issue is not None:
+                environment.issues.append(environment.settle_issue)
             self._set_status(environment, environment.settles_to)
         return body
 
@@ -1794,6 +2065,8 @@ class FakeController:
         elif environment.pod_started_at is None:
             self._new_pod(environment)
         environment.status = status
+        if status not in _BRINGING_UP:
+            environment.reason = None
         if status != "running":
             self._sweep(environment)
         self._publish(self._state_frame(environment))
@@ -1811,9 +2084,11 @@ class FakeController:
             self._publish(self._sessions_frame(environment.env_id))
 
     def _new_pod(self, environment: FakeEnvironment) -> None:
-        """A new pod, composed from the images as they stand: no drift."""
+        """A new pod, composed from the images as they stand: no drift, and
+        its setup not reported yet."""
         environment.pod_started_at = self._new_pod_started_at()
         environment.stale, environment.unchecked = [], []
+        environment.setup_steps = []
 
     def _new_pod_started_at(self) -> datetime:
         """A new pod's `startedAt`, in the controller's whole seconds and later
@@ -1872,6 +2147,67 @@ class FakeController:
         views = [s.view() for s in self._sessions.values() if s.env_id == env_id]
         data = _compact({"envId": env_id, "sessions": views})
         return f"event: sessions\ndata: {data}\n\n".encode()
+
+
+def _setup(steps: list[Step]) -> dict[str, Any]:
+    """The setup as the controller writes it: failed once a step failed, else
+    running while one runs."""
+    statuses = {step["status"] for step in steps}
+    overall = next(
+        (status for status in ("failed", "running") if status in statuses),
+        "succeeded",
+    )
+    return {
+        "overall": overall,
+        "steps": [
+            {
+                "name": f"setup-{number}",
+                "command": step["command"],
+                "status": step["status"],
+                "outputTail": step.get("output_tail", ""),
+            }
+            for number, step in enumerate(steps, 1)
+        ],
+    }
+
+
+def _issue(issue: Issue) -> dict[str, Any]:
+    time = issue.get("time")
+    return {
+        "severity": issue["severity"],
+        "title": issue["title"],
+        "detail": issue.get("detail"),
+        "time": None if time is None else _utc_second(time),
+    }
+
+
+def _exposed(port: Port) -> dict[str, Any]:
+    url = port.get("url")
+    return {"port": port["port"], "type": "tcp" if url is None else "http", "url": url}
+
+
+def _port(port: NamedPort) -> dict[str, Any]:
+    return {"name": port["name"], **_exposed(port)}
+
+
+def _service(service: Service) -> dict[str, Any]:
+    return {
+        "name": service["name"],
+        "state": "ready",
+        "exposedPorts": [_exposed(port) for port in service["exposed_ports"]],
+        "lastTermination": None,
+    }
+
+
+def _repository(repo: str) -> dict[str, Any]:
+    namespace, _, name = repo.partition("/")
+    return {
+        "repo": repo,
+        "namespace": namespace,
+        "name": name,
+        "description": None,
+        "lastActivityAt": None,
+    }
 
 
 def _unanswered(request: Request, answer: Unanswered) -> Response:

@@ -462,6 +462,7 @@ def _state(
                     "ref": "main",
                 }
             ],
+            "profile": "default",
             "status": status,
             "mode": "normal",
             "pod": {"restartCount": restarts},

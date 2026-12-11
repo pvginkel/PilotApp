@@ -22,6 +22,7 @@ from app.services.controller_client import (
     FILE_SIZE_CAP,
     LISTING_PAGE_CAP,
     WAIT_HEADER,
+    ApplicationPort,
     ControllerClient,
     ControllerEnvironment,
     ControllerProblem,
@@ -30,22 +31,28 @@ from app.services.controller_client import (
     ControllerUsageReading,
     ControllerUsageWindow,
     DeclaredRepo,
+    EnvironmentIssue,
     EnvironmentStatus,
+    ExposedPort,
     FileContent,
     GoneFrame,
     HeadlessCreateRequest,
     IncompleteFrame,
+    LaunchFolders,
     RawFrame,
     ReportedEnvironment,
     ReportedUsageWindow,
     ResultFrame,
+    ServicePorts,
     SessionsFrame,
     SessionView,
+    SetupStatus,
+    SetupStep,
     StateFrame,
     UsageFrame,
 )
 from app.services.controller_outage import ControllerOutage
-from app.services.fake_controller import CLIENT_NAME, CLONE_HOST, FinishOutcome
+from app.services.fake_controller import CLIENT_NAME, CLONE_HOST, FinishOutcome, Issue
 from app.services.health_service import CheckStatus, HealthService
 from tests.support.fake_controller import (
     FAKE_CONTROLLER_TOKEN,
@@ -67,6 +74,7 @@ _ENVIRONMENT = {
             "ref": "main",
         }
     ],
+    "profile": "default",
     "status": "stopped",
     "mode": "normal",
     "setupRunning": False,
@@ -74,6 +82,17 @@ _ENVIRONMENT = {
     "lastEnvActivity": None,
 }
 """An environment as the controller writes it, for a scripted answer."""
+
+_OUTDATED: Issue = {
+    "severity": "warning",
+    "title": "The environment runs an outdated worker",
+}
+_CANNOT_START: Issue = {
+    "severity": "error",
+    "title": "The environment's pod cannot start",
+    "detail": "image pull backoff",
+    "time": datetime(2026, 12, 9, 14, 2, tzinfo=UTC),
+}
 
 
 @pytest.fixture
@@ -197,6 +216,183 @@ class TestControllerClient:
         assert (a.mode, a.last_env_activity) == ("normal", used)
         assert (b.mode, b.last_env_activity) == ("recovery", None)
         assert c.last_env_activity is not None and c.last_env_activity >= before
+
+    def test_every_read_carries_the_controllers_reason_and_issues(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV, status="error")
+        with controller_client.open_fleet_stream() as stream:
+            frames = iter(stream)
+            assert isinstance(next(frames), UsageFrame)
+            assert isinstance(next(frames), SessionsFrame)
+            fake_controller.add_issue(ENV, _OUTDATED)
+            fake_controller.add_issue(ENV, _CANNOT_START)
+            next(frames)
+            framed = next(frames)
+        (listed,) = controller_client.list_environments().items
+        read = controller_client.get_environment(ENV)
+
+        assert isinstance(framed, StateFrame)
+        for environment in (framed.environment, listed, read):
+            assert environment.status_reason == "image pull backoff"
+            assert environment.issues == [
+                EnvironmentIssue(
+                    severity="warning", title="The environment runs an outdated worker"
+                ),
+                EnvironmentIssue(
+                    severity="error",
+                    title="The environment's pod cannot start",
+                    detail="image pull backoff",
+                    time=datetime(2026, 12, 9, 14, 2, tzinfo=UTC),
+                ),
+            ]
+
+    def test_the_reason_while_it_comes_up_is_the_controllers_phrase(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV)
+        fake_controller.settle_starts(ENV, None)
+
+        started = controller_client.start_environment(ENV).environment
+        fake_controller.set_reason(ENV, "Starting pod")
+        starting = controller_client.get_environment(ENV)
+        fake_controller.set_status(ENV, "running")
+        running = controller_client.get_environment(ENV)
+
+        assert (started.status, started.status_reason) == ("starting", None)
+        assert (starting.status, starting.status_reason) == ("starting", "Starting pod")
+        assert (running.status, running.status_reason) == ("running", None)
+
+    def test_an_error_with_no_detail_gives_no_reason(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV)
+        fake_controller.settle_starts(ENV, None)
+        controller_client.start_environment(ENV)
+        fake_controller.set_reason(ENV, "Starting pod")
+        fake_controller.add_issue(
+            ENV, {"severity": "error", "title": "Bring-up failed", "detail": None}
+        )
+
+        environment = controller_client.get_environment(ENV)
+
+        assert environment.status_reason is None
+        assert [issue.title for issue in environment.issues] == ["Bring-up failed"]
+
+    def test_a_bring_up_clears_the_issues_and_one_that_fails_records_its_own(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV, status="error")
+        fake_controller.add_issue(ENV, _OUTDATED)
+        fake_controller.add_issue(ENV, _CANNOT_START)
+        fake_controller.settle_starts(
+            ENV, "error", {"severity": "error", "title": "Bring-up failed"}
+        )
+
+        started = controller_client.start_environment(ENV).environment
+        settled = controller_client.get_environment(ENV)
+
+        assert (started.status, started.issues) == ("starting", [])
+        assert settled.status == "error"
+        assert settled.issues == [
+            EnvironmentIssue(severity="error", title="Bring-up failed")
+        ]
+
+    def test_every_read_carries_what_the_rows_tooltip_shows(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        fake_controller.setup_steps(
+            ENV,
+            [
+                {"command": "uv sync", "status": "succeeded"},
+                {
+                    "command": "pnpm install",
+                    "status": "failed",
+                    "output_tail": "ERR_PNPM_FETCH_404",
+                },
+                {"command": "make", "status": "running"},
+            ],
+        )
+        with controller_client.open_fleet_stream() as stream:
+            frames = iter(stream)
+            assert isinstance(next(frames), UsageFrame)
+            assert isinstance(next(frames), SessionsFrame)
+            fake_controller.set_ports(
+                ENV,
+                ports=[{"name": "web", "port": 5000, "url": "http://env.home:5000"}],
+                services=[
+                    {
+                        "name": "minio",
+                        "exposed_ports": [
+                            {"port": 9000, "url": "http://env.home:9000"},
+                            {"port": 9001},
+                        ],
+                    }
+                ],
+            )
+            framed = next(frames)
+        (listed,) = controller_client.list_environments().items
+        read = controller_client.get_environment(ENV)
+
+        assert isinstance(framed, StateFrame)
+        for environment in (framed.environment, listed, read):
+            assert (environment.ref, environment.profile) == ("main", "default")
+            assert environment.setup == SetupStatus(
+                overall="failed",
+                steps=[
+                    SetupStep(command="uv sync", status="succeeded"),
+                    SetupStep(
+                        command="pnpm install",
+                        status="failed",
+                        output_tail="ERR_PNPM_FETCH_404",
+                    ),
+                    SetupStep(command="make", status="running"),
+                ],
+            )
+            assert environment.ports == [
+                ApplicationPort(name="web", port=5000, url="http://env.home:5000")
+            ]
+            assert environment.services == [
+                ServicePorts(
+                    name="minio",
+                    exposed_ports=[
+                        ExposedPort(port=9000, url="http://env.home:9000"),
+                        ExposedPort(port=9001),
+                    ],
+                )
+            ]
+
+    def test_a_new_pod_has_reported_no_setup_and_a_stopped_one_none(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        running.setup_steps(ENV, [{"command": "uv sync", "status": "failed"}])
+        controller_client.stop_environment(ENV)
+        stopped = controller_client.get_environment(ENV)
+        controller_client.start_environment(ENV)
+        started = controller_client.get_environment(ENV)
+
+        assert stopped.setup is None
+        assert started.setup == SetupStatus(overall="succeeded", steps=[])
+
+    def test_one_in_recovery_has_no_ref_no_ports_and_no_services(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        running.set_ports(
+            ENV,
+            ports=[{"name": "web", "port": 5000}],
+            services=[{"name": "postgres", "exposed_ports": []}],
+        )
+        running.set_mode(ENV, "recovery")
+
+        environment = controller_client.get_environment(ENV)
+
+        assert (environment.ref, environment.ports, environment.services) == (
+            None,
+            [],
+            [],
+        )
+        assert environment.repos[0].dir == "/work/Example"
 
     def test_list_environments_reads_each_ones_declared_repos(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -433,6 +629,68 @@ class TestControllerClient:
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
+    @pytest.mark.parametrize(
+        "status", ["provisioning", "starting", "running", "stopping", "error"]
+    )
+    def test_kill_environment_stops_it_from_any_status(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        status: EnvironmentStatus,
+    ) -> None:
+        fake_controller.add_environment(ENV, status=status)
+
+        killed = controller_client.kill_environment(ENV)
+
+        assert killed.status == "stopping"
+        assert controller_client.get_environment(ENV).status == "stopped"
+        assert fake_controller.calls[0] == f"POST /environments/{ENV}/kill"
+
+    def test_kill_environment_of_a_stopped_one_answers_it_unchanged(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV)
+
+        assert controller_client.kill_environment(ENV).status == "stopped"
+
+    @pytest.mark.parametrize(
+        ("arrange", "problem_type"),
+        [
+            (lambda fake: fake.add_environment(ENV, status="deleting"), "conflict"),
+            (lambda fake: None, "not-found"),
+        ],
+    )
+    def test_kill_environment_refuses_as_a_stop_does(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        arrange: Callable[[ServedFakeController], Any],
+        problem_type: str,
+    ) -> None:
+        arrange(fake_controller)
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.kill_environment(ENV)
+
+        assert caught.value.problem_type == problem_type
+        assert caught.value.operation == f"kill environment {ENV}"
+
+    @pytest.mark.parametrize("halt", ["stop_environment", "kill_environment"])
+    def test_a_stop_and_a_kill_drop_the_errors_and_keep_the_warnings(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        halt: str,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="error")
+        fake_controller.add_issue(ENV, _OUTDATED)
+        fake_controller.add_issue(ENV, _CANNOT_START)
+
+        halted = getattr(controller_client, halt)(ENV)
+
+        assert halted.status_reason is None
+        assert [issue.title for issue in halted.issues] == [_OUTDATED["title"]]
+
     def test_create_environment_is_managed_by_pilots_client(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
@@ -452,6 +710,31 @@ class TestControllerClient:
         created = controller_client.create_environment("example/Example", "example")
 
         assert created.name == "example"
+
+    def test_create_environment_managed_by_none_sends_no_managed(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        sent: list[Any] = []
+        request = controller_client_module.requests.request
+
+        def recorded(*args: Any, **kwargs: Any) -> Any:
+            sent.append(kwargs["json"])
+            return request(*args, **kwargs)
+
+        monkeypatch.setattr(controller_client_module.requests, "request", recorded)
+
+        created = controller_client.create_environment("example/Example", managed=False)
+
+        assert sent == [{"repo": "example/Example"}]
+        assert (created.status, created.name, created.managed_by) == (
+            "provisioning",
+            None,
+            None,
+        )
+        assert controller_client.get_environment(created.env_id).managed_by is None
 
     def test_an_environment_pilot_did_not_create_is_managed_by_none(
         self, running: ServedFakeController, controller_client: ControllerClient
@@ -669,6 +952,51 @@ class TestControllerClient:
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
+    def test_schedule_restart_answers_before_the_bring_up(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        old = running.environment(ENV).pod_started_at
+        running.settle_starts(ENV, None)
+
+        answered = controller_client.schedule_restart(ENV)
+
+        assert answered.status == "running"
+        assert answered.pod is not None and answered.pod.started_at == old
+        environment = running.environment(ENV)
+        assert environment.status == "starting"
+        assert old is not None and environment.pod_started_at is not None
+        assert environment.pod_started_at > old
+        assert running.calls == [f"POST /environments/{ENV}/restart"]
+
+    @pytest.mark.parametrize(
+        ("arrange", "problem_type"),
+        [
+            (lambda fake: fake.add_environment(ENV), "conflict"),
+            (
+                lambda fake: (
+                    fake.add_environment(ENV, status="running"),
+                    fake.capped(ENV),
+                ),
+                "admission-blocked",
+            ),
+            (lambda fake: None, "not-found"),
+        ],
+    )
+    def test_schedule_restart_refuses_as_a_held_restart_does(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        arrange: Callable[[ServedFakeController], Any],
+        problem_type: str,
+    ) -> None:
+        arrange(fake_controller)
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.schedule_restart(ENV)
+
+        assert caught.value.problem_type == problem_type
+        assert caught.value.operation == f"restart environment {ENV}"
+
     @pytest.mark.parametrize("header", [None, "maybe"])
     def test_a_restart_answer_without_its_wait_verdict_is_a_failing_upstream(
         self, health_service: HealthService, header: str | None
@@ -747,6 +1075,81 @@ class TestControllerClient:
 
         assert controller_client.timer_run_environments() == {"env-a", "env-d"}
         assert fake_controller.calls[-1] == "GET /timers"
+
+    def test_recent_repositories_are_the_last_created_for_the_latest_first(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        assert controller_client.recent_repositories() == []
+        fake_controller.recent_repositories(["example/A", "example/B"])
+
+        controller_client.create_environment("example/B", managed=False)
+        controller_client.create_environment("example/C")
+
+        assert controller_client.recent_repositories() == [
+            "example/C",
+            "example/B",
+            "example/A",
+        ]
+        assert fake_controller.calls[-1] == "GET /repos/recent"
+
+    def test_recent_repositories_hold_ten(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.recent_repositories([f"example/R{n}" for n in range(10)])
+
+        controller_client.create_environment("example/New", managed=False)
+
+        recent = controller_client.recent_repositories()
+        assert recent == ["example/New", *(f"example/R{n}" for n in range(9))]
+
+    @pytest.mark.parametrize(
+        ("query", "found"),
+        [
+            ("pil", ["pvginkel/PilotApp", "pvginkel/PilotAppSpecs", "example/Pilot"]),
+            ("PilotApp", ["pvginkel/PilotApp", "pvginkel/PilotAppSpecs"]),
+            ("example pil", ["example/Pilot"]),
+            ("pvg", ["pvginkel/PilotApp", "pvginkel/PilotAppSpecs"]),
+            ("recipes x", []),
+            ("  ", []),
+        ],
+    )
+    def test_search_repositories_matches_every_word_on_the_owner_or_the_name(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        query: str,
+        found: list[str],
+    ) -> None:
+        fake_controller.repositories(
+            [
+                "pvginkel/PilotApp",
+                "pvginkel/PilotAppSpecs",
+                "example/Pilot",
+                "example/Recipes",
+            ]
+        )
+
+        assert controller_client.search_repositories(query) == found
+        assert fake_controller.calls[-1].startswith("GET /repos?q=")
+
+    def test_search_repositories_while_github_does_not_answer_is_a_problem(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        controller_outage: ControllerOutage,
+    ) -> None:
+        fake_controller.repositories(["example/Example"])
+        fake_controller.github_unreachable()
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.search_repositories("example")
+
+        assert caught.value.problem_type is ControllerProblemType.GITHUB_UNREACHABLE
+        assert (caught.value.title, caught.value.detail) == (
+            "GitHub could not be reached",
+            "no whitelisted namespace could be enumerated",
+        )
+        assert not controller_outage.holds
 
     @pytest.mark.parametrize(
         ("name", "stored"),
@@ -1382,6 +1785,50 @@ class TestControllerClient:
         assert caught.value.cause.startswith(
             "the controller answered 502 worker-unreachable"
         )
+
+    def test_list_launch_folders_answers_the_workers_folders(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        default = controller_client.list_launch_folders(ENV)
+        running.set_folders(
+            ENV, ["Example/docs", "Example", "/opt/tools"], configured_cwd="Example"
+        )
+
+        assert default == LaunchFolders(cwds=["Example"], configured_cwd="Example")
+        assert controller_client.list_launch_folders(ENV) == LaunchFolders(
+            cwds=["Example/docs", "Example", "/opt/tools"], configured_cwd="Example"
+        )
+        assert running.calls[-1] == f"GET /environments/{ENV}/sessions/cwds"
+
+    @pytest.mark.parametrize(
+        ("arrange", "problem_type"),
+        [
+            (lambda fake: fake.add_environment(ENV), "conflict"),
+            (lambda fake: fake.add_environment(ENV, status="starting"), "conflict"),
+            (
+                lambda fake: (
+                    fake.add_environment(ENV, status="running"),
+                    fake.unreachable(ENV),
+                ),
+                "worker-unreachable",
+            ),
+            (lambda fake: None, "not-found"),
+        ],
+    )
+    def test_list_launch_folders_only_while_it_runs(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        arrange: Callable[[ServedFakeController], Any],
+        problem_type: str,
+    ) -> None:
+        arrange(fake_controller)
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.list_launch_folders(ENV)
+
+        assert caught.value.problem_type == problem_type
+        assert caught.value.operation == f"list the launch folders of environment {ENV}"
 
     def test_read_log(
         self,
