@@ -1,7 +1,8 @@
-"""Schemas for the fleet's environments as the browser reads them, live, and
-for what the environment picker asks of one: Pilot's start of it for a person
-and its folders (F176.3, F176.6 to F176.8, F177.5, F177.12, F183.1, F183.4;
-F88 as changed)."""
+"""Schemas for the fleet's environments as the browser reads them, live; for
+what the environment picker asks of one: Pilot's start of it for a person and
+its folders; and for what the Environments popup asks: its acts, Create's
+repositories and the facts of Pilot's warnings (F176.3, F176.6 to F176.8,
+F177.5, F177.6 to F177.13, F183.1, F183.4; F88 as changed)."""
 
 from datetime import datetime
 from typing import Literal
@@ -233,4 +234,129 @@ class LaunchFoldersSchema(BaseModel):
     )
     detail: str | None = Field(
         description="The detail of the controller's answer; null where it has none"
+    )
+
+
+class EnvironmentActSchema(BaseModel):
+    """What came of an act of the Environments popup's on an environment, as
+    the controller answered it."""
+
+    done: bool = Field(
+        description=(
+            "Whether the controller took the act; a Delete of an environment "
+            "already gone is done"
+        )
+    )
+    reason: str | None = Field(
+        description=(
+            "A refusal's: the title of the controller's answer, or "
+            '"the controller does not answer"; null where the controller '
+            'gives none, the failure "Failed" alone, and where it took it'
+        ),
+        examples=["node example-node is at its environment limit"],
+    )
+    detail: str | None = Field(
+        description="The detail of the controller's answer; null where it has none"
+    )
+
+
+class EnvironmentCreatedSchema(BaseModel):
+    """What came of Create, as the controller answered it: the environment it
+    created, which arrives in the fleet as KubeCoder reports it, or its
+    refusal."""
+
+    env_id: str | None = Field(
+        description="The created environment's id; null where it was refused",
+        examples=["example-recipebox-1a2b3c"],
+    )
+    reason: str | None = Field(
+        description=(
+            "A refusal's: the title of the controller's answer, or "
+            '"the controller does not answer"; null where the controller '
+            'gives none, the failure "Failed" alone, and where it created one'
+        ),
+        examples=["Namespace not whitelisted"],
+    )
+    detail: str | None = Field(
+        description="The detail of the controller's answer; null where it has none"
+    )
+
+
+class RepositoriesSchema(BaseModel):
+    """The repositories Create offers, as KubeCoder reads them now, or the
+    read's failure."""
+
+    repositories: list[str] | None = Field(
+        description=(
+            "Each `owner/Name`: the recent ones, the last ten an environment "
+            "was created for, the latest first; or the search's, the best "
+            "first; null where the read failed"
+        ),
+        examples=[["example/RecipeBox", "example/ShedMonitor"]],
+    )
+    reason: str | None = Field(
+        description=(
+            "A failed read's: the title of the controller's answer, or "
+            '"the controller does not answer"; null where the controller '
+            'gives none, the failure "Failed" alone, and where it read them'
+        ),
+        examples=["GitHub is unreachable"],
+    )
+    detail: str | None = Field(
+        description="The detail of the controller's answer; null where it has none"
+    )
+
+
+class RepositoryQuerySchema(BaseModel):
+    """What Create's find field holds."""
+
+    q: str = Field(
+        default="",
+        description=(
+            "The text typed, searched as given; empty, or left out, for the "
+            "recent repositories"
+        ),
+        examples=["recipe"],
+    )
+
+
+class EnvironmentCreateRequestSchema(BaseModel):
+    """Create's pick."""
+
+    repo: str = Field(
+        description="The repository to create an environment of, `owner/Name`",
+        examples=["example/RecipeBox"],
+    )
+
+
+class EnvironmentRenameRequestSchema(BaseModel):
+    """Rename's field, sent as typed: the rules are the controller's."""
+
+    name: str = Field(
+        description="The new name; blank clears it, the id standing for it",
+        examples=["RecipeBox-2"],
+    )
+
+
+class EnvironmentWarningsSchema(BaseModel):
+    """What Pilot's warnings say of an environment, read from Pilot's record
+    as the question of an act on it opens (F177.9, F177.13)."""
+
+    running: list[str] = Field(
+        description=(
+            "The title of each work item whose turn is running, starting or "
+            "held to resume there"
+        ),
+        examples=[["Renaming the badge"]],
+    )
+    waiting: list[str] = Field(
+        description=(
+            "The title of each other work item bound there between its turns, "
+            "waiting on you: stopped or failed, owed its nudge, or with a "
+            "document its run registered there still open"
+        ),
+        examples=[["Moving the shed's sensors"]],
+    )
+    store: bool = Field(
+        description="Whether it is the store, the environment Pilot's brain runs in"
     )

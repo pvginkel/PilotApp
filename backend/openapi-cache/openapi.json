@@ -4356,6 +4356,183 @@
         "title": "DimensionFavouriteSchema",
         "type": "object"
       },
+      "EnvironmentActSchema.ccd2dc9": {
+        "description": "What came of an act of the Environments popup's on an environment, as\nthe controller answered it.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The detail of the controller's answer; null where it has none",
+            "title": "Detail"
+          },
+          "done": {
+            "description": "Whether the controller took the act; a Delete of an environment already gone is done",
+            "title": "Done",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A refusal's: the title of the controller's answer, or \"the controller does not answer\"; null where the controller gives none, the failure \"Failed\" alone, and where it took it",
+            "examples": [
+              "node example-node is at its environment limit"
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "done",
+          "reason",
+          "detail"
+        ],
+        "title": "EnvironmentActSchema",
+        "type": "object"
+      },
+      "EnvironmentCreateRequestSchema.ccd2dc9": {
+        "description": "Create's pick.",
+        "properties": {
+          "repo": {
+            "description": "The repository to create an environment of, `owner/Name`",
+            "examples": [
+              "example/RecipeBox"
+            ],
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo"
+        ],
+        "title": "EnvironmentCreateRequestSchema",
+        "type": "object"
+      },
+      "EnvironmentCreatedSchema.ccd2dc9": {
+        "description": "What came of Create, as the controller answered it: the environment it\ncreated, which arrives in the fleet as KubeCoder reports it, or its\nrefusal.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The detail of the controller's answer; null where it has none",
+            "title": "Detail"
+          },
+          "env_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The created environment's id; null where it was refused",
+            "examples": [
+              "example-recipebox-1a2b3c"
+            ],
+            "title": "Env Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A refusal's: the title of the controller's answer, or \"the controller does not answer\"; null where the controller gives none, the failure \"Failed\" alone, and where it created one",
+            "examples": [
+              "Namespace not whitelisted"
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "env_id",
+          "reason",
+          "detail"
+        ],
+        "title": "EnvironmentCreatedSchema",
+        "type": "object"
+      },
+      "EnvironmentRenameRequestSchema.ccd2dc9": {
+        "description": "Rename's field, sent as typed: the rules are the controller's.",
+        "properties": {
+          "name": {
+            "description": "The new name; blank clears it, the id standing for it",
+            "examples": [
+              "RecipeBox-2"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EnvironmentRenameRequestSchema",
+        "type": "object"
+      },
+      "EnvironmentWarningsSchema.ccd2dc9": {
+        "description": "What Pilot's warnings say of an environment, read from Pilot's record\nas the question of an act on it opens (F177.9, F177.13).",
+        "properties": {
+          "running": {
+            "description": "The title of each work item whose turn is running, starting or held to resume there",
+            "examples": [
+              [
+                "Renaming the badge"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Running",
+            "type": "array"
+          },
+          "store": {
+            "description": "Whether it is the store, the environment Pilot's brain runs in",
+            "title": "Store",
+            "type": "boolean"
+          },
+          "waiting": {
+            "description": "The title of each other work item bound there between its turns, waiting on you: stopped or failed, owed its nudge, or with a document its run registered there still open",
+            "examples": [
+              [
+                "Moving the shed's sensors"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "running",
+          "waiting",
+          "store"
+        ],
+        "title": "EnvironmentWarningsSchema",
+        "type": "object"
+      },
       "FavouritesSchema.ddf95d6": {
         "description": "The signed-in person's favourites.",
         "properties": {
@@ -20940,6 +21117,66 @@
         "title": "HeldRepositorySchema",
         "type": "object"
       },
+      "RepositoriesSchema.ccd2dc9": {
+        "description": "The repositories Create offers, as KubeCoder reads them now, or the\nread's failure.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The detail of the controller's answer; null where it has none",
+            "title": "Detail"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A failed read's: the title of the controller's answer, or \"the controller does not answer\"; null where the controller gives none, the failure \"Failed\" alone, and where it read them",
+            "examples": [
+              "GitHub is unreachable"
+            ],
+            "title": "Reason"
+          },
+          "repositories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each `owner/Name`: the recent ones, the last ten an environment was created for, the latest first; or the search's, the best first; null where the read failed",
+            "examples": [
+              [
+                "example/RecipeBox",
+                "example/ShedMonitor"
+              ]
+            ],
+            "title": "Repositories"
+          }
+        },
+        "required": [
+          "repositories",
+          "reason",
+          "detail"
+        ],
+        "title": "RepositoriesSchema",
+        "type": "object"
+      },
       "RepositoryIndexQuerySchema.fcf339c": {
         "description": "The index's find.",
         "properties": {
@@ -21127,6 +21364,22 @@
           "shared"
         ],
         "title": "RepositoryHolderSchema",
+        "type": "object"
+      },
+      "RepositoryQuerySchema.ccd2dc9": {
+        "description": "What Create's find field holds.",
+        "properties": {
+          "q": {
+            "default": "",
+            "description": "The text typed, searched as given; empty, or left out, for the recent repositories",
+            "examples": [
+              "recipe"
+            ],
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "title": "RepositoryQuerySchema",
         "type": "object"
       },
       "RepositoryReadSchema.8c3a6c7": {
@@ -34374,6 +34627,211 @@
         "summary": "Read the fleet's environments as Pilot last read them from the controller's fleet stream, kept while the controller does not answer.",
         "tags": [],
         "x-required-role": "editor"
+      },
+      "post": {
+        "description": "Returns:     200: The created environment's id, or the controller's refusal     400: No repository     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvironmentCreateRequestSchema.ccd2dc9"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentCreatedSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create an environment of the repository that no client manages, with no name; it arrives in the fleet as KubeCoder reports it.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/repositories": {
+      "get": {
+        "description": "Returns:     200: The repositories, or the read's failure in the controller's words     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_environments_repositories",
+        "parameters": [
+          {
+            "description": "The text typed, searched as given; empty, or left out, for the recent repositories",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The text typed, searched as given; empty, or left out, for the recent repositories",
+              "examples": [
+                "recipe"
+              ],
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoriesSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the repositories Create offers from KubeCoder now: with no text, the last ten an environment was created for, the latest first; with one, those its fuzzy search finds for it, the best first.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}": {
+      "delete": {
+        "description": "Returns:     200: Whether the controller took it, or its refusal     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "delete__api_environments_{env_id}",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentActSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete the environment; one the controller answers already gone is deleted.",
+        "tags": [],
+        "x-required-role": "editor"
       }
     },
     "/api/environments/{env_id}/folders": {
@@ -34443,6 +34901,284 @@
         "x-required-role": "editor"
       }
     },
+    "/api/environments/{env_id}/kill": {
+      "post": {
+        "description": "Returns:     200: Whether the controller took it, or its refusal     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments_{env_id}_kill",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentActSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Kill the environment, its pod removed at once with no grace, from any status.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/rename": {
+      "post": {
+        "description": "Returns:     200: Whether the controller took it, or its refusal     400: No name     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments_{env_id}_rename",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvironmentRenameRequestSchema.ccd2dc9"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentActSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Rename the environment to the name as typed, under the controller's rules; a blank one clears its name, the id standing for it.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/reset": {
+      "post": {
+        "description": "Returns:     200: Whether the controller took it, or its refusal     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments_{env_id}_reset",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentActSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Reset the stopped environment: its storage wiped and its bring-up run again, waiting for nothing.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/restart": {
+      "post": {
+        "description": "Returns:     200: Whether the controller took it, or its refusal     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments_{env_id}_restart",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentActSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Restart the running environment onto a new pod, waiting for nothing: answered once the controller took it.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
     "/api/environments/{env_id}/start": {
       "post": {
         "description": "Returns:     200: The start as it stands: `running`, `failed` with the         controller's reason, `accepted`, or `waiting` on KubeCoder's         acceptance; the end of one `accepted` or `waiting` comes as         `environment_start_ended`     401: No one is signed in     403: The caller lacks the editor role",
@@ -34506,6 +35242,140 @@
           }
         ],
         "summary": "Start the environment for a person, any environment of the fleet, or join its start under way, its use stamped either way; it takes no claim. Answered once KubeCoder has accepted the start, at once for one found running; the start carries on when the caller has gone.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/stop": {
+      "post": {
+        "description": "Returns:     200: Whether the controller took it, or its refusal     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_environments_{env_id}_stop",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentActSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Stop the environment, any environment of the fleet.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/environments/{env_id}/warnings": {
+      "get": {
+        "description": "Returns:     200: The warnings' facts     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_environments_{env_id}_warnings",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "env_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentWarningsSchema.ccd2dc9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read from Pilot's record what its warnings on an act on the environment say: the work items running there, those waiting there, and whether it is the store Pilot's brain runs in.",
         "tags": [],
         "x-required-role": "editor"
       }

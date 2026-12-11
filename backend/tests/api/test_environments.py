@@ -1,6 +1,8 @@
 """/api/environments: the fleet's environments as Pilot last read them
 (F176.3, F177.12), Pilot's start of one for a person (F183.1, F176.7,
-F177.6) and an environment's folders (F176.6)."""
+F177.6), an environment's folders (F176.6), the Environments popup's acts and
+Create's repositories (F177.6, F177.7, F177.10, F177.11) and the facts of
+Pilot's warnings (F177.9)."""
 
 import threading
 from collections.abc import Generator
@@ -9,12 +11,24 @@ from datetime import datetime
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from sqlalchemy.orm import Session
 
+from app.models import Project
+from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient, ControllerEnvironment
+from app.services.controller_client import (
+    ControllerClient,
+    ControllerEnvironment,
+    EnvironmentStatus,
+)
 from app.services.environment_person_start import UNANSWERED
 from app.services.fleet_view import FleetView
-from tests.support.environments import ENV, committed_column
+from tests.support.environments import (
+    ENV,
+    agent_session,
+    committed_column,
+    store_environment,
+)
 from tests.support.fake_controller import ServedFakeController
 from tests.support.supervisor import wait_until
 
@@ -240,3 +254,255 @@ class TestGetEnvironmentFolders:
         self, oidc_client: FlaskClient
     ) -> None:
         assert oidc_client.get(FOLDERS).status_code == 401
+
+
+DONE = {"done": True, "reason": None, "detail": None}
+
+_ACTS = [
+    ("post", f"{ENVIRONMENTS}/{ENV}/stop", "running", "stopped"),
+    ("post", f"{ENVIRONMENTS}/{ENV}/kill", "starting", "stopped"),
+    ("post", f"{ENVIRONMENTS}/{ENV}/restart", "running", "running"),
+    ("post", f"{ENVIRONMENTS}/{ENV}/reset", "stopped", "running"),
+]
+
+
+class TestActs:
+    @pytest.mark.parametrize(
+        ("method", "path", "status", "after"),
+        _ACTS,
+        ids=["stop", "kill", "restart", "reset"],
+    )
+    def test_an_act_is_passed_to_the_controller_and_answered_done(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        method: str,
+        path: str,
+        status: EnvironmentStatus,
+        after: str,
+    ) -> None:
+        fake_controller.add_environment(ENV, status=status)
+
+        response = getattr(client, method)(path)
+
+        assert response.status_code == 200
+        assert response.get_json() == DONE
+        assert fake_controller.environment(ENV).status == after
+        assert f"POST {path.removeprefix('/api')}" in fake_controller.calls
+
+    def test_a_refusal_is_answered_with_the_controllers_words(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+
+        response = client.post(f"{ENVIRONMENTS}/{ENV}/restart")
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "done": False,
+            "reason": f"{ENV} is stopped, not running",
+            "detail": None,
+        }
+
+    def test_delete_deletes_it_and_one_already_gone_is_done(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+
+        assert client.delete(f"{ENVIRONMENTS}/{ENV}").get_json() == DONE
+        assert client.delete(f"{ENVIRONMENTS}/{ENV}").get_json() == DONE
+        assert fake_controller.calls.count(f"DELETE /environments/{ENV}") == 2
+
+    def test_rename_sends_the_name_as_typed(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+
+        response = client.post(
+            f"{ENVIRONMENTS}/{ENV}/rename", json={"name": " RecipeBox-2 "}
+        )
+
+        assert response.get_json() == DONE
+        assert fake_controller.environment(ENV).name == "RecipeBox-2"
+
+    def test_a_rename_with_no_name_is_a_bad_request(
+        self, client: FlaskClient, fake_controller: ServedFakeController
+    ) -> None:
+        response = client.post(f"{ENVIRONMENTS}/{ENV}/rename", json={})
+
+        assert response.status_code == 400
+        assert fake_controller.calls == []
+
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [
+            ("post", f"{ENVIRONMENTS}/{ENV}/stop"),
+            ("post", f"{ENVIRONMENTS}/{ENV}/kill"),
+            ("post", f"{ENVIRONMENTS}/{ENV}/restart"),
+            ("post", f"{ENVIRONMENTS}/{ENV}/reset"),
+            ("delete", f"{ENVIRONMENTS}/{ENV}"),
+            ("post", f"{ENVIRONMENTS}/{ENV}/rename"),
+            ("post", ENVIRONMENTS),
+            ("get", f"{ENVIRONMENTS}/repositories"),
+            ("get", f"{ENVIRONMENTS}/{ENV}/warnings"),
+        ],
+    )
+    def test_without_editor_each_is_refused(
+        self,
+        client: FlaskClient,
+        fake_controller: ServedFakeController,
+        method: str,
+        path: str,
+    ) -> None:
+        _refused(client)
+
+        assert getattr(client, method)(path, json={}).status_code == 403
+        assert fake_controller.calls == []
+
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [
+            ("post", f"{ENVIRONMENTS}/{ENV}/stop"),
+            ("delete", f"{ENVIRONMENTS}/{ENV}"),
+            ("post", ENVIRONMENTS),
+            ("get", f"{ENVIRONMENTS}/repositories"),
+            ("get", f"{ENVIRONMENTS}/{ENV}/warnings"),
+        ],
+    )
+    def test_without_a_token_each_is_unauthenticated(
+        self, oidc_client: FlaskClient, method: str, path: str
+    ) -> None:
+        assert getattr(oidc_client, method)(path, json={}).status_code == 401
+
+
+class TestCreate:
+    def test_it_answers_the_id_of_the_environment_created(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        response = client.post(ENVIRONMENTS, json={"repo": "example/RecipeBox"})
+
+        assert response.status_code == 200
+        created = response.get_json()
+        assert (created["reason"], created["detail"]) == (None, None)
+        environment = fake_controller.environment(created["env_id"])
+        assert (environment.repo, environment.managed_by) == ("example/RecipeBox", None)
+
+    def test_a_refusal_is_answered_with_the_controllers_words(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.not_whitelisted("elsewhere")
+
+        response = client.post(ENVIRONMENTS, json={"repo": "elsewhere/RecipeBox"})
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "env_id": None,
+            "reason": "namespace 'elsewhere' is not whitelisted",
+            "detail": None,
+        }
+
+    def test_one_with_no_repository_is_a_bad_request(
+        self, client: FlaskClient, fake_controller: ServedFakeController
+    ) -> None:
+        assert client.post(ENVIRONMENTS, json={}).status_code == 400
+        assert fake_controller.calls == []
+
+
+class TestGetRepositories:
+    def test_with_no_text_it_answers_the_recent_ones(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.recent_repositories(
+            ["example/ShedMonitor", "example/RecipeBox"]
+        )
+
+        response = client.get(f"{ENVIRONMENTS}/repositories")
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "repositories": ["example/ShedMonitor", "example/RecipeBox"],
+            "reason": None,
+            "detail": None,
+        }
+
+    def test_with_text_it_answers_the_search(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.repositories(["example/RecipeBox", "example/ShedMonitor"])
+
+        response = client.get(
+            f"{ENVIRONMENTS}/repositories", query_string={"q": "shed"}
+        )
+
+        assert response.get_json()["repositories"] == ["example/ShedMonitor"]
+
+    def test_a_failed_read_is_answered_with_the_controllers_words(
+        self,
+        client: FlaskClient,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.github_unreachable()
+
+        response = client.get(
+            f"{ENVIRONMENTS}/repositories", query_string={"q": "shed"}
+        )
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "repositories": None,
+            "reason": "GitHub could not be reached",
+            "detail": "no whitelisted namespace could be enumerated",
+        }
+
+
+class TestGetEnvironmentWarnings:
+    def test_it_answers_the_warnings_facts_from_pilots_record(
+        self,
+        client: FlaskClient,
+        session: Session,
+        container: ServiceContainer,
+        project: Project,
+    ) -> None:
+        store_environment(session, ENV, name="pilot-store")
+        run = agent_session(session, project, SessionState.RUNNING)
+        container.record_service().place_work(project, run, "A job")
+        session.flush()
+
+        response = client.get(f"{ENVIRONMENTS}/{ENV}/warnings")
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "running": ["A job"],
+            "waiting": [],
+            "store": True,
+        }
+
+    def test_one_pilot_never_touched_warns_of_nothing(
+        self, client: FlaskClient
+    ) -> None:
+        response = client.get(f"{ENVIRONMENTS}/{ENV}/warnings")
+
+        assert response.get_json() == {"running": [], "waiting": [], "store": False}

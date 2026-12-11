@@ -56,6 +56,7 @@ from app.services.conversation_use import ConversationUse
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.draft_service import DraftService
 from app.services.effect_service import EffectService
+from app.services.environment_acts import EnvironmentActs
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_folders import EnvironmentFolders
 from app.services.environment_idle_stop import IdleStop
@@ -66,6 +67,7 @@ from app.services.environment_service import EnvironmentService
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_store_refresh import StoreRefresh
 from app.services.environment_upkeep import EnvironmentUpkeep
+from app.services.environment_warnings import EnvironmentWarnings
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
 from app.services.fake_push_service import FakePushService
@@ -512,6 +514,15 @@ class ServiceContainer(containers.DeclarativeContainer):
     # An environment's folders, read for the picker's folder screen (F176.6)
     environment_folders = providers.Factory(
         EnvironmentFolders, controller_client=controller_client
+    )
+    # The Environments popup's acts and Create's repositories (F177.6, F177.7,
+    # F177.10, F177.11), passed to the controller at a person's press
+    environment_acts = providers.Factory(
+        EnvironmentActs, controller_client=controller_client
+    )
+    # The facts of Pilot's warnings on the popup's acts (F177.9, F177.13)
+    environment_warnings = providers.Factory(
+        EnvironmentWarnings, db=db_session, environment_store=environment_store
     )
 
     # A Session's hubs, the live frames on the browsers' connections (design 2

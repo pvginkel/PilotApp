@@ -321,31 +321,51 @@ def _labelled(
 
 def _bound(env_id: InstrumentedAttribute[str] | str) -> ColumnElement[bool]:
     """Whether a Session holds the environment (refinement D1): one under
-    way there; an open work item's run there stopped or failed, which may
-    resume there, or owed its nudge, which goes on there (DB 232), a done
-    one's holding it no more, closed for good or by Finish (DB 347); or a
-    document a work item's run registered there is still open, the
-    conversation to go on there once each is closed (DB 240; design 2
-    §13.5)."""
+    way there, or a work item bound there between its turns."""
     return or_(
-        exists().where(
-            AgentSession.environment_id == env_id,
-            AgentSession.state_code.in_(_UNDER_WAY_STATES),
+        exists().where(under_way_there(env_id)),
+        exists().where(resumable_there(env_id)),
+        exists().where(open_document_there(env_id)),
+    )
+
+
+def under_way_there(env_id: InstrumentedAttribute[str] | str) -> ColumnElement[bool]:
+    """Whether a Session is under way in the environment, whatever its item:
+    `running`, `starting` or `held` there."""
+    return and_(
+        AgentSession.environment_id == env_id,
+        AgentSession.state_code.in_(_UNDER_WAY_STATES),
+    )
+
+
+def resumable_there(env_id: InstrumentedAttribute[str] | str) -> ColumnElement[bool]:
+    """Whether a Session and the Item of its id are an open work item's run
+    in the environment that is bound there between its turns: stopped or
+    failed, which may resume there, or owed its nudge, which goes on there
+    (DB 232), a done one's holding it no more, closed for good or by Finish
+    (DB 347)."""
+    return and_(
+        AgentSession.environment_id == env_id,
+        or_(
+            AgentSession.state_code.in_(_RESUMABLE_STATES),
+            AgentSession.nudge_owed_at.is_not(None),
         ),
-        exists().where(
-            AgentSession.environment_id == env_id,
-            or_(
-                AgentSession.state_code.in_(_RESUMABLE_STATES),
-                AgentSession.nudge_owed_at.is_not(None),
-            ),
-            Item.id == AgentSession.id,
-            Item.done_at.is_(None),
-        ),
-        exists().where(
-            Document.source_environment_id == env_id,
-            Item.id == Document.id,
-            Item.done_at.is_(None),
-        ),
+        Item.id == AgentSession.id,
+        Item.done_at.is_(None),
+    )
+
+
+def open_document_there(
+    env_id: InstrumentedAttribute[str] | str,
+) -> ColumnElement[bool]:
+    """Whether a Document and the Item of its id are a document a work
+    item's run registered in the environment that is still open, which binds
+    the run there: its conversation goes on there once each is closed (DB
+    240; design 2 §13.5)."""
+    return and_(
+        Document.source_environment_id == env_id,
+        Item.id == Document.id,
+        Item.done_at.is_(None),
     )
 
 
