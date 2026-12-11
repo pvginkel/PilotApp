@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
  * The environment picker (F176), its page form or its modal by its test id: its frame, its head's
  * title, arrow back and cross, the find field, the rows of the list, the Pilot row, the row that
  * swaps to the managed ones with their count, the managed ones' heading in a search and the line of
- * no match.
+ * no match; the folder screen, its list, its skeleton rows, its folders and its failure's line.
  */
 export class EnvPickerPage {
   readonly root: Locator;
@@ -20,6 +20,13 @@ export class EnvPickerPage {
   readonly managedCount: Locator;
   readonly managedHead: Locator;
   readonly none: Locator;
+  /** The folder screen, KubeCoder's line over its list. */
+  readonly folders: Locator;
+  readonly folderList: Locator;
+  readonly skeleton: Locator;
+  /** The folders' rows, in the list's order. */
+  readonly folderRows: Locator;
+  readonly failed: Locator;
 
   constructor(page: Page, testId: string) {
     this.root = page.getByTestId(testId);
@@ -34,6 +41,16 @@ export class EnvPickerPage {
     this.managedCount = page.getByTestId(`${testId}.managed.count`);
     this.managedHead = page.getByTestId(`${testId}.managed-head`);
     this.none = page.getByTestId(`${testId}.none`);
+    this.folders = page.getByTestId(`${testId}.folders`);
+    this.folderList = page.getByTestId(`${testId}.folders.list`);
+    this.skeleton = page.getByTestId(`${testId}.folders.skeleton`);
+    this.folderRows = page.getByTestId(`${testId}.folder`);
+    this.failed = page.getByTestId(`${testId}.folders.failed`);
+  }
+
+  /** The folder's row, by its full path. */
+  folder(path: string): Locator {
+    return this.folderRows.and(this.root.locator(`[data-folder="${path}"]`));
   }
 
   /** The environment's row. */
@@ -46,22 +63,26 @@ export class EnvPickerPage {
     return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-env-id')!));
   }
 
-  /** The row highlighted by the keys: its test id and, for an environment's, its id. */
+  /** The row highlighted by the keys where it shows: the list's, or the folder screen's over it. */
   highlighted(): Locator {
-    return this.root.locator('.ep-row.hl');
+    return this.root.locator('.ep-row.hl:visible');
   }
 }
 
 /**
  * The Chat screen (F175) at a new chat's address, `#chat/new`: its head, "New chat" over the line a
- * pick puts under it, its New chat button and, on a phone, its arrow back; the picker's page form in
- * its column, and the modal New chat opens.
+ * pick puts under it and that line's parts, its New chat button and, on a phone, its arrow back; the
+ * picker's page form in its column, and the modal New chat opens.
  */
 export class ChatScreenPage {
   readonly root: Locator;
   readonly head: Locator;
   readonly title: Locator;
   readonly line: Locator;
+  /** The line's parts once a pick put them there: the environment, the folder, or Pilot. */
+  readonly lineEnv: Locator;
+  readonly lineFolder: Locator;
+  readonly linePilot: Locator;
   readonly back: Locator;
   readonly newChat: Locator;
   readonly conversation: Locator;
@@ -75,6 +96,9 @@ export class ChatScreenPage {
     this.head = page.getByTestId('chats.head');
     this.title = page.getByTestId('chats.title');
     this.line = page.getByTestId('chats.line');
+    this.lineEnv = page.getByTestId('chats.line.env');
+    this.lineFolder = page.getByTestId('chats.line.folder');
+    this.linePilot = page.getByTestId('chats.line.pilot');
     this.back = page.getByTestId('chats.back');
     this.newChat = page.getByTestId('chats.new');
     this.conversation = page.getByTestId('chats.conversation');

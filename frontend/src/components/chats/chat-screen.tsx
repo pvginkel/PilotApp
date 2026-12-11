@@ -8,12 +8,15 @@
  * height while nothing is picked (F179.2), and New chat at its right end, which opens the picker as
  * a modal over the conversation column, its Pilot row first (F179.1). Under it the column holds the
  * picker's page form, centred both ways, 90 % of the column's text width and 560 px high, until a
- * pick takes it away (F176.1). A pick on either form lives in the page alone: a reload shows nothing
- * picked. The modal closes on a pick, on its cross, Esc, a press outside it or on New chat again, and
- * as the screen goes out of sight; closed but by a pick it changes nothing.
+ * pick takes it away (F176.1). A pick on either form puts what it chose on the line: the environment
+ * and the folder in their one form (F176.14), the environment's name as the fleet has it now, or
+ * Pilot's mark and "Pilot"; another pick is New chat's. It lives in the page alone: a reload shows
+ * nothing picked. The modal closes on a pick, on its cross, Esc, a press outside it or on New chat
+ * again, and as the screen goes out of sight; closed but by a pick it changes nothing.
  *
  * On a phone it is a new chat's view over the home (F175.6, F176.12): its entry lies on the home's,
- * put under it where it does not, its head a view's, the arrow back at its left; the page form
+ * put under it where it does not, its head a view's, the arrow back at its left, the pick's line
+ * inside it under "New chat"; the page form
  * stands across the view under the head. The modal is a view of its own, an entry in the browser's
  * history over the page's, which its arrow, Esc and Back take off, and a window that crosses a
  * phone's width closes it.
@@ -23,9 +26,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
+import { EnvWhere, PilotWhere } from '@/components/environments/env-where';
+import { useFleet } from '@/hooks/use-fleet';
 import { usePhone } from '@/hooks/use-phone';
 import { putHomeUnder } from '@/hooks/use-phone-home';
 import { ScreenInView } from '@/hooks/use-screens';
+import { whereText } from '@/lib/fleet';
 import './chats.css';
 
 declare module '@tanstack/react-router' {
@@ -91,7 +97,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
               <h1 className="cv-title" data-testid="chats.title">
                 New chat
               </h1>
-              <div className="cv-line" data-testid="chats.line" />
+              {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
             </div>
             <button
               ref={newChat}
@@ -120,5 +126,23 @@ export function ChatScreen({ shown }: { shown: boolean }) {
         </main>
       </section>
     </ScreenInView>
+  );
+}
+
+/** The line under "New chat" once a pick put something there, the environment's name followed live. */
+function PickLine({ picked }: { picked: Pick }) {
+  const fleet = useFleet();
+  if ('pilot' in picked) {
+    return (
+      <div className="cv-line" title="Pilot" data-testid="chats.line">
+        <PilotWhere testId="chats.line" />
+      </div>
+    );
+  }
+  const env = fleet?.environments.find((environment) => environment.env_id === picked.env.env_id) ?? picked.env;
+  return (
+    <div className="cv-line" title={whereText(env, picked.folder)} data-testid="chats.line">
+      <EnvWhere env={env} folder={picked.folder} testId="chats.line" />
+    </div>
   );
 }

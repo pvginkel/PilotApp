@@ -56,6 +56,12 @@ function haltsOf(shares: Shares): ConditionCode[] {
 }
 
 type EnvironmentStatus = 'provisioning' | 'starting' | 'running' | 'stopping' | 'stopped' | 'deleting' | 'error';
+/** An entry of an environment's issues, as the fake takes it. */
+interface Issue {
+  severity: 'error' | 'warning';
+  title: string;
+  detail?: string | null;
+}
 /** How a turn ends: `claude`'s own result, a failed one, an interrupt, or the spawn failing or the session ending, which the worker alone reports. */
 type FinishOutcome = 'success' | 'error' | 'interrupted' | 'spawn-failure' | 'ended';
 /** How a call goes unanswered while the controller is down: its connection closed with no answer, or an ingress's `502` page. */
@@ -244,9 +250,20 @@ export class Controller {
     await this.verb('set-status', { env_id: envId, status });
   }
 
-  /** What a start or a reset brings the environment to at once; null holds it `starting` until `setStatus()`. */
-  async settleStarts(envId: string, status: EnvironmentStatus | null): Promise<void> {
-    await this.verb('settle-starts', { env_id: envId, status });
+  /**
+   * What a start or a reset brings the environment to at once, with `issue` recorded there, as a
+   * bring-up that fails records its error; null holds it `starting` until `setStatus()`.
+   */
+  async settleStarts(envId: string, status: EnvironmentStatus | null, issue?: Issue): Promise<void> {
+    await this.verb('settle-starts', issue === undefined ? { env_id: envId, status } : { env_id: envId, status, issue });
+  }
+
+  /**
+   * The folders the environment's launch-folder read answers, in KubeCoder's display form, relative
+   * to /work under it, and the configured one, its own repository's folder where none is given.
+   */
+  async setFolders(envId: string, cwds: string[], configuredCwd?: string): Promise<void> {
+    await this.verb('set-folders', { env_id: envId, cwds, configured_cwd: configuredCwd ?? null });
   }
 
   /**

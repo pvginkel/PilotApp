@@ -38,6 +38,15 @@ export function matches(environment: FleetEnvironment, text: string): boolean {
   return query === '' || [environment.name, environment.env_id].some((word) => word !== null && word.toLowerCase().includes(query));
 }
 
+/**
+ * A folder by the cwd rule, KubeCoder's display (F176.6): under /work/ without it, `/work/PilotApp`
+ * as `PilotApp`; any other path, /work itself included, in full.
+ */
+export const cwdLabel = (path: string): string => (path.startsWith('/work/') && path.length > 6 ? path.slice(6) : path);
+
+/** An environment and a folder as text, the tooltip of their one form (F176.14): "PilotApp-1 · PilotApp". */
+export const whereText = (environment: FleetEnvironment, folder: string): string => `${labelOf(environment)} · ${cwdLabel(folder)}`;
+
 /** The fleet with a change of `fleet_changed` written over it: the environments that came or changed, whole, and those that left. */
 export function patchFleet(fleet: Fleet, changed: readonly FleetEnvironment[], left: readonly string[]): Fleet {
   const gone = new Set([...left, ...changed.map((environment) => environment.env_id)]);

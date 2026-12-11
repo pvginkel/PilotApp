@@ -1,8 +1,17 @@
 /* The environment picker (env-picker.tsx; PilotAppSpecs design/mockup/shared/shared.css, its find
    field and `.env-picker`), loaded with the screen that holds it, on the popover frame's chrome
-   (shared.css, `.pop-sheet`). */
+   (shared.css, `.pop-sheet`); and an environment and a folder in one form (env-where.tsx,
+   `.env-where`). */
 
 @layer components {
+  /* ---- An environment and a folder: each part its icon, muted and 1.15em, and its text, cut with
+     an ellipsis where the line is short; the parts 0.8em apart, in the line's face and size. ---- */
+
+  .env-where { display: inline-flex; align-items: center; gap: 0.8em; max-width: 100%; min-width: 0; vertical-align: top; }
+  .env-where .ew-part { display: inline-flex; align-items: center; gap: 0.3em; min-width: 0; }
+  .env-where .ew-part > .icon { flex: none; width: 1.15em; height: 1.15em; color: hsl(var(--muted-foreground)); }
+  .env-where .ew-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* ---- The find field: one line, the search icon inside its left edge ------------------------ */
 
   .find {
@@ -40,14 +49,17 @@
   .env-picker.modal { position: absolute; inset: 0; z-index: 20; width: min(420px, calc(100% - 32px)); height: min(440px, calc(100% - 32px)); margin: auto; }
   .env-picker.page { width: 100%; height: 560px; }
   .env-picker.modal.phone { z-index: 28; width: auto; height: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  /* The folder screen's title, an id with no name in mono at the small size. */
+  .env-picker > .pop-head h2.mono { font-size: var(--text-sm); }
   .env-picker.phone > .pop-head { --title-line: calc(var(--text-lg) * 1.35); padding: 8px 12px 8px 8px; }
   .env-picker.phone > .pop-head h2 { font-size: var(--text-lg); }
   .env-picker .ep-back { margin-left: -8px; }
   .env-picker.phone .ep-back { --h: 36px; margin-left: 0; }
   .env-picker.phone .ep-back .icon { width: 20px; height: 20px; }
 
-  /* The content: the find field at its top over the list and the swap row, padded 12 by 16 px. */
-  .env-picker .ep-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; }
+  /* The content: the find field at its top over the list and the swap row, or the folder screen's
+     line over its folders, padded 12 by 16 px. */
+  .env-picker .ep-main, .env-picker .ep-cwd { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; }
   .env-picker .find { flex: none; height: 34px; margin-bottom: 4px; }
   .env-picker .ep-list { flex: 1; min-height: 0; overflow-y: auto; outline: none; scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent; }
 
@@ -81,4 +93,14 @@
   .env-picker .ep-through { flex: none; min-height: calc(var(--ep-row) + 1px); margin-top: 4px; padding-top: 4px; border-top: 1px solid hsl(var(--border)); border-radius: 0 0 var(--radius) var(--radius); }
   .env-picker .ep-through .ep-name { flex: 1; }
   .env-picker .ep-count { flex: none; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
+
+  /* The folder screen (F176.6 to F176.8): KubeCoder's line, small and muted; two skeleton rows,
+     production's Skeleton (ui/skeleton.tsx), an icon's square and a bar a row's text high, while
+     the environment starts and its folders are read; then its folders as rows. A failure one line
+     in the destructive text with the alert icon. */
+  .env-picker .ep-cwd-line { flex: none; margin: 0; padding: 0 7px 2px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
+  .env-picker .ep-skel-row { display: flex; align-items: center; gap: 7px; min-height: var(--ep-row); padding: 3.5px 7px; }
+  .env-picker .ep-skel-icon { flex: none; }
+  .env-picker .ep-failed { display: flex; align-items: center; gap: 7px; min-height: var(--ep-row); padding: 3.5px 7px; color: hsl(var(--destructive-text)); }
+  .env-picker .ep-failed > .icon { flex: none; width: 16px; height: 16px; }
 }
