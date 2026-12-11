@@ -47,6 +47,17 @@ class Caller {
     expect(response.status(), await response.text()).toBe(201);
   }
 
+  /** Waits, as a caller does, until no turn of the conversation is in flight: a stopped turn is in flight until its relay ends, which a Stop's reply does not wait for. */
+  async settled(conversationId: string): Promise<void> {
+    await expect
+      .poll(async () => {
+        const response = await this.request.get(`/api/conversations/${conversationId}/response`);
+        expect(response.status(), await response.text()).toBe(200);
+        return ((await response.json()) as { state: string }).state;
+      })
+      .not.toBe('running');
+  }
+
   /** Ends the conversation. */
   async end(conversationId: string): Promise<void> {
     const response = await this.request.post(`/api/conversations/${conversationId}/end`);
