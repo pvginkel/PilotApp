@@ -115,7 +115,11 @@ from app.services.controller_client import (
     ControllerProblemType,
     ControllerUnreachable,
 )
-from app.services.environment_service import EnvironmentService, end_claim
+from app.services.environment_service import (
+    ClaimedStart,
+    EnvironmentService,
+    end_claim,
+)
 from app.services.environment_store import (
     NO_STORE,
     STORE_NAME,
@@ -181,7 +185,7 @@ class StoreUpdater:
                 conditions
             supervisor: Runs the loop and the timer
             environment_service: Makes the store's row, resets the store, and
-                creates it and awaits its bring-up
+                creates it and awaits its bring-up, for the claim's use
             session_start_service: Stops the store's sessions, and releases
                 the held starts and sends the nudges at the lift
             environment_store: The store, the one environment the update
@@ -192,6 +196,7 @@ class StoreUpdater:
         self._container = container
         self._supervisor = supervisor
         self._environments = environment_service
+        self._claimed = ClaimedStart(environment_service)
         self._starts = session_start_service
         self._stores = environment_store
         self._turn_wait = turn_wait_seconds
@@ -374,7 +379,7 @@ class StoreUpdater:
             if store is None:
                 raise ExternalServiceException("reset the store", NO_STORE)
             self._environments.ensure_environment(db, store)
-        self._environments.reset(store)
+        self._environments.reset(store, self._claimed)
         logger.info("The store's update %s: reset the store %s", update_id, store)
 
     def _restart(self, update_id: int) -> None:
@@ -407,11 +412,13 @@ class StoreUpdater:
                 self._retire(replacing)
                 if not self._turns_ended(handle, update_id):
                     return False
-            created = self._environments.create(STORE_REPOSITORY, STORE_NAME)
+            created = self._environments.create(
+                STORE_REPOSITORY, STORE_NAME, self._claimed
+            )
             with scoped_session(self._container) as db:
                 self._switch(db, created)
             store = created.env_id
-        self._environments.settle(store)
+        self._environments.settle(store, self._claimed)
         logger.info(
             "The store's update %s: created the store %s, in place of %s",
             update_id,

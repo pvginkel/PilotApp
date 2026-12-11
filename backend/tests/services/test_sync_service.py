@@ -33,7 +33,7 @@ from app.services.controller_client import (
     ControllerProblem,
     ControllerProblemType,
 )
-from app.services.environment_service import GONE
+from app.services.environment_service import GONE, ClaimedStart
 from app.services.environment_store import store_turn
 from app.services.sync_service import (
     FAULTS_TOTAL,
@@ -258,7 +258,7 @@ class TestSyncService:
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
         environments = container.environment_service()
 
-        settled = environments.start(STORE_ENVIRONMENT_ID)
+        settled = environments.start(STORE_ENVIRONMENT_ID, ClaimedStart(environments))
         container.environment_claim_stop().run(session)
 
         assert settled.status == "running"

@@ -40,6 +40,7 @@ from app.services.controller_client import (
 from app.services.environment_service import (
     GONE,
     LEAVING,
+    ClaimedStart,
     EnvironmentService,
     end_claim,
     lock_environment,
@@ -83,12 +84,14 @@ class EnvironmentPool:
             container: Gives the timer and the name their database sessions,
                 and the client
             supervisor: Runs the timer on its tick
-            environment_service: Creates the pool's and records their rows
+            environment_service: Creates the pool's, for the claim's use,
+                and records their rows
             delete_after_seconds: How long an environment of the pool stands
                 free before the delete timer deletes it
         """
         self._container = container
         self._environments = environment_service
+        self._claimed = ClaimedStart(environment_service)
         self._delete_after = timedelta(seconds=delete_after_seconds)
         supervisor.register_timer(
             DELETE_TIMER, self.run_delete_timer, needs_controller=True
@@ -96,7 +99,8 @@ class EnvironmentPool:
 
     def create(self, repo: str, slug: str | None) -> ControllerEnvironment:
         """Create an environment of the pool from `repo`, `owner/Name`, as the
-        core's create makes it (`EnvironmentService.create`): named `slug`, or
+        core's create makes it for the claim's use (`EnvironmentService.create`,
+        `ClaimedStart`): named `slug`, or
         on a `409 name-conflict` the first of `slug-2`, `slug-3`, … the fleet
         does not hold, KubeCoder's names being unique across it; with no slug,
         it has no name.
@@ -109,8 +113,10 @@ class EnvironmentPool:
             ExternalServiceException: The controller failed otherwise
         """
         if slug is None:
-            return self._environments.create(repo, None)
-        return _labelled(slug, lambda name: self._environments.create(repo, name))
+            return self._environments.create(repo, None, self._claimed)
+        return _labelled(
+            slug, lambda name: self._environments.create(repo, name, self._claimed)
+        )
 
     def record_created(
         self, db: Session, created: ControllerEnvironment, repo: str

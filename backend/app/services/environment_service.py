@@ -7,18 +7,26 @@ it started, but the store at its update and, outside its claim, an idle one
 (`IdleStop`) or one stopped to make room at the node's cap (`EnvironmentRoom`;
 DB 649). A create, a start or a reset the node's cap refuses is made once more
 after that room is made (F171.5). The claim is `server_started_at`, set when
-Pilot's own `start` or create scheduled the bring-up, and `started_pod_at`, the
-`pod.startedAt` that bring-up settled on (D12; DB 233). An environment Pilot
-created is its own, its use, `server_created_at` and `repo` set (DB 239, 644);
-the pool's rules are the pool's module (`EnvironmentPool`), the store's the
-store's (`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is
-armed only while the claim's stop may stop the environment: Pilot started it,
-it is not the store, it is not exempt, and no Session is `running` or
-`starting` there. The claim's stop, at that deadline, is the upkeep sweep's
-(`ClaimStop`); on one not Pilot's own, a pod gone, another's or unknown ends
-the claim with no stop, at the sweep or at a settled start; the claim's three
+Pilot's create, or a start or a reset for the claim's use, scheduled the
+bring-up, and `started_pod_at`, the `pod.startedAt` that bring-up settled on
+(D12; DB 233). An environment Pilot created is its own, its use,
+`server_created_at` and `repo` set (DB 239, 644); the pool's rules are the
+pool's module (`EnvironmentPool`), the store's the store's
+(`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is armed
+only while the claim's stop may stop the environment: Pilot started it, it is
+not the store, it is not exempt, and no Session is `running` or `starting`
+there. The claim's stop, at that deadline, is the upkeep sweep's (`ClaimStop`);
+on one not Pilot's own, a pod gone, another's or unknown ends the claim with no
+stop, at the sweep or at a settled start of the claim's use; the claim's three
 columns, its deadline among them, end together. The fleet consumer writes none
 of them (§13.1).
+
+The core's create, start, reset and settle serve a use its caller brings
+(`StartUse`): the core brings the environment up, makes room at the node's
+cap by the use's rule and settles it; whether a bring-up it scheduled takes
+the claim, and what its failure says, is the use's. A Session's start and the
+store's update bring the claim's (`ClaimedStart`), whose settled start checks
+the claim.
 
 Nothing that is not Pilot's own is reset but the store `STORE_ENVIRONMENT_ID`
 names while the record names none (`EnvironmentStore`), which the store's
@@ -27,6 +35,7 @@ did not create (F144.3; DB 239).
 """
 
 import logging
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -99,6 +108,52 @@ class EnvironmentStartFailed(ExternalServiceException):
         super().__init__(f"start environment {env_id}", cause)
 
 
+class StartUse(ABC):
+    """A use of the start core (`EnvironmentService`): what it records of a
+    bring-up its call scheduled and of the environment the bring-up's wait
+    found, what it keeps from the stop that makes room for it at the node's cap
+    (`EnvironmentRoom`), and the words of its failure. A wait that ran out, a
+    refusal other than the cap's and a create's refusal are the controller's
+    failure, raised as they came whatever the use."""
+
+    @abstractmethod
+    def scheduled(self, env_id: str) -> None:
+        """A bring-up the use's start or reset scheduled, answered `202`,
+        before its wait."""
+
+    @abstractmethod
+    def settled(self, env_id: str, environment: ControllerEnvironment) -> None:
+        """The environment as the wait for its bring-up found it, whatever its
+        status."""
+
+    @abstractmethod
+    def keeps(
+        self, db: Session, environment: ReportedEnvironment, read_at: datetime
+    ) -> bool:
+        """Whether the room made for the use's bring-up passes over
+        `environment`, as a read made at `read_at` gives it, beyond what every
+        room passes over; read in the room's pick, `db`."""
+
+    @abstractmethod
+    def refused(self, env_id: str, problem: ControllerProblem) -> Exception:
+        """The failure of a start the node's cap refused, `409
+        admission-blocked`, once the room made has not sufficed."""
+
+    @abstractmethod
+    def reset_refused(self, env_id: str, problem: ControllerProblem) -> Exception:
+        """The failure of a reset the node's cap refused, as `refused`."""
+
+    @abstractmethod
+    def stop_failed(self, env_id: str, stopped: ControllerEnvironment) -> Exception:
+        """The failure of a reset whose stop came to rest other than
+        `stopped`."""
+
+    @abstractmethod
+    def failed(self, env_id: str, settled: ControllerEnvironment) -> Exception:
+        """The failure of a bring-up that came to rest `error`, `stopped` or
+        `deleting`."""
+
+
 class EnvironmentService:
     """Creates environments of Pilot's own, starts, resets and settles
     environments, and arms and clears the shutdown timer's deadline."""
@@ -166,23 +221,25 @@ class EnvironmentService:
             execution_options={"populate_existing": True},
         ).all()
 
-    def create(self, repo: str, name: str | None) -> ControllerEnvironment:
+    def create(
+        self, repo: str, name: str | None, use: StartUse
+    ) -> ControllerEnvironment:
         """Create an environment of Pilot's own from `repo`, `owner/Name`,
-        managed by Pilot's client (§13.5), without `wait`: its answer,
-        `provisioning`, carries its env id before its bring-up ends in a
-        running pod. It is named `name`, or has no name.
+        managed by Pilot's client (§13.5), for `use`, without `wait`: its
+        answer, `provisioning`, carries its env id before its bring-up ends in
+        a running pod. It is named `name`, or has no name.
 
         Raises:
             ControllerProblem: The controller refused it: `409
                 admission-blocked` at the node's cap once the room made
-                there has not sufficed (`EnvironmentRoom`), `409
-                name-conflict` where the fleet holds the name, `403
+                there by `use`'s rule has not sufficed (`EnvironmentRoom`),
+                `409 name-conflict` where the fleet holds the name, `403
                 namespace-not-whitelisted`, `422 validation-error`
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise
         """
         client = self._client()
-        return self._room().admitted(lambda: client.create_environment(repo, name))
+        return self._room().admitted(lambda: client.create_environment(repo, name), use)
 
     def record_created(
         self,
@@ -208,23 +265,23 @@ class EnvironmentService:
         logger.info("Created environment %s from %s, %s", created.env_id, repo, use)
         return row
 
-    def start(self, env_id: str) -> ControllerEnvironment:
-        """Bring the environment up and wait until it settles (§13.2).
+    def start(self, env_id: str, use: StartUse) -> ControllerEnvironment:
+        """Bring the environment up for `use` and wait until it settles
+        (§13.2).
 
         The start goes without `wait`, since only then does its answer say
-        whether this call scheduled the bring-up: on `202` Pilot started it, and
-        `server_started_at` is set in a transaction of its own before the wait,
-        the claim's pod unknown until it settles; on `200` it was running
-        already, and nothing is set. Then the wait, as `settle` makes it.
+        whether this call scheduled the bring-up: on `202` it did, and `use`
+        records it before the wait (`StartUse.scheduled`); on `200` it was
+        running already. Then the wait, as `settle` makes it.
 
         Returns:
             The environment as the wait left it, `running`
 
         Raises:
-            EnvironmentStartFailed: The controller refused the start (`409
-                admission-blocked`) once the room made at the node's cap has
-                not sufficed (`EnvironmentRoom`), or the environment settled
-                `error`, `stopped` or `deleting`
+            Exception: `use`'s failure: the controller refused the start (`409
+                admission-blocked`) once the room made at the node's cap by
+                `use`'s rule has not sufficed (`EnvironmentRoom`), or the
+                environment settled `error`, `stopped` or `deleting`
             ControllerUnreachable: The controller did not answer a call
             ExternalServiceException: The wait ran out before it settled, or
                 the controller failed otherwise
@@ -233,40 +290,40 @@ class EnvironmentService:
             self.ensure_environment(db, env_id)
         client = self._client()
         try:
-            outcome = self._room().admitted(lambda: client.start_environment(env_id))
+            outcome = self._room().admitted(
+                lambda: client.start_environment(env_id), use
+            )
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED:
                 raise
-            raise EnvironmentStartFailed(
-                env_id, f"the controller refused it: {problem.title}"
-            ) from problem
+            raise use.refused(env_id, problem) from problem
         if outcome.started:
-            self._take_claim(env_id)
+            use.scheduled(env_id)
             logger.info("Started environment %s", env_id)
         else:
             logger.info("Environment %s was running already", env_id)
-        return self.settle(env_id)
+        return self.settle(env_id, use)
 
-    def reset(self, env_id: str) -> ControllerEnvironment:
-        """Bring the environment up in a tree made anew, for a start on a new
-        conversation (§13.5) or the store's update (`StoreUpdater`), and wait
-        until it settles. KubeCoder resets a
+    def reset(self, env_id: str, use: StartUse) -> ControllerEnvironment:
+        """Bring the environment up in a tree made anew for `use`, for a start
+        on a new conversation (§13.5) or the store's update (`StoreUpdater`),
+        and wait until it settles. KubeCoder resets a
         `stopped` environment only, and its stop takes no `wait`: one not
         `stopped` is stopped first, `error` among them, and its settled
         `stopped` waited on. The reset ends in a running pod as a start does,
-        so no start follows it: its `202` takes the claim, set in a
-        transaction of its own before the wait, its pod unknown until it
-        settles. Then the wait, as `settle` makes it.
+        so no start follows it: its `202`, a bring-up it scheduled, `use`
+        records before the wait (`StartUse.scheduled`). Then the wait, as
+        `settle` makes it.
 
         Returns:
             The environment as the wait left it, `running`
 
         Raises:
-            EnvironmentStartFailed: The controller refused the reset (`409
-                admission-blocked`) once the room made at the node's cap has
-                not sufficed (`EnvironmentRoom`), or the environment settled
-                other than `stopped` after its stop, or `error`, `stopped` or
-                `deleting` after its reset
+            Exception: `use`'s failure: the controller refused the reset
+                (`409 admission-blocked`) once the room made at the node's cap
+                by `use`'s rule has not sufficed (`EnvironmentRoom`), or the
+                environment settled other than `stopped` after its stop, or
+                `error`, `stopped` or `deleting` after its reset
             ControllerUnreachable: The controller did not answer a call
             ExternalServiceException: A wait ran out before it settled, or
                 the controller failed otherwise
@@ -280,41 +337,36 @@ class EnvironmentService:
                     f"it was still {stopped.status} when the wait for its stop ran out",
                 )
             if stopped.status != "stopped":
-                raise EnvironmentStartFailed(
-                    env_id, f"it settled {stopped.status} after its stop"
-                )
+                raise use.stop_failed(env_id, stopped)
         try:
-            self._room().admitted(lambda: client.reset_environment(env_id))
+            self._room().admitted(lambda: client.reset_environment(env_id), use)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED:
                 raise
-            raise EnvironmentStartFailed(
-                env_id, f"the controller refused its reset: {problem.title}"
-            ) from problem
-        self._take_claim(env_id)
+            raise use.reset_refused(env_id, problem) from problem
+        use.scheduled(env_id)
         logger.info("Reset environment %s", env_id)
-        return self.settle(env_id)
+        return self.settle(env_id, use)
 
-    def settle(self, env_id: str) -> ControllerEnvironment:
-        """Wait until the environment's bring-up settles: the single `GET` with
-        `wait=settled`, whose pod the claim is checked against, a claim with no
-        pod yet taking it, and the shutdown timer armed if nothing runs or
-        starts there.
+    def settle(self, env_id: str, use: StartUse) -> ControllerEnvironment:
+        """Wait until the environment's bring-up for `use` settles: the single
+        `GET` with `wait=settled`, which `use` records whatever it found
+        (`StartUse.settled`).
 
         Returns:
             The environment as the wait left it, `running`
 
         Raises:
-            EnvironmentStartFailed: The environment settled `error`, `stopped`
-                or `deleting`
+            Exception: `use`'s failure: the environment settled `error`,
+                `stopped` or `deleting`
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The wait ran out before it settled, or
                 the controller failed otherwise
         """
         settled = self._client().get_environment(env_id, wait="settled")
-        self._check_claim(env_id, settled)
+        use.settled(env_id, settled)
         if settled.status in _FAILED_SETTLES:
-            raise EnvironmentStartFailed(env_id, f"it settled {settled.status}")
+            raise use.failed(env_id, settled)
         if settled.status != "running":
             raise ExternalServiceException(
                 f"start environment {env_id}",
@@ -348,7 +400,7 @@ class EnvironmentService:
                 operation, "the wait for its new pod ran out"
             )
         settled = outcome.environment
-        self._check_claim(env_id, settled)
+        self.check_claim(env_id, settled)
         if settled.status != "running":
             raise ExternalServiceException(
                 operation, f"its new pod settled {settled.status}"
@@ -397,7 +449,7 @@ class EnvironmentService:
             return False
         return not db.scalar(select(busy_there(row.id)))
 
-    def _check_claim(self, env_id: str, settled: ControllerEnvironment) -> None:
+    def check_claim(self, env_id: str, settled: ControllerEnvironment) -> None:
         """The claim checked against the pod a settled wait found, a claim
         with no pod yet taking it, and the shutdown timer armed if nothing
         runs or starts there."""
@@ -405,7 +457,7 @@ class EnvironmentService:
             _settle_claim(lock_environment(db, env_id), settled)
             self.arm_shutdown_timer(db, env_id)
 
-    def _take_claim(self, env_id: str) -> None:
+    def take_claim(self, env_id: str) -> None:
         """The claim of a bring-up Pilot's call scheduled, in a transaction of
         its own before its wait: its pod unknown until it settles."""
         with scoped_session(self._container) as db:
@@ -420,6 +472,51 @@ class EnvironmentService:
     def _room(self) -> "EnvironmentRoom":
         room: EnvironmentRoom = self._container.environment_room()
         return room
+
+
+class ClaimedStart(StartUse):
+    """The use of Pilot's own work, a Session's start and the store's update:
+    a bring-up its call scheduled is Pilot's, its claim taken before its wait,
+    the claim checked against the pod the wait found (D12; DB 233); its room
+    passes over nothing but what every room does; its failure is the start's
+    (F125)."""
+
+    def __init__(self, environment_service: EnvironmentService) -> None:
+        """Keep the core, which keeps the claim.
+
+        Args:
+            environment_service: Takes and checks the claim
+        """
+        self._environments = environment_service
+
+    def scheduled(self, env_id: str) -> None:
+        self._environments.take_claim(env_id)
+
+    def settled(self, env_id: str, environment: ControllerEnvironment) -> None:
+        self._environments.check_claim(env_id, environment)
+
+    def keeps(
+        self, db: Session, environment: ReportedEnvironment, read_at: datetime
+    ) -> bool:
+        return False
+
+    def refused(self, env_id: str, problem: ControllerProblem) -> Exception:
+        return EnvironmentStartFailed(
+            env_id, f"the controller refused it: {problem.title}"
+        )
+
+    def reset_refused(self, env_id: str, problem: ControllerProblem) -> Exception:
+        return EnvironmentStartFailed(
+            env_id, f"the controller refused its reset: {problem.title}"
+        )
+
+    def stop_failed(self, env_id: str, stopped: ControllerEnvironment) -> Exception:
+        return EnvironmentStartFailed(
+            env_id, f"it settled {stopped.status} after its stop"
+        )
+
+    def failed(self, env_id: str, settled: ControllerEnvironment) -> Exception:
+        return EnvironmentStartFailed(env_id, f"it settled {settled.status}")
 
 
 def lock_environment(db: Session, env_id: str) -> Environment:

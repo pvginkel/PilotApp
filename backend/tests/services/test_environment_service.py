@@ -34,6 +34,7 @@ from app.services.controller_client import (
     RestartOutcome,
 )
 from app.services.environment_service import (
+    ClaimedStart,
     EnvironmentService,
     EnvironmentStartFailed,
     in_use_now,
@@ -44,6 +45,8 @@ from tests.support.environments import (
     NO_CLAIM,
     REPO,
     STOP_AFTER,
+    UnclaimedUse,
+    UseFailed,
     agent_session,
     claim_of,
     committed_column,
@@ -384,7 +387,7 @@ class TestCreate:
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
-        created = environments.create(REPO, "pilot-store")
+        created = environments.create(REPO, "pilot-store", ClaimedStart(environments))
 
         assert (created.status, created.name, created.repo, created.managed_by) == (
             "provisioning",
@@ -400,7 +403,7 @@ class TestCreate:
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
-        created = environments.create(REPO, None)
+        created = environments.create(REPO, None, ClaimedStart(environments))
 
         assert created.name is None
         assert fake_controller.calls == ["POST /environments"]
@@ -432,7 +435,7 @@ class TestCreate:
             fake_controller.not_whitelisted("example")
 
         with pytest.raises(ControllerProblem) as raised:
-            environments.create(repo, "pilot-store")
+            environments.create(repo, "pilot-store", ClaimedStart(environments))
 
         assert raised.value.problem_type is problem_type
         assert fake_controller.calls == ["POST /environments"]
@@ -446,7 +449,7 @@ class TestCreate:
         idle_pool_environment(session, fake_controller, OTHER)
         fake_controller.capped()
 
-        created = environments.create(REPO, "pilot-store")
+        created = environments.create(REPO, "pilot-store", ClaimedStart(environments))
 
         assert created.name == "pilot-store"
         assert fake_controller.environment(OTHER).status == "stopped"
@@ -467,7 +470,7 @@ class TestCreate:
         fake_controller.capped(max_environments=0)
 
         with pytest.raises(ControllerProblem) as raised:
-            environments.create(REPO, "pilot-store")
+            environments.create(REPO, "pilot-store", ClaimedStart(environments))
 
         assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert fake_controller.calls.count("POST /environments") == creates
@@ -482,7 +485,7 @@ class TestRecordCreated:
         session: Session,
         use: EnvironmentUse,
     ) -> None:
-        created = environments.create(REPO, "camp")
+        created = environments.create(REPO, "camp", ClaimedStart(environments))
         before = datetime.now(UTC)
 
         environments.record_created(session, created, REPO, use)
@@ -510,7 +513,7 @@ class TestRecordCreated:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        created = environments.create(REPO, "camp")
+        created = environments.create(REPO, "camp", ClaimedStart(environments))
 
         environments.record_created(session, created, REPO, EnvironmentUse.STORE)
         session.rollback()
@@ -525,10 +528,10 @@ class TestSettle:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        created = environments.create(REPO, "camp")
+        created = environments.create(REPO, "camp", ClaimedStart(environments))
         environments.record_created(session, created, REPO, EnvironmentUse.POOL)
 
-        settled = environments.settle(created.env_id)
+        settled = environments.settle(created.env_id, ClaimedStart(environments))
 
         assert settled.status == "running"
         row = environment_row(session, created.env_id)
@@ -549,9 +552,9 @@ class TestSettle:
     ) -> None:
         # Close-out B1: every pod of Pilot's own is Pilot's (§13.5), one
         # KubeCoder replaced among them.
-        created = environments.create(REPO, "camp")
+        created = environments.create(REPO, "camp", ClaimedStart(environments))
         environments.record_created(session, created, REPO, EnvironmentUse.POOL)
-        environments.settle(created.env_id)
+        environments.settle(created.env_id, ClaimedStart(environments))
         started, old, _ = claim_of(environment_row(session, created.env_id))
         if elsewhere == "recreated":
             fake_controller.recreate_pod(created.env_id)
@@ -559,7 +562,7 @@ class TestSettle:
             fake_controller.set_status(created.env_id, "stopped")
         fake_controller.set_status(created.env_id, "running")
 
-        environments.settle(created.env_id)
+        environments.settle(created.env_id, ClaimedStart(environments))
 
         pod = _pod(fake_controller, created.env_id)
         assert pod != old
@@ -574,11 +577,11 @@ class TestSettle:
         status: str,
     ) -> None:
         fake_controller.settle_creates(status)
-        created = environments.create(REPO, "camp")
+        created = environments.create(REPO, "camp", ClaimedStart(environments))
         environments.record_created(session, created, REPO, EnvironmentUse.POOL)
 
         with pytest.raises(EnvironmentStartFailed, match=f"it settled {status}"):
-            environments.settle(created.env_id)
+            environments.settle(created.env_id, ClaimedStart(environments))
 
 
 class TestStart:
@@ -591,7 +594,7 @@ class TestStart:
         fake_controller.add_environment(ENV, status="stopped")
         before = datetime.now(UTC)
 
-        settled = environments.start(ENV)
+        settled = environments.start(ENV, ClaimedStart(environments))
 
         assert settled.status == "running"
         row = environment_row(session)
@@ -614,7 +617,7 @@ class TestStart:
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
 
-        settled = environments.start(ENV)
+        settled = environments.start(ENV, ClaimedStart(environments))
 
         assert settled.status == "running"
         assert claim_of(environment_row(session)) == NO_CLAIM
@@ -626,10 +629,12 @@ class TestStart:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
         claim = claim_of(environment_row(session))[:2]
 
-        environments.start(ENV)  # answered 200: Pilot's bring-up runs
+        environments.start(
+            ENV, ClaimedStart(environments)
+        )  # answered 200: Pilot's bring-up runs
 
         assert claim_of(environment_row(session))[:2] == claim
         assert claim_of(environment_row(session))[1] is not None
@@ -642,11 +647,11 @@ class TestStart:
     ) -> None:
         # 007's close-out D2: Pilot's 202, someone's stop and start, Pilot's 200.
         fake_controller.add_environment(ENV, status="stopped")
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
         fake_controller.set_status(ENV, "stopped")
         fake_controller.set_status(ENV, "running")
 
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
 
         assert claim_of(environment_row(session)) == NO_CLAIM
 
@@ -662,7 +667,7 @@ class TestStart:
         started = reported_environment(session).server_started_at
         before = datetime.now(UTC)
 
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
 
         row = environment_row(session)
         assert claim_of(row)[:2] == (started, _pod(fake_controller))
@@ -675,11 +680,11 @@ class TestStart:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
         old = claim_of(environment_row(session))
         fake_controller.set_status(ENV, "stopped")
 
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
 
         row = environment_row(session)
         assert row is not None and row.server_started_at is not None
@@ -695,7 +700,7 @@ class TestStart:
         fake_controller.add_environment(ENV, status="stopped")
         before = datetime.now(UTC)
 
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
 
         assert _armed_around(environment_row(session), before)
 
@@ -710,7 +715,7 @@ class TestStart:
         environments.ensure_environment(session, ENV)
         agent_session(session, project, SessionState.STARTING)
 
-        environments.start(ENV)
+        environments.start(ENV, ClaimedStart(environments))
 
         row = environment_row(session)
         assert row is not None and row.server_started_at is not None
@@ -726,7 +731,7 @@ class TestStart:
         fake_controller.capped(ENV)
 
         with pytest.raises(EnvironmentStartFailed, match="refused it") as raised:
-            environments.start(ENV)
+            environments.start(ENV, ClaimedStart(environments))
 
         assert raised.value.env_id == ENV
         assert isinstance(raised.value.__cause__, ControllerProblem)
@@ -748,7 +753,7 @@ class TestStart:
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.capped()
 
-        settled = environments.start(ENV)
+        settled = environments.start(ENV, ClaimedStart(environments))
 
         assert settled.status == "running"
         assert fake_controller.environment(OTHER).status == "stopped"
@@ -767,7 +772,7 @@ class TestStart:
         fake_controller.capped(ENV)
 
         with pytest.raises(EnvironmentStartFailed, match="refused it"):
-            environments.start(ENV)
+            environments.start(ENV, ClaimedStart(environments))
 
         assert fake_controller.environment(OTHER).status == "stopped"
         assert fake_controller.calls.count(f"POST /environments/{ENV}/start") == 2
@@ -786,7 +791,7 @@ class TestStart:
         fake_controller.settle_starts(ENV, settles)
 
         with pytest.raises(EnvironmentStartFailed, match=f"it settled {settles}"):
-            environments.start(ENV)
+            environments.start(ENV, ClaimedStart(environments))
 
     def test_a_start_settled_error_keeps_its_claim_on_its_pod(
         self,
@@ -799,7 +804,7 @@ class TestStart:
         before = datetime.now(UTC)
 
         with pytest.raises(EnvironmentStartFailed):
-            environments.start(ENV)
+            environments.start(ENV, ClaimedStart(environments))
 
         # Pilot's bring-up is there: the timer is armed so that it is stopped.
         row = environment_row(session)
@@ -816,7 +821,7 @@ class TestStart:
         fake_controller.settle_starts(ENV, "stopped")
 
         with pytest.raises(EnvironmentStartFailed):
-            environments.start(ENV)
+            environments.start(ENV, ClaimedStart(environments))
 
         assert claim_of(environment_row(session)) == NO_CLAIM
 
@@ -828,7 +833,7 @@ class TestStart:
         fake_controller.add_environment(ENV, status="deleting")
 
         with pytest.raises(ControllerProblem) as raised:
-            environments.start(ENV)
+            environments.start(ENV, ClaimedStart(environments))
 
         assert not isinstance(raised.value, EnvironmentStartFailed)
         assert raised.value.problem_type is ControllerProblemType.CONFLICT
@@ -844,7 +849,7 @@ class TestStart:
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, None)
 
-        outcome = in_thread(lambda: service.start(ENV))
+        outcome = in_thread(lambda: service.start(ENV, ClaimedStart(service)))
         wait_until(
             lambda: committed_column(container, "server_started_at") is not None,
             "marked Pilot's",
@@ -865,7 +870,7 @@ class TestStart:
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, None)
 
-        outcome = in_thread(lambda: service.start(ENV))
+        outcome = in_thread(lambda: service.start(ENV, ClaimedStart(service)))
         wait_until(
             lambda: any("wait=settled" in call for call in fake_controller.calls),
             "waiting",
@@ -894,7 +899,7 @@ class TestReset:
         fake_controller.add_environment(ENV, status="stopped")
         before = datetime.now(UTC)
 
-        settled = environments.reset(ENV)
+        settled = environments.reset(ENV, ClaimedStart(environments))
 
         assert settled.status == "running"
         assert fake_controller.environment(ENV).resets == 1
@@ -930,7 +935,7 @@ class TestReset:
             pool_environment(session, state=state)
             fake.add_environment(ENV, status=state)
 
-            settled = service.reset(ENV)
+            settled = service.reset(ENV, ClaimedStart(service))
         finally:
             fake.close()
 
@@ -962,7 +967,7 @@ class TestReset:
             with pytest.raises(
                 EnvironmentStartFailed, match=f"it settled {settles} after its stop"
             ):
-                service.reset(ENV)
+                service.reset(ENV, ClaimedStart(service))
         finally:
             fake.close()
 
@@ -985,7 +990,7 @@ class TestReset:
             fake.add_environment(ENV, status="running")
 
             with pytest.raises(ExternalServiceException) as raised:
-                service.reset(ENV)
+                service.reset(ENV, ClaimedStart(service))
         finally:
             fake.close()
 
@@ -1004,7 +1009,7 @@ class TestReset:
         fake_controller.capped(ENV)
 
         with pytest.raises(EnvironmentStartFailed, match="refused its reset") as raised:
-            environments.reset(ENV)
+            environments.reset(ENV, ClaimedStart(environments))
 
         assert raised.value.env_id == ENV
         assert isinstance(raised.value.__cause__, ControllerProblem)
@@ -1027,7 +1032,7 @@ class TestReset:
         idle_pool_environment(session, fake_controller, OTHER)
         fake_controller.capped()
 
-        settled = environments.reset(ENV)
+        settled = environments.reset(ENV, ClaimedStart(environments))
 
         assert settled.status == "running"
         assert fake_controller.environment(ENV).resets == 1
@@ -1044,7 +1049,7 @@ class TestReset:
         fake_controller.add_environment(ENV, status="deleting")
 
         with pytest.raises(ControllerProblem) as raised:
-            environments.reset(ENV)
+            environments.reset(ENV, ClaimedStart(environments))
 
         assert not isinstance(raised.value, EnvironmentStartFailed)
         assert raised.value.problem_type is ControllerProblemType.CONFLICT
@@ -1063,7 +1068,7 @@ class TestReset:
         fake_controller.settle_starts(ENV, settles)
 
         with pytest.raises(EnvironmentStartFailed, match=f"it settled {settles}"):
-            environments.reset(ENV)
+            environments.reset(ENV, ClaimedStart(environments))
 
         assert fake_controller.environment(ENV).resets == 1
 
@@ -1081,7 +1086,7 @@ class TestReset:
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, None)
 
-        outcome = in_thread(lambda: service.reset(ENV))
+        outcome = in_thread(lambda: service.reset(ENV, ClaimedStart(service)))
         wait_until(
             lambda: committed_column(container, "server_started_at") is not None,
             "claimed",
@@ -1092,6 +1097,159 @@ class TestReset:
 
         assert outcome.result().status == "running"
         assert committed_column(container, "started_pod_at") == _pod(fake_controller)
+
+
+class TestTheCallersUse:
+    """The core brings the environment up, makes room by its caller's rule and
+    settles it; the claim and the failure's words are the use's, here one
+    that takes no claim (`UnclaimedUse`)."""
+
+    def test_a_start_answered_202_is_the_uses_to_record_the_core_claims_nothing(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        use = UnclaimedUse()
+
+        settled = environments.start(ENV, use)
+
+        assert settled.status == "running"
+        assert use.scheduled_ids == [ENV]
+        assert use.settled_as == [(ENV, "running")]
+        assert claim_of(environment_row(session)) == NO_CLAIM
+
+    def test_a_start_answered_200_is_recorded_as_settled_alone(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        use = UnclaimedUse()
+
+        environments.start(ENV, use)
+
+        assert use.scheduled_ids == []
+        assert use.settled_as == [(ENV, "running")]
+
+    def test_a_reset_is_the_uses_to_record_the_core_claims_nothing(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        pool_environment(session)
+        fake_controller.add_environment(ENV, status="stopped")
+        use = UnclaimedUse()
+
+        environments.reset(ENV, use)
+
+        assert use.scheduled_ids == [ENV]
+        assert use.settled_as == [(ENV, "running")]
+        assert claim_of(environment_row(session)) == NO_CLAIM
+
+    @pytest.mark.parametrize("settles", ["error", "stopped"])
+    def test_a_bring_up_that_settles_other_than_running_fails_in_its_words(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        settles: EnvironmentStatus,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.settle_starts(ENV, settles)
+        use = UnclaimedUse()
+
+        with pytest.raises(UseFailed, match=f"^{ENV} came to {settles}$"):
+            environments.start(ENV, use)
+
+        assert use.settled_as == [(ENV, settles)]
+
+    def test_a_start_the_cap_refuses_fails_in_its_words(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.capped(ENV)
+        use = UnclaimedUse()
+
+        with pytest.raises(UseFailed, match=f"^{ENV}'s start refused: ") as raised:
+            environments.start(ENV, use)
+
+        assert isinstance(raised.value.__cause__, ControllerProblem)
+        assert use.scheduled_ids == []
+
+    def test_a_reset_the_cap_refuses_fails_in_its_words(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        pool_environment(session)
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.capped(ENV)
+
+        with pytest.raises(UseFailed, match=f"^{ENV}'s reset refused: ") as raised:
+            environments.reset(ENV, UnclaimedUse())
+
+        assert isinstance(raised.value.__cause__, ControllerProblem)
+
+    def test_a_reset_whose_stop_comes_to_rest_otherwise_fails_in_its_words(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        supervise: Supervise,
+        session: Session,
+    ) -> None:
+        fake = SlowStop(stop_settles_to="error")
+        try:
+            client_of(container, fake)
+            service = _service(container)
+            pool_environment(session, state="running")
+            fake.add_environment(ENV, status="running")
+
+            with pytest.raises(UseFailed, match=f"^{ENV}'s stop came to error$"):
+                service.reset(ENV, UnclaimedUse())
+        finally:
+            fake.close()
+
+    def test_a_create_makes_room_by_the_uses_rule(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """The one idle environment of the pool, which the claim's use's room
+        stops, is one this use keeps: nothing is stopped."""
+        idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.capped()
+        use = UnclaimedUse(kept=[OTHER])
+
+        with pytest.raises(ControllerProblem) as raised:
+            environments.create(REPO, "camp", use)
+
+        assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        assert use.asked == [(OTHER, "running")]
+        assert fake_controller.environment(OTHER).status == "running"
+
+    def test_a_start_makes_room_by_the_uses_rule(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """As a create makes it."""
+        idle_pool_environment(session, fake_controller, OTHER)
+        fake_controller.add_environment(ENV, status="stopped")
+        fake_controller.capped()
+        use = UnclaimedUse(kept=[OTHER])
+
+        with pytest.raises(UseFailed, match=f"^{ENV}'s start refused: "):
+            environments.start(ENV, use)
+
+        assert use.asked == [(OTHER, "running")]
+        assert fake_controller.environment(OTHER).status == "running"
 
 
 class TestRestart:

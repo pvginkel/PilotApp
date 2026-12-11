@@ -183,7 +183,7 @@ from app.services.controller_client import (
 from app.services.controller_outage import ControllerOutage
 from app.services.current_line import while_starting
 from app.services.environment_pool import EnvironmentPool
-from app.services.environment_service import EnvironmentService
+from app.services.environment_service import ClaimedStart, EnvironmentService
 from app.services.environment_store import NO_STORE, EnvironmentStore
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold, turn_rest
@@ -468,7 +468,8 @@ class SessionStartService:
             supervisor: Runs the start loops and the probe
             session_streams: Woken by the records the start writes
             environment_service: Makes the environment's row, resets, starts
-                or settles it, and clears and arms its shutdown timer
+                or settles it for the claim's use, and clears and arms its
+                shutdown timer
             environment_pool: Takes or creates a work item's environment and
                 makes its row, renames it, takes it back or claims it again,
                 and stops one no Session took
@@ -491,6 +492,7 @@ class SessionStartService:
         self._supervisor = supervisor
         self._streams = session_streams
         self._environments = environment_service
+        self._claimed = ClaimedStart(environment_service)
         self._pool = environment_pool
         self._relays = relay_service
         self._outage = controller_outage
@@ -2016,16 +2018,16 @@ class SessionStartService:
             if not taken:
                 self._pool.stop_untaken(env_id)
                 return False
-            self._environments.settle(env_id)
+            self._environments.settle(env_id, self._claimed)
             return True
         if pending.unreset:
             if not self._named(session_id, pending.env_id):
                 return False
-            self._environments.reset(pending.env_id)
+            self._environments.reset(pending.env_id, self._claimed)
         elif pending.bringing_up:
-            self._environments.settle(pending.env_id)
+            self._environments.settle(pending.env_id, self._claimed)
         else:
-            self._environments.start(pending.env_id)
+            self._environments.start(pending.env_id, self._claimed)
         return True
 
     def _in_store(self, session_id: uuid.UUID) -> bool:
@@ -2070,7 +2072,7 @@ class SessionStartService:
                     db.get_one(Environment, store),
                 ),
             )
-        self._environments.start(store)
+        self._environments.start(store, self._claimed)
         return True
 
     def _create_session(

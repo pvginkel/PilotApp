@@ -27,7 +27,11 @@ from app.services.controller_client import (
     ControllerProblemType,
 )
 from app.services.environment_claim_stop import CLAIM_RULE, ClaimStop
-from app.services.environment_service import EnvironmentService, EnvironmentStartFailed
+from app.services.environment_service import (
+    ClaimedStart,
+    EnvironmentService,
+    EnvironmentStartFailed,
+)
 from app.services.environment_upkeep import UPKEEP_RULE_RUNS_TOTAL, EnvironmentUpkeep
 from app.services.fake_controller import FakeController
 from tests.support.environments import (
@@ -144,11 +148,11 @@ class TestClaimStop:
         # to stand idle, so the tick is due at once.
         service = _service(container, stop_after=timedelta(0))
         fake_controller.add_environment(ENV, status="stopped")
-        service.start(ENV)
+        service.start(ENV, ClaimedStart(service))
         fake_controller.set_status(ENV, "stopped")
         fake_controller.set_status(ENV, "running")
         if pilots_200:
-            service.start(ENV)
+            service.start(ENV, ClaimedStart(service))
 
         claims = claim_stop(container, service, supervise)
         claims.run(session)
@@ -168,8 +172,8 @@ class TestClaimStop:
     ) -> None:
         service = _service(container, stop_after=timedelta(0))
         fake_controller.add_environment(ENV, status="stopped")
-        service.start(ENV)
-        service.start(ENV)  # answered 200: Pilot's own pod runs
+        service.start(ENV, ClaimedStart(service))
+        service.start(ENV, ClaimedStart(service))  # answered 200: Pilot's own pod runs
 
         claim_stop(container, service, supervise).run(session)
 
@@ -194,12 +198,14 @@ class TestClaimStop:
             service = _service(container, stop_after=timedelta(0))
             fake.add_environment(ENV, status="stopped")
             with pytest.raises(ExternalServiceException):
-                service.start(ENV)
+                service.start(ENV, ClaimedStart(service))
             row = environment_row(session)
             assert row is not None and row.server_started_at is not None
             assert row.started_pod_at is None
 
-            service.start(ENV)  # answered 200: the cut start's bring-up runs
+            service.start(
+                ENV, ClaimedStart(service)
+            )  # answered 200: the cut start's bring-up runs
             assert claim_of(environment_row(session))[1] == _pod(fake)
             claim_stop(container, service, supervise).run(session)
         finally:
@@ -222,11 +228,11 @@ class TestClaimStop:
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, "stopped")
         with pytest.raises(EnvironmentStartFailed):
-            service.start(ENV)
+            service.start(ENV, ClaimedStart(service))
         fake_controller.settle_starts(ENV, None)
         fake_controller.set_status(ENV, "running")
 
-        service.start(ENV)
+        service.start(ENV, ClaimedStart(service))
         claim_stop(container, service, supervise).run(session)
 
         assert _stops(fake_controller) == []
@@ -383,7 +389,9 @@ class TestClaimStop:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        environments.start(ENV)  # answered 200: running already
+        environments.start(
+            ENV, ClaimedStart(environments)
+        )  # answered 200: running already
         row = environment_row(session)
         assert row is not None and row.stop_due_at is None
         # Even a deadline the timer never sets does not stop it.
@@ -403,7 +411,9 @@ class TestClaimStop:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped", exempt=True)
-        environments.start(ENV)  # answered 202: Pilot started it
+        environments.start(
+            ENV, ClaimedStart(environments)
+        )  # answered 202: Pilot started it
         row = environment_row(session)
         assert row is not None and row.server_started_at is not None
         assert row.stop_due_at is None
@@ -478,7 +488,7 @@ class TestClaimStop:
         fake_controller.add_environment(ENV, status="stopped")
         service.ensure_environment(session, ENV)
         starting = agent_session(session, project, SessionState.STARTING)
-        service.start(ENV)
+        service.start(ENV, ClaimedStart(service))
         row = environment_row(session)
         assert row is not None and row.stop_due_at is None
 

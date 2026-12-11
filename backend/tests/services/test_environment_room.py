@@ -31,10 +31,12 @@ from app.services.controller_client import (
     HeadlessCreateRequest,
 )
 from app.services.environment_room import EnvironmentRoom
+from app.services.environment_service import ClaimedStart
 from app.services.fake_controller import FakeController
 from tests.support.environments import (
     NO_CLAIM,
     REPO,
+    UnclaimedUse,
     agent_session,
     claim_of,
     environment_row,
@@ -70,9 +72,15 @@ def _room(container: ServiceContainer) -> EnvironmentRoom:
     )
 
 
-def _create(room: EnvironmentRoom, client: ControllerClient) -> ControllerEnvironment:
-    """A create of Pilot's, admitted through the room made."""
-    return room.admitted(lambda: client.create_environment(REPO))
+def _create(
+    container: ServiceContainer, client: ControllerClient
+) -> ControllerEnvironment:
+    """A create of Pilot's, admitted through the room made by the claim's
+    use's rule."""
+    return _room(container).admitted(
+        lambda: client.create_environment(REPO),
+        ClaimedStart(container.environment_service()),
+    )
 
 
 def _yours(
@@ -128,7 +136,7 @@ class TestAdmitted:
     ) -> None:
         idle_pool_environment(session, fake_controller, SOONER)
 
-        _create(_room(container), controller_client)
+        _create(container, controller_client)
 
         assert fake_controller.calls == [CREATE]
         assert fake_controller.environment(SOONER).status == "running"
@@ -144,7 +152,7 @@ class TestAdmitted:
         fake_controller.not_whitelisted("example")
 
         with pytest.raises(ControllerProblem) as raised:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert (
             raised.value.problem_type is ControllerProblemType.NAMESPACE_NOT_WHITELISTED
@@ -161,7 +169,7 @@ class TestAdmitted:
 
         with listening(ROOM_LOGGER) as log:
             with pytest.raises(ControllerProblem) as raised:
-                _create(_room(container), controller_client)
+                _create(container, controller_client)
 
         assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert fake_controller.calls == [CREATE, LISTED]
@@ -183,7 +191,7 @@ class TestAdmitted:
         fake_controller.capped(max_environments=0)
 
         with pytest.raises(ControllerProblem) as raised:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert _stops(fake_controller) == [f"POST /environments/{SOONER}/stop"]
@@ -200,7 +208,7 @@ class TestAdmitted:
             idle_pool_environment(session, fake, SOONER)
             fake.capped()
 
-            created = _create(_room(container), client)
+            created = _create(container, client)
         finally:
             fake.close()
 
@@ -223,7 +231,7 @@ class TestAdmitted:
 
             with listening(ROOM_LOGGER) as log:
                 with pytest.raises(ControllerProblem) as raised:
-                    _create(_room(container), client)
+                    _create(container, client)
         finally:
             fake.close()
 
@@ -245,17 +253,16 @@ class TestAdmitted:
                 idle_pool_environment(db, fake, SOONER, due_in=timedelta(minutes=10))
                 idle_pool_environment(db, fake, LATER)
             fake.capped()
-            room = _room(container)
             other: list[Outcome] = []
 
             def other_refused() -> None:
                 # Another process's create, refused while this one's pick
                 # holds its turn, waits for it.
-                other.append(in_thread(lambda: _create(room, client)))
+                other.append(in_thread(lambda: _create(container, client)))
                 wait_until(lambda: lock_waits(container) >= 1, "the other pick's wait")
 
             fake.during_stop = other_refused
-            _create(room, client)
+            _create(container, client)
             other[0].result()
         finally:
             fake.close()
@@ -287,7 +294,7 @@ class TestThePoolsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            created = _create(_room(container), controller_client)
+            created = _create(container, controller_client)
 
         assert created.status == "provisioning"
         assert fake_controller.calls == [
@@ -326,7 +333,7 @@ class TestThePoolsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert log.matching(r"Stopped environment .*") == [
             _stopped_for_room(SOONER, _hours_ago(counted))
@@ -343,7 +350,7 @@ class TestThePoolsPick:
         idle_pool_environment(session, fake_controller, SOONER)
         fake_controller.capped()
 
-        _create(_room(container), controller_client)
+        _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{SOONER}/stop"]
         assert LISTED not in fake_controller.calls
@@ -363,7 +370,7 @@ class TestThePoolsPick:
         fake_controller.last_use(SOONER, in_use=True)
         fake_controller.capped()
 
-        _create(_room(container), controller_client)
+        _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{LATER}/stop"]
         assert fake_controller.environment(SOONER).status == "running"
@@ -384,7 +391,7 @@ class TestThePoolsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{LATER}/stop"]
         assert log.matching(r"Environment .* is passed over: .*") == [
@@ -415,7 +422,7 @@ class TestThePoolsPick:
         fake_controller.capped()
 
         with pytest.raises(ControllerProblem):
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert fake_controller.calls == [CREATE, LISTED]
         assert fake_controller.environment(SOONER).status == "running"
@@ -432,7 +439,7 @@ class TestThePoolsPick:
         fake_controller.capped(max_environments=0)
 
         with pytest.raises(ControllerProblem):
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert fake_controller.calls == [CREATE, f"GET /environments/{SOONER}", LISTED]
 
@@ -451,7 +458,7 @@ class TestThePoolsPick:
         fake_controller.unreadable(SOONER)
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{LATER}/stop"]
         assert log.matching(r"Environment .* could not be read: .*")
@@ -474,7 +481,7 @@ class TestTheOperatorsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert fake_controller.calls == [
             CREATE,
@@ -510,7 +517,7 @@ class TestTheOperatorsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{NEWER}/stop"]
         assert log.matching(r"Stopped environment .*") == [
@@ -552,7 +559,7 @@ class TestTheOperatorsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{stopped}/stop"]
         assert log.matching(r"Stopped environment .*") == [
@@ -570,7 +577,7 @@ class TestTheOperatorsPick:
         _yours(fake_controller, NEWER, _hours_ago(0.1))
         fake_controller.capped()
 
-        _create(_room(container), controller_client)
+        _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{NEWER}/stop"]
 
@@ -584,7 +591,7 @@ class TestTheOperatorsPick:
         fake_controller.last_use(OLDER, in_use=True)
         fake_controller.capped()
 
-        _create(_room(container), controller_client)
+        _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{OLDER}/stop"]
 
@@ -638,7 +645,7 @@ class TestTheOperatorsPick:
         fake_controller.capped(max_environments=0)
 
         with pytest.raises(ControllerProblem) as raised:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert _stops(fake_controller) == []
@@ -658,7 +665,7 @@ class TestTheOperatorsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{NEWER}/stop"]
         assert log.matching(r"Environment .* is passed over: .*") == [
@@ -677,10 +684,76 @@ class TestTheOperatorsPick:
         fake_controller.capped()
 
         with listening(ROOM_LOGGER) as log:
-            _create(_room(container), controller_client)
+            _create(container, controller_client)
 
         assert _stops(fake_controller) == [f"POST /environments/{NEWER}/stop"]
         assert log.matching(r"Environment .* sessions could not be read: .*")
+
+
+class TestTheUsesRule:
+    """Of either pick, one the use keeps is passed over (`StartUse.keeps`):
+    the room's candidates are its caller's, asked in the pick's order."""
+
+    def test_one_of_the_pool_it_keeps_is_passed_over_for_the_next(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        idle_pool_environment(session, fake_controller, LATER)
+        idle_pool_environment(
+            session, fake_controller, SOONER, due_in=timedelta(minutes=10)
+        )
+        fake_controller.capped()
+        use = UnclaimedUse(kept=[SOONER])
+
+        _room(container).admitted(
+            lambda: controller_client.create_environment(REPO), use
+        )
+
+        assert use.asked == [(SOONER, "running"), (LATER, "running")]
+        assert _stops(fake_controller) == [f"POST /environments/{LATER}/stop"]
+        assert claim_of(environment_row(session, SOONER))[2] is not None
+
+    def test_one_of_the_operators_it_keeps_is_passed_over_for_the_next(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+    ) -> None:
+        _yours(fake_controller, NEWER, _hours_ago(3))
+        _yours(fake_controller, OLDER, _hours_ago(5))
+        fake_controller.capped()
+        use = UnclaimedUse(kept=[OLDER])
+
+        _room(container).admitted(
+            lambda: controller_client.create_environment(REPO), use
+        )
+
+        assert use.asked == [(OLDER, "running"), (NEWER, "running")]
+        assert _stops(fake_controller) == [f"POST /environments/{NEWER}/stop"]
+
+    def test_every_one_kept_leaves_the_refusal_as_it_came(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        idle_pool_environment(session, fake_controller, SOONER)
+        _yours(fake_controller, OLDER, _hours_ago(5))
+        fake_controller.capped()
+        use = UnclaimedUse(kept=[SOONER, OLDER])
+
+        with pytest.raises(ControllerProblem) as raised:
+            _room(container).admitted(
+                lambda: controller_client.create_environment(REPO), use
+            )
+
+        assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
+        assert use.asked == [(SOONER, "running"), (OLDER, "running")]
+        assert _stops(fake_controller) == []
 
 
 class _StopHook(ServedFakeController):

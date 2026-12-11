@@ -16,7 +16,9 @@ start of it for a person, of the two that are known (`last_use`), one with
 neither known before any. A window or an SSH session there makes KubeCoder's
 last use read now, which puts it last. Where KubeCoder's own pick differs, by
 its order by name and by its exemption read only of a stopped one, these
-conditions and this order govern.
+conditions and this order govern. Of either, the bring-up's use, the one its
+caller brings (`StartUse`), passes over those it keeps (`StartUse.keeps`), as
+the pool's read afresh, or the fleet's read, gives them.
 
 Of either, a read of its sessions just before its stop passes over one where a
 session is working, and a read the controller refuses passes over it. The
@@ -25,7 +27,9 @@ and its claim ended before the next pick reads, so that starts refused at
 once each stop a different one. The bring-up is made again once the one
 stopped reads `stopped`, its pod gone and its slot with it. Nothing to stop,
 a stop that comes to rest otherwise, or a second refusal leaves the refusal as
-it came: a work item's failed start (F125), the store's update's error. Each
+it came, which a start or a reset raises in its use's words
+(`StartUse.refused`): a work item's failed start (F125), the store's update's
+error. Each
 stop is logged with the environment's last use, and recorded nowhere (649).
 """
 
@@ -49,6 +53,7 @@ from app.services.controller_client import (
 )
 from app.services.environment_service import (
     EnvironmentService,
+    StartUse,
     end_claim,
     in_use_now,
     last_use,
@@ -90,9 +95,10 @@ class EnvironmentRoom:
         self._environments = environment_service
         self._store = environment_store
 
-    def admitted[T](self, bring_up: Callable[[], T]) -> T:
-        """`bring_up`'s answer: on the node's refusal, room made and
-        `bring_up` made once more, its refusal then raised as it came.
+    def admitted[T](self, bring_up: Callable[[], T], use: StartUse) -> T:
+        """`bring_up`'s answer: on the node's refusal, room made by `use`'s
+        rule and `bring_up` made once more, its refusal then raised as it
+        came.
 
         Raises:
             ControllerProblem: `409 admission-blocked` with nothing stopped,
@@ -107,16 +113,16 @@ class EnvironmentRoom:
         except ControllerProblem as problem:
             if (
                 problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED
-                or not self._made()
+                or not self._made(use)
             ):
                 raise
         return bring_up()
 
-    def _made(self) -> bool:
+    def _made(self, use: StartUse) -> bool:
         """One environment stopped, and its stop awaited: False when none
         was, or the one stopped came to rest other than `stopped`."""
         with advisory_turn(self._container.session_maker(), ROOM_LOCK, 0) as db:
-            stopped = self._pools(db) or self._operators(db)
+            stopped = self._pools(db, use) or self._operators(db, use)
         if stopped is None:
             logger.info("Nothing to stop to make room at the node's cap")
             return False
@@ -132,7 +138,7 @@ class EnvironmentRoom:
             return False
         return True
 
-    def _pools(self, db: Session) -> ControllerEnvironment | None:
+    def _pools(self, db: Session, use: StartUse) -> ControllerEnvironment | None:
         """One of the pool's idle under the claim stopped, the one due
         soonest, and its claim ended; None when none is."""
         due = db.scalars(
@@ -151,7 +157,7 @@ class EnvironmentRoom:
                 and row.stop_due_at is not None
                 and self._environments.claim_stoppable(db, row)
             ):
-                stopped = self._stop_unused(row)
+                stopped = self._stop_unused(db, row, use)
                 if stopped is not None:
                     end_claim(row)
                     candidate.commit()
@@ -159,9 +165,12 @@ class EnvironmentRoom:
             candidate.rollback()
         return None
 
-    def _stop_unused(self, row: Environment) -> ControllerEnvironment | None:
-        """The pool's environment stopped where it runs and nobody is in it
-        now (F171.4), as a read of it afresh answers; None when it is not."""
+    def _stop_unused(
+        self, db: Session, row: Environment, use: StartUse
+    ) -> ControllerEnvironment | None:
+        """The pool's environment stopped where it runs, nobody is in it now
+        (F171.4) and `use` keeps it not, as a read of it afresh answers; None
+        when it is not."""
         env_id = row.id
         read_at = datetime.now(UTC)
         try:
@@ -173,14 +182,19 @@ class EnvironmentRoom:
                 problem,
             )
             return None
-        if environment.status != "running" or in_use_now(environment, read_at):
+        if (
+            environment.status != "running"
+            or in_use_now(environment, read_at)
+            or use.keeps(db, environment, read_at)
+        ):
             return None
         return self._stop(environment, last_use(environment, row.started_for_person_at))
 
-    def _operators(self, db: Session) -> ControllerEnvironment | None:
-        """One of the operator's stopped, the one used longest ago first;
-        None when none is available."""
+    def _operators(self, db: Session, use: StartUse) -> ControllerEnvironment | None:
+        """One of the operator's stopped, the one used longest ago first, of
+        those `use` keeps not; None when none is available."""
         client = self._client()
+        read_at = datetime.now(UTC)
         try:
             listing = client.list_environments()
         except ControllerProblem as problem:
@@ -201,7 +215,9 @@ class EnvironmentRoom:
             if environment.env_id in timer_runs:
                 continue
             candidate = db.begin_nested()
-            if not pilot_holds(db, environment.env_id):
+            if not pilot_holds(db, environment.env_id) and not use.keeps(
+                db, environment, read_at
+            ):
                 stopped = self._stop(environment, used[environment.env_id])
                 if stopped is not None:
                     candidate.commit()

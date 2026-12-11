@@ -2,6 +2,7 @@
 of Pilot's environments, of its pool and of its store."""
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -14,8 +15,13 @@ from app.models import Document, Environment, Item, Project, User
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState, UserKind
 from app.services.container import ServiceContainer
+from app.services.controller_client import (
+    ControllerEnvironment,
+    ControllerProblem,
+    ReportedEnvironment,
+)
 from app.services.environment_claim_stop import ClaimStop
-from app.services.environment_service import GONE, EnvironmentService
+from app.services.environment_service import GONE, EnvironmentService, StartUse
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
 from app.services.fake_controller import CLIENT_NAME, FakeController
@@ -95,6 +101,46 @@ def claim_of(row: Environment | None) -> tuple[Any, Any, Any]:
 
 
 NO_CLAIM = (None, None, None)
+
+
+class UseFailed(Exception):
+    """A failure in `UnclaimedUse`'s words."""
+
+
+class UnclaimedUse(StartUse):
+    """A use of the start core that takes no claim, records what the core
+    tells it, keeps `kept` from the room's stop and words each failure its
+    own way."""
+
+    def __init__(self, kept: Collection[str] = ()) -> None:
+        self.kept = set(kept)
+        self.scheduled_ids: list[str] = []
+        self.settled_as: list[tuple[str, str]] = []
+        self.asked: list[tuple[str, str]] = []
+
+    def scheduled(self, env_id: str) -> None:
+        self.scheduled_ids.append(env_id)
+
+    def settled(self, env_id: str, environment: ControllerEnvironment) -> None:
+        self.settled_as.append((env_id, environment.status))
+
+    def keeps(
+        self, db: Session, environment: ReportedEnvironment, read_at: datetime
+    ) -> bool:
+        self.asked.append((environment.env_id, environment.status))
+        return environment.env_id in self.kept
+
+    def refused(self, env_id: str, problem: ControllerProblem) -> Exception:
+        return UseFailed(f"{env_id}'s start refused: {problem.title}")
+
+    def reset_refused(self, env_id: str, problem: ControllerProblem) -> Exception:
+        return UseFailed(f"{env_id}'s reset refused: {problem.title}")
+
+    def stop_failed(self, env_id: str, stopped: ControllerEnvironment) -> Exception:
+        return UseFailed(f"{env_id}'s stop came to {stopped.status}")
+
+    def failed(self, env_id: str, settled: ControllerEnvironment) -> Exception:
+        return UseFailed(f"{env_id} came to {settled.status}")
 
 
 def pool_environment(
