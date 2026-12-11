@@ -101,6 +101,7 @@ test.describe('One walk', () => {
     const written = dashboard.dashboardReads();
     const paused = projectList.written(pause.id, 'paused');
     await projectList.statusIcon(pause.name).root.click();
+    await projectList.pauseAsk.yes.click();
     await paused;
     await fetches.landed();
     expect(written().filter(isEngine)).toEqual([]);
