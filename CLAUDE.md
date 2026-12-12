@@ -182,6 +182,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/collector.md`](docs/collector.md): the collector.
 - [`docs/jobs.md`](docs/jobs.md): the supervisor of the server's long-lived jobs.
 - [`docs/controller.md`](docs/controller.md): the KubeCoder controller's client and its fake.
+- [`docs/environments.md`](docs/environments.md): the environment picker and the Environments popup.
 - [`docs/sessions.md`](docs/sessions.md): the sessions Pilot runs and the gate they pass.
 - [`docs/work.md`](docs/work.md): the work items and Pilot's own work.
 - [`docs/mcp.md`](docs/mcp.md): Pilot's MCP server and its projects surface.

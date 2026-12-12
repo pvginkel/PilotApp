@@ -167,30 +167,29 @@ follows from ([below](#pilots-own-work)):
   disabled while the project is archived, as its head's switch is (D012), the API refusing it until
   Bring back. The setup has no
   Stop or Resume: `stopped` or `failed`, not retried and owed no nudge, it offers Retry there,
-  disabled while the project is archived. A tile with none of them has no row. Stop asks
-  first in the row's place, the progress button going with the row, "Stop the session? Its turn
-  ends where it is; Resume sends it on." on a running item, and "Stop the session? Resume sends it
-  on." on one that starts, is held, or is idle with its nudge owed, whose turn is not running
-  (`stopQuestion()`), with Stop it and Cancel, which takes the focus; Stop's
-  icon pressed again puts the focus back on Cancel, and Esc or Cancel puts it back on Stop's icon.
-  The question goes as the item is offered Stop no more, and the row comes back once it goes.
-  Close asks first in the row's place too, "Close it for good? It takes no Resume afterwards, and
-  what it put to you stays open.", with Close it and Cancel, which takes the focus; Esc or Cancel
-  puts the focus back on Close, and the question goes with Close, whichever browser's act took it
-  away.
+  disabled while the project is archived. A tile with none of them has no row. Stop, Close and
+  Retry ask first in the one question ([`ui.md`](ui.md#the-one-question)), under their button, the
+  row standing as it is under it: Stop's act *Stop*, in the danger's colour, its tooltip "Stop the
+  session: its turn ends where it is; Resume sends it on" on a running item, and "Stop the session:
+  Resume sends it on" on one that starts, is held, or is idle with its nudge owed, whose turn is not
+  running (`stopActWords()`, `src/lib/utils/status-labels.ts`); Close's act *Close for good*, in the
+  danger's colour, "Close it for good: it takes no Resume afterwards, and what it put to you stays
+  open" (`CLOSE_WORDS`); Retry's act *Retry*, in the primary with Pilot's mark, "Retry the job:
+  Pilot runs a fresh one for the same trigger" (`RETRY_WORDS`). Stop's or Close's question goes
+  with its button, as the item is offered it no more, whichever browser's act took it away.
 
-Stop, Resume and Close it (`useStop`, `useResume`, `useClose`, `frontend/src/hooks/use-work-acts.ts`) call
+Stop, Resume and Close for good (`useStop`, `useResume`, `useClose`, `frontend/src/hooks/use-work-acts.ts`) call
 [`sessions.md`](sessions.md)'s routes and write the answer into the cached timeline, only while the
 item there is still in a state the act was made from (`moveWork`). A refusal is the query client's
 toast in the API's words, and Resume, or the question, stays offered; the keyboard focus, which
-the button pressed lost while it was disabled for its act, goes back to it, Resume, Retry, Stop
-it or Close it, once it is enabled again, where the focus is then nowhere (`useFocusBack`). Once this browser's Stop it or
-Resume lands and swaps the two, the keyboard focus that was on the button that went goes to the
+the button pressed lost while it was disabled for its act, goes back to it, Resume or the
+question's act, once it is enabled again, where the focus is then nowhere (`useFocusBack`). Once
+this browser's Stop or Resume lands and swaps the two, the keyboard focus that was on the button that went goes to the
 other's resting button, Resume after a Stop and Stop's icon after a Resume (`useHandoff`,
 `work.tsx`); a swap another browser's act made, or one after the focus moved elsewhere meanwhile,
 moves no focus. Retry (`useRetry`) calls its route the same way, and once this browser's Retry or
-Close it lands, the focus that was on it goes to the title of the line that takes the tile's place
-(below).
+Close for good lands, the focus that was on it goes to the title of the line that takes the tile's
+place (below).
 
 ### Closed for good
 
@@ -222,15 +221,15 @@ close: one its Retry replaces is closed by the Retry ([below](#pilots-own-work))
 **The done line's Close** (`LineClose`, `work.tsx`) stands among the actions of a worker's run's
 done line wherever the timeline marks it `waiting_on_documents`, after Undo: an X icon, "Close" its
 tooltip and its accessible name, shown under the mouse as the line's other actions are, and kept on
-a phone, as Undo is. It asks first with a question of its own, "Close it for good? What it put to
-you stays open, and answering it no longer carries this run on." (`LINE_CLOSE_QUESTION`): such a run
-never shows Resume, and what its close takes away is the continuation its documents' answers would
-start. The question and its Close it and Cancel stand in a row of their own inside the line under
-the title; Cancel takes the focus, and Esc or Cancel gives it back to Close. On a phone a tap on the
-question opens nothing. Once the close lands, the read that follows draws the line under the
-cancelled mark, and the focus that was on Close it goes to its title. Close and its question leave
+a phone, as Undo is. It asks first in the one question, its act *Close for good* in the danger's
+colour, its tooltip "Close it for good: what it put to you stays open, and answering it no longer
+carries this run on" (`LINE_CLOSE_WORDS`): such a run never shows Resume, and what its close takes
+away is the continuation its documents' answers would start. Close stays shown while it asks. Once
+the close lands, the read that follows draws the line under the cancelled mark, and the focus that
+was on the act goes to its title. Close and its question leave
 the line once the flag turns false, Pilot's close or the last document's close taking it. The row's
-Close and the line's share `useCloseAsk` (`frontend/src/hooks/use-work-acts.ts`).
+Close and the line's share their question, `CloseAsk` (`frontend/src/components/timeline/work.tsx`),
+on `useClose` (`frontend/src/hooks/use-work-acts.ts`).
 
 **A retried setup**, done `cancelled` at its Retry ([below](#pilots-own-work)), reads as its line
 (D190) (`DoneLine`, `item.tsx`), drawn from its retry and never as a cancelled line, quiet as a done
@@ -820,8 +819,12 @@ it is held, the stop's cause, the error.
   button, the pulsing dot, Pilot's avatar and the job's title (`JobButton`).
 - **Failed or stopped**: the same button with no dot, in the destructive colour, "<title> · Failed"
   or "<title> · Stopped", and Retry beside it while the job offers it (`offersRetry`), disabled
-  while the project is archived. Pressed from the keyboard, Retry puts the focus on the job's button
-  once it lands, the one the retry's job then draws in.
+  while the project is archived. Retry asks first in the one question
+  ([`ui.md`](ui.md#the-one-question)), its act *Retry* in the primary with Pilot's mark under the
+  mouse, "Retry the job: Pilot runs a fresh one for the same trigger" its tooltip
+  (`<testId>-ask`, `timeline.job.retry-ask` on the timeline and `overlay.job.retry-ask` in a
+  document's head). Its act pressed from the keyboard puts the focus on the job's button once it
+  lands, the one the retry's job then draws in.
 - **Ended**: Pilot's mark without the avatar's circle, an icon button (`JobMark`).
 
 A done line draws the ended mark first among its actions, shown with them, and the other forms at
@@ -1034,12 +1037,15 @@ result?)`, `restart`, `setStatus`, `settleStarts`, `removeEnvironment` and `unre
 refused even once the room made there has stopped an environment ([`controller.md`](controller.md#room-made-at-the-nodes-cap)); `settleCreates(status)`,
 what a create brings its environment to, null holding it `provisioning`; `outage(on, answer?)`,
 returning once the backend reads the controller as asked; and `dropStreams()`, once the fleet stream
-has reconnected; `addEnvironment(env, repo, {exempt?})` puts an environment in the fake, running, as
-`recordStore()` puts the store ([`chats.md`](chats.md)), and `sessions(env)` and `sessionViews(env)`
+has reconnected; `addEnvironment(env, repo, {exempt?, name?, status?, managedBy?})` puts an
+environment in the fake, running by default, as `recordStore()` puts the store
+([`chats.md`](chats.md)), and the Environments popup's specs drive more of it
+([`environments.md`](environments.md#tests)), and `sessions(env)` and `sessionViews(env)`
 read its headless sessions; and the files of an environment as a process in it writes them,
 `putFile(env, path, content)`, `removeFile(env, path)` and `fileText(env, path)`, null where there
 is none. The fake's verbs that act on every environment hold across a worker's specs, so the
-fixture's teardown (`restore()`) undoes an outage, the node's cap and held creates that a spec left.
+fixture's teardown (`restore()`) undoes an outage, the node's cap, a limit left unconfigured
+(`noLimit`), held creates, GitHub not answering and a held search that a spec left.
 A headless session in an environment takes the lowest free name of `claude-1`, `claude-2`, …, as
 KubeCoder's do, so a session created anew, by a Resume or after a restart, can get the old one's
 name back. `rawTurn(name)` reads the backend
@@ -1071,8 +1077,9 @@ with none started in the writer's environment, where `controller.finish(env, <it
 a reply's steps in order and `effects` the effects standing on their own. The `timeline` page
 object's `item(id).work` reads the open item (`environment`, `running`, `line`, whose `data-state`
 is the Session's state, `cue`, `step`, `sessionLog`, `stop`, `row`, `progress`, with
-`progressRing` and `progressName`, `steps`, its popover, with `whys`, `resume`, `stopConfirm`,
-`retry`), and `item(id).debrief` a done line's Debrief; of an open debrief's notice,
+`progressRing` and `progressName`, `steps`, its popover, with `whys`, `resume`, `retry` and
+`retryAsk`, `stopAsk`, `close` and `closeAsk`, each question read through `askOf`), `lineClose` a
+done line's Close, and `item(id).debrief` a done line's Debrief; of an open debrief's notice,
 `item(id).stages` the lines of the work items it carries and `item(id).stage(workId)` one of them
 (`title`, `time`), `item(id).notable` Pilot's lines, `item(id).debriefDetails` its Details, and,
 under it, `item(id).debriefs` the work items' parts and `item(id).carried(workId)` one of them

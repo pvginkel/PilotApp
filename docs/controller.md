@@ -2,12 +2,15 @@
 
 Pilot works the KubeCoder fleet through its controller's API, under a named client credential. It
 creates environments of its own from a repository for its work items, takes, renames, resets and
-deletes them, starts and stops environments, drives headless Claude Code sessions in them, reads and
-writes their files, and follows the fleet on the controller's `/stream`. This page is the client,
-the outage, the fleet stream's consumer, the environments started on demand, the upkeep sweep that
-stops them, Pilot's own environments, the pool's and the store, the room made at the node's cap,
-the index of where each repository of the fleet sits, and the fake the suites run against. The sessions the client drives are
-[`sessions.md`](sessions.md), and the threads it all runs on [`jobs.md`](jobs.md).
+deletes them, starts and stops environments, starts any environment for a person, drives headless
+Claude Code sessions in them, reads and writes their files, and follows the fleet on the
+controller's `/stream`. This page is the client, the outage, the fleet stream's consumer, the
+environments started on demand, the start for a person, the upkeep sweep that stops them, Pilot's
+own environments, the pool's and the store, the room made at the node's cap, the index of where
+each repository of the fleet sits, and the fake the suites run against. The sessions the client
+drives are [`sessions.md`](sessions.md), the threads it all runs on [`jobs.md`](jobs.md), and what
+a person sees of the fleet and does to it, the environment picker and the Environments popup,
+[`environments.md`](environments.md).
 
 ## The client
 
@@ -23,11 +26,15 @@ against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust o
 | `get_environment(env_id, wait=None, wait_ms=3_600_000)` | `GET /environments/<id>`; with `wait` (`ready` or `settled`), held until it is there, reads `error`, `stopped` or `deleting`, or `waitMs` runs out |
 | `start_environment(env_id)` | `POST /environments/<id>/start`, without `wait`: a `StartOutcome(environment, started)`, `started` true on `202` (this call scheduled the bring-up) and false on `200` (it was running) |
 | `stop_environment(env_id)` | `POST /environments/<id>/stop`, which takes no `wait`: the environment, `stopping` on `202`, `stopped` on `200` |
-| `create_environment(repo, name=None)` | `POST /environments {repo, managed: true, name?}`, without `wait`: the environment, `provisioning`, its env id given before its bring-up ends in a running pod; `managed` makes it a managed environment of Pilot's client |
+| `kill_environment(env_id)` | `POST /environments/<id>/kill`: a stop from any status, its pod deleted at once with no grace; a stop's answers and refusals otherwise |
+| `create_environment(repo, name=None, managed=True)` | `POST /environments {repo, managed: true, name?}`, without `wait`: the environment, `provisioning`, its env id given before its bring-up ends in a running pod; `managed` makes it a managed environment of Pilot's client, and `managed=False` sends `{repo}` alone, an environment no client manages, the Environments popup's Create |
 | `reset_environment(env_id)` | `POST /environments/<id>/reset`, without `wait`, of a `stopped` environment only: its folder cleared and its bring-up run again, answered `starting`, ending in a running pod as a start does |
 | `restart_environment(env_id, wait, wait_ms=3_600_000)` | `POST /environments/<id>/restart`, held with `wait` (`ready` or `settled`): the running environment onto a new pod, its manifest and images read afresh. A `RestartOutcome(environment, answered)`, `answered` read off the answer's `KubeCoder-Wait`: true when `environment` is the new pod's bring-up's, there or come to rest, false when the wait ran out first, `environment` then perhaps the old pod's; any other header value raises `ExternalServiceException`. A refusal before the stop leaves it running: `409 conflict` for one not running, `409 admission-blocked`, `422 validation-error` |
+| `schedule_restart(env_id)` | the same route with no `wait`: the snapshot before the bring-up, still `running` while the old pod goes; the Environments popup's Restart |
 | `image_drift(env_id)` | `GET /environments/<id>/image-drift`: an `ImageDrift(stale, unchecked)` of the pod's images, each `{kind, name, image}`, `kind` `container` or `image-volume`: `stale` those whose tag resolves to another digest than the pod's, `unchecked` those the registry did not answer for; both empty while it has no pod |
 | `timer_run_environments()` | `GET /timers`: the env ids the controller's timers' runs in flight have picked, every project's |
+| `recent_repositories()` | `GET /repos/recent`: the last repositories an environment was created for, `owner/Name`, the latest first, ten at most |
+| `search_repositories(query)` | `GET /repos?q=<query>`: the repositories of the owners KubeCoder takes that its fuzzy match on the owner and the name finds, `owner/Name`, the best first; none for a blank query; GitHub not answering is `502 github-unreachable` |
 | `rename_environment(env_id, name)` | `POST /environments/<id>/rename {name}`; a blank `name` clears it |
 | `delete_environment(env_id)` | `DELETE /environments/<id>`, `202`; one already gone, answered `404`, is deleted |
 | `read_file(env_id, path)` | `GET /environments/<id>/file?path=<path>`: a `FileContent(data, sha256)`, the raw bytes and their `KubeCoder-Content-Sha256` |
@@ -41,6 +48,7 @@ against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust o
 | `get_session(env_id, name)` | `GET /environments/<id>/sessions/<name>`: the status snapshot, its `status`, `turn` and `session_id` |
 | `get_session_holding(env_id, name, conversation_id)` | `get_session`, answered only while the name holds a headless session of the conversation `conversation_id`, any headless one for None; one holding another conversation or none, or an interactive session, raises `ControllerProblem` `not-found`, as a session gone does: KubeCoder gives a name its session's end or its environment's restart freed to the next create, and a send names no conversation |
 | `list_sessions(env_id)` | `GET /environments/<id>/sessions` |
+| `list_launch_folders(env_id)` | `GET /environments/<id>/sessions/cwds`: a `LaunchFolders(cwds, configured_cwd)`, the folders a session there may launch in, in KubeCoder's order and its display form, relative to `/work` under it, and where a session given no folder launches; answered only while the environment runs, `409 conflict` otherwise, `502 worker-unreachable` where its worker does not answer |
 | `read_log(env_id, name, head=None, tail=None)` | `GET /environments/<id>/sessions/headless/<name>/log`: the condensed log's lines |
 | `open_response_stream(env_id, name, offset, wait_ms=None)` | `GET /environments/<id>/sessions/headless/<name>/response?format=raw&offset=<n>` |
 | `open_fleet_stream()` | `GET /stream` |
@@ -67,9 +75,17 @@ session or a Claude turn is in it, else the newest use KubeCoder recorded, None 
 none. A `state` frame carries the last use as of that frame, which moves only when use starts or
 ends, so a read of it now is the list or the environment's own read. Both fields are required on
 the wire. A pod's `started_at` is its identity: a container's restart in it leaves it as it is, and
-a new pod has another. `repos`, required on the wire too, is every repository the environment
-declares, at least one, each a `DeclaredRepo(url, dir, shared)`, KubeCoder's `ref` beside them
-unread: its own first, at `/work/<Name>`, then the extras its `.kubecoder/config.yaml` lists, in
+a new pod has another. Beside them, what the Environments popup's row shows of it
+([`environments.md`](environments.md)): `status_reason`, the controller's reason in its words, the
+newest error issue's detail, else a phrase while it comes up, None where it gives none; `issues`,
+its one channel of errors and warnings, each an `EnvironmentIssue(severity, title, detail, time)`,
+in the order KubeCoder recorded them, a stop or a kill dropping the errors; `ref`, the branch its
+manifest names, None in `recovery` mode; `profile`, required, the profile it is composed on;
+`setup`, a `SetupStatus(overall, steps)`, each step `command`, `status` and `output_tail`, None while
+the controller holds none; `ports`, each an `ApplicationPort(name, port, url)`, and `services`,
+each `ServicePorts(name, exposed_ports)`, both empty in `recovery` mode. A severity and a setup's
+statuses are text, as `mode` is. `repos`, required on the wire too, is every repository the
+environment declares, at least one, each a `DeclaredRepo(url, dir, shared)`: its own first, at `/work/<Name>`, then the extras its `.kubecoder/config.yaml` lists, in
 their order, each `url` as the file writes it and `dir` the checkout's absolute folder in the pod,
 `shared` the project's one clone, mounted into each of its environments. One whose manifest cannot
 be read, in `recovery` mode among them, lists its own alone; KubeCoder reads the manifest on disk at
@@ -86,7 +102,8 @@ of that type, raises `ControllerProblem`, whose `problem_type` its callers switc
 routes' `503 environment-unreadable` (the controller cannot read the environment off its share, its
 "try again"), `403 path-outside-work`, `409 not-a-file` (a folder given to `read_file`, a FIFO or a
 socket), `409 not-a-directory` (a file given to `list_folder_files`) and `413 file-too-large` (past
-`FILE_SIZE_CAP`, 16 MiB each way). Its `cause` reads `the controller answered <status> <type>:
+`FILE_SIZE_CAP`, 16 MiB each way), and the repository search's `502 github-unreachable`, GitHub not
+answering, which turns no outage on. Its `cause` reads `the controller answered <status> <type>:
 <title>; <detail>`, the controller's reason whole. The file routes answer from the environment's
 share, never through its pod, so a stopped environment's files are read, written and deleted too;
 a path outside `/work` is refused, and so is a write or a delete while the controller brings the
@@ -185,7 +202,10 @@ the watchdog reading only its name and `working` (`Session <name> of environment
 or a mode Pilot does not know: <state>, <mode>`); such a window is left out of the reading
 ([`usage.md`](usage.md)); the relays' watchdog reads them
 ([`sessions.md`](sessions.md)). It writes no Session, and of the claim (below) only `stop_due_at`,
-which a report of the environment exempt clears.
+which a report of the environment exempt clears. A listener, `subscribe(listener)`, hears each
+list, its environments in a status Pilot knows, and each environment's frame, the environment or
+None where it left or is in a status Pilot does not know, once applied, in the loop's thread: the
+fleet view the browser reads is one ([`environments.md`](environments.md)).
 
 The gauge `pilot_fleet_stream_connected` is 1 while the stream is open, and each connect logs
 `Fleet stream connected; <n> environments listed`.
@@ -198,7 +218,25 @@ claim, the start, the settle, the reset and the restart, and the claim's deadlin
 `EnvironmentPool` (`environment_pool.py`), and the store, `EnvironmentStore`
 (`environment_store.py`), each a use of Pilot's own ([below](#pilots-own-environments)); and the
 room made at the node's cap, `EnvironmentRoom` (`environment_room.py`, [below](#room-made-at-the-nodes-cap)).
-The upkeep sweep stops them ([below](#the-upkeep-sweep)).
+The upkeep sweep stops them ([below](#the-upkeep-sweep)). The start for a person
+([below](#the-start-for-a-person)) is the core's too, for a use of its own.
+
+**A use of the core.** The core's create, start, reset and settle decide nothing of their own: each
+takes the use its caller brings, a `StartUse`, which records a bring-up the call scheduled
+(`scheduled(env_id)`, on a start's or a reset's `202` alone, before the wait), records the
+environment the wait found whatever its status (`settled(env_id, environment)`, before any failure
+is raised), keeps environments from the room made at the node's cap (`keeps(db, environment,
+read_at)`, beyond what every room passes over), and words the failure: `refused` and
+`reset_refused` at the node's cap once room has been tried, `stop_failed` for a reset's stop that
+came to rest otherwise, and `failed` for a bring-up that came to rest `error`, `stopped` or
+`deleting`, each returning the exception the core raises. A wait that ran out
+(`ExternalServiceException`), any other refusal (`ControllerProblem`), a create's refusal and
+`ControllerUnreachable` are the controller's failure whatever the use. `ClaimedStart` is the use of
+Pilot's own work, a work item's start, the pool's create and the store's update, each constructing
+its own: its `scheduled` takes the claim (`take_claim`), its `settled` checks it against the pod
+the wait found (`check_claim`), its room keeps nothing beyond every room's, and its failure is
+`EnvironmentStartFailed`, in the words below. The restart takes no use: it is the store's update's
+alone, and checks the claim itself.
 
 Pilot stops what it started, under its claim, at the claim's stop; outside its claim it stops the
 store at its update, whose reset stops it first ([`store-update.md`](store-update.md)), an idle
@@ -233,7 +271,7 @@ runs there. The claim ends with its deadline: `end_claim` clears `server_started
   else named by its id, and leaves one that exists as it is; the fleet stream keeps it current. A
   placement by name writes its environment's row from the controller's report alone, and refuses
   one the controller does not have ([`sessions.md`](sessions.md)).
-- `create(repo, name) -> ControllerEnvironment` creates an environment of Pilot's own from `repo`,
+- `create(repo, name, use) -> ControllerEnvironment` creates an environment of Pilot's own from `repo`,
   `owner/Name`, named `name` exactly or with no name, a managed one of Pilot's client, without
   `wait`: its answer, `provisioning`, carries its env id before its bring-up ends in a running pod.
   A `409 name-conflict`, the fleet holding the name, is raised as it came; the pool's create
@@ -242,11 +280,11 @@ runs there. The claim ends with its deadline: `end_claim` clears `server_started
   bring-up settles (`Created environment <id> from <repo>, <use>`). A create whose answer was lost
   before its row costs an environment no rule deletes, listed under Pilot's client at the
   controller.
-- `start(env_id) -> ControllerEnvironment` brings the environment up and waits until it settles.
-  The `start` goes without `wait`, since only then does its answer say whether this call
-  scheduled the bring-up: on `202` it commits `server_started_at`, `started_pod_at` none until it
-  settles (`Started environment <id>`); on `200` it sets nothing (`Environment <id> was running
-  already`). Then `settle(env_id)`, the single `GET` with `wait=settled`, held up to an hour, whose
+- `start(env_id, use) -> ControllerEnvironment` brings the environment up and waits until it
+  settles; what follows is `ClaimedStart`'s. The `start` goes without `wait`, since only then does
+  its answer say whether this call scheduled the bring-up: on `202` it commits `server_started_at`,
+  `started_pod_at` none until it settles (`Started environment <id>`); on `200` it sets nothing
+  (`Environment <id> was running already`). Then `settle(env_id, use)`, the single `GET` with `wait=settled`, held up to an hour, whose
   pod settles the claim: a claim with no pod yet takes the settled one, the `202`'s, or that of a
   bring-up cut between its `202` and its settle and run again; one with no pod yet ends where the
   environment came to rest (`running`, `error`, `stopped`, `deleting`) with no pod of known start;
@@ -259,7 +297,7 @@ runs there. The claim ends with its deadline: `end_claim` clears `server_started
   `ControllerUnreachable`. Each of its writes is a transaction of its own. It is safe to repeat: a
   start resumed from its rows calls it as it is. A brain session's start calls it on the store,
   which is exempt and which the claim's stop never stops, so the store is started on demand.
-- `reset(env_id)` brings an environment up in a tree made anew: one of the pool's for a start on a
+- `reset(env_id, use)` brings an environment up in a tree made anew: one of the pool's for a start on a
   new conversation, and the store at its update ([`store-update.md`](store-update.md)). The one
   environment Pilot did not create that it resets is the store `STORE_ENVIRONMENT_ID` names while
   the record names none. The controller resets a `stopped` environment only, and its stop takes no
@@ -296,6 +334,56 @@ Pilot started.
 
 Only the core writes the claim; the fleet consumer never writes `server_started_at` or
 `started_pod_at`.
+
+## The start for a person
+
+`PersonStart` (`backend/app/services/environment_person_start.py`), the container's
+`environment_person_start`, starts any environment of the fleet for a person, the operator's and the
+managed ones alike: the environment picker's pick and the Environments popup's Start and Retry
+([`environments.md`](environments.md)). It is the core's start for a use of its own, `ForPerson`,
+and it takes no claim: it sets none of `server_started_at`, `started_pod_at` and `stop_due_at`, so
+the claim's stop never stops what it started, and it takes no slot of the gate's
+([`sessions.md`](sessions.md)).
+
+- **One start per environment** is under way in the process at a time, the process's memory: an
+  ask meanwhile joins it, and every asker learns the same end. The start runs on a daemon thread of
+  its own, `person-start-<env id>`, never the asker's, so it carries on once the screen that asked
+  has gone; it is no job of the supervisor's ([`jobs.md`](jobs.md)). Its entry leaves the memory
+  before its askers learn the end, so an ask after that starts the environment anew, and a start a
+  restart cut short is under way nowhere. An environment `provisioning` or `starting` as the start
+  first reads it, from anyone's start, is waited on (`settle`) and never started again, since
+  KubeCoder's start of one coming up supersedes its bring-up (`Environment <id> is coming up
+  already: its start for a person waits on it`).
+- **Each ask counts as use**, a join's included: it stamps the Environment row's
+  `started_for_person_at` with its moment ([`record.md`](record.md)), whether the environment was
+  stopped or found running, in a session of its own committed before the start goes on, the row made
+  on Pilot's first touch (`ensure_environment`). The idle stop and the room made at the node's cap
+  count it (below). While the outage holds, an ask that would start anew fails at once, before any
+  stamp; a start under way is joined even then.
+- **KubeCoder accepts the start** at the core's `202`, or as the first read finds the environment
+  coming up; one found running, a `200`, ends at once with the environment running. The end is the
+  settled wait's: an environment that comes up is waited on until its setup has finished.
+- **Its room** at the node's cap is every room's, and also passes over an environment a person is
+  in now (`in_use_now`) and one a Session of Pilot's holds, `running`, `starting` or `held` there
+  (`holding_there`), in both of the room's branches.
+- **A failure** (`PersonStartFailed`: `reason`, `status`, where the environment came to rest, and
+  `problem`, the controller's refusal) is worded as the controller's: one that settles in error, the
+  title of its newest error issue, the last of the list's errors; a refusal, at the node's cap once
+  room has been tried or any other, its title; a `404`, a start's `409 conflict` (KubeCoder's for an
+  environment `deleting`) or one come to rest `deleting`, "It was deleted"; the controller not
+  answering, "the controller does not answer"; and "Failed" where the controller gives none: a wait
+  that ran out, one come to rest `stopped`, any other failure. It is logged (`The start of
+  environment <id> for a person failed: <reason>`), waits on nobody, and leaves the environment's
+  error KubeCoder's.
+
+`start(env_id)` returns the `StartUnderWay`, whose `accepted(timeout)` waits for KubeCoder's
+acceptance and `ended(timeout)` for the end, the environment `running`, each raising the failure; a
+start that failed at the ask, while the outage holds or for an environment the controller does not
+have, has ended already. `ask(env_id)`, the route's ([`environments.md`](environments.md#the-routes)),
+waits for the acceptance up to `ACCEPTANCE_WAIT_SECONDS`, 10 s, and answers the start as it stands,
+`running`, `failed`, `accepted` or `waiting`. Every start's end is told to every person's
+connections as `environment_start_ended`, before its askers learn it, since a pick waits on it
+longer than a request is held.
 
 ## The upkeep sweep
 
@@ -343,9 +431,12 @@ of environment <id>, due <iso>`). The rule reads the Sessions as committed.
 **The idle stop**, `IdleStop` (`environment_idle_stop.py`), is registered only while
 `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` is set; unset, the backend's start logs `The idle stop is off:
 ENVIRONMENT_IDLE_STOP_AFTER_SECONDS is unset`. Every 5 minutes it reads the fleet's list, whose last
-use is as of the read. Of each environment `running` there, not exempt, neither the store nor the
-one a create replaced, whose last use, KubeCoder's, is set and at least the threshold old, and whose
-pod's start, where the list gives one, is the threshold old too, it stops the one in its reach:
+use is as of the read. An environment's **last use** is the later of KubeCoder's last use and
+Pilot's latest start of it for a person ([above](#the-start-for-a-person)), of the two that are
+known (`last_use`), none with neither. Of each environment `running` there, not exempt, neither the
+store nor the one a create replaced, whose last use is known and at least the threshold old, and
+whose pod's start, where the list gives one, is the threshold old too, it stops the one in its
+reach:
 Pilot does not hold it (`pilot_holds`: no claim of Pilot's there, and no Session `running`,
 `starting` or `held` there, read under its row's lock where Pilot has a row, a row another
 transaction holds counting as held), and no other client manages it, its `managedBy` null or its
@@ -357,7 +448,9 @@ environment last used days ago that someone starts outside Pilot, from KubeCoder
 fleet tools or a KubeCoder timer's run, stands the threshold from its start before the idle stop
 reaches it, where it would otherwise be stopped at the next round, before anyone is in it. A new pod
 delays the stop the same way; a container's restart in the same pod moves nothing. The room made at
-the node's cap keeps its order by KubeCoder's last use alone.
+the node's cap orders by the same last use, the pod's start left out. The start for a person is read
+once for the round, and again just before the stop, from the row `pilot_holds` has locked, or
+afresh where Pilot had no row, so that only a committed start made meanwhile keeps the environment.
 Just before the stop it reads the environment's sessions: one `working` leaves it running
 (`Environment <id> idle since <iso> is left running: <names> working`), and so does a read the
 controller refuses. Each stop is logged (`Stopped idle environment <id>, last used <iso>`; a `404`,
@@ -396,7 +489,8 @@ project's Archive included, since Bring back offers the Resume again (D042). A d
 Session holds it no more, whatever its state: one closed for good ([`work.md`](work.md)), and one
 Finish closed, so that a finished project's stopped work items free theirs. The
 claim's stop still stops it, and it holds no slot of the gate's ([`sessions.md`](sessions.md)).
-Freedom is derived wherever it is read; no column holds it.
+Freedom is derived wherever it is read, the Environments popup's warnings reading the same rule
+([`environments.md`](environments.md)); no column holds it.
 
 - `take(db, repo)`, in the start's transaction, which commits before any controller call: of the
   free environments of the repository that are `stopped`, `stopping`, or `running` under Pilot's
@@ -459,16 +553,18 @@ store is never taken, renamed, freed or deleted.
 
 ## Room made at the node's cap
 
-`EnvironmentRoom.admitted(bring_up)` (`backend/app/services/environment_room.py`, the container's
-`environment_room`) wraps the core's controller call in its create, its start and its reset, so
-that every caller has it: a work item's start, and the store's create at its update. On KubeCoder's
+`EnvironmentRoom.admitted(bring_up, use)` (`backend/app/services/environment_room.py`, the
+container's `environment_room`) wraps the core's controller call in its create, its start and its
+reset, so that every caller has it: a work item's start, the pool's create, the store's create at its
+update, and the start for a person. On KubeCoder's
 `409 admission-blocked` it stops one environment, waits until that one reads `stopped`, its pod gone
 and its slot with it (a settled `GET` where the stop answered `stopping`), and makes the call once
 more. Nothing to stop (`Nothing to stop to make room at the node's cap`), a stop that came to rest
 otherwise (a warning, `… the refused bring-up is not made again`), or a second refusal leaves the
-refusal as it came: `EnvironmentStartFailed` for a start or a reset, a work item's failed start
-([`sessions.md`](sessions.md)), and the raw `ControllerProblem` for a create, the store's update's
-error. The hook sits at the controller call, so a retry redoes neither a start's claim nor a reset's
+refusal as it came, which a start or a reset raises in its use's words: `EnvironmentStartFailed`
+for Pilot's own, a work item's failed start ([`sessions.md`](sessions.md)), and the refusal's title
+for a person's ([above](#the-start-for-a-person)); a create raises the raw `ControllerProblem`, the
+store's update's error. The hook sits at the controller call, so a retry redoes neither a start's claim nor a reset's
 stop. The restart asks for none: the store it restarts is exempt.
 
 The one stopped is, first, one of the pool's idle under the claim: of use `pool` with a deadline, the
@@ -477,8 +573,12 @@ afresh `running` and nobody in it now; its claim ends with the stop. Else it is 
 that KubeCoder's timer pick would find available, read off the fleet's list: managed by no client,
 `running`, its `mode` `normal`, no setup running, not exempt, neither the store nor the one a create
 replaced, then no timer's run on it (`timer_run_environments`), and not held by Pilot
-(`pilot_holds`); the one used longest ago first, one KubeCoder records no use of before any, then by
-id. A window or an SSH session there makes its last use read now, which puts it last. Where
+(`pilot_holds`); the one used longest ago first, by its last use as the idle stop counts it, the
+later of KubeCoder's last use and Pilot's latest start of it for a person, one with neither known
+before any, then by id. A window or an SSH session there makes KubeCoder's last use read now, which
+puts it last. In either branch the bring-up's use passes over those it keeps (`StartUse.keeps`), as
+the pool's fresh read or the fleet's list gives them: Pilot's own work keeps none beyond these, and
+a start for a person keeps one a person is in now and one a Session of Pilot's holds. Where
 KubeCoder's own pick differs, by its order by name and by reading the exemption only of a stopped
 one, these conditions and this order govern. Of either, its sessions are read just before its stop:
 one `working` passes it over (`Environment <id> is passed over: <names> working`), as does a read or
@@ -488,7 +588,7 @@ call the controller does not answer raises `ControllerUnreachable`, which holds 
 The picks take turns across processes, an advisory lock (`advisory_turn`, key `649`, `0`) held for a
 pick and its stop alone, so that bring-ups refused at once each stop a different one; the wait for
 `stopped` is outside it. Each stop is logged (`Stopped environment <id> to make room at the node's
-cap, last used <iso>`, `never` for none), and recorded nowhere.
+cap, last used <iso>`, its last use as counted above, `never` for none), and recorded nowhere.
 
 ## Where each repository sits
 
@@ -538,7 +638,7 @@ client (`backend/tests/api/test_repositories.py`'s `configured`, and the OIDC ap
 | `CONTROLLER_CA_FILE` | empty | a PEM file of the CAs that verify the controller's certificate; empty leaves it to requests' own trust, and a path that is no file fails the app's start |
 | `ENVIRONMENT_STOP_AFTER_SECONDS` | 1800 | how long an environment Pilot started stands with no Session running or starting there before the claim's stop stops it; above 0 |
 | `ENVIRONMENT_DELETE_AFTER_SECONDS` | 604800 | how long an environment of the pool stands free before the delete timer deletes it, 7 days; above 0 |
-| `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` | unset | how long a running environment Pilot does not hold stands unused, by KubeCoder's last use and its pod's start, before the idle stop stops it; above 0; unset, the idle stop is off |
+| `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` | unset | how long a running environment Pilot does not hold stands unused, by its last use, KubeCoder's or Pilot's start of it for a person, and its pod's start, before the idle stop stops it; above 0; unset, the idle stop is off |
 
 Each deployed stage's are in [`deployment.md`](deployment.md). The dev stack runs with no controller
 unless `backend/.env` sets one, as the fleet's live check does against KubeCoder's dev stage
@@ -555,8 +655,15 @@ environment's `files`. It serves the subscription's usage reading as a test last
 poll behind it, on `GET /usage` and as the fleet stream's `usage` frame: the first frame of every
 connect, latest-wins, pushed at any change but its `takenAt`'s; a fresh fake's is `no-reading-yet`. An environment's pod has a `startedAt` from its move out of `stopped` until it
 stops, in whole seconds and later than every pod's before it. It serves the create, the reset,
-the restart, the rename and the delete with the controller's refusals in its order, and the list
-filtered by `managedBy`, `repo` and `status`. Each environment's `repos` lists its own repository
+the restart, the kill, the rename and the delete with the controller's refusals in its order, and the list
+filtered by `managedBy`, `repo` and `status`. It serves an environment's reason, its issues, its
+setup's steps and its ports as a test sets them, each start, reset or restart clearing its issues
+as it begins and a stop or a kill dropping its errors, as KubeCoder does; its reason is the newest
+error issue's detail, else the phrase a test gave while it is `provisioning` or `starting`. It
+answers the folders a session may launch in, which only a running environment's worker reads
+(`409 conflict` otherwise), and the repositories: the recent ones, a create putting its own first,
+ten at most, and those its search matches, where each word of the query begins the owner or the
+name, with no typo allowed; it serves the search alone, never the owners' whole list. Each environment's `repos` lists its own repository
 first, `<CLONE_HOST>/<owner>/<Name>.git` (`CLONE_HOST`, `https://clone.example`) at
 `/work/<Name>`, then the extras a test gave it, each with a null `ref`, none while its mode is
 `recovery`. Its restart, of a `running` environment alone (`409
@@ -568,15 +675,17 @@ or has a pod; at the cap a start, a reset or a restart that would take one more 
 out, is `409 admission-blocked`, an exempt environment's never, and so is every create, counted
 before any exemption is read; a stop frees its slot as it answers, reading `stopped` at once. An environment a create makes has an id minted from its
 repository, lowercased, each run of other characters than letters and digits a `-`, then `-` and 6
-hex digits, and `managedBy` `pilot`, the client its one credential authenticates as. A headless session takes the lowest free name, as
+hex digits, and `managedBy` `pilot`, the client its one credential authenticates as, where the
+create sends `managed`, none where it does not. A headless session takes the lowest free name, as
 KubeCoder's do, from `claude-1` where KubeCoder's first is `claude`: a session's end, its
 environment's restart and the loss of its pod free its name for the next create, so that a name
 can come back holding another conversation. A session's conversation is the one its create
 resumed, else the first one a line it plays names. Where it is simpler than the controller: a
 session keeps the first conversation it is bound to, where the worker takes the last one a turn's
 stream reports; an environment that is not `running` holds no headless session, `wait=settled` is `wait=ready`, the create and the reset answer at once and
-take no `wait`, a stop ends as it is answered, and a delete's teardown ends as it is answered,
-`deleting` then `gone`. An environment's `/work` holds files alone, with no link, a folder being
+take no `wait`, a stop ends as it is answered, a kill is its stop, and a delete's teardown ends as
+it is answered, `deleting` then `gone`. Its profile is `default`, and an environment's `ref` is null
+in `recovery` mode. An environment's `/work` holds files alone, with no link, a folder being
 there while a file is under it; a write takes no `expectedSha256` (`422`), and a write or a
 delete is refused `409 conflict` while the environment reads `provisioning`, `starting` or
 `deleting`; a reset clears the tree, a stop keeps it.
@@ -622,7 +731,8 @@ a pod's slot held), `set_exempt`, `set_mode`, `setup_running`, `last_use` (KubeC
 environment a create makes of the repository reads not exempt in the create's answer, counted
 there, and exempt from then on), `timer_run` (a run of a timer in flight, on `env_id` once it has
 picked one; `on=False`, over), `settle_starts` (what a start or a reset brings the environment to at
-once; None holds it `starting`), `settle_creates` (what a create brings its environment to at once,
+once, with an `issue` recorded there as a bring-up that fails records its error; None holds it
+`starting`), `settle_creates` (what a create brings its environment to at once,
 `running` by default, and that environment's starts and resets after it; None holds it
 `provisioning` until `set_status`), `restart` (the pod's containers restart: its restart count moves, its sessions
 go, it reads `starting` until `set_status`, and the pod and its `startedAt` stay), `recreate_pod` (a
@@ -634,7 +744,18 @@ answers again), `capped` (with an `env_id`, that environment's start, reset and 
 admission-blocked` whatever the count, unless it is exempt; with none, the node at its cap, its
 `maxEnvironments` `max_environments`, else the slots held at the call, so that one stop admits one
 bring-up more, and 0 a cap no stop lifts; `on=False` lifts it),
-`not_whitelisted` (a create of a repository of that owner is `403 namespace-not-whitelisted`),
+`no_limit` (the node with no environment limit configured: every start, reset, restart and create,
+an exempt environment's included, is `409 admission-blocked`, its detail saying how to configure
+the limit; `on=False` configures it), `not_whitelisted` (a create of a repository of that owner is
+`403 namespace-not-whitelisted`), `set_reason` (the phrase of its bring-up, "Starting pod", its
+reason while it comes up with no error issue), `add_issue` (an issue recorded after its others),
+`setup_steps` (its setup's steps as its worker last reported them, served while it runs until a new
+pod), `set_ports` (its repository's ports and its services' exposed ports), `set_folders` (the
+folders its launch-folder read answers, in KubeCoder's display form, and the configured one, its own
+repository's folder where none is given), `repositories` (the repositories of the owners it takes,
+which its search matches over in this order), `recent_repositories`, `github_unreachable` (its
+search `502 github-unreachable`), `hold_search` (the search for a query, as given, answers only once
+`on=False` releases it),
 `no_sandbox_profile` (with `env_id`, `on`: that environment's boxed creates are `409
 capability-unavailable` until `on=False`),
 `unprojectable`, `serve_status` (the environment reported in a `status` Pilot may not know, in
@@ -656,8 +777,9 @@ another; a window's reset is kept), `put_file` (a process in the environment
 writes the file, whatever its status; over HTTP its `content` is text), `remove_file`, `file_text`
 (the file's text, None when there is none: over HTTP a `204`), `unreadable` (the environment's read
 and its file routes `503 environment-unreadable`) and `reset`, which forgets everything, an
-outage, the node's cap, the refused owners, the exempt repositories, the timers, how creates settle
-and the usage reading included; it is not the controller's reset route. `environment()` (its `resets` counting the resets that cleared its
+outage, the node's cap and a limit left unconfigured, the refused owners, the exempt repositories,
+the repositories and the recent ones, every search held, the timers, how creates settle and the
+usage reading included; it is not the controller's reset route. `environment()` (its `resets` counting the resets that cleared its
 folder, its `files` the bytes by path), `session()`, `sessions()` and `calls` read its state.
 
 The turns a test plays are invented, in `backend/tests/fixtures/raw/turn_text.jsonl`,

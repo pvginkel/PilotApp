@@ -725,8 +725,8 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   title open its session log ([`work.md`](work.md)), and it never offers Undo. A worker's run's line
   carries the job after its turn where the run registered no document for it to go over, adding no height
   to the quiet line. A worker's run whose turn ended while a document of its conversation is open
-  has Close among its actions, while the timeline marks it `waiting_on_documents`, its question in a
-  row of its own under the title ([`work.md`](work.md#closed-for-good)). A work item closed for
+  has Close among its actions, while the timeline marks it `waiting_on_documents`, which asks first
+  in the one question under it, Close staying shown while it asks ([`work.md`](work.md#closed-for-good)). A work item closed for
   good leads with the cancelled mark, and where Pilot closed it, its reason stands under its title
   (`work.note`). A work item whose stage session gave
   a debrief carries the Debrief, the notebook, "Debrief" its tooltip, which opens the debrief where
@@ -739,7 +739,7 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   read, with no Open, its Undo kept while `done.undo` ([`work.md`](work.md#its-debriefs-notice)).
 - **On a phone** a done line has Undo and a waiting run's Close alone among its actions: no Open,
   no Discuss and no mark of an ended job, the Debrief and its attachments' indicator staying, and a job not ended takes a row
-  under its title. A tap on the line, anywhere but on a link, a button or a menu of its own or a Close's question, goes where its
+  under its title. A tap on the line, anywhere but on a link, a button or a menu of its own, goes where its
   title goes, the document's address or the session log's, which opens it as a view whose head
   carries Discuss ([`projects.md`](projects.md)); the title is the line's way in from the keyboard
   and a screen reader. A wait's line or a debrief's notice's, with nothing behind it, opens instead
@@ -843,7 +843,7 @@ address (`openAt`), and reads its items, blocks, segments, cards, settled lines,
 the urgent banner (`banners`, one or none, and `bannerMore`) and done lines, their
 title (`lineTitle`, a link), Open, Undo and Discuss, shown in a desktop spec only after
 `item.line.hover()` or the focus in the line, and *In the chat*, Pilot's job on an item
-(`item(id).job`: `root`, `pulse`, `retry`; on a phone a line's menu, `lineMenu`, `lineMenuJob` and
+(`item(id).job`: `root`, `pulse`, `retry`, `retryAsk`; on a phone a line's menu, `lineMenu`, `lineMenuJob` and
 `lineMenuDiscuss`), an opened settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
 (`item(id).writerAsked`, pinned in `frontend/tests/work/registered.spec.ts`), a block's head that
 says so, a claimed action's line and its work item's link, and the mark of Pilot's work that left

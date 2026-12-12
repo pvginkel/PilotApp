@@ -200,9 +200,11 @@ is ([`ui.md`](ui.md)), holds Pilot's mark and a sentence (`pilotsStripWords()`, 
 <work> linking the work item and <document> the run's document; while `pre_ruling` it links
 nothing, and the pass's job in the head opens the pass's session log. While `pre_ruling`,
 `asking_writer`, `doing` or `researching` it ends in *Stop and take over*, the gold bar's button
-with a square, which asks nothing first: it calls the take-over (`POST take-over`,
-[`round-trip.md`](round-trip.md)), stays disabled from the click until the document reads back as
-the person's, and a refusal is a toast in the API's words. On a phone it wraps under the words, at
+with a square, "Stop Pilot’s work on it: the document is yours then" its tooltip, which asks first
+in the one question ([`ui.md`](ui.md#the-one-question)), its act *Stop and take over* in the
+danger's colour: the act calls the take-over (`POST take-over`, [`round-trip.md`](round-trip.md)),
+stays disabled from the press until the document reads back as the person's, and a refusal is a
+toast in the API's words, the question standing. On a phone it wraps under the words, at
 the right. A document awaiting its read draws its head, titled by its file's name, the strip with
 no Stop, and "Its text shows here once Pilot has read it." as its body.
 
@@ -213,12 +215,12 @@ address, joined with "and", then the button "Cancel and take back “<name>”",
 its section's `heading`, else by its document's title, the names joined with "and" and none twice;
 "End that work: this document and every other it put to you close, and what it holds is yours
 again" its tooltip, disabled while the project is archived. It offers no Undo after, so it asks
-first, in its own place, as a work item's Stop does (D211): "End that work? This document closes for good,
-with no Undo, and “<name>” is yours again.", the run's other open documents (`also_closes`) named
-after "This document", then Confirm and Keep, Keep focused as it opens so that Enter pressed again
-keeps, and Esc keeping too. Confirm calls `POST cancel` ([`round-trip.md`](round-trip.md)), a press
-that writes ([`ui.md`](ui.md)), and stands disabled until the document reads back as done. Its words
-wrap at their spaces.
+first, in the one question, as a work item's Stop does (D211): its act *End that work*, in the
+danger's colour, its tooltip "End that work: this document closes for good, with no Undo, and
+“<name>” is yours again", the run's other open documents (`also_closes`) named after "this
+document". The button stays while its question stands. The act calls `POST cancel`
+([`round-trip.md`](round-trip.md)), a press that writes ([`ui.md`](ui.md)), and stands disabled
+until the document reads back as done. Its words wrap at their spaces.
 
 **Pilot asked the writer** (`clarification.tsx`). Over a registered document's text stands the box
 of Pilot's questions to its writer, a section per pre-ruling pass that asked about its blocks, the
@@ -433,13 +435,13 @@ with `projects.saveProjectDocument(projectId, role, text)` and answers an open p
 endpoints ([`projects.md`](projects.md)), on a project made with a session. The `overlay` fixture
 (`tests/support/page-objects/overlay-page.ts`) opens a document's address (`open`), the handbook,
 the journal or the project document (`openProjectDocument`), and reads what opens, its head, body and foot, the
-head's Discuss, Pilot's job (`job`: `root`, `pulse`, `retry`) and Undo (`undo`) among them, an
+head's Discuss, Pilot's job (`job`: `root`, `pulse`, `retry`, `retryAsk`) and Undo (`undo`) among them, an
 attachment's link to its document (`documentLink`), a link to attached material (`materialLinks`)
 and on a phone the view's arrow back (`back`), its clarification box and sections
 (`clarificationBox`, `clarification(n)`, pinned in `tests/work/clarification.spec.ts`), the strip
-(`strip`: `root`, `text`, `link`, `stop`), the unread body (`unread`) and the Cancel (`cancel`:
-`line`, `links`, `button`, which opens its question, `overlay.cancel.confirm.yes` cancelling and
-`.keep` keeping), pinned in `tests/work/registered.spec.ts` and `claimed.spec.ts`; the
+(`strip`: `root`, `text`, `link`, `stop`, and `stopAsk`, its question), the unread body (`unread`)
+and the Cancel (`cancel`: `line`, `links`, `button`, which opens its question, and `ask`, the
+question, `overlay.cancel-ask`, read through `askOf`), pinned in `tests/work/registered.spec.ts` and `claimed.spec.ts`; the
 `docTabs` fixture
 (`doc-tabs-page.ts`) the tab line (`first`, `document(id)`, `attachment(id)`, `tab(key)`, `closeAll`,
 `keys()`), a spec closing a document's tab by `docTabs.document(id).close`; the `panel` fixture

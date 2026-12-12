@@ -41,20 +41,25 @@ handle step stands in place of the side column and the centre, under the top bar
 under the home's head; a screen under the shell reads the person with
 `usePerson()`, whose handle, name and avatar slot are never null.
 
-Off a phone the app has two screens, Projects, the frame and its routes, and the dashboard
-([`dashboard-screen.md`](dashboard-screen.md)), which the address's hash names, `#dash` and every
-address under `#dash/` (`src/lib/screens.ts`, `useScreens`). Under the offer and the top bar they
-share one cell of `.screen-stack`'s grid: the one out of sight is `.away`, laid out of the flow in
-the same box, its visibility off and `inert`, so that it keeps its place, its scroll and its
-answers. The dashboard is no route: `_shell.tsx` loads its module (`lazy`) and draws it the first
-time an address names it with the app open, and never takes it down. Each screen says under it
+Off a phone the app has three screens, Projects, the frame and its routes; Chat, which the
+address's hash names, every address under `#chat/`, a new chat's page alone so far, reached by its
+address with no tab in the top bar ([`environments.md`](environments.md#the-bare-chat-page)); and
+the dashboard ([`dashboard-screen.md`](dashboard-screen.md)), `#dash` and every address under
+`#dash/` (`src/lib/screens.ts`, `useScreens`). Under the offer and the top bar they share one cell
+of `.screen-stack`'s grid: the one out of sight is `.away`, laid out of the flow in the same box,
+its visibility off and `inert`, so that it keeps its place, its scroll and its answers. Chat and the
+dashboard are no routes: `_shell.tsx` loads each one's module (`lazy`) and draws it the first time
+an address names it with the app open, and never takes it down; a window crossing a phone's width
+leaves the dashboard drawn and draws Chat afresh. Each screen says under it
 whether it is in view (`ScreenInView`, `useScreenInView()`), and what stands outside both, the top
 bar and what the shell opens over everything, is in view always. Behind the dashboard the Projects
 screen shows nothing to what reads "this page shows a project": the page's beat names no project
 ([`notifications.md`](notifications.md)), the keys pass over
 what is open in it (below), and the chat behind marks no reply seen and takes no key that would move it off its end; its
 events and reads go on. On a phone there is no dashboard: an address naming it has its hash taken off in
-place, on Back into such an entry too, and the module is never loaded.
+place, on Back into such an entry too, and the module is never loaded. Chat shows on a phone too,
+in the phone frame's `.app`, in the centre's place under the gold bar, the centre `.away` and inert
+under it.
 
 - **The top bar** (`components/shell/top-bar.tsx`), off a phone: at the narrow width the drawer's
   toggle first (below), gone while the dashboard shows; the logo and the name; the screens' tabs,
@@ -281,7 +286,9 @@ In `src/components/shared/`:
 
 - `Avatar({who, size?})`: a person `{name, initials, slot}`, or `'pilot'`; `size` is `sm` or `xs`.
 - `PILOT_MARK` (`pilot-mark.ts`): the paths of Pilot's mark, which Pilot's avatar draws and the
-  timeline's auto pilot mark cuts its bolt out of ([`timeline.md`](timeline.md)).
+  timeline's auto pilot mark cuts its bolt out of ([`timeline.md`](timeline.md)); `PilotIcon`
+  (`pilot-icon.tsx`) draws it as an icon, a job's mark and the picker's Pilot row
+  ([`environments.md`](environments.md)).
 - `Menu` and `MenuItem`, and `Popover`: each closes on a press outside it and on Esc
   (`src/hooks/use-dismiss.ts`). The press that closes it does nothing else (D202): the click that ends it
   is taken before anything hears it, a button, a link or a tab under it alike, so that a press on
@@ -289,8 +296,14 @@ In `src/components/shared/`:
   it. The press still moves the keyboard focus, as a press on a field does. A press that ends in no
   click, the right button's or a touch that turns into a scroll, closes it too and leaves the next
   press of the pointer its own. Every user of the hook has the rule, a phone line's menu
-  ([`timeline.md`](timeline.md)) and the phone's gold flyouts included; the session log's popover,
-  which has its own handler, closes and lets the press go on ([`work.md`](work.md)). A `Popover`,
+  ([`timeline.md`](timeline.md)) and the phone's gold flyouts included; the popover frame
+  (`PopSheet`, below), which has its own handler, closes and lets the press go on
+  ([`work.md`](work.md)). The menu itself is `MenuPop` (`menu.tsx`), which `Menu` drops from its
+  button: it takes the focus on its first item as it opens, ↓ and ↑ moving it over its items, and as
+  it closes gives it back, where the focus is lost then, to what had it as it opened, so that Esc,
+  or an item that opens a dialog, hands it back to the menu's button. The Environments popup's row
+  menu is a `MenuPop` of its own, which a press outside closes and lets go on
+  ([`environments.md`](environments.md)). A `Popover`,
   which stands in Esc's order at the plan's rank, closes
   on its button too, and its content may be a function of `close`, for an action in it that closes
   it. It drops from its button and runs to 12px short of the edge of what it is seen in, the nearest
@@ -353,6 +366,22 @@ In `src/components/shared/`:
   testId})` asks before an act: Cancel takes the focus first, so that Enter pressed again cancels,
   and while `pending`, nothing closes it. The project's menu has the focus given back to its button,
   since the item chosen is gone.
+- `PopSheet({className, headClassName?, back?, titles, acts?, onClose?, opener?, testId})`
+  (`pop-sheet.tsx`): the popover frame, the session log's, which whatever else stands over a screen
+  as it does takes with its chrome unchanged, the environment picker and the Environments popup
+  ([`environments.md`](environments.md)). It is a sheet on the side's tint, a 1 px edge, its radius
+  and the large shadow, its head (`.pop-sheet > .pop-head`, padded 8 by 16 px, a rule under it)
+  `back`, the arrow back, then `titles`, the title in the base size and semibold with a `.sub` line
+  where its user wants one, then `acts`, then the cross; what it holds goes under the head, padded
+  by its user. `className` holds its place and size, the frame setting no position. With `onClose`
+  it is a dialog: its cross, "Close (Esc)", Esc at the `overlay` rank and a press outside it close
+  it, the press doing what it does; a press on a toast is not outside it; it takes the focus as it
+  opens, and again as what it shows changes where the focus is not in it, and gives it back as it
+  closes, where the focus is lost then, to what had it. `opener(target)` names what opened it,
+  whose press closes it, caught before that button's own handler hears it, a click with a modifier
+  held passing through. Without `onClose` it stands on its page: no cross, no Esc, no press
+  outside, no focus taken and no dialog role. Test ids `<testId>`, `<testId>.head` and
+  `<testId>.close`.
 - `EmptyState({icon, title, testId})`.
 - `Time({at, format?})`: a time in the browser's time zone, with the full stamp as its tooltip: by
   `format`, the day and the month ("19 Oct", the default), `clock`, the hour and the minute
@@ -427,9 +456,9 @@ press, its hook's pending reading `press.held`, which renders on the click. Once
 waited a third of a second, its icon inside `BusyIcon` gives way to the spinner, Lucide's loader
 turning, until the button's own wait ends, so that a quick write never shows one; a button with no
 icon has the spinner alone at its start (`<BusyIcon busy={…} />`), a document's option row at its
-end, the row chosen and the others faded. Every button that writes takes it, but the status icon,
-which keeps its glyph ([`projects.md`](projects.md)), the overrule, whose popover closes on the
-press, the auto pilot switch and the menu's Join and Leave, which take the one press and no spinner;
+end, the row chosen and the others faded. Every button that writes takes it, a question's act in
+its question, the button that asks keeping its own icon ([below](#the-one-question)), but the
+overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and Leave, which take the one press and no spinner;
 the chat's Send and the profile's switches take neither. With the network down the query client
 pauses a write, and its press holds until the connection is back. A button that starts Pilot's work
 says so under the mouse: its icon gives way to Pilot's mark without the avatar's circle, Lucide's
@@ -439,11 +468,12 @@ spinner taking the mark's place once pressed. The icon goes inside `<BusyIcon bu
 (`.starts-work`, `shared.css`), under `@media (hover: hover)`, so a phone shows the icon, and a
 disabled button shows its icon. Marked by the server's reading, `close_starts_work`: a one-ask
 item's Send, an action's Done, a document's *Send answers* and its dialog's Confirm, and a review's
-Reviewed ([`timeline.md`](timeline.md)). Marked always: Resume and Retry on a work item, a job's
-Retry, Create project, a wait's request, the auto pilot dialog's Yes, the week's overrule, with
-Lucide's play, and the ready box's Resume. Never marked: Undo, Stop, Close, Stop and take over, the
-run Cancel's Confirm, Discuss, the chat's Send, Read, an option, Yes or No, Archive or Keep, the
-status icon and the project's menu.
+Reviewed ([`timeline.md`](timeline.md)). Marked always: Resume on a work item, the act of the
+question of Retry, on a work item and on a job, and of Create project, a wait's request, the auto
+pilot dialog's Yes, the week's overrule, with Lucide's play, and the ready box's Resume. Never
+marked: Undo, Stop, Close, Stop and take over, the run's Cancel and its *End that work*, Discuss,
+the chat's Send, Read, an option, Yes or No, Archive or Keep, the status icon's pause and resume,
+the project's menu, and the buttons of Retry and Create project that only ask.
 
 **A pane's drawn scrollbar.** Every pane that scrolls a page's content hides the browser's bar
 (`.scroll-view`, `scrollbar-width: none`) and draws its own (`ScrollBar`), built here with no scroll
@@ -475,12 +505,62 @@ it is `aria-checked`, the head's auto pilot switch and the profile's three switc
 icon on its text's capitals in a flex row; `.starts-work`; `.scroll-view`, `.scroll-frame` and
 `.scrollbar`; `.delta-fresh`; `.unread`, the chat's unread dot ([`chats.md`](chats.md)); and `@keyframes pulse`.
 
+### The one question
+
+An act that asks first in a popover asks in the app's one question (D326), `AskPop` with
+`useAsk()` (`ask.tsx`, `src/hooks/use-ask.ts`): a running work item's Stop, a stopped one's Close
+for good and a waiting run's Close on its done line ([`work.md`](work.md)); Stop and take over and
+the run document's Cancel ([`documents.md`](documents.md)); Create project, and the status icon's
+pause and resume ([`projects.md`](projects.md)); Retry on a failed or stopped job, on its item and
+on the setup's tile ([`timeline.md`](timeline.md)); and the Environments popup's Kill, Restart,
+Reset, Delete, Create and Stop under a warning ([`environments.md`](environments.md)). A modal
+dialog (`ConfirmDialog`, above) stays where an act asks in one: Finish, Archive and the others of
+[`projects.md`](projects.md), and the auto pilot's.
+
+- **The trigger.** `const ask = useAsk()`; the button that asks takes `ref={anchor}`,
+  `{...ask.trigger}` (its press opens the question, and drops it while it stands; `aria-haspopup`
+  `dialog`) and `asking` while `ask.open`, which keeps its hover's look. A button inside a link,
+  the status icon, takes the trigger's press in its own `onClick` and Enter and Space, stopping
+  them, so that the link neither opens nor hears it. The question stands only under the button it
+  was opened on: a button gone takes it with it, and a button drawn again as a new element asks
+  anew.
+- **The question**, `<AskPop ask label icon tone title head? lines? starts? pending onAct
+  onPressAway? testId />`, stands in the page's body, under its button, centred on it and 9 px off
+  it, kept 8 px inside the window and over the button where the room under it is short, a triangle
+  on its edge pointing at the button's middle; it follows its button on every frame, and drops,
+  moving no focus, once the button leaves the sight or the page. It holds the act and Cancel, the
+  act's words in full (`title`) its tooltip; a question in words, the Environments popup's, puts
+  `head` and the `lines` over the two, at most 400 px wide. The act (`label`, `icon`) is in the
+  danger's colour where it stops work and leaves it stopped, the primary's where it starts or
+  pauses work (`tone`), with Pilot's mark under the mouse where it starts Pilot's work (`starts`).
+- **Its dismissal.** Cancel has the focus as it opens; Cancel, Esc, at the menu's rank, and a press
+  anywhere outside it, its button's included, drop it, the focus back on its button. While it
+  stands a clear layer lies over the page under it: a press there drops the question and reaches
+  nothing else, the page does not scroll under the wheel or a swipe, and nothing under the pointer
+  shows its hover. A press, a click or a key inside the question or on its layer stops at the
+  page's body, so no ancestor of the button that asks hears it and no `document` listener either;
+  `onPressAway` is told once a press, Cancel's or one outside it, has dropped it. The layer stands
+  over the overlay, the panel, the top bar and the app's popovers, under a dialog and the dropped
+  connection's tint.
+- **The act** is a press that writes (above), `onAct(button)` given the act's button. While it is
+  `pending`, Cancel is disabled and neither Cancel, Esc nor a press outside drops it, though its
+  button gone or out of sight still does. Its landing is its caller's: an act that takes its button
+  away takes the question with it, and where the button stays the caller calls `drop()`, the focus
+  back on the button, or `close()`, moving none; a refused act leaves it standing, its act enabled
+  again.
+
+Test ids: `<testId>` the popover, a `dialog` named by `label`, `<testId>.yes`, `<testId>.cancel`
+and `<testId>.layer`; specs reach them through `askOf(page, testId)`
+(`frontend/tests/support/ask.ts`), which reads `head` and `lines` too, and `tests/shell/ask.spec.ts`
+pins the question on the desktop and the phone.
+
 ## The keys
 
 `src/lib/keys.ts`. Esc closes the top-most open thing, one per press. The layers' ranks, bottom to
-top, are `console`; `overlay`, the session log's popover off a phone and a view on one, never a
-document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`; `menu`;
-`dialog`; and `keys`. Within a rank, the thing opened last is on top. An open thing registers with
+top, are `console`; `overlay`, the session log's popover off a phone and a view on one, the
+environment picker's modal and the Environments popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`; `menu`;
+`dialog`; and `keys`; the one question shares the menu's rank. Within a rank, the thing opened
+last is on top. An open thing registers with
 `useEscape(layer, open, close)`, stamped when `open` turns true; one in the screen out of sight
 stays registered and is passed over until its screen shows, but for a dialog and the keys list,
 which stand over whichever screen shows. `?` opens

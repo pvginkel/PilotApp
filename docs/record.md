@@ -125,7 +125,11 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   ([`controller.md`](controller.md#environments-on-demand)). A placement by name makes one from the
   controller's report ([`sessions.md`](sessions.md)); `server_started_at` and `started_pod_at` are Pilot's claim,
   that it started the environment and the pod's start that bring-up settled on, and `stop_due_at`
-  is when the claim's stop stops it. An environment Pilot created is its own: its use, `use_code`,
+  is when the claim's stop stops it. `started_for_person_at` is Pilot's latest start of it for a
+  person, a pick or the Environments popup's Start or Retry, stamped at every ask whether the
+  environment ran or not, a join of a start under way included, and null until the first; it is
+  no claim, and counts as use for the idle stop and the room made at the node's cap
+  ([`controller.md`](controller.md#the-start-for-a-person)). An environment Pilot created is its own: its use, `use_code`,
   `pool` or `store`, `server_created_at` and `repo`, the repository it was made from, set together
   at the create and the use never changed (`ck_environments_repo`); and `delete_due_at`, when Pilot
   deletes it while it stays free, which only the pool's has (`ck_environments_delete_due_at`). The

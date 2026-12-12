@@ -341,11 +341,15 @@ focused and taking words.
   has a `status`, its label in its tooltip: running, a filled dot, green and pulsing; waiting on you, a
   person; waiting on an event, an hourglass; done, a check in a circle; idle, a dashed circle;
   pausing and paused, the pause glyph, pausing pulsing. It is the pause: a click, a tap, Enter or
-  Space pauses a project that is not paused, the pause glyph showing under the pointer and the
-  focus, and resumes one paused or pausing, the play glyph showing there, at once, with no dialog,
-  and without opening the project. While the write is pending the icon shows the glyph it asked
-  for, and the write reads the page's queries again, as the switch's does. The tab being a link, the icon
-  is a `span role="button"`. On an archived project it is the status alone, since the record
+  Space asks first, in the one question under the icon ([`ui.md`](ui.md#the-one-question)), without
+  opening the project: Pause, "Pause the project", for a project that is not paused, the pause glyph
+  showing under the pointer and the focus, and Resume, "Resume the project", for one paused or
+  pausing, the play glyph showing there, each in the primary with its glyph and no mark of Pilot's
+  work; while it asks, the icon holds that glyph on its hover's tint, on a phone too. A press
+  outside the question only dismisses it, a press on the tab's name included. The act is a press
+  that writes, its spinner in the question, and the write reads the page's queries again, as the
+  switch's does; landed, the question drops, the focus back on the icon. The tab being a link, the
+  icon is a `span role="button"` that keeps its press and its keys from the link. On an archived project it is the status alone, since the record
   refuses its pause and its resume.
 - **Archived** switches the column to the archived projects (D012): their tabs, flat, in the API's
   order, or "None yet", under a back arrow ("Back to the projects") that returns to the list. Which
@@ -528,8 +532,10 @@ It shows only once the project can be created: while the head's `create_refusal`
 there is nothing, and it is never shown disabled. It is a box with a border, as wide as what it
 holds and centred: the button, "Create project", its tooltip "Hand the project to Pilot: it sets it
 up and starts the plan", and the muted line "The project is ready to be created." at the small size,
-the button left of the line, and above it at 900px and below, as on a phone. Pressed, it makes the
-`opened` transition (above) and stays pending until the page's queries are read again, a press meanwhile
+the button left of the line, and above it at 900px and below, as on a phone. Pressed, it asks first
+in the one question ([`ui.md`](ui.md#the-one-question)), its act *Create project* in the primary
+with Pilot's mark under the mouse, the button's tooltip its act's. The act makes the `opened`
+transition (above) and stays pending until the page's queries are read again, a press meanwhile
 doing nothing. The head then reads the open project's, the route draws the timeline in the
 definition chat's place, and the address moves to the project's slug, its `draft-<number>` still
 opening it. A refusal the head cannot give, no controller or no store,
@@ -830,12 +836,13 @@ wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`
 `(await projects.head(id)).address`): `projectList.newProject` is the plus and `created()` waits
 for the draft its first message makes, the chats fixture's `openingNew()` putting that draft's
 folder in the store, `projectList.statusIcon(name)` reads a tab's icon, its status and
-its glyphs, and `projectList.written(id, kind)` waits for its pause or resume to be written;
+its glyphs, `projectList.pauseAsk` its question, and `projectList.written(id, kind)` waits for its
+pause or resume to be written;
 `projectHead.autopilotWarning` is the triangle, `unattended` the unattended icon, `autopilotDialog` the switch's dialog,
 `controls()` gives the head's controls' test ids in order, `memberAvatars` and `membersMore` the
 members and their count, and on a phone `donut` the donut alone; the definition chat's page object
-reads Create project (`definitionChat.createReady`, `createButton` and `createLine`), and its
-`create()` presses it and waits for its success ([`chats.md`](chats.md)); `phoneTabs`
+reads Create project (`definitionChat.createReady`, `createButton`, `createLine` and `createAsk`,
+its question), and its `create()` presses it and its question's act and waits for its success ([`chats.md`](chats.md)); `phoneTabs`
 (`phone-tabs-page.ts`) reads a phone's tabs (`tab(key)`, a draft's Chat keyed `timeline`), the Chat
 tab's dot, the Documents tab's count, the page over them and the Plan tab's page. The status and the
 pause are pinned in `tests/projects/project-status.spec.ts`, an adopted project's row and head in
