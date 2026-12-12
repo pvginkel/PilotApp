@@ -22,7 +22,18 @@ Session by where it runs (DB decision 96; `in_store`).
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ColumnElement, Integer, and_, cast, func, literal, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    and_,
+    cast,
+    exists,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.orm import Session
 
 from app.models import Environment
@@ -98,23 +109,37 @@ class EnvironmentStore:
 
     def in_store(self, uses: Iterable["SessionUse"]) -> ColumnElement[bool]:
         """Whether a Session is in the store, to the store's acts (DB
-        decision 96): it runs in an Environment that is or was the store, or
-        it holds none and its use's start takes the store
-        (`SessionUse.in_store`; design 7 decision 8). That Environment is the
-        one the setting names, the hand-made store, whose row has no use, or
-        one of use `store`, gone or not: a store the record named and lost
-        keeps its Sessions when a `create` records another, which moves the
-        setting's alone (`replaced`)."""
+        decision 96): it runs in an Environment that is or was the store
+        (`was_a_store`), or it holds none and its use's start takes the store
+        (`SessionUse.takes_store`; design 7 decision 8)."""
         stores = select(Environment.id).where(
             Environment.use_code == EnvironmentUse.STORE
         )
         runs: ColumnElement[bool] = AgentSession.environment_id.in_(stores)
         if self._setting:
             runs = or_(runs, AgentSession.environment_id == self._setting)
+        taking = [
+            condition for use in uses if (condition := use.takes_store()) is not None
+        ]
         return or_(
             runs,
-            and_(
-                AgentSession.environment_id.is_(None),
-                AgentSession.kind_code.in_([use.kind for use in uses if use.in_store]),
-            ),
+            and_(AgentSession.environment_id.is_(None), or_(false(), *taking)),
+        )
+
+    def was_a_store(self, db: Session, env_id: str) -> bool:
+        """Whether `env_id` is or was the store, as the store's acts read a
+        Session's Environment (`in_store`): the one the setting names, the
+        hand-made store, whose row has no use, or one of use `store`, gone or
+        not. A store the record named and lost keeps its Sessions when a
+        `create` records another, which moves the setting's alone
+        (`replaced`)."""
+        return env_id == self._setting or bool(
+            db.scalar(
+                select(
+                    exists().where(
+                        Environment.id == env_id,
+                        Environment.use_code == EnvironmentUse.STORE,
+                    )
+                )
+            )
         )

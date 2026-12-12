@@ -164,7 +164,7 @@ class TestWhereItStarts:
     ) -> None:
         run = _job(container, project, WorkTrigger.SETUP)
 
-        assert JobUse.in_store is True
+        assert JobUse(container).in_store(container.db_session(), run) is True
         assert JobUse(container).pool(container.db_session(), run) is None
 
 

@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 
 from dependency_injector import providers
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
@@ -29,12 +29,19 @@ class ProbeUse(SessionUse):
     reader of its records, noting each."""
 
     kind = PROBE_KIND
-    gate = frozenset({HeldReason.CONTROLLER_UNREACHABLE})
-    in_store = True
 
     def __init__(self) -> None:
         self.admitted: list[tuple[uuid.UUID, str | None]] = []
         """Each Session and subject `admit_reader` admitted, in order."""
+
+    def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
+        return frozenset({HeldReason.CONTROLLER_UNREACHABLE})
+
+    def in_store(self, db: Session, session: AgentSession) -> bool:
+        return True
+
+    def takes_store(self) -> ColumnElement[bool]:
+        return AgentSession.kind_code == self.kind
 
     def scope(self, db: Session, session: AgentSession) -> Scope:
         return Scope(None, None)

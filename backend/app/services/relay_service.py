@@ -869,7 +869,7 @@ class RelayService:
             session.stopped_by_user_id = None
             session.current_line = None
             self._moved(db, session, state=True)
-            self._slots.left(session, SessionState.RUNNING, use.gate)
+            self._slots.left(session, SessionState.RUNNING, use.gate(db, session))
             use.stopped(db, session)
         use.let_go(db, session)
         self._closes.turn_ended(db, session)
@@ -1161,7 +1161,7 @@ class RelayService:
                     if then is not None:
                         self._server_turn(db, session, then.message, then.cause)
                 self._moved(db, session, state=session.state_code != before)
-                self._slots.left(session, before, use.gate)
+                self._slots.left(session, before, use.gate(db, session))
                 self._closes.turn_ended(db, session)
                 if handing is not None:
                     hand_over(db, handing, ended_at)

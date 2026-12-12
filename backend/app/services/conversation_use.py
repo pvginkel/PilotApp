@@ -27,6 +27,7 @@ from app.models.reference import CloseCause, RecordKind
 from app.schemas.timeline import HeldReason
 from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (
+    BRAIN_GATE,
     lock_project,
     project_changed,
     project_scope,
@@ -44,13 +45,23 @@ class ConversationUse(SessionUse):
     """A Conversation with Pilot."""
 
     kind = CONVERSATION_KIND
-    gate = frozenset({HeldReason.STORE_UPDATE, HeldReason.CONTROLLER_UNREACHABLE})
-    in_store = True
 
     def __init__(self, container: "ServiceContainer") -> None:
         """The use of conversations, telling the browsers through
         `container`'s bus."""
         self._container = container
+
+    def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
+        """The store's update and the controller (`BRAIN_GATE`)."""
+        return BRAIN_GATE
+
+    def in_store(self, db: Session, session: AgentSession) -> bool:
+        """Always."""
+        return True
+
+    def takes_store(self) -> ColumnElement[bool]:
+        """Every Session of its kind."""
+        return AgentSession.kind_code == self.kind
 
     def scope(self, db: Session, session: AgentSession) -> Scope:
         """Its project's box (`project_scope`)."""

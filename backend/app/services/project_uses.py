@@ -26,6 +26,7 @@ from app.exceptions import RecordNotFoundException
 from app.models import Chat, Conversation, Project
 from app.models import Session as AgentSession
 from app.models.reference import CloseCause, ProjectState, RecordKind
+from app.schemas.timeline import HeldReason
 from app.services.handing import Sides, sides
 from app.services.session_use import Box, Scope, kind_surface
 
@@ -38,6 +39,11 @@ PROJECTS = "/work/Projects"
 PROJECT_VARIABLE = "PILOT_PROJECT"
 """The `env` entry naming a brain session's project folder, which `pilot.py`
 reads (design 3 §12)."""
+
+BRAIN_GATE = frozenset({HeldReason.STORE_UPDATE, HeldReason.CONTROLLER_UNREACHABLE})
+"""The gate's reasons that can hold a project's chat's and a conversation's
+start: the store's update and the controller, never its project's pause
+(F141.4), a usage halt, the slot or the queue."""
 
 SESSION_VARIABLE = "PILOT_SESSION"
 """The `env` entry naming a brain session's Session, which the store's hooks

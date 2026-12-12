@@ -79,8 +79,14 @@ class TestWhereItStarts:
     """In the environment its placing named, or in the pool's, made from its
     Work's repository and named after its project's slug (§13.5; DB 344)."""
 
-    def test_it_never_takes_the_store(self) -> None:
-        assert WorkItemUse.in_store is False
+    def test_it_never_takes_the_store(
+        self, container: ServiceContainer, project: Project
+    ) -> None:
+        use = WorkItemUse(container)
+        run = _placed(container, project, "acme/Badge")
+
+        assert use.in_store(container.db_session(), run) is False
+        assert use.takes_store() is None
 
     def test_by_repository_the_pool_places_it_named_after_its_project(
         self, container: ServiceContainer, project: Project

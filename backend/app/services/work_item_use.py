@@ -59,27 +59,32 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+GATE = frozenset(
+    {
+        HeldReason.WEEK_HALT,
+        HeldReason.FIVE_HOUR_HALT,
+        HeldReason.PAUSED,
+        HeldReason.CONTROLLER_UNREACHABLE,
+        HeldReason.SLOT,
+        HeldReason.CONVERSATION,
+    }
+)
+"""The gate's reasons that can hold a work item's start."""
+
 
 class WorkItemUse(SessionUse):
     """A work item's run."""
 
     kind = WORK_KIND
-    gate = frozenset(
-        {
-            HeldReason.WEEK_HALT,
-            HeldReason.FIVE_HOUR_HALT,
-            HeldReason.PAUSED,
-            HeldReason.CONTROLLER_UNREACHABLE,
-            HeldReason.SLOT,
-            HeldReason.CONVERSATION,
-        }
-    )
-    in_store = False
 
     def __init__(self, container: "ServiceContainer") -> None:
         """The use of work items' runs, telling the browsers through
         `container`'s bus and views."""
         self._container = container
+
+    def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
+        """`GATE`."""
+        return GATE
 
     def paused(self, db: Session, session: AgentSession) -> bool:
         """Its project's pause (`project_paused`)."""

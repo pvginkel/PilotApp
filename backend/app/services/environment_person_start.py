@@ -126,6 +126,12 @@ class PersonStartFailed(ExternalServiceException):
         self.problem = problem
         super().__init__(f"start environment {env_id} for a person", reason)
 
+    @property
+    def unanswered(self) -> bool:
+        """Whether it failed because the controller did not answer, which a
+        pick fails on at once and a Session's start is held on (F183.2)."""
+        return self.reason == UNANSWERED
+
 
 class StartUnderWay:
     """One start of an environment for a person, which every asker meanwhile

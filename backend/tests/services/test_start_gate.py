@@ -100,7 +100,7 @@ class TestHeldReason:
     ) -> None:
         assert (
             held_reason(
-                gate=container.session_uses().kind(kind_code).gate,
+                gate=_gate(container, kind_code),
                 halted=None,
                 paused=paused,
                 setup=False,
@@ -144,7 +144,7 @@ class TestHeldReason:
     ) -> None:
         assert (
             held_reason(
-                gate=container.session_uses().kind(kind_code).gate,
+                gate=_gate(container, kind_code),
                 halted=halted,
                 paused=paused,
                 setup=False,
@@ -178,7 +178,7 @@ class TestHeldReason:
         Retry's included (D083)."""
         assert (
             held_reason(
-                gate=container.session_uses().kind("job").gate,
+                gate=_gate(container, "job"),
                 halted=None,
                 paused=paused,
                 setup=True,
@@ -249,7 +249,7 @@ class TestHeldReason:
         store nowhere."""
         assert (
             held_reason(
-                gate=container.session_uses().kind(kind_code).gate,
+                gate=_gate(container, kind_code),
                 halted=halted,
                 paused=paused,
                 setup=setup,
@@ -261,6 +261,16 @@ class TestHeldReason:
             )
             == held
         )
+
+
+def _gate(container: ServiceContainer, kind_code: str) -> frozenset[HeldReason]:
+    """The gate's reasons of the use of the project's Session Kind
+    `kind_code`, which read neither the record nor the Session."""
+    return (
+        container.session_uses()
+        .kind(kind_code)
+        .gate(container.db_session(), AgentSession(kind_code=kind_code))
+    )
 
 
 def _project(db: DbSession, person: User) -> Project:
@@ -403,7 +413,7 @@ class TestTook:
             kind_code=kind_code,
         )
 
-        slots.took(container.session_uses().of(run).gate)
+        slots.took(container.session_uses().of(run).gate(session, run))
 
         assert after_commit_module._callbacks.get() == ((_opened,) if told else ())
 
@@ -443,7 +453,7 @@ class TestLeft:
             session, _project(session, person), after, kind_code=kind_code
         )
 
-        slots.left(run, before, container.session_uses().of(run).gate)
+        slots.left(run, before, container.session_uses().of(run).gate(session, run))
 
         assert after_commit_module._callbacks.get() == (_opened,)
 
@@ -475,7 +485,7 @@ class TestLeft:
             session, _project(session, person), after, kind_code=kind_code
         )
 
-        slots.left(run, before, container.session_uses().of(run).gate)
+        slots.left(run, before, container.session_uses().of(run).gate(session, run))
 
         assert after_commit_module._callbacks.get() == ()
 

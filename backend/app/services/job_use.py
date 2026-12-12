@@ -36,7 +36,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from app.models import Item, Project, Turn, Work
@@ -92,25 +92,39 @@ FIVE_MINUTE_JOBS = frozenset(
 wait's run, a chat and a work item's run leave Claude Code's own."""
 
 
+GATE = frozenset(
+    {
+        HeldReason.PAUSED,
+        HeldReason.STORE_UPDATE,
+        HeldReason.CONTROLLER_UNREACHABLE,
+        HeldReason.QUEUE,
+    }
+)
+"""The gate's reasons that can hold a job's start."""
+
+
 class JobUse(SessionUse):
     """A job of Pilot's own."""
 
     kind = JOB_KIND
-    gate = frozenset(
-        {
-            HeldReason.PAUSED,
-            HeldReason.STORE_UPDATE,
-            HeldReason.CONTROLLER_UNREACHABLE,
-            HeldReason.QUEUE,
-        }
-    )
-    in_store = True
 
     def __init__(self, container: "ServiceContainer") -> None:
         """The use of jobs, composing their briefs, ending their runs and
         telling the browsers through `container`'s services, on the caller's
         database session."""
         self._container = container
+
+    def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
+        """`GATE`."""
+        return GATE
+
+    def in_store(self, db: Session, session: AgentSession) -> bool:
+        """Always."""
+        return True
+
+    def takes_store(self) -> ColumnElement[bool]:
+        """Every Session of its kind."""
+        return AgentSession.kind_code == self.kind
 
     def paused(self, db: Session, session: AgentSession) -> bool:
         """Its project's pause (`project_paused`)."""

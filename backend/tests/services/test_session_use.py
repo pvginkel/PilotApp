@@ -19,6 +19,7 @@ from app.services.conversation_use import ConversationUse
 from app.services.job_use import JobUse
 from app.services.project_chat_use import ProjectChatUse
 from app.services.session_use import SessionUse, SessionUses, kind_surface
+from app.services.standalone_chat_use import StandaloneChatUse
 from app.services.start_gate import Held, WorkSlots, held_reason
 from app.services.work_item_use import WorkItemUse
 from tests.support.statements import sent
@@ -47,19 +48,21 @@ def _session(db: DbSession, project: Project, kind: str) -> models.Session:
 
 
 class TestSessionUses:
-    def test_every_session_kind_on_a_project_finds_its_use(
+    def test_every_session_kind_the_record_has_finds_its_use(
         self, session: DbSession, container: ServiceContainer
     ) -> None:
-        """Every Session Kind of the record but `standalone`, whose Sessions
-        work no Project, is one of the project's four uses'."""
+        """The project's four uses, and Chat's for `standalone`, whose
+        Sessions work no Project."""
         uses = container.session_uses()
         kinds = set(session.scalars(select(SessionKind.code)))
 
         assert kinds == {*USES, "standalone"}
-        for kind in USES:
-            assert type(uses.kind(kind)) is USES[kind]
+        for kind in kinds:
+            assert (
+                type(uses.kind(kind)) is {**USES, "standalone": StandaloneChatUse}[kind]
+            )
             assert uses.kind(kind).kind == kind
-        assert {use.kind for use in uses} == set(USES)
+        assert {use.kind for use in uses} == kinds
 
     @pytest.mark.parametrize("kind", sorted(USES))
     def test_a_sessions_use_is_its_kinds(
@@ -84,6 +87,7 @@ class TestSessionUses:
         assert uses.of(probe_session(session)) is probe_use
         assert uses.kind(PROBE_KIND) is probe_use
         assert {type(use) for use in uses} == {*USES.values(), ProbeUse}
+        assert StandaloneChatUse not in {type(use) for use in uses}
 
     def test_an_unknown_kind_has_none(self, container: ServiceContainer) -> None:
         with pytest.raises(KeyError):
@@ -114,7 +118,7 @@ class TestWhatAUseLeavesOut:
         probe_use.lock_release(session, run)
         probe_use.brief(session, run, datetime.now(UTC))
 
-        assert probe_use.in_store is True
+        assert probe_use.in_store(session, run) is True
         assert probe_use.paused(session, run) is False
         assert probe_use.filled(session, run, slots) is None
         assert probe_use.pool(session, run) is None
@@ -181,11 +185,13 @@ class TestGate:
     order (`held_reason`)."""
 
     def test_a_use_on_no_project_is_held_for_its_own_reasons_alone(
-        self, probe_use: ProbeUse
+        self, session: DbSession, probe_use: ProbeUse
     ) -> None:
+        run = probe_session(session)
+
         def held(unreachable: bool) -> Held | None:
             return held_reason(
-                gate=probe_use.gate,
+                gate=probe_use.gate(session, run),
                 halted=None,
                 paused=True,
                 setup=False,

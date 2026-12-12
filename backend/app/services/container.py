@@ -110,6 +110,8 @@ from app.services.session_start_service import SessionStartService
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnectionManager
+from app.services.standalone_chat_service import StandaloneChatService
+from app.services.standalone_chat_use import StandaloneChatUse
 from app.services.standing_notification_service import (
     StandingNotificationService,
 )
@@ -290,6 +292,7 @@ class ServiceContainer(containers.DeclarativeContainer):
             providers.Singleton(ConversationUse, container=__self__),
             providers.Singleton(JobUse, container=__self__),
             providers.Singleton(WorkItemUse, container=__self__),
+            providers.Singleton(StandaloneChatUse, container=__self__),
         ),
     )
 
@@ -1161,6 +1164,22 @@ class ServiceContainer(containers.DeclarativeContainer):
         brief_service=brief_service,
         session_record_service=session_record_service,
         view_service=view_service,
+        brain_model=app_config.provided.brain_model,
+        brain_reasoning_effort=app_config.provided.brain_reasoning_effort,
+    )
+    # A person's message in Chat: a chat's first Send, which makes it, and
+    # each later one (DB decision 93)
+    standalone_chat_service = providers.Factory(
+        StandaloneChatService,
+        db=db_session,
+        container=__self__,
+        relay_service=relay_service,
+        session_start_service=session_start_service,
+        session_record_service=session_record_service,
+        environment_service=environment_service,
+        controller_configured=providers.Callable(
+            lambda url: url is not None, app_config.provided.controller_url
+        ),
         brain_model=app_config.provided.brain_model,
         brain_reasoning_effort=app_config.provided.brain_reasoning_effort,
     )

@@ -466,7 +466,7 @@ def work_status(
     for session, _, _, work, paused, *_ in rows:
         if session.id in halted_ends:
             reason = held_reason(
-                gate=uses.of(session).gate,
+                gate=uses.of(session).gate(db, session),
                 halted=halted,
                 paused=paused,
                 setup=False,
@@ -478,7 +478,7 @@ def work_status(
             )
         elif session.state_code is SessionState.HELD:
             reason = held_reason(
-                gate=uses.of(session).gate,
+                gate=uses.of(session).gate(db, session),
                 halted=halted,
                 paused=paused,
                 setup=work.trigger_code is WorkTrigger.SETUP,

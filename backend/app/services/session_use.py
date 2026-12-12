@@ -9,17 +9,19 @@ four uses are a project's chat with a draft's definition chat
 and a work item (`work_item_use`). A later use is a module of its own, added
 to the lookup, with no change to a shared step.
 
-A use answers:
+A use answers, of each of its Sessions:
 
 - which of the gate's reasons can hold its start (`gate`), the gate keeping
   their order (`start_gate.held_reason`), and the facts of its own the gate
   reads: whether a pause holds it (`paused`), but a setup's, which its
   project's pause lets through (`setup`), and the slot's count that leaves
   it none (`filled`);
-- where its start goes: the store (`in_store`), or the environment its
-  placing named or the pool's (`pool`), which is also where the store's acts
-  find a Session of it that holds no Environment
-  (`EnvironmentStore.in_store`);
+- where its start goes: the store (`in_store`), which is also where the
+  store's acts find a Session of it that holds no Environment
+  (`takes_store`, `EnvironmentStore.in_store`), or the environment its
+  placing named or the pool's (`pool`); and whether the environment it was
+  placed in by name is started for a person (`for_person`), with no claim,
+  or under Pilot's;
 - the brief its start sends, where it is placed with none (`brief`), and the
   rows the release locks before its Session's (`lock_release`);
 - the Blocks a move of it may hand to a person (`sides`), and what follows a
@@ -135,14 +137,32 @@ class SessionUse(ABC):
     kind: ClassVar[str]
     """Its Session Kind's code, by which the lookup finds it."""
 
-    gate: ClassVar[frozenset[HeldReason]]
-    """The gate's reasons that can hold its start, in no order."""
+    @abstractmethod
+    def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
+        """The gate's reasons that can hold the start of `session`, in no
+        order."""
 
-    in_store: ClassVar[bool]
-    """Whether its start takes the store as it stands, its Session holding
-    no Environment until then (design 3 §12), and the store's acts take it
-    while it holds none (design 7 decision 8); else it is placed in an
-    environment of its own (`pool`)."""
+    def in_store(self, db: Session, session: AgentSession) -> bool:
+        """Whether the start of `session` takes the store as it stands, its
+        Session holding no Environment until then (design 3 §12), which the
+        store's acts read in `takes_store`; else it is placed in an
+        environment of its own (`pool`), or in one by name. Never by
+        default."""
+        return False
+
+    def takes_store(self) -> ColumnElement[bool] | None:
+        """The condition a Session of its meets whose start takes the store
+        (`in_store`), for the store's acts, which take such a Session while
+        it holds no Environment (design 7 decision 8); None for a use none
+        of whose starts takes it."""
+        return None
+
+    def for_person(self, db: Session, session: AgentSession) -> bool:
+        """Whether the environment `session` was placed in by name is
+        brought up by Pilot's start for a person (`PersonStart`; F183.1,
+        DB 683), which takes no claim; else under Pilot's claim (D12). Never
+        by default."""
+        return False
 
     def paused(self, db: Session, session: AgentSession) -> bool:
         """Whether a pause holds the start of `session` now, read where its

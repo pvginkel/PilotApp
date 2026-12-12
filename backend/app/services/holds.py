@@ -87,7 +87,7 @@ def at_rest(
     ).one()
     if done_at is not None or archived or standing is ProjectState.FINISHED:
         return None
-    gate = use.gate
+    gate = use.gate(db, session)
     return held_reason(
         gate=gate,
         halted=None if HALTS.isdisjoint(gate) else halts.halted(db),

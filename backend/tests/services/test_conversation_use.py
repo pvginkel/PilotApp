@@ -85,10 +85,10 @@ class TestItsStart:
     def test_it_takes_the_store_and_never_the_pools(
         self, container: ServiceContainer, session: DbSession, project: Project
     ) -> None:
-        assert ConversationUse.in_store is True
-        assert (
-            ConversationUse(container).pool(session, _session(session, project)) is None
-        )
+        run = _session(session, project)
+
+        assert ConversationUse(container).in_store(session, run) is True
+        assert ConversationUse(container).pool(session, run) is None
 
     def test_its_caller_writes_its_turn(
         self, container: ServiceContainer, session: DbSession, project: Project

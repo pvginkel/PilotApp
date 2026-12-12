@@ -45,6 +45,7 @@ from app.schemas.timeline import HeldReason
 from app.services.brief_service import create_refused
 from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (
+    BRAIN_GATE,
     lock_project,
     project_changed,
     project_id_of,
@@ -65,8 +66,6 @@ class ProjectChatUse(SessionUse):
     """A project's chat, and a draft's definition chat."""
 
     kind = CHAT_KIND
-    gate = frozenset({HeldReason.STORE_UPDATE, HeldReason.CONTROLLER_UNREACHABLE})
-    in_store = True
 
     def __init__(self, container: "ServiceContainer", create_refusals_max: int) -> None:
         """The use of chats, telling the browsers through `container`'s bus
@@ -81,6 +80,18 @@ class ProjectChatUse(SessionUse):
         """
         self._container = container
         self._create_refusals_max = create_refusals_max
+
+    def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
+        """The store's update and the controller (`BRAIN_GATE`)."""
+        return BRAIN_GATE
+
+    def in_store(self, db: Session, session: AgentSession) -> bool:
+        """Always."""
+        return True
+
+    def takes_store(self) -> ColumnElement[bool]:
+        """Every Session of its kind."""
+        return AgentSession.kind_code == self.kind
 
     def scope(self, db: Session, session: AgentSession) -> Scope:
         """Its project's box (`project_scope`)."""

@@ -16,7 +16,11 @@ headless session, Pilot's MCP server handed to it with a token minted for it
 (`PilotServer`), and sends the brief, whose `202` starts the relay.
 `start_work_in` places one in an environment by name instead, its Session
 there from its birth (DB 344): its loop starts that environment and goes on
-from the headless create. The token's
+from the headless create. A Session of a use that brings the environment it
+was placed in up for a person (`SessionUse.for_person`), a chat's run, has it
+started by Pilot's start for a person (`PersonStart`), which takes no claim,
+rather than under the server's claim, the outage there holding it as any
+call the controller does not answer. The token's
 hash is the Session's from the commit that makes the create's controller
 session its own, before any Turn goes to that session. Each phase the
 start enters is a `server` record in no Turn (DB assertion 220), and each such
@@ -25,7 +29,10 @@ record rebuilds the current line in its transaction.
 A brain session's start, its rows written by its caller (`start_brain`), passes
 the gate as a work item's does, taking no slot; a chat's is never held for the
 pause, and a job's waits while another job of its project is before it
-(F59.2). A job is placed with no Turn: its brief is composed from the record
+(F59.2). So does a Session on no project, whose use answers the same: which
+reasons hold it, and whether it takes the store, are asked of each Session
+(`SessionUse.gate`, `SessionUse.in_store`); one that takes none is refused for
+no store. A job is placed with no Turn: its brief is composed from the record
 as it stands when it leaves the queue or the pause (F59), as its first Turn,
 its Work's switch the one that brief states (F54.7).
 Its environment is the store as it stands when its start takes one
@@ -182,6 +189,7 @@ from app.services.controller_client import (
 )
 from app.services.controller_outage import ControllerOutage
 from app.services.current_line import while_starting
+from app.services.environment_person_start import PersonStartFailed
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import ClaimedStart, EnvironmentService
 from app.services.environment_store import NO_STORE, EnvironmentStore
@@ -414,6 +422,9 @@ class _Pending:
     by name (DB 344)."""
     in_store: bool
     """Its use's start takes the store (`SessionUse.in_store`)."""
+    for_person: bool
+    """Its use's start brings the environment it was placed in by name up
+    for a person (`SessionUse.for_person`)."""
     controller_session: str | None
     token_hash: str
     """The hash of the token its controller session's create minted."""
@@ -765,11 +776,14 @@ class SessionStartService:
 
         Raises:
             InvalidOperationException: No controller is configured, or there
-                is no store
+                is no store for a start that takes it (`SessionUse.in_store`)
         """
         if not self._controller_configured:
             raise InvalidOperationException(operation, "no controller is configured")
-        if self._stores.store_id(db) is None:
+        if (
+            self._uses().of(session).in_store(db, session)
+            and self._stores.store_id(db) is None
+        ):
             raise InvalidOperationException(operation, NO_STORE)
         held = self._held(db, session)
         if held is None:
@@ -994,7 +1008,9 @@ class SessionStartService:
         has a bring-up of Pilot's still to settle, a create's, a reset's or a
         start's, has it awaited, never a second scheduled; any other has its
         environment started, one placed there by name among them, whose
-        environment is never taken, named or reset (DB 344).
+        environment is never taken, named or reset (DB 344), and which its use
+        may have started for a person (`SessionUse.for_person`) rather than
+        under Pilot's claim.
         """
         with scoped_session(self._container) as db:
             pending = _pending(db, self._uses(), session_id)
@@ -1114,16 +1130,11 @@ class SessionStartService:
                 )
                 .order_by(AgentSession.created_at, AgentSession.id)
             ).all()
-            halted = [
-                use.kind for use in self._uses() if not HALTS.isdisjoint(use.gate)
-            ]
             for owed in db.scalars(
-                select(AgentSession).where(
-                    AgentSession.kind_code.in_(halted),
-                    AgentSession.nudge_owed_at.is_not(None),
-                )
+                select(AgentSession).where(AgentSession.nudge_owed_at.is_not(None))
             ):
-                self._moved(db, owed)
+                if not HALTS.isdisjoint(self._uses().of(owed).gate(db, owed)):
+                    self._moved(db, owed)
         for session_id in held:
             if handle.stopping:
                 return
@@ -1626,7 +1637,7 @@ class SessionStartService:
             ):
                 self._phase(db, session.id, _bringing_up(db, use, session, environment))
             self._environments.clear_shutdown_timer(db, environment.id)
-        self._slots.took(use.gate)
+        self._slots.took(use.gate(db, session))
         after_commit(_LoopStart(self, session.id))
 
     def _stop(
@@ -1662,7 +1673,7 @@ class SessionStartService:
             )
         self._hand_to_timer(db, session)
         self._moved(db, session, state=True)
-        self._slots.left(session, before, self._uses().of(session).gate)
+        self._slots.left(session, before, self._uses().of(session).gate(db, session))
         logger.info("Session %s stopped by %s, %s", session.id, person.handle, before)
 
     def _stop_at_rest(
@@ -1989,8 +2000,10 @@ class SessionStartService:
 
     def _bring_up(self, session_id: uuid.UUID, pending: _Pending) -> bool:
         """The Session's environment brought up as its rows have it, and its
-        settle awaited (`run`); with none, the store where its use's start
-        takes it (`_in_store`), else the pool's (`_take`, `_create`). Returns
+        settle awaited (`run`): one it was placed in by name started for a
+        person where its use says so (`_start_for_person`); with none, the
+        store where its use's start takes it (`_in_store`), else the pool's
+        (`_take`, `_create`). Returns
         False when the Session moved on before it took an environment, one
         this run's create made for it stopped at once and left free, or before
         its reset.
@@ -2001,6 +2014,7 @@ class SessionStartService:
             EnvironmentStartFailed: It refused the start or the reset, or the
                 environment settled other than `stopped` after its stop or
                 other than `running` after its bring-up
+            PersonStartFailed: A start for a person failed
             ControllerUnreachable: The controller did not answer a call
             ExternalServiceException: The controller failed otherwise
         """
@@ -2018,7 +2032,9 @@ class SessionStartService:
                 return False
             self._environments.settle(env_id, self._claimed)
             return True
-        if pending.unreset:
+        if pending.for_person:
+            self._start_for_person(pending.env_id)
+        elif pending.unreset:
             if not self._named(session_id, pending.env_id):
                 return False
             self._environments.reset(pending.env_id, self._claimed)
@@ -2027,6 +2043,28 @@ class SessionStartService:
         else:
             self._environments.start(pending.env_id, self._claimed)
         return True
+
+    def _start_for_person(self, env_id: str) -> None:
+        """The environment brought up by Pilot's start for a person
+        (`PersonStart`), joining one under way, its use stamped, with no
+        claim (DB 683). A call the controller did not answer, before the
+        start was asked, during its bring-up or in a start it joined, is
+        the outage's here, which holds the Session, never a failure of the
+        start's own (F183.2).
+
+        Raises:
+            ControllerUnreachable: The controller did not answer a call
+            PersonStartFailed: The start failed otherwise, in the
+                controller's words (F183.4)
+        """
+        try:
+            self._container.environment_person_start().start(env_id).ended()
+        except PersonStartFailed as failure:
+            if failure.unanswered:
+                raise ControllerUnreachable(
+                    f"start environment {env_id}", failure.reason
+                ) from failure
+            raise
 
     def _in_store(self, session_id: uuid.UUID) -> bool:
         """The environment of a Session whose use's start takes the store
@@ -2287,7 +2325,7 @@ class SessionStartService:
             hand_over(db, handing, turn.ended_at)
         self._moved(db, session, state=True)
         self._hand_to_timer(db, session)
-        self._slots.left(session, SessionState.STARTING, use.gate)
+        self._slots.left(session, SessionState.STARTING, use.gate(db, session))
         follow_up = use.start_failed(db, session)
         if follow_up is not None:
             after_commit(_StartFailed(self, session_id, follow_up))
@@ -2371,7 +2409,7 @@ class SessionStartService:
         queue's, whether another job of its project is before it, `held`
         (`queued`)."""
         use = self._uses().of(session)
-        gate = use.gate
+        gate = use.gate(db, session)
         halted = None
         paused = False
         filled = None
@@ -2462,7 +2500,8 @@ def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending 
         and environment.server_started_at is not None
         and environment.started_pod_at is None,
         unreset=environment is not None and _unreset(db, use, session, environment),
-        in_store=use.in_store,
+        in_store=use.in_store(db, session),
+        for_person=use.for_person(db, session),
         controller_session=session.controller_session,
         token_hash=session.token_hash,
         conversation_id=session.conversation_id,
@@ -2491,7 +2530,7 @@ def _environment(db: Session, session: AgentSession) -> Environment | None:
 def _placed_by_name(db: Session, use: SessionUse, session: AgentSession) -> bool:
     """Whether the Session of the use `use` is placed in its Environment by
     name (DB 344): its start takes neither the store nor the pool's."""
-    return not use.in_store and use.pool(db, session) is None
+    return not use.in_store(db, session) and use.pool(db, session) is None
 
 
 def _unreset(
