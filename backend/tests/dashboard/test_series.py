@@ -68,7 +68,8 @@ def members(
     db: DbSession, project: Project, costs: Sequence[str]
 ) -> list[models.Session]:
     """A work item's Session for each cost, made a day after the one before
-    from 1 October 2026, with one Turn of that cost on its day."""
+    from 1 October 2026, with one Turn of that cost on its day, ended with
+    it."""
     made = []
     for day, cost in enumerate(costs):
         created = FIRST_DAY + timedelta(days=day)
@@ -77,8 +78,9 @@ def members(
             kind_code="work",
             cwd="/work/Example",
             token_hash=f"{day + 10:064d}",
-            state_code=SessionState.IDLE,
+            state_code=SessionState.ENDED,
             created_at=created,
+            ended_at=created + timedelta(minutes=10),
         )
         db.add(run)
         db.flush()
@@ -225,7 +227,9 @@ class TestOverTime:
             STARTED + timedelta(days=1),
         ]
         assert panel.band == (None, None, None)
-        assert panel.measure.median == 0.1
+        assert panel.measure.baseline is not None
+        assert panel.measure.baseline.median == 0.1
+        assert panel.measure.baseline.over == "3 conversations"
         assert not panel.cut
 
     def test_a_parts_dot_has_its_name(
@@ -402,7 +406,9 @@ class TestInOrder:
         found = _series(service, f"t=all&by=psession&p=order&f=psession:{runs[2].id}")
 
         assert [point.focus for point in found.points] == [False, False, True]
-        assert found.panels[0].measure.median == 1.5
+        baseline = found.panels[0].measure.baseline
+        assert baseline is not None
+        assert (baseline.median, baseline.over) == (1.5, "2 ended Pilot sessions")
 
     def test_a_dot_that_is_the_focus_is_marked_and_left_out_of_the_median(
         self, service: SeriesService, session: DbSession, project: Project
@@ -421,7 +427,11 @@ class TestInOrder:
             (runs[1].id, False),
             (runs[2].id, True),
         ]
-        assert panel.measure.median == 1.5
+        assert panel.measure.baseline is not None
+        assert (panel.measure.baseline.median, panel.measure.baseline.over) == (
+            1.5,
+            "2 ended Pilot sessions",
+        )
 
 
 class TestItemsBeforeTheRange:

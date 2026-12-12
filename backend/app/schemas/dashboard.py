@@ -505,9 +505,15 @@ class RowsMeasureSchema(BaseModel):
     )
     median: float | None = Field(
         description=(
-            "The median of its rows' values, the rows holding the focus left "
-            "out: the peers' median"
+            "The peers' median of its rows' values: never a row holding the "
+            "focus, a thing still running or the row of none, and of the "
+            "focus's role where it is a row of the By; null where no peer has "
+            "a value"
         )
+    )
+    over: str | None = Field(
+        description="What the median is over, in words, null with it",
+        examples=["3 ended Pilot sessions"],
     )
 
 

@@ -13015,8 +13015,23 @@
                 "type": "null"
               }
             ],
-            "description": "The median of its rows' values, the rows holding the focus left out: the peers' median",
+            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the median is over, in words, null with it",
+            "examples": [
+              "3 ended Pilot sessions"
+            ],
+            "title": "Over"
           },
           "refused": {
             "anyOf": [
@@ -13056,7 +13071,8 @@
           "stacks",
           "refused",
           "stand_in",
-          "median"
+          "median",
+          "over"
         ],
         "title": "RowsMeasureSchema",
         "type": "object"
@@ -22141,8 +22157,23 @@
                 "type": "null"
               }
             ],
-            "description": "The median of its rows' values, the rows holding the focus left out: the peers' median",
+            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the median is over, in words, null with it",
+            "examples": [
+              "3 ended Pilot sessions"
+            ],
+            "title": "Over"
           },
           "refused": {
             "anyOf": [
@@ -22182,7 +22213,8 @@
           "stacks",
           "refused",
           "stand_in",
-          "median"
+          "median",
+          "over"
         ],
         "title": "RowsMeasureSchema",
         "type": "object"
@@ -23474,7 +23506,7 @@
                 "type": "null"
               }
             ],
-            "description": "The median of its rows' values, the rows holding the focus left out: the peers' median",
+            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "outliers": {
@@ -23484,6 +23516,21 @@
             },
             "title": "Outliers",
             "type": "array"
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the median is over, in words, null with it",
+            "examples": [
+              "3 ended Pilot sessions"
+            ],
+            "title": "Over"
           },
           "refused": {
             "anyOf": [
@@ -23524,6 +23571,7 @@
           "refused",
           "stand_in",
           "median",
+          "over",
           "kind",
           "outliers",
           "band",

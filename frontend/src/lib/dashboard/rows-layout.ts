@@ -244,20 +244,17 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     };
   });
 
-  const focused = answer.rows.some((row) => row.focus);
-  const peers = focused ? "the peers' median: the rows less the focus's" : 'the median of the rows';
   const medians: Median[] = [];
   for (const column of columns) {
     if (column.median === null || column.measure.median === null) continue;
     const x = column.x0 + Math.min(column.median / column.max, 1) * barWidth;
     const words = column.relative ? `1× = ${figure(column.measure.format, column.measure.median)}` : `median ${column.words(column.median)}`;
     const half = measure(words, 10.5, 400) / 2;
-    const counted = answer.rows.filter((row) => !row.focus && row.values[column.j] !== null).length;
     medians.push({
       x,
       labelX: Math.max(column.x0 - 2 + half, Math.min(x, column.x0 + columnWidth - 12 - half)),
       words,
-      title: `${peers}, ${whole(counted)} with a figure`,
+      title: `the peers' median, over ${column.measure.over}`,
     });
   }
 

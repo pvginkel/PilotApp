@@ -16,8 +16,10 @@ it.
   row, by the first one's amount there, the largest first, then by the
   next's, past `COLORS` folded into one; the token kinds in their order.
   Each row splits each measure that stacks over those values.
-- A measure's `median` is the median of its rows' values, the rows that hold
-  the focus left out: the peers' median the Rows draw a tick at.
+- A measure's `baseline` is that of its rows' values on the peers' rule
+  (`things`): never a row that holds the focus, a thing still running or the
+  row of none, and of the focus's role where it is a row of the By; its
+  median the one the Rows draw a tick at.
 - A measure refused names why, and the measure that stands in for it where
   one does, whose values it then carries.
 - A threshold on the By's rows and the outlier rows' chip are judged on
@@ -40,7 +42,6 @@ it.
 from __future__ import annotations
 
 import re
-import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -75,6 +76,14 @@ from app.dashboard.statements import (
     stacks,
     statements,
 )
+from app.dashboard.things import (
+    Baseline,
+    Peers,
+    Standing,
+    part_of,
+    peers,
+    standings,
+)
 
 ROWS = 2_000
 """The rows an answer carries at most."""
@@ -108,7 +117,7 @@ class Measure:
     grain: str | None
     stacks: bool
     refused: str | None
-    median: float | None
+    baseline: Baseline | None
     stand_in: StandIn | None = None
 
 
@@ -225,7 +234,8 @@ def answered(
     """The plan's statements run on `db` and their rows judged: the shaper
     holding the rows a threshold or the outlier rows' chip keeps, where they
     keep fewer than all with the All row of the statements over items and of
-    medians answered again from them; and every value of the By the
+    medians answered again from them, and the standing of each thing the
+    rows kept are, the focus's among them; and every value of the By the
     statements read, those dropped among them."""
     shaper = Shaper(catalogue, found, address)
     shaper.take(ran(db, statements(found, catalogue)))
@@ -236,6 +246,16 @@ def answered(
         for statement in statements(narrowed, catalogue):
             if isinstance(statement, Items):
                 shaper.whole(statement, db.execute(statement.select).all())
+    part = part_of(catalogue, catalogue.dimension(found.by))
+    focus = found.focus
+    shaper.standings = standings(
+        db,
+        part,
+        {
+            *shaper.rows,
+            *([focus.key] if focus is not None and focus.dimension == part.key else []),
+        },
+    )
     return shaper, read
 
 
@@ -259,6 +279,8 @@ class Shaper:
         self.all = _Taken()
         """The All row the statements over items and of medians give."""
         self.names: dict[Value, Any] = {}
+        self.standings: dict[Value, Standing] = {}
+        """The standing of each thing the By's values are."""
 
     def take(self, answers: Sequence[tuple[Statement, Sequence[Any]]]) -> None:
         """What the statements give."""
@@ -383,9 +405,15 @@ class Shaper:
             state.measures,
             {key: one.axis for key, one in self.rows.items()},
         )
-        peers = [row for row in rows if not row.focus]
+        among = peers(part_of(self.catalogue, by), self.plan.focus, self.standings)
         measures = tuple(
-            self.measure(index, measured, stacked[index], peers)
+            self.measure(
+                index,
+                measured,
+                stacked[index],
+                among,
+                [row for row in rows if among.holds(row.key, row.focus)],
+            )
             for index, measured in enumerate(self.plan.measures)
         )
         total = self.line(whole, color, stacked, False)
@@ -628,10 +656,12 @@ class Shaper:
         index: int,
         measured: Planned | PlannedRatio,
         stacks_: bool,
+        among: Peers,
         peers: Sequence[ByRow],
     ) -> Measure:
-        known = [value for row in peers if (value := row.values[index]) is not None]
-        median = statistics.median(known) if known else None
+        baseline = among.baseline(
+            [value for row in peers if (value := row.values[index]) is not None]
+        )
         if isinstance(measured, PlannedRatio):
             numerator, denominator = measured.numerator, measured.denominator
             if isinstance(measured.measure, RatioKey):
@@ -655,7 +685,7 @@ class Shaper:
                 grain=None,
                 stacks=False,
                 refused=numerator.refused or denominator.refused,
-                median=median,
+                baseline=baseline,
                 stand_in=StandIn(
                     measure_key(
                         WrittenRatio(label, numerator.answered, denominator.answered)
@@ -675,7 +705,7 @@ class Shaper:
             grain=measured.grain,
             stacks=stacks_,
             refused=measured.refused,
-            median=median,
+            baseline=baseline,
             stand_in=None
             if measured.stand_in is None
             else StandIn(simple_key(measured.stand_in), answered.label),

@@ -44,9 +44,12 @@ from sqlalchemy import (
     any_,
     case,
     cast,
+    exists,
     extract,
     func,
     literal,
+    or_,
+    select,
 )
 
 from app.dashboard.catalogue import (
@@ -56,6 +59,7 @@ from app.dashboard.catalogue import (
     Path,
     Row,
     Start,
+    Thing,
     Value,
 )
 from app.dashboard.facts import (
@@ -67,9 +71,19 @@ from app.dashboard.facts import (
     unit_join,
     version_join,
 )
-from app.models import Component, Session, Transcript, Turn, WorkUnit, WorkUnitKind
+from app.models import (
+    Component,
+    Item,
+    Project,
+    Session,
+    Transcript,
+    Turn,
+    WorkUnit,
+    WorkUnitKind,
+)
 from app.models.reference import (
     ChatKind,
+    ProjectState,
     StandaloneChatKind,
     TurnCause,
     WorkTrigger,
@@ -129,6 +143,28 @@ _SESSIONS = Session.__table__
 _TURNS = Turn.__table__
 _THREADS = Transcript.__table__
 _UNITS = WorkUnit.__table__
+_PROJECTS = Project.__table__
+_ITEMS = Item.__table__
+
+_PROJECT = Thing(
+    key=_PROJECTS.c.id,
+    ended=_PROJECTS.c.state_code == ProjectState.FINISHED.value,
+)
+"""A project has ended once it is finished."""
+
+_SESSION = Thing(
+    key=_SESSIONS.c.id,
+    ended=or_(
+        _SESSIONS.c.ended_at.is_not(None),
+        exists(
+            select(_ITEMS.c.id).where(
+                _ITEMS.c.id == _SESSIONS.c.id, _ITEMS.c.done_at.is_not(None)
+            )
+        ),
+    ),
+)
+"""A Session of Pilot's has ended once it is closed, or once the work item
+it runs, which has its id, is done."""
 
 _SESSION_START = Start(
     path=lambda row: row.to("session").c.created_at,
@@ -254,7 +290,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             next="psession",
             next_null="sitting",
             figures=_ITEM_FIGURES,
-            focus=True,
+            thing=_PROJECT,
         ),
         Dimension(
             key="psession",
@@ -272,7 +308,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             next="pturn",
             next_null="conversation",
             figures=_ITEM_FIGURES,
-            focus=True,
+            thing=_SESSION,
         ),
         Dimension(
             key="pturn",
@@ -834,7 +870,12 @@ def kind_dimension(kind: WorkUnitKind, key: str, below: str, hops: int) -> Dimen
         next=below,
         next_null="work_unit",
         figures=_ITEM_FIGURES,
-        focus=True,
+        thing=Thing(
+            key=_UNITS.c.id,
+            ended=_UNITS.c.ended_at.is_not(None),
+            kept=_UNITS.c.kind_code == kind.code,
+            role=_UNITS.c.role,
+        ),
     )
 
 

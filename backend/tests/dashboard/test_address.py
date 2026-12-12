@@ -3,7 +3,6 @@ form, an entry's focus filled in from the record (F166.1), and its time
 range fixed on request."""
 
 import time
-import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -24,7 +23,7 @@ from app.models import Project, QuotaWeek, User
 from app.services.container import ServiceContainer
 from app.services.quota_week_service import Period
 from tests.support.dashboard import Record, catalogue, labelled, record, sent
-from tests.support.labels import DISH, declared, kinds
+from tests.support.labels import DISH, declared, kinds, work_unit
 
 THIS = datetime(2026, 11, 19, 10, tzinfo=UTC)
 LAST = THIS - timedelta(days=7)
@@ -201,12 +200,13 @@ class TestEntry:
         declared(session, models.WorkUnitKind, "garnish")
         session.add(models.WorkUnitKindNesting(inner_code="garnish", outer_code=DISH))
         session.flush()
+        garnish = work_unit(session, "kitchen|Parsley", "garnish").id
 
-        found = service.address("f=garnish:7")
+        found = service.address(f"f=garnish:{garnish}")
 
         assert found.address == (
             "#dash/t=all&by=conversation&m=cost.sum&m=misses.sum"
-            "&dr=garnish:7@garnish&col=none&f=garnish:7"
+            f"&dr=garnish:{garnish}@garnish&col=none&f=garnish:{garnish}"
         )
 
     def test_its_read_runs_under_the_engines_bounds(
@@ -215,14 +215,22 @@ class TestEntry:
         with sent(session) as statements:
             service.address(f"f=project:{worked.project.id}")
 
-        at = statements.index("SET TRANSACTION READ ONLY")
-        assert statements[at + 1].startswith("SELECT DISTINCT")
-        assert statements[at + 2].startswith("ROLLBACK")
+        reads = [
+            at
+            for at, one in enumerate(statements)
+            if one == "SET TRANSACTION READ ONLY"
+        ]
+        assert len(reads) == 2
+        known, entry = reads
+        assert statements[known + 1].startswith("SELECT projects.id")
+        assert statements[known + 2].startswith("ROLLBACK")
+        assert statements[entry + 1].startswith("SELECT DISTINCT")
+        assert statements[entry + 2].startswith("ROLLBACK")
 
     def test_one_the_record_holds_nothing_of_takes_all_time(
-        self, service: AddressService
+        self, service: AddressService, project_session: models.Session
     ) -> None:
-        key = uuid.uuid4()
+        key = project_session.id
 
         found = service.address(f"f=psession:{key}")
 
@@ -236,9 +244,9 @@ class TestEntry:
         )
 
     def test_a_focus_with_more_beside_it_is_no_entry(
-        self, service: AddressService
+        self, service: AddressService, project: Project
     ) -> None:
-        key = uuid.uuid4()
+        key = project.id
 
         assert service.address(f"f=project:{key}&t=all").address == (
             f"#dash/t=all&by=project&m=cost.sum&col=none&f=project:{key}"
@@ -247,6 +255,22 @@ class TestEntry:
     def test_one_that_is_no_focus_is_refused(self, service: AddressService) -> None:
         with pytest.raises(StateRefusedException):
             service.address("f=slice:x")
+
+    def test_a_key_no_thing_has_is_refused_with_the_nearest(
+        self, service: AddressService, worked: Record
+    ) -> None:
+        written = str(worked.work.id)
+        near = written[:-1] + ("0" if written[-1] != "0" else "1")
+
+        with pytest.raises(StateRefusedException) as refused:
+            service.address(f"f=psession:{near}&t=all")
+
+        assert refused.value.message.splitlines() == [
+            "Cannot read the view because its state has 1 fault.",
+            f'- f=psession:{near}: no Pilot session has the key "{near}". '
+            f'Did you mean "{written}"?',
+            "A focus reads f=<dimension>:<key>, as in f=project:<id>.",
+        ]
 
 
 ANSWERS: dict[str, Callable[[ServiceContainer, Record, str], object]] = {

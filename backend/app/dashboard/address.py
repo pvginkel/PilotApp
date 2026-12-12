@@ -1,6 +1,7 @@
 """A view's address (F159): `#dash/<state>`, a state read and checked
-(`reading`) and written back in its normal form, the one a chat links; an
-entry's focus filled in from the record; and its time range fixed on
+(`reading`) and written back in its normal form, the one a chat links; a
+focus's key held to the things of its part; an entry's focus filled in from
+the record; and its time range fixed on
 request, "this quota week" written as the week's own key and "the last 7
 days" as its two dates, so that a link shows the time an answer was about.
 """
@@ -17,9 +18,11 @@ from app.dashboard.assembly import CatalogueService
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue
 from app.dashboard.reading import WEEK, Checked, is_entry, read
+from app.dashboard.refusal import refused
 from app.dashboard.state import (
     PREFIX,
     Between,
+    Focus,
     Level,
     Preset,
     Simple,
@@ -29,6 +32,7 @@ from app.dashboard.state import (
     look,
     write,
 )
+from app.dashboard.things import unknown
 from app.services.quota_week_service import Period, quota_weeks
 
 ENTRY_MEASURES = (Simple("cost", "sum"), Simple("misses", "sum"))
@@ -95,6 +99,8 @@ class AddressService:
         catalogue = self.catalogue_service.catalogue(self.db)
         weeks = self.weeks()
         checked = read(written, catalogue, weeks)
+        if checked.state.focus is not None:
+            self.known(catalogue, checked.state.focus, deadline)
         if is_entry(written):
             checked = self.entry(catalogue, checked, deadline)
         state = checked.state
@@ -109,6 +115,15 @@ class AddressService:
             weeks,
             deadline,
         )
+
+    def known(self, catalogue: Catalogue, focus: Focus, deadline: float) -> None:
+        """`StateRefusedException` where no thing of the focus's part has its
+        key, naming the nearest keys; its read runs under the engine's
+        bounds, before `deadline`."""
+        with self.bounds.read(self.db, deadline) as db:
+            fault = unknown(db, catalogue.dimension(focus.dimension), focus)
+        if fault is not None:
+            raise refused([fault])
 
     def weeks(self) -> tuple[Period, ...]:
         """The quota weeks the record holds, in the order they start."""

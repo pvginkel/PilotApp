@@ -7,7 +7,7 @@
     "A state in lanes has its lanes in its query too: the fact a lane's rows are, the gap from which one is a wait, the dimension its runs are colored by, and the read of each lane's span, of its runs, of its waits and of its events, each with the fact it reads.",
     "A state that names the row selected, the items' grain or an opened item has its items in its query too: their grain, the row selected and the item opened as written, and the read of their rows, an opened event's Call aside, which the record gives; and where the opened item is a conversation, the read of its calls.",
     "An entry with a fault has the refusal's exact text, a line an item.",
-    "The backend's suite reads every entry through GET /api/dashboard/address's service (tests/dashboard/test_states.py), on the suite's database, whose quota weeks start on 2 January 2025."
+    "The backend's suite reads every entry through GET /api/dashboard/address's service (tests/dashboard/test_states.py), on the suite's database, whose quota weeks start on 2 January 2025 and which holds the Pilot session 5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2b, with no Call."
   ],
   "states": [
     {
@@ -1376,6 +1376,15 @@
           }
         ]
       }
+    },
+    {
+      "about": "A focus no thing has, with the nearest key",
+      "state": "f=psession:5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2c&by=pturn",
+      "refusal": [
+        "Cannot read the view because its state has 1 fault.",
+        "- f=psession:5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2c: no Pilot session has the key \"5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2c\". Did you mean \"5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2b\"?",
+        "A focus reads f=<dimension>:<key>, as in f=project:<id>."
+      ]
     },
     {
       "about": "The look-only parts",

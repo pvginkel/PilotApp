@@ -139,6 +139,20 @@ class Start:
 
 
 @dataclass(frozen=True)
+class Thing:
+    """Where a part's things are, a view's focus and a data tool's `thing`,
+    `<dimension>:<key>`: `key` a thing's key on their own table, `kept` the
+    rows of that table that are the part's things; `ended` whether one has
+    ended, and `role` its role where the part's things have one, which the
+    peers of a thing share (`peers`)."""
+
+    key: ColumnElement[Any]
+    ended: ColumnElement[bool]
+    kept: ColumnElement[bool] | None = None
+    role: ColumnElement[Any] | None = None
+
+
+@dataclass(frozen=True)
 class Value:
     """One value of a dimension's closed list: a row of a vocabulary of the
     record, or a value Pilot's code declares. `line` says what it is and
@@ -184,9 +198,9 @@ class Dimension:
     shows: tuple[str, ...] = ()
     """A part's alone: the figures an item of it carries and, on an item
     that is one row of a fact, the dimensions shown with it."""
-    focus: bool = False
-    """A part's alone: whether a view is opened on one of its values, the
-    piece of work a state's `f=` names."""
+    thing: Thing | None = None
+    """A part's alone: where its things are, where a view is opened on one
+    of its values, the piece of work a state's `f=` names."""
     unit: Literal["day", "quota_week"] | None = None
     """A time dimension's alone: the span of time one of its values is, a
     day in the zone or a quota week; none where its values come round
@@ -203,6 +217,12 @@ class Dimension:
     every row of the values given passes, which PostgreSQL reads by an index
     where the path reads another table, so that a read narrowed to a few
     values reads only their rows."""
+
+    @property
+    def focus(self) -> bool:
+        """Whether a view is opened on one of its values: a part with
+        things."""
+        return self.thing is not None
 
 
 @dataclass(frozen=True)

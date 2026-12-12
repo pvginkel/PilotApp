@@ -1129,7 +1129,8 @@ def _measure(measure: Measure) -> dict[str, Any]:
         "stand_in": None
         if measure.stand_in is None
         else StandInSchema(key=measure.stand_in.key, label=measure.stand_in.label),
-        "median": measure.median,
+        "median": None if measure.baseline is None else measure.baseline.median,
+        "over": None if measure.baseline is None else measure.baseline.over,
     }
 
 

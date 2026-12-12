@@ -31,15 +31,14 @@ them, with what a series draws besides.
   those of the unit of the same role before it, at the unit's start, else
   its first Call's moment: those within the span of the axis, the latest
   `MARKERS` of each kind; none on a time whose values come round again.
-- A panel's **median**, its dashed line, is that of its points or its dots,
-  those holding the focus left out.
+- A panel's **median**, its dashed line, is its points' or its dots' baseline
+  on the peers' rule (`things`), as the rows' is.
 - Times are instants, which the page writes: a member's place, a week's or
   a day's span, a dot's and a marker's moment.
 """
 
 from __future__ import annotations
 
-import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -79,6 +78,7 @@ from app.dashboard.rows import (
 from app.dashboard.state import Roll, Sort, Value, measure_key
 from app.dashboard.statements import Read, read_described
 from app.dashboard.strip import strip_read
+from app.dashboard.things import Peers, part_of, peers, standings
 
 DOTS = 4_000
 """The dots a panel draws at most."""
@@ -288,11 +288,14 @@ class _Drawer:
         rows = shaper.shaped(Sort("asc", "axis"), every=True)
         on = [row for row in rows.rows if row.key is not None]
         points = tuple(self.point(row, shaper) for row in on[:ROWS])
+        among = peers(
+            part_of(self.catalogue, self.by), self.state.focus, shaper.standings
+        )
         start = start_of(self.plan.window) if on_a_line(self.by) else None
         members = self.members_before(start, read) if start is not None else {}
         roles = self.roles(points)
         panels = tuple(
-            self.panel(index, measured, rows, points, start, members, roles)
+            self.panel(index, measured, rows, points, start, members, roles, among)
             for index, measured in enumerate(self.plan.measures)
         )
         return Series(
@@ -355,6 +358,7 @@ class _Drawer:
         start: datetime | None,
         members: Mapping[int, list[float]],
         roles: Sequence[str | None],
+        among: Peers,
     ) -> Panel:
         drawn = kind(measured, self.by)
         measure = rows.measures[index]
@@ -365,10 +369,12 @@ class _Drawer:
         return Panel(
             measure=replace(
                 measure,
-                median=_median(
-                    value
-                    for point, value in zip(points, values, strict=True)
-                    if not point.focus
+                baseline=among.baseline(
+                    [
+                        value
+                        for point, value in zip(points, values, strict=True)
+                        if value is not None and among.holds(point.key, point.focus)
+                    ]
                 ),
             ),
             kind=drawn,
@@ -389,9 +395,31 @@ class _Drawer:
         dots, cut = self.dots(planned, points)
         values = [dot.value for dot in dots]
         before = self.items_before(planned, start, dots) if start is not None else []
+        assert planned.grain is not None
+        grain = self.catalogue.dimension(planned.grain)
+        focus = self.state.focus
+        among = peers(
+            grain,
+            focus,
+            standings(
+                self.db,
+                grain,
+                {
+                    *(dot.key for dot in dots),
+                    *(
+                        [focus.key]
+                        if focus is not None and focus.dimension == grain.key
+                        else []
+                    ),
+                },
+            ),
+        )
         return Panel(
             measure=replace(
-                measure, median=_median(dot.value for dot in dots if not dot.focus)
+                measure,
+                baseline=among.baseline(
+                    [dot.value for dot in dots if among.holds(dot.key, dot.focus)]
+                ),
             ),
             kind="items",
             outliers=_outlying(values, [dot.role for dot in dots]),
@@ -642,11 +670,6 @@ def _outlying(
     return tuple(
         sorted(place for judged in among.values() for place in outliers(judged))
     )
-
-
-def _median(values: Any) -> float | None:
-    known = [value for value in values if value is not None]
-    return statistics.median(known) if known else None
 
 
 def _number(value: Decimal | float | int) -> float:

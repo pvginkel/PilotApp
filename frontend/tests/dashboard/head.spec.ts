@@ -446,7 +446,7 @@ test.describe('Relative', () => {
     dashboard,
   }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=psession&m=cost.sum&${chip}&col=none`)}`);
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     const entries = await historyLength(page);
     const reads = dashboard.rowsReads();
@@ -454,8 +454,8 @@ test.describe('Relative', () => {
     await dashboard.relative.click();
 
     await expect(dashboard.relative).toHaveAttribute('aria-pressed', 'true');
-    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['1.0×']);
-    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none&rel=1`);
+    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['1.4×']);
+    expect(stateOf(page)).toBe(`t=all&by=psession&m=cost.sum&${chip}&col=none&rel=1`);
     await dashboard.relative.click();
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     expect(await historyLength(page)).toBe(entries);

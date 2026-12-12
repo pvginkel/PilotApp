@@ -171,8 +171,8 @@ function answer(more: Partial<Rows> = {}): Rows {
     notes: [],
     by: { key: 'project', label: 'Project', group: 'part' },
     measures: [
-      { key: 'cost.sum', label: 'Cost', format: 'usd', aggregate: 'sum', grain: null, median: 1, refused: null, stand_in: null, stacks: true },
-      { key: 'calls.count', label: 'Calls', format: 'count', aggregate: 'count', grain: null, median: 2, refused: null, stand_in: null, stacks: false },
+      { key: 'cost.sum', label: 'Cost', format: 'usd', aggregate: 'sum', grain: null, median: 1, over: '2 values of Model', refused: null, stand_in: null, stacks: true },
+      { key: 'calls.count', label: 'Calls', format: 'count', aggregate: 'count', grain: null, median: 2, over: '2 values of Model', refused: null, stand_in: null, stacks: false },
     ],
     color: {
       key: 'source',

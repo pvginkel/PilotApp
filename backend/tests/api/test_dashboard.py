@@ -720,8 +720,8 @@ class TestGetAddress:
         assert body["address"].startswith("#dash/t=wk,")
         assert body["address"].endswith("&by=project&m=cost.sum&col=none")
 
-    def test_it_fills_in_an_entry(self, client: FlaskClient) -> None:
-        key = "5b0e6a4c-2f4a-4d7e-9b1e-0c3f0c7c1a2b"
+    def test_it_fills_in_an_entry(self, client: FlaskClient, project: Project) -> None:
+        key = project.id
 
         body = client.get(
             ADDRESS, query_string={"state": f"f=project:{key}"}

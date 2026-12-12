@@ -23,10 +23,12 @@ from app.dashboard import assembly
 from app.dashboard import rows as rows_module
 from app.dashboard.rows import ByRow, ColorValue, Rows, RowsService, StandIn
 from app.dashboard.state import Sort
+from app.dashboard.things import Baseline
 from app.exceptions import QueryRefusedException, StateRefusedException
 from app.models import Project, User
 from app.services.container import ServiceContainer
 from tests.support.dashboard import Labelled, Record, labelled, record, sent
+from tests.support.labels import work_unit
 from tests.support.transcripts import OPUS, STARTED
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -436,14 +438,90 @@ class TestAnswer:
         assert (recipe.label, recipe.focus) == ("Recipe box", True)
 
     def test_a_row_holding_the_focus_is_marked_and_no_peer(
-        self, service: RowsService, worked: Record
+        self, service: RowsService, session: DbSession, worked: Record
     ) -> None:
+        worked.chat.ended_at = worked.work.ended_at = STARTED + timedelta(days=2)
+        session.flush()
+
         found = _rows(service, f"t=all&by=psession&f=psession:{worked.work.id}")
 
         rows = _by_key(found)
         assert rows[worked.work.id].focus is True
         assert rows[worked.chat.id].focus is False
-        assert found.measures[0].median == pytest.approx((0.75 + 0.05) / 2)
+        assert found.measures[0].baseline == Baseline(
+            0.75, 0.75, 0.75, 1, "1 ended Pilot session"
+        )
+
+
+@pytest.mark.usefixtures("worked")
+class TestPeers:
+    def test_the_median_is_over_the_ended_things_with_their_quartiles(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        worked.chat.ended_at = worked.work.ended_at = STARTED + timedelta(days=2)
+        session.flush()
+
+        found = _rows(service, "t=all&by=psession")
+
+        assert found.measures[0].baseline == Baseline(
+            pytest.approx((1.85 + 0.75) / 2),
+            pytest.approx(0.75 + (1.85 - 0.75) / 4),
+            pytest.approx(0.75 + (1.85 - 0.75) * 3 / 4),
+            2,
+            "2 ended Pilot sessions",
+        )
+
+    def test_a_thing_still_running_and_the_row_of_none_are_no_peers(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        worked.chat.ended_at = STARTED + timedelta(days=2)
+        session.flush()
+
+        found = _rows(service, "t=all&by=psession")
+
+        assert {row.key for row in found.rows} == {
+            worked.work.id,
+            worked.chat.id,
+            None,
+        }
+        assert found.measures[0].baseline == Baseline(
+            0.75, 0.75, 0.75, 1, "1 ended Pilot session"
+        )
+
+    def test_none_where_no_thing_has_ended(self, service: RowsService) -> None:
+        assert _rows(service, "t=all").measures[0].baseline is None
+
+    def test_a_dimension_of_no_things_has_every_value_but_none(
+        self, service: RowsService
+    ) -> None:
+        found = _rows(service, "t=all&by=sitting")
+
+        assert found.measures[0].baseline is not None
+        assert found.measures[0].baseline.count == len(
+            [row for row in found.rows if row.key is not None]
+        )
+
+    def test_a_focus_of_the_by_takes_its_roles_peers(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        units = labelled(session, worked)
+        other = work_unit(
+            session,
+            "kitchen|Dinner|Salad",
+            "course",
+            part_of=units.menu,
+            role="waiter",
+            ended_at=STARTED + timedelta(days=2),
+        )
+        units.course.ended_at = STARTED + timedelta(days=2)
+        session.flush()
+
+        every = _rows(service, "t=all&by=course")
+        focused = _rows(service, f"t=all&by=course&f=course:{other.id}")
+
+        assert every.measures[0].baseline is not None
+        assert every.measures[0].baseline.over == "1 ended Course"
+        assert focused.measures[0].baseline is None
 
     def test_a_time_key_is_an_instant(
         self, service: RowsService, worked: Record
@@ -966,8 +1044,9 @@ class TestBounded:
             next(one for one in statements[at:] if one.startswith("ROLLBACK"))
         )
         read = statements[at + 1 : ended]
-        assert len(read) == 2
+        assert len(read) == 3
         assert all(one.startswith("SELECT") for one in read)
+        assert read[-1].endswith("WHERE projects.id = ANY (%(param_2)s::UUID[])")
 
     @pytest.mark.usefixtures("many")
     def test_one_past_the_limit_on_temporary_files_is_refused(

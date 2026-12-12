@@ -60,13 +60,14 @@ test.describe('A view', () => {
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18', '3', '1']);
     await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$1.11', '13', '4']);
     await expect(dashboard.times).toHaveCount(0);
-    await expect(dashboard.medians).toHaveText(['median $1.14', 'median 8', 'median 2.5']);
+    // Neither project has finished, so neither is a peer and no median is drawn.
+    await expect(dashboard.medians).toHaveCount(0);
 
     await expect(dashboard.tab).toHaveText('Project');
     await expect(dashboard.toolbar.getByRole('button', { name: /refresh/i })).toHaveCount(0);
   });
 
-  test('of one measure gives each row its share of All, and Relative reads each figure as a multiple of the median, asking nothing', async ({
+  test('of one measure gives each row its share of All, and Relative reads each figure as a multiple of the peers’ median, asking nothing', async ({
     page,
     people,
     projects,
@@ -75,18 +76,20 @@ test.describe('A view', () => {
     dashboard,
   }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
-    const state = `t=all&by=project&m=cost.sum&${chip}&col=none`;
+    // The tally's three Pilot sessions have ended, so each is a peer of the others.
+    const state = `t=all&by=psession&m=cost.sum&${chip}&col=none`;
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(state)}`);
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
-    await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$1.11 · 48%']);
+    await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$0.25 · 11%']);
+    await expect(dashboard.medians).toHaveText(['median $0.86']);
     const rowsReads = dashboard.rowsReads();
 
     await dashboard.go(dashboardAddress(`${state}&rel=1`));
 
-    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['1.0×']);
-    await expect(dashboard.all).toContainText('All · 2 (absolute)');
+    await expect(dashboard.values(dashboard.rows.first())).toHaveText(['1.4×']);
+    await expect(dashboard.all).toContainText('All · 3 (absolute)');
     await expect(dashboard.allValues).toHaveText(['$2.29']);
-    await expect(dashboard.medians).toHaveText(['1× = $1.14']);
+    await expect(dashboard.medians).toHaveText(['1× = $0.86']);
     await page.evaluate(() => undefined);
     expect(rowsReads()).toEqual([]);
   });

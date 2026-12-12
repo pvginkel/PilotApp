@@ -171,9 +171,11 @@ def quoted(words: Iterable[str]) -> list[str]:
     return [f'"{word}"' for word in words]
 
 
-def distance(one: str, other: str) -> int:
+def distance(one: str, other: str, most: int | None = None) -> int:
     """The edits from one to the other, a swap of two neighbouring letters
-    counting as one (the optimal string alignment distance)."""
+    counting as one (the optimal string alignment distance); past `most`,
+    `most + 1` as soon as it is clear, so that many names are compared
+    quickly."""
     rows = [list(range(len(other) + 1))]
     for i, mine in enumerate(one, start=1):
         row = [i]
@@ -184,6 +186,8 @@ def distance(one: str, other: str) -> int:
                 best = min(best, rows[-2][j - 2] + 1)
             row.append(best)
         rows.append(row)
+        if most is not None and min(*rows[-1], *rows[-2]) > most:
+            return most + 1
     return rows[-1][-1]
 
 
@@ -195,7 +199,9 @@ def nearest(written: str, names: Iterable[str]) -> tuple[str, ...]:
     allowed = min(MOST_EDITS, max(1, len(written) // 3))
     found = []
     for place, name in enumerate(dict.fromkeys(names)):
-        edits = distance(written.lower(), name.lower())
+        if abs(len(name) - len(written)) > allowed:
+            continue
+        edits = distance(written.lower(), name.lower(), allowed)
         if edits <= allowed and edits < max(len(written), len(name)):
             found.append((edits, place, name))
     return tuple(name for _, _, name in sorted(found)[:NEAREST])
