@@ -2,8 +2,8 @@
  * A row's buttons in the Environments popup (F177.6): KubeCoder's lifecycle slot (`env-actions.ts`),
  * by state: running Stop; stopped Start; error Retry and Kill; provisioning, starting and stopping
  * Kill; deleting none. Each is its command's icon and title, "Stop Environment", named
- * "<title>: <name>". Start and Retry are Pilot's one start for a person (`use-env-starts.ts`),
- * neither offered while one waits on KubeCoder's answer. Stop and Kill are presses that write
+ * "<title>: <name>". Start and Retry are Pilot's one start for a person (`use-env-starts.ts`), Start
+ * not offered while one waits on KubeCoder's answer, as KubeCoder's list marks Start alone. Stop and Kill are presses that write
  * (F148), POST /api/environments/<env_id>/stop and /kill: disabled at once, the spinner after a
  * third of a second, until the controller answers. Each reads Pilot's warnings on it first
  * (F177.9), the same press: Kill asks first in the app's one question (F177.8), "Kill <name>?" over
@@ -105,7 +105,8 @@ export function RowActs({ environment, starting, onStart, more, testId }: RowAct
     kill: (env_id) => kill.mutateAsync({ path: { env_id } }),
   };
 
-  const verbs = LIFECYCLE_SLOT[environment.status].filter((verb) => !(starting && (verb === 'start' || verb === 'retry')));
+  // KubeCoder's list marks Start alone: a Retry waiting keeps Retry offered.
+  const verbs = LIFECYCLE_SLOT[environment.status].filter((verb) => !(starting && verb === 'start'));
   return (
     <span ref={row} className="ek-acts">
       {verbs.map((verb) => {

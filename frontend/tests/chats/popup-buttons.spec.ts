@@ -234,6 +234,38 @@ test.describe("The popup's row buttons", () => {
     await expect.poll(() => popup.verbs(id)).toEqual(['start']);
   });
 
+  test("a Retry waiting on KubeCoder's answer keeps the error's icon and Retry offered, as KubeCoder's list marks Start alone", async ({
+    people,
+    controller,
+    chatScreen,
+    toastHelper,
+    page,
+  }) => {
+    await people.signIn();
+    const id = await add(controller, envId(), 'error');
+    await chatScreen.open();
+    await chatScreen.envs.click();
+    const popup = chatScreen.popup;
+    const icon = popup.env(id).locator('svg.ek-state');
+    await expect(icon).toHaveAttribute('data-icon', 'error');
+
+    // KubeCoder refuses it at the node's cap, the room Pilot makes there tried, so that it stays in error.
+    await controller.capped();
+    const restore = await slowNetwork(page, 3_000);
+    await popup.env(id).hover();
+    const asked = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === `/api/environments/${id}/start`);
+    await popup.button(id, 'retry').click();
+    await asked;
+    await expect(icon).toHaveAttribute('data-icon', 'error');
+    expect(await popup.verbs(id)).toEqual(['retry', 'kill']);
+
+    const refused = formEvent(page, 'retry', id, 'error');
+    await restore();
+    await refused;
+    await toastHelper.expectErrorToast(`Could not retry ${id} — ${CAPPED}`);
+    await expect(icon).toHaveAttribute('data-icon', 'error');
+  });
+
   test('Retry on one in error starts it again, as Start does', async ({ people, controller, chatScreen, page }) => {
     await people.signIn();
     const id = await add(controller, envId(), 'error');

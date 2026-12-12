@@ -3,7 +3,8 @@
  * POST /api/environments/<env_id>/start, which stamps its use and answers once KubeCoder has
  * accepted the start, at once for one found running. Until then the start is pending, a mark of the
  * browser's kept here and not in the popup, so that it goes on if the popup closes and shows again
- * as it opens: the row's icon a loader turning in grey and no second Start or Retry offered. A
+ * as it opens: a stopped row's icon a loader turning in grey and no second Start offered, KubeCoder's
+ * list marking Start alone, so that a Retry waiting keeps the error's icon and Retry. A
  * start KubeCoder has not accepted within the route's wait, `waiting`, stays pending until its end,
  * `environment_start_ended`, listened for before the ask since it may come before the answer; a
  * stream that comes up again while one waits asks again, which joins the start or answers the end

@@ -25,7 +25,7 @@
  * and always on a touch screen; hidden, they take no room, so that the "M" stands at the row's end.
  * No row is selected: a row never takes the focus, a click on it does nothing, and it is tinted
  * under the pointer and while its menu is open. Its tooltip is KubeCoder's hover (`env-row.ts`,
- * F177.5). A Start or a Retry waiting on KubeCoder's answer turns the row's icon to the loader
+ * F177.5). A Start waiting on KubeCoder's answer turns a stopped row's icon to the loader
  * (`use-env-starts.ts`); a Start of one of yours on the hidden list takes the view back to the
  * default list once KubeCoder accepts it, a managed one's leaving it there, and Create, where it
  * shows, standing over it as it was.

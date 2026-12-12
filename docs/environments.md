@@ -239,8 +239,9 @@ keyboard's focus, its menu is open, a question stands on one or a press waits, a
 phone. After them, off a phone, the ⋯, "More Actions…", where the state offers a verb in the menu.
 
 - **Start and Retry** are Pilot's one start for a person (`frontend/src/hooks/use-env-starts.ts`).
-  Until KubeCoder accepts it the row's icon is a grey turning loader and neither is offered, a mark
-  the browser keeps outside the popup, so that it outlives a close. A start answered `waiting` keeps
+  Until KubeCoder accepts it a stopped row's icon is a grey turning loader and Start is not offered,
+  a mark the browser keeps outside the popup, so that it outlives a close; as KubeCoder's list marks
+  Start alone, a Retry waiting keeps the error's icon and Retry offered. A start answered `waiting` keeps
   the mark until its end, and a stream that comes up again asks again for it. A start KubeCoder never
   took is a toast, "Could not start <name> — <cause>"; one that ends in error after it took it shows
   on its row. A Start of one of yours on the hidden list takes the view back to the default list

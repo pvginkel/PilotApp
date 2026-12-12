@@ -63,13 +63,13 @@ const STATE_ICONS: Record<Status, [string, Icon, string]> = {
 };
 
 /**
- * A Start or a Retry waiting on KubeCoder's answer, while the row still reads stopped or in error,
- * turns the loader in the stopped grey, under reduced motion too; a running one carrying a warning
+ * A Start waiting on KubeCoder's answer, while the row still reads stopped, turns the loader in the
+ * stopped grey, under reduced motion too, as KubeCoder's list marks Start alone; a running one carrying a warning
  * takes the warning's triangle, in yellow; every other the state's.
  */
 export function EnvStateIcon({ environment, starting }: { environment: FleetEnvironment; starting: boolean }) {
   const { status } = environment;
-  if (starting && (status === 'stopped' || status === 'error')) {
+  if (starting && status === 'stopped') {
     return <LoaderCircle className="icon ek-state grey animate-spin" aria-hidden="true" data-icon="loading~spin" />;
   }
   const warned = status === 'running' && environment.issues.some((issue) => issue.severity === 'warning');
