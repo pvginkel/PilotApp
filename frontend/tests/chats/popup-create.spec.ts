@@ -194,10 +194,10 @@ test.describe("The popup's Create", () => {
     await held;
     expect(await popup.repoNames()).toEqual([alpha, alpine, album]);
 
-    // Later typing overtakes it: its answer, landing after the later one's, is dropped.
+    // Later typing overtakes it: its answer, landing after the later one's, is dropped. The text is
+    // changed in one action, so that no read of a text between goes out whatever the worker's load.
     const alp = listed(page, 'ready', `${owner} alp`);
-    await popup.createFind.press('Backspace');
-    await popup.createFind.pressSequentially('p');
+    await popup.createFind.fill(`${owner} alp`);
     await alp;
     await expect.poll(() => popup.repoNames()).toEqual([alpha, alpine]);
     const dropped = listed(page, 'aborted', `${owner} alb`);

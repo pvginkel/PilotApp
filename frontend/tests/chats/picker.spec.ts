@@ -227,12 +227,14 @@ test.describe("The picker's lists", () => {
     expect((await box(picker.env(`${at}-a`))).height).toBe(28);
   });
 
-  test('the managed ones behind the swap row, with their count, the arrow back to yours', async ({ people, controller, chatScreen }) => {
+  test('the managed ones behind the swap row, with their count, the arrow back to yours', async ({ people, controller, chatScreen, deploymentSse }) => {
     await people.signIn();
     const at = stem();
     await mine(controller, `${at}-mine`, `${at}-mine`);
     await controller.addEnvironment(`${at}-store`, 'pvginkel/PilotProjects', { name: `pilot-store-${at}`, managedBy: 'pilot' });
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     const picker = chatScreen.picker;
 
     await expect(picker.env(`${at}-mine`)).toBeVisible();
@@ -300,11 +302,13 @@ test.describe("The picker's lists", () => {
     await expect(picker.none).toHaveText(`No environment matches “${at}-nothing”`);
   });
 
-  test('the rows follow the fleet while the picker shows, the highlight and the scroll kept', async ({ people, controller, chatScreen, page }) => {
+  test('the rows follow the fleet while the picker shows, the highlight and the scroll kept', async ({ people, controller, chatScreen, page, deploymentSse }) => {
     await people.signIn();
     const at = stem();
     await mine(controller, `${at}-1`, `${at}-1`, 'stopped');
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     await chatScreen.newChat.click();
     const modal = chatScreen.modal;
     await expect(modal.env(`${at}-1`)).toBeVisible();
@@ -326,11 +330,13 @@ test.describe("The picker's lists", () => {
     await expect(modal.highlighted()).toHaveAttribute('data-env-id', `${at}-1`);
   });
 
-  test('the scroll is kept as the fleet changes', async ({ people, controller, chatScreen }) => {
+  test('the scroll is kept as the fleet changes', async ({ people, controller, chatScreen, deploymentSse }) => {
     await people.signIn();
     const at = stem();
     for (let n = 10; n < 40; n += 1) await mine(controller, `${at}-${n}`, `${at}-${n}`);
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     const picker = chatScreen.picker;
     await picker.find.fill(at);
     await expect(picker.rows).toHaveCount(30);
@@ -340,11 +346,13 @@ test.describe("The picker's lists", () => {
     expect(await picker.list.evaluate((list) => list.scrollTop)).toBe(200);
   });
 
-  test('the rows stand as Pilot last read them while the controller does not answer', async ({ people, controller, shell, chatScreen, page }) => {
+  test('the rows stand as Pilot last read them while the controller does not answer', async ({ people, controller, shell, chatScreen, page, deploymentSse }) => {
     await people.signIn();
     const at = stem();
     await mine(controller, `${at}-kept`, `${at}-kept`);
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     await expect(chatScreen.picker.env(`${at}-kept`)).toBeVisible();
 
     await controller.outage(true);

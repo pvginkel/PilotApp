@@ -100,6 +100,7 @@ test.describe('The folder screen', () => {
     controller,
     chatScreen,
     page,
+    deploymentSse,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await people.signIn();
@@ -108,6 +109,8 @@ test.describe('The folder screen', () => {
     await controller.settleStarts(id, null);
     await controller.setFolders(id, ['Example', 'ExampleSpecs']);
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     const picker = chatScreen.picker;
 
     expect(await startAnswered(page, id, () => picker.env(id).click())).toMatchObject({ env_id: id, state: 'accepted' });
@@ -131,12 +134,14 @@ test.describe('The folder screen', () => {
     await expect(picker.folderList).toHaveAttribute('aria-busy', 'false');
   });
 
-  test('a start goes on when the screen is left, and a pick of the one starting waits on it', async ({ people, controller, chatScreen, page }) => {
+  test('a start goes on when the screen is left, and a pick of the one starting waits on it', async ({ people, controller, chatScreen, page, deploymentSse }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Waited', { name: id, status: 'stopped' });
     await controller.settleStarts(id, null);
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     const modal = chatScreen.modal;
 
     await chatScreen.newChat.click();
@@ -160,12 +165,15 @@ test.describe('The folder screen', () => {
     controller,
     chatScreen,
     page,
+    deploymentSse,
   }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Broken', { name: id, status: 'stopped' });
     await controller.settleStarts(id, 'error', { severity: 'error', title: 'The pod cannot start', detail: 'Its image is missing' });
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     const picker = chatScreen.picker;
 
     await picker.env(id).click();
@@ -185,12 +193,14 @@ test.describe('The folder screen', () => {
     await expect(chatScreen.lineFolder).toHaveText('Broken');
   });
 
-  test('one stopped meanwhile takes the screen back to the list', async ({ people, controller, chatScreen, page }) => {
+  test('one stopped meanwhile takes the screen back to the list', async ({ people, controller, chatScreen, page, deploymentSse }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Example', { name: id, status: 'stopped' });
     await controller.settleStarts(id, null);
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     const picker = chatScreen.picker;
 
     expect(await startAnswered(page, id, () => picker.env(id).click())).toMatchObject({ state: 'accepted' });
@@ -241,11 +251,13 @@ test.describe('The folder screen', () => {
     await expect(chatScreen.line).toBeEmpty();
   });
 
-  test('while the controller does not answer, a pick fails at once in those words', async ({ people, controller, chatScreen }) => {
+  test('while the controller does not answer, a pick fails at once in those words', async ({ people, controller, chatScreen, deploymentSse }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Example', { name: id });
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
     await expect(chatScreen.picker.env(id)).toBeVisible();
 
     await controller.outage(true);
@@ -313,11 +325,13 @@ test.describe("A pick's line under \"New chat\"", () => {
     await expect(chatScreen.lineFolder).toHaveText('Example');
   });
 
-  test('takes a rename at once, an id with no name standing in mono', async ({ people, controller, chatScreen }) => {
+  test('takes a rename at once, an id with no name standing in mono', async ({ people, controller, chatScreen, deploymentSse }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Example', { name: null });
     await chatScreen.open();
+    // The stream is up before the spec sets off an event (PW-5).
+    await deploymentSse.ensureConnected();
 
     await chatScreen.picker.env(id).click();
     await expect(chatScreen.lineEnv).toHaveText(id);
