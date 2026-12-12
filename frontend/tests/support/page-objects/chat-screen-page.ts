@@ -90,6 +90,15 @@ export class EnvPopupPage {
   readonly emptyLink: Locator;
   /** The row's menu that is open, in the page's body. */
   readonly menu: Locator;
+  /** The head's +, "Create Environment". */
+  readonly plus: Locator;
+  /** Create's view, in the list's place, its arrow back, its find field, its repositories in their order and its line where it has none or its read failed. */
+  readonly create: Locator;
+  readonly createBack: Locator;
+  readonly createFind: Locator;
+  readonly repos: Locator;
+  readonly reposNone: Locator;
+  readonly reposFailed: Locator;
 
   constructor(
     page: Page,
@@ -107,6 +116,37 @@ export class EnvPopupPage {
     this.empty = page.getByTestId(`${testId}.empty`);
     this.emptyLink = page.getByTestId(`${testId}.empty.link`);
     this.menu = page.getByTestId(`${testId}.env.menu`);
+    this.plus = page.getByTestId(`${testId}.plus`);
+    this.create = page.getByTestId(`${testId}.create`);
+    this.createBack = page.getByTestId(`${testId}.create.back`);
+    this.createFind = page.getByTestId(`${testId}.create.find`);
+    this.repos = page.getByTestId(`${testId}.create.repo`);
+    this.reposNone = page.getByTestId(`${testId}.create.none`);
+    this.reposFailed = page.getByTestId(`${testId}.create.failed`);
+  }
+
+  /** Create's repository `repo`, `owner/Name`. */
+  repo(repo: string): Locator {
+    return this.repos.and(this.create.locator(`[data-repo="${repo}"]`));
+  }
+
+  /** Create's repositories listed, in their order. */
+  async repoNames(): Promise<string[]> {
+    return this.repos.evaluateAll((repos) => repos.map((repo) => repo.getAttribute('data-repo')!));
+  }
+
+  /** Create's repository the keys highlight. */
+  highlightedRepo(): Locator {
+    return this.create.locator('.ek-repo.hl');
+  }
+
+  /** The name's field in the row, while it is renamed, and KubeCoder's prompt under it. */
+  renameField(envId: string): Locator {
+    return this.env(envId).getByTestId(`${this.testId}.env.rename`);
+  }
+
+  renamePrompt(envId: string): Locator {
+    return this.env(envId).getByTestId(`${this.testId}.env.rename.prompt`);
   }
 
   /** The environment's row. */
@@ -129,7 +169,7 @@ export class EnvPopupPage {
     return this.button(envId, 'more');
   }
 
-  /** The open menu's verb `verb`: `restart`, `reset` or `delete`. */
+  /** The open menu's verb `verb`: `restart`, `reset`, `delete` or `rename`. */
   menuItem(verb: string): Locator {
     return this.menu.getByTestId(`${this.testId}.env.menu.${verb}`);
   }

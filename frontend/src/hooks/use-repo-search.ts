@@ -1,0 +1,105 @@
+/**
+ * The repositories Create offers (F177.10), KubeCoder's `RepoSearch` (its
+ * `vscode-desktop/lib/create.ts`), from GET /api/environments/repositories: with nothing typed
+ * KubeCoder's recent ones, read at once; with text, its search for the text, trimmed, a quarter of a
+ * second after the last key, a blank text the recent ones again. The last answer stands while a
+ * read runs, and one that later typing overtook is dropped. A request that fails is a toast, the
+ * last answer standing. Each read emits its list-loading test events under `envs.create.repositories`,
+ * its text their `query`: `loading` as it is sent, then `ready` with its `repositories`, `aborted`
+ * where later typing overtook it, or `error`.
+ */
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { toApiError } from '@/lib/api/api-error';
+import { api } from '@/lib/api/client';
+import { emitTestEvent } from '@/lib/test/event-emitter';
+import { TestEventKind, type ListLoadingTestEvent } from '@/lib/test/test-events';
+import { parseApiError } from '@/lib/utils/error-parsing';
+
+/** The wait after the last key before the search is read, KubeCoder's. */
+const SEARCH_DEBOUNCE_MS = 250;
+
+const SCOPE = 'envs.create.repositories';
+
+const emit = (phase: ListLoadingTestEvent['phase'], metadata: Record<string, unknown>) =>
+  emitTestEvent({ kind: TestEventKind.LIST_LOADING, scope: SCOPE, phase, metadata });
+
+/** An answer: the text it answers, trimmed, and its repositories, or the read's failure in the controller's words. */
+export interface RepoListing {
+  query: string;
+  repositories: string[] | null;
+  reason: string | null;
+  detail: string | null;
+}
+
+interface RepoSearch {
+  /** The last answer; null until the first lands. */
+  listing: RepoListing | null;
+  /** A key typed: the text as it stands now. */
+  query: (text: string) => void;
+}
+
+export function useRepoSearch(): RepoSearch {
+  const { showException } = useToast();
+  const [listing, setListing] = useState<RepoListing | null>(null);
+  const failed = useRef(showException);
+  useLayoutEffect(() => {
+    failed.current = showException;
+  });
+  const search = useRef<Searcher | null>(null);
+  useEffect(() => {
+    const own = searcher(setListing, (error) => {
+      failed.current(parseApiError(error), error);
+    });
+    search.current = own;
+    own.start();
+    return () => {
+      own.dispose();
+      search.current = null;
+    };
+  }, []);
+  return { listing, query: (text) => search.current?.query(text) };
+}
+
+type Searcher = ReturnType<typeof searcher>;
+
+/** The reads behind the list, each under the generation it was asked in: a later one supersedes it. */
+function searcher(answer: (listing: RepoListing) => void, fail: (error: unknown) => void) {
+  let generation = 0;
+  let timer: number | undefined;
+
+  const run = (text: string, delay: number) => {
+    const at = ++generation;
+    window.clearTimeout(timer);
+    const query = text.trim();
+    const read = async () => {
+      emit('loading', { query });
+      const result = await api.GET('/api/environments/repositories', { params: { query: query === '' ? {} : { q: query } } });
+      if (result.error) throw toApiError(result.error, result.response.status);
+      if (at !== generation) {
+        emit('aborted', { query });
+        return;
+      }
+      answer({ query, ...result.data });
+      emit('ready', { query, repositories: result.data.repositories });
+    };
+    const go = () => {
+      read().catch((error: unknown) => {
+        emit('error', { query });
+        if (at === generation) fail(error);
+      });
+    };
+    if (delay === 0) go();
+    else timer = window.setTimeout(go, delay);
+  };
+
+  return {
+    start: () => run('', 0),
+    query: (text: string) => run(text, SEARCH_DEBOUNCE_MS),
+    dispose: () => {
+      generation += 1;
+      window.clearTimeout(timer);
+    },
+  };
+}

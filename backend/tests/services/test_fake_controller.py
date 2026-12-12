@@ -4,6 +4,7 @@ the real client, in `test_controller_client.py`."""
 
 import json
 import socket
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -1954,6 +1955,37 @@ class TestFakeController:
                 "distance": 0,
             }
         ]
+
+    def test_a_held_search_answers_once_released_and_no_other_waits_on_it(
+        self, fake: FakeController
+    ) -> None:
+        fake.repositories(["example/Pilot", "example/Recipes"])
+        fake.hold_search("pil")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            held = pool.submit(
+                lambda: Client(fake).get("/repos?q=pil", headers=BEARER).get_json()
+            )
+            other = Client(fake).get("/repos?q=rec", headers=BEARER).get_json()
+            waited = held.done()
+            fake.hold_search("pil", on=False)
+            answered = held.result(timeout=5)
+
+        assert [item["repo"] for item in other["items"]] == ["example/Recipes"]
+        assert not waited
+        assert [item["repo"] for item in answered["items"]] == ["example/Pilot"]
+
+    def test_reset_releases_a_held_search(self, fake: FakeController) -> None:
+        fake.hold_search("pil")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            held = pool.submit(
+                lambda: Client(fake).get("/repos?q=pil", headers=BEARER).status_code
+            )
+            fake.reset()
+            status = held.result(timeout=5)
+
+        assert status == 200
 
     def test_a_create_refused_leaves_the_recent_repositories_as_they_are(
         self, fake: FakeController, http: Client

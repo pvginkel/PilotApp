@@ -9,7 +9,9 @@
  * first, and Stop, which asks under a warning of Pilot's alone, reads Pilot's warnings on it from
  * the record as its question opens (F177.9), GET /api/environments/<env_id>/warnings, as the app's
  * one press: its question says them before KubeCoder's text, and Stop under none writes in the same
- * press, asking nothing.
+ * press, asking nothing. Rename (F177.11) reads no warnings and is no press: its field has gone by
+ * the time it writes, POST /api/environments/<env_id>/rename with the name as typed, so it waits on
+ * no other press.
  */
 
 import { useFleetNow } from '@/hooks/use-fleet';
@@ -17,7 +19,7 @@ import { usePress } from '@/hooks/use-press';
 import { useToast } from '@/hooks/use-toast';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
-import type { EnvironmentActSchema_ccd2dc9 } from '@/lib/api/generated/hooks';
+import { usePostEnvironmentsRenameByEnvId, type EnvironmentActSchema_ccd2dc9 } from '@/lib/api/generated/hooks';
 import { CONFIRMATIONS, offers, VERB_WORDS, type RowVerb } from '@/lib/env-actions';
 import { warningLines } from '@/lib/env-warnings';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
@@ -50,8 +52,9 @@ export function useEnvCheck(): EnvCheck {
   };
 }
 
-/** A refusal's cause: the controller's title and detail, "<title> — <detail>", else "Failed". */
-const causeOf = ({ reason, detail }: EnvironmentActSchema_ccd2dc9): string => (reason === null ? 'Failed' : detail === null ? reason : `${reason} — ${detail}`);
+/** A refusal's or a failed read's cause: the controller's title and detail, "<title> — <detail>", else "Failed". */
+export const causeOf = ({ reason, detail }: { reason: string | null; detail: string | null }): string =>
+  reason === null ? 'Failed' : detail === null ? reason : `${reason} — ${detail}`;
 
 /** Sends the act on the environment by its id. */
 export type Send = (envId: string) => Promise<EnvironmentActSchema_ccd2dc9>;
@@ -72,10 +75,10 @@ export interface EnvWrite {
   reading: string | null;
 }
 
-export function useEnvWrite(): EnvWrite {
-  const press = usePress();
-  const { showError, showException } = useToast();
-  const report = (verb: WriteVerb, now: FleetEnvironment, send: Send): Promise<boolean> => {
+/** Sends the act and says how it went: its form event, and a refusal's toast; whether the controller took it. */
+function useReport(): (verb: WriteVerb | 'rename', now: FleetEnvironment, send: Send) => Promise<boolean> {
+  const { showError } = useToast();
+  return (verb, now, send) => {
     const form = `envs.${verb}`;
     const fields = { env: now.env_id };
     trackFormSubmit(form, fields);
@@ -94,6 +97,12 @@ export function useEnvWrite(): EnvWrite {
       },
     );
   };
+}
+
+export function useEnvWrite(): EnvWrite {
+  const press = usePress();
+  const { showException } = useToast();
+  const report = useReport();
   const ask = (verb: WriteVerb, now: FleetEnvironment, open: (lines: string[]) => void, send: Send): void => {
     const read = press.run(async () => {
       const result = await api.GET('/api/environments/{env_id}/warnings', { params: { path: { env_id: now.env_id } } });
@@ -118,5 +127,14 @@ export function useEnvWrite(): EnvWrite {
     ask,
     held: reading === null ? press.held : null,
     reading,
+  };
+}
+
+/** Renames the environment as the fleet holds it now to the name as typed; a refusal is a toast. */
+export function useEnvRename(): (now: FleetEnvironment, name: string) => void {
+  const rename = usePostEnvironmentsRenameByEnvId();
+  const report = useReport();
+  return (now, name) => {
+    void report('rename', now, (env_id) => rename.mutateAsync({ path: { env_id }, body: { name } }));
   };
 }

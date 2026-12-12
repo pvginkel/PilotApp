@@ -169,6 +169,29 @@
   .ek-menu .menu-item.asking { background: hsl(var(--accent)); }
   .ek-menu:has(.asking) .menu-item:not(.asking) { display: none; }
 
+  /* Rename (env-rename.tsx): the name edited in place, KubeCoder's prompt under it, the state's icon
+     and the "M" level with the field. */
+  .envpop .ek-row.renaming { align-items: flex-start; padding-top: 4px; padding-bottom: 6px; }
+  .envpop .ek-row.renaming > .ek-state { margin-top: 5px; }
+  .envpop .ek-row.renaming > .ek-end { margin-top: 8px; }
+  .envpop .ek-rename { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .envpop .ek-input { height: 26px; padding: 0 7px; border: 1px solid hsl(var(--ring)); border-radius: 5px; background: hsl(var(--background)); color: inherit; font: inherit; outline: none; box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2); }
+  .envpop .ek-hint { font-size: var(--text-sm); line-height: 1.4; color: hsl(var(--muted-foreground)); }
+
+  /* Create (env-create.tsx): the pick in the list's place, its title with the arrow back, the find
+     field with KubeCoder's hint, then the repositories or the line that says why there are none;
+     the + pressed while it shows. */
+  .envpop > .pop-head .btn-icon.on { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
+  .envpop .ek-create { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 10px 10px; }
+  .envpop .ek-create-head { flex: none; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .envpop .ek-create-head .btn-icon { --h: 28px; margin-left: -4px; }
+  .envpop .ek-create-head .btn-icon .icon { width: 16px; height: 16px; }
+  .envpop .ek-create .find { flex: none; height: 34px; }
+  .envpop .ek-repos { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent; }
+  .envpop .ek-repo { display: flex; align-items: center; width: 100%; min-height: 28px; padding: 3.5px 7px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .envpop .ek-repo:hover, .envpop .ek-repo.hl, .envpop .ek-repo.asking { background: hsl(var(--accent)); }
+  .envpop .ek-notice { padding: 4px 7px; color: hsl(var(--muted-foreground)); }
+
   /* The empty default list: KubeCoder's welcome. */
   .envpop .ek-empty { padding: 10px 9px; color: hsl(var(--muted-foreground)); }
   .envpop .ek-empty p { margin: 0 0 6px; }

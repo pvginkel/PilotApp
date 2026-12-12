@@ -1,25 +1,26 @@
 /**
  * A row's menu in the Environments popup (F177.7): KubeCoder's `CONTEXT_MENU` (`env-actions.ts`) by
- * state, the app's menu (`menu.tsx`) with the verbs as words: running Restart and Delete; stopped
- * Reset and Delete; error, provisioning, starting and deleting Delete. It stands in the page's
- * body: under the ⋯ at the row's right end, at the pointer on a right-click, under the row from its
- * left on Shift+F10 or the menu key, and under the row at its right end on a phone's tap, kept 8 px
- * inside the window and over where it opened where the room under it is short. A press outside it
- * closes it and does what it does, but on what opens and closes a row's menu itself, the ⋯ and on a
- * phone a row off its buttons, and on a toast, which the popup takes as no press outside it either.
- * Esc closes it, the focus back where it came from.
+ * state, the app's menu (`menu.tsx`) with the verbs as words: running Restart, Delete and Rename;
+ * stopped Reset, Delete and Rename; error, provisioning and starting Delete and Rename; stopping
+ * Rename; deleting Delete. It stands in the page's body: under the ⋯ at the row's right end, at the
+ * pointer on a right-click, under the row from its left on Shift+F10 or the menu key, and under the
+ * row at its right end on a phone's tap, kept 8 px inside the window and over where it opened where
+ * the room under it is short. A press outside it closes it and does what it does, but on what opens
+ * and closes a row's menu itself, the ⋯ and on a phone a row off its buttons, and on a toast, which
+ * the popup takes as no press outside it either. Esc closes it, the focus back where it came from.
  *
- * Each verb asks first in the app's one question (F177.8), "<Verb> <name>?" over Pilot's warnings
- * on it, read from the record as it is pressed (F177.9), and KubeCoder's text, its act in the
- * danger's colour, the menu shrinking to the verb with the question under it. Its
- * act is a press that writes (F148), POST /api/environments/<env_id>/restart and /reset, and
+ * Restart, Reset and Delete ask first in the app's one question (F177.8), "<Verb> <name>?" over
+ * Pilot's warnings on it, read from the record as it is pressed (F177.9), and KubeCoder's text, its
+ * act in the danger's colour, the menu shrinking to the verb with the question under it. Its act is
+ * a press that writes (F148), POST /api/environments/<env_id>/restart and /reset, and
  * DELETE /api/environments/<env_id>: landed, the question and the menu go, a Delete KubeCoder
  * answers with the environment already gone among them, with no toast; refused, a toast and the
  * question stands (`use-env-acts.ts`). A press on the verb or its act reads the fleet first, the
  * verb then disabled while the warnings are read, the spinner after a third of a second, and on
  * an environment it no longer holds, or a verb its state no longer offers, toasts and sends
  * nothing. Cancel or a press outside the question closes the menu with it; Esc drops the question
- * alone.
+ * alone. Rename asks nothing: its press reads the fleet too, then closes the menu and puts the
+ * name's field in the row (`env-rename.tsx`, F177.11).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -43,8 +44,11 @@ export type MenuAt = { anchor: HTMLElement } | { x: number; y: number };
 const GAP = 4;
 const EDGE = 8;
 
+/** The menu's verbs that ask first. */
+type AskedVerb = Exclude<ContextMenuVerb, 'rename'>;
+
 /** The question's act's icon, the mockup's. */
-const ICONS: Record<ContextMenuVerb, LucideIcon> = { restart: RefreshCw, reset: RotateCcw, delete: Trash2 };
+const ICONS: Record<AskedVerb, LucideIcon> = { restart: RefreshCw, reset: RotateCcw, delete: Trash2 };
 
 /** A press that leaves the menu to what it pressed: a toast, or what opens or closes a row's menu itself, a ⋯, or on a phone a row off its buttons. */
 const leaves = (target: Element, phone: boolean) =>
@@ -61,13 +65,15 @@ interface RowMenuProps {
   at: MenuAt;
   phone: boolean;
   onClose: () => void;
+  /** Rename's press: the name's field in the row. */
+  onRename: () => void;
   /** Where the focus goes as it closes where what had it is gone. */
   fallback: () => HTMLElement | null;
   /** The row's: the menu's is `<testId>.menu`, a verb's `<testId>.menu.<verb>` and its question `<testId>.menu.<verb>.ask`. */
   testId: string;
 }
 
-export function RowMenu({ environment, at, phone, onClose, fallback, testId }: RowMenuProps) {
+export function RowMenu({ environment, at, phone, onClose, onRename, fallback, testId }: RowMenuProps) {
   const check = useEnvCheck();
   const acts = useEnvWrite();
   const restart = usePostEnvironmentsRestartByEnvId();
@@ -88,7 +94,7 @@ export function RowMenu({ environment, at, phone, onClose, fallback, testId }: R
     return () => document.removeEventListener('pointerdown', press);
   }, [phone]);
 
-  const sends: Record<ContextMenuVerb, Send> = {
+  const sends: Record<AskedVerb, Send> = {
     restart: (env_id) => restart.mutateAsync({ path: { env_id } }),
     reset: (env_id) => reset.mutateAsync({ path: { env_id } }),
     delete: (env_id) => remove.mutateAsync({ path: { env_id } }),
@@ -105,19 +111,37 @@ export function RowMenu({ environment, at, phone, onClose, fallback, testId }: R
       }}
     >
       <MenuPop label={`Actions on ${name}`} className="ek-menu" onClose={onClose} fallback={fallback} testId={`${testId}.menu`}>
-        {CONTEXT_MENU[environment.status].map((verb) => (
-          <Verb
-            key={verb}
-            verb={verb}
-            environment={environment}
-            name={name}
-            check={check}
-            acts={acts}
-            send={sends[verb]}
-            onClose={onClose}
-            testId={`${testId}.menu`}
-          />
-        ))}
+        {CONTEXT_MENU[environment.status].map((verb) =>
+          verb === 'rename' ? (
+            <button
+              key={verb}
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                if (check(environment, verb) === null) return;
+                onClose();
+                onRename();
+              }}
+              data-verb={verb}
+              data-testid={`${testId}.menu.${verb}`}
+            >
+              {VERB_WORDS[verb]}
+            </button>
+          ) : (
+            <Verb
+              key={verb}
+              verb={verb}
+              environment={environment}
+              name={name}
+              check={check}
+              acts={acts}
+              send={sends[verb]}
+              onClose={onClose}
+              testId={`${testId}.menu`}
+            />
+          ),
+        )}
       </MenuPop>
     </div>,
     document.body,
@@ -125,7 +149,7 @@ export function RowMenu({ environment, at, phone, onClose, fallback, testId }: R
 }
 
 interface VerbProps {
-  verb: ContextMenuVerb;
+  verb: AskedVerb;
   environment: FleetEnvironment;
   name: string;
   check: EnvCheck;

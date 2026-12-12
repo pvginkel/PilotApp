@@ -20,7 +20,7 @@ setup's steps and its ports as a test sets them, each bring-up clearing its issu
 and a stop or a kill its errors; it kills an environment from any status; it answers the
 folders a session may launch in, which only a running environment's worker reads, and the
 repositories, the recent ones and those a search matches, a create putting its own first among
-the recent ones.
+the recent ones, and holds a search's answer while a test holds it.
 
 A test drives it through its verbs, the public methods below: in process under
 pytest, and over HTTP as `POST /fake/<verb>`, the verb's name hyphenated and its
@@ -636,6 +636,7 @@ class FakeController:
         self._repositories: list[str] = []
         self._recent: list[str] = []
         self._github_unreachable = False
+        self._held_searches: set[str] = set()
         self._creates_settle_to: EnvironmentStatus | None = "running"
         self._last_pod_started_at = datetime.min.replace(tzinfo=UTC)
         self._usage = dict(_NO_READING_YET)
@@ -691,6 +692,7 @@ class FakeController:
             "repositories": self.repositories,
             "recent-repositories": self.recent_repositories,
             "github-unreachable": self.github_unreachable,
+            "hold-search": self.hold_search,
             "last-use": self.last_use,
             "image-drift": self.image_drift,
             "exempt-repository": self.exempt_repository,
@@ -900,6 +902,17 @@ class FakeController:
         repositories is `502 github-unreachable`."""
         with self._changed:
             self._github_unreachable = on
+
+    @validate_call
+    def hold_search(self, query: str, on: bool = True) -> None:
+        """The search for `query`, as given, answers only once `on=False`
+        releases it, one under way then answering at once."""
+        with self._changed:
+            if on:
+                self._held_searches.add(query)
+            else:
+                self._held_searches.discard(query)
+            self._changed.notify_all()
 
     @validate_call
     def last_use(
@@ -1290,8 +1303,8 @@ class FakeController:
     def reset(self) -> None:
         """Forget every environment, session, timer and call, any outage, the
         node's cap, every owner refused and repository exempt, the
-        repositories and the recent ones, how creates settle and the usage
-        reading; drop every stream."""
+        repositories and the recent ones, every search held, how creates
+        settle and the usage reading; drop every stream."""
         with self._changed:
             self._usage = dict(_NO_READING_YET)
             self._window_resets = {}
@@ -1299,6 +1312,7 @@ class FakeController:
             self._repositories = []
             self._recent = []
             self._github_unreachable = False
+            self._held_searches.clear()
             self._max_environments = None
             self._unlisted_owners.clear()
             self._exempt_repositories.clear()
@@ -1606,13 +1620,16 @@ class FakeController:
 
     def _search_repositories(self, request: Request) -> Response:
         """A repository matches where each word of the query begins its owner
-        or its name, casefolded, at a distance of 0."""
+        or its name, casefolded, at a distance of 0; a search held answers
+        once it is released."""
         query = request.args.get("q")
         if query is None:
             raise FakeControllerProblem(
                 422, "validation-error", "the fake serves the search alone"
             )
         words = query.casefold().split()
+        with self._changed:
+            self._changed.wait_for(lambda: query not in self._held_searches)
         if not words:
             return _json({"items": []})
         with self._changed:

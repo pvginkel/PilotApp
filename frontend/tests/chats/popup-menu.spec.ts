@@ -1,6 +1,6 @@
 /**
  * The Environments popup's row menu (F177.4, F177.7, F177.8, F177.12), on a new chat's page: its
- * verbs by state, KubeCoder's `CONTEXT_MENU`, behind the ⋯; its openings — the ⋯ at the row's right
+ * verbs by state, KubeCoder's `CONTEXT_MENU`, behind the ⋯ (Rename's field, `popup-rename.spec.ts`); its openings — the ⋯ at the row's right
  * end, a right-click at the pointer, Shift+F10 or the menu key on one of the row's buttons, a
  * phone's tap on the row — one at a time, and its keys; Restart, Reset and Delete asking first in
  * KubeCoder's words, the menu shrinking to the verb with the question under it; a refusal a toast;
@@ -26,7 +26,7 @@ const TEXTS = {
     "This wipes the environment's storage — /work, the persistent home folders and the services' data — then rebuilds it from the repository's manifest and brings it back up. The environment keeps its id, its address and its DNS name.",
   delete: "This removes the pod, the environment's storage, its load-balancer address and its .home DNS name. The shared home folder is kept.",
 };
-const WORDS: Record<string, string> = { restart: 'Restart', reset: 'Reset', delete: 'Delete' };
+const WORDS: Record<string, string> = { restart: 'Restart', reset: 'Reset', delete: 'Delete', rename: 'Rename' };
 
 /** A unique id for a spec's environment, lower-case. */
 const envId = () => makeUnique('env').toLowerCase();
@@ -85,12 +85,12 @@ test.describe("The popup's row menu", () => {
     await people.signIn();
     const at = envId();
     const menus: [Status, string[]][] = [
-      ['running', ['restart', 'delete']],
-      ['stopped', ['reset', 'delete']],
-      ['error', ['delete']],
-      ['provisioning', ['delete']],
-      ['starting', ['delete']],
-      ['stopping', []],
+      ['running', ['restart', 'delete', 'rename']],
+      ['stopped', ['reset', 'delete', 'rename']],
+      ['error', ['delete', 'rename']],
+      ['provisioning', ['delete', 'rename']],
+      ['starting', ['delete', 'rename']],
+      ['stopping', ['rename']],
       ['deleting', ['delete']],
     ];
     for (const [status] of menus) await add(controller, `${at}-${status}`, status, { warned: status === 'stopped' });
@@ -101,10 +101,6 @@ test.describe("The popup's row menu", () => {
     for (const [status, verbs] of menus) {
       const id = `${at}-${status}`;
       await expect(popup.env(id)).toBeVisible();
-      if (verbs.length === 0) {
-        await expect(popup.more(id)).toHaveCount(0);
-        continue;
-      }
       await popup.env(id).hover();
       await popup.more(id).click();
       await expect(popup.menu).toHaveAttribute('role', 'menu');
@@ -186,6 +182,8 @@ test.describe("The popup's row menu", () => {
     const row = popup.env(id);
     await expect(row).toBeVisible();
 
+    // Measured where the click finds it: the worker's earlier specs may have left the list long.
+    await row.scrollIntoViewIfNeeded();
     const { left, top } = await box(row);
     await row.click({ button: 'right', position: { x: 60, y: 10 } });
     await expect(popup.menu).toBeVisible();
@@ -210,9 +208,11 @@ test.describe("The popup's row menu", () => {
     await page.keyboard.press('ArrowDown');
     await expect(popup.menuItem('delete')).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(popup.menuItem('rename')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(popup.menuItem('restart')).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(popup.menuItem('delete')).toBeFocused();
+    await expect(popup.menuItem('rename')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup.menu).toHaveCount(0);
     await expect(popup.button(id, 'stop')).toBeFocused();
@@ -292,7 +292,7 @@ test.describe("The popup's row menu", () => {
     await expect(ask.cancel).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(ask.root).toHaveCount(0);
-    await expect.poll(() => popup.menuVerbs()).toEqual(['reset', 'delete']);
+    await expect.poll(() => popup.menuVerbs()).toEqual(['reset', 'delete', 'rename']);
     await expect(popup.menuItem('delete')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup.menu).toHaveCount(0);
@@ -400,7 +400,7 @@ test.describe("The popup's row menu", () => {
     await toastHelper.expectErrorToast(`${id} is stopped now — Restart is no longer offered on it.`);
     await page.clock.resume();
     // Its toast dismissed, the menu stands, its verbs the state's now: a press on a toast is none outside it.
-    await expect.poll(() => popup.menuVerbs()).toEqual(['reset', 'delete']);
+    await expect.poll(() => popup.menuVerbs()).toEqual(['reset', 'delete', 'rename']);
 
     // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));

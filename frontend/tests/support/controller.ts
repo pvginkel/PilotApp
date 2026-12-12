@@ -17,7 +17,7 @@
  * verbs that act on every environment, and the reading the backend recorded last, hold across the
  * worker's specs, so the fixture restores the controller after a spec that changed it
  * (`restore()`): every spec starts with the controller answering, the node under its cap, a create
- * settling `running` and the usage under the limits. The fake's own reset leaves the backend's
+ * settling `running`, GitHub answering, no search held and the usage under the limits. The fake's own reset leaves the backend's
  * reading as it is: its `no-reading-yet` changes no reading recorded.
  */
 
@@ -167,6 +167,8 @@ export class Controller {
   private unanswered = false;
   private nodeCapped = false;
   private createsHeld = false;
+  private githubDown = false;
+  private heldSearches = new Set<string>();
   private usageMoved = false;
 
   constructor(
@@ -315,6 +317,34 @@ export class Controller {
     this.createsHeld = status !== 'running';
   }
 
+  /** The repositories, `owner/Name`, of the namespaces the controller takes, which its search matches over in this order. */
+  async repositories(repos: string[]): Promise<void> {
+    await this.verb('repositories', { repos });
+  }
+
+  /** The repositories an environment was last created for, the latest first; each create puts its own first. */
+  async recentRepositories(repos: string[]): Promise<void> {
+    await this.verb('recent-repositories', { repos });
+  }
+
+  /** GitHub does not answer the controller, or (`on` false) answers again: its search is `502 github-unreachable`. */
+  async githubUnreachable(on = true): Promise<void> {
+    await this.verb('github-unreachable', { on });
+    this.githubDown = on;
+  }
+
+  /** The search for `query`, as the page sends it, answers only once `on` false releases it. */
+  async holdSearch(query: string, on = true): Promise<void> {
+    await this.verb('hold-search', { query, on });
+    if (on) this.heldSearches.add(query);
+    else this.heldSearches.delete(query);
+  }
+
+  /** The owner is not a namespace the controller takes, or (`on` false) is again: a create of its repository is `403 namespace-not-whitelisted`. */
+  async notWhitelisted(owner: string, on = true): Promise<void> {
+    await this.verb('not-whitelisted', { owner, on });
+  }
+
   /** The environment is gone from the fleet, its sessions with it. */
   async removeEnvironment(envId: string): Promise<void> {
     await this.verb('remove-environment', { env_id: envId });
@@ -370,6 +400,8 @@ export class Controller {
     if (this.unanswered) await this.outage(false);
     if (this.nodeCapped) await this.capped(false);
     if (this.createsHeld) await this.settleCreates('running');
+    if (this.githubDown) await this.githubUnreachable(false);
+    for (const query of this.heldSearches) await this.holdSearch(query, false);
     if (this.usageMoved) await this.usage(UNDER_THE_LIMITS);
     this.usageMoved = false;
   }
