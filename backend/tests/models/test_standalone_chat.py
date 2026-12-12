@@ -369,3 +369,14 @@ class TestStandaloneChatRead:
             violated_constraint(session)
             == "standalone_chat_reads_standalone_chat_id_fkey"
         )
+
+    def test_a_read_mark_is_a_users(
+        self, session: DbSession, chat: StandaloneChat
+    ) -> None:
+        session.add(
+            StandaloneChatRead(
+                user_id=uuid.uuid4(), standalone_chat_id=chat.id, read_at=SENT_AT
+            )
+        )
+
+        assert violated_constraint(session) == "standalone_chat_reads_user_id_fkey"

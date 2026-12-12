@@ -1003,6 +1003,27 @@ class TestThePick:
             "gone": False,
         }
 
+    def test_a_caller_with_no_handle_picks(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        chats: StandaloneChatService,
+        fake: ServedFakeController,
+        person: User,
+    ) -> None:
+        """The pick takes no person's row, so any editor picks."""
+        _environment(session, "example-camp-0a0b0c", name="Camp-0", state=GONE)
+        chat = _chat(session, env_id="example-camp-0a0b0c")
+        _run(session, chat, at=_ago(30), closed=_ago(20))
+        _sign_in(client, "subject-new")
+
+        response = client.put(
+            f"{CHATS}/{chat.id}/environment", json={"environment_id": ENV}
+        )
+
+        assert response.status_code == 200, response.get_json()
+        assert response.get_json()["environment"]["id"] == ENV
+
     def test_a_pick_on_a_chat_with_pilot_is_refused(
         self,
         client: FlaskClient,
@@ -1352,6 +1373,41 @@ class TestTheStream:
 
         assert response.status_code == 403
         assert _session_frames(theirs) == []
+
+    def test_a_view_refused_on_another_users_connection_is_never_registered(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        chats: StandaloneChatService,
+        connect: Connect,
+        person: User,
+        bea: User,
+    ) -> None:
+        """Refused before it registers: a view left registered would make
+        the chat's next run unfollowable, the caller's own view with it."""
+        container = client.application.container
+        chat = _chat(session, conversation=THREAD)
+        _run(session, chat, at=_ago(90), closed=_ago(30), conversation=THREAD)
+        theirs = connect("req-bea", BEA)
+        mine = connect("req-ada", SUBJECT)
+        _sign_in(client)
+
+        refused = client.post(
+            f"{CHATS}/{chat.id}/stream", json={"request_id": "req-bea", "view": "chat"}
+        )
+        client.post(
+            f"{CHATS}/{chat.id}/stream", json={"request_id": "req-ada", "view": "chat"}
+        )
+        sent = client.post(f"{CHATS}/{chat.id}/messages", json={"words": "Still?"})
+        _frames(theirs)
+        _frames(mine)
+        run_id = uuid.UUID(sent.get_json()["run"])
+        _write(container, run_id, "Starting Camp-1…")
+
+        assert refused.status_code == 403
+        assert _session_frames(theirs) == []
+        [frame] = _session_frames(mine)
+        assert frame["session"] == str(run_id)
 
     def test_a_connection_this_process_does_not_hold_is_409(
         self, client: FlaskClient, session: DbSession, person: User
