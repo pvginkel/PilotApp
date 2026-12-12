@@ -214,6 +214,9 @@ test.describe('Create project', () => {
     const button = definitionChat.createButton;
     const ask = definitionChat.createAsk;
     const address = page.url();
+    // Send enabled under the question, so that a press through its layer would be heard.
+    await definitionChat.field.fill('A line the question keeps from Send.');
+    await expect(definitionChat.send).toBeEnabled();
     // The button only asks: under the mouse its plus stays.
     await button.hover();
     await expect(button.locator('.job-glyph')).toHaveCount(0);
