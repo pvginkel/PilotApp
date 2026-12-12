@@ -2009,6 +2009,18 @@ class TestFakeController:
         assert not waited
         assert [item["repo"] for item in answered["items"]] == ["example/Pilot"]
 
+    def test_close_ends_a_held_search(self, fake: FakeController) -> None:
+        fake.hold_search("pil")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            held = pool.submit(
+                lambda: Client(fake).get("/repos?q=pil", headers=BEARER).status_code
+            )
+            fake.close()
+            status = held.result(timeout=5)
+
+        assert status == 200
+
     def test_reset_releases_a_held_search(self, fake: FakeController) -> None:
         fake.hold_search("pil")
 

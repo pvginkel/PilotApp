@@ -172,6 +172,10 @@ _AT_REST: tuple[EnvironmentStatus, ...] = ("running", "error", "stopped", "delet
 _RECENT_CAP = 10
 """The most repositories the controller's recent ones hold."""
 
+_SEARCH_HOLD_SECONDS = 30
+"""How long a held search waits for its release before it answers anyway:
+the controller client's call timeout, past which no caller hears it."""
+
 
 class ExtraRepo(TypedDict):
     """A repository an environment's `.kubecoder/config.yaml` lists beside its
@@ -909,7 +913,8 @@ class FakeController:
     @validate_call
     def hold_search(self, query: str, on: bool = True) -> None:
         """The search for `query`, as given, answers only once `on=False`
-        releases it, one under way then answering at once."""
+        releases it, one under way then answering at once; a close, or the
+        client's call timeout, ends the hold too."""
         with self._changed:
             if on:
                 self._held_searches.add(query)
@@ -1646,7 +1651,10 @@ class FakeController:
             )
         words = query.casefold().split()
         with self._changed:
-            self._changed.wait_for(lambda: query not in self._held_searches)
+            self._changed.wait_for(
+                lambda: self._closed or query not in self._held_searches,
+                timeout=_SEARCH_HOLD_SECONDS,
+            )
         if not words:
             return _json({"items": []})
         with self._changed:
