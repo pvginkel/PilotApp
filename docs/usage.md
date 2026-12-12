@@ -2,7 +2,8 @@
 
 Pilot watches the subscription's usage app-wide, as KubeCoder's controller reads it, and holds
 **work items alone** at its limits: a project's chat and Pilot's own jobs, the brain's work in the
-store, run under any limit, small in volume and mostly a person's own doing. This page is the
+store, and Chat's chats on no project ([`standalone-chats.md`](standalone-chats.md)) run under any
+limit, small in volume and mostly a person's own doing. This page is the
 limits as built: the reading, the week's and the five-hour halts and their settings, the week's
 overrule, what a halt does to running work, a run halted or paused at its turn's end, the nudge,
 the quota wall, the quota weeks, and each turn's tokens. The halts show on the gold bar ([`ui.md`](ui.md)), a held
@@ -214,7 +215,8 @@ once its project is resumed: a work item the hard stop stopped (`stopped`), one 
 its turn's end (`idle`), and a work item or a job whose turn died at the quota wall (`failed`,
 below). A chat's Session is never owed one (D096): a turn that fails there shows so, and the person
 sends again; nor is a conversation's, whose caller reads the reply and sends again
-([`conversations.md`](conversations.md)).
+([`conversations.md`](conversations.md)), nor a chat on no project's run, whose turn there ends
+with Claude's reason ([`standalone-chats.md`](standalone-chats.md#chats-use)).
 
 `SessionStartService.send_nudges()` asks for the loop `start:nudges`. Its run first settles each
 wall a reading decided missed (below); then it takes each Session whose nudge is owed and that

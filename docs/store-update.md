@@ -76,7 +76,9 @@ commit:
 
 The hold is the same whatever the update's act, the server's restart's included:
 
-- **At the gate**, a job's start, a Chat's and a Conversation's are held, `held_reason` `store_update`. The update is
+- **At the gate**, a job's start, a Chat's and a Conversation's are held, `held_reason` `store_update`,
+  and so is the run of a chat on no project in the store, a chat with Pilot's or one bound to an
+  environment that is or was the store ([`standalone-chats.md`](standalone-chats.md#chats-use)). The update is
   read after the pause and before the outage. The setup is held too, though the pause lets it
   through. A work item's start, Resume and nudge go on: a worker's run is in an environment of its
   own and never touches the store ([`sessions.md`](sessions.md)). A held job's session log reads "Waiting
@@ -87,6 +89,11 @@ The hold is the same whatever the update's act, the server's restart's included:
   that began before the make lands with its chat's start held. A conversation's opening and its
   message are refused so ("Cannot open a conversation with Pilot in <project> because Pilot is
   updating"), the caller calling again after the lift ([`conversations.md`](conversations.md)).
+- **A message to a chat on no project in the store**, its first Send included, is refused `409`
+  with nothing written: "Cannot send a message to Pilot because Pilot is updating" for a chat with
+  Pilot, and "Cannot send a message because Pilot is updating its store" for one bound to an
+  environment that is or was the store. Chats in every other environment go on
+  ([`standalone-chats.md`](standalone-chats.md)).
 - **The gold bar** shows the condition `store_update` from `made_at`, after the outage and before
   the halts: the badge "Pilot is updating since <time>", the line "Pilot is updating its store
   since <time>. No chat answers and no job of Pilot's starts until it is done; work items go on."
@@ -104,21 +111,28 @@ The job `store-update` runs the unlifted update's sequence on one loop, from the
 Its acts, the stop, the wait for the turns it ends and the restart's read of the store's work,
 select a Session by where it runs (`EnvironmentStore.in_store`): in the store, an Environment that
 is or was the store, the one the setting names or any of use `store`, gone or not; or, holding no
-Environment yet, while its use's start takes the store (`SessionUse.in_store`,
-[`sessions.md`](sessions.md#a-sessions-use)), a job's, a Chat's and a Conversation's. A work item
-runs in an environment of its own, never the store, and none of them takes it.
+Environment yet, while its use's start takes the store (`SessionUse.takes_store`,
+[`sessions.md`](sessions.md#a-sessions-use)), a job's, a Chat's, a Conversation's and a chat with
+Pilot's run. A work item runs in an environment of its own, never the store, and none of them takes
+it.
 Each phase is a transaction of its own that locks the row. Each writes its column once, in order,
 while the column is unwritten and no lift is asked:
 
 1. **`stopped_at`**, for a reset or a create; a restart stops nothing and goes to step 2. Every
-   Session in the store `running` or `starting`, a job's, a Chat's or a Conversation's, is stopped
+   Session in the store `running` or `starting`, a job's, a Chat's, a Conversation's or a chat run's
+   on no project, is stopped
    by Pilot, one by one, in `created_at` order, as Stop stops one (`SessionStartService.stop_for_update`,
    [`sessions.md`](sessions.md)). A turn in flight is interrupted once its stop commits. A start
    under way ends its Turn unsent. A Chat and a Conversation stay open with their conversation, and
    a held Session stays held. The update then waits up to 60 s, reading every 0.5 s, for the turns those stops
    interrupted to end. Past the wait, the store's stop ends what is left, as a stop made elsewhere
    does. A Session gone `running` or `starting` since, one whose gate read came before the make's
-   commit, is stopped before the column is written. The log says `The store's update <id>:
+   commit, is stopped before the column is written. The transaction that writes it gives each use
+   what it owes its Sessions in the store then (`SessionUse.store_stopped`): every open run of a
+   chat on no project there that is not `held` closes at `stopped_at`, its close's record
+   `store_update`, written then, or at the end of a turn still ending; a held one's start goes on at
+   the lift, and the next message to a closed one's chat resumes it in a run of its own
+   ([`standalone-chats.md`](standalone-chats.md#the-close)). The log says `The store's update <id>:
    stopped <n> sessions`.
 2. **`acted_at`**, once the update's act has returned the store running, the act the row's
    `act_code`:
@@ -211,10 +225,14 @@ own ([`controller.md`](controller.md#the-store)):
    to its commit, so that a call from the replaced store either commits before the switch or reads
    the new store and is refused ([`sync.md`](sync.md)). In it the new store is recorded, its row of
    use `store` with its claim from the `202` and `exempt` false until a fleet report says
-   otherwise; every Session of the replaced store is moved to it, the `controller_session` of each
-   not `ended` cleared; and the Save Errors the replaced store holds are deleted. Each project with
-   a Session moved is told it changed (`The store's update: recorded the store <id>, moved <n>
-   sessions from <id>`).
+   otherwise; what of each use's own names the replaced store follows it, before its Sessions move
+   (`SessionUse.follow_store`): every chat on no project bound to the replaced store is bound to
+   the new one, in its own folder, its chat's row locked before any Session's and told `bound`;
+   every Session of the replaced store is moved to it, the `controller_session` of each not `ended`
+   cleared; and the Save Errors the replaced store holds are deleted. Each use is told of its own
+   moved Sessions together, in their creation order (`SessionUse.switched`), so each project with a
+   Session moved is told it changed once, and a job's timeline is rendered once per project (`The
+   store's update: recorded the store <id>, moved <n> sessions from <id>`).
 4. The new store's bring-up is awaited (`settle`; `The store's update <id>: created the store <id>,
    in place of <id>`, or `none`). A create resumed after its `202` finds the record naming the store,
    and only awaits it: it creates and stops nothing more.
@@ -231,8 +249,8 @@ stopped by the server again, and deleting it is the operator's.
 round. It reads the image drift of the store as it stands, the setting's while the record names
 none, and does nothing with no store. When an image of its pod is `stale` (`unchecked` alone never
 restarts it), it makes an update of act `restart` (`StoreUpdateService.make_restart`), only while no
-update is unlifted and the store's work is not under way: no job's, Chat's or Conversation's Session
-`running` or `starting`. It hands it to `StoreUpdater.made`, which at its commit tells the
+update is unlifted and the store's work is not under way: no job's, Chat's, Conversation's or chat
+run's Session in the store `running` or `starting`. It hands it to `StoreUpdater.made`, which at its commit tells the
 conditions and starts the loop (`The store <id>'s images drifted (<names>): made the store's update
 <n>, a restart`). Not made, it logs `…: its restart waits for it at rest`; once a refresh has been
 owed for more than a day, stale at every read since as this process read it, each read warns `The

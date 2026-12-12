@@ -1083,7 +1083,13 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    the store's hooks ([`sync.md`](sync.md)). The dev stage's chats run there: a message to a
    project's chat on `pilot-dev`, `POST /api/projects/<id>/chat/messages` as the signed-in person,
    starts the store where it is stopped and the chat's session in it, boxed and briefed, its records
-   read as any session's ([`chats.md`](chats.md)).
+   read as any session's ([`chats.md`](chats.md)). So does a chat with Pilot, `POST
+   /api/standalone-chats` `{"kind": "pilot", "words": …}`, which reads only; a chat in an
+   environment, `{"kind": "environment", "environment_id": …, "cwd": …, "words": …}`, runs in the
+   environment it names, on `kubecoder-dev`, its records read across its runs by `GET
+   /api/standalone-chats/<id>/records`. A check of a chat's close and resume closes its open run
+   with `POST /api/testing/standalone-chats/<id>/close` rather than waiting out `CHAT_CLOSE_TIMEOUT`
+   ([`standalone-chats.md`](standalone-chats.md)).
 
    A PilotProjects change reaches the store through the store's update
    ([`store-update.md`](store-update.md)), `POST /api/testing/store-update` on `pilot-dev` as the

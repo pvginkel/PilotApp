@@ -365,7 +365,8 @@ is never sent to again: the next message starts a chat of its own.
   `ended`, `ended_at` the chat's `closed_at`, then the chat closed. A chat with no controller
   session is closed with its Session's state as it was, and no `ended_at`.
   A controller that does not answer leaves the chat open for the next round. A definition chat
-  never closes by timeout.
+  never closes by timeout. The same timer, on the same setting, closes the open run of a chat on
+  no project ([`standalone-chats.md`](standalone-chats.md#the-close)).
 - **`created`**: Create project closes the draft's definition chat in its transaction, once the
   opening and the setup are placed ([`projects.md`](projects.md)), so the next message starts the
   project's chat. Create waits for the end of a turn in flight, so the chat has none; Pilot's Create
@@ -609,7 +610,7 @@ not seen.
 |---|---|---|
 | `BRAIN_MODEL` | `opus` | the model of every brain session, the chat's, a conversation's and every job's |
 | `BRAIN_REASONING_EFFORT` | `xhigh` | their reasoning effort |
-| `CHAT_CLOSE_TIMEOUT` | `CACHE_EXPIRATION_TTL`'s, 3300 | the seconds after its last turn ended at which an open project chat or conversation with no turn in flight closes, by default the prompt cache's 55 minutes, the TTL within which a wait's run resumes its previous run's conversation ([`waits.md`](waits.md)); above 0 |
+| `CHAT_CLOSE_TIMEOUT` | `CACHE_EXPIRATION_TTL`'s, 3300 | the seconds after its last turn ended at which an open project chat or conversation, or the open run of a chat on no project, with no turn in flight closes, by default the prompt cache's 55 minutes, the TTL within which a wait's run resumes its previous run's conversation ([`waits.md`](waits.md)); above 0 |
 | `CREATE_REFUSALS_MAX` | 3 | the refusals of Create project the server sends an unattended draft's definition chats before it tries once more and then no more ([above](#create-at-an-unattended-drafts-turn-end)); above 0 |
 
 The brain runs on one model and one effort, for the chat and every job alike, each a setting of the

@@ -45,7 +45,7 @@ against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust o
 | `send_message(env_id, name, message)` | `POST /environments/<id>/sessions/headless/<name>/messages`, `202`: the session is busy with the turn |
 | `interrupt(env_id, name)` | `POST /environments/<id>/sessions/headless/<name>/interrupt` |
 | `end_session(env_id, name)` | `DELETE /environments/<id>/sessions/<name>`; ending one already gone does nothing |
-| `get_session(env_id, name)` | `GET /environments/<id>/sessions/<name>`: the status snapshot, its `status`, `turn` and `session_id` |
+| `get_session(env_id, name)` | `GET /environments/<id>/sessions/<name>`: the status snapshot, its `status`, `turn` and `session_id`, and `title`, the worker's display title, never empty, which a chat on no project takes ([`standalone-chats.md`](standalone-chats.md#the-title)) |
 | `get_session_holding(env_id, name, conversation_id)` | `get_session`, answered only while the name holds a headless session of the conversation `conversation_id`, any headless one for None; one holding another conversation or none, or an interactive session, raises `ControllerProblem` `not-found`, as a session gone does: KubeCoder gives a name its session's end or its environment's restart freed to the next create, and a send names no conversation |
 | `list_sessions(env_id)` | `GET /environments/<id>/sessions` |
 | `list_launch_folders(env_id)` | `GET /environments/<id>/sessions/cwds`: a `LaunchFolders(cwds, configured_cwd)`, the folders a session there may launch in, in KubeCoder's order and its display form, relative to `/work` under it, and where a session given no folder launches; answered only while the environment runs, `409 conflict` otherwise, `502 worker-unreachable` where its worker does not answer |
@@ -187,8 +187,9 @@ turns the outage on and holds it on; a connect's list applied turns it off.
 
 It hands each `usage` frame, the connect's first among them, to `UsageService.receive`
 ([`usage.md`](usage.md)). It keeps the Environment rows Pilot has current, and creates none. A report sets `name` (the
-environment id while the controller has none), `last_state` (the controller's `status`),
-`last_seen_at` (when Pilot applied it) and `exempt`, and clears `stop_due_at` when it reports the
+environment id while the controller has none), `repo` (the environment's own repository, never one
+of the extras it declares), `last_state` (the controller's `status`), `last_seen_at` (when Pilot
+applied it) and `exempt`, and clears `stop_due_at` when it reports the
 environment exempt. A `gone` frame sets `last_state` `gone` alone, as does a connect's list for a
 row it neither describes nor names as unprojectable. In memory it keeps each environment's latest
 state and session set, `environment(env_id)` and `sessions(env_id)`, each None while the stream is
@@ -205,7 +206,9 @@ or a mode Pilot does not know: <state>, <mode>`); such a window is left out of t
 which a report of the environment exempt clears. A listener, `subscribe(listener)`, hears each
 list, its environments in a status Pilot knows, and each environment's frame, the environment or
 None where it left or is in a status Pilot does not know, once applied, in the loop's thread: the
-fleet view the browser reads is one ([`environments.md`](environments.md)).
+fleet view the browser reads is one ([`environments.md`](environments.md)), and `EnvironmentStops`,
+which hands a Session between its turns whose environment stopped or went to its use, another
+([`sessions.md`](sessions.md#an-environment-restarted-or-stopped-under-the-turn)).
 
 The gauge `pilot_fleet_stream_connected` is 1 while the stream is open, and each connect logs
 `Fleet stream connected; <n> environments listed`.
@@ -340,7 +343,10 @@ Only the core writes the claim; the fleet consumer never writes `server_started_
 `PersonStart` (`backend/app/services/environment_person_start.py`), the container's
 `environment_person_start`, starts any environment of the fleet for a person, the operator's and the
 managed ones alike: the environment picker's pick and the Environments popup's Start and Retry
-([`environments.md`](environments.md)). It is the core's start for a use of its own, `ForPerson`,
+([`environments.md`](environments.md)), and the start of a chat in an environment's run, which
+joins it as a pick does, a failure the controller did not answer holding the run at the gate as the
+outage rather than failing it ([`standalone-chats.md`](standalone-chats.md#chats-use)). It is the
+core's start for a use of its own, `ForPerson`,
 and it takes no claim: it sets none of `server_started_at`, `started_pod_at` and `stop_due_at`, so
 the claim's stop never stops what it started, and it takes no slot of the gate's
 ([`sessions.md`](sessions.md)).
@@ -463,7 +469,10 @@ Pilot's, and is stopped with no lock.
 
 An environment is Pilot's own while its row has a use, `use_code`, `pool` or `store`, which the
 server's create sets with `server_created_at` and `repo`, the repository it was made from, and
-which never changes ([`record.md`](record.md)). Pilot knows its own from its rows; the create also
+which never changes ([`record.md`](record.md)). Every other report of the controller's, the fleet
+stream's or a first touch's, writes the environment's `repo` as it gives it, Pilot's own's
+included, so an environment Pilot did not create holds its repository too, from its first report
+on, and keeps it once gone. Pilot knows its own from its rows; the create also
 makes it a managed environment of Pilot's client at the controller, its `managedBy`, by which the
 controller's list filters. Each use is a module of its own, the core's create, start, reset and
 claim beneath both.
@@ -680,9 +689,14 @@ create sends `managed`, none where it does not. A headless session takes the low
 KubeCoder's do, from `claude-1` where KubeCoder's first is `claude`: a session's end, its
 environment's restart and the loss of its pod free its name for the next create, so that a name
 can come back holding another conversation. A session's conversation is the one its create
-resumed, else the first one a line it plays names. Where it is simpler than the controller: a
+resumed, else the first one a line it plays names. Its `title` is the worker's, in Claude Code's
+order: one a test set (`title_session`), standing for a title set or generated, else the last
+prompt it was sent as Claude Code records it, whole, and one that opens with a slash command as the
+command, a space and the rest, its lines joined and cut at 200 UTF-16 units with "…", else its
+name. Where it is simpler than the controller: a
 session keeps the first conversation it is bound to, where the worker takes the last one a turn's
-stream reports; an environment that is not `running` holds no headless session, `wait=settled` is `wait=ready`, the create and the reset answer at once and
+stream reports; a title reads the prompts the session itself was sent, never its conversation's
+before a resume, and no summary or first prompt; an environment that is not `running` holds no headless session, `wait=settled` is `wait=ready`, the create and the reset answer at once and
 take no `wait`, a stop ends as it is answered, a kill is its stop, and a delete's teardown ends as
 it is answered, `deleting` then `gone`. Its profile is `default`, and an environment's `ref` is null
 in `recovery` mode. An environment's `/work` holds files alone, with no link, a folder being
@@ -763,7 +777,8 @@ its list, its reads and its `state` frames, one of which announces it; None its 
 `serve_session` (the session's view reported in a `state` and a `mode` Pilot may not know, in its
 list and its `sessions` frames, one of which announces it), `session_env` (the variables the session's create gave its process, by name, a
 work item's `PILOT_MCP_URL` and `PILOT_TOKEN` among them, so that a check calls Pilot's MCP server as
-the session does), `busy`, `play` (the lines `claude` prints, answered with their offsets), `finish`
+the session does), `busy`, `title_session` (the session's title as Claude Code set or generated
+it, None clearing it, told in a `sessions` frame), `play` (the lines `claude` prints, answered with their offsets), `finish`
 (the turn's outcome: `success`, `error`, `interrupted`, `spawn-failure` or `ended`), `write_log`,
 `publish_state`, `publish_sessions`, `drop_streams`, `usage` (the poll answered, taken at
 `taken_at`, now by default: each window given a share, `five_hour` and `seven_day`, a window given

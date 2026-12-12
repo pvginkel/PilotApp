@@ -64,8 +64,12 @@ the workflow's kinds of work it holds one rule for every kind and names none.
 - **The dimensions** (`dimensions.py`) are what a view is By, filtered on and colored by: the parts
   `project`, `psession` (a Session of Pilot's), `pturn`, `sitting`, `conversation`, `call` and
   `work_unit` (a Call's the lowest Work Unit its Launch carried out), and a part per Work Unit
-  Kind; the attributes `source` (`work`, `pilot` or `chat`), `work_type` (`chat:<kind>`,
-  `conversation`, `job:<trigger>`, `clarification`, `research`, `claimed` or `work`),
+  Kind; the attributes `source` (`work`, "Work items"; `pilot`, "Pilot's jobs and runs"; `chat`,
+  "Pilot's chats", a project's chat, a definition chat or a conversation; `standalone`, "Chat", a
+  chat on no project of either kind, apart from Pilot's chats, so that its cost never reads
+  "(Outside Pilot)", D332), `work_type` (`chat:<kind>`, `conversation`, `standalone:environment`
+  "Chat in an environment" and `standalone:pilot` "Chat with Pilot", by the run's chat's kind,
+  `job:<trigger>`, `clarification`, `research`, `claimed` or `work`),
   `session_kind`, `turn_cause`, `person`, `failed`, `environment`, `repository`, `agent_type`,
   `sub`, `model`, `effort`, `stop_reason`, `miss`, `miss_cause`, `past_ttl`, `rewind`,
   `compaction`, `compact_trigger`, `estimate`, `event_kind`, `event_error` and the version
@@ -75,7 +79,8 @@ the workflow's kinds of work it holds one rule for every kind and names none.
   last three derived in `DASHBOARD_ZONE`; and the orders `session_start`, `turn_seq` and each Work
   Unit Kind's. A two-valued dimension's values are `1` and `0`. A sitting is the threads on no
   project that follow one another within `DASHBOARD_SITTING_GAP_SECONDS`, keyed by the first one's
-  first Call. Four parts read their names from what Pilot records (D287) and carry the instant a
+  first Call: every thread but one a Session that works a project launched, so that a run of a
+  chat on no project falls in the sitting it ran in. Four parts read their names from what Pilot records (D287) and carry the instant a
   value is at (`Dimension.at`): a Pilot session its work item's number and title, "#2 Sort the
   spices", else its chat's kind, "Project chat", else its Session Kind's name, at its start; a Pilot
   turn its number and its cause, underscores as spaces, "Turn 1 · brief", at its start; a
@@ -105,7 +110,7 @@ the workflow's kinds of work it holds one rule for every kind and names none.
   part, or a fact's own rows. A figure says how an item takes its rows together, a sum but for
   `ctx`, the largest.
 - **The built-in ratios**: `overhead`, the cost of Pilot's chats, jobs and runs over that of its
-  work items, what ran outside Pilot in neither; `miss_share`, the misses' cost over all;
+  work items, what ran outside Pilot and Chat's chats in neither; `miss_share`, the misses' cost over all;
   `rework_share`, the cost of work done again, `cost.sum(rework=1)`, over all; and `per_call`, cost
   over Calls. A stored ratio joins them ([below](#what-the-dashboard-stores)).
 - **The time ranges**: `today`, `d2`, `d7`, `qw` (the running quota week), `lqw` (the one before

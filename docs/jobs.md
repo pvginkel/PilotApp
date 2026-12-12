@@ -25,12 +25,15 @@ the job, never its work.
 | `halt-file:<env id>` | a loop of the job `halt-file` | writes or deletes the halt file in the environment until it is as the rows want it ([`usage.md`](usage.md)) |
 | `read:<session id>` | a loop of the job `read` | reads the documents a work item's ended run registered, and publishes each or fails its read ([`round-trip.md`](round-trip.md)) |
 | `write-back:<session id>` | a loop of the job `write-back` | writes a run's closed registered documents back to their files ([`round-trip.md`](round-trip.md)) |
+| `environment-stopped` | a loop of the job `environment-stopped` | at a connect's list of the fleet, hands every Session between its turns whose environment the record reads stopped or gone to its use ([`sessions.md`](sessions.md#an-environment-restarted-or-stopped-under-the-turn)) |
+| `environment-stopped:<env id>` | a loop of the job `environment-stopped` | the same, for one environment a fleet frame reports stopping, stopped, deleting or gone |
+| `chat-title:<chat id>` | a loop of the job `chat-title` | reads the title KubeCoder reports for a chat on no project's session at its turn's end ([`standalone-chats.md`](standalone-chats.md#the-title)) |
 | `store-update` | a job with one loop | runs the unlifted store's update's sequence from its row: the stop, the act (a reset, the store's create or a restart), the retry and the lift ([`store-update.md`](store-update.md)) |
 | `usage-halts` | a timer | decides the usage halts again, for a stale reading's window past its reset ([`usage.md`](usage.md)) |
 | `halt-file` | a timer | sweeps the halt files ([`usage.md`](usage.md)) |
 | `environment-upkeep` | a timer | the upkeep sweep, a rule per kind of environment: the claim's stop of the environments Pilot started, the idle stop, and the store's refresh when its images drift ([`controller.md`](controller.md#the-upkeep-sweep)) |
 | `environment-delete` | a timer | clears the name of a free environment of the pool, and deletes one that stays free ([`controller.md`](controller.md)) |
-| `chat-close` | a timer | closes the project chats and the conversations that have stood quiet past their timeout ([`chats.md`](chats.md)) |
+| `chat-close` | a timer | closes the project chats, the conversations and the runs of the chats on no project that have stood quiet past their timeout ([`chats.md`](chats.md)) |
 | `relay-watchdog` | a timer | restarts a relay the fleet stream shows stuck or stopped ([`sessions.md`](sessions.md)) |
 | `controller-probe` | a timer | while the controller is unreachable, asks whether it answers ([`controller.md`](controller.md)) |
 | `nudges` | a timer | asks for `start:nudges` while a nudge owed is held by nothing, or a wall decided missed still owes one ([`usage.md`](usage.md)) |

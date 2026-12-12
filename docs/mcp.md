@@ -102,8 +102,9 @@ session alike, at the endpoint of the surface the create's scope names (`scoped_
 - it leaves `strictMcpConfig` unset, so the session keeps its environment's own servers,
   `pilot-projects` among them where the environment registers it.
 
-A create whose scope names no surface, a finished project's chat's ([`chats.md`](chats.md)), is
-handed neither variable nor the entry, so no bearer reaches either surface's routes from it; a
+A create whose scope names no surface, a finished project's chat's ([`chats.md`](chats.md)) or a
+chat on no project's ([`standalone-chats.md`](standalone-chats.md#chats-use)), is handed neither
+variable nor the entry, so no bearer reaches either surface's routes from it; a
 token's hash is minted for it all the same. A worker's tools are `mcp__pilot__register_document`,
 `mcp__pilot__attach_file`, `mcp__pilot__set_progress`, `mcp__pilot__set_progress_step`,
 `mcp__pilot__seed_step_timings` and `mcp__pilot__register_debrief`, the

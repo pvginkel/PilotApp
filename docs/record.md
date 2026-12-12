@@ -130,8 +130,12 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   environment ran or not, a join of a start under way included, and null until the first; it is
   no claim, and counts as use for the idle stop and the room made at the node's cap
   ([`controller.md`](controller.md#the-start-for-a-person)). An environment Pilot created is its own: its use, `use_code`,
-  `pool` or `store`, `server_created_at` and `repo`, the repository it was made from, set together
-  at the create and the use never changed (`ck_environments_repo`); and `delete_due_at`, when Pilot
+  `pool` or `store`, and `server_created_at`, set together at the create and the use never changed,
+  with its `repo`, which every one of Pilot's own has (`ck_environments_repo`). `repo` is the
+  environment's own repository, `owner/Name`, never one of the extras it declares: one of Pilot's
+  own is created with the repository it was made from, and every report of the controller's writes
+  the one it gives, Pilot's own's included, so any other environment has none until a report gives
+  one ([`controller.md`](controller.md)); and `delete_due_at`, when Pilot
   deletes it while it stays free, which only the pool's has (`ck_environments_delete_due_at`). The
   take's index covers the pool's alone, and at most one store is not `gone`
   (`ix_environments_store`): the store the record names ([`controller.md`](controller.md#pilots-own-environments)).
@@ -139,7 +143,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   its delete is answered; while it is set and the file wanted, the file is written again at every
   tick ([`usage.md`](usage.md)).
 - `sessions`: a run of a Claude Code conversation in one environment, none while its start has not
-  provided one, for one project, of a session kind, in a state (`held`, `starting`, `running`, `idle`, `stopped`, `ended`, `failed`), the held
+  provided one, for one project, but a run of a chat on no project, Session Kind `standalone`, which
+  is for none (`ck_sessions_project`), of a session kind, in a state (`held`, `starting`, `running`, `idle`, `stopped`, `ended`, `failed`), the held
   ones indexed by `created_at`, the gate's order, and all of them (`ix_sessions_created_at`), the
   order a dashboard series finds them in before its range ([`dashboard.md`](dashboard.md#the-answers)):
   `controller_session` names its headless session at the controller and `conversation_id` its
@@ -149,8 +154,9 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   holds before its first ([`mcp.md`](mcp.md)). `nudge_owed_at`, indexed where it is set, is when
   its nudge came to be owed: a hard stop, a turn's end halted or paused, or a turn's end at the
   quota wall; none once the nudge's Turn goes out ([`usage.md`](usage.md)). `ended_at` is when it
-  became `ended`, which only a project chat's or a conversation's close on its timeout does
-  ([`chats.md`](chats.md#the-close)).
+  became `ended`, which only the close timer's close of a project chat, a conversation or a run of a
+  chat on no project does ([`chats.md`](chats.md#the-close)). `(id, kind_code)` is unique, for a
+  chat run's key.
 - `work`: a work item, the extension table its Item and its Session share their id with
   ([`work.md`](work.md)): `project_id`, `session_kind_code` (`work` or `job`, never a Chat's),
   `trigger_code` (a job's Work Trigger; a worker's run has none) and `trigger_item_id` (an item of
@@ -305,6 +311,24 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   which no other kind has. A `claude` payload is never a `stream_event` line. A `send` has no
   payload, its words and author being its turn's (`words`, `author_user_id`), and a turn has one at
   most; every other kind has a payload.
+
+**Chat's chats** ([`standalone-chats.md`](standalone-chats.md)), on no project
+
+- `standalone_chats`: a chat, `kind_code` `environment` or `pilot`, set at its first Send and never
+  changed; a chat in an environment's `environment_id` and `cwd`, the environment it is bound to and
+  its folder, which a chat with Pilot has neither of (`ck_standalone_chats_binding`), its binding
+  moved by a pick, the bind back and the store's switch; `model_code` and `reasoning_effort_code`,
+  values of Model Family (`sonnet`, `opus`, `fable`) and Reasoning Effort (`low`, `medium`, `high`,
+  `xhigh`, `max`), set at its first Send; `conversation_id`, the Claude conversation of the first of
+  its runs to come up, set once; `title`; `created_at`; and `last_message_at`, its latest message's
+  send, the list's order (`ix_standalone_chats_last_message_at`). A chat is never deleted.
+- `standalone_chat_runs`: a run of a chat, the extension table its Session shares its id with,
+  `session_kind_code` `standalone` (`ck_standalone_chat_runs_session_kind`) so that its key reaches
+  `sessions (id, kind_code)`; `standalone_chat_id`, and `closed_at`, set once at its close. A chat
+  has at most one open run (`uq_standalone_chat_runs_open`); its runs go in their Sessions'
+  `created_at` order.
+- `standalone_chat_reads`: a person's read mark in a chat, `read_at`, one per person and chat, kept
+  across its runs; that its user is a person is the server's to keep.
 
 **The transcripts** ([`collection.md`](collection.md)), a collector's publications, which no key
 reaches a person or a member from
@@ -577,7 +601,7 @@ undo and a confirmation reason, each read on its code's first lookup.
 | `item_kinds` (`name`, `form`, `icon`) | prose: `opening`, `decision`, `confirmation`, `question`, `action`, `notice`, `document`, `review`, `archive_question`; work: `work`; wait: `card_wait`, `timed_wait`; debrief_notice: `debrief_notice` |
 | `done_causes` (`name`, `undo_offered`) | undo offered: `answered`, `marked`, `settled`; not: `turn_ended`, `finished`, `cancelled` (a run's documents a person's Cancel closed, an ask the chat called off on a person's word, a work item closed for good, a job its Retry replaced), `withdrawn` (a job an Undo of its trigger item, or its wait's close, withdrew before its brief, which never ran) |
 | `confirmation_reasons` (`name`, `asks_under_autopilot`, `description`) | asked only while auto pilot is off: `auto-pilot-off`, `rider`; asked under auto pilot too: `irreversible`, `product-hold`, `self-approval`, `standing-grant` |
-| `session_kinds` (`name`, `surface`, `on_timeline`) | `chat` (`pilot-store`, not on the timeline), `conversation` (`pilot-store`), `work` (`pilot-work`), `job` (`pilot-store`) |
+| `session_kinds` (`name`, `surface`, `on_timeline`) | `chat` (`pilot-store`, not on the timeline), `conversation` (`pilot-store`), `work` (`pilot-work`), `job` (`pilot-store`), `standalone` ("Standalone chat", no surface, not on the timeline) |
 | `token_kinds` (`name`, `within_code`, the coarser kind it is part of) | within none: `input`, `cache_write`, `cache_read`, `output`; within `cache_write`: `cache_write_5m`, `cache_write_1h` |
 
 A confirmation reason's `description` is the line `reference.json` gives the agent, which picks a

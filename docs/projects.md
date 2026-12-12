@@ -804,6 +804,9 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   true}` asks the unlifted one's lift, `200`, as `update-store` does; each answers the update's row,
   and a second make or a lift with none under way is a `409`
   ([`store-update.md`](store-update.md)).
+- `POST /api/testing/standalone-chats/<id>/close`, no body, closes a chat on no project's open run
+  now as the close timer closes one, and answers `204`; a chat stopped already or with a turn in
+  flight is a `409`, an unknown one a `404` ([`standalone-chats.md`](standalone-chats.md#testing-it)).
 - `POST /api/testing/projects/<id>/waits`, `/api/testing/tracker-events/<tracker>`,
   `/api/testing/waits/due`, `/api/testing/waits/<id>/run` and `/api/testing/waits/<id>/close` add a
   wait by the project's session, deliver a card's change of state past the endpoint's token, run the

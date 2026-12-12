@@ -10,7 +10,8 @@ job's Retry, the holds, an environment restarted or stopped under a turn, the cu
 their stream, and the recovery after a restart. A work item is a Session on the timeline, and what
 its line and its session log show is [`work.md`](work.md)'s, Pilot's own jobs among them; a
 project's chat is a Session of the brain's in the store, and what a message to it does is
-[`chats.md`](chats.md)'s. The tables are in [`record.md`](record.md), and the threads the loops run
+[`chats.md`](chats.md)'s; a chat on no project, a chat in an environment or a chat with Pilot, runs
+as Sessions of its own use, which [`standalone-chats.md`](standalone-chats.md) describes. The tables are in [`record.md`](record.md), and the threads the loops run
 on in [`jobs.md`](jobs.md).
 
 | Service | Does |
@@ -20,6 +21,8 @@ on in [`jobs.md`](jobs.md).
 | `holds.py` | `turn_hold`, the one writer of a Session's Holds, and `at_rest`, why a Session owed its nudge is kept from it |
 | `session_use.py` | `SessionUse`, a Session's use, and `SessionUses`, the lookup that finds it by its Session Kind (below) |
 | `project_chat_use.py`, `conversation_use.py`, `job_use.py`, `work_item_use.py` | the project's four uses, a module each: `ProjectChatUse`, `ConversationUse`, `JobUse` and `WorkItemUse` |
+| `standalone_chat_use.py` | `StandaloneChatUse`, the use of a chat on no project, Session Kind `standalone` ([`standalone-chats.md`](standalone-chats.md)) |
+| `EnvironmentStops` (`environment_stops.py`) | an environment stopped or gone under a Session between its turns, handed to its use (below) |
 | `project_uses.py`, `project_turn_ends.py` | what the project's uses share: the box, the project's row and what the browsers are told; and at a turn's end, what was being written let go and the follow-up turn |
 | `session_scope.py` | `scoped_create`, what each create of a Session is handed |
 | `RelayService` (`relay_service.py`) | the send of a Turn, the relay of each turn into the records, and the interrupt of a turn stopped under it |
@@ -38,8 +41,8 @@ item of Pilot's own place the jobs after them, and the waits' batcher a wait's r
 or failed worker's run on, a person's Retry places a fresh job for a failed or stopped one, a nudge
 carries on a run the usage limits or the pause halted ([`usage.md`](usage.md)), and Stop, the
 brain's `stop_work`, a usage halt's hard stop, Finish and Archive stop a worker's run. The store's
-update stops the store's running jobs, chats and conversations, and retries the jobs it stopped at its lift
-([`store-update.md`](store-update.md)).
+update stops the store's running jobs, chats and conversations, closes the runs of the chats on no
+project there, and retries the jobs it stopped at its lift ([`store-update.md`](store-update.md)).
 
 ## A Session's use
 
@@ -50,22 +53,29 @@ Stop, the records and their stream, the close timer and the store's update's act
 project reads it in its own module. The project's four uses are the project's chat, a draft's
 definition chat with it (`ProjectChatUse`), a conversation (`ConversationUse`), a job (`JobUse`) and
 a work item (`WorkItemUse`); what they share is `project_uses.py`'s, and what they share at a turn's
-end `project_turn_ends.py`'s. A use of another kind is a module of its own added to the lookup, with
-no change to a shared step. What a use answers is code, not columns, but for its surface, which
-stays a column of its Session Kind, read through the use.
+end `project_turn_ends.py`'s, a Session of theirs always working a project (`project_id_of`). A use
+of another kind is a module of its own added to the lookup, with no change to a shared step: a chat
+on no project's, `StandaloneChatUse`, whose Sessions, of Session Kind `standalone`, work none
+([`standalone-chats.md`](standalone-chats.md#chats-use)). What a use answers is code, not columns,
+but for its surface, which stays a column of its Session Kind, read through the use, none for
+`standalone`. Each answer is asked of the Session it is for, so that one use may answer two of its
+Sessions differently, as Chat's does a chat in an environment's run and a chat with Pilot's.
 
 | A use answers | What | The project's uses |
 |---|---|---|
 | `gate` | the gate's reasons that can hold its start; the gate keeps their order (below) | a chat's and a conversation's the store's update and the outage; a job's the pause, the store's update, the outage and the queue; a work item's the usage halts, the pause, the outage, the slot and the conversation |
 | `paused`, `setup`, `filled` | the facts of its own the gate reads: whether a pause holds its start, whether it is a setup's, which the pause lets through, and the running work items that leave it no slot | a job's and a work item's paused with their project; a job's setup a setup's; a work item's slot counted for its project |
-| `in_store`, `pool` | where its start goes: the store, or the pool's environment made from a repository; neither for one placed by name | the chat, the conversation and the job the store; a work item its Work's repository, its environment named after its project's slug |
+| `in_store`, `pool`, `for_person` | where its start goes: the store, or the pool's environment made from a repository; neither for one placed by name, whose environment its start brings up under Pilot's claim, or by Pilot's start for a person with no claim where `for_person` says so ([`controller.md`](controller.md#the-start-for-a-person)) | the chat, the conversation and the job the store; a work item its Work's repository, its environment named after its project's slug, or one placed by name under the claim |
+| `takes_store` | the condition by which the store's acts find a Session of it that holds no Environment yet and whose start takes the store ([`store-update.md`](store-update.md#the-sequence)) | the chat's, the conversation's and the job's every Session of their kind; a work item's none |
 | `brief`, `lock_release` | the first Turn its release writes for a Session placed with none, and the rows the release locks before its Session's | a job's brief, its project's row shared |
-| `sides`, `start_failed` | the Blocks a move of it may hand to a person, and what follows its failed start once that commits | a job's and a work item's their project's Blocks; a job's run ended |
+| `sides`, `start_failed` | the Blocks a move of it may hand to a person; and what its failed start writes, in the failure's transaction, given the controller's refusal that failed it where one did, and what follows it once that commits | a job's and a work item's their project's Blocks; a job's run ended |
 | `scope` | its create's box and the surface Pilot's server hands it | the brain's three boxed to the project's folder, `pilot-store`; a work item unboxed, `pilot-work` (below) |
 | `lock`, `lock_turn_end` | the rows a send, a resume, a stop, a failed start and a tool call take before its Session's, and those its turn's end takes | the project's row (below) |
 | `moved`, `run_moved`, `recorded`, `send_failed` | what the browsers are told when what it shows moves, when its run's row does, when a record of it is written, and when a send to it fails | a job's and a work item's work status and timeline; a chat's and a conversation's project and `chat.md` ([`chats.md`](chats.md)) |
 | `admit_reader` | who reads its records, its Turns and its stream | whoever the API's `editor` gate admits |
 | `timed_close`, `closed`, `close` | which of its Sessions the close timer closes, the cause one closed with, and what its close writes | the project's chat's and a conversation's ([`chats.md`](chats.md#the-close)) |
+| `store_stopped`, `follow_store`, `switched` | what the store's update owes its Sessions in the store as it writes `stopped_at`; what of its own follows the store's switch to a new store, before its Sessions there move; and what the browsers are told of those it moved, together ([`store-update.md`](store-update.md)) | nothing at the stop; a chat's and a conversation's project told it changed, a job's timeline and project once per project |
+| `stop_reaches`, `environment_stopped` | what its environment stopped or gone under a Session owes: at the end of the turn in flight the stop ended, and, for the Sessions `stop_reaches` takes, at the fleet stream's report of the stop with no turn in flight (below) | nothing |
 | `let_go`, `ended`, `next_turn` | at its turn's end: what it was writing let go, what the end does to it, and the server's next Turn | all four the engine's turn end; a work item's and a job's run done, failed or owed its nudge; the follow-up turn, a draft's Create (below) |
 | `stopped`, `stopped_turn_ended`, `carry_on` | what a stop made elsewhere owes, what follows the end of a stopped turn, and the message that carries it on after its controller session was created anew | a pass's debrief's notice; a closed run's read; a work item's restart's turn |
 
@@ -126,7 +136,9 @@ setup's among them, never a work item's, while the store's update is unlifted (`
 another job of its project is before it (below); and a work item's alone, while another Session runs
 or starts on the conversation it resumes (below). Where more than one holds, a usage halt is read
 first, then the pause, then the store's update, then the outage, then the slot, then the queue,
-then the conversation. A start the gate holds
+then the conversation. A chat on no project's run is held while the controller is unreachable and,
+for a run in the store, while the store's update is unlifted, never for anything else
+([`standalone-chats.md`](standalone-chats.md#chats-use)). A start the gate holds
 is `held`: its Turn 1 unsent, a job's not yet written (below), no `server` record, no current line,
 and no loop run for it. One it lets through is `starting`, takes its slot, and has its loop run once
 the transaction commits. A `starting` Session that has an Environment already, a Resume's, has the
@@ -137,7 +149,8 @@ record reads "Preparing <environment name>…" for an environment of Pilot's own
 conversation, created or reset, never for one a work item was placed in by name.
 
 **The slot.** `WorkSlots` (`start_gate.py`, the container's `work_slots`) counts the Sessions of
-kind `work` that are `running` or `starting`; a Chat's, a Conversation's and a job's count for none. No slot is free
+kind `work` that are `running` or `starting`; a Chat's, a Conversation's, a job's and a chat run's
+on no project count for none. No slot is free
 while those across every project number `WORK_PARALLELISM_MAX` (3 by default), or those of the
 work item's project `PROJECT_PARALLELISM_MAX` (unset by default, which is the cross-project
 maximum), the cross-project count read first; both are settings of the deployment, above 0. A
@@ -303,7 +316,9 @@ one. Nothing is retried but by a Resume. A job's failed start, its first turn's 
 continuation's, ends its run once that commits, on the loop `start:start-failed:<session id>`:
 a pre-ruling pass's end, which places the debrief's notice of the run it followed and puts the
 questions it asked to the writer ([`work.md`](work.md#its-debriefs-notice),
-[`round-trip.md`](round-trip.md)).
+[`round-trip.md`](round-trip.md)). A chat on no project's failed start closes its run in the
+failure's own transaction, and a controller session's create refused `422 validation-error` binds
+its chat back to the environment it ran in before ([`standalone-chats.md`](standalone-chats.md)).
 
 **A run's continuation.** `continue_run(db, project, run_id, released, message)` places the work
 item that continues the conversation of the work item `run_id`, in the caller's transaction, the
@@ -533,6 +548,21 @@ once, then waits for it to settle, `GET ?wait=settled` 10 s at a time, and acts 
   that commits, on the loop `start:pass-stopped:<session id>`, one stopped already keeping what
   its stop owes ([`work.md`](work.md#its-debriefs-notice)).
 
+A stop made elsewhere also tells the Session's use, at that turn's end, what its environment
+stopped under it owes (`SessionUse.environment_stopped`), whatever the Session's state, after the
+turns end and before the close's record a closed chat owes, which a chat on no project's run then writes as it closes
+([`standalone-chats.md`](standalone-chats.md#a-chats-environment)).
+
+A Session between its turns, which no relay reads, is reached by `EnvironmentStops`, a listener of
+the fleet consumer ([`controller.md`](controller.md)), which tells it of every list and every
+environment's frame once the environment's row is written. For an environment a frame reports
+`stopping`, `stopped` or `deleting`, or gone, the loop `environment-stopped:<env id>` hands each
+Session there that its use's `stop_reaches` takes and that has no Turn in flight to
+`environment_stopped`, with no Turn, each in a transaction of its own under the rows its use locks
+before its Session's and its Session's, where both are read again; a list runs the loop
+`environment-stopped` over every environment the record reads so, the stops made while the stream
+was down among them. A restart reads `provisioning` or `starting` and reaches nothing.
+
 Resume starts the environment again (below), which is also KubeCoder's way out of `error`. No
 column holds the cause: the record that ended the turn is the fact, which the work item's line
 reads ([`work.md`](work.md)).
@@ -548,9 +578,9 @@ the signed-in person: the Session `stopped`, `stopped_at` now, `stopped_by_user_
 current line, its environment, when it has one, handed to the shutdown timer as a failed start's is
 (above), and a work item's slot given back. A usage halt's hard stop stops a running work item
 the same way, by Pilot, its nudge owed ([`usage.md`](usage.md)), and the store's update every Session in the store
-`running` or `starting`, a job's, a Chat's or a Conversation's, by Pilot, with no nudge owed and a
-Chat or a Conversation left open
-([`store-update.md`](store-update.md)). It calls no controller in the
+`running` or `starting`, a job's, a Chat's, a Conversation's or a chat run's on no project, by
+Pilot, with no nudge owed and a Chat or a Conversation left open, a chat run closed at the update's
+`stopped_at` ([`store-update.md`](store-update.md)). It calls no controller in the
 transaction. A running Session's Turn stays in flight: once the stop
 commits, the loop `interrupt:<id>` asks the controller's interrupt, and the relay records the turn
 to the `result` the interrupt brings, its lines arriving, its line and state unmoved, its work item
@@ -753,7 +783,7 @@ A record is one of four kinds:
 | `claude` | a line of the raw response stream, as `claude` printed it, with its controller session and the raw offset after it | the turn it came in |
 | `result` | the worker's `result` frame, `{turn, result, isError, interrupted}` as sent, with its controller session and offset | the turn it ended |
 | `send` | a person's message, in its place among the lines; its words are the Turn's `words`, and its author the Turn's | the Turn it sent |
-| `server` | the server's own line, a JSON object whose `type` says which: `starting`, `start-failed`, `send-failed`, `session-gone`, `restarting`, `environment-stopped`, `stopped-unsent`; `effect`, a tool call's ([`mcp.md`](mcp.md)); on a chat's Session, `closed`, its last ([`chats.md`](chats.md)); on the Session that registered a document, `read-failed` and `write-back-refused` ([`round-trip.md`](round-trip.md)) | a `send-failed`, `restarting`, `environment-stopped`, `stopped-unsent` or `effect` its Turn's; the others none |
+| `server` | the server's own line, a JSON object whose `type` says which: `starting`, `start-failed`, `send-failed`, `session-gone`, `restarting`, `environment-stopped`, `stopped-unsent`; `effect`, a tool call's ([`mcp.md`](mcp.md)); on a chat's, a conversation's or a chat run's Session, `closed`, its last ([`chats.md`](chats.md), [`standalone-chats.md`](standalone-chats.md#the-close)); on the Session that registered a document, `read-failed` and `write-back-refused` ([`round-trip.md`](round-trip.md)) | a `send-failed`, `restarting`, `environment-stopped`, `stopped-unsent` or `effect` its Turn's; the others none |
 
 **The writer.** `SessionRecordService.append(session_id, kind, *, payload, turn_id, raw_offset,
 controller_session)` is the only one: in the caller's transaction it locks the Session row, reads
@@ -881,7 +911,7 @@ the fleet stream only its watchdog (D004).
 The tests are in `backend/tests/services/` (`test_session_start_service.py`, `test_start_gate.py`,
 `test_relay_service.py`, `test_relay_watchdog.py`, `test_current_line.py`,
 `test_session_record_service.py`, `test_session_stream_service.py`, and the uses' own,
-`test_session_use.py`, `test_project_uses.py` and a module per use) and `backend/tests/api/`
+`test_session_use.py`, `test_project_uses.py` and a module per use, and `test_environment_stops.py`) and `backend/tests/api/`
 (`test_sessions.py`, `test_testing_record.py`), on the fake controller
 ([`controller.md`](controller.md)): a test plays a turn's lines with `play` and ends it with
 `finish`, and calls the relay's run on its own session once the fake holds the turn. The tests that
@@ -894,9 +924,10 @@ transaction holding the project's row for update while it stops the Session or e
 (`TestRelayLoop`'s `test_a_resume_takes_the_projects_row_before_the_sessions_and_its_create`,
 `TestHardStopLoop`'s `test_it_takes_the_projects_row_before_the_sessions`). The autouse
 `controller_outage` fixture gives each test an outage of its own, off. A use of no project's is
-proved on `ProbeUse` (`backend/tests/support/uses.py`), of Session Kind `probe`, its gate the outage
-alone and its scope no box and no surface, which the `probe_use` fixture plugs into the container's
-lookup, and a `committed_app` test through `plug_in`; the start's, the relay's, the records',
+proved on `ProbeUse` (`backend/tests/support/uses.py`), of Session Kind `standalone`, its Sessions on
+no project, its gate the outage alone, its start the store's and its scope no box and no surface,
+which the `probe_use` fixture plugs into the container's lookup in place of Chat's use, and a
+`committed_app` test through `plug_in`; the start's, the relay's, the records',
 the close's, the scope's and Pilot's server's tests run it, and the sessions' routes' tests have it
 admit their reader. The stream's tests open test
 connections on the connection manager and read the frames queued on them.

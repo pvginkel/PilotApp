@@ -118,7 +118,8 @@ collector to publish. One whose `replayed_size` is short of its `file_size`, its
 collected or not, by `session_id` (`backend/app/services/labeller_context.py`): `{session_id,
 sessions, documents}`. Its Sessions come in `created_at` order, each `{id, kind, created_at, brief,
 repo, clarification, holds, turns}`: `brief` is the first 400 characters of its first Turn no person
-wrote, `repo` its Work's repository, else its project's, `clarification` whether its Work is a
+wrote, `repo` its Work's repository, else its project's, none for a run of a chat on no project,
+which is handed as a Session of Kind `standalone` ([`standalone-chats.md`](standalone-chats.md)), `clarification` whether its Work is a
 clarification run, `holds` its Holds `{kind, started_at, ended_at}` in the order they started, and
 `turns` its Turns `{started_at, cause}` in the order sent. Its Documents, `{id, session,
 source_path}`, in the order they were made, are the prose items' documents its Sessions created; a
