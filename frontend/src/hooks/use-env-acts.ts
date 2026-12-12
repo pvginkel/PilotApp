@@ -9,7 +9,7 @@
  * first, and Stop, which asks under a warning of Pilot's alone, reads Pilot's warnings on it from
  * the record as its question opens (F177.9), GET /api/environments/<env_id>/warnings, as the app's
  * one press: its question says them before KubeCoder's text, and Stop under none writes in the same
- * press, asking nothing. Rename (F177.11) reads no warnings and is no press: its field has gone by
+ * press, asking nothing, once the fleet read again as the warnings land still offers it. Rename (F177.11) reads no warnings and is no press: its field has gone by
  * the time it writes, POST /api/environments/<env_id>/rename with the name as typed, so it waits on
  * no other press.
  */
@@ -65,8 +65,9 @@ export interface EnvWrite {
   /**
    * The press of an act that asks first, on the environment as the fleet holds it now: reads
    * Pilot's warnings on it, then calls `open` with its question's lines, the warnings' before
-   * KubeCoder's text. Stop under no warning asks nothing: `send` writes it in the same press. A
-   * failed read is a toast, and opens nothing; while another press waits, it does nothing.
+   * KubeCoder's text. Stop under no warning asks nothing: the fleet is read again as the warnings
+   * land, as the question's act reads it, and `send` writes it in the same press. A failed read is
+   * a toast, and opens nothing; while another press waits, it does nothing.
    */
   ask: (verb: WriteVerb, now: FleetEnvironment, open: (lines: string[]) => void, send: Send) => void;
   /** The verb whose write of this hook's waits; null while none does. */
@@ -103,6 +104,7 @@ export function useEnvWrite(): EnvWrite {
   const press = usePress();
   const { showException } = useToast();
   const report = useReport();
+  const check = useEnvCheck();
   const ask = (verb: WriteVerb, now: FleetEnvironment, open: (lines: string[]) => void, send: Send): void => {
     const read = press.run(async () => {
       const result = await api.GET('/api/environments/{env_id}/warnings', { params: { path: { env_id: now.env_id } } });
@@ -110,7 +112,9 @@ export function useEnvWrite(): EnvWrite {
       const lines = warningLines(verb, labelOf(now), result.data);
       if (verb !== 'stop') return [...lines, CONFIRMATIONS[verb]];
       if (lines.length > 0) return lines;
-      await report(verb, now, send);
+      // The fleet may have moved during the read: a press on a verb its state no longer offers sends nothing.
+      const still = check(now, verb);
+      if (still !== null) await report(verb, still, send);
       return null;
     }, `${READ}${verb}`);
     // Opened once the press has let go: while it holds, the question's act and Cancel are disabled.
