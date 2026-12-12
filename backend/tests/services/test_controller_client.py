@@ -838,6 +838,19 @@ class TestControllerClient:
         assert environment.status == "running"
         assert environment.pod is not None and environment.pod.started_at is not None
 
+    def test_reset_environment_clears_the_issues_as_a_start_does(
+        self, fake_controller: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        fake_controller.add_environment(ENV)
+        fake_controller.add_issue(ENV, _OUTDATED)
+        fake_controller.add_issue(ENV, _CANNOT_START)
+
+        reset = controller_client.reset_environment(ENV)
+        settled = controller_client.get_environment(ENV)
+
+        assert (reset.status, reset.issues) == ("starting", [])
+        assert (settled.status, settled.issues) == ("running", [])
+
     @pytest.mark.parametrize(
         "status",
         ["provisioning", "starting", "running", "stopping", "deleting", "error"],
@@ -967,6 +980,18 @@ class TestControllerClient:
         assert old is not None and environment.pod_started_at is not None
         assert environment.pod_started_at > old
         assert running.calls == [f"POST /environments/{ENV}/restart"]
+
+    def test_schedule_restart_answers_with_the_issues_cleared_as_a_start_does(
+        self, running: ServedFakeController, controller_client: ControllerClient
+    ) -> None:
+        """KubeCoder's restart answers its start's snapshot, taken after the
+        start clears the issues, while the old pod still runs."""
+        running.add_issue(ENV, _OUTDATED)
+
+        answered = controller_client.schedule_restart(ENV)
+
+        assert (answered.status, answered.issues) == ("running", [])
+        assert controller_client.get_environment(ENV).issues == []
 
     @pytest.mark.parametrize(
         ("arrange", "problem_type"),

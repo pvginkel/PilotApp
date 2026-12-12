@@ -1601,6 +1601,9 @@ class FakeController:
                 )
             if self._blocked(environment):
                 raise self._admission_blocked()
+            # KubeCoder answers its start's snapshot: the issues cleared, still
+            # `running` while the old pod goes.
+            environment.issues = []
             snapshot = environment.to_json()
             self._new_pod(environment)
             self._bring_up(environment)
