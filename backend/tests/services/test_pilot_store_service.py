@@ -4458,7 +4458,7 @@ class TestPilotStoreServiceAddWork:
         assert (named.name, named.server_created_at, named.repo) == (
             "Elsewhere-1",
             None,
-            None,
+            "example/Example",
         )
         [turn] = session.scalars(select(Turn).where(Turn.session_id == started.id))
         assert turn.message.startswith("Rename the badge.\n\nFrom Pilot:\n")

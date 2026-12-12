@@ -147,17 +147,17 @@ def _conversation(
 
 def _run(
     db: DbSession,
-    project: Project,
+    project: Project | None,
     ended: datetime,
     kind_code: str,
     state: SessionState,
     controller_session: str | None,
     in_flight: bool,
 ) -> models.Session:
-    """A Session of `kind_code` in the store and its Turns, the latest ended
-    at `ended`."""
+    """A Session of `kind_code` in the store, of `project` or on none, and its
+    Turns, the latest ended at `ended`."""
     run = models.Session(
-        project_id=project.id,
+        project_id=None if project is None else project.id,
         environment_id=STORE_ENVIRONMENT_ID,
         kind_code=kind_code,
         cwd="/work/PilotProjects",
@@ -821,9 +821,9 @@ class _Closing(ProbeUse):
 
 
 @pytest.fixture
-def closing(container: ServiceContainer, session: DbSession) -> Iterator[_Closing]:
+def closing(container: ServiceContainer) -> Iterator[_Closing]:
     use = _Closing()
-    plug_in(container, session, use)
+    plug_in(container, use)
     try:
         yield use
     finally:
@@ -847,19 +847,11 @@ class TestAUsesClose:
         opened: Project,
         closing: _Closing,
     ) -> None:
-        """Its Session still names a project, which its use never reads: a
-        chat of another project closes on the same tick and tells that
-        project alone."""
-        other = Project(
-            created_by_user_id=opened.created_by_user_id,
-            state_code=ProjectState.OPEN,
-            slug="tea-club",
-        )
-        session.add(other)
-        session.flush()
+        """A chat of a project closes on the same tick and tells that project
+        alone."""
         ended = _ago(CLOSE_AFTER + timedelta(seconds=5))
         name = _headless(controller_client)
-        run = _run(session, other, ended, PROBE_KIND, SessionState.IDLE, name, False)
+        run = _run(session, None, ended, PROBE_KIND, SessionState.IDLE, name, False)
         chat = _chat(session, opened, ended)
 
         with scoped_session(container) as db:
@@ -875,8 +867,9 @@ class TestAUsesClose:
         assert probe.ended_at is not None
         assert running_store.sessions(STORE_ENVIRONMENT_ID) == []
         assert _chat_row(session, chat).close_cause_code is CloseCause.TIMEOUT
-        assert ProjectChanged(opened.id) in engine_events
-        assert ProjectChanged(other.id) not in engine_events
+        assert {
+            event for event in engine_events if isinstance(event, ProjectChanged)
+        } == {ProjectChanged(opened.id)}
 
     def test_its_condition_closes_none_of_another_uses_sessions(
         self,
@@ -893,7 +886,7 @@ class TestAUsesClose:
         ended = _ago(CLOSE_AFTER + timedelta(seconds=5))
         name = _headless(controller_client)
         work = _run(session, opened, ended, "work", SessionState.IDLE, name, False)
-        run = _run(session, opened, ended, PROBE_KIND, SessionState.IDLE, None, False)
+        run = _run(session, None, ended, PROBE_KIND, SessionState.IDLE, None, False)
 
         closes.run_close_timer(session)
 
@@ -914,7 +907,7 @@ class TestAUsesClose:
     ) -> None:
         run = _run(
             session,
-            opened,
+            None,
             _ago(CLOSE_AFTER * 2),
             PROBE_KIND,
             SessionState.IDLE,
@@ -938,7 +931,7 @@ class TestAUsesClose:
     ) -> None:
         run = _run(
             session,
-            opened,
+            None,
             _ago(timedelta(minutes=2)),
             PROBE_KIND,
             SessionState.STOPPED,

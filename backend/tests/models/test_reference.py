@@ -14,7 +14,15 @@ from app.models import (
     SessionKind,
     TokenKind,
 )
-from app.models.reference import ENUM_TYPES, AnswerChannel, BlockKind, NumberFormat
+from app.models.reference import (
+    ENUM_TYPES,
+    AnswerChannel,
+    BlockKind,
+    ModelFamily,
+    NumberFormat,
+    ReasoningEffort,
+    StandaloneChatKind,
+)
 from app.schemas.dashboard import Format as WrittenFormat
 from tests.support.database import violated_constraint
 
@@ -32,11 +40,12 @@ class TestEnumTypes:
 
         assert dict(rows) == {enum.name: list(enum.enums) for enum in ENUM_TYPES}
 
-    def test_the_enums_are_twenty_seven(self) -> None:
+    def test_the_enums_are_thirty(self) -> None:
         """Twenty-one of DB §2.4, with the five tables its 26 reference
         entities, and Turn Cause, Hold Kind, Favourite Menu, Origin and
-        Number Format, Pilot's own of DB §2.11, and Store Update Act, the
-        store update's act (decision 89, point 3)."""
+        Number Format, Pilot's own of DB §2.11; Store Update Act, the store
+        update's act (decision 89, point 3); and Standalone Chat Kind, Model
+        Family and Reasoning Effort, Chat's (decision 93)."""
         assert {enum.name for enum in ENUM_TYPES} == {
             "user_kind",
             "overrule_kind",
@@ -65,7 +74,21 @@ class TestEnumTypes:
             "origin",
             "number_format",
             "store_update_act",
+            "standalone_chat_kind",
+            "model_family",
+            "reasoning_effort",
         }
+
+    def test_a_chats_model_and_effort_are_the_records(self) -> None:
+        """DB §2.4: the families by the alias `claude --model` takes, the
+        efforts in Claude Code's own order."""
+        assert (list(ModelFamily), list(ReasoningEffort)) == (
+            ["sonnet", "opus", "fable"],
+            ["low", "medium", "high", "xhigh", "max"],
+        )
+
+    def test_a_standalone_chats_kinds_are_the_records(self) -> None:
+        assert list(StandaloneChatKind) == ["environment", "pilot"]
 
     def test_the_number_formats_are_the_catalogues(self) -> None:
         """Decision 86: a person picks a Custom Ratio's from the formats the
@@ -175,6 +198,7 @@ class TestSessionKind:
             ("work", "Work", "pilot-work", True),
             ("job", "Job", "pilot-store", True),
             ("conversation", "Conversation", "pilot-store", True),
+            ("standalone", "Standalone chat", None, False),
         }
 
     def test_surface_is_pilot_store_or_pilot_work(self, session: Session) -> None:

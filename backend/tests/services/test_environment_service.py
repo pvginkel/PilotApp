@@ -295,13 +295,16 @@ class TestEnsureReported:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        fake_controller.add_environment(ENV, name="Alpha", status="running")
+        fake_controller.add_environment(
+            ENV, name="Alpha", repo="example/Downloads", status="running"
+        )
 
         environments.ensure_reported(session, ENV)
 
         row = environment_row(session)
         assert row is not None
         assert (row.name, row.last_state, row.exempt) == ("Alpha", "running", False)
+        assert (row.use_code, row.repo) == (None, "example/Downloads")
         assert (row.server_created_at, row.server_started_at) == (None, None)
 
     def test_a_row_a_report_has_reached_is_left_as_it_is_the_controller_asked(

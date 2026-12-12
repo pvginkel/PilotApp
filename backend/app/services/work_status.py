@@ -15,12 +15,14 @@ too, after the write (`SessionUse.run_moved`).
 
 from app.engine.bus import EngineBus, ProjectChanged, WorkMoved
 from app.models import Session as AgentSession
+from app.services.project_uses import project_id_of
 
 
 def work_moved(bus: EngineBus, session: AgentSession, *, state: bool = False) -> None:
     """Tell the browsers, once the transaction commits, that what the work
     item's or the job's Session shows on its line moved; with `state`, that
     its state moved. Equal events of one transaction go out once."""
-    bus.emit(WorkMoved(session.project_id, session.id))
+    project_id = project_id_of(session)
+    bus.emit(WorkMoved(project_id, session.id))
     if state:
-        bus.emit(ProjectChanged(session.project_id))
+        bus.emit(ProjectChanged(project_id))

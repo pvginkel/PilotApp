@@ -1,10 +1,7 @@
 """A use of the tests' own, whose answers name no project (design 7 decisions
 1 and 7; F184.7): plugged into the lookup through the container, with no change
 to a shared step, as a later use plugs in. The tests of a session on no
-project take it (the `probe_use` fixture).
-
-Its Session still names a Project, since `sessions.project_id` is not null;
-nothing of its use's reads it."""
+project take it (the `probe_use` fixture), its Session working no Project."""
 
 import uuid
 from datetime import UTC, datetime
@@ -13,15 +10,17 @@ from dependency_injector import providers
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Project, SessionKind, Turn
 from app.models import Session as AgentSession
-from app.models.reference import SessionState, Surface, TurnCause
+from app.models import Turn
+from app.models.reference import SessionState, TurnCause
 from app.schemas.timeline import HeldReason
 from app.services.container import ServiceContainer
 from app.services.session_use import Scope, SessionUse, SessionUses, TurnEnd
 
-PROBE_KIND = "probe"
-"""The tests' own Session Kind, written by `plug_in`."""
+PROBE_KIND = "standalone"
+"""The Session Kind of the tests' own use: `standalone`, the one whose
+Sessions work no Project (DB 593), its use the probe's for the test
+(`plug_in`)."""
 
 
 class ProbeUse(SessionUse):
@@ -46,29 +45,18 @@ class ProbeUse(SessionUse):
         self.admitted.append((session.id, subject))
 
 
-def plug_in(container: ServiceContainer, db: Session, use: SessionUse) -> None:
-    """`use` added to the container's lookup beside every use it has, its
-    Session Kind written to the record; the caller resets the lookup's
-    override (`reset_last_overriding`). The kind's surface, which a Session
-    Kind cannot leave out, `ProbeUse` never reads."""
-    db.add(
-        SessionKind(
-            code=use.kind,
-            name=use.kind.title(),
-            surface=Surface.WORK,
-            on_timeline=False,
-        )
-    )
-    db.flush()
+def plug_in(container: ServiceContainer, use: SessionUse) -> None:
+    """`use` added to the container's lookup, in place of any use of its
+    Session Kind; the caller resets the lookup's override
+    (`reset_last_overriding`)."""
     uses = SessionUses([*container.session_uses(), use])
     container.session_uses.override(providers.Object(uses))
 
 
-def probe_session(db: Session, project: Project) -> AgentSession:
-    """A `starting` Session of the tests' own use, with the columns a create
-    reads."""
+def probe_session(db: Session) -> AgentSession:
+    """A `starting` Session of the tests' own use, on no project, with the
+    columns a create reads."""
     run = AgentSession(
-        project_id=project.id,
         kind_code=PROBE_KIND,
         cwd="/work/Example",
         conversation_id="conversation-1",

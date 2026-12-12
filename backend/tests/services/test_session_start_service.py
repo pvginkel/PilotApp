@@ -2098,8 +2098,10 @@ class TestNamedEnvironment:
 
         row = _row(session, NAMED)
         assert (row.name, row.last_state, row.exempt) == (NAMED_NAME, "running", False)
-        # Never one of Pilot's own, and under no claim.
-        assert (row.server_created_at, row.repo) == (None, None)
+        # Never one of Pilot's own, and under no claim; its repository the
+        # one the controller reports (DB 644).
+        assert (row.use_code, row.server_created_at) == (None, None)
+        assert row.repo == "example/Other"
         assert _claim(row) == (None, None, None)
 
     def test_a_row_pilot_has_is_left_as_it_is_and_the_controller_still_asked(
@@ -9968,13 +9970,10 @@ def _held_reason(
     )[run.id].held_reason
 
 
-def _probe(
-    starts: SessionStartService, db: DbSession, project: Project
-) -> models.Session:
+def _probe(starts: SessionStartService, db: DbSession) -> models.Session:
     """A Session of the tests' own use, on no project, its rows as its caller
     writes them, its first Turn the brief, and its start through the gate."""
     run = models.Session(
-        project_id=project.id,
         kind_code=PROBE_KIND,
         cwd=STORE_REPO,
         model="opus",
@@ -10011,11 +10010,10 @@ class TestStartOfAUseOnNoProject:
         boxing: SessionStartService,
         fake: _Recording,
         session: DbSession,
-        project: Project,
     ) -> None:
         _store(fake, "stopped")
         _store_tree(fake)
-        run = _probe(boxing, session, project)
+        run = _probe(boxing, session)
 
         _run(boxing, run)
 
@@ -10040,7 +10038,7 @@ class TestStartOfAUseOnNoProject:
         project.paused = True
         session.flush()
         controller_outage.call_unanswered()
-        run = _probe(starts, session, project)
+        run = _probe(starts, session)
         clear_after_commit_callbacks()
         assert run.state_code == SessionState.HELD
         controller_outage.probe_answered()
@@ -10055,9 +10053,8 @@ class TestStartOfAUseOnNoProject:
         starts: SessionStartService,
         fake: _Recording,
         session: DbSession,
-        project: Project,
     ) -> None:
-        run = _probe(starts, session, project)
+        run = _probe(starts, session)
         clear_after_commit_callbacks()
         [brief] = _turns(session, run.id)
 
@@ -10071,12 +10068,11 @@ class TestStartOfAUseOnNoProject:
         boxing: SessionStartService,
         fake: _Recording,
         session: DbSession,
-        project: Project,
         engine_events: list[EngineEvent],
     ) -> None:
         _store(fake, "stopped")
         _store_tree(fake)
-        run = _probe(boxing, session, project)
+        run = _probe(boxing, session)
         clear_after_commit_callbacks()
 
         _run(boxing, run)
@@ -10093,9 +10089,8 @@ class TestStartOfAUseOnNoProject:
         starts: SessionStartService,
         fake: _Recording,
         session: DbSession,
-        project: Project,
     ) -> None:
-        run = _probe(starts, session, project)
+        run = _probe(starts, session)
         clear_after_commit_callbacks()
         [brief] = _turns(session, run.id)
 

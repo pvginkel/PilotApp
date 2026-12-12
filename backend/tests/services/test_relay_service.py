@@ -4858,7 +4858,7 @@ class TestRelayOfAUseOnNoProject:
         person: User,
         failure: str | None,
     ) -> None:
-        idle.kind_code = PROBE_KIND
+        idle.kind_code, idle.project_id = PROBE_KIND, None
         session.flush()
         if failure is not None:
             fake_controller.unreachable(ENV)
@@ -4879,7 +4879,7 @@ class TestRelayOfAUseOnNoProject:
         person: User,
         engine_events: list[EngineEvent],
     ) -> None:
-        idle.kind_code = PROBE_KIND
+        idle.kind_code, idle.project_id = PROBE_KIND, None
         session.flush()
         fake_controller.unreachable(ENV)
 
@@ -4904,7 +4904,7 @@ class TestRelayOfAUseOnNoProject:
         person: User,
         engine_events: list[EngineEvent],
     ) -> None:
-        idle.kind_code = PROBE_KIND
+        idle.kind_code, idle.project_id = PROBE_KIND, None
         session.flush()
         turn = _send(relays, session, idle, "Book the hall", author=person)
         opening = _opening(session, idle.id)
@@ -4940,7 +4940,7 @@ class TestRelayOfAUseOnNoProject:
     ) -> None:
         """The relay's own end: the Session `idle`, or `stopped` when
         interrupted, and nothing its use does not ask for."""
-        idle.kind_code = PROBE_KIND
+        idle.kind_code, idle.project_id = PROBE_KIND, None
         session.flush()
         turn = _send(relays, session, idle, "Book the hall", author=person)
         _turn_of(fake_controller, controller_session, raw_turn("turn_text"), outcome)

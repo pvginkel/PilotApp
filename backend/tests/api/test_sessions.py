@@ -592,14 +592,13 @@ class TestTheUseAdmitsTheReader:
         client: FlaskClient,
         connect: Connect,
         session: DbSession,
-        project: Project,
         probe_use: ProbeUse,
     ) -> None:
         """Who reads a Session's records is its use's answer, asked with the
         caller's subject (design 7 decision 3)."""
         sign_in(client, SUBJECT)
         connect("req-ada", SUBJECT)
-        run = probe_session(session, project)
+        run = probe_session(session)
         url = f"/api/sessions/{run.id}"
         body = {"request_id": "req-ada", "view": "chat"}
 

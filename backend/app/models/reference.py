@@ -1,7 +1,7 @@
 """The reference entities (DB §2.4).
 
 A reference entity with a fact about the category is a table: Item Kind, Done
-Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty-one are
+Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty-five are
 PostgreSQL enums (DB §7.2), as are Turn Cause, Hold Kind, Favourite Menu and
 Origin, Pilot's own of the analysis dashboard's (DB §2.11). The revisions are the one place a value is added, a
 table's rows included.
@@ -207,6 +207,37 @@ class StoreUpdateAct(StrEnum):
     server's."""
 
 
+class StandaloneChatKind(StrEnum):
+    """A kind of Standalone Chat (DB decision 93): set at its first Send,
+    never changed. It says whether the chat has an Environment and a folder
+    (DB 670)."""
+
+    ENVIRONMENT = "environment"
+    """A Claude Code session in a folder of an environment a person picked."""
+    PILOT = "pilot"
+    """A chat with Pilot's brain in the store, boxed to read only."""
+
+
+class ModelFamily(StrEnum):
+    """A kind of Claude model a person may pick for a chat, by the alias
+    `claude --model` takes (DB §2.4). The menu's order is the list's own."""
+
+    SONNET = "sonnet"
+    OPUS = "opus"
+    FABLE = "fable"
+
+
+class ReasoningEffort(StrEnum):
+    """A kind of effort level `claude --effort` takes, in Claude Code's own
+    order (DB §2.4)."""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    XHIGH = "xhigh"
+    MAX = "max"
+
+
 class TurnCause(StrEnum):
     """A kind of reason Pilot sends a Turn (DB §2.11), given at the write and
     never changed (DB 352). It says why the Turn was sent, not what it
@@ -334,6 +365,9 @@ USAGE_WINDOW = _enum_type(UsageWindow, "usage_window")
 PROGRESS_STATE = _enum_type(ProgressState, "progress_state")
 ENVIRONMENT_USE = _enum_type(EnvironmentUse, "environment_use")
 STORE_UPDATE_ACT = _enum_type(StoreUpdateAct, "store_update_act")
+STANDALONE_CHAT_KIND = _enum_type(StandaloneChatKind, "standalone_chat_kind")
+MODEL_FAMILY = _enum_type(ModelFamily, "model_family")
+REASONING_EFFORT = _enum_type(ReasoningEffort, "reasoning_effort")
 TURN_CAUSE = _enum_type(TurnCause, "turn_cause")
 HOLD_KIND = _enum_type(HoldKind, "hold_kind")
 FAVOURITE_MENU = _enum_type(FavouriteMenu, "favourite_menu")
@@ -365,6 +399,9 @@ ENUM_TYPES = (
     PROGRESS_STATE,
     ENVIRONMENT_USE,
     STORE_UPDATE_ACT,
+    STANDALONE_CHAT_KIND,
+    MODEL_FAMILY,
+    REASONING_EFFORT,
     TURN_CAUSE,
     HOLD_KIND,
     FAVOURITE_MENU,
@@ -415,7 +452,8 @@ class ConfirmationReason(db.Model):  # type: ignore[name-defined]
 
 
 class SessionKind(db.Model):  # type: ignore[name-defined]
-    """A kind of Session: the MCP surface it gets, and whether it is a Work."""
+    """A kind of Session: the MCP surface it gets, none for `standalone`,
+    and whether it is a Work."""
 
     __tablename__ = "session_kinds"
     __table_args__ = (
@@ -426,7 +464,7 @@ class SessionKind(db.Model):  # type: ignore[name-defined]
 
     code: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text)
-    surface: Mapped[str] = mapped_column(Text)
+    surface: Mapped[str | None] = mapped_column(Text)
     on_timeline: Mapped[bool] = mapped_column(Boolean)
 
 

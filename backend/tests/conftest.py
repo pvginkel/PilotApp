@@ -221,11 +221,11 @@ def project(session: DbSession, person: User) -> Project:
 
 
 @pytest.fixture
-def probe_use(container: ServiceContainer, session: DbSession) -> Generator[ProbeUse]:
+def probe_use(container: ServiceContainer) -> Generator[ProbeUse]:
     """The tests' own use, on no project, plugged into the container's lookup
     for the test (tests/support/uses.py)."""
     use = ProbeUse()
-    plug_in(container, session, use)
+    plug_in(container, use)
     try:
         yield use
     finally:

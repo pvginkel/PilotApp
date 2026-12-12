@@ -130,18 +130,21 @@ class TestRow:
         fake_controller: ServedFakeController,
     ) -> None:
         """No start takes it, and no timer of the server's stops or deletes
-        it."""
-        fake_controller.add_environment(CALLER, name="RecipeBox-2")
+        it; it keeps the repository the controller reports for it (DB 644)."""
+        fake_controller.add_environment(
+            CALLER, name="RecipeBox-2", repo="example/RecipeBox"
+        )
 
         row = names.row(CALLER, names.reported(CALLER))
 
         assert (
+            row.use_code,
             row.server_created_at,
-            row.repo,
             row.server_started_at,
             row.stop_due_at,
             row.delete_due_at,
         ) == (None, None, None, None, None)
+        assert row.repo == "example/RecipeBox"
 
     def test_an_environment_the_controller_does_not_know_is_named_by_its_id(
         self, session: DbSession, names: CallerEnvironmentService

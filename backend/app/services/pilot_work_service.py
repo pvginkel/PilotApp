@@ -62,6 +62,7 @@ from app.services.controller_client import (
 from app.services.effect_service import Change, EffectLine, EffectService
 from app.services.launch_placement import conversation_named
 from app.services.pilot_server import bearer_session, no_turn, turn_running
+from app.services.project_uses import project_id_of
 from app.services.session_use import SessionUses
 from app.services.work_status import work_moved
 
@@ -138,7 +139,7 @@ class PilotWorkService:
         assert session.environment_id is not None
         return Worker(
             session_id=session.id,
-            project_id=session.project_id,
+            project_id=project_id_of(session),
             environment_id=session.environment_id,
             work_item_id=session.id,
         )

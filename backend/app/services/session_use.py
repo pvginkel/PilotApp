@@ -329,7 +329,8 @@ class SessionUses:
         return self._uses[code]
 
 
-def kind_surface(db: Session, session: AgentSession) -> Surface:
-    """The surface of `session`'s Session Kind, its column: a use with a
-    surface reads it here."""
-    return Surface(db.get_one(SessionKind, session.kind_code).surface)
+def kind_surface(db: Session, session: AgentSession) -> Surface | None:
+    """The surface of `session`'s Session Kind, its column, None for a kind
+    with none: a use with a surface reads it here."""
+    surface = db.get_one(SessionKind, session.kind_code).surface
+    return None if surface is None else Surface(surface)

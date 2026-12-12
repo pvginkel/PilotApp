@@ -274,7 +274,7 @@ class WorkSlots:
         no slot: those across every Project while they number the
         cross-project maximum, else the Project's own while they number the
         per-project one. A Project with room is left out."""
-        running: dict[uuid.UUID, int] = dict(
+        running: dict[uuid.UUID | None, int] = dict(
             db.execute(
                 select(AgentSession.project_id, func.count())
                 .where(

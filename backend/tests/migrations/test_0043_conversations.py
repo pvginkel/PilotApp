@@ -48,9 +48,10 @@ class TestTheDowngrade:
                 " ORDER BY e.enumsortorder"
             )
         ).all() == ["timeout", "created", "finished", "reopened", "archived"]
+        # A later revision's kind, which works no project, stands beside them.
         assert session.scalars(
             text("SELECT code FROM session_kinds ORDER BY code")
-        ).all() == ["chat", "job", "work"]
+        ).all() == ["chat", "job", "standalone", "work"]
         assert session.scalar(text("SELECT to_regclass('conversations')")) is None
 
     def test_a_closed_chat_keeps_its_cause(

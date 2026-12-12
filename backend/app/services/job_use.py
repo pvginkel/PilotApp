@@ -53,6 +53,7 @@ from app.services.project_turn_ends import (
 )
 from app.services.project_uses import (
     lock_project,
+    project_id_of,
     project_paused,
     project_scope,
     project_sides,
@@ -123,7 +124,7 @@ class JobUse(SessionUse):
         """Its project's row, shared: its brief writes its Session's row a
         second time, whose foreign key's check then takes the project's row,
         which an Item's birth holds exclusively."""
-        standing(db, session.project_id, births=False)
+        standing(db, project_id_of(session), births=False)
 
     def brief(self, db: Session, session: AgentSession, at: datetime) -> None:
         """A job leaving the queue or the pause with no Turn yet: its brief
@@ -139,7 +140,7 @@ class JobUse(SessionUse):
         firings first (`_wait_run`). A job with a Turn is left as it is."""
         if session.turns:
             return
-        project = db.get_one(Project, session.project_id)
+        project = db.get_one(Project, project_id_of(session))
         work = db.get_one(Work, session.id)
         if work.trigger_code is WorkTrigger.WAIT_FIRED:
             message = self._wait_run(db, project, session, work, at)
@@ -224,7 +225,7 @@ class JobUse(SessionUse):
             # before it interrupts the turn, and never comes here: this
             # interrupt was made elsewhere, and nothing retries the job.
             self._container.record_service().debrief_notice_after_pass(
-                db.get_one(Project, session.project_id),
+                db.get_one(Project, project_id_of(session)),
                 db.get_one(Work, session.id),
             )
         elif end.error:
@@ -283,9 +284,9 @@ class JobUse(SessionUse):
         unlocked = db.get_one(AgentSession, session_id)
         # Before the Session's lock (the lock order): the notice's and the
         # clarification run's placements are Items' births.
-        standing(db, unlocked.project_id, births=True)
+        standing(db, project_id_of(unlocked), births=True)
         session = self._container.session_record_service().lock_session(session_id)
-        handing = sides(db, session.project_id)
+        handing = sides(db, project_id_of(session))
         self._container.clarification_service().pass_ended(session)
         hand_over(db, handing, datetime.now(UTC))
 

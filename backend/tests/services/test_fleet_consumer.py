@@ -101,6 +101,7 @@ def _columns(container: ServiceContainer, env_id: str) -> dict[str, Any] | None:
             return None
         return {
             "name": row.name,
+            "repo": row.repo,
             "last_state": row.last_state,
             "last_seen_at": row.last_seen_at,
             "exempt": row.exempt,
@@ -304,6 +305,62 @@ class TestFleetConsumer:
             "stopped",
         )
         assert _column(container, "env-a", "last_seen_at") > listed_at
+
+    def test_a_report_fills_the_repository_of_a_row_that_has_none(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        consume: Consume,
+    ) -> None:
+        """Every environment's repository is kept as KubeCoder reports it, its
+        own and never an extra its `config.yaml` lists, on a row written
+        before Pilot kept one (DB 644; decision 95)."""
+        container = committed_app.container
+        fake_controller.add_environment(
+            "env-a",
+            name="Downloads-2",
+            repo="example/Downloads",
+            status="running",
+            extras=[
+                {
+                    "url": "https://example.test/example/DownloadsSpecs.git",
+                    "dir": "/work/DownloadsSpecs",
+                    "shared": False,
+                }
+            ],
+        )
+        _add(container, Environment(id="env-a", name="Downloads-2", exempt=False))
+
+        consume()
+
+        assert _column(container, "env-a", "repo") == "example/Downloads"
+
+    def test_a_gone_environment_keeps_its_repository(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        consume: Consume,
+    ) -> None:
+        """F182.7: a chat names a gone environment by its last name and its
+        repository."""
+        container = committed_app.container
+        fake_controller.add_environment(
+            "env-a", name="Downloads-2", repo="example/Downloads", status="running"
+        )
+        _add(container, Environment(id="env-a", name="Downloads-2", exempt=False))
+        consume()
+
+        fake_controller.remove_environment("env-a")
+
+        wait_until(lambda: _column(container, "env-a", "last_state") == GONE, GONE)
+        columns = _columns(container, "env-a")
+        assert columns is not None
+        assert (columns["name"], columns["repo"]) == (
+            "Downloads-2",
+            "example/Downloads",
+        )
 
     @pytest.mark.parametrize("report", ["stopped", "gone"])
     def test_a_report_leaves_the_claim_as_it_is(

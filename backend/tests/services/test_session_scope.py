@@ -161,19 +161,11 @@ class TestScopedCreate:
 
         assert (scoped.surface, scoped.request.sandbox_writable_dirs) == (None, None)
 
-    @pytest.mark.parametrize("state", [ProjectState.OPEN, ProjectState.FINISHED])
     def test_a_use_on_no_project_creates_with_its_columns_alone(
-        self,
-        session: DbSession,
-        container: ServiceContainer,
-        project: Project,
-        probe_use: ProbeUse,
-        state: ProjectState,
+        self, session: DbSession, container: ServiceContainer, probe_use: ProbeUse
     ) -> None:
-        """Its Session's Project, which the column still names, boxes it
-        nowhere (F184.4)."""
-        project.state_code, project.slug = state, "soup-club"
-        run = probe_session(session, project)
+        """Its Session works no Project, and nothing boxes it (F184.4)."""
+        run = probe_session(session)
 
         assert scoped_create(session, run, _use(container, run)) == ScopedCreate(
             COLUMNS, None

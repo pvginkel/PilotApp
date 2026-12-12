@@ -511,8 +511,21 @@ class TestRepoOfWork:
     def test_one_with_neither_has_none(
         self, session: DbSession, run: uuid.UUID
     ) -> None:
-        """No label, and an environment Pilot did not create."""
+        """No label, and an environment Pilot did not create that no report
+        has given a repository."""
         assert session.scalar(repo_of_work(run)) is None
+
+    def test_one_placed_by_name_has_its_environments_reported_repository(
+        self, session: DbSession, project: Project, project_session: Session
+    ) -> None:
+        """An environment Pilot did not create keeps the repository the
+        controller reports for it, so a Work placed in it by name joins that
+        repository's timings (572, read anew with decision 95)."""
+        operators = reported_environment(session, "operators-env")
+        operators.repo = "pvginkel/Downloads"
+        work_id = _a_run(session, project, project_session, 2, operators)
+
+        assert session.scalar(repo_of_work(work_id)) == "pvginkel/Downloads"
 
     def test_one_with_no_label_in_no_environment_has_none(
         self, session: DbSession, project: Project, project_session: Session

@@ -138,6 +138,7 @@ from app.services.clarification_service import Clarification, on_documents
 from app.services.controller_outage import ControllerOutage
 from app.services.conversation_timeline import on_timeline
 from app.services.people_service import initials
+from app.services.project_uses import project_id_of
 from app.services.relay_service import ENVIRONMENT_STOPPED
 from app.services.session_record_service import last_record, read_records
 from app.services.session_use import SessionUses
@@ -383,7 +384,7 @@ def work_status(
         session.id for session in stopped if session.nudge_owed_at is not None
     ]
     waiting = {
-        session.project_id
+        project_id_of(session)
         for session, *_ in rows
         if session.state_code is SessionState.HELD and session.kind_code == WORK_KIND
     }
@@ -483,7 +484,7 @@ def work_status(
                 setup=work.trigger_code is WorkTrigger.SETUP,
                 updating=updating,
                 unreachable=unreachable,
-                filled=filled.get(session.project_id),
+                filled=filled.get(project_id_of(session)),
                 queued=session.id in behind,
                 conversing=session.id in resuming,
             )

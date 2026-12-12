@@ -153,6 +153,39 @@ class TestSession:
 
         assert violated_constraint(session) == "sessions_kind_code_fkey"
 
+    def test_a_standalone_chat_run_works_no_project(
+        self, session: DbSession, environment: Environment
+    ) -> None:
+        """DB 593, 667: a `standalone` Session is a Standalone Chat Run's."""
+        run = Session(
+            environment_id=environment.id,
+            kind_code="standalone",
+            cwd="/work/Downloads",
+            token_hash="0" * 64,
+            state_code=SessionState.STARTING,
+        )
+        session.add(run)
+        session.flush()
+        session.expire(run)
+
+        assert (run.project_id, run.kind_code) == (None, "standalone")
+
+    def test_a_standalone_chat_run_names_no_project(
+        self, session: DbSession, project: Project, environment: Environment
+    ) -> None:
+        session.add(_session(project, environment, kind_code="standalone"))
+
+        assert violated_constraint(session) == "ck_sessions_project"
+
+    @pytest.mark.parametrize("kind", ["chat", "work", "job", "conversation"])
+    def test_every_other_session_works_a_project(
+        self, session: DbSession, project: Project, environment: Environment, kind: str
+    ) -> None:
+        """DB 593: no Session but a Standalone Chat Run works none."""
+        session.add(_session(project, environment, kind_code=kind, project_id=None))
+
+        assert violated_constraint(session) == "ck_sessions_project"
+
     def test_a_token_names_one_session(
         self, session: DbSession, project: Project, environment: Environment
     ) -> None:

@@ -56,6 +56,15 @@ class Session(db.Model):  # type: ignore[name-defined]
         # What a Work's key references, so its Session is of its Project and
         # its Session Kind is one the Work's checks read.
         UniqueConstraint("project_id", "id", "kind_code"),
+        # What a Standalone Chat Run's key references, its Session having no
+        # Project (DB §7.3).
+        UniqueConstraint("id", "kind_code"),
+        # A Standalone Chat Run works no Project, and every other Session one
+        # (DB 105, 593).
+        CheckConstraint(
+            "(project_id IS NULL) = (kind_code = 'standalone')",
+            name="ck_sessions_project",
+        ),
         # The gate starts held Sessions in `created_at` order.
         Index(
             "ix_sessions_held",
@@ -78,7 +87,7 @@ class Session(db.Model):  # type: ignore[name-defined]
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id"))
     environment_id: Mapped[str | None] = mapped_column(ForeignKey("environments.id"))
     kind_code: Mapped[str] = mapped_column(ForeignKey("session_kinds.code"))
     controller_session: Mapped[str | None] = mapped_column(Text)

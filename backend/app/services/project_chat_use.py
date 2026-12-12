@@ -47,6 +47,7 @@ from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (
     lock_project,
     project_changed,
+    project_id_of,
     project_scope,
     talk_closed,
     transcript_recorded,
@@ -154,11 +155,13 @@ class ProjectChatUse(SessionUse):
         from those Turns (DB decision 77). Once that many did, Create is tried
         once more at the end of the turn the last one started, and not after:
         refused then, nothing is sent and the draft's Create is a member's."""
-        sent = _refusals_sent(db, session.project_id)
+        sent = _refusals_sent(db, project_id_of(session))
         spent = sent >= self._create_refusals_max
         if spent and not _answers_a_refusal(db, session.id):
             return None
-        refusal = self._container.project_service().create_as_pilot(session.project_id)
+        refusal = self._container.project_service().create_as_pilot(
+            project_id_of(session)
+        )
         if refusal is None:
             logger.info("Session %s's turn end created its draft", session.id)
             return None

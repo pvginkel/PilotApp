@@ -94,6 +94,7 @@ from app.services.people_service import PeopleService
 from app.services.pilot_server import turn_running
 from app.services.pilot_store_service import JOB, Brain, PilotStoreService
 from app.services.pilot_work_service import PilotWorkService, Worker
+from app.services.project_uses import project_id_of
 from app.services.scenario_service import HISTORY, ScenarioService
 from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
@@ -1424,7 +1425,7 @@ class TestDataService:
         )
         self.db.add(turn)
         self.db.flush()
-        yield Brain(session.id, session.project_id, JOB)
+        yield Brain(session.id, project_id_of(session), JOB)
         turn.ended_at = now
         session.state_code = SessionState.IDLE
         session.turn_ended_at = now
@@ -1790,7 +1791,9 @@ class TestDataService:
             raise InvalidOperationException(
                 operation, f"work item {item.id} has no environment yet"
             )
-        return Worker(session.id, session.project_id, session.environment_id, item.id)
+        return Worker(
+            session.id, project_id_of(session), session.environment_id, item.id
+        )
 
     def _wait(self, item_id: uuid.UUID) -> Item:
         item = self.db.get(Item, item_id)

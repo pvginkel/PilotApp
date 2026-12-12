@@ -98,6 +98,7 @@ class TestAssemble:
             ("chat", "Chat"),
             ("conversation", "Conversation"),
             ("job", "Job"),
+            ("standalone", "Standalone chat"),
             ("work", "Work"),
         ]
 

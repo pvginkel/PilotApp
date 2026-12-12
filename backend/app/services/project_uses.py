@@ -45,6 +45,13 @@ take the write lock of its project folder with, so that its saves are
 credited to it."""
 
 
+def project_id_of(session: AgentSession) -> uuid.UUID:
+    """The Project a Session of the project's uses works, which every
+    Session but a `standalone` one does (DB 593)."""
+    assert session.project_id is not None
+    return session.project_id
+
+
 def project_folder(project: Project) -> str:
     """The project's folder in the store, absolute."""
     return f"{PROJECTS}/{folder(project)}"
@@ -60,7 +67,7 @@ def project_scope(
     The Project's state is read as the database has it, so that a re-create
     in a transaction that read it before its Finish committed takes the
     finished scope."""
-    project = db.get_one(Project, session.project_id, populate_existing=True)
+    project = db.get_one(Project, project_id_of(session), populate_existing=True)
     variables = (
         f"{PROJECT_VARIABLE}={project_folder(project)}",
         f"{SESSION_VARIABLE}={session.id}",
@@ -73,12 +80,12 @@ def project_scope(
 
 def project_paused(db: Session, session: AgentSession) -> bool:
     """Whether the Session's Project is paused, as the database has it."""
-    return db.get_one(Project, session.project_id, populate_existing=True).paused
+    return db.get_one(Project, project_id_of(session), populate_existing=True).paused
 
 
 def project_sides(db: Session, session: AgentSession) -> Sides:
     """The Blocks of the Session's Project that are Pilot's (`handing.sides`)."""
-    return sides(db, session.project_id)
+    return sides(db, project_id_of(session))
 
 
 def standing(db: Session, project_id: uuid.UUID, *, births: bool) -> Project:
@@ -115,7 +122,7 @@ def lock_project(
     waiting on the Session deadlocks with."""
     db.scalars(
         select(Project)
-        .where(Project.id == session.project_id)
+        .where(Project.id == project_id_of(session))
         .with_for_update(read=not exclusive, key_share=not exclusive)
         .execution_options(populate_existing=True)
     ).one()
@@ -124,7 +131,7 @@ def lock_project(
 def project_changed(container: "ServiceContainer", session: AgentSession) -> None:
     """Tell the browsers, once the transaction commits, that what the
     Session's Project's screens show moved."""
-    container.engine_bus().emit(ProjectChanged(session.project_id))
+    container.engine_bus().emit(ProjectChanged(project_id_of(session)))
 
 
 def timeline_row_moved(
@@ -136,7 +143,9 @@ def timeline_row_moved(
     hash: the timeline's as the transaction has it at the call, so called
     after the write. What the screens show of the run moves through
     `work_moved`, so no `ProjectChanged` goes with it."""
-    _views(container, db).timeline_hash_moved(db.get_one(Project, session.project_id))
+    _views(container, db).timeline_hash_moved(
+        db.get_one(Project, project_id_of(session))
+    )
 
 
 def transcript_recorded(
@@ -151,7 +160,7 @@ def transcript_recorded(
     its Project's `chat.md` has a new hash, where the file shows the
     record."""
     if shows_in_chat(kind, payload):
-        _views(container, db).chat_moved(db.get_one(Project, session.project_id))
+        _views(container, db).chat_moved(db.get_one(Project, project_id_of(session)))
 
 
 def talk_closed(

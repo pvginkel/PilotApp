@@ -104,7 +104,7 @@ from app.services.handing import hand_over, sides
 from app.services.pilot_server import bearer_session, no_turn, turn_running
 from app.services.pilot_work_service import ATTACHED, attached_label, material
 from app.services.project_service import ProjectService, project_name
-from app.services.project_uses import project_folder
+from app.services.project_uses import project_folder, project_id_of
 from app.services.session_scope import GRANTS_FILE
 from app.services.session_start_service import PILOTS_OWN, SessionStartService
 from app.services.session_use import SessionUses
@@ -273,7 +273,7 @@ class PilotStoreService:
             )
         if not turn_running(self.db, session, self.session_uses.of(session)):
             raise AuthorizationException(no_turn(Surface.STORE, session.id))
-        return Brain(session.id, session.project_id, session.kind_code)
+        return Brain(session.id, project_id_of(session), session.kind_code)
 
     def add_item(
         self, brain: Brain, item: AddItemRequestSchema, tool_use_id: str | None

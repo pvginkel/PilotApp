@@ -47,17 +47,19 @@ def _session(db: DbSession, project: Project, kind: str) -> models.Session:
 
 
 class TestSessionUses:
-    def test_every_session_kind_the_record_has_finds_its_use(
+    def test_every_session_kind_on_a_project_finds_its_use(
         self, session: DbSession, container: ServiceContainer
     ) -> None:
+        """Every Session Kind of the record but `standalone`, whose Sessions
+        work no Project, is one of the project's four uses'."""
         uses = container.session_uses()
         kinds = set(session.scalars(select(SessionKind.code)))
 
-        assert kinds == set(USES)
-        for kind in kinds:
+        assert kinds == {*USES, "standalone"}
+        for kind in USES:
             assert type(uses.kind(kind)) is USES[kind]
             assert uses.kind(kind).kind == kind
-        assert {use.kind for use in uses} == kinds
+        assert {use.kind for use in uses} == set(USES)
 
     @pytest.mark.parametrize("kind", sorted(USES))
     def test_a_sessions_use_is_its_kinds(
@@ -75,12 +77,11 @@ class TestSessionUses:
         self,
         session: DbSession,
         container: ServiceContainer,
-        project: Project,
         probe_use: ProbeUse,
     ) -> None:
         uses = container.session_uses()
 
-        assert uses.of(probe_session(session, project)) is probe_use
+        assert uses.of(probe_session(session)) is probe_use
         assert uses.kind(PROBE_KIND) is probe_use
         assert {type(use) for use in uses} == {*USES.values(), ProbeUse}
 
@@ -91,9 +92,9 @@ class TestSessionUses:
 
 class TestSetup:
     def test_a_start_is_no_setups_but_where_its_use_says(
-        self, session: DbSession, project: Project, probe_use: ProbeUse
+        self, session: DbSession, probe_use: ProbeUse
     ) -> None:
-        assert probe_use.setup(session, probe_session(session, project)) is False
+        assert probe_use.setup(session, probe_session(session)) is False
 
 
 class TestWhatAUseLeavesOut:
@@ -107,7 +108,7 @@ class TestWhatAUseLeavesOut:
         self, session: DbSession, project: Project, probe_use: ProbeUse
     ) -> None:
         project.paused = True
-        run = probe_session(session, project)
+        run = probe_session(session)
         slots = WorkSlots(work_max=0, project_max=0)
 
         probe_use.lock_release(session, run)
@@ -127,13 +128,12 @@ class TestWhatAUseLeavesOut:
         self,
         container: ServiceContainer,
         session: DbSession,
-        project: Project,
         probe_use: ProbeUse,
         engine_events: list[EngineEvent],
     ) -> None:
         """A use on no project starts its lock order at its Session's row, and
         its acts raise no project's event (design 7 decision 2)."""
-        run = probe_session(session, project)
+        run = probe_session(session)
 
         with scoped_session(container) as db, sent(db) as statements:
             probe_use.lock(db, run)
@@ -151,7 +151,6 @@ class TestWhatAUseLeavesOut:
         self,
         container: ServiceContainer,
         session: DbSession,
-        project: Project,
         probe_use: ProbeUse,
         engine_events: list[EngineEvent],
     ) -> None:
@@ -159,7 +158,7 @@ class TestWhatAUseLeavesOut:
         Session as the relay wrote it, gets no server's Turn after it, owes
         nothing for a stop, and is carried on by the relay's "continue"
         (design 7 decision 3)."""
-        run = probe_session(session, project)
+        run = probe_session(session)
         run.state_code = SessionState.IDLE
         end = turn_end(session, run, held=("Projects/camp-site/notes.md",))
 

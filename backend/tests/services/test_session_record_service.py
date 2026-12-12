@@ -677,11 +677,10 @@ class TestTheUsesPart:
         self,
         container: ServiceContainer,
         session: DbSession,
-        project: Project,
         probe_use: ProbeUse,
         engine_events: list[EngineEvent],
     ) -> None:
-        run = probe_session(session, project)
+        run = probe_session(session)
         turn = _turn(session, run, 1, None)
 
         with scoped_session(container):
@@ -696,12 +695,11 @@ class TestTheUsesPart:
         self,
         container: ServiceContainer,
         session: DbSession,
-        project: Project,
         project_session: models.Session,
         probe_use: ProbeUse,
     ) -> None:
         records = container.session_record_service()
-        run = probe_session(session, project)
+        run = probe_session(session)
 
         with sent(session) as worked:
             records.lock_ahead(project_session.id)
@@ -721,11 +719,10 @@ class TestTheUsesPart:
         self,
         container: ServiceContainer,
         session: DbSession,
-        project: Project,
         probe_use: ProbeUse,
     ) -> None:
         records = container.session_record_service()
-        run = probe_session(session, project)
+        run = probe_session(session)
 
         assert records.require_reader(run.id, "subject-ada") is run
         assert records.require_reader(run.id, None) is run

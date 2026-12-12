@@ -148,6 +148,9 @@ class AttachService:
                     f"{copy.filename} is {len(copy.content)} bytes, over the "
                     f"{MAX_SIZE}-byte cap"
                 )
+        # A Session attaches through a surface, handed to a project's uses
+        # alone.
+        assert session.project_id is not None
         project = self._locked(session.project_id)
         now = self.db.scalar(select(func.now()))
         assert now is not None

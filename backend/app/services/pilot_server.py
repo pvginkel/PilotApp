@@ -68,9 +68,9 @@ def unheld_token_hash() -> str:
 
 def bearer_session(
     db: Session, authorization: str | None, surface: Surface
-) -> tuple[AgentSession, Surface]:
+) -> tuple[AgentSession, Surface | None]:
     """The Session whose bearer `authorization` carries, and its kind's
-    surface, for a call to `surface`'s routes.
+    surface, None for a kind with none, for a call to `surface`'s routes.
 
     Raises:
         AuthenticationException: no bearer, or one no Session has.
@@ -91,7 +91,7 @@ def bearer_session(
             f"Cannot call {surface} because no session has the request's bearer"
         )
     session, its_surface = found
-    return session, Surface(its_surface)
+    return session, None if its_surface is None else Surface(its_surface)
 
 
 def hold_send(db: Session, session_id: uuid.UUID) -> None:

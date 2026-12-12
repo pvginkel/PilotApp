@@ -188,7 +188,7 @@ from app.services.environment_store import NO_STORE, EnvironmentStore
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold, turn_rest
 from app.services.pilot_server import PilotServer, unheld_token_hash
-from app.services.project_uses import standing
+from app.services.project_uses import project_id_of, standing
 from app.services.quota_wall import confirmed, decided, quota_back
 from app.services.relay_service import (
     CONTINUE,
@@ -1267,7 +1267,7 @@ class SessionStartService:
         if session.kind_code == JOB_KIND:
             raise InvalidOperationException(operation, PILOTS_OWN)
         at = datetime.now(UTC)
-        handing = sides(db, session.project_id)
+        handing = sides(db, project_id_of(session))
         if session.state_code in STOPPABLE:
             self._stop(db, session, person, at)
         elif (
@@ -1329,12 +1329,11 @@ class SessionStartService:
         """
         operation = f"close {_work_named(db, session_id)}"
         records = self._records(db)
-        project = standing(
-            db, records.require_session(session_id).project_id, births=True
-        )
-        session = records.lock_session(session_id)
+        unlocked = records.require_session(session_id)
         if db.get(Work, session_id) is None:
             raise InvalidOperationException(operation, "it is no work item")
+        project = standing(db, project_id_of(unlocked), births=True)
+        session = records.lock_session(session_id)
         if session.kind_code == JOB_KIND:
             raise InvalidOperationException(operation, PILOTS_OWN)
         item = db.get_one(Item, session_id, populate_existing=True)
@@ -1524,12 +1523,11 @@ class SessionStartService:
         if not self._controller_configured:
             raise InvalidOperationException(operation, "no controller is configured")
         records = self._records(db)
-        project = standing(
-            db, records.require_session(session_id).project_id, births=False
-        )
-        session = records.lock_session(session_id)
+        unlocked = records.require_session(session_id)
         if db.get(Work, session_id) is None:
             raise InvalidOperationException(operation, "it is no work item")
+        project = standing(db, project_id_of(unlocked), births=False)
+        session = records.lock_session(session_id)
         if session.kind_code == JOB_KIND:
             raise InvalidOperationException(operation, PILOTS_OWN)
         done = done_refusal(db.get_one(Item, session_id, populate_existing=True))
@@ -1738,7 +1736,7 @@ class SessionStartService:
         own, while it is still owed and nothing holds it; one whose stopped
         turn is still ending waits for the next run."""
         unlocked = db.get_one(AgentSession, session_id)
-        project = standing(db, unlocked.project_id, births=False)
+        project = standing(db, project_id_of(unlocked), births=False)
         session = self._records(db).lock_session(session_id)
         if (
             session.nudge_owed_at is None
@@ -2338,14 +2336,14 @@ class SessionStartService:
         unlocked = db.get_one(AgentSession, session_id)
         # Before the Session's lock (the lock order): the notice's and the
         # clarification run's placements are Items' births.
-        project = standing(db, unlocked.project_id, births=True)
+        project = standing(db, project_id_of(unlocked), births=True)
         session = self._records(db).lock_session(session_id)
         if not db.scalar(
             select(_missed().where(AgentSession.id == session_id).exists())
         ):
             return
         at = datetime.now(UTC)
-        handing = sides(db, session.project_id)
+        handing = sides(db, project_id_of(session))
         session.nudge_owed_at = None
         turn_hold(db, session, None, at)
         if session.kind_code == JOB_KIND and _closed(project) is None:

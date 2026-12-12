@@ -91,10 +91,12 @@ def reported_columns(
     """The columns of an Environment row the controller's report gives (§13.1).
 
     A null `name` is unset at the controller, whose callers fall back to the
-    environment id.
+    environment id. The repository is the environment's own, never one of its
+    extras (DB 644).
     """
     return {
         "name": environment.name or environment.env_id,
+        "repo": environment.repo,
         "last_state": environment.status,
         "last_seen_at": seen_at,
         "exempt": environment.exempt,
@@ -256,11 +258,13 @@ class EnvironmentService:
         now = datetime.now(UTC)
         row = Environment(
             id=created.env_id,
-            **reported_columns(created, now),
-            use_code=use,
-            server_created_at=now,
-            repo=repo,
-            server_started_at=now,
+            **reported_columns(created, now)
+            | {
+                "use_code": use,
+                "server_created_at": now,
+                "repo": repo,
+                "server_started_at": now,
+            },
         )
         db.add(row)
         db.flush()

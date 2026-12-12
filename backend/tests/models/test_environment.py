@@ -49,6 +49,18 @@ class TestEnvironment:
         assert environment.repo is None
         assert environment.delete_due_at is None
 
+    def test_one_pilot_did_not_create_holds_the_repository_reported(
+        self, session: DbSession
+    ) -> None:
+        """DB 644: any other has the `repo` the controller last reported for
+        it (decision 95)."""
+        environment = reported_environment(session)
+        environment.repo = "example/Downloads"
+        session.flush()
+        session.expire(environment)
+
+        assert (environment.use_code, environment.repo) == (None, "example/Downloads")
+
     def test_pilots_own_holds_its_use_its_repository_and_its_delete_deadline(
         self, session: DbSession
     ) -> None:
@@ -67,19 +79,14 @@ class TestEnvironment:
 
         assert violated_constraint(session) == "ck_environments_repo"
 
-    def test_only_pilots_own_has_a_repository(self, session: DbSession) -> None:
-        session.add(_own(use_code=None, server_created_at=None))
-
-        assert violated_constraint(session) == "ck_environments_repo"
-
     def test_pilots_own_has_a_use(self, session: DbSession) -> None:
-        """DB 644: the use is set exactly while the create and the repository are."""
+        """DB 644: the use is set exactly while the server's create is."""
         session.add(_own(use_code=None))
 
         assert violated_constraint(session) == "ck_environments_repo"
 
     def test_only_pilots_own_has_a_use(self, session: DbSession) -> None:
-        session.add(_own(server_created_at=None, repo=None))
+        session.add(_own(server_created_at=None))
 
         assert violated_constraint(session) == "ck_environments_repo"
 

@@ -45,6 +45,7 @@ from app.services.holds import turn_rest
 from app.services.project_turn_ends import came_back_empty, ended_at_wall, let_go
 from app.services.project_uses import (
     lock_project,
+    project_id_of,
     project_paused,
     project_sides,
     timeline_row_moved,
@@ -88,7 +89,8 @@ class WorkItemUse(SessionUse):
         self, db: Session, session: AgentSession, slots: WorkSlots
     ) -> int | None:
         """The running work items that leave its project no slot."""
-        return slots.filled(db, [session.project_id]).get(session.project_id)
+        project_id = project_id_of(session)
+        return slots.filled(db, [project_id]).get(project_id)
 
     def pool(self, db: Session, session: AgentSession) -> Pooled | None:
         """Its Work's repository, its environment named after its project's
@@ -98,7 +100,7 @@ class WorkItemUse(SessionUse):
         repo = db.scalar(select(Work.repo).where(Work.id == session.id))
         if repo is None:
             return None
-        return Pooled(repo, db.get_one(Project, session.project_id).slug)
+        return Pooled(repo, db.get_one(Project, project_id_of(session)).slug)
 
     def sides(self, db: Session, session: AgentSession) -> Sides:
         """Its project's (`project_sides`)."""
@@ -181,5 +183,5 @@ class WorkItemUse(SessionUse):
         whose setting is the cooperative stop holds, or its project, whose row
         the turn's end holds, is paused (F135.6, F141.3)."""
         return db.get_one(
-            Project, session.project_id
+            Project, project_id_of(session)
         ).paused or self._container.halt_file_service().halting(db)

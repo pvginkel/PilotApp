@@ -397,10 +397,9 @@ class TestTurnRunning:
         self,
         container: ServiceContainer,
         session: DbSession,
-        project: Project,
         probe_use: ProbeUse,
     ) -> None:
-        run = probe_session(session, project)
+        run = probe_session(session)
 
         with sent(session) as statements:
             assert not turn_running(session, run, probe_use)
@@ -416,8 +415,8 @@ class TestTurnRunning:
         chat = _committed_session(committed_app, SessionState.STARTING)
         with scoped_session(container) as db:
             use = ProbeUse()
-            plug_in(container, db, use)
-            run = probe_session(db, db.get_one(Project, chat.project_id))
+            plug_in(container, use)
+            run = probe_session(db)
             run.state_code = SessionState.IDLE
         try:
             with container.session_maker()() as sending:

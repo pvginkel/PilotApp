@@ -593,7 +593,8 @@ class TestTake:
         project: Project,
     ) -> None:
         # An operator's of the repository, the store, and one a work item placed
-        # by id before slice 020 ran in, its turn ended.
+        # by id before slice 020 ran in, its turn ended: each holds the
+        # repository the controller reports for it (DB 644).
         for env_id, exempt in (
             ("env-operators", False),
             ("env-store", True),
@@ -601,6 +602,7 @@ class TestTake:
         ):
             row = reported_environment(session, env_id, started=False, exempt=exempt)
             row.last_state = "stopped"
+            row.repo = REPO
         agent_session(session, project, SessionState.IDLE, "env-placed-by-id")
         session.flush()
 

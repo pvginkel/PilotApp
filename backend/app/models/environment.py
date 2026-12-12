@@ -44,11 +44,12 @@ class Environment(db.Model):  # type: ignore[name-defined]
             "halt_requested_at",
             postgresql_where=text("halt_requested_at IS NOT NULL"),
         ),
-        # Pilot's own, and only they, have a use, the server's create and the
-        # repository it was created from (DB 644).
+        # Pilot's own, and only they, have a use and the server's create, and
+        # each has the repository it was created from; any other has the one
+        # the controller last reported, none until a report (DB 644).
         CheckConstraint(
             "(use_code IS NULL) = (server_created_at IS NULL)"
-            " AND (use_code IS NULL) = (repo IS NULL)",
+            " AND (use_code IS NULL OR repo IS NOT NULL)",
             name="ck_environments_repo",
         ),
         # Only the pool's is ever deleted (DB 242).
