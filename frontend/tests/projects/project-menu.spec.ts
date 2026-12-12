@@ -5,8 +5,8 @@
  * Finish's and Archive's naming the running sessions they stop, no toast after (F5.1, F6, F128);
  * Take the project over while it is unattended and not archived, asking first, switching the flag
  * off and nothing else (F151.1); the list and the head showing the new standing; the dialog
- * taking the focus to Cancel, holding it, and giving it back to the menu's button; everything
- * closed on another project (F1.6).
+ * taking the focus to Cancel, holding it, and giving it back to the menu's button; the menu's keys,
+ * the app's menu's (F177.7); everything closed on another project (F1.6).
  */
 
 import { test, expect } from '../support/fixtures';
@@ -78,6 +78,30 @@ test.describe('The menu', () => {
     await expect(projectHead.menu).toBeVisible();
     await projectHead.name.click();
     await expect(projectHead.menu).toHaveCount(0);
+  });
+
+  test('takes the focus on its first item, ↓ and ↑ moving it over the items; Esc closes it, the focus back on its button', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    await projectHead.open(await projects.make({ name: makeUnique('Keys'), members: [me.handle!] }));
+
+    await projectHead.menuButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(projectHead.menuItem('leave')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(projectHead.menuItem('finish')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(projectHead.menuItem('archive')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(projectHead.menuItem('leave')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(projectHead.menu).toHaveCount(0);
+    await expect(projectHead.menuButton).toBeFocused();
   });
 });
 

@@ -1,10 +1,14 @@
 /**
- * A menu that drops from its button (the mockup's `.menu-pop`): it closes on a press outside it,
- * on Esc, and when one of its items is chosen.
+ * The app's menu (the mockup's `.menu-pop`): it takes the focus on its first item as it opens, ↓
+ * and ↑ moving it over its items, and gives it back as it closes, where the focus is lost then, to
+ * what had it as it opened: Esc's close puts it back on the button the menu came from. One that
+ * drops from its button (`Menu`) closes on a press outside it, on Esc, and when one of its items is
+ * chosen.
  */
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { focusLost } from '@/components/shared/pop-sheet';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { cn } from '@/lib/utils';
 
@@ -29,10 +33,67 @@ export function Menu({ label, anchorClassName, testId, trigger, children }: Menu
     <div className={cn('menu-anchor', anchorClassName)} ref={anchor}>
       {trigger({ open, toggle: () => setOpen(!open) })}
       {open && (
-        <div className="menu-pop" role="menu" aria-label={label} data-testid={testId}>
-          <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
-        </div>
+        <MenuPop label={label} onClose={close} testId={testId}>
+          {children}
+        </MenuPop>
       )}
+    </div>
+  );
+}
+
+interface MenuPopProps {
+  /** The menu's accessible name. */
+  label: string;
+  className?: string;
+  /** A chosen item's close. */
+  onClose: () => void;
+  /** Where the focus goes as it closes where what had it as it opened is gone. */
+  fallback?: () => HTMLElement | null;
+  testId: string;
+  children: ReactNode;
+}
+
+/** The menu's items, those shown and enabled, in their order. */
+const itemsOf = (menu: HTMLElement) =>
+  [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')].filter(
+    (item) => !item.matches(':disabled') && item.getClientRects().length > 0,
+  );
+
+/** The menu itself, for a user that places it: it takes the focus and keeps the keys. */
+export function MenuPop({ label, className, onClose, fallback, testId, children }: MenuPopProps) {
+  const menu = useRef<HTMLDivElement>(null);
+  const [had] = useState(() => document.activeElement);
+  const otherwise = useRef(fallback);
+  useLayoutEffect(() => {
+    otherwise.current = fallback;
+  });
+  useLayoutEffect(() => {
+    itemsOf(menu.current!)[0]?.focus({ preventScroll: true });
+  }, []);
+  useEffect(
+    () => () => {
+      if (!focusLost()) return;
+      const back = had instanceof HTMLElement && had.isConnected ? had : otherwise.current?.();
+      if (back?.isConnected) back.focus({ preventScroll: true });
+    },
+    [had],
+  );
+
+  // ↓ and ↑ from an item or the menu itself, round its ends; a field in it keeps its own.
+  const moveOver = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const items = itemsOf(event.currentTarget);
+    const at = items.indexOf(event.target as HTMLElement);
+    if (items.length === 0 || (at === -1 && event.target !== event.currentTarget)) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    const next = at === -1 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
+    items[next].focus({ preventScroll: true });
+  };
+
+  return (
+    <div ref={menu} className={cn('menu-pop', className)} role="menu" aria-label={label} tabIndex={-1} onKeyDown={moveOver} data-testid={testId}>
+      <CloseMenu.Provider value={onClose}>{children}</CloseMenu.Provider>
     </div>
   );
 }

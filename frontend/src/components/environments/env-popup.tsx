@@ -15,29 +15,36 @@
  *
  * A row (F177.4): one line, 28 px, the state's icon (`env-icons.tsx`), the name, or the id in mono,
  * and at its end a managed one's "M", "Managed by <client>" its tooltip, a row with none keeping no
- * room for it, then its buttons (`env-acts.tsx`, F177.6), shown while the row is under the pointer,
- * one of them has the keyboard's focus or a question stands on one, and always on a touch screen;
- * hidden, they take no room, so that the "M" stands at the row's end. No row is selected: a row
- * never takes the focus, a click on it does nothing, and it is tinted under the pointer. Its
- * tooltip is KubeCoder's hover (`env-row.ts`, F177.5). A Start or a Retry waiting on KubeCoder's
- * answer turns the row's icon to the loader (`use-env-starts.ts`); a Start of one of yours on the
- * hidden list takes the view back to the default list once KubeCoder accepts it, a managed one's
- * leaving it there.
+ * room for it, then its buttons and its ⋯ (`env-acts.tsx`, F177.6), shown while the row is under
+ * the pointer, one of them has the keyboard's focus, its menu is open or a question stands on one,
+ * and always on a touch screen; hidden, they take no room, so that the "M" stands at the row's end.
+ * No row is selected: a row never takes the focus, a click on it does nothing, and it is tinted
+ * under the pointer and while its menu is open. Its tooltip is KubeCoder's hover (`env-row.ts`,
+ * F177.5). A Start or a Retry waiting on KubeCoder's answer turns the row's icon to the loader
+ * (`use-env-starts.ts`); a Start of one of yours on the hidden list takes the view back to the
+ * default list once KubeCoder accepts it, a managed one's leaving it there.
+ *
+ * A row's menu (`env-menu.tsx`, F177.7), one open at a time, while its row shows with a verb to
+ * offer: behind the ⋯, which opens its row's in place of another row's and closes its own; on a
+ * right-click on the row at the pointer; on Shift+F10 or the menu key on one of the row's buttons.
  *
  * On a phone it is a screen of its own over the home's tabs (F98.4): the whole screen with no edge,
  * shadow or cross, its head a view's, the arrow back at its left closing it, as Esc does; its opener
  * keeps it in the browser's history, which Back takes off. A row there is 40 px, has no tooltip and
- * shows its buttons always.
+ * no ⋯, and shows its buttons always; a tap on it off its buttons opens its menu, on another row
+ * that row's in its place, and on the same row closes it.
  */
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { ArrowLeft, CircleHelp, Eye } from 'lucide-react';
 import { RowActs } from '@/components/environments/env-acts';
 import { EnvStateIcon } from '@/components/environments/env-icons';
+import { RowMenu, type MenuAt } from '@/components/environments/env-menu';
 import { PopSheet } from '@/components/shared/pop-sheet';
 import { useEnvStarts, type StartVerb } from '@/hooks/use-env-starts';
 import { useFleet } from '@/hooks/use-fleet';
 import { usePhone } from '@/hooks/use-phone';
+import { CONTEXT_MENU } from '@/lib/env-actions';
 import { environmentList } from '@/lib/env-list';
 import { environmentTooltip } from '@/lib/env-row';
 import { labelOf, named, type FleetEnvironment } from '@/lib/fleet';
@@ -47,6 +54,12 @@ import './environments.css';
 
 /** KubeCoder's manual. */
 const HELP = 'https://kubecoder.home/help/';
+
+/** The row's menu that is open, and where it opened. */
+interface OpenMenu {
+  envId: string;
+  at: MenuAt;
+}
 
 interface EnvPopupProps {
   /** Its cross, Esc and a press outside it; on a phone its arrow back and Esc. */
@@ -72,6 +85,12 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
   }, [hiddenShown]);
   const { rows, description, anyHidden } = environmentList(fleet?.environments ?? [], hiddenShown);
   useEscape('overlay', phone, onClose);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  // A menu goes as its row leaves the list or its state offers nothing there.
+  const menuRow = menu === null ? undefined : rows.find((environment) => environment.env_id === menu.envId);
+  if (menu !== null && (menuRow === undefined || CONTEXT_MENU[menuRow.status].length === 0)) setMenu(null);
+  const popupOf = useCallback(() => body.current?.closest<HTMLElement>('.envpop') ?? null, []);
 
   const swap = (toHidden: boolean) => {
     setHiddenShown(toHidden);
@@ -146,9 +165,14 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
               <Row
                 key={environment.env_id}
                 environment={environment}
-                tooltip={!phone}
+                phone={phone}
                 starting={starts.starting(environment.env_id)}
                 onStart={start}
+                menu={menu?.envId === environment.env_id ? menu.at : null}
+                onMenu={(at) => setMenu({ envId: environment.env_id, at })}
+                onToggleMenu={(anchor) => setMenu(menu?.envId === environment.env_id ? null : { envId: environment.env_id, at: { anchor } })}
+                onCloseMenu={closeMenu}
+                popupOf={popupOf}
                 testId={testId}
               />
             ))}
@@ -173,18 +197,53 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
 
 interface RowProps {
   environment: FleetEnvironment;
-  tooltip: boolean;
+  phone: boolean;
   starting: boolean;
   onStart: (environment: FleetEnvironment, verb: StartVerb) => void;
+  /** Where its menu opened, while it is open. */
+  menu: MenuAt | null;
+  /** Opens its menu, in place of another row's. */
+  onMenu: (at: MenuAt) => void;
+  /** Its ⋯'s press and a phone's tap: opens its menu, or closes it where it is open. */
+  onToggleMenu: (anchor: HTMLElement) => void;
+  onCloseMenu: () => void;
+  /** The popup, where the focus goes as the menu closes where what had it is gone. */
+  popupOf: () => HTMLElement | null;
   testId: string;
 }
 
-function Row({ environment, tooltip, starting, onStart, testId }: RowProps) {
+/** An event on the row itself: what its menu and its questions hold stands in the page's body. */
+const onRow = (event: SyntheticEvent) => event.currentTarget.contains(event.target as Node);
+
+/** Where a menu the keyboard opens stands: under the row, from its left. */
+const keyed = (row: Element): MenuAt => {
+  const box = row.getBoundingClientRect();
+  return { x: box.left + 40, y: box.bottom };
+};
+
+function Row({ environment, phone, starting, onStart, menu, onMenu, onToggleMenu, onCloseMenu, popupOf, testId }: RowProps) {
+  const offered = CONTEXT_MENU[environment.status].length > 0;
   return (
     <div
-      className="ek-row"
+      className={cn('ek-row', menu !== null && 'menu-on')}
       role="listitem"
-      title={tooltip ? environmentTooltip(environment) : undefined}
+      title={phone ? undefined : environmentTooltip(environment)}
+      onClick={(event) => {
+        if (!phone || !offered || !onRow(event) || (event.target as Element).closest('button, a, input') !== null) return;
+        onToggleMenu(event.currentTarget);
+      }}
+      onContextMenu={(event) => {
+        if (!onRow(event)) return;
+        event.preventDefault();
+        // A menu key's comes as the main button's.
+        if (offered) onMenu(event.button === 2 ? { x: event.clientX, y: event.clientY } : keyed(event.currentTarget));
+      }}
+      onKeyDown={(event) => {
+        if (!onRow(event) || !(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) return;
+        if ((event.target as Element).closest('button') === null) return;
+        event.preventDefault();
+        if (offered) onMenu(keyed(event.currentTarget));
+      }}
       data-env-id={environment.env_id}
       data-testid={`${testId}.env`}
     >
@@ -198,8 +257,17 @@ function Row({ environment, tooltip, starting, onStart, testId }: RowProps) {
             M
           </span>
         )}
-        <RowActs environment={environment} starting={starting} onStart={onStart} testId={`${testId}.env`} />
+        <RowActs
+          environment={environment}
+          starting={starting}
+          onStart={onStart}
+          more={phone || !offered ? null : { open: menu !== null, onToggle: onToggleMenu }}
+          testId={`${testId}.env`}
+        />
       </span>
+      {menu !== null && (
+        <RowMenu environment={environment} at={menu} phone={phone} onClose={onCloseMenu} fallback={popupOf} testId={`${testId}.env`} />
+      )}
     </div>
   );
 }

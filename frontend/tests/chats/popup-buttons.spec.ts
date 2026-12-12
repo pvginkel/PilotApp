@@ -139,19 +139,19 @@ test.describe("The popup's row buttons", () => {
     };
     expect(await end()).toBe(4);
 
-    // Under the pointer they show, the "M" moving left, at 24 px each.
+    // Under the pointer they show with the ⋯, the "M" moving left, at 24 px each.
     await row.hover();
-    await expect.poll(() => width(popup.acts(id))).toBe(24 + 2 + 24);
-    expect(await end()).toBe(4 + 24 + 2 + 24 + 2);
+    await expect.poll(() => width(popup.acts(id))).toBe(24 + 2 + 24 + 2 + 24);
+    expect(await end()).toBe(4 + 24 + 2 + 24 + 2 + 24 + 2);
     await popup.title.hover();
     await expect.poll(() => width(popup.acts(id))).toBe(0);
 
     // The keyboard's focus on one shows them.
     await page.keyboard.press('Shift');
     await popup.button(id, 'retry').focus();
-    await expect.poll(() => width(popup.acts(id))).toBe(24 + 2 + 24);
+    await expect.poll(() => width(popup.acts(id))).toBe(24 + 2 + 24 + 2 + 24);
 
-    // On a phone, always, at 32 px each.
+    // On a phone, always, at 32 px each, with no ⋯.
     await page.keyboard.press('Escape');
     await page.setViewportSize(PHONE);
     await chatScreen.envs.click();

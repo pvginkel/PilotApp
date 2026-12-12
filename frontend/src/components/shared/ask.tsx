@@ -15,7 +15,8 @@
  * stops work and leaves it stopped and the primary's where it starts or pauses work, with Pilot's
  * mark where it starts Pilot's work (F59.3); while its press is on its way, Cancel is disabled and
  * nothing drops the question. What the act's landing does to the question is its caller's: an act
- * that takes its button away takes the question with it.
+ * that takes its button away takes the question with it. So is what a press that drops it does
+ * beyond that, Cancel's or one outside it: a menu the question stands under closes with it.
  */
 
 import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react';
@@ -43,6 +44,8 @@ interface AskPopProps<T extends HTMLElement> {
   pending: boolean;
   /** The act, pressed on its button. */
   onAct: (button: HTMLButtonElement) => void;
+  /** Once a press has dropped it, Cancel's or one outside it; Esc's is not a press. */
+  onPressAway?: () => void;
   /** The popover's; its act's is `<testId>.yes`, its Cancel's `<testId>.cancel` and the layer's `<testId>.layer`. */
   testId: string;
 }
@@ -74,7 +77,20 @@ const KEPT = {
   onKeyUp: kept,
 };
 
-function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, head, lines = [], starts = false, pending, onAct, testId }: AskPopProps<T>) {
+function Question<T extends HTMLElement>({
+  ask,
+  label,
+  icon: Icon,
+  tone,
+  title,
+  head,
+  lines = [],
+  starts = false,
+  pending,
+  onAct,
+  onPressAway,
+  testId,
+}: AskPopProps<T>) {
   const { button, drop, close } = ask;
   const pop = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -84,6 +100,11 @@ function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, 
   });
   const dismiss = () => {
     if (!waits.current) drop();
+  };
+  const pressAway = () => {
+    if (waits.current) return;
+    drop();
+    onPressAway?.();
   };
   useEscape('menu', true, dismiss);
 
@@ -135,7 +156,7 @@ function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, 
         </BusyIcon>
         {label}
       </button>
-      <button ref={cancel} type="button" className="btn btn-sm" disabled={pending} onClick={dismiss} data-testid={`${testId}.cancel`}>
+      <button ref={cancel} type="button" className="btn btn-sm" disabled={pending} onClick={pressAway} data-testid={`${testId}.cancel`}>
         Cancel
       </button>
     </>
@@ -153,7 +174,7 @@ function Question<T extends HTMLElement>({ ask, label, icon: Icon, tone, title, 
         dismiss();
       }}
     >
-      <div className="ask-layer" onClick={dismiss} data-testid={`${testId}.layer`} />
+      <div className="ask-layer" onClick={pressAway} data-testid={`${testId}.layer`} />
       <div ref={pop} className={cn('ask-pop', head !== undefined && 'worded')} role="dialog" aria-label={label} data-testid={testId}>
         {head !== undefined && (
           <div className="ask-words">
