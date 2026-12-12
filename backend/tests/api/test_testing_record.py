@@ -46,6 +46,7 @@ from app.models import (
     ProjectMember,
     ProjectTransition,
     ResearchAssignment,
+    StandaloneChatRun,
     StepTiming,
     StepTranscript,
     StoreUpdate,
@@ -87,7 +88,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import ChatWriter, open_chat
 from tests.support.debriefs import FIGURES, pass_ended
-from tests.support.environments import store_environment
+from tests.support.environments import chat_run, store_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.starts import configured_starts
@@ -2228,6 +2229,11 @@ class TestCreateWork:
 # worker must collect alike.
 NO_ROW = uuid.UUID("00000000-0000-4000-8000-000000000000")
 
+
+def _standalone_close_path(chat_id: uuid.UUID) -> str:
+    return f"/api/testing/standalone-chats/{chat_id}/close"
+
+
 ENDPOINTS = [
     (PEOPLE, {"handle": "ben"}),
     (SERVICE_USERS, FLEET),
@@ -2277,6 +2283,7 @@ ENDPOINTS = [
     (_wait_close_path(NO_ROW), {"note": "Read"}),
     (SCENARIOS, {"scenario": "supper", "projects": {"recipe-box": str(NO_ROW)}}),
     (WALKS, {}),
+    (_standalone_close_path(NO_ROW), {}),
 ]
 
 
@@ -4181,6 +4188,66 @@ class TestCreateChatFinish:
 
 def _at(value: str) -> datetime:
     return datetime.fromisoformat(value)
+
+
+class TestCloseStandaloneChat:
+    """A chat's open run closed as its timeout closes it, which the stage's
+    checks cannot wait out (F180.2; DB 675)."""
+
+    @pytest.fixture(autouse=True)
+    def _no_callbacks(self) -> Iterator[None]:
+        clear_after_commit_callbacks()
+        yield
+        clear_after_commit_callbacks()
+
+    def test_it_closes_the_open_run_with_its_closes_record(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        run = chat_run(session, SessionState.IDLE)
+        chat_id = session.get_one(StandaloneChatRun, run.id).standalone_chat_id
+
+        response = client.post(_standalone_close_path(chat_id))
+
+        assert response.status_code == 204
+        closed = session.get_one(StandaloneChatRun, run.id, populate_existing=True)
+        assert closed.closed_at is not None
+        last = read_records(session, run.id, limit=1, newest_first=True)[0]
+        assert last.record.payload == {"type": "closed", "cause": "timeout"}
+
+    def test_a_chat_with_a_turn_in_flight_is_refused(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        run = chat_run(session, SessionState.RUNNING)
+        chat_id = session.get_one(StandaloneChatRun, run.id).standalone_chat_id
+        # The refused request rolls back to here.
+        session.commit()
+
+        response = client.post(_standalone_close_path(chat_id))
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot close the chat because a turn is in flight"
+        )
+        assert session.get_one(StandaloneChatRun, run.id).closed_at is None
+
+    def test_a_stopped_chat_is_refused(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        run = chat_run(session, SessionState.IDLE)
+        chat_id = session.get_one(StandaloneChatRun, run.id).standalone_chat_id
+        assert client.post(_standalone_close_path(chat_id)).status_code == 204
+
+        response = client.post(_standalone_close_path(chat_id))
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot close the chat because it is stopped"
+        )
+
+    def test_no_chat_has_the_id_404(self, client: FlaskClient) -> None:
+        response = client.post(_standalone_close_path(NO_ROW))
+
+        assert response.status_code == 404
 
 
 class TestCreateStoreUpdate:

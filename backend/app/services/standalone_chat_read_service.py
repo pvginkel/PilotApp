@@ -1,0 +1,368 @@
+"""Chat's chats as a person reads them (F178.1, F178.2, F178.5, F182.1 to
+F182.10; DB decisions 93 and 94, assertions 672, 677, 680, 682).
+
+The list is read from Chat's own records alone, so it holds only the chats
+Chat's first Send made (F182.2): every chat, everyone's (F182.1), by its last
+message, newest first, a page at a time. Its find is case-blind and runs over
+every chat: the title, the environment's repository and name, and "Pilot"
+for a chat with Pilot (F178.1, F182.7).
+
+A chat runs while it has an open run, and Claude is answering in it while
+that run's Session is `held`, `starting` or `running` (DB 672). Its people
+are the distinct authors of its runs' Turns, in the order of their first
+(DB 677), read and never stored. It is unread for a person only while they
+are among its people and a Turn of it ended after their read mark, or, with
+none, after their first message to it (DB 680).
+
+A person's read mark is one per person and chat, moved to the moment they saw
+the chat to its end (F182.9); their own connections alone hear of it, so
+that their other devices drop the dot at once.
+
+A chat's transcript chains its runs in order, a position being a run and a
+`seq` (F182.8, F182.10; design 7 §3): Chat's own read, over the one read of
+a Session's records (`read_records`).
+"""
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.exceptions import RecordNotFoundException
+from app.models import (
+    Environment,
+    StandaloneChat,
+    StandaloneChatRead,
+    StandaloneChatRun,
+    Turn,
+    User,
+)
+from app.models import Session as AgentSession
+from app.models.reference import StandaloneChatKind
+from app.schemas.standalone_chats import StandaloneChatChangedSchema
+from app.services.session_record_service import StoredRecord, read_records
+from app.services.sse_connection_manager import Target
+from app.services.standalone_chat_service import ChatEnvironment, chat_environment
+from app.services.standalone_chat_use import ANSWERING, EVENT_NAME
+from app.utils.after_commit import after_commit
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
+
+PILOT = "pilot"
+"""What a chat with Pilot is found by, case-blind, in place of an
+environment."""
+
+
+@dataclass(frozen=True)
+class ListedChat:
+    """A chat as its row and its head read it, for one reader."""
+
+    chat: StandaloneChat
+    environment: ChatEnvironment | None
+    running: bool
+    answering: bool
+    unread: bool
+    people: list[User]
+
+
+@dataclass(frozen=True)
+class ChatPage:
+    """A page of the list, and how many chats it holds after the page."""
+
+    chats: list[ListedChat]
+    more: int
+
+
+@dataclass(frozen=True)
+class ReadMark:
+    """A person's read mark in a chat, and whether the chat is unread for
+    them."""
+
+    read_at: datetime
+    unread: bool
+
+
+@dataclass(frozen=True)
+class TranscriptRun:
+    """A run of a chat, as its transcript stands it."""
+
+    id: uuid.UUID
+    opened_at: datetime
+    closed_at: datetime | None
+    resumes: bool
+    """Whether it resumed the chat's conversation, one an earlier run of the
+    chat started."""
+
+
+@dataclass(frozen=True)
+class TranscriptPage:
+    """A page of a chat's records across its runs, each with its run."""
+
+    runs: list[TranscriptRun]
+    records: list[tuple[uuid.UUID, StoredRecord]]
+    more: bool
+
+
+class StandaloneChatReadService:
+    """Reads Chat's chats and writes a person's read mark, in the caller's
+    transaction."""
+
+    def __init__(self, db: Session, container: "ServiceContainer") -> None:
+        """Read the chats, a read mark's move told through `container`."""
+        self.db = db
+        self.container = container
+
+    def chats(
+        self, reader: User | None, find: str | None, offset: int, limit: int
+    ) -> ChatPage:
+        """The chats matching `find`, every one where it is None or blank, by
+        last message, newest first, at most `limit` after the first
+        `offset`, each as `reader` reads it; none of them unread for a caller
+        who is no person yet."""
+        text = (find or "").strip()
+        where = [_matches(text)] if text else []
+        total = self.db.scalar(
+            select(func.count(StandaloneChat.id))
+            .outerjoin(Environment, Environment.id == StandaloneChat.environment_id)
+            .where(*where)
+        )
+        # Its rows put each chat's environment in the session for
+        # `chat_environment`.
+        rows = self.db.execute(
+            select(StandaloneChat, Environment)
+            .outerjoin(Environment, Environment.id == StandaloneChat.environment_id)
+            .where(*where)
+            .order_by(StandaloneChat.last_message_at.desc(), StandaloneChat.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
+        listed = self._listed([row[0] for row in rows], reader)
+        return ChatPage(listed, max(0, (total or 0) - offset - len(listed)))
+
+    def chat(self, chat_id: uuid.UUID, reader: User | None) -> ListedChat:
+        """The chat, as `reader` reads it.
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+        """
+        (listed,) = self._listed([self.require(chat_id)], reader)
+        return listed
+
+    def require(self, chat_id: uuid.UUID) -> StandaloneChat:
+        """The chat.
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+        """
+        chat = self.db.get(StandaloneChat, chat_id)
+        if chat is None:
+            raise RecordNotFoundException("Standalone chat", str(chat_id))
+        return chat
+
+    def read(self, chat_id: uuid.UUID, person: User) -> ReadMark:
+        """`person` saw the chat to its end now: their read mark in it
+        written, overwritten where they had one (DB 680), and their own
+        connections told once this commits.
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+        """
+        chat = self.require(chat_id)
+        read_at = self.db.scalars(
+            insert(StandaloneChatRead)
+            .values(user_id=person.id, standalone_chat_id=chat.id, read_at=func.now())
+            .on_conflict_do_update(
+                index_elements=[
+                    StandaloneChatRead.user_id,
+                    StandaloneChatRead.standalone_chat_id,
+                ],
+                set_={"read_at": func.now()},
+            )
+            .returning(StandaloneChatRead.read_at)
+        ).one()
+        # A person's row has a subject (`ck_users_person`).
+        assert person.subject is not None
+        after_commit(_ReadMoved(self.container, person.subject, chat.id))
+        (listed,) = self._listed([chat], person)
+        return ReadMark(read_at, listed.unread)
+
+    def transcript(
+        self, chat_id: uuid.UUID, run_id: uuid.UUID | None, after: int, limit: int
+    ) -> TranscriptPage:
+        """The chat's records after the position `run_id` and `after`, the
+        run's record number, or after `after` in its first run where
+        `run_id` is None, across its runs in order, at most `limit`; and
+        every run of it.
+
+        Raises:
+            RecordNotFoundException: No chat has the id, or no run of it has
+                `run_id`
+        """
+        self.require(chat_id)
+        runs = self._runs(chat_id)
+        ids = [run.id for run in runs]
+        start = 0
+        if run_id is not None:
+            if run_id not in ids:
+                raise RecordNotFoundException("Standalone chat run", str(run_id))
+            start = ids.index(run_id)
+        records: list[tuple[uuid.UUID, StoredRecord]] = []
+        for index in range(start, len(ids)):
+            left = limit + 1 - len(records)
+            if left == 0:
+                break
+            page = read_records(
+                self.db, ids[index], after=after if index == start else 0, limit=left
+            )
+            records.extend((ids[index], stored) for stored in page)
+        return TranscriptPage(runs, records[:limit], len(records) > limit)
+
+    def _runs(self, chat_id: uuid.UUID) -> list[TranscriptRun]:
+        """The chat's runs in order, by their Sessions' creation."""
+        rows = self.db.execute(
+            select(
+                StandaloneChatRun.id,
+                AgentSession.created_at,
+                StandaloneChatRun.closed_at,
+                AgentSession.conversation_id,
+            )
+            .join(AgentSession, AgentSession.id == StandaloneChatRun.id)
+            .where(StandaloneChatRun.standalone_chat_id == chat_id)
+            .order_by(AgentSession.created_at, AgentSession.id)
+        ).all()
+        runs = []
+        started: set[str] = set()
+        for run_id, opened_at, closed_at, conversation_id in rows:
+            runs.append(
+                TranscriptRun(run_id, opened_at, closed_at, conversation_id in started)
+            )
+            if conversation_id is not None:
+                started.add(conversation_id)
+        return runs
+
+    def _listed(
+        self, chats: Sequence[StandaloneChat], reader: User | None
+    ) -> list[ListedChat]:
+        """The chats as `reader` reads them, in their order."""
+        ids = [chat.id for chat in chats]
+        people = self._people(ids)
+        ends = dict(
+            self.db.execute(
+                select(StandaloneChatRun.standalone_chat_id, func.max(Turn.ended_at))
+                .join(Turn, Turn.session_id == StandaloneChatRun.id)
+                .where(StandaloneChatRun.standalone_chat_id.in_(ids))
+                .group_by(StandaloneChatRun.standalone_chat_id)
+            ).all()
+        )
+        open_runs = dict(
+            self.db.execute(
+                select(StandaloneChatRun.standalone_chat_id, AgentSession.state_code)
+                .join(AgentSession, AgentSession.id == StandaloneChatRun.id)
+                .where(
+                    StandaloneChatRun.standalone_chat_id.in_(ids),
+                    StandaloneChatRun.closed_at.is_(None),
+                )
+            ).all()
+        )
+        marks: dict[uuid.UUID, datetime] = {}
+        firsts: dict[uuid.UUID, datetime] = {}
+        if reader is not None:
+            marks = dict(
+                self.db.execute(
+                    select(
+                        StandaloneChatRead.standalone_chat_id,
+                        StandaloneChatRead.read_at,
+                    ).where(
+                        StandaloneChatRead.user_id == reader.id,
+                        StandaloneChatRead.standalone_chat_id.in_(ids),
+                    )
+                ).all()
+            )
+            # When the reader first sent a message in each chat they are among
+            # the people of.
+            firsts = dict(
+                self.db.execute(
+                    select(
+                        StandaloneChatRun.standalone_chat_id, func.min(Turn.started_at)
+                    )
+                    .join(Turn, Turn.session_id == StandaloneChatRun.id)
+                    .where(
+                        StandaloneChatRun.standalone_chat_id.in_(ids),
+                        Turn.author_user_id == reader.id,
+                    )
+                    .group_by(StandaloneChatRun.standalone_chat_id)
+                ).all()
+            )
+        listed = []
+        for chat in chats:
+            ended = ends.get(chat.id)
+            first = firsts.get(chat.id)
+            state = open_runs.get(chat.id)
+            listed.append(
+                ListedChat(
+                    chat=chat,
+                    environment=chat_environment(self.db, chat),
+                    running=chat.id in open_runs,
+                    answering=state in ANSWERING,
+                    unread=(
+                        first is not None
+                        and ended is not None
+                        and ended > marks.get(chat.id, first)
+                    ),
+                    people=people.get(chat.id, []),
+                )
+            )
+        return listed
+
+    def _people(self, chat_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[User]]:
+        """Each chat's people: the distinct authors of its runs' Turns, in
+        the order of their first (DB 677)."""
+        first = func.min(Turn.id)
+        rows = self.db.execute(
+            select(StandaloneChatRun.standalone_chat_id, User)
+            .join(Turn, Turn.session_id == StandaloneChatRun.id)
+            .join(User, User.id == Turn.author_user_id)
+            .where(StandaloneChatRun.standalone_chat_id.in_(chat_ids))
+            .group_by(StandaloneChatRun.standalone_chat_id, User.id)
+            .order_by(StandaloneChatRun.standalone_chat_id, first)
+        )
+        people: dict[uuid.UUID, list[User]] = {}
+        for chat_id, person in rows:
+            people.setdefault(chat_id, []).append(person)
+        return people
+
+
+def _matches(text: str) -> ColumnElement[bool]:
+    """Whether a chat matches the find `text`, case-blind: its title, its
+    environment's repository or name, or, for a chat with Pilot, `PILOT`."""
+    matches = [
+        StandaloneChat.title.icontains(text, autoescape=True),
+        Environment.repo.icontains(text, autoescape=True),
+        Environment.name.icontains(text, autoescape=True),
+    ]
+    if text.casefold() in PILOT:
+        matches.append(StandaloneChat.kind_code == StandaloneChatKind.PILOT)
+    return or_(*matches)
+
+
+@dataclass(frozen=True)
+class _ReadMoved:
+    # `after_commit()` runs a callback equal to one it holds once.
+    container: "ServiceContainer"
+    subject: str
+    chat_id: uuid.UUID
+
+    def __call__(self) -> None:
+        payload = StandaloneChatChangedSchema(chat_id=self.chat_id, change="read")
+        self.container.sse_connection_manager().send_event(
+            Target.subject(self.subject),
+            payload.model_dump(mode="json"),
+            EVENT_NAME,
+            "chat",
+        )

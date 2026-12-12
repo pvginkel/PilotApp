@@ -25,7 +25,8 @@ tracker-events endpoint takes it, past its token, which the dev stage has
 none of (R8), the waits' timer's tick, a wait's run placed as the batcher
 places it, and its close by Pilot's `mark`; and an invented scenario, its
 conversations as a collector publishes them (F122.6), and a walk's end as a
-collector tells it (F152.14).
+collector tells it (F152.14); and a chat of Chat's closed as its timeout
+closes it, which the stage's checks cannot wait out (F180.2).
 Nothing in the UI places a work item, which the brain adds (F66).
 
 They answer on every STAGE but prd, whatever FLASK_ENV says, so that the dev
@@ -106,6 +107,7 @@ from app.services.container import ServiceContainer
 from app.services.people_service import PeopleService
 from app.services.project_service import project_name
 from app.services.scenario_service import SCENARIOS, ScenarioService
+from app.services.standalone_chat_service import StandaloneChatService
 from app.services.store_update_service import StoreUpdateService
 from app.services.test_data_service import TestDataService
 from app.services.tracker_event_service import TrackerEventService
@@ -1216,6 +1218,39 @@ def create_store_update(
         ), 200
     update = store_update_service.make()
     return InventedStoreUpdateSchema.model_validate(update).model_dump(mode="json"), 201
+
+
+@testing_record_bp.route("/standalone-chats/<uuid:chat_id>/close", methods=["POST"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_204=None,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_404=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+        HTTP_502=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def close_standalone_chat(
+    chat_id: uuid.UUID,
+    chat_service: StandaloneChatService = Provide[
+        ServiceContainer.standalone_chat_service
+    ],
+) -> tuple[str, int]:
+    """Close the chat's open run now, as the close timer closes it once
+    `CHAT_CLOSE_TIMEOUT` has passed since its last turn: its controller
+    session ended and its close's record written, the chat stopped and
+    keeping everything it holds, its next message resuming it (F180.2).
+
+    Returns:
+        204: The chat is stopped
+        400: The stage is prd
+        404: No chat has the id
+        409: The chat is stopped already, or a turn of it is in flight
+        502: The controller did not answer, or failed, the session's end
+    """
+    chat_service.close(chat_id)
+    return "", 204
 
 
 @testing_record_bp.route("/projects/<uuid:project_id>/waits", methods=["POST"])

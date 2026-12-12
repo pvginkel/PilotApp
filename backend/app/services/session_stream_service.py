@@ -170,7 +170,7 @@ class SessionStreamService:
                 `request_id`
             AuthorizationException: The connection is another user's (SSE-6)
         """
-        self._check_connection(request_id, subject)
+        self.check_connection(request_id, subject)
         with self._lock:
             hub = self._hubs.get(session_id)
             if hub is None:
@@ -346,7 +346,15 @@ class SessionStreamService:
         session: Session = self._container.session_maker()()
         return session
 
-    def _check_connection(self, request_id: str, subject: str | None) -> None:
+    def check_connection(self, request_id: str, subject: str | None) -> None:
+        """Refuse the connection under `request_id` where this process does
+        not hold it, or it is not the caller's, signed in as `subject`.
+
+        Raises:
+            StreamNotConnectedException: This process holds no connection under
+                `request_id`
+            AuthorizationException: The connection is another user's (SSE-6)
+        """
         info = self._manager.get_connection_info(request_id)
         if info is None:
             raise _not_connected(request_id)

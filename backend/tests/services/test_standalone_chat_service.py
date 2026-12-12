@@ -69,7 +69,9 @@ from app.services.session_start_service import START_FAILED, SessionStartService
 from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import (
     ChatEnvironment,
+    Offer,
     StandaloneChatService,
+    _Followed,
     chat_environment,
     prompt_title,
 )
@@ -1490,6 +1492,140 @@ class TestTheClose:
         fake.outage(on=False)
         closes.run_close_timer(session)
         assert _closed_at(session, run.id) is not None
+
+
+class TestACloseOnDemand:
+    """A chat's open run closed now as the close timer closes it, for the
+    dev stage's checks (F180.2; DB 675)."""
+
+    def test_an_idle_run_closes_as_the_timer_closes_it(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+
+        chats.close(chat_id)
+
+        closed = _read(session, run.id)
+        assert closed.state_code == SessionState.ENDED
+        assert _closed_at(session, run.id) == closed.ended_at
+        assert _last(session, run.id) == {"type": CLOSED, "cause": "timeout"}
+        assert fake.sessions(ENV) == []
+        chat = _chat_of(session, run.id)
+        assert (chat.environment_id, chat.cwd, chat.conversation_id) == (
+            ENV,
+            CWD,
+            THREAD,
+        )
+        assert _told() == [(chat_id, "closed")]
+
+    def test_its_next_message_resumes_it_in_a_run_its_views_take_first(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """F180.3, F182.10: the chat's open views take the new run before the
+        browsers hear of the turn that began it."""
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        chats.close(chat_id)
+        clear_after_commit_callbacks()
+
+        turn = chats.send(chat_id, person, "And the header?")
+
+        assert turn.session_id != run.id
+        assert _read(session, turn.session_id).conversation_id == THREAD
+        callbacks = list(after_commit_module._callbacks.get())
+        assert callbacks.index(
+            _Followed(container, chat_id, turn.session_id)
+        ) < callbacks.index(_Told(container, chat_id, "turn_began"))
+
+    def test_one_with_a_turn_in_flight_is_refused(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        running = _running(services, chats, session, fake, person)
+
+        with pytest.raises(
+            InvalidOperationException,
+            match="^Cannot close the chat because a turn is in flight$",
+        ):
+            chats.close(_chat_id(session, running.id))
+
+        assert _closed_at(session, running.id) is None
+        assert _read(session, running.id).state_code == SessionState.RUNNING
+
+    def test_a_stopped_chat_is_refused(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        chats.close(chat_id)
+
+        with pytest.raises(
+            InvalidOperationException,
+            match="^Cannot close the chat because it is stopped$",
+        ):
+            chats.close(chat_id)
+
+    def test_a_controller_that_does_not_answer_leaves_it_open(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        fake.outage()
+
+        with pytest.raises(ControllerUnreachable):
+            chats.close(_chat_id(session, run.id))
+
+        assert _closed_at(session, run.id) is None
+
+    def test_no_chat_has_the_id(self, chats: StandaloneChatService) -> None:
+        with pytest.raises(RecordNotFoundException):
+            chats.close(uuid.uuid4())
+
+
+class TestTheOffer:
+    def test_it_offers_the_two_lists_in_order_and_the_brains_defaults(
+        self, chats: StandaloneChatService
+    ) -> None:
+        """F178.6, F181.5; ruling D1."""
+        offer = chats.offer()
+
+        assert offer == Offer(
+            [ModelFamily.SONNET, ModelFamily.OPUS, ModelFamily.FABLE],
+            [
+                ReasoningEffort.LOW,
+                ReasoningEffort.MEDIUM,
+                ReasoningEffort.HIGH,
+                ReasoningEffort.XHIGH,
+                ReasoningEffort.MAX,
+            ],
+            "opus",
+            "xhigh",
+        )
 
 
 class TestTheResume:

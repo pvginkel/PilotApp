@@ -111,7 +111,9 @@ from app.services.session_start_service import SessionStartService
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnectionManager
+from app.services.standalone_chat_read_service import StandaloneChatReadService
 from app.services.standalone_chat_service import StandaloneChatService
+from app.services.standalone_chat_stream import StandaloneChatStreams
 from app.services.standalone_chat_title import StandaloneChatTitles
 from app.services.standalone_chat_use import StandaloneChatUse
 from app.services.standing_notification_service import (
@@ -559,6 +561,13 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.chat_close_service())
 
+    # A chat's live frames on the browsers' connections, across its runs
+    # (F182.10)
+    standalone_chat_streams = providers.Singleton(
+        StandaloneChatStreams,
+        session_stream_service=session_stream_service,
+        sse_connection_manager=sse_connection_manager,
+    )
     # A chat's title read from KubeCoder at its turns' ends (DB 681); its job
     # registers on the supervisor when built, before STARTUP.
     standalone_chat_titles = providers.Singleton(
@@ -1201,6 +1210,11 @@ class ServiceContainer(containers.DeclarativeContainer):
         ),
         brain_model=app_config.provided.brain_model,
         brain_reasoning_effort=app_config.provided.brain_reasoning_effort,
+    )
+    # Chat's chats as a person reads them, and each person's read mark in
+    # them (F178.1, F182.9)
+    standalone_chat_read_service = providers.Factory(
+        StandaloneChatReadService, db=db_session, container=__self__
     )
     # A calling session's conversation with a project's brain (F150.10)
     conversation_service = providers.Factory(

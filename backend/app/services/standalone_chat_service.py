@@ -58,6 +58,12 @@ The close timer may close the open run while a message or a Stop waits on its
 Session's lock, taking no chat's row: a run found closed under that lock is
 none open.
 
+Every open view of a chat's live frames takes a run made for it once the
+run's transaction commits, before the browsers hear of the turn it began
+(`StandaloneChatStreams.follow`; F182.10). A chat's open run is closed on
+demand as the close timer closes one (`close`), for the dev stage's checks,
+which cannot wait out the timer.
+
 A chat names its environment as KubeCoder names it now while it exists, which
 the fleet stream keeps on its row; once KubeCoder no longer has it, by its
 last name, keeping its repository; and by its id where no report of it
@@ -105,6 +111,7 @@ from app.services.standalone_chat_use import (
     lock_chat,
 )
 from app.services.store_update_service import unlifted
+from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -127,6 +134,12 @@ NO_CONTROLLER = "no controller is configured"
 
 IN_FLIGHT = "a turn is in flight"
 """Why a message is refused while a turn of its chat is in flight (F182.11)."""
+
+CLOSE = "close the chat"
+"""The operation a refused close names."""
+
+STOPPED = "it is stopped"
+"""Why a close of a chat with no open run is refused."""
 
 STOP = "stop Claude's answer"
 """The operation a refused Stop names."""
@@ -151,6 +164,18 @@ in the environment it was created in (DB 674)."""
 TITLE_MAX = 200
 """The UTF-16 code units of a prompt's title before it is cut, as KubeCoder
 counts them."""
+
+
+@dataclass(frozen=True)
+class Offer:
+    """What a new chat offers to pick (F178.6)."""
+
+    models: list[ModelFamily]
+    reasoning_efforts: list[ReasoningEffort]
+    model: str
+    """The default: the brain's `BRAIN_MODEL`."""
+    reasoning_effort: str
+    """The default: the brain's `BRAIN_REASONING_EFFORT`."""
 
 
 class StandaloneChatService:
@@ -341,6 +366,43 @@ class StandaloneChatService:
             assert session.turn_ended_at is not None
             close_run(self.container, self.db, session.id, session.turn_ended_at)
         return chat
+
+    def close(self, chat_id: uuid.UUID) -> StandaloneChat:
+        """The chat's open run closed now, `timeout`, in the caller's
+        transaction, under the chat's row's lock, as the close timer closes
+        one: its controller session ended and its close's record written
+        (`ChatCloseService.close_timeout`; DB 675). The chat keeps everything
+        it holds, and its next message resumes it (F180.2).
+
+        Returns:
+            The chat
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+            InvalidOperationException: The chat is stopped, or a turn of it
+                is in flight
+            ControllerUnreachable: The controller did not answer the end
+            ExternalServiceException: The controller failed otherwise
+        """
+        chat = self._lock(chat_id)
+        session = self._open_run(chat)
+        if session is None:
+            raise InvalidOperationException(CLOSE, STOPPED)
+        if in_flight(session):
+            raise InvalidOperationException(CLOSE, IN_FLIGHT)
+        self.container.chat_close_service().close_timeout(self.db, session)
+        return chat
+
+    def offer(self) -> Offer:
+        """What a new chat offers to pick before its first Send: the two
+        lists, in their order, and the brain's model and effort, as deployed,
+        which a first Send that names none takes (F178.6, F181.5)."""
+        return Offer(
+            list(ModelFamily),
+            list(ReasoningEffort),
+            self.brain_model,
+            self.brain_reasoning_effort,
+        )
 
     def bind(self, chat_id: uuid.UUID, environment_id: str) -> StandaloneChat:
         """A pick on the chat whose environment is gone, in the caller's
@@ -535,6 +597,7 @@ class StandaloneChatService:
         self.records.append(session.id, RecordKind.SEND, turn_id=turn.id)
         session.turns = turn.seq
         session.turn_started_at = now
+        after_commit(_Followed(self.container, chat.id, session.id))
         self.session_start_service.start_brain(self.db, session, _operation(chat))
         return turn
 
@@ -555,6 +618,17 @@ class StandaloneChatService:
         if previous == person.id:
             return words
         return f"{message_from(person)}\n{words}"
+
+
+@dataclass(frozen=True)
+class _Followed:
+    # `after_commit()` runs a callback equal to one it holds once.
+    container: "ServiceContainer"
+    chat_id: uuid.UUID
+    run_id: uuid.UUID
+
+    def __call__(self) -> None:
+        self.container.standalone_chat_streams().follow(self.chat_id, self.run_id)
 
 
 @dataclass(frozen=True)

@@ -20,7 +20,8 @@ Cause has no value for (`RunCloseCause`).
 The tick ends the session's controller session, under its Session's lock,
 before it closes it, its Session then `ended`, its `ended_at` the close's
 instant; a controller that does not answer leaves the session open for the
-next tick. A name that holds another
+next tick. A close made on demand as the timer would make it, for the dev
+stage's checks, takes the same path (`close_timeout`). A name that holds another
 conversation than the session's is another session's, which the tick never
 ends (`ControllerClient.get_session_holding`). Create project, Finish, Reopen
 and Archive call no controller: a chat they close keeps its controller
@@ -229,6 +230,18 @@ class ChatCloseService:
             or _in_flight(db, session_id)
         ):
             return
+        self.close_timeout(db, session)
+
+    def close_timeout(self, db: Session, session: AgentSession) -> None:
+        """The Session closed `timeout` now, as the timer closes one, under
+        its lock, which the caller holds, with no Turn of it in flight: its
+        controller session ended, its Session then `ended`, and its use's
+        close written (`SessionUse.close`).
+
+        Raises:
+            ControllerUnreachable: The controller did not answer the end
+            ExternalServiceException: The controller failed otherwise
+        """
         if session.controller_session is not None:
             # A controller session is created in its Session's Environment.
             assert session.environment_id is not None
@@ -242,7 +255,7 @@ class ChatCloseService:
             session.state_code = SessionState.ENDED
             session.ended_at = at
             session.current_line = None
-            use.moved(db, session, state=True)
+            self._uses().of(session).moved(db, session, state=True)
         self._close(db, session, CloseCause.TIMEOUT, at)
 
     def _end(self, env_id: str, name: str, conversation_id: str | None) -> None:
