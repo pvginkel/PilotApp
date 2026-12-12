@@ -639,15 +639,21 @@ class TestCreateProject:
     @pytest.mark.parametrize("state", ["open", "finished"])
     @pytest.mark.parametrize("document", ["handbook", "journal"])
     def test_past_the_draft_it_is_born_with_its_handbook_and_its_journal_empty(
-        self, client: FlaskClient, state: str, document: str
+        self, client: FlaskClient, session: Session, state: str, document: str
     ) -> None:
         project_id = _make(client, name="Camp", state=state)
+        slug = session.get_one(Project, uuid.UUID(project_id)).slug
 
         response = client.get(f"/api/projects/{project_id}/{document}")
 
         assert (response.status_code, response.get_json()) == (
             200,
-            {"title": None, "body": [], "writing": False},
+            {
+                "link": f"http://localhost:3500/projects/{slug}/{document}",
+                "title": None,
+                "body": [],
+                "writing": False,
+            },
         )
 
     @pytest.mark.parametrize("document", ["handbook", "journal"])
@@ -1442,9 +1448,14 @@ class TestCreateTurnEnd:
 @pytest.mark.parametrize("document", ["draft", "handbook", "journal"])
 class TestCreateProjectDocumentSave:
     def test_a_clean_save_is_published_and_pilot_writes_it(
-        self, client: FlaskClient, environment: Environment, document: str
+        self,
+        client: FlaskClient,
+        session: Session,
+        environment: Environment,
+        document: str,
     ) -> None:
         project_id = _make(client, name="Camp", environment_id=environment.id)
+        slug = session.get_one(Project, uuid.UUID(project_id)).slug
 
         response = client.post(
             _document_saves_path(project_id, document),
@@ -1455,7 +1466,10 @@ class TestCreateProjectDocumentSave:
             200,
             {"held": False, "faults": []},
         )
+        # The draft's document is the project's own page, `/project`.
+        page = "project" if document == "draft" else document
         assert client.get(f"/api/projects/{project_id}/{document}").get_json() == {
+            "link": f"http://localhost:3500/projects/{slug}/{page}",
             "title": "Camp",
             "body": [{"type": "prose", "markdown": "Two tents.", "section": None}],
             "writing": True,

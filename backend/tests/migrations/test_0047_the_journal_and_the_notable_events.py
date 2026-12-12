@@ -115,7 +115,12 @@ class TestBearJournals:
         )
         assert container.timeline_service().project_document(
             camp.id, DocumentRole.JOURNAL
-        ).model_dump() == {"title": None, "body": [], "writing": False}
+        ).model_dump() == {
+            "link": f"http://localhost:3500/projects/{camp.slug}/journal",
+            "title": None,
+            "body": [],
+            "writing": False,
+        }
 
 
 def _labels(db: DbSession) -> list[str]:
