@@ -5,7 +5,7 @@
  * it holds and centred, scrolling with the chat, the button left of its muted line at the small size
  * off a phone and above it on one. Pressed, it asks first, in the app's one question (F67.1), its act
  * Create project in the primary with the job's mark under the mouse (F59.3), Cancel, Esc and a
- * press outside only dismissing it. Its act pressed, the timeline opens at once with the opening first, the person's words, the draft's copy
+ * press outside only dismissing it, and one standing as Pilot starts writing going with the button. Its act pressed, the timeline opens at once with the opening first, the person's words, the draft's copy
  * and the material the definition chat attached on it (F48.2, F18.1, F18.2), the head the open
  * project's and the panel's tabs Chat and Documents, the project document first under Documents
  * (F37.4). The Chat tab shows the definition chat above its line, with no label (F130.1), and
@@ -77,8 +77,8 @@ interface Drafting {
 /**
  * A draft of the signed-in person's, open on its page: its definition chat's first message and
  * Pilot's reply, the draft saved with its title, its open ask and its slug, a file attached hung
- * on nothing, and the store ready for the project's folder. Answers its id, title, slug, folder and
- * the attached file's id.
+ * on nothing, and the store ready for the project's folder. Answers its id, title, slug, folder, the
+ * attached file's id and its definition chat's session in the store.
  */
 async function drafted({ projects, projectHead, controller, chats, definitionChat }: Drafting, handle: string) {
   const { id, folder } = await projects.makeDraft({ members: [handle] });
@@ -96,7 +96,7 @@ async function drafted({ projects, projectHead, controller, chats, definitionCha
   await controller.play(chats.store, session, [text('one', REPLY)]);
   await controller.finish(chats.store, session, 'success', REPLY);
   await expect(definitionChat.createButton).toBeVisible();
-  return { id, title, slug, folder, packing };
+  return { id, title, slug, folder, packing, session };
 }
 
 /** Create project's box and what it holds, where they stand on the page. */
@@ -250,6 +250,42 @@ test.describe('Create project', () => {
     }
     expect((await projects.head(id)).state).toBe('draft');
     await expect(definitionChat.createReady).toBeVisible();
+  });
+
+  test('a question it leaves standing as Pilot starts writing goes with it: once the turn ends the button is back alone, and a press asks again', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+    controller,
+    chats,
+    definitionChat,
+    deploymentSse,
+  }) => {
+    const me = await people.signIn();
+    const { id, session } = await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
+    await deploymentSse.ensureConnected();
+    const button = definitionChat.createButton;
+    const ask = definitionChat.createAsk;
+    await button.click();
+    await expect(ask.root).toBeVisible();
+
+    // The same person writes from another device: Pilot is writing, and the button is gone.
+    await chats.send(id, 'And a canoe?');
+    await chats.working(session);
+    await expect(definitionChat.createReady).toHaveCount(0);
+    await expect(ask.root).toHaveCount(0);
+
+    await controller.play(chats.store, session, [text('canoe', 'A canoe it is.')]);
+    await controller.finish(chats.store, session, 'success', 'A canoe it is.');
+    await expect(button).toBeVisible();
+    // Nobody pressed it again: no question.
+    await expect(ask.root).toHaveCount(0);
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await button.click();
+    await expect(ask.root).toBeVisible();
+    await expect(ask.cancel).toBeFocused();
+    expect((await projects.head(id)).state).toBe('draft');
   });
 
   test('stands at the chat’s end, scrolling with it: a box with a border, as wide as what it holds and centred, the button left of its muted line at the small size', async ({

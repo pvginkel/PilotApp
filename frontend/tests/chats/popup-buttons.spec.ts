@@ -14,7 +14,7 @@
  */
 
 import type { Locator, Page, Request } from '@playwright/test';
-import type { Controller } from '../support/controller';
+import { NO_LIMIT, type Controller } from '../support/controller';
 import { askOf } from '../support/ask';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
@@ -351,6 +351,23 @@ test.describe("The popup's row buttons", () => {
     await expect(popup.env(id).locator('svg.ek-state')).toHaveAttribute('data-icon', 'vm-outline');
     await expect.poll(() => popup.verbs(id)).toEqual(['start']);
     await expect(popup.root).toBeVisible();
+  });
+
+  test("a refused Start's toast gives the controller's title and its detail", async ({ people, controller, chatScreen, toastHelper, page }) => {
+    await people.signIn();
+    const id = await add(controller, envId(), 'stopped', { warned: true });
+    await chatScreen.open();
+    await chatScreen.envs.click();
+    const popup = chatScreen.popup;
+    await expect(popup.env(id)).toBeVisible();
+    await controller.noLimit();
+
+    const refused = formEvent(page, 'start', id, 'error');
+    await popup.env(id).hover();
+    await popup.button(id, 'start').click();
+    await refused;
+    await toastHelper.expectErrorToast(`Could not start ${id} — ${NO_LIMIT.title} — ${NO_LIMIT.detail}`);
+    await expect.poll(() => popup.verbs(id)).toEqual(['start']);
   });
 
   test("a refusal is a toast in KubeCoder's words, Kill's question standing", async ({ people, controller, chatScreen, toastHelper, page }) => {

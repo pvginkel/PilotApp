@@ -167,16 +167,23 @@ test.describe("A new chat's page", () => {
     await expect(chatScreen.picker.root).toBeVisible();
   });
 
-  test('the modal closes as the screen goes out of sight', async ({ people, chatScreen, page }) => {
+  test('the modal closes as the screen goes out of sight, no press in the page, and stays closed as it comes back', async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
-
-    await chatScreen.newChat.click();
-    await expect(chatScreen.modal.root).toBeVisible();
     await page.getByTestId('shell.screens.projects').click();
     await page.goBack();
     await expect(chatScreen.root).toBeVisible();
+
+    await chatScreen.newChat.click();
+    await expect(chatScreen.modal.root).toBeVisible();
+    // Forward leaves the screen with no press outside the modal.
+    await page.goForward();
+    await expect(chatScreen.root).toBeHidden();
     await expect(chatScreen.modal.root).toHaveCount(0);
+    await page.goBack();
+    await expect(chatScreen.root).toBeVisible();
+    await expect(chatScreen.modal.root).toHaveCount(0);
+    await expect(chatScreen.newChat).toHaveAttribute('aria-expanded', 'false');
   });
 
   test("the modal closes as the window crosses a phone's width", async ({ people, chatScreen, page }) => {

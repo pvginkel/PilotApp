@@ -109,6 +109,7 @@ class TestFakeController:
             "unreachable",
             "outage",
             "capped",
+            "no-limit",
             "not-whitelisted",
             "unprojectable",
             "unreadable",
@@ -718,6 +719,7 @@ class TestFakeController:
         http.get("/environments", headers=BEARER)
         fake.outage(answer="ingress")
         fake.capped()
+        fake.no_limit()
         fake.not_whitelisted("example")
         fake.settle_creates(None)
         fake.exempt_repository("example/Example")
@@ -1288,6 +1290,38 @@ class TestFakeController:
         assert refused.get_json()["type"] == "admission-blocked"
         assert _create(http, {"repo": "example/Example"}).status_code == 409
         assert exempt.status_code == 202
+
+    def test_a_node_with_no_limit_refuses_every_bring_up_in_its_own_words(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1")
+        fake.add_environment("env-2", exempt=True)
+        fake.add_environment("env-3", status="running")
+        fake.no_limit()
+
+        refusals = [
+            http.post("/environments/env-1/start", headers=BEARER),
+            http.post("/environments/env-2/start", headers=BEARER),
+            http.post("/environments/env-1/reset", headers=BEARER),
+            http.post("/environments/env-3/restart", headers=BEARER),
+            _create(http, {"repo": "example/Example"}),
+        ]
+
+        for refused in refusals:
+            answer = refused.get_json()
+            assert (refused.status_code, answer["type"]) == (409, "admission-blocked")
+            assert answer["title"] == (
+                "node example-node has no environment limit configured"
+            )
+            assert answer["detail"].startswith(
+                "The controller config's nodes map carries no maxEnvironments entry "
+                "for example-node"
+            )
+        assert fake.environment("env-3").status == "running"
+
+        fake.no_limit(on=False)
+
+        assert http.post("/environments/env-1/start", headers=BEARER).status_code == 202
 
     def test_a_count_given_is_the_caps(
         self, fake: FakeController, http: Client

@@ -12,7 +12,7 @@
  */
 
 import type { Locator, Page, Request } from '@playwright/test';
-import type { Controller } from '../support/controller';
+import { NO_LIMIT, type Controller } from '../support/controller';
 import { askOf } from '../support/ask';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
@@ -365,6 +365,26 @@ test.describe("The popup's row menu", () => {
     await expect(ask.root).toHaveCount(0);
     await expect(popup.menu).toHaveCount(0);
     await expect(popup.root).toBeVisible();
+  });
+
+  test("a refusal's toast gives the controller's title and its detail", async ({ people, controller, chatScreen, toastHelper, page }) => {
+    await people.signIn();
+    const id = await add(controller, envId(), 'running');
+    await chatScreen.open();
+    await chatScreen.envs.click();
+    const popup = chatScreen.popup;
+    await expect(popup.env(id)).toBeVisible();
+    await controller.noLimit();
+
+    const ask = askOf(page, 'chats.envs.popup.env.menu.restart.ask');
+    await popup.env(id).hover();
+    await popup.more(id).click();
+    await popup.menuItem('restart').click();
+    const refused = formEvent(page, 'restart', id, 'error');
+    await ask.yes.click();
+    await refused;
+    await toastHelper.waitForToastWithText(`Could not restart ${id} — ${NO_LIMIT.title} — ${NO_LIMIT.detail}`);
+    await expect(ask.yes).toBeEnabled();
   });
 
   test('a verb pressed on an environment the fleet no longer holds, or one its state no longer offers, toasts and sends nothing', async ({

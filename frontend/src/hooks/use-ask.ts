@@ -6,7 +6,7 @@
 import { useCallback, useState } from 'react';
 
 export interface Ask<T extends HTMLElement = HTMLElement> {
-  /** The question stands. */
+  /** The question stands, under the button it was opened on: one whose button went goes with it, and a button drawn again asks anew. */
   open: boolean;
   /** The button that asks, which the question stands under, once it is drawn. */
   button: T | null;
@@ -21,18 +21,19 @@ export interface Ask<T extends HTMLElement = HTMLElement> {
 }
 
 export function useAsk<T extends HTMLElement = HTMLButtonElement>(): Ask<T> {
-  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState<T | null>(null);
   const [button, anchor] = useState<T | null>(null);
-  const close = useCallback(() => setOpen(false), []);
+  const open = on !== null && on === button;
+  const close = useCallback(() => setOn(null), []);
   const drop = useCallback(() => {
-    setOpen(false);
+    setOn(null);
     button?.focus();
   }, [button]);
   return {
     open,
     button,
     anchor,
-    trigger: { onClick: () => (open ? drop() : setOpen(true)), 'aria-haspopup': 'dialog', 'aria-expanded': open },
+    trigger: { onClick: () => (open ? drop() : setOn(button)), 'aria-haspopup': 'dialog', 'aria-expanded': open },
     drop,
     close,
   };

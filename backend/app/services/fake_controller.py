@@ -14,7 +14,8 @@ once a folder of its box is gone. It lists each environment's declared repositor
 primary first and then the extras a test gives it. It serves the subscription's usage reading as a
 test sets it, on its route and as the fleet stream's `usage` frame. Its node's cap is a count of the
 environments holding a slot, which a stop frees and a create takes before any exemption is
-read. It restarts an environment onto a new pod, and serves its image drift, its last use
+read; a node with no limit configured refuses every bring-up, an exempt one's too. It
+restarts an environment onto a new pod, and serves its image drift, its last use
 and the timers' runs as a test sets them. It serves an environment's reason, its issues, its
 setup's steps and its ports as a test sets them, each bring-up clearing its issues as it begins
 and a stop or a kill its errors; it kills an environment from any status; it answers the
@@ -630,6 +631,7 @@ class FakeController:
         self._closed = False
         self._unanswered: Unanswered | None = None
         self._max_environments: int | None = None
+        self._no_limit = False
         self._unlisted_owners: set[str] = set()
         self._exempt_repositories: set[str] = set()
         self._timers: dict[str, FakeTimer] = {}
@@ -704,6 +706,7 @@ class FakeController:
             "unreachable": self.unreachable,
             "outage": self.outage,
             "capped": self.capped,
+            "no-limit": self.no_limit,
             "not-whitelisted": self.not_whitelisted,
             "unprojectable": self.unprojectable,
             "unreadable": self.unreadable,
@@ -1070,6 +1073,16 @@ class FakeController:
                 )
 
     @validate_call
+    def no_limit(self, on: bool = True) -> None:
+        """The node with no environment limit configured, the controller's
+        other refusal at admission: every start, reset and restart, an exempt
+        environment's included, and every create are `409 admission-blocked`,
+        its detail saying how to configure the limit. `on=False` configures
+        it again."""
+        with self._changed:
+            self._no_limit = on
+
+    @validate_call
     def not_whitelisted(self, owner: str, on: bool = True) -> None:
         """The owner is not a whitelisted namespace: a create of a repository
         of its is `403 namespace-not-whitelisted`."""
@@ -1302,9 +1315,9 @@ class FakeController:
 
     def reset(self) -> None:
         """Forget every environment, session, timer and call, any outage, the
-        node's cap, every owner refused and repository exempt, the
-        repositories and the recent ones, every search held, how creates
-        settle and the usage reading; drop every stream."""
+        node's cap and a limit left unconfigured, every owner refused and
+        repository exempt, the repositories and the recent ones, every search
+        held, how creates settle and the usage reading; drop every stream."""
         with self._changed:
             self._usage = dict(_NO_READING_YET)
             self._window_resets = {}
@@ -1314,6 +1327,7 @@ class FakeController:
             self._github_unreachable = False
             self._held_searches.clear()
             self._max_environments = None
+            self._no_limit = False
             self._unlisted_owners.clear()
             self._exempt_repositories.clear()
             self._timers.clear()
@@ -1450,8 +1464,8 @@ class FakeController:
             env_id = self._new_env_id(repo)
             if label is not None:
                 self._require_unique_label(env_id, label)
-            if self._at_cap(None):
-                raise _admission_blocked()
+            if self._no_limit or self._at_cap(None):
+                raise self._admission_blocked()
             environment = FakeEnvironment(
                 env_id,
                 label,
@@ -1492,7 +1506,7 @@ class FakeController:
                     f"{env_id} is {environment.status}: it must be stopped to reset",
                 )
             if self._blocked(environment):
-                raise _admission_blocked()
+                raise self._admission_blocked()
             environment.resets += 1
             environment.files.clear()
             body = self._bring_up(environment)
@@ -1545,7 +1559,7 @@ class FakeController:
             if environment.status == "running":
                 return _json(environment.to_json())
             if self._blocked(environment):
-                raise _admission_blocked()
+                raise self._admission_blocked()
             body = self._bring_up(environment)
         return _json(body, 202)
 
@@ -1586,7 +1600,7 @@ class FakeController:
                     409, "conflict", f"{env_id} is {environment.status}, not running"
                 )
             if self._blocked(environment):
-                raise _admission_blocked()
+                raise self._admission_blocked()
             snapshot = environment.to_json()
             self._new_pod(environment)
             self._bring_up(environment)
@@ -2021,10 +2035,28 @@ class FakeController:
                 )
 
     def _blocked(self, environment: FakeEnvironment) -> bool:
-        """Whether a start, a reset or a restart of the environment meets the
-        node's cap, its own slot left out of the count."""
-        return not environment.exempt and (
-            environment.capped or self._at_cap(environment)
+        """Whether a start, a reset or a restart of the environment is refused
+        at admission: the node with no limit configured, or at its cap, its own
+        slot left out of the count."""
+        return self._no_limit or (
+            not environment.exempt and (environment.capped or self._at_cap(environment))
+        )
+
+    def _admission_blocked(self) -> FakeControllerProblem:
+        """The refusal at admission, in the controller's words for its trigger."""
+        if self._no_limit:
+            return FakeControllerProblem(
+                409,
+                "admission-blocked",
+                "node example-node has no environment limit configured",
+                "The controller config's nodes map carries no maxEnvironments entry "
+                "for example-node, so the admission gate cannot bound it and refuses "
+                "rather than admitting unbounded environments. Add "
+                "controllerConfig.nodes.example-node.maxEnvironments to the chart "
+                "values and redeploy.",
+            )
+        return FakeControllerProblem(
+            409, "admission-blocked", "node example-node is at its environment limit"
         )
 
     def _at_cap(self, admitted: FakeEnvironment | None) -> bool:
@@ -2398,12 +2430,6 @@ def _conversation(line: str) -> str | None:
 def _name_order(name: str) -> tuple[str, str]:
     """A listing's order within its folders and within its files: case-insensitive."""
     return name.casefold(), name
-
-
-def _admission_blocked() -> FakeControllerProblem:
-    return FakeControllerProblem(
-        409, "admission-blocked", "node example-node is at its environment limit"
-    )
 
 
 def _display_name(raw: str) -> str | None:

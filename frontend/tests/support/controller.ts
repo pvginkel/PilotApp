@@ -16,7 +16,7 @@
  * once the backend's halts are the ones its shares make at the backend's default limits. The fake's
  * verbs that act on every environment, and the reading the backend recorded last, hold across the
  * worker's specs, so the fixture restores the controller after a spec that changed it
- * (`restore()`): every spec starts with the controller answering, the node under its cap, a create
+ * (`restore()`): every spec starts with the controller answering, the node under its cap and its limit configured, a create
  * settling `running`, GitHub answering, no search held and the usage under the limits. The fake's own reset leaves the backend's
  * reading as it is: its `no-reading-yet` changes no reading recorded.
  */
@@ -43,6 +43,13 @@ const WEEK_LIMIT = 0.9;
 const FIVE_HOUR_LIMIT = 0.75;
 
 const UNDER_THE_LIMITS: Shares = { five_hour: 0.1, seven_day: 0.1 };
+
+/** The fake's refusal at admission on a node with no limit configured (`noLimit()`), KubeCoder's words: its title and its detail. */
+export const NO_LIMIT = {
+  title: 'node example-node has no environment limit configured',
+  detail:
+    "The controller config's nodes map carries no maxEnvironments entry for example-node, so the admission gate cannot bound it and refuses rather than admitting unbounded environments. Add controllerConfig.nodes.example-node.maxEnvironments to the chart values and redeploy.",
+};
 
 /** The usage halts, the conditions a reading turns on. */
 const HALTS: readonly ConditionCode[] = ['week_halt', 'five_hour_halt'];
@@ -166,6 +173,7 @@ export class Conditions {
 export class Controller {
   private unanswered = false;
   private nodeCapped = false;
+  private nodeUnlimited = false;
   private createsHeld = false;
   private githubDown = false;
   private heldSearches = new Set<string>();
@@ -360,6 +368,16 @@ export class Controller {
     this.nodeCapped = on;
   }
 
+  /**
+   * The node with no environment limit configured, or (`on` false) with one again: a create, a
+   * start, a reset and a restart are `409 admission-blocked`, in `NO_LIMIT`'s words, made again
+   * after the room Pilot makes at the cap and refused again.
+   */
+  async noLimit(on = true): Promise<void> {
+    await this.verb('no-limit', { on });
+    this.nodeUnlimited = on;
+  }
+
   /** The environment's worker unreachable, or (`on` false) reached again: its calls are `502 worker-unreachable`. */
   async unreachable(envId: string, on = true): Promise<void> {
     await this.verb('unreachable', { env_id: envId, on });
@@ -399,6 +417,7 @@ export class Controller {
   async restore(): Promise<void> {
     if (this.unanswered) await this.outage(false);
     if (this.nodeCapped) await this.capped(false);
+    if (this.nodeUnlimited) await this.noLimit(false);
     if (this.createsHeld) await this.settleCreates('running');
     if (this.githubDown) await this.githubUnreachable(false);
     for (const query of this.heldSearches) await this.holdSearch(query, false);

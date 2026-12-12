@@ -37,6 +37,9 @@ async function startAnswered(page: Page, id: string, pick: () => Promise<void>):
 /** The box of `locator`, in the window's pixels. */
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
+/** The element's opacity as the page draws it now, an animation's frame included. */
+const opacity = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).opacity);
+
 test.describe('The folder screen', () => {
   test("a running environment's pick is Pilot's start for a person, then its folders by the cwd rule, a press picking one", async ({
     people,
@@ -109,11 +112,15 @@ test.describe('The folder screen', () => {
 
     expect(await startAnswered(page, id, () => picker.env(id).click())).toMatchObject({ env_id: id, state: 'accepted' });
 
-    // Production's Skeleton, still pulsing; no words of the start.
+    // Production's Skeleton, still pulsing: each row's icon and bar fade in and out; no words of the start.
     await expect(picker.skeleton).toHaveCount(2);
     await expect(picker.folderList).toHaveAttribute('aria-busy', 'true');
-    for (const bar of await picker.skeleton.locator('.animate-pulse').all()) {
+    const bars = picker.skeleton.locator('.animate-pulse');
+    await expect(bars).toHaveCount(4);
+    for (const bar of await bars.all()) {
       await expect(bar).toHaveCSS('animation-name', 'pulse');
+      const first = await opacity(bar);
+      await expect.poll(() => opacity(bar)).not.toBe(first);
     }
     await expect(picker.folders).toHaveText('Pick the folder to launch in');
 
