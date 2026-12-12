@@ -29,10 +29,12 @@ def upgrade() -> None:
     op.add_column(
         "plan_tasks", sa.Column("task_number", sa.BigInteger(), nullable=True)
     )
+    # PostgreSQL sets no order on an AND's terms: the CASE reads the digits of
+    # a `t<k>` id alone.
     op.execute(
         "UPDATE plan_tasks SET task_number = substring(task_id FROM 2)::bigint"
-        " WHERE task_id ~ '^t[0-9]+$'"
-        " AND substring(task_id FROM 2)::numeric <= 9223372036854775807"
+        " WHERE CASE WHEN task_id ~ '^t[0-9]+$'"
+        " THEN substring(task_id FROM 2)::numeric <= 9223372036854775807 END"
     )
 
 
