@@ -33,7 +33,10 @@ name may come back holding another conversation; the fake numbers its names
 from `claude-1`, where KubeCoder's first is `claude`. A session's conversation
 is the one its create resumed, else the first its lines name. Its title is the
 worker's, in Claude Code's order: one a test sets, standing for a title set or
-generated, then the last prompt it was sent, whole, then its name.
+generated, then the last prompt it was sent as Claude Code records it, then its
+name. Claude Code records a prompt whole, and one that opens with a slash
+command as the command, a space and the rest, its lines joined and cut at 200
+UTF-16 units with "…".
 
 Simplifications of the real controller: a session keeps the first conversation
 it is bound to, where the worker takes the last id a turn's stream reports, so
@@ -159,6 +162,10 @@ _NO_SANDBOX_PROFILE = (
 """The worker's title of a boxed create on a pod without the sandbox profile."""
 
 _NAME_MAX = 64
+
+_LAST_PROMPT_MAX = 200
+"""The UTF-16 code units of a slash command's last prompt past which Claude
+Code cuts it."""
 
 _WORK = "/work"
 
@@ -506,12 +513,12 @@ class FakeSession:
 
     @property
     def title(self) -> str:
-        """The worker's title: a title set, else the last prompt whole, else
-        its name."""
+        """The worker's title: a title set, else the last prompt as Claude
+        Code records it (`_last_prompt`), else its name."""
         if self.set_title:
             return self.set_title
         if self.prompts and self.prompts[-1]:
-            return self.prompts[-1]
+            return _last_prompt(self.prompts[-1])
         return self.name
 
     def snapshot(self) -> dict[str, Any]:
@@ -2418,6 +2425,24 @@ def _spawn_failure(environment: FakeEnvironment, box: Iterable[str]) -> str | No
             f"lstat {root}: no such file or directory"
         )
     return None
+
+
+def _last_prompt(prompt: str) -> str:
+    """`prompt` as Claude Code records the last prompt: whole; one that opens
+    with a slash command as the command, a space and the rest trimmed, its
+    lines joined with spaces and trimmed, then, past `_LAST_PROMPT_MAX` UTF-16
+    code units, cut there, a character that would straddle the bound dropped,
+    trimmed and ended with "…"."""
+    if not prompt.startswith("/"):
+        return prompt
+    text = " ".join(part.strip() for part in prompt.split(maxsplit=1))
+    text = text.replace("\n", " ").strip()
+    units = 0
+    for index, character in enumerate(text):
+        units += 2 if ord(character) > 0xFFFF else 1
+        if units > _LAST_PROMPT_MAX:
+            return f"{text[:index].strip()}…"
+    return text
 
 
 def _quoted(text: str) -> str:

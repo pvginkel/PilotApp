@@ -13,13 +13,15 @@ KubeCoder reports a title as a string alone, never its source, so Pilot tells
 what it is from what it holds itself. The session's name, the worker's
 fallback where nothing resolves, keeps the title shown. A message Pilot sent
 in the chat, whole, as the worker takes the last prompt, or cut as it titles a
-prompt, is a prompt: the title is then the words of the person who sent it,
-by the prompt rule, never the sender's line or a Pilot chat's brief before
-them, and a message of the server's own keeps the title shown. So does the
-command a message opens with, which the worker takes for a slash command's
-prompt: a Pilot chat's brief's `/chat` (F179.6). Anything else, a title set or generated or
-a summary, is the title as it reads. A read that fails keeps the title shown.
-A title changed is told as Chat's event.
+prompt, is a prompt; so is one that opens with a slash command, a Pilot
+chat's brief, as Claude Code records it: the command, a space and the rest,
+whole or so cut. The title is then the words of the person who sent it, by
+the prompt rule, never the sender's line or a Pilot chat's brief before them,
+and a message of the server's own keeps the title shown. So does the command
+a message opens with, which the worker takes for a slash command's prompt: a
+Pilot chat's brief's `/chat` (F179.6). Anything else, a title set or
+generated or a summary, is the title as it reads. A read that fails keeps the
+title shown. A title changed is told as Chat's event.
 """
 
 import logging
@@ -148,9 +150,9 @@ def reported_title(
     session `name`: None to keep the title shown, for the name, for a message
     of the server's own and for the command a message sent in the chat opens
     with, as KubeCoder titles a slash command, a Pilot chat's brief's; for a
-    message sent in the chat, whole or as KubeCoder titles a prompt, its
-    person's words by the prompt rule, the latest such message first; else
-    `reported` as it reads."""
+    message sent in the chat as KubeCoder reports a prompt (`_as_reported`),
+    its person's words by the prompt rule, the latest such message first;
+    else `reported` as it reads."""
     if reported == name:
         return None
     sent = db.execute(
@@ -160,9 +162,23 @@ def reported_title(
         .order_by(Turn.id.desc())
     )
     for message, words in sent:
-        if reported in (message, prompt_title(message)):
+        if reported in _as_reported(message):
             return None if words is None else prompt_title(words)
         if reported.startswith("/") and message.startswith(f"{reported}\n"):
             # The command a brief opens with, a Pilot chat's `/chat`.
             return None
     return reported
+
+
+def _as_reported(message: str) -> set[str]:
+    """What KubeCoder may report for `message` sent as a prompt: the message
+    whole, as the worker takes the last prompt, or as it titles a prompt
+    (`prompt_title`); for one that opens with a slash command, a Pilot chat's
+    brief, also as Claude Code records the command, its name, a space and the
+    rest trimmed, whole or so titled."""
+    forms = {message}
+    if message.startswith("/"):
+        command = message.split(maxsplit=1)
+        if len(command) == 2:
+            forms.add(f"{command[0]} {command[1].strip()}")
+    return forms | {prompt_title(form) for form in forms}

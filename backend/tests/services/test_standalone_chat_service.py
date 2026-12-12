@@ -2209,6 +2209,25 @@ def _brief(at: datetime, message: str) -> str:
     )
 
 
+def _brief_as_reported(at: datetime) -> str:
+    """The title KubeCoder reports for a Pilot chat's session sent its brief
+    at `at`: the brief as Claude Code records a slash command, `/chat`, a
+    space and the rest, its lines joined, cut at 200 UTF-16 units and ended
+    with "…"."""
+    return (
+        f"/chat Pilot's brief · a chat with Pilot · {utc_time(at)}  You read only"
+        " — no `pilot-store`, nothing under `/work` you can write. Answer from the"
+        " tree, the records and the fleet tools; what you w…"
+    )
+
+
+def _brief_turn(db: DbSession, run_id: uuid.UUID) -> Turn:
+    """The run's first Turn, a Pilot chat's brief."""
+    return db.scalars(
+        select(Turn).where(Turn.session_id == run_id, Turn.seq == 1)
+    ).one()
+
+
 def _pilot_idle(
     services: tuple[SessionStartService, RelayService],
     chats: StandaloneChatService,
@@ -2464,12 +2483,16 @@ class TestChatWithPilot:
         person: User,
         the_store: Environment,
     ) -> None:
-        """F179.6: KubeCoder's last prompt, the brief whole, is the person's
-        words; the brief's command, as KubeCoder titles a slash command,
-        keeps the title shown."""
+        """F179.6: KubeCoder's last prompt, the brief as Claude Code records a
+        slash command, is the person's words; the brief's command alone, as
+        KubeCoder titles a slash command, keeps the title shown."""
         run = _pilot_idle(services, chats, session, fake, person)
         chat_id = _chat_id(session, run.id)
         assert run.controller_session is not None
+        brief = _brief_turn(session, run.id)
+        assert fake.session(the_store.id, run.controller_session).title == (
+            _brief_as_reported(brief.started_at)
+        )
         _chat_of(session, run.id).title = "Retitled meanwhile"
         session.flush()
 
@@ -2480,6 +2503,41 @@ class TestChatWithPilot:
         fake.title_session(the_store.id, run.controller_session, "/chat")
 
         assert _title(titles, session, chat_id) == "Retitled meanwhile"
+
+    def test_its_title_stays_the_persons_words_after_a_resume(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+        other: User,
+        the_store: Environment,
+    ) -> None:
+        """F179.6, F181.4: the resume's prompt, and the brief where KubeCoder
+        still reports it, are each their person's words."""
+        run = _pilot_idle(services, chats, session, fake, person)
+        brief = _brief_turn(session, run.id)
+        chat_id = _closed_on_the_timer(session, closes, run)
+        clear_after_commit_callbacks()
+        turn = chats.send(chat_id, other, "Still\nwaiting?")
+        clear_after_commit_callbacks()
+        _up(services, session, turn.session_id)
+        resumed = _answered(services, session, fake, turn.session_id)
+        clear_after_commit_callbacks()
+        assert resumed.controller_session is not None
+
+        assert _title(titles, session, chat_id) == "Still waiting?"
+
+        fake.title_session(
+            the_store.id,
+            resumed.controller_session,
+            _brief_as_reported(brief.started_at),
+        )
+
+        assert _title(titles, session, chat_id) == ASKED
 
 
 class TestTheStoresUpdate:

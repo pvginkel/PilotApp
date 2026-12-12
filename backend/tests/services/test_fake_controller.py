@@ -622,6 +622,38 @@ class TestFakeController:
 
         assert snapshot["title"] == view["title"] == "And then\nthe header."
 
+    @pytest.mark.parametrize(
+        ("message", "title"),
+        [
+            ("/chat\n\nThe brief\n\nThe words.", "/chat The brief  The words."),
+            (
+                "/chat\n\n" + "a" * 190 + "\n\nbcdef",
+                "/chat " + "a" * 190 + "  bc…",
+            ),
+            ("/chat", "/chat"),
+        ],
+        ids=["joined", "cut", "alone"],
+    )
+    def test_a_slash_commands_title_is_the_command_a_space_and_the_rest_titled(
+        self, fake: FakeController, http: Client, message: str, title: str
+    ) -> None:
+        """As Claude Code records a slash command's last prompt: its lines
+        joined and cut at 200 UTF-16 units with "…"."""
+        fake.add_environment("env-1", status="running")
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+        http.post(
+            "/environments/env-1/sessions/headless/claude-1/messages",
+            json={"message": message},
+            headers=BEARER,
+        )
+        fake.finish("env-1", "claude-1")
+
+        snapshot = http.get(
+            "/environments/env-1/sessions/claude-1", headers=BEARER
+        ).get_json()
+
+        assert snapshot["title"] == title
+
     def test_a_title_set_comes_before_the_prompts_until_it_is_cleared(
         self, fake: FakeController, http: Client
     ) -> None:
