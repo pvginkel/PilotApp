@@ -299,7 +299,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
                 "sitting's gap, by the first one's first Call"
             ),
             path=lambda row: row.to("sitting").c.started_at,
-            null="(On a project)",
+            null="(No sitting)",
             one="sitting",
             many="sittings",
             next="conversation",
