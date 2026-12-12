@@ -31,6 +31,12 @@ const WORDS: Record<string, string> = { restart: 'Restart', reset: 'Reset', dele
 /** A unique id for a spec's environment, lower-case. */
 const envId = () => makeUnique('env').toLowerCase();
 
+/** An id that sorts before any other, so that its row sits at the top of the list and a question under its menu has the room below it. */
+const topId = () => makeUnique('env-0').toLowerCase();
+
+/** An id that sorts after `env-5…` and before the letters. */
+const lastId = () => makeUnique('env-99999').toLowerCase();
+
 type Status = 'provisioning' | 'starting' | 'running' | 'stopping' | 'stopped' | 'deleting' | 'error';
 
 /** Adds an environment of yours named as its id, carrying a warning where `warned`; returns its id. */
@@ -121,8 +127,10 @@ test.describe("The popup's row menu", () => {
     page,
   }) => {
     await people.signIn();
-    const first = await add(controller, envId(), 'running');
-    const second = await add(controller, envId(), 'running');
+    const first = await add(controller, topId(), 'running');
+    // Rows between the two: the first's open menu is two verbs tall, and covers the rows under it.
+    for (let i = 0; i < 4; i++) await add(controller, makeUnique('env-5').toLowerCase(), 'running');
+    const second = await add(controller, lastId(), 'running');
     await chatScreen.open();
     await chatScreen.envs.click();
     const popup = chatScreen.popup;
@@ -227,7 +235,7 @@ test.describe("The popup's row menu", () => {
     page,
   }) => {
     await people.signIn();
-    const id = await add(controller, envId(), 'running');
+    const id = await add(controller, topId(), 'running');
     await chatScreen.open();
     await chatScreen.envs.click();
     const popup = chatScreen.popup;
