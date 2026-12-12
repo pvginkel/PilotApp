@@ -25225,7 +25225,7 @@
                 "type": "null"
               }
             ],
-            "description": "When it closed, where the Stopped divider stands; null while it is open",
+            "description": "When it closed; null while it is open",
             "title": "Closed At"
           },
           "id": {
@@ -25241,7 +25241,7 @@
             "type": "string"
           },
           "resumes": {
-            "description": "Whether it resumed the chat's conversation, the Resumed divider under its first message; a resume whose start failed shows none",
+            "description": "Whether it resumes the chat's conversation, the Resumed divider under its first message; a resume closed before its session came up shows none",
             "title": "Resumes",
             "type": "boolean"
           }

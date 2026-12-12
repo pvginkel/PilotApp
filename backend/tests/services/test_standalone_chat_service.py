@@ -67,6 +67,7 @@ from app.services.relay_service import (
 from app.services.session_record_service import read_records
 from app.services.session_start_service import START_FAILED, SessionStartService
 from app.services.sse_connection_manager import SSEConnection
+from app.services.standalone_chat_read_service import TranscriptPage
 from app.services.standalone_chat_service import (
     ChatEnvironment,
     Offer,
@@ -1688,6 +1689,98 @@ class TestTheResume:
         assert error is not None and NO_FOLDER in error
         assert _closed_at(session, run.id) is not None
         assert [body.get("resume") for body in fake.create_bodies] == [THREAD]
+
+    def test_the_transcript_stands_the_resume_and_the_close_before_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+        other: User,
+    ) -> None:
+        """F180.2, F180.3: the Resumed divider under the message, and the
+        Stopped divider, the close's `closed` record, after the run before."""
+        first = _idle(services, chats, session, fake, person)
+        chat_id = _closed_on_the_timer(session, closes, first)
+
+        turn = chats.send(chat_id, other, "Picking this up.")
+        clear_after_commit_callbacks()
+        _up(services, session, turn.session_id)
+
+        page = _transcript(container, chat_id)
+        assert [(each.id, each.resumes) for each in page.runs] == [
+            (first.id, False),
+            (turn.session_id, True),
+        ]
+        assert _dividers(page) == [first.id]
+
+    @pytest.mark.parametrize("ending", ["refused", "stopped"])
+    def test_a_resume_closed_before_it_came_up_stands_no_divider(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+        ending: str,
+    ) -> None:
+        """F180.1, F180.4: a resume whose start failed, or that a Stop ended
+        before its session came up, ends in its Turn, with no Resumed divider
+        over it and no Stopped divider after it."""
+        first = _idle(services, chats, session, fake, person)
+        chat_id = _closed_on_the_timer(session, closes, first)
+        if ending == "refused":
+            fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        else:
+            fake.during_create = lambda: chats.stop(chat_id, person)
+
+        turn = chats.send(chat_id, person, "Back again.")
+        clear_after_commit_callbacks()
+        run = _up(services, session, turn.session_id)
+
+        assert (run.conversation_id, _closed_at(session, run.id) is not None) == (
+            THREAD,
+            True,
+        )
+        page = _transcript(container, chat_id)
+        assert [(each.id, each.resumes) for each in page.runs] == [
+            (first.id, False),
+            (turn.session_id, False),
+        ]
+        assert _dividers(page) == [first.id]
+
+
+def _closed_on_the_timer(
+    db: DbSession, closes: ChatCloseService, run: models.Session
+) -> uuid.UUID:
+    """The run closed by the timer, its Session made an hour back, and its
+    chat's id: the test's one transaction gives every Session it makes the
+    same `created_at`, where each run's is its own transaction's."""
+    run.created_at -= timedelta(hours=1)
+    _due(db, run)
+    closes.run_close_timer(db)
+    return _chat_id(db, run.id)
+
+
+def _transcript(container: ServiceContainer, chat_id: uuid.UUID) -> TranscriptPage:
+    """Every run of the chat and every record of them."""
+    return container.standalone_chat_read_service().transcript(chat_id, None, 0, 1000)
+
+
+def _dividers(page: TranscriptPage) -> list[uuid.UUID]:
+    """The runs whose close's `closed` record the page holds: the Stopped
+    divider, which the face draws from it as a project chat's."""
+    return [
+        run_id
+        for run_id, stored in page.records
+        if stored.record.kind_code is RecordKind.SERVER
+        and stored.record.payload.get("type") == CLOSED
+    ]
 
 
 class TestATurnThatCannotStart:

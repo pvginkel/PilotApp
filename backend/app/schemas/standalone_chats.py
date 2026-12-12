@@ -283,12 +283,13 @@ class StandaloneChatRunSchema(BaseModel):
     )
     opened_at: datetime = Field(description="When the message that started it was sent")
     closed_at: datetime | None = Field(
-        description="When it closed, where the Stopped divider stands; null while it is open"
+        description="When it closed; null while it is open"
     )
     resumes: bool = Field(
         description=(
-            "Whether it resumed the chat's conversation, the Resumed divider "
-            "under its first message; a resume whose start failed shows none"
+            "Whether it resumes the chat's conversation, the Resumed divider "
+            "under its first message; a resume closed before its session came "
+            "up shows none"
         )
     )
 

@@ -96,8 +96,9 @@ class TranscriptRun:
     opened_at: datetime
     closed_at: datetime | None
     resumes: bool
-    """Whether it resumed the chat's conversation, one an earlier run of the
-    chat started."""
+    """Whether it resumes the chat's conversation, one an earlier run of the
+    chat started; not once it closed before its session came up (F180.1,
+    F180.4)."""
 
 
 @dataclass(frozen=True)
@@ -231,6 +232,7 @@ class StandaloneChatReadService:
                 AgentSession.created_at,
                 StandaloneChatRun.closed_at,
                 AgentSession.conversation_id,
+                AgentSession.started_at,
             )
             .join(AgentSession, AgentSession.id == StandaloneChatRun.id)
             .where(StandaloneChatRun.standalone_chat_id == chat_id)
@@ -238,10 +240,11 @@ class StandaloneChatReadService:
         ).all()
         runs = []
         started: set[str] = set()
-        for run_id, opened_at, closed_at, conversation_id in rows:
-            runs.append(
-                TranscriptRun(run_id, opened_at, closed_at, conversation_id in started)
+        for run_id, opened_at, closed_at, conversation_id, came_up in rows:
+            resumes = conversation_id in started and (
+                closed_at is None or came_up is not None
             )
+            runs.append(TranscriptRun(run_id, opened_at, closed_at, resumes))
             if conversation_id is not None:
                 started.add(conversation_id)
         return runs

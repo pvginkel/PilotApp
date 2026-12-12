@@ -578,6 +578,20 @@ class TestUnread:
 
         assert row["unread"] is True
 
+    def test_with_no_mark_a_turn_ended_before_the_senders_first_message_is_read(
+        self, client: FlaskClient, session: DbSession, person: User, bea: User
+    ) -> None:
+        container = client.application.container
+        chat = _chat(session)
+        run = _run(session, chat, at=_ago(30))
+        _turn(container, run, bea, "Why?", at=_ago(30), ended=_ago(25))
+        _turn(container, run, person, "And?", at=_ago(20))
+        _sign_in(client)
+
+        (row,) = client.get(CHATS).get_json()["chats"]
+
+        assert row["unread"] is False
+
     def test_it_never_marks_one_who_sent_nothing_whatever_their_mark(
         self, client: FlaskClient, session: DbSession, person: User, bea: User
     ) -> None:
