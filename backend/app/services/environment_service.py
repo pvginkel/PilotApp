@@ -29,10 +29,11 @@ store's update bring the claim's (`ClaimedStart`), whose settled start checks
 the claim; a start for a person brings its own, which takes none
 (`PersonStart`; DB 683).
 
-Nothing that is not Pilot's own is reset but the store `STORE_ENVIRONMENT_ID`
-names while the record names none (`EnvironmentStore`), which the store's
-update stops and resets (`StoreUpdater`): the one reset of an environment Pilot
-did not create (F144.3; DB 239).
+Nothing that is not Pilot's own is reset by Pilot's own work but the store
+`STORE_ENVIRONMENT_ID` names while the record names none (`EnvironmentStore`),
+which the store's update stops and resets (`StoreUpdater`) (F144.3; DB 239).
+A person's press of the Environments popup's Reset resets any environment,
+through the acts' own call (`EnvironmentActs`; F143.1 as changed, F177.7).
 """
 
 import logging

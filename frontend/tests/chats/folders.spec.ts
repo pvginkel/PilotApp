@@ -1,6 +1,6 @@
 /**
  * The environment picker's folder screen, the start on the pick and what a pick yields (F176.6 to
- * F176.9, F176.11, F176.14, F179.2; the plan questions' D2, "The pick's line"): every pick of an
+ * F176.9, F176.11, F176.14, F179.2): every pick of an
  * environment on New chat's picker is Pilot's start for a person, a running one's as a stopped
  * one's, which stamps its use (POST /api/environments/<env_id>/start; the backend suite pins the
  * stamp). The folder screen opens at once, two skeleton rows, production's Skeleton pulsing under

@@ -1,6 +1,6 @@
 /**
- * A new chat's page and the environment picker's lists (F176, F179.2; the requirements' D1, "A bare
- * Chat page"): `#chat/new`, reached by its address with no Chat tab in the top bar, holds "New chat"
+ * A new chat's page and the environment picker's lists (F176, F179.2): `#chat/new`, reached by its
+ * address with no Chat tab in the top bar, holds "New chat"
  * over the line a pick puts under it, New chat, which opens the picker as a modal, and the picker's
  * page form in its column. The picker's head and its find field, your environments and the managed
  * ones behind the swap row, live and in KubeCoder's order, "Chat with Pilot" first and its pick

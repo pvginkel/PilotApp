@@ -124,7 +124,7 @@ test.describe("The popup's row menu", () => {
   }) => {
     await people.signIn();
     const first = await add(controller, topId(), 'running');
-    // Rows between the two: the first's open menu is two verbs tall, and covers the rows under it.
+    // Rows between the two: the first's open menu is three verbs tall, and covers the rows under it.
     for (let i = 0; i < 4; i++) await add(controller, makeUnique('env-5').toLowerCase(), 'running');
     const second = await add(controller, lastId(), 'running');
     await chatScreen.open();

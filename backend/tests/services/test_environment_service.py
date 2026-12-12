@@ -1604,8 +1604,9 @@ def _callers(method: str) -> set[tuple[str, str]]:
 
 
 class TestResetCallers:
-    """Nothing but the store's update resets an environment Pilot did not
-    create (design 5's Risks, D6; F144.3; DB 239)."""
+    """Of Pilot's own work, nothing but the store's update resets an
+    environment Pilot did not create (design 5's Risks, D6; F144.3; DB 239);
+    a person's press of the popup's Reset resets any (F143.1 as changed)."""
 
     def test_the_controllers_reset_is_asked_by_the_services_reset_alone(self) -> None:
         assert _callers("reset_environment") == {
@@ -1619,10 +1620,8 @@ class TestResetCallers:
         one it was placed in whose reset is still to make, which the start
         fails unless it is Pilot's own (NOT_PILOTS); the store's update
         resets the store, by its setting's id; a person's press of the
-        popup's Reset passes through the acts' own `reset` (P7: "The popup
-        acts on any environment at a person's press (F143.1 as changed;
-        F177.6, F177.7, F177.10, F177.11): Stop, Kill, Restart with no wait,
-        Reset, ...")."""
+        popup's Reset passes through the acts' own `reset`, on any
+        environment (F143.1 as changed, F177.7)."""
         assert _callers("reset") == {
             ("api/environments.py", "reset_environment"),
             ("services/session_start_service.py", "_bring_up"),

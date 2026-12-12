@@ -14,7 +14,8 @@
  * or out of sight, drops it. The act is a press that writes (F148), in the danger's colour where it
  * stops work and leaves it stopped and the primary's where it starts or pauses work, with Pilot's
  * mark where it starts Pilot's work (F59.3); while its press is on its way, Cancel is disabled and
- * nothing drops the question. What the act's landing does to the question is its caller's: an act
+ * neither Cancel, Esc nor a press outside drops the question, though its button gone or out of sight
+ * still does. What the act's landing does to the question is its caller's: an act
  * that takes its button away takes the question with it. So is what a press that drops it does
  * beyond that, Cancel's or one outside it: a menu the question stands under closes with it.
  */
