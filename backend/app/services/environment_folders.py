@@ -12,12 +12,8 @@ environment runs: `409 conflict` otherwise.
 
 from app.core_exceptions import ExternalServiceException
 from app.schemas.environments import LaunchFoldersSchema
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerUnreachable,
-)
-from app.services.environment_person_start import UNANSWERED
+from app.services.controller_client import ControllerClient
+from app.services.environment_acts import failure_words
 
 WORK = "/work"
 
@@ -36,12 +32,9 @@ class EnvironmentFolders:
         where the controller gives none."""
         try:
             read = self._client.list_launch_folders(env_id)
-        except ControllerProblem as problem:
-            return _failed(problem.title, problem.detail)
-        except ControllerUnreachable:
-            return _failed(UNANSWERED)
-        except ExternalServiceException:
-            return _failed(None)
+        except ExternalServiceException as error:
+            reason, detail = failure_words(error)
+            return LaunchFoldersSchema(folders=None, reason=reason, detail=detail)
         folders = read.cwds
         if read.configured_cwd not in folders:
             folders = [read.configured_cwd, *folders]
@@ -54,7 +47,3 @@ class EnvironmentFolders:
 
 def _absolute(folder: str) -> str:
     return folder if folder.startswith("/") else f"{WORK}/{folder}"
-
-
-def _failed(reason: str | None, detail: str | None = None) -> LaunchFoldersSchema:
-    return LaunchFoldersSchema(folders=None, reason=reason, detail=detail)

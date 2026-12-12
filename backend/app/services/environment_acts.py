@@ -77,7 +77,7 @@ class EnvironmentActs:
                 repo,
                 error.cause,
             )
-            reason, detail = _words(error)
+            reason, detail = failure_words(error)
             return EnvironmentCreatedSchema(env_id=None, reason=reason, detail=detail)
         logger.info("Created environment %s of %s for a person", created.env_id, repo)
         return EnvironmentCreatedSchema(env_id=created.env_id, reason=None, detail=None)
@@ -91,7 +91,7 @@ class EnvironmentActs:
             else:
                 found = self._client.recent_repositories()
         except ExternalServiceException as error:
-            reason, detail = _words(error)
+            reason, detail = failure_words(error)
             return RepositoriesSchema(repositories=None, reason=reason, detail=detail)
         return RepositoriesSchema(repositories=found, reason=None, detail=None)
 
@@ -107,7 +107,7 @@ class EnvironmentActs:
                 env_id,
                 error.cause,
             )
-            reason, detail = _words(error)
+            reason, detail = failure_words(error)
             return EnvironmentActSchema(done=False, reason=reason, detail=detail)
         logger.info(
             "Asked the controller to %s environment %s for a person", verb, env_id
@@ -115,7 +115,7 @@ class EnvironmentActs:
         return EnvironmentActSchema(done=True, reason=None, detail=None)
 
 
-def _words(error: ExternalServiceException) -> tuple[str | None, str | None]:
+def failure_words(error: ExternalServiceException) -> tuple[str | None, str | None]:
     """A failed call's reason and detail, the controller's: the title and the
     detail of its answer, "the controller does not answer", or neither where
     it gives none."""
