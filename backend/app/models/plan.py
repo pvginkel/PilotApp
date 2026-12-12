@@ -26,7 +26,12 @@ from app.models.reference import TASK_STATUS, TaskStatus
 
 
 class PlanTask(db.Model):  # type: ignore[name-defined]
-    """A task of a Project's plan; never deleted, a removed one keeps its row."""
+    """A task of a Project's plan; never deleted, a removed one keeps its row.
+
+    `task_number` is the number a `t<k>` `task_id` carries, none for an id of
+    any other form, written with the row and never changed (DB assertion
+    692).
+    """
 
     __tablename__ = "plan_tasks"
     __table_args__ = (
@@ -48,6 +53,7 @@ class PlanTask(db.Model):  # type: ignore[name-defined]
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    task_number: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class PlanNote(db.Model):  # type: ignore[name-defined]
@@ -55,9 +61,12 @@ class PlanNote(db.Model):  # type: ignore[name-defined]
 
     Never deleted: a struck note keeps its row with `deleted_at`. Its Plan
     Task is of its own Project, the key carrying `project_id` once (DB
-    assertion 211). `note_number` is the number an `n<k>` `note_id` carries,
-    none for an id of any other form, written with the row and never
-    changed (DB assertion 614).
+    assertion 211). `note_id` is unique among the Project's notes, struck
+    ones included, which the engine holds at the save: two notes saved
+    before the rule may share one, at most one of them open, so the unique
+    index is on open notes alone (DB assertion 691). `note_number` is the
+    number an `n<k>` `note_id` carries, none for an id of any other form,
+    written with the row and never changed (DB assertion 614).
     """
 
     __tablename__ = "plan_notes"

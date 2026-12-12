@@ -1,6 +1,6 @@
 """`plan.json`: the plan's rows rendered as the file, and a save of the file
-parsed back into them (design 1 §6.2, DB decisions 22, 23, 48). The rows are
-the truth: no text of a save is stored (DB 175)."""
+parsed back into them (design 1 §6.2, DB decisions 22, 23, 48, 98). The rows
+are the truth: no text of a save is stored (DB 175)."""
 
 import json
 import re
@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pilot_dsl as dsl
-from sqlalchemy import and_, delete, exists, func, or_, select
+from sqlalchemy import Numeric, and_, case, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.engine.paths import tree_path
@@ -27,7 +27,14 @@ from app.models import (
 )
 from app.models.reference import ProjectState, TaskStatus
 
-_PLAN_KEYS = ("ticket", "repo", "tasks", "notes", "highest_note_number")
+_PLAN_KEYS = (
+    "ticket",
+    "repo",
+    "tasks",
+    "notes",
+    "highest_note_number",
+    "highest_task_number",
+)
 _TASK_KEYS = ("id", "title", "status", "notes")
 _NOTE_KEYS = ("id", "summary", "content", "refs", "created")
 _STATUSES = "pending, in_progress or done"
@@ -38,9 +45,11 @@ TITLE_WORDS = 25
 _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")
 _NOT_TEXT = "the plan is not text: a string holds `\\u0000` or an unpaired surrogate"
 # A note id of the form `n<k>`, which carries a number (DB 614).
-_NUMBERED = re.compile(r"n([0-9]+)")
-# The highest `note_number` a row holds, PostgreSQL's `bigint`.
-_MOST_NOTE_NUMBER = 2**63 - 1
+_NUMBERED_NOTE = re.compile(r"n([0-9]+)")
+# A task id of the form `t<k>`, which carries a number (DB 692).
+_NUMBERED_TASK = re.compile(r"t([0-9]+)")
+# The highest `note_number` or `task_number` a row holds, PostgreSQL's `bigint`.
+_MOST_NUMBER = 2**63 - 1
 
 
 @dataclass(frozen=True)
@@ -64,6 +73,7 @@ class _Task:
     task_id: str
     title: str | None
     status: TaskStatus | None
+    number: int | None
 
 
 @dataclass(frozen=True)
@@ -95,9 +105,11 @@ class PlanService:
     def render(self, project: Project) -> Rendering:
         """The project's `plan.json`: its ticket and repo, the tasks in the
         plan in their order, each with its open notes, then the plan's own
-        open notes, and last the highest `note_number` of its notes, struck
-        ones counted, 0 while none has one (DB 615). A note's `created` is
-        the engine's; removed tasks and struck notes are absent."""
+        open notes, the highest `note_number` of its notes, struck ones
+        counted (DB 615), and last the highest task number of its tasks,
+        removed ones counted (DB 693), each 0 while none has one. A note's
+        `created` is the engine's; removed tasks and struck notes are
+        absent."""
         tasks = self.db.scalars(
             select(PlanTask)
             .where(PlanTask.project_id == project.id, PlanTask.removed_at.is_(None))
@@ -150,8 +162,27 @@ class PlanService:
                 ],
                 "notes": placed.get(None, []),
                 "highest_note_number": highest,
+                "highest_task_number": self._highest_task_number(project),
             }
         )
+
+    def _highest_task_number(self, project: Project) -> int:
+        """The highest task number of the project's tasks, removed ones
+        counted, 0 while none has one (DB 693). A row the previous release
+        wrote while a deploy's two pods overlapped carries no `task_number`,
+        and its number is read from its `task_id`."""
+        read = case(
+            (
+                PlanTask.task_id.regexp_match("^t[0-9]+$"),
+                func.substring(PlanTask.task_id, 2).cast(Numeric),
+            )
+        )
+        highest = self.db.scalar(
+            select(
+                func.max(func.coalesce(PlanTask.task_number.cast(Numeric), read))
+            ).where(PlanTask.project_id == project.id)
+        )
+        return 0 if highest is None else int(highest)
 
     def lock(self, project: Project) -> None:
         """Hold the project's row until the transaction ends, so that two
@@ -170,9 +201,11 @@ class PlanService:
         With none, the save's ticket, repo, tasks and notes become the rows:
         a task absent is removed and one saved again returns; a note is
         matched to the open note of its id, and one absent is struck; a new
-        note's row takes its id's number (DB 614). A note's `created` and the
-        plan's `highest_note_number` are ignored. With any, nothing changes
-        (DB 173, 213).
+        task's or note's row takes its id's number (DB 614, 692). A note
+        under a struck note's id that no open note has is a fault (DB 691). A
+        note's `created` and the plan's `highest_note_number` and
+        `highest_task_number` are ignored. With any, nothing changes (DB 173,
+        213).
         """
         reader = _Reader(self.ticket_id_pattern)
         saved = reader.read(content)
@@ -193,6 +226,24 @@ class PlanService:
                 )
             )
         }
+        brought = {note.note_id for note in saved.notes} - open_notes.keys()
+        struck = set(
+            self.db.scalars(
+                select(PlanNote.note_id).where(
+                    PlanNote.project_id == project.id,
+                    PlanNote.note_id.in_(brought),
+                )
+            )
+        )
+        faults.extend(
+            dsl.Fault(
+                None,
+                f"note `{note.note_id}` has the id of a struck note: a note's id"
+                " never names a second note, so give it a new one",
+            )
+            for note in saved.notes
+            if note.note_id in struck
+        )
         blocks = self._blocks(
             project, {ref for note in saved.notes for ref in note.refs}
         )
@@ -270,7 +321,11 @@ class PlanService:
             assert task.title is not None and task.status is not None
             row = tasks.get(task.task_id)
             if row is None:
-                row = PlanTask(project_id=project.id, task_id=task.task_id)
+                row = PlanTask(
+                    project_id=project.id,
+                    task_id=task.task_id,
+                    task_number=task.number,
+                )
                 self.db.add(row)
             row.position = position
             row.title = task.title
@@ -460,7 +515,8 @@ class _Reader:
         if task_id is None:
             return None
         notes.extend(found)
-        return _Task(task_id, title, status)
+        number = self._number(_NUMBERED_TASK, task_id, subject, "a task's")
+        return _Task(task_id, title, status, number)
 
     def _status(self, entry: dict[str, Any], subject: str) -> TaskStatus | None:
         status = entry.get("status")
@@ -491,23 +547,26 @@ class _Reader:
             content = self._required(note, "content", subject)
             refs = self._refs(note, subject)
             if note_id is not None:
-                number = self._number(note_id)
+                number = self._number(_NUMBERED_NOTE, note_id, subject, "a note's")
                 notes.append(_Note(note_id, task_id, summary, content, refs, number))
         return notes
 
-    def _number(self, note_id: str) -> int | None:
-        """The number an `n<k>` id carries, its digits read in decimal; none
-        for an id of any other form (DB 614)."""
-        numbered = _NUMBERED.fullmatch(note_id)
+    def _number(
+        self, form: re.Pattern[str], given: str, subject: str, whose: str
+    ) -> int | None:
+        """The number an `n<k>` note id or a `t<k>` task id carries, as
+        `form` has it, its digits read in decimal; none for an id of any
+        other form (DB 614, 692)."""
+        numbered = form.fullmatch(given)
         if numbered is None:
             return None
         digits = numbered[1].lstrip("0") or "0"
         # Measured before it is read: `int()` takes no more digits than
         # `sys.get_int_max_str_digits()`.
-        if len(digits) > len(str(_MOST_NOTE_NUMBER)) or int(digits) > _MOST_NOTE_NUMBER:
+        if len(digits) > len(str(_MOST_NUMBER)) or int(digits) > _MOST_NUMBER:
             self._fault(
-                f"note `{note_id}`: its number is over {_MOST_NOTE_NUMBER},"
-                " the highest a note's number can be"
+                f"{subject}: its number is over {_MOST_NUMBER},"
+                f" the highest {whose} number can be"
             )
             return None
         return int(digits)

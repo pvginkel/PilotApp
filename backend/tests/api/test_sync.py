@@ -31,6 +31,7 @@ from app.models import (
     Document,
     DocumentVersion,
     Environment,
+    PlanNote,
     Project,
     SaveError,
     Turn,
@@ -118,6 +119,7 @@ COMPACT_PLAN = json.dumps(
         ],
         "notes": [],
         "highest_note_number": 0,
+        "highest_task_number": 0,
     }
 )
 
@@ -1893,7 +1895,9 @@ class TestCheckSequences:
         # Striking the note leaves the block its home: the note was dealt with.
         fake_sidecar.save(plan, FIX_PLAN)
         struck = fake_sidecar.release(folder)
-        noted["notes"] = [
+        # Struck n1 stays out: its id names no second note.
+        swept = json.loads(FIX_PLAN)
+        swept["notes"] = [
             {
                 "id": "n2",
                 "summary": "Sweep before the finish",
@@ -1901,7 +1905,7 @@ class TestCheckSequences:
                 "refs": [f"{block}/Q1"],
             }
         ]
-        fake_sidecar.save(plan, json.dumps(noted))
+        fake_sidecar.save(plan, json.dumps(swept))
 
         assert told == (
             f"{HOMELESS}\n"
@@ -1914,6 +1918,37 @@ class TestCheckSequences:
             == (f"{HOMELESS}\n- {block}/Q1 in {document} (Camp chores), to: plan\n")
         )
         assert fake_sidecar.release(folder) == ""
+
+    def test_a_struck_notes_id_brought_back_is_told_and_changes_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        fake_sidecar: FakeSidecar,
+        project: Project,
+    ) -> None:
+        folder = f"draft-{project.number}"
+        plan = f"{folder}/plan.json"
+        fake_sidecar.connect()
+        noted = json.loads(FIX_PLAN)
+        noted["notes"] = [{"id": "n1", "summary": "Sweep", "content": "The fallback."}]
+        fake_sidecar.save(plan, json.dumps(noted))
+        fake_sidecar.save(plan, FIX_PLAN)
+        fake_sidecar.release(folder)
+        struck = session.scalars(
+            select(PlanNote).where(PlanNote.project_id == project.id)
+        ).one()
+
+        held = fake_sidecar.save(plan, json.dumps(noted))
+
+        assert held.faults == 1
+        assert fake_sidecar.release(folder) == (
+            f"{plan}: note `n1` has the id of a struck note: a note's id never names"
+            " a second note, so give it a new one\n"
+        )
+        assert session.scalars(
+            select(PlanNote).where(PlanNote.project_id == project.id)
+        ).all() == [struck]
+        assert struck.deleted_at is not None
 
     def test_a_save_inside_the_lock_is_its_holders_to_its_turns_end(
         self,

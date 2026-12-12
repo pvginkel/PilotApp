@@ -1,7 +1,8 @@
 """`plan.json`: rendered canonical from the plan's rows, and a save parsed back
 into them with its notes, every fault holding the whole save (design 1 §6.2,
-DB 173, 205-213); the plan's highest note number (DB 614, 615); and the
-deferrals no note gives a home (DB 214)."""
+DB 173, 205-213); a note's id never given to a second note (DB 691); the
+plan's highest note number (DB 614, 615) and highest task number (DB 692,
+693); and the deferrals no note gives a home (DB 214)."""
 
 import hashlib
 import json
@@ -68,14 +69,28 @@ CREATED = datetime(2026, 10, 12, 12, 34, tzinfo=UTC)
 
 NOT_TEXT = "the plan is not text: a string holds `\\u0000` or an unpaired surrogate"
 
-MOST_NOTE_NUMBER = "9223372036854775807"
+MOST_NUMBER = "9223372036854775807"
 """PostgreSQL's highest `bigint`."""
 
 
 def _over_most(note_id: str) -> str:
     return (
-        f"note `{note_id}`: its number is over {MOST_NOTE_NUMBER},"
+        f"note `{note_id}`: its number is over {MOST_NUMBER},"
         " the highest a note's number can be"
+    )
+
+
+def _task_over_most(task_id: str) -> str:
+    return (
+        f"task `{task_id}`: its number is over {MOST_NUMBER},"
+        " the highest a task's number can be"
+    )
+
+
+def _struck(note_id: str) -> str:
+    return (
+        f"note `{note_id}` has the id of a struck note: a note's id never names a"
+        " second note, so give it a new one"
     )
 
 
@@ -120,7 +135,14 @@ def _rows(session: DbSession, project: Project) -> dict[str, Any]:
     return {
         "project": (project.ticket, project.repo),
         "tasks": [
-            (task.task_id, task.position, task.title, task.status_code, task.removed_at)
+            (
+                task.task_id,
+                task.task_number,
+                task.position,
+                task.title,
+                task.status_code,
+                task.removed_at,
+            )
             for task in session.scalars(
                 select(PlanTask)
                 .where(PlanTask.project_id == project.id)
@@ -235,6 +257,17 @@ def _global(note_id: str) -> dict[str, str]:
     return {"id": note_id, "summary": "Sweep", "content": "The fallback."}
 
 
+def _step(task_id: str) -> dict[str, str]:
+    """A task of id `task_id`."""
+    return {"id": task_id, "title": "Verify in the app", "status": "pending"}
+
+
+def _highest(container: ServiceContainer, project: Project, key: str) -> int:
+    """The plan's highest note or task number, as `plan.json` carries it."""
+    number: int = json.loads(container.plan_service().render(project).text)[key]
+    return number
+
+
 class TestPlanServiceRender:
     def test_an_empty_plan_renders_every_key(
         self, container: ServiceContainer, project: Project
@@ -243,7 +276,7 @@ class TestPlanServiceRender:
 
         assert rendering.text == (
             '{\n  "ticket": null,\n  "repo": null,\n  "tasks": [],\n  "notes": [],\n'
-            '  "highest_note_number": 0\n}\n'
+            '  "highest_note_number": 0,\n  "highest_task_number": 0\n}\n'
         )
         assert rendering.hash == hashlib.sha256(rendering.text.encode()).hexdigest()
 
@@ -274,7 +307,8 @@ class TestPlanServiceRender:
                 ),
                 PlanTask(
                     project_id=project.id,
-                    task_id="tvmaze",
+                    task_id="t3",
+                    task_number=3,
                     title="Try TVmaze",
                     status_code=TaskStatus.PENDING,
                     removed_at=CREATED,
@@ -331,7 +365,14 @@ class TestPlanServiceRender:
         data = json.loads(rendering.text)
         assert rendering.text == json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         assert rendering.hash == hashlib.sha256(rendering.text.encode()).hexdigest()
-        assert list(data) == ["ticket", "repo", "tasks", "notes", "highest_note_number"]
+        assert list(data) == [
+            "ticket",
+            "repo",
+            "tasks",
+            "notes",
+            "highest_note_number",
+            "highest_task_number",
+        ]
         assert data == {
             "ticket": "MD-8",
             "repo": "pvginkel/MyDownloads",
@@ -366,8 +407,10 @@ class TestPlanServiceRender:
                     "created": "2026-10-12T12:34:00Z",
                 }
             ],
-            # The struck note's number counts (DB 615).
+            # The struck note's number counts (DB 615), and the removed
+            # task's (DB 693).
             "highest_note_number": 4,
+            "highest_task_number": 3,
         }
 
     def test_the_highest_note_number_is_the_projects_n_k_ids_ever_held(
@@ -379,29 +422,90 @@ class TestPlanServiceRender:
         _save(container, other, _plan(notes=[_global("n40")]))
 
         def highest() -> int:
-            data = json.loads(container.plan_service().render(project).text)
-            number: int = data["highest_note_number"]
-            return number
+            return _highest(container, project, "highest_note_number")
 
         assert _save(container, project, _plan(notes=[_global("v3-key")])) == []
         assert highest() == 1
         assert _save(container, project, _plan(notes=[_global("n07")])) == []
         assert highest() == 7
 
-        # Struck, n07 still counts; saved again, it is a new note of the same
-        # number (DB 212), and the highest stays.
+        # Struck, n07 still counts.
         assert _save(container, project, _plan()) == []
         assert highest() == 7
-        assert _save(container, project, _plan(notes=[_global("n07")])) == []
-        assert highest() == 7
-        assert [
-            (note.note_number, note.deleted_at is None)
-            for note in session.scalars(
-                select(PlanNote)
-                .where(PlanNote.project_id == project.id, PlanNote.note_id == "n07")
-                .order_by(PlanNote.id)
+
+        # A note saved under n9 before the rule, struck, and again, open
+        # (DB 691): the pair counts once.
+        session.add_all(
+            PlanNote(
+                project_id=project.id,
+                note_id="n9",
+                note_number=9,
+                summary="Sweep",
+                content="The fallback.",
+                deleted_at=deleted_at,
             )
-        ] == [(7, False), (7, True)]
+            for deleted_at in (CREATED, None)
+        )
+        session.flush()
+        assert highest() == 9
+
+    def test_the_highest_task_number_is_the_projects_t_k_ids_ever_held(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        other = Project(created_by_user_id=project.created_by_user_id)
+        session.add(other)
+        session.flush()
+        _save(container, other, {"tasks": [_step("t40")]})
+
+        def highest() -> int:
+            return _highest(container, project, "highest_task_number")
+
+        assert _save(container, project, _plan()) == []
+        assert highest() == 0
+        assert _save(container, project, {"tasks": [_step("fix"), _step("t1")]}) == []
+        assert highest() == 1
+        assert _save(container, project, {"tasks": [_step("t1"), _step("t07")]}) == []
+        assert highest() == 7
+
+        # Removed, t07 still counts: `pilot.py` numbers the next task t8.
+        assert _save(container, project, {"tasks": [_step("t1")]}) == []
+        assert highest() == 7
+        assert "t07" not in container.plan_service().render(project).text
+
+    def test_a_task_row_with_no_number_counts_by_its_id(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        # Rows the release before the number wrote while a deploy's two pods
+        # overlapped: neither carries a `task_number`, the removed one counts.
+        _save(container, project, {"tasks": [_step("t2")]})
+        session.add_all(
+            [
+                PlanTask(
+                    project_id=project.id,
+                    task_id="t12",
+                    title="Try TVmaze",
+                    status_code=TaskStatus.PENDING,
+                    removed_at=CREATED,
+                ),
+                PlanTask(
+                    project_id=project.id,
+                    task_id="t5",
+                    position=2,
+                    title="Verify in the app",
+                    status_code=TaskStatus.PENDING,
+                ),
+                PlanTask(
+                    project_id=project.id,
+                    task_id="t3a",
+                    title="Not numbered",
+                    status_code=TaskStatus.PENDING,
+                    removed_at=CREATED,
+                ),
+            ]
+        )
+        session.flush()
+
+        assert _highest(container, project, "highest_task_number") == 12
 
     def test_another_projects_plan_is_not_rendered(
         self, session: DbSession, container: ServiceContainer, project: Project
@@ -495,7 +599,7 @@ class TestPlanServiceSave:
         assert _save(container, project, {"tasks": []}) == []
         assert _task(session, project, "verify").removed_at == removed_at
 
-    def test_a_note_absent_is_struck_and_its_id_saved_again_is_a_new_note(
+    def test_a_note_absent_is_struck_and_its_id_saved_again_is_refused(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -522,11 +626,56 @@ class TestPlanServiceSave:
             == []
         )
 
+        # Under its task or another, or on the plan: the id is the struck
+        # note's, and names no second note (DB 691).
+        rows = _rows(session, project)
+        elsewhere = _plan()
+        elsewhere["notes"] = elsewhere["tasks"][0].pop("notes")
+        for save in (_plan(), elsewhere):
+            assert _save(container, project, save) == [_struck("n1")]
+            assert _rows(session, project) == rows
+
+    def test_a_free_form_struck_id_is_refused_and_a_struck_number_is_no_id(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        _save(container, project, _plan(notes=[_global("v3-key"), _global("n4")]))
+        _save(container, project, _plan())
+        rows = _rows(session, project)
+
+        assert _save(container, project, _plan(notes=[_global("v3-key")])) == [
+            _struck("v3-key")
+        ]
+        assert _rows(session, project) == rows
+        # `n04` carries struck n4's number, under an id of its own.
+        assert _save(container, project, _plan(notes=[_global("n04")])) == []
+        assert _note(session, project, "n04").note_number == 4
+
+    def test_a_pair_saved_before_the_rule_keeps_its_open_note(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        # n3 saved, struck, and saved again before the rule (DB 691).
+        _save(container, project, _plan(notes=[_global("n3")]))
+        _save(container, project, _plan())
+        session.add(
+            PlanNote(
+                project_id=project.id,
+                note_id="n3",
+                note_number=3,
+                summary="Sweep",
+                content="The fallback.",
+            )
+        )
+        session.flush()
+        held = _note(session, project, "n3")
+
+        moved = _plan(notes=[dict(_global("n3"), content="Both users.")])
+        assert _save(container, project, moved) == []
+        session.refresh(held)
+        assert (held.deleted_at, held.content) == (None, "Both users.")
+
+        # Struck, the pair's id is refused as any struck note's.
         assert _save(container, project, _plan()) == []
-        again = _note(session, project, "n1")
-        assert again.id != first.id
-        assert again.created_at >= first.created_at
-        assert _references(session) == [(first.id, _block_id(session, item, "D1"))]
+        assert _save(container, project, moved) == [_struck("n3")]
 
     def test_a_note_moves_to_another_task_or_to_the_plan(
         self, session: DbSession, container: ServiceContainer, project: Project
@@ -607,6 +756,59 @@ class TestPlanServiceSave:
         rendered = json.loads(container.plan_service().render(project).text)
         assert rendered["highest_note_number"] == 1
 
+    @pytest.mark.parametrize("highest", [99, 0, None, "many", [1]])
+    def test_highest_task_number_is_read_and_ignored(
+        self, container: ServiceContainer, project: Project, highest: Any
+    ) -> None:
+        plan = _plan(highest_task_number=highest)
+        plan["tasks"].append(_step("t2"))
+
+        assert _save(container, project, plan) == []
+
+        assert _highest(container, project, "highest_task_number") == 2
+
+    def test_a_new_tasks_number_is_its_t_k_ids_digits_read_in_decimal(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        numbers = {
+            "t12": 12,
+            "t07": 7,
+            "t0": 0,
+            f"t{'0' * 30}5": 5,
+            f"t{MOST_NUMBER}": int(MOST_NUMBER),
+            "fix": None,
+            "T4": None,
+            "t": None,
+            "t1a": None,
+            "t-1": None,
+            "t 1": None,
+            # A digit of another script is no decimal digit of the form.
+            "t\u0661": None,
+        }
+
+        assert _save(container, project, {"tasks": [_step(i) for i in numbers]}) == []
+
+        assert {
+            task_id: _task(session, project, task_id).task_number for task_id in numbers
+        } == numbers
+        assert _highest(container, project, "highest_task_number") == int(MOST_NUMBER)
+
+    def test_a_returning_tasks_number_stays_as_it_was_written(
+        self, session: DbSession, container: ServiceContainer, project: Project
+    ) -> None:
+        # A task re-added on purpose under its old id is that task (decision
+        # 23): its row returns, its number as it was.
+        _save(container, project, {"tasks": [_step("t5")]})
+        task = _task(session, project, "t5")
+        task.task_number = 9
+        session.flush()
+        _save(container, project, {"tasks": []})
+
+        assert _save(container, project, {"tasks": [_step("t5")]}) == []
+
+        session.refresh(task)
+        assert (task.removed_at, task.position, task.task_number) == (None, 1, 9)
+
     def test_a_new_notes_number_is_its_n_k_ids_digits_read_in_decimal(
         self, session: DbSession, container: ServiceContainer, project: Project
     ) -> None:
@@ -615,7 +817,7 @@ class TestPlanServiceSave:
             "n07": 7,
             "n0": 0,
             f"n{'0' * 30}5": 5,
-            f"n{MOST_NOTE_NUMBER}": int(MOST_NOTE_NUMBER),
+            f"n{MOST_NUMBER}": int(MOST_NUMBER),
             "v3-key": None,
             "N4": None,
             "n": None,
@@ -864,6 +1066,16 @@ class TestPlanServiceFaults:
                 {"notes": [_global(f"n{'1' * 5000}")]},
                 [_over_most(f"n{'1' * 5000}")],
                 id="a-note-number-of-5000-digits",
+            ),
+            pytest.param(
+                {"tasks": [_step("t9223372036854775808")]},
+                [_task_over_most("t9223372036854775808")],
+                id="a-task-number-over-a-bigint",
+            ),
+            pytest.param(
+                {"tasks": [_step(f"t{'1' * 5000}")]},
+                [_task_over_most(f"t{'1' * 5000}")],
+                id="a-task-number-of-5000-digits",
             ),
             (
                 {
