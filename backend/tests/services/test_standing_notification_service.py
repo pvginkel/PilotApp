@@ -213,13 +213,13 @@ class TestWhoShouldSeeOne:
                     item_id=tent.id,
                     title="Camp",
                     body="Which tent?",
-                    url=f"{_timeline(container, project)}/items/{tent.id}",
+                    url=f"{_timeline(container, project)}/items/{tent.seq}-which-tent",
                 ),
                 StandingNotification(
                     item_id=site.id,
                     title="Camp",
                     body="Which site?",
-                    url=f"{_timeline(container, project)}/items/{site.id}",
+                    url=f"{_timeline(container, project)}/items/{site.seq}-which-site",
                 ),
             )
         }
@@ -330,7 +330,7 @@ class TestWhoShouldSeeOne:
                     item_id=question.id,
                     title="Camp",
                     body="Archive the project?",
-                    url=f"{_timeline(container, project)}/items/{question.id}",
+                    url=f"{_timeline(container, project)}/items/{question.seq}-archive-the-project",
                 ),
             )
         }
@@ -631,7 +631,7 @@ class TestNames:
 
 @pytest.mark.usefixtures("person")
 class TestUrl:
-    def test_each_is_its_items_permalink_however_many_wait(
+    def test_each_is_its_items_full_link_however_many_wait(
         self,
         container: ServiceContainer,
         session: DbSession,
@@ -644,9 +644,24 @@ class TestUrl:
         question = _bear(container, project, run, "question", "Where?", QUESTION)
 
         assert [n.url for n in _should_see(container, session, project)["ada"]] == [
-            f"{_timeline(container, project)}/items/{decision.id}",
-            f"{_timeline(container, project)}/items/{question.id}",
+            f"{_timeline(container, project)}/items/{decision.seq}-which-tent",
+            f"{_timeline(container, project)}/items/{question.seq}-where",
         ]
+
+    def test_an_item_with_no_document_is_at_the_path_its_folder_would_give_it(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        project = _make(container)
+        stopped = _work(session, project, environment, SessionState.STOPPED)
+
+        [seen] = _should_see(container, session, project)["ada"]
+        assert seen.url == (
+            f"{_timeline(container, project)}/items/{stopped.seq}-build-the-camp"
+        )
 
     @pytest.mark.parametrize("state", ["open", "draft"])
     def test_the_project_is_named_by_its_address(
@@ -664,7 +679,7 @@ class TestUrl:
         address = f"draft-{project.number}" if state == "draft" else project.slug
         [seen] = _should_see(container, session, project)["ada"]
         assert seen.url == (
-            f"{container.config().baseurl}/projects/{address}/items/{question.id}"
+            f"{container.config().baseurl}/projects/{address}/items/{question.seq}-where"
         )
 
 

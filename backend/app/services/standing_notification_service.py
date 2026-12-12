@@ -15,9 +15,8 @@ from datetime import UTC
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.engine.paths import folder
-from app.engine.permalinks import UNTITLED
-from app.models import Item, ItemKind, Project, ProjectMember, User
+from app.engine.permalinks import UNTITLED, item_path, project_link
+from app.models import Document, Item, ItemKind, Project, ProjectMember, User
 from app.schemas.conditions import ConditionCode
 from app.services.permalink_service import PermalinkService
 from app.services.timeline_service import waiting, waiting_on
@@ -47,7 +46,7 @@ class StandingNotification:
     """The item's title, or its kind's name where it has none; plain text,
     a link of Pilot's in either written as its thing's name."""
     url: str
-    """The item's permalink."""
+    """The item's full link (F94.2, F185.1)."""
 
     def push(self, standing: Standing) -> Push:
         """The notification as a push, under the item's id, carrying
@@ -64,9 +63,12 @@ class StandingNotification:
 @dataclass(frozen=True)
 class _Waiting:
     id: uuid.UUID
+    seq: int
     kind: str
     title: str | None
     for_user_id: uuid.UUID | None
+    path: str | None
+    """Its document's file, none for an item with no document."""
 
     @property
     def body(self) -> str:
@@ -158,15 +160,14 @@ class StandingNotificationService:
         """F94.1's notification of each item that waits on the person, under
         `title`, each with its body as the push words it: an item `for`
         nobody or for them waits on them, one `for` another is not theirs (DB
-        225). The `url` names the project by its address, the name its pages'
-        URLs take."""
-        timeline = f"{self.base_url}/projects/{folder(project)}"
+        225). The `url` is the item's full link (F94.2)."""
+        base = project_link(self.base_url, project)
         return tuple(
             StandingNotification(
                 item_id=item.id,
                 title=title,
                 body=body,
-                url=f"{timeline}/items/{item.id}",
+                url=f"{base}/{item_path(item.seq, item.title, item.path)}",
             )
             for item, body in items
             if item.for_user_id is None or item.for_user_id == person_id
@@ -175,10 +176,18 @@ class StandingNotificationService:
     def _waiting(self, project: Project) -> list[_Waiting]:
         """F94.5's set, in the order placed."""
         return [
-            _Waiting(row.id, row.name, row.title, row.for_user_id)
+            _Waiting(row.id, row.seq, row.name, row.title, row.for_user_id, row.path)
             for row in self.db.execute(
-                select(Item.id, ItemKind.name, Item.title, Item.for_user_id)
+                select(
+                    Item.id,
+                    Item.seq,
+                    ItemKind.name,
+                    Item.title,
+                    Item.for_user_id,
+                    Document.path,
+                )
                 .join(ItemKind, ItemKind.code == Item.kind_code)
+                .outerjoin(Document, Document.id == Item.id)
                 .where(Item.project_id == project.id, waiting(Reading(self.db)))
                 .order_by(Item.seq)
             )

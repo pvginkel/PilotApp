@@ -27,8 +27,11 @@ from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineBus, ProjectChanged, WorkMoved
 from app.engine.paths import folder
+from app.engine.permalinks import item_path
 from app.models import (
     AppPage,
+    Document,
+    Item,
     ItemSighting,
     Project,
     ProjectMember,
@@ -411,17 +414,22 @@ def _push(
     container: ServiceContainer, project_id: uuid.UUID, item_id: uuid.UUID, body: str
 ) -> FakePush:
     """The push of the item, its text `body`, as the browser decrypts it:
-    under the item's id, at its permalink, alerting at high urgency, with
+    under the item's id, at its full link, alerting at high urgency, with
     whatever list of what may stand (`TestNotificationReconcileServiceStanding`
     reads it)."""
     with scoped_session(container):
-        project = container.db_session().get_one(Project, project_id)
-        timeline = f"{container.config().baseurl}/projects/{folder(project)}"
+        db = container.db_session()
+        project = db.get_one(Project, project_id)
+        item = db.get_one(Item, item_id)
+        document = db.get(Document, item_id)
+        link = f"{container.config().baseurl}/projects/{folder(project)}/" + item_path(
+            item.seq, item.title, None if document is None else document.path
+        )
     return FakePush(
         title="Camp",
         body=body,
         tag=str(item_id),
-        url=f"{timeline}/items/{item_id}",
+        url=link,
         renotify=True,
         urgency="high",
         ttl=86400,
