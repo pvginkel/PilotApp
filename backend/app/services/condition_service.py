@@ -13,14 +13,13 @@ it, and the outage is each process's own.
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import User
-from app.models.reference import UsageWindow, UserKind
+from app.models.reference import UsageWindow
 from app.schemas.conditions import ConditionCode, ConditionSchema, ConditionsSchema
 from app.services.controller_outage import ControllerOutage
-from app.services.sse_connection_manager import SSEConnectionManager, Target
+from app.services.every_person import tell_every_person
+from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.usage_halts import UsageHalts
@@ -87,17 +86,9 @@ class ConditionService:
             listener()
         with self._open_session() as db:
             payload = self._conditions(db).model_dump(mode="json")
-            subjects = db.scalars(
-                select(User.subject)
-                .where(User.kind_code == UserKind.PERSON)
-                .order_by(User.subject)
-            ).all()
-        for subject in subjects:
-            # A person's row has a subject (`ck_users_person`).
-            assert subject is not None
-            self._manager.send_event(
-                Target.subject(subject), payload, EVENT_NAME, "conditions"
-            )
+        tell_every_person(
+            self._container, self._manager, payload, EVENT_NAME, "conditions"
+        )
 
     def _outage_turned(self) -> None:
         # The outage turns in the thread of the controller call that met it,

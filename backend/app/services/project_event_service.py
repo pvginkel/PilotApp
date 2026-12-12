@@ -15,13 +15,11 @@ another pod reaches nobody there (design 2 §8.1).
 
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engine.bus import EngineBus, EngineEvent, ProjectChanged, WorkMoved
-from app.models import User
-from app.models.reference import UserKind
-from app.services.sse_connection_manager import SSEConnectionManager, Target
+from app.services.every_person import tell_every_person
+from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.timeline_service import work_status
 from app.utils.sender import current_sender
 
@@ -79,15 +77,7 @@ class ProjectEventService:
                 name = WORK_EVENT_NAME
                 payload["item_id"] = str(event.work_id)
                 payload["work"] = work.model_dump(mode="json")
-            subjects = db.scalars(
-                select(User.subject)
-                .where(User.kind_code == UserKind.PERSON)
-                .order_by(User.subject)
-            ).all()
-        for subject in subjects:
-            # A person's row has a subject (`ck_users_person`).
-            assert subject is not None
-            self._manager.send_event(Target.subject(subject), payload, name, "project")
+        tell_every_person(self._container, self._manager, payload, name, "project")
 
     def _open_session(self) -> Session:
         # Not `scoped_session`, which is not for use inside a request: the bus

@@ -866,7 +866,10 @@ class ServiceContainer(containers.DeclarativeContainer):
 
     # A walk's end, its event and the collector's readiness check (F152.14)
     walk_service = providers.Factory(
-        WalkService, db=db_session, sse_connection_manager=sse_connection_manager
+        WalkService,
+        db=db_session,
+        container=__self__,
+        sse_connection_manager=sse_connection_manager,
     )
     register_for_background_startup(lambda c: register_collector_check(c))
 

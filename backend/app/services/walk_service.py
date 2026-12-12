@@ -12,17 +12,17 @@ connections once its Walk has committed, and any other to no one.
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app.app_config import AppSettings
-from app.models import Transcript, User, Walk
-from app.models.reference import UserKind
+from app.models import Transcript, Walk
 from app.schemas.walk import CollectionChangedSchema
+from app.services.every_person import tell_every_person
 from app.services.health_service import CheckResult, CheckStatus
-from app.services.sse_connection_manager import SSEConnectionManager, Target
+from app.services.sse_connection_manager import SSEConnectionManager
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
@@ -61,8 +61,14 @@ def latest_walk_end(db: Session) -> datetime | None:
 class WalkService:
     """Takes a walk's end on the caller's transaction."""
 
-    def __init__(self, db: Session, sse_connection_manager: SSEConnectionManager):
+    def __init__(
+        self,
+        db: Session,
+        container: "ServiceContainer",
+        sse_connection_manager: SSEConnectionManager,
+    ):
         self.db = db
+        self._container = container
         self._manager = sse_connection_manager
 
     def end(self) -> WalkEnd:
@@ -86,22 +92,18 @@ class WalkService:
         self.db.execute(delete(Walk).where(Walk.id.not_in(kept)))
 
         if wrote:
-            subjects = self.db.scalars(
-                select(User.subject)
-                .where(User.kind_code == UserKind.PERSON)
-                .order_by(User.subject)
-            ).all()
             payload = CollectionChangedSchema(as_of=ended_at).model_dump(mode="json")
-            after_commit(partial(self._tell, tuple(subjects), payload))
-        return WalkEnd(ended_at=ended_at, announced=wrote)
-
-    def _tell(self, subjects: tuple[str | None, ...], payload: dict[str, Any]) -> None:
-        for subject in subjects:
-            # A person's row has a subject (`ck_users_person`).
-            assert subject is not None
-            self._manager.send_event(
-                Target.subject(subject), payload, EVENT_NAME, "collection"
+            after_commit(
+                partial(
+                    tell_every_person,
+                    self._container,
+                    self._manager,
+                    payload,
+                    EVENT_NAME,
+                    "collection",
+                )
             )
+        return WalkEnd(ended_at=ended_at, announced=wrote)
 
 
 def collector_readiness(container: "ServiceContainer") -> CheckResult:
