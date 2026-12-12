@@ -36,6 +36,7 @@ from app.services.fake_controller import CLIENT_NAME, FakeController
 from tests.support.environments import (
     ENV,
     agent_session,
+    chat_run,
     environment_row,
     names_the_store,
     pool_environment,
@@ -309,6 +310,37 @@ class TestIdleStop:
         _unused_for(fake_controller)
         reported_environment(session, started=False)
         agent_session(session, project, state)
+
+        idle.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
+
+    @pytest.mark.parametrize(
+        "state", [SessionState.RUNNING, SessionState.STARTING, SessionState.HELD]
+    )
+    def test_one_where_a_chats_turn_is_in_flight_is_never_stopped(
+        self,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        state: SessionState,
+    ) -> None:
+        """F183.6: a chat's run there holds it as any Session of Pilot's."""
+        _unused_for(fake_controller)
+        reported_environment(session, started=False)
+        chat_run(session, state)
+
+        idle.run(session)
+
+        assert fake_controller.calls == [LISTED]
+
+    def test_one_whose_chat_is_between_its_turns_is_stopped(
+        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+    ) -> None:
+        """F183.7: nothing holds it between a chat's turns."""
+        _unused_for(fake_controller)
+        reported_environment(session, started=False)
+        chat_run(session, SessionState.IDLE)
 
         idle.run(session)
 

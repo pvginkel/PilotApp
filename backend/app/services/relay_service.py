@@ -60,7 +60,8 @@ is not running is waited for, the running Session's line saying it restarts
 while it reads `provisioning` or `starting`.
 One that settles `stopped` or `deleting`, or is gone, was stopped elsewhere,
 which no restart reads as: the Turn ends with a `server` record naming the
-cause, and a running Session is `stopped` as Stop stops it, by no one. At
+cause, a running Session is `stopped` as Stop stops it, by no one, and its use
+is told its environment stopped under it (`SessionUse.environment_stopped`). At
 STARTUP the job's reconcile runs the relay of every Session with a Turn in
 flight.
 """
@@ -844,7 +845,9 @@ class RelayService:
         no `result`, and a `running` Session is `stopped` as Stop stops it, by
         no one, with no current line, and owes what its use's stop made
         elsewhere owes (`SessionUse.stopped`); one stopped already keeps its
-        stop and what it owes. What it was writing is let go, as at a turn's
+        stop and what it owes. Either owes its use what its environment
+        stopped under it owes (`SessionUse.environment_stopped`). What it
+        was writing is let go, as at a turn's
         end (`SessionUse.let_go`), its use's end of a stopped turn follows
         (`SessionUse.stopped_turn_ended`), and the environment's shutdown
         timer is armed. A work item's slot opens once this commits. A Block
@@ -871,6 +874,7 @@ class RelayService:
             self._moved(db, session, state=True)
             self._slots.left(session, SessionState.RUNNING, use.gate(db, session))
             use.stopped(db, session)
+        use.environment_stopped(db, session, cause, now, db.get_one(Turn, turn_id))
         use.let_go(db, session)
         self._closes.turn_ended(db, session)
         use.stopped_turn_ended(db, session)

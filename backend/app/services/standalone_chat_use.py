@@ -37,18 +37,31 @@ A run closes once, `closed_at` set (DB 675). The close timer closes an open
 one `chat_close_timeout` after its last turn's end, as it closes a project's
 chat, and the store's update at its `stopped_at`, the close's `server` record
 keeping its cause (DB decision 93.9): the update's, written at the end of a
-turn still ending then, is read from that instant. A failed start closes it
-in the failure's transaction, at its failed Turn's end, that Turn failed with
-the start's reason (F180.4); and a person's Stop before its Session came up
-closes it at the stopped Turn's end (`StandaloneChatService.stop`; F180.1).
-Those two end in their Turn and write no close's record: the chat shows no
-divider for them.
+turn still ending then, is read from that instant. Its environment stopped or
+gone closes it then, its record naming that (F183.9): stopped by a person, by
+KubeCoder or by the room made at the node's cap, or deleted, at the end of
+its turn in flight, which the relay ends where it is, or, with none in
+flight, at the fleet stream's report of the stop (`EnvironmentStops`). A turn
+in flight its environment's deletion ended fails, "It was deleted" (F183.4),
+and the chat stays bound to the gone environment (DB 670) until a pick binds
+it to another of its repository (`StandaloneChatService.bind`). A restart
+under a turn closes nothing: the relay carries the turn on in a new
+controller session once the environment is back, as it carries a project
+chat's (DB 675). A failed start closes it in the failure's transaction, at
+its failed Turn's end, that Turn failed with the start's reason (F180.4); and
+a person's Stop before its Session came up closes it at the stopped Turn's
+end (`StandaloneChatService.stop`; F180.1). Those two end in their Turn and
+write no close's record: the chat shows no divider for them. A start whose
+create KubeCoder refused for the chat's folder missing from an environment a
+pick bound it to binds the chat back, in that transaction, to the
+environment it ran in before (DB 676).
 
 What the browsers are told is Chat's own (`standalone_chat_changed`), sent to
 every person's connections once the transaction commits: a chat made, a turn
 begun, a turn ended, which a move of its run's state out of the turn tells,
 a failed send among them, a run closed, a title changed, and a chat bound to
-another environment. No project's event names a chat.
+another environment, by a pick, the bind back or the store's switch. No
+project's event names a chat.
 """
 
 import uuid
@@ -66,8 +79,10 @@ from app.schemas.standalone_chats import (
     StandaloneChatChange,
     StandaloneChatChangedSchema,
 )
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
+from app.services.controller_client import ControllerProblem, ControllerProblemType
+from app.services.environment_person_start import DELETED
 from app.services.every_person import tell_every_person
 from app.services.session_scope import reading_scope
 from app.services.session_use import (
@@ -98,6 +113,9 @@ IN_STORE_GATE = frozenset({HeldReason.STORE_UPDATE, HeldReason.CONTROLLER_UNREAC
 ANSWERING = (SessionState.HELD, SessionState.STARTING, SessionState.RUNNING)
 """The states of a run's Session in which Claude is answering in its chat
 (DB 672)."""
+
+DELETED_CAUSES = (StopCause.ENVIRONMENT_DELETING, StopCause.ENVIRONMENT_GONE)
+"""The causes of a stop made elsewhere that are its environment's deletion."""
 
 
 class StandaloneChatUse(SessionUse):
@@ -153,15 +171,29 @@ class StandaloneChatUse(SessionUse):
         """Its chat's row (`lock_chat`)."""
         lock_chat(db, run_chat_id(db, session.id))
 
-    def start_failed(self, db: Session, session: AgentSession) -> None:
+    def start_failed(
+        self,
+        db: Session,
+        session: AgentSession,
+        refusal: ControllerProblem | None,
+    ) -> None:
         """Its run closed at its failed Turn's end, that Turn failed with the
-        start's reason where its send wrote none (DB 675; F180.4)."""
+        start's reason where its send wrote none (DB 675; F180.4). A create
+        KubeCoder refused `422 validation-error` binds its chat back
+        (`_bind_back`; DB 676): the create of a chat in an environment is
+        unboxed and sets no `env`, so KubeCoder refuses it so for its folder
+        missing from the environment alone."""
         turn = _latest_turn(db, session.id)
         if turn.error is None:
             turn.error = session.error
         # The failure ended the Turn.
         assert turn.ended_at is not None
         close_run(self._container, db, session.id, turn.ended_at)
+        if (
+            refusal is not None
+            and refusal.problem_type is ControllerProblemType.VALIDATION_ERROR
+        ):
+            _bind_back(self._container, db, session)
 
     def moved(self, db: Session, session: AgentSession, *, state: bool = False) -> None:
         """With `state`, its chat's turn ended where its run's Session is
@@ -180,10 +212,7 @@ class StandaloneChatUse(SessionUse):
 
     def timed_close(self) -> ColumnElement[bool]:
         """Its run open (DB 675; F180.2)."""
-        return exists().where(
-            StandaloneChatRun.id == AgentSession.id,
-            StandaloneChatRun.closed_at.is_(None),
-        )
+        return _open()
 
     def closed(self, db: Session, session: AgentSession) -> ClosedWith | None:
         """The cause its close's record names, once its run has closed
@@ -239,6 +268,33 @@ class StandaloneChatUse(SessionUse):
                 continue
             closes.record_close(db, session, RunCloseCause.STORE_UPDATE)
             close_run(self._container, db, run_id, at)
+
+    def stop_reaches(self) -> ColumnElement[bool]:
+        """Its run open (DB 675; F183.9)."""
+        return _open()
+
+    def environment_stopped(
+        self,
+        db: Session,
+        session: AgentSession,
+        cause: StopCause,
+        at: datetime,
+        turn: Turn | None,
+    ) -> None:
+        """Its run, where it is open, closed at `at`, its close's record
+        naming its environment stopped (DB 675; F183.9); the chat keeps its
+        binding, a gone environment's among them (DB 670). The Turn in flight
+        its environment's deletion ended, `turn`, fails, "It was deleted"
+        (F183.4)."""
+        run = db.get_one(StandaloneChatRun, session.id, populate_existing=True)
+        if run.closed_at is not None:
+            return
+        if turn is not None and cause in DELETED_CAUSES:
+            turn.error = DELETED
+        self._container.chat_close_service().record_close(
+            db, session, RunCloseCause.ENVIRONMENT_STOPPED
+        )
+        close_run(self._container, db, session.id, at)
 
     def follow_store(self, db: Session, replaced: str, created: str) -> None:
         """Every chat bound to the store `replaced` bound to the store
@@ -310,6 +366,50 @@ def close_run(
     run.closed_at = at
     db.flush()
     chat_changed(container, run.standalone_chat_id, "closed")
+
+
+def _open() -> ColumnElement[bool]:
+    """Whether the run of a Session is open."""
+    return exists().where(
+        StandaloneChatRun.id == AgentSession.id,
+        StandaloneChatRun.closed_at.is_(None),
+    )
+
+
+def _bind_back(
+    container: "ServiceContainer", db: Session, session: AgentSession
+) -> None:
+    """The chat of the run `session`, whose create KubeCoder refused for its
+    folder missing from the run's environment, bound again to the
+    environment it ran in before, where that is another: the one a pick
+    rebound it from (DB 676; F180.5). It ran in the environment of its latest
+    earlier run that came up, its controller session created there; a run
+    whose start failed or was stopped first ran nowhere, so that a chat whose
+    picks failed one after another is bound back to its gone environment
+    each time. With no run of it ever come up, the environment of its first
+    run. Told as Chat's event `bound`, under the chat's row, which the
+    failure holds."""
+    chat = run_chat(db, session.id)
+    if chat.kind_code is not StandaloneChatKind.ENVIRONMENT:
+        return
+    earlier = (
+        select(AgentSession.environment_id)
+        .join(StandaloneChatRun, StandaloneChatRun.id == AgentSession.id)
+        .where(
+            StandaloneChatRun.standalone_chat_id == chat.id,
+            AgentSession.id != session.id,
+        )
+        .limit(1)
+    )
+    ran_in = db.scalar(
+        earlier.where(AgentSession.controller_session.is_not(None)).order_by(
+            AgentSession.created_at.desc(), AgentSession.id.desc()
+        )
+    ) or db.scalar(earlier.order_by(AgentSession.created_at, AgentSession.id))
+    if ran_in is None or ran_in == chat.environment_id:
+        return
+    chat.environment_id = ran_in
+    chat_changed(container, chat.id, "bound")
 
 
 def _latest_turn(db: Session, run_id: uuid.UUID) -> Turn:

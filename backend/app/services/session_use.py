@@ -25,7 +25,8 @@ A use answers, of each of its Sessions:
 - the brief its start sends, where it is placed with none (`brief`), and the
   rows the release locks before its Session's (`lock_release`);
 - the Blocks a move of it may hand to a person (`sides`), and what a failed
-  start of it writes and what follows it (`start_failed`);
+  start of it writes and what follows it, given the controller's refusal
+  that failed it (`start_failed`);
 - what its create is boxed to, and the surface Pilot's server hands it
   (`scope`), its Session Kind's surface read through the use (D067);
 - the rows a send, a resume, a stop, a failed start and a tool call lock
@@ -42,6 +43,10 @@ A use answers, of each of its Sessions:
   update's `stopped_at` (`store_stopped`), and the switch to a new store,
   before its Sessions move (`follow_store`) and once they have
   (`switched`);
+- what its environment stopped or gone under it owes (`environment_stopped`):
+  at the end of the turn in flight the stop ended, and, for the Sessions the
+  fleet stream's report of the stop reaches with none in flight
+  (`stop_reaches`), at that report;
 - what follows a turn of it, however it ends: what it was writing let go
   (`let_go`); what the end with its `result` does to it (`ended`) and the
   server's next Turn once that left it `idle` (`next_turn`); what a stop
@@ -64,7 +69,8 @@ from sqlalchemy.orm import Session
 from app.models import Session as AgentSession
 from app.models import SessionKind, Turn
 from app.models.reference import CloseCause, RecordKind, Surface, TurnCause
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline import HeldReason, StopCause
+from app.services.controller_client import ControllerProblem
 
 if TYPE_CHECKING:
     from app.services.handing import Sides
@@ -84,6 +90,9 @@ class RunCloseCause(StrEnum):
     STORE_UPDATE = "store_update"
     """The store's update of act `reset` or `create`, at its `stopped_at`
     (DB 280)."""
+    ENVIRONMENT_STOPPED = "environment_stopped"
+    """Its Environment stopped or gone, a Turn in flight there ended (DB 675;
+    F183.9)."""
 
 
 type ClosedWith = CloseCause | RunCloseCause
@@ -227,11 +236,19 @@ class SessionUse(ABC):
         hold no Block."""
         return None
 
-    def start_failed(self, db: Session, session: AgentSession) -> FollowUp | None:
+    def start_failed(
+        self,
+        db: Session,
+        session: AgentSession,
+        refusal: ControllerProblem | None,
+    ) -> FollowUp | None:
         """What the failed start of `session` writes, in the failure's
         transaction, its Session locked after the rows its use locks before
         it, its Turn ended; and what follows it once the failure commits,
-        None for nothing. Nothing by default."""
+        None for nothing. `refusal` is the controller's refusal that failed
+        it, of its environment's bring-up or of its controller session's
+        create; None for a start that failed otherwise. Nothing by
+        default."""
         return None
 
     @abstractmethod
@@ -320,6 +337,29 @@ class SessionUse(ABC):
         writes its `stopped_at` `at`, in that transaction, which holds the
         update's row: none of them `running` or `starting` then. Nothing by
         default: a project's chat and a conversation stay open (DB 280)."""
+        return None
+
+    def stop_reaches(self) -> ColumnElement[bool] | None:
+        """The condition a Session of its meets that the fleet stream's
+        report of its environment stopped or gone reaches while no Turn of it
+        is in flight (`environment_stopped`); None for a use it never
+        reaches, whose Sessions owe nothing until their next turn."""
+        return None
+
+    def environment_stopped(
+        self,
+        db: Session,
+        session: AgentSession,
+        cause: StopCause,
+        at: datetime,
+        turn: Turn | None,
+    ) -> None:
+        """What `session` owes, its environment stopped or gone under it for
+        `cause` at `at`, under its lock and the rows its use locks before it,
+        no Turn of it in flight: `turn`, the one the stop ended there, a stop
+        made elsewhere that nothing of the server's retries (the relay); or
+        None, the fleet stream having reported the stop with none in flight,
+        for a Session `stop_reaches` takes. Nothing by default."""
         return None
 
     def follow_store(self, db: Session, replaced: str, created: str) -> None:

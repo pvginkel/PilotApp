@@ -12,12 +12,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from flask import Flask
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
 from app.database import scoped_session
-from app.models import Environment, Project, User
+from app.models import Environment, Project, StandaloneChat, StandaloneChatRun, User
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState
 from app.services import environment_pool
@@ -39,6 +39,7 @@ from tests.support.environments import (
     REPO,
     STOP_AFTER,
     agent_session,
+    chat_run,
     claim_of,
     claim_stop,
     committed_column,
@@ -471,6 +472,31 @@ class TestTake:
     ) -> None:
         pool_environment(session)
         agent_session(session, project, state)
+
+        assert _taken(pool, session) == ENV
+
+    @pytest.mark.parametrize(
+        "state", [SessionState.RUNNING, SessionState.STARTING, SessionState.HELD]
+    )
+    def test_one_where_a_chats_turn_is_in_flight_is_never_taken(
+        self, pool: EnvironmentPool, session: Session, state: SessionState
+    ) -> None:
+        """F183.8: a turn in flight there is a Session under way, which the
+        take skips for the turn's length."""
+        pool_environment(session)
+        chat_run(session, state)
+
+        assert _taken(pool, session) is None
+
+    @pytest.mark.parametrize(
+        "state", [SessionState.IDLE, SessionState.STOPPED, SessionState.FAILED]
+    )
+    def test_one_whose_chat_is_between_its_turns_is_taken(
+        self, pool: EnvironmentPool, session: Session, state: SessionState
+    ) -> None:
+        """F183.8: an open chat holds nothing against a work item's take."""
+        pool_environment(session)
+        chat_run(session, state)
 
         assert _taken(pool, session) == ENV
 
@@ -1060,6 +1086,30 @@ class TestDeleteTimer:
         assert claim_of(row) == NO_CLAIM
         # Its work item's env chip and links keep reading it (DB 242).
         assert session.get_one(AgentSession, run.id).environment_id == ENV
+
+    def test_one_whose_chat_is_between_its_turns_is_deleted(
+        self,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """F183.8: an open chat holds nothing against the delete timer; the
+        chat stays bound to its environment gone (DB 670)."""
+        fake_controller.add_environment(ENV, status="stopped")
+        pool_environment(session, delete_due=past_due())
+        run = chat_run(session, SessionState.IDLE)
+
+        pool.run_delete_timer(session)
+
+        assert _deletes(fake_controller) == [f"DELETE /environments/{ENV}"]
+        row = environment_row(session)
+        assert row is not None and row.last_state == GONE
+        chat = session.scalars(
+            select(StandaloneChat)
+            .join(StandaloneChatRun)
+            .where(StandaloneChatRun.id == run.id)
+        ).one()
+        assert chat.environment_id == ENV
 
     def test_one_already_gone_at_the_controller_is_deleted(
         self,

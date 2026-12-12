@@ -64,6 +64,7 @@ from app.services.environment_person_start import PersonStart
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_room import EnvironmentRoom
 from app.services.environment_service import EnvironmentService
+from app.services.environment_stops import EnvironmentStops
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_store_refresh import StoreRefresh
 from app.services.environment_upkeep import EnvironmentUpkeep
@@ -583,6 +584,16 @@ class ServiceContainer(containers.DeclarativeContainer):
         RelayWatchdog, supervisor=supervisor, fleet_consumer=fleet_consumer
     )
     register_for_background_startup(lambda c: c.relay_watchdog())
+    # An environment stopped or gone under a Session between its turns, on the
+    # fleet stream (design 7 decision 2); its job registers on the supervisor
+    # when built, before STARTUP.
+    environment_stops = providers.Singleton(
+        EnvironmentStops,
+        container=__self__,
+        supervisor=supervisor,
+        fleet_consumer=fleet_consumer,
+    )
+    register_for_background_startup(lambda c: c.environment_stops())
 
     # The session start (design 2 §13.2); its job registers on the supervisor
     # when built, before STARTUP.

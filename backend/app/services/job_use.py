@@ -44,6 +44,7 @@ from app.models import Item, Project, Turn, Work
 from app.models import Session as AgentSession
 from app.models.reference import TurnCause, WorkTrigger
 from app.schemas.timeline import HeldReason
+from app.services.controller_client import ControllerProblem
 from app.services.handing import Sides, hand_over, sides
 from app.services.project_turn_ends import (
     came_back_empty,
@@ -191,7 +192,12 @@ class JobUse(SessionUse):
         """Its project's (`project_sides`)."""
         return project_sides(db, session)
 
-    def start_failed(self, db: Session, session: AgentSession) -> FollowUp:
+    def start_failed(
+        self,
+        db: Session,
+        session: AgentSession,
+        refusal: ControllerProblem | None,
+    ) -> FollowUp:
         """Its run's end (`_run_ended`): its first turn's start failed, or its
         continuation's, its nudge's."""
         return self._run_ended

@@ -39,6 +39,7 @@ from tests.support.environments import (
     NO_CLAIM,
     STOP_AFTER,
     agent_session,
+    chat_run,
     claim_of,
     claim_stop,
     committed_column,
@@ -442,6 +443,39 @@ class TestClaimStop:
 
         assert _stops(fake_controller) == []
         assert fake_controller.environment(ENV).status == "running"
+
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_one_where_a_chats_turn_is_in_flight_is_never_stopped(
+        self,
+        claims: ClaimStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        state: SessionState,
+    ) -> None:
+        """F183.6: a chat's run there holds it as any Session of Pilot's."""
+        fake_controller.add_environment(ENV, status="running")
+        reported_environment(session, due=past_due())
+        chat_run(session, state)
+
+        claims.run(session)
+
+        assert _stops(fake_controller) == []
+        assert fake_controller.environment(ENV).status == "running"
+
+    def test_one_whose_chat_is_between_its_turns_is_stopped(
+        self,
+        claims: ClaimStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """F183.7: nothing holds it between a chat's turns."""
+        fake_controller.add_environment(ENV, status="running")
+        reported_environment(session, due=past_due(), pod=_pod(fake_controller))
+        chat_run(session, SessionState.IDLE)
+
+        claims.run(session)
+
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
 
     def test_it_arms_what_a_restart_left_unarmed(
         self,

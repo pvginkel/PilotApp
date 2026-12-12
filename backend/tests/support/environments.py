@@ -11,9 +11,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
-from app.models import Document, Environment, Item, Project, User
+from app.models import (
+    Document,
+    Environment,
+    Item,
+    Project,
+    StandaloneChat,
+    StandaloneChatRun,
+    User,
+)
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, SessionState, UserKind
+from app.models.reference import (
+    EnvironmentUse,
+    ModelFamily,
+    ReasoningEffort,
+    SessionState,
+    StandaloneChatKind,
+    UserKind,
+)
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
     ControllerEnvironment,
@@ -85,6 +100,41 @@ def agent_session(
         state_code=state,
     )
     db.add(run)
+    db.flush()
+    return run
+
+
+def chat_run(db: Session, state: SessionState, env_id: str = ENV) -> AgentSession:
+    """A chat in the environment, its row made where it has none, with its
+    open run, the run's Session in `state`: a chat's turn in flight while it
+    is `held`, `starting` or `running`, none at rest."""
+    if db.get(Environment, env_id) is None:
+        db.add(Environment(id=env_id, name=env_id.title(), exempt=False))
+    now = datetime.now(UTC)
+    chat = StandaloneChat(
+        kind_code=StandaloneChatKind.ENVIRONMENT,
+        environment_id=env_id,
+        cwd="/work/Example",
+        model_code=ModelFamily.OPUS,
+        reasoning_effort_code=ReasoningEffort.XHIGH,
+        title="Why the badge renders twice",
+        last_message_at=now,
+    )
+    db.add(chat)
+    run = AgentSession(
+        environment_id=env_id,
+        kind_code="standalone",
+        cwd="/work/Example",
+        token_hash=uuid.uuid4().hex,
+        state_code=state,
+    )
+    db.add(run)
+    db.flush()
+    db.add(
+        StandaloneChatRun(
+            id=run.id, session_kind_code="standalone", standalone_chat_id=chat.id
+        )
+    )
     db.flush()
     return run
 

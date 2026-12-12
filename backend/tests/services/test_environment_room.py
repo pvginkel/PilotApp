@@ -38,6 +38,7 @@ from tests.support.environments import (
     REPO,
     UnclaimedUse,
     agent_session,
+    chat_run,
     claim_of,
     environment_row,
     idle_pool_environment,
@@ -662,6 +663,43 @@ class TestTheOperatorsPick:
         assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert _stops(fake_controller) == []
         assert fake_controller.calls.count(CREATE) == 1
+
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_one_where_a_chats_turn_is_in_flight_is_never_stopped(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        session: Session,
+        state: SessionState,
+    ) -> None:
+        """F183.6: a chat's run there holds it as any Session of Pilot's."""
+        _yours(fake_controller, OLDER, _hours_ago(5))
+        reported_environment(session, OLDER, started=False)
+        chat_run(session, state, OLDER)
+        fake_controller.capped(max_environments=0)
+
+        with pytest.raises(ControllerProblem):
+            _create(container, controller_client)
+
+        assert _stops(fake_controller) == []
+
+    def test_one_whose_chat_is_between_its_turns_is_stopped(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """F183.7: nothing holds it between a chat's turns."""
+        _yours(fake_controller, OLDER, _hours_ago(5))
+        reported_environment(session, OLDER, started=False)
+        chat_run(session, SessionState.IDLE, OLDER)
+        fake_controller.capped()
+
+        _create(container, controller_client)
+
+        assert _stops(fake_controller) == [f"POST /environments/{OLDER}/stop"]
 
     def test_one_where_a_session_works_is_passed_over_for_the_next(
         self,

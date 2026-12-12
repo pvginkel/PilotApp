@@ -374,7 +374,7 @@ class TestAFailedStart:
         run.error = "The environment's pod cannot start"
         session.flush()
 
-        follows = _use(container).start_failed(session, run)
+        follows = _use(container).start_failed(session, run, None)
 
         assert follows is None
         assert turn.error == "The environment's pod cannot start"
@@ -389,7 +389,7 @@ class TestAFailedStart:
         run.error = "the controller refused the message"
         session.flush()
 
-        _use(container).start_failed(session, run)
+        _use(container).start_failed(session, run, None)
 
         assert turn.error == "the controller refused the message"
 

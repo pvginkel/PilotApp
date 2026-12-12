@@ -57,9 +57,20 @@ changing nothing.
 The close timer may close the open run while a message or a Stop waits on its
 Session's lock, taking no chat's row: a run found closed under that lock is
 none open.
+
+A chat names its environment as KubeCoder names it now while it exists, which
+the fleet stream keeps on its row; once KubeCoder no longer has it, by its
+last name, keeping its repository; and by its id where no report of it
+reached Pilot (`chat_environment`; F182.7). A pick binds a stopped chat whose
+environment is gone to another environment of the same repository, in its
+own folder, for everyone, under the chat's row's lock (F180.5; DB 663, 670,
+674); any other pick is refused, a Pilot chat having no binding. The next
+message resumes the chat there, and a start that fails for its folder missing
+there binds it back (`standalone_chat_use`; DB 676).
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -68,8 +79,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.exceptions import InvalidOperationException, RecordNotFoundException
+from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
 from app.models import Session as AgentSession
-from app.models import StandaloneChat, StandaloneChatRun, Turn, User
 from app.models.reference import (
     ModelFamily,
     ReasoningEffort,
@@ -80,7 +91,7 @@ from app.models.reference import (
 )
 from app.services.brief_service import pilot_chat
 from app.services.controller_client import ControllerProblem, ControllerProblemType
-from app.services.environment_service import EnvironmentService
+from app.services.environment_service import GONE, LEAVING, EnvironmentService
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_service import RelayService, Words
@@ -122,6 +133,20 @@ STOP = "stop Claude's answer"
 
 NOT_IN_FLIGHT = "no turn is in flight"
 """Why a Stop is refused where its chat's answer has ended (F180.1)."""
+
+PICK = "pick an environment"
+"""The operation a refused pick names."""
+
+PILOT_UNBOUND = "a chat with Pilot is bound to no environment"
+"""Why a pick on a Pilot chat is refused (F181.4)."""
+
+NOT_GONE = "its environment is not gone"
+"""Why a pick on a chat whose environment KubeCoder still has is refused
+(F180.5)."""
+
+STILL_RUNNING = "it is still running"
+"""Why a pick on a chat with an open run is refused: its run's Session stays
+in the environment it was created in (DB 674)."""
 
 TITLE_MAX = 200
 """The UTF-16 code units of a prompt's title before it is cut, as KubeCoder
@@ -197,12 +222,7 @@ class StandaloneChatService:
             self.container.environment_store().was_a_store(self.db, environment_id)
         ):
             raise InvalidOperationException(SEND, UPDATING_STORE)
-        try:
-            self.environment_service.ensure_environment(self.db, environment_id)
-        except ControllerProblem as problem:
-            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
-                raise
-            raise RecordNotFoundException("Environment", environment_id) from problem
+        self._touch(environment_id)
         now = datetime.now(UTC)
         chat = StandaloneChat(
             kind_code=StandaloneChatKind.ENVIRONMENT,
@@ -321,6 +341,69 @@ class StandaloneChatService:
             assert session.turn_ended_at is not None
             close_run(self.container, self.db, session.id, session.turn_ended_at)
         return chat
+
+    def bind(self, chat_id: uuid.UUID, environment_id: str) -> StandaloneChat:
+        """A pick on the chat whose environment is gone, in the caller's
+        transaction, under the chat's row's lock: the chat bound to the
+        environment `environment_id`, running or not, of its repository, in
+        its own folder, for everyone, and told so (F180.5; DB 663, 670, 674).
+        The environment's row is made from the controller's report on
+        Pilot's first touch of it, before anything is written, as a first
+        Send makes it; nothing is started.
+
+        Returns:
+            The chat
+
+        Raises:
+            RecordNotFoundException: No chat has the id, or the controller
+                has no such environment
+            InvalidOperationException: The chat is a Pilot chat; its
+                environment is not gone; it is still running; the
+                environment picked is deleting or gone, or of another
+                repository
+            ControllerUnreachable: The controller did not answer the first
+                touch of the environment
+            ExternalServiceException: The controller failed otherwise
+        """
+        chat = self._lock(chat_id)
+        if chat.kind_code is StandaloneChatKind.PILOT:
+            raise InvalidOperationException(PICK, PILOT_UNBOUND)
+        # A chat in an environment is bound to one (DB 670).
+        assert chat.environment_id is not None
+        bound = self.db.get_one(Environment, chat.environment_id)
+        if bound.last_state != GONE:
+            raise InvalidOperationException(PICK, NOT_GONE)
+        if self._open_run(chat) is not None:
+            raise InvalidOperationException(PICK, STILL_RUNNING)
+        self._touch(environment_id)
+        picked = self.db.get_one(Environment, environment_id, populate_existing=True)
+        if picked.last_state in LEAVING:
+            raise InvalidOperationException(
+                PICK, f"{picked.name} is {picked.last_state}"
+            )
+        if picked.repo is None or picked.repo != bound.repo:
+            raise InvalidOperationException(
+                PICK, f"{picked.name} is not of the chat's repository"
+            )
+        chat.environment_id = environment_id
+        chat_changed(self.container, chat.id, "bound")
+        return chat
+
+    def _touch(self, environment_id: str) -> None:
+        """The environment's row, made from the controller's report on
+        Pilot's first touch of it (`EnvironmentService.ensure_environment`).
+
+        Raises:
+            RecordNotFoundException: The controller has no such environment
+            ControllerUnreachable: The controller did not answer
+            ExternalServiceException: The controller failed otherwise
+        """
+        try:
+            self.environment_service.ensure_environment(self.db, environment_id)
+        except ControllerProblem as problem:
+            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
+                raise
+            raise RecordNotFoundException("Environment", environment_id) from problem
 
     def _picks(
         self, operation: str, model: str | None, reasoning_effort: str | None
@@ -472,6 +555,34 @@ class StandaloneChatService:
         if previous == person.id:
             return words
         return f"{message_from(person)}\n{words}"
+
+
+@dataclass(frozen=True)
+class ChatEnvironment:
+    """A chat's environment as the chat names it (F182.7)."""
+
+    id: str
+    name: str
+    """As KubeCoder names it now while it exists, the fleet stream keeping
+    its row's; its last name once it is gone; its id where no report of it
+    reached Pilot."""
+    repo: str | None
+    """Its own repository, as KubeCoder last reported it, kept once it is
+    gone; None until a report gave one."""
+    gone: bool
+    """Whether KubeCoder no longer has it: deleted from the popup or
+    elsewhere. A stopped environment is not gone."""
+
+
+def chat_environment(db: Session, chat: StandaloneChat) -> ChatEnvironment | None:
+    """The environment the chat is bound to, as the chat names it; None for a
+    Pilot chat, which is bound to none (DB 670)."""
+    if chat.environment_id is None:
+        return None
+    row = db.get_one(Environment, chat.environment_id)
+    return ChatEnvironment(
+        id=row.id, name=row.name, repo=row.repo, gone=row.last_state == GONE
+    )
 
 
 def _operation(chat: StandaloneChat) -> str:

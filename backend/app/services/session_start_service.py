@@ -1030,7 +1030,14 @@ class SessionStartService:
                 return
             except ExternalServiceException as error:
                 with scoped_session(self._container) as db:
-                    self._fail(db, session_id, turn_id, str(error), recorded=False)
+                    self._fail(
+                        db,
+                        session_id,
+                        turn_id,
+                        str(error),
+                        recorded=False,
+                        refusal=_refusal(error),
+                    )
                 return
             if lost is not None:
                 with scoped_session(self._container) as db:
@@ -1061,7 +1068,14 @@ class SessionStartService:
                 return
             except ExternalServiceException as error:
                 with scoped_session(self._container) as db:
-                    self._fail(db, session_id, turn_id, str(error), recorded=False)
+                    self._fail(
+                        db,
+                        session_id,
+                        turn_id,
+                        str(error),
+                        recorded=False,
+                        refusal=_refusal(error),
+                    )
                 return
             if created is not None:
                 with scoped_session(self._container) as db:
@@ -2290,14 +2304,17 @@ class SessionStartService:
         reason: str,
         *,
         recorded: bool,
+        refusal: ControllerProblem | None = None,
     ) -> None:
         """The Session `failed` with `reason`, the Turn `turn_id` its start
         sends ended, and a `server` record saying so unless that Turn's failed
         send `recorded` one. Then its environment is handed to the shutdown
         timer (`_hand_to_timer`), and a work item's slot opens once this
         commits. A Block the failure leaves to a person is handed at it
-        (`SessionUse.sides`). What its use has follow the failure runs on a
-        loop of its own once this commits (`SessionUse.start_failed`). A
+        (`SessionUse.sides`). Its use writes what the failure owes, told of
+        the controller's `refusal` that failed it, where one did, and what it
+        has follow the failure runs on a loop of its own once this commits
+        (`SessionUse.start_failed`). A
         Session no longer `starting` to send that Turn is left as it is. The
         rows its use takes before its Session's are held first, a project's
         row shared (the lock order, `SessionRecordService.lock_ahead`)."""
@@ -2326,7 +2343,7 @@ class SessionStartService:
         self._moved(db, session, state=True)
         self._hand_to_timer(db, session)
         self._slots.left(session, SessionState.STARTING, use.gate(db, session))
-        follow_up = use.start_failed(db, session)
+        follow_up = use.start_failed(db, session, refusal)
         if follow_up is not None:
             after_commit(_StartFailed(self, session_id, follow_up))
         logger.warning("Session %s failed to start: %s", session_id, reason)
@@ -2509,6 +2526,11 @@ def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending 
         turn_id=turn.id,
         resuming=turn.seq > 1,
     )
+
+
+def _refusal(error: ExternalServiceException) -> ControllerProblem | None:
+    """The controller's refusal a start's failure is, where it is one."""
+    return error if isinstance(error, ControllerProblem) else None
 
 
 def _sends(db: Session, session: AgentSession, turn_id: int) -> bool:
