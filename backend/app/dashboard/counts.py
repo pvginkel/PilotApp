@@ -34,8 +34,11 @@ another, each statement of the attributes' counts in a read of its own, and
 the quick filters' judging of the By's rows in one and their tallies in
 another, so that only a read, never the task whole, is held to the engine's
 timeout; a task's reads are a count's, serial and in the counts' slots, an
-attribute's values a view's. A task's reads stop once whoever asked for it is
-gone, the one running with its statement and the rest unread.
+attribute's values a view's, those of the Calls serial (D334): PostgreSQL
+estimates 200 groups of them where there are as many as Calls, so that each
+worker's grouping reduces nothing and each process sorts every row to disk.
+A task's reads stop once whoever asked for it is gone, the one running with
+its statement and the rest unread.
 """
 
 from __future__ import annotations
@@ -51,6 +54,7 @@ from sqlalchemy.orm import Session
 from app.dashboard.address import Address, AddressService, View
 from app.dashboard.bounds import Bounds, Gone
 from app.dashboard.catalogue import Catalogue, Dimension, QuickFilter
+from app.dashboard.facts import CALL
 from app.dashboard.outliers import outliers
 from app.dashboard.planner import Condition, Plan, Threshold, plan
 from app.dashboard.reading import read_chip
@@ -263,7 +267,9 @@ class CountsService:
             None if closed else words,
             None if closed else VALUES,
         )
-        with self.bounds.read(self.db, view.deadline) as db:
+        with self.bounds.read(
+            self.db, view.deadline, serial=chosen.key == CALL.part
+        ) as db:
             found_rows = db.execute(statement.select).all()
         listed_values = [
             AttributeValue(

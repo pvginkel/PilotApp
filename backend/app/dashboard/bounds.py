@@ -20,7 +20,9 @@
 - **A view's reads parallel, a count's serial**: a view's read, the one a
   person waits on, runs at the cluster's own parallel workers per
   statement; a read of a count's task at none
-  (`max_parallel_workers_per_gather`), its numbers coming after the view.
+  (`max_parallel_workers_per_gather`), its numbers coming after the view,
+  and so does a view's read its caller asks `serial`, one the workers only
+  slow (D334).
 - **A refusal with a reason**: a statement past the timeout, PostgreSQL's
   57014, and one the cluster ended at its `temp_file_limit`, 53400, are each
   refused as what they are (`QueryRefusedException`); a statement past the
@@ -121,6 +123,7 @@ class Bounds:
         holdable: bool = False,
         count: bool = False,
         gone: Gone | None = None,
+        serial: bool = False,
     ) -> Iterator[Session]:
         """`db` in a read-only transaction of its own, once a slot is free,
         for the engine's statements, the wait and the statements together
@@ -128,8 +131,9 @@ class Bounds:
         caller's transaction committed first, so a caller with writes of its
         own makes them after; a `holdable` read waiting first while a spec
         holds it (`hold`); a `count` task's read in one of the counts' slots
-        and serial; stopped once `gone`, the request's client gone where
-        none is given and Waitress serves the request.
+        and serial, a `serial` view's read in a slot of the engine's; stopped
+        once `gone`, the request's client gone where none is given and
+        Waitress serves the request.
         `QueryRefusedException` where the deadline had passed, no slot
         freed, or a statement ran past what was left of the deadline or the
         limit on temporary files; `ReadStoppedException` where it stopped."""
@@ -151,7 +155,7 @@ class Bounds:
             given = time.monotonic()
             try:
                 db.execute(text("SET TRANSACTION READ ONLY"))
-                if count:
+                if count or serial:
                     db.execute(text("SET LOCAL max_parallel_workers_per_gather = 0"))
                 connection = db.connection()
                 watch = _Watch(connection, gone, deadline)

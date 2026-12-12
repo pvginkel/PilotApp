@@ -5,7 +5,7 @@ values are open in a statement of its own; the quick filters' counts and
 amounts under the quick filters that are on (F162.6), one statement a fact,
 an each-item one coarser than the call among them (R24); each a count's
 reads, serial and in the counts' slots; and an attribute's values for a
-filter's pane, without its own chips, a view's read.
+filter's pane, without its own chips, a view's read, the Calls' serial (D334).
 
 The record is `tests.support.dashboard.record`'s: on the project Recipe box,
 a work item's thread of three Calls, 0.50, 0.25 and 1.00, the second past the
@@ -15,10 +15,13 @@ conversation never collected; and on no project a thread of one Call of
 0.05, a day later.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
-from sqlalchemy import delete, text
+from sqlalchemy import delete, event, text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -94,6 +97,38 @@ def _quick_filter(
         )
     )
     session.flush()
+
+
+@contextmanager
+def _explaining(session: DbSession) -> Iterator[list[dict[str, Any]]]:
+    """The plan of each read sent on the test's connection while the block
+    runs, made just before it runs, under the settings its read set."""
+    bind = session.get_bind()
+    plans: list[dict[str, Any]] = []
+
+    def explained(*args: Any) -> None:
+        cursor, statement, parameters = args[1], args[2], args[3]
+        if statement.lstrip(" \t\n(").split(None, 1)[0].upper() not in (
+            "SELECT",
+            "WITH",
+        ):
+            return
+        with cursor.connection.cursor() as explain:
+            explain.execute(f"EXPLAIN (FORMAT JSON) {statement}", parameters)
+            plans.append(explain.fetchone()[0][0]["Plan"])
+
+    event.listen(bind, "before_cursor_execute", explained)
+    try:
+        yield plans
+    finally:
+        event.remove(bind, "before_cursor_execute", explained)
+
+
+def _nodes(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """`node` of a plan and every node under it."""
+    yield node
+    for child in node.get("Plans", ()):
+        yield from _nodes(child)
 
 
 @pytest.mark.usefixtures("worked")
@@ -511,6 +546,33 @@ class TestValues:
 
         assert "SET TRANSACTION READ ONLY" in statements
         assert not any("max_parallel_workers" in one for one in statements)
+
+    @pytest.mark.parametrize(
+        ("dimension", "gathered"), [("call", False), ("project", True)]
+    )
+    def test_the_calls_are_read_with_no_parallel_workers_and_the_others_at_the_clusters(
+        self, service: CountsService, session: DbSession, dimension: str, gathered: bool
+    ) -> None:
+        """Planned with parallelism costing nothing, a plan with any workers
+        to give gathers its rows from them."""
+        for setting in (
+            "parallel_setup_cost = 0",
+            "parallel_tuple_cost = 0",
+            "min_parallel_table_scan_size = 0",
+            "min_parallel_index_scan_size = 0",
+        ):
+            session.connection().exec_driver_sql(f"SET LOCAL {setting}")
+
+        with _explaining(session) as plans:
+            service.values("t=all", dimension, now=NOW)
+
+        assert (
+            any(
+                node["Node Type"] in ("Gather", "Gather Merge")
+                for node in _nodes(plans[-1])
+            )
+            is gathered
+        )
 
     def test_its_own_chips_are_left_out_and_the_others_kept(
         self, service: CountsService, worked: Record

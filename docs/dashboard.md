@@ -340,7 +340,11 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
 - **`work_mem` is never raised**: every statement runs at the cluster's own.
 - **A view's reads parallel, a count's serial**: a view's read, the one a person waits on, runs at
   the cluster's own parallel workers; a count task's read at none, `max_parallel_workers_per_gather`
-  set to 0 as it opens, its numbers coming after the view's.
+  set to 0 as it opens, its numbers coming after the view's. One view's read runs at none as well,
+  a filter pane's values of the Calls (D334): PostgreSQL estimates 200 groups of them where there
+  are as many as Calls, so each worker's grouping reduces nothing and each process sorts every row
+  to disk. On one process the statement took 7.3 s at three million Calls where it took 20.0 s at
+  two workers, and 0.2 s more at production's size.
 - **Statements at once**: each read holds one of `DASHBOARD_STATEMENTS_AT_ONCE` slots, which must
   be fewer than the app's pool holds, its size and its overflow, else the engine's first read fails
   on the setting (`ConfigurationError`); so a burst from several tabs leaves the pool to the rest of

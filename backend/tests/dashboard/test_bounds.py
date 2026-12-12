@@ -3,7 +3,7 @@ a read-only transaction of its own under the timeout, which bounds the read
 whole, its wait for a slot and its statements together, the reads of one
 answer sharing one deadline, a holdable read waiting while a spec holds it,
 `work_mem` never raised, a view's read at the cluster's own parallel workers
-and a count's serial, a statement past the timeout or the limit on temporary
+and a count's serial, as a view's read asked serial is, a statement past the timeout or the limit on temporary
 files refused with a reason told apart by PostgreSQL's code, one whose read
 got its slot late refused as the engine busy, the statements at once
 bounded below the app's pool, the count tasks' one fewer, a slot that ends
@@ -179,9 +179,11 @@ class TestBounds:
             viewed = _setting(db, "max_parallel_workers_per_gather")
         with bounds.read(session, count=True) as db:
             counted = _setting(db, "max_parallel_workers_per_gather")
+        with bounds.read(session, serial=True) as db:
+            asked = _setting(db, "max_parallel_workers_per_gather")
 
         assert cluster != "0"
-        assert (viewed, counted) == (cluster, "0")
+        assert (viewed, counted, asked) == (cluster, "0", "0")
         assert _setting(session, "max_parallel_workers_per_gather") == cluster
 
     def test_it_never_raises_work_mem(self, session: DbSession, bounds: Bounds) -> None:
@@ -268,6 +270,8 @@ class TestBounds:
 
         with held(bounds, session, at_once - 1, count=True):
             with bounds.read(session) as db:
+                assert db.execute(text("SELECT 1")).scalar_one() == 1
+            with bounds.read(session, serial=True) as db:
                 assert db.execute(text("SELECT 1")).scalar_one() == 1
             with (
                 pytest.raises(QueryRefusedException) as refused,
