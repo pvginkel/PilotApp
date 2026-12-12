@@ -205,8 +205,11 @@ test.describe('The quick filters', () => {
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await expectSeeded(dashboard);
     await dashboard.newView.click();
+    // The new tab's own read of the stored filters settles before the POST: one in flight across it would be shared, by the first tab's line, as its answer after the click.
+    const scratchRead = page.waitForResponse((answer) => new URL(answer.url()).searchParams.get('part') === 'stored');
     await dashboard.scratch.click();
     await expect(dashboard.lineTabs).toHaveCount(2);
+    await scratchRead;
     const name = makeUnique(MADE);
     const response = await page.request.post(`${backendUrl}/api/dashboard/quick-filters`, { data: { label: name, chip: 'source:chat', amount: 'cost' } });
     expect(response.status(), await response.text()).toBe(201);
