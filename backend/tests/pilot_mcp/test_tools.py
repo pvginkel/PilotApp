@@ -3068,6 +3068,63 @@ class TestGetProject:
         [(_, answer)] = gated_routes.calls
         assert answer.json()["member"] is False
 
+    @pytest.mark.parametrize(
+        "path",
+        ["", "/items/1-anything", "/plan/t9"],
+        ids=["the-project", "an-item", "a-thing-it-has-not"],
+    )
+    async def test_a_link_names_the_project_of_its_folder(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        container: ServiceContainer,
+        test_settings: Settings,
+        path: str,
+    ) -> None:
+        """F185.5: the link's folder names it, its path read for nothing."""
+        recipes = _make(container, name="Recipe box")
+        _make(container, name="Bike log")
+        link = f"{test_settings.baseurl}/projects/{recipes.slug}{path}"
+
+        result = await _ask(projects_app, "get_project", {"project": link})
+
+        assert not result.isError, result
+        head = result.structuredContent
+        assert (head["id"], head["url"]) == (
+            str(recipes.id),
+            f"{test_settings.baseurl}/projects/{recipes.slug}",
+        )
+        [(request, _)] = gated_routes.calls
+        assert dict(request.url.params) == {"address": link}
+
+    async def test_a_links_draft_folder_names_its_project_after_create(
+        self,
+        projects_app: Starlette,
+        container: ServiceContainer,
+        test_settings: Settings,
+    ) -> None:
+        """F150.4: where a draft's folder given alone does not survive Create
+        project, a link's does."""
+        recipes = _make(container, name="Recipe box")
+        link = f"{test_settings.baseurl}/projects/draft-{recipes.number}/project"
+
+        result = await _ask(projects_app, "get_project", {"project": link})
+
+        head = result.structuredContent
+        assert (head["id"], head["folder"]) == (str(recipes.id), recipes.slug)
+
+    async def test_a_link_of_another_stage_names_no_project(
+        self, projects_app: Starlette, container: ServiceContainer
+    ) -> None:
+        recipes = _make(container, name="Recipe box")
+        link = f"https://pilot.example.com/projects/{recipes.slug}"
+
+        result = await _ask(projects_app, "get_project", {"project": link})
+
+        assert error_text(result) == (
+            f"Error executing tool get_project: Project {link} was not found"
+        )
+
     async def test_a_project_nothing_names_is_the_routes_refusal(
         self, projects_app: Starlette, gated_routes: ApiRoutes
     ) -> None:
@@ -3353,6 +3410,35 @@ class TestListItems:
 
         assert [item["path"] for item in result.structuredContent["items"]] == [
             f"{folder}/items/1-the-palette.md"
+        ]
+
+    async def test_a_link_names_the_project_of_its_folder(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        container: ServiceContainer,
+        environment: Environment,
+        test_settings: Settings,
+    ) -> None:
+        """F185.5: a link's draft folder naming its project after Create too."""
+        recipes = _make(
+            container, name="Recipe box", open_items=2, environment_id=environment.id
+        )
+        link = f"{test_settings.baseurl}/projects/draft-{recipes.number}/items/2"
+
+        by_link, by_slug = await _ask_each(
+            projects_app,
+            "list_items",
+            {"project": link},
+            {"project": recipes.slug},
+        )
+
+        assert not by_link.isError, by_link
+        assert by_link.structuredContent == by_slug.structuredContent
+        assert by_link.structuredContent["totalCount"] == 3
+        assert [dict(request.url.params) for request, _ in gated_routes.calls] == [
+            {"address": link, "open": "true"},
+            {"address": recipes.slug, "open": "true"},
         ]
 
     async def test_a_project_nothing_names_is_the_routes_refusal(
@@ -3824,6 +3910,60 @@ class TestReadFile:
 
         assert error_text(result) == (
             f"Error executing tool read_file: {refusal.format(folder=recipes.slug)}"
+        )
+
+    async def test_a_link_reads_the_file_that_holds_what_it_names(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        recipes: models.Project,
+        test_settings: Settings,
+    ) -> None:
+        """F185.5: a link's draft folder naming its project after Create too."""
+        link = f"{test_settings.baseurl}/projects/draft-{recipes.number}/project"
+        path = f"{recipes.slug}/project.md"
+
+        by_link, by_path = await _ask_each(
+            projects_app, "read_file", {"path": link}, {"path": path}
+        )
+
+        assert not by_link.isError, by_link
+        assert by_link.structuredContent == by_path.structuredContent
+        assert [dict(request.url.params) for request, _ in gated_routes.calls] == [
+            {"path": link},
+            {"path": path},
+        ]
+
+    @pytest.mark.parametrize(
+        ("path", "refusal"),
+        [
+            (
+                "",
+                "Cannot read '{link}' because it names the project `{folder}`,"
+                " 'Recipe box', not a file of it [not-a-file]",
+            ),
+            (
+                "/items/99",
+                "Link '{link}' names nothing of the projects Pilot manages [not-found]",
+            ),
+        ],
+        ids=["the-project", "nothing"],
+    )
+    async def test_a_link_that_names_no_file_is_the_routes_refusal(
+        self,
+        projects_app: Starlette,
+        recipes: models.Project,
+        test_settings: Settings,
+        path: str,
+        refusal: str,
+    ) -> None:
+        link = f"{test_settings.baseurl}/projects/{recipes.slug}{path}"
+
+        result = await _ask(projects_app, "read_file", {"path": link})
+
+        assert error_text(result) == (
+            "Error executing tool read_file:"
+            f" {refusal.format(link=link, folder=recipes.slug)}"
         )
 
     async def test_a_tail_with_a_range_is_the_routes_refusal(
@@ -4469,6 +4609,26 @@ class TestStartConversation:
         assert session.get_one(Environment, CALLER_ENVIRONMENT).name == (
             CALLER_ENVIRONMENT
         )
+
+    async def test_a_link_names_the_project_of_its_folder(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        session: DbSession,
+        soup: models.Project,
+        test_settings: Settings,
+    ) -> None:
+        """F185.5, as every tool that takes a project takes one."""
+        link = f"{test_settings.baseurl}/projects/{soup.slug}/items/1"
+
+        result = await _ask(
+            projects_app, "start_conversation", {"project": link, "text": STOCK}
+        )
+
+        assert not result.isError, result
+        [(request, _)] = gated_routes.calls
+        assert json.loads(request.content) == {"address": link, "words": STOCK}
+        assert session.scalars(select(Conversation)).one().project_id == soup.id
         assert session.scalars(select(Chat)).all() == []
 
     async def test_the_project_is_named_by_its_id_too(
@@ -4950,6 +5110,30 @@ class TestListConversations:
         ]
         [(request, _)] = gated_routes.calls
         assert str(request.url) == f"{API_URL}/api/conversations?address={bikes.slug}"
+
+    async def test_a_link_names_the_project_of_its_folder(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        session: DbSession,
+        container: ServiceContainer,
+        service_user: User,
+        soup: models.Project,
+        test_settings: Settings,
+    ) -> None:
+        """F185.5, as every tool that takes a project takes one."""
+        bikes = _make(container, name="Bike log")
+        _talk(session, soup, service_user)
+        bike = _talk(session, bikes, service_user)
+        link = f"{test_settings.baseurl}/projects/{bikes.slug}/plan"
+
+        result = await _ask(projects_app, "list_conversations", {"project": link})
+
+        assert [row["id"] for row in result.structuredContent["conversations"]] == [
+            str(bike.id)
+        ]
+        [(request, _)] = gated_routes.calls
+        assert dict(request.url.params) == {"address": link}
 
     @pytest.mark.parametrize(
         "headers", [ANOTHERS_HEADERS, NO_ENVIRONMENT], ids=["another", "none"]

@@ -314,8 +314,9 @@ def lookup_project(
     project_service: ProjectService = Provide[ServiceContainer.project_service],
 ) -> Any:
     """Find the project an address names, a page's URL: its slug, a draft's
-    `draft-<number>`, still its project's after Create project, or its id;
-    answered with the address its pages take now.
+    `draft-<number>`, still its project's after Create project, its id, or
+    a link of the stage's, by its folder; answered with the address its
+    pages take now.
 
     Returns:
         200: The project's id and its address
@@ -347,7 +348,8 @@ def get_project_at_address(
     project_service: ProjectService = Provide[ServiceContainer.project_service],
 ) -> Any:
     """Read the head of the project an address names: its slug, a draft's
-    `draft-<number>`, still its project's after Create project, or its id.
+    `draft-<number>`, still its project's after Create project, its id, or
+    a link of the stage's, by its folder.
 
     Returns:
         200: The project's head

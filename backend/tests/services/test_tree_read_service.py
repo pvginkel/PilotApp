@@ -3,7 +3,9 @@ of a project's `timeline.json`, and the tree's files listed, found and read as
 text, KubeCoder's fleet adapter's reads one for one."""
 
 import hashlib
+import json
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
@@ -825,6 +827,189 @@ class TestTreeReadServiceText:
             "Pass either `tail_lines` or `start_line` and `end_line`, not both: a"
             " tail is the file's last lines, a range the lines between two numbers"
         )
+
+
+SHADE = """# The shade
+
+```decision id=D1
+options:
+  - Navy
+  - Sky
+```
+"""
+
+PLAN: dict[str, Any] = {
+    "ticket": None,
+    "repo": None,
+    "tasks": [
+        {
+            "id": "t1",
+            "title": "Pick the colour",
+            "status": "pending",
+            "notes": [{"id": "n1", "summary": "Too dark", "content": "Navy is."}],
+        },
+        {"id": "t2", "title": "Mix the blue", "status": "pending"},
+    ],
+    "notes": [],
+}
+
+
+def _linked(path: str) -> str:
+    """A link of the suite's stage, to `path` under the projects' address."""
+    return f"http://localhost:3500/projects/{path}"
+
+
+@pytest.fixture
+def linked(
+    session: DbSession,
+    container: ServiceContainer,
+    badges: Project,
+    project_session: models.Session,
+) -> Project:
+    """`badges` named "Badges", with a plan, a decision with a block, item 3,
+    an attachment, and a work item, item 4."""
+    badges.name = "Badges"
+    container.plan_service().save(badges, json.dumps(PLAN).encode())
+    container.document_service().bear_item(
+        badges, "decision", "The shade", project_session, SHADE
+    )
+    _keep(container, badges, 1, "palette.md", b"# Palette\n")
+    container.record_service().place_work(badges, project_session, "Refine it")
+    session.flush()
+    return badges
+
+
+class TestTreeReadServiceLinks:
+    """F185.5: a link of the stage's reads the file that holds what it
+    names, a draft's folder in it naming its project after Create too."""
+
+    @pytest.mark.parametrize(
+        ("path", "file"),
+        [
+            pytest.param("badge-colours/project", "project.md", id="the-draft"),
+            pytest.param("badge-colours/handbook", "handbook.md", id="the-handbook"),
+            pytest.param(
+                "badge-colours/items/1-the-palette",
+                "items/1-the-palette.md",
+                id="an-item",
+            ),
+            pytest.param("badge-colours/items/1", "items/1-the-palette.md", id="short"),
+            pytest.param(
+                "badge-colours/inbox/1-an-old-name",
+                "items/1-the-palette.md",
+                id="whichever-folder",
+            ),
+            pytest.param(
+                "badge-colours/items/3/blocks/D1-which",
+                "items/3-the-shade.md",
+                id="a-block",
+            ),
+            pytest.param("badge-colours/plan/t1-pick", "plan.json", id="a-task"),
+            pytest.param("badge-colours/plan/notes/n1", "plan.json", id="a-note"),
+            pytest.param(
+                "badge-colours/attachments/1/palette.md",
+                "attachments/1/palette.md",
+                id="an-attachment",
+            ),
+            pytest.param(
+                "draft-{number}/items/1", "items/1-the-palette.md", id="draft"
+            ),
+        ],
+    )
+    def test_a_link_reads_the_file_that_holds_what_it_names(
+        self, container: ServiceContainer, linked: Project, path: str, file: str
+    ) -> None:
+        read = container.tree_read_service()
+        link = _linked(path.format(number=linked.number))
+
+        assert read.text(link, None, None, None) == read.text(
+            f"badge-colours/{file}", None, None, None
+        )
+        assert read.text(link, 1, 1, None) == read.text(
+            f"badge-colours/{file}", 1, 1, None
+        )
+
+    @pytest.mark.parametrize(
+        "link",
+        [
+            pytest.param(_linked("badge-colours/items/99"), id="no-such-item"),
+            pytest.param(
+                _linked("badge-colours/items/1/blocks/D9"), id="no-such-block"
+            ),
+            pytest.param(_linked("badge-colours/chat"), id="no-path-of-a-link"),
+            pytest.param(_linked("camp/project"), id="no-such-project"),
+            pytest.param("http://localhost:3500/settings", id="no-folder"),
+        ],
+    )
+    def test_a_link_that_names_nothing_is_not_found(
+        self, container: ServiceContainer, linked: Project, link: str
+    ) -> None:
+        with pytest.raises(RecordNotFoundException) as raised:
+            container.tree_read_service().text(link, None, None, None)
+
+        assert raised.value.message == (
+            f"Link {link!r} names nothing of the projects Pilot manages [not-found]"
+        )
+
+    @pytest.mark.parametrize(
+        ("path", "named"),
+        [
+            pytest.param(
+                "badge-colours",
+                "the project `badge-colours`, 'Badges', not a file of it",
+                id="a-project",
+            ),
+            pytest.param(
+                "badge-colours/items/4-refine-it",
+                "item 4 of `badge-colours`, 'Refine it', which has no file:"
+                " `badge-colours/timeline.json` holds its entry",
+                id="an-item-with-no-file",
+            ),
+            pytest.param(
+                "badge-colours/plan/t2",
+                "task `t2` of `badge-colours`, 'Mix the blue', which is removed from"
+                " its plan",
+                id="a-removed-task",
+            ),
+            pytest.param(
+                "badge-colours/plan/notes/n1-too-dark",
+                "note `n1` of `badge-colours`, 'Too dark', which is struck from its"
+                " plan",
+                id="a-struck-note",
+            ),
+            pytest.param(
+                "badge-colours/project/blocks/Q1",
+                "block `Q1` of `badge-colours/project.md`, which the draft no longer"
+                " holds",
+                id="an-ask-the-draft-dropped",
+            ),
+        ],
+    )
+    def test_a_link_that_names_what_no_file_holds_says_what_it_names(
+        self, container: ServiceContainer, linked: Project, path: str, named: str
+    ) -> None:
+        container.plan_service().save(
+            linked,
+            json.dumps({**PLAN, "tasks": [{**PLAN["tasks"][0], "notes": []}]}).encode(),
+        )
+        link = _linked(path)
+
+        with pytest.raises(InvalidOperationException) as raised:
+            container.tree_read_service().text(link, None, None, None)
+
+        assert raised.value.message == (
+            f"Cannot read {link!r} because it names {named} [not-a-file]"
+        )
+
+    def test_a_link_of_another_stage_is_read_as_a_path(
+        self, container: ServiceContainer, linked: Project
+    ) -> None:
+        link = "https://pilot.example.com/projects/badge-colours/project"
+
+        with pytest.raises(RecordNotFoundException) as raised:
+            container.tree_read_service().text(link, None, None, None)
+
+        assert raised.value.message == f"File {link!r} was not found [not-found]"
 
 
 class TestTreeReadServiceStatements:

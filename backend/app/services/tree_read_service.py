@@ -1,6 +1,6 @@
 """What `pilot-projects` reads that no screen does (F150.5, F150.8): the index
 of a project's `timeline.json`, and the tree's files, listed, found and read
-as text.
+as text, a file read by its path or by a link of Pilot's (F185.5).
 
 Both are the tree as the record renders it (`TreeService`, `ViewService`),
 never the store's disk, so a read is answered whether the store runs or not.
@@ -16,7 +16,8 @@ import hashlib
 import json
 from dataclasses import dataclass
 
-from app.engine.paths import tree_path
+from app.engine.paths import folder, tree_path
+from app.engine.permalinks import on_stage
 from app.engine.tree import TreeService
 from app.engine.views import ViewService
 from app.exceptions import (
@@ -25,6 +26,8 @@ from app.exceptions import (
     ValidationException,
 )
 from app.models import Project
+from app.schemas.permalinks import ThingKind
+from app.services.permalink_service import PermalinkService, Thing
 from app.utils.path_glob import GlobSyntaxError, PathGlob
 
 READ_MAX_BYTES = 128 * 1024
@@ -71,9 +74,15 @@ class TreeText:
 
 
 class TreeReadService:
-    def __init__(self, tree_service: TreeService, view_service: ViewService) -> None:
+    def __init__(
+        self,
+        tree_service: TreeService,
+        view_service: ViewService,
+        permalink_service: PermalinkService,
+    ) -> None:
         self.tree_service = tree_service
         self.view_service = view_service
+        self.permalink_service = permalink_service
 
     def items(
         self, project: Project, open_only: bool, kind: str | None
@@ -156,15 +165,17 @@ class TreeReadService:
         `READ_MAX_BYTES`; or the lines `start_line` to `end_line`, 1-based
         and inclusive, kept from the range's start; or its last `tail_lines`,
         kept from the file's end; a range and a tail cut at `READ_MAX_LINES`
-        lines and `READ_MAX_BYTES` of content.
+        lines and `READ_MAX_BYTES` of content. A `path` that is a link of
+        the stage's reads the file it names (`_linked`).
 
         Raises:
             ValidationException: a tail is asked with a range, or the path
                 leaves the tree.
-            InvalidOperationException: the path is a directory's; the file is
-                not UTF-8 text; or it is read whole and is over
-                `READ_MAX_BYTES`.
-            RecordNotFoundException: nothing is at the path.
+            InvalidOperationException: the path is a directory's; the link
+                names what no file holds; the file is not UTF-8 text; or it is
+                read whole and is over `READ_MAX_BYTES`.
+            RecordNotFoundException: nothing is at the path, or the link
+                names nothing.
         """
         if tail_lines is not None and (start_line is not None or end_line is not None):
             raise ValidationException(
@@ -172,6 +183,8 @@ class TreeReadService:
                 " a tail is the file's last lines, a range the lines between two"
                 " numbers"
             )
+        if on_stage(path, self.permalink_service.base_url):
+            path = self._linked(path)
         raw = self._bytes(path)
         operation = f"read {path!r}"
         text = _decode_text(raw)
@@ -212,6 +225,26 @@ class TreeReadService:
             line_cut=line_cut,
         )
 
+    def _linked(self, link: str) -> str:
+        """The path from the tree's root of the file `link` names (F185.5):
+        the file that holds the thing its path names, in the folder of the
+        project its folder names, a draft's folder naming its project after
+        Create project too.
+
+        Raises:
+            InvalidOperationException: it names what no file holds.
+            RecordNotFoundException: it names nothing.
+        """
+        (named,) = self.permalink_service.named([link])
+        if named.project is None or named.thing is None:
+            raise _names_nothing(link)
+        if named.thing.file is None:
+            raise InvalidOperationException(
+                f"read {link!r}",
+                f"it names {_unfiled(named.project, named.thing)} [not-a-file]",
+            )
+        return tree_path(named.project, named.thing.file)
+
     def _bytes(self, path: str) -> bytes:
         """The bytes of the file at `path`, one of the tree's paths."""
         file = _normal(path)
@@ -223,6 +256,35 @@ class TreeReadService:
                 )
             raise _not_found("File", path)
         return self.tree_service.read(file).content
+
+
+def _unfiled(project: Project, thing: Thing) -> str:
+    """What a link names that no file holds: a project, an item with no
+    file, or what is gone."""
+    at = folder(project)
+    if thing.kind is ThingKind.PROJECT:
+        return f"the project `{at}`, {thing.name!r}, not a file of it"
+    if thing.task is not None:
+        return (
+            f"task `{thing.task.task_id}` of `{at}`, {thing.name!r}, which is"
+            " removed from its plan"
+        )
+    if thing.note is not None:
+        return (
+            f"note `{thing.note.note_id}` of `{at}`, {thing.name!r}, which is"
+            " struck from its plan"
+        )
+    if thing.block is not None:
+        return (
+            f"block `{thing.block.local_id}` of `{at}/project.md`, which the"
+            " draft no longer holds"
+        )
+    # A project's other things all have a file but an item's.
+    assert thing.item is not None
+    return (
+        f"item {thing.item.seq} of `{at}`, {thing.name!r}, which has no file:"
+        f" `{at}/timeline.json` holds its entry"
+    )
 
 
 def _outside(what: str, path: str) -> ValidationException:
@@ -238,6 +300,16 @@ def _not_found(what: str, path: str) -> RecordNotFoundException:
     name for it, as every other refusal's does."""
     refused = RecordNotFoundException(what, repr(path))
     refused.message = f"{refused.message} [not-found]"
+    refused.args = (refused.message,)
+    return refused
+
+
+def _names_nothing(link: str) -> RecordNotFoundException:
+    """A link names nothing: the `404`, worded as `_not_found`'s is."""
+    refused = RecordNotFoundException("Link", repr(link))
+    refused.message = (
+        f"Link {link!r} names nothing of the projects Pilot manages [not-found]"
+    )
     refused.args = (refused.message,)
     return refused
 

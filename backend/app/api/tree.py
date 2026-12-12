@@ -107,9 +107,10 @@ def list_matches(
 def read_text(
     tree_read_service: TreeReadService = Provide[ServiceContainer.tree_read_service],
 ) -> Any:
-    """Read a file of the tree as text, its lines numbered: whole up to
-    128 KB, or a line range or a tail of a file of any size, cut at 2,000
-    lines and 128 KB.
+    """Read a file of the tree as text, by its path or by a link of the
+    stage's, which names the file that holds what its path names (F185.5),
+    its lines numbered: whole up to 128 KB, or a line range or a tail of a
+    file of any size, cut at 2,000 lines and 128 KB.
 
     Returns:
         200: The lines read, with the whole file's hash and line count
@@ -117,9 +118,9 @@ def read_text(
             a range, or the path leaves the tree
         401: No one is signed in
         403: The caller lacks the editor role
-        404: Nothing is at the path
-        409: The path is a directory's, the file is not UTF-8 text, or it is
-            read whole and is over 128 KB
+        404: Nothing is at the path, or the link names nothing
+        409: The path is a directory's, the link names what no file holds,
+            the file is not UTF-8 text, or it is read whole and is over 128 KB
     """
     query = TreeTextQuerySchema.model_validate(request.args.to_dict())
     text = tree_read_service.text(

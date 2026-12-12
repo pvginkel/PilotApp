@@ -1434,6 +1434,62 @@ class TestAtAddress:
 
         assert raised.value.message == f"Project {address} was not found"
 
+    @pytest.mark.parametrize(
+        "path",
+        [
+            pytest.param("", id="the-project"),
+            pytest.param("/", id="the-project-with-a-slash"),
+            pytest.param("/items/3-the-palette", id="an-item"),
+            pytest.param("/items/99/blocks/D2", id="a-thing-it-has-not"),
+            pytest.param("/plan/t5?at=1#top", id="a-query-and-a-fragment"),
+        ],
+    )
+    def test_a_link_names_the_project_of_its_folder(
+        self, container: ServiceContainer, test_settings: Settings, path: str
+    ) -> None:
+        """F185.5: the folder alone names it, the path after it read for
+        nothing."""
+        recipes = _make(container, name="Recipe box")
+        _make(container, name="Bike log")
+        link = f"{test_settings.baseurl}/projects/{recipes.slug}{path}"
+
+        assert container.project_service().at_address(link) is recipes
+
+    def test_a_links_draft_folder_names_its_project_after_create(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        test_settings: Settings,
+    ) -> None:
+        draft = _drafted(container, session, person)
+        link = f"{test_settings.baseurl}/projects/draft-{draft.number}/project"
+        _create(container, draft.id)
+
+        assert container.project_service().at_address(link) is draft
+
+    @pytest.mark.parametrize(
+        "link",
+        [
+            pytest.param(
+                "https://pilot.example.com/projects/bike-log", id="another-stage"
+            ),
+            pytest.param("{base}/projects/recipe-box", id="no-project-of-the-folder"),
+            pytest.param("{base}/projects/", id="no-folder"),
+            pytest.param("{base}/settings", id="no-projects-page"),
+        ],
+    )
+    def test_a_link_that_names_no_project_is_not_found(
+        self, container: ServiceContainer, test_settings: Settings, link: str
+    ) -> None:
+        _make(container, name="Bike log")
+        address = link.format(base=test_settings.baseurl)
+
+        with pytest.raises(RecordNotFoundException) as raised:
+            container.project_service().at_address(address)
+
+        assert raised.value.message == f"Project {address} was not found"
+
 
 @pytest.mark.usefixtures("person")
 class TestCreate:

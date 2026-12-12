@@ -3583,7 +3583,7 @@
         "description": "A conversation's opening: the project and the caller's first message.",
         "properties": {
           "address": {
-            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
             "examples": [
               "recipe-box"
             ],
@@ -11599,7 +11599,7 @@
         "description": "Which items of a project's index: the project by its address, the open\nitems or every one, and of one kind or of any.",
         "properties": {
           "address": {
-            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
             "examples": [
               "recipe-box",
               "draft-7"
@@ -19270,7 +19270,7 @@
         "description": "An address of a project, as a page's URL names it.",
         "properties": {
           "address": {
-            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
             "examples": [
               "recipe-box",
               "draft-7"
@@ -32969,9 +32969,10 @@
             "title": "End Line"
           },
           "path": {
-            "description": "The file's path from the tree's root, as `recipe-box/items/3-the-palette.md` is; one that starts with `/` or climbs above the root is refused",
+            "description": "The file's path from the tree's root, as `recipe-box/items/3-the-palette.md` is; one that starts with `/` or climbs above the root is refused; a link of the stage's in its place reads the file that holds what it names",
             "examples": [
-              "recipe-box/timeline.json"
+              "recipe-box/timeline.json",
+              "https://pilot.example.com/projects/recipe-box/items/3-the-palette"
             ],
             "minLength": 1,
             "title": "Path",
@@ -43169,12 +43170,12 @@
         "operationId": "get__api_projects_head",
         "parameters": [
           {
-            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
             "in": "query",
             "name": "address",
             "required": true,
             "schema": {
-              "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+              "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
               "examples": [
                 "recipe-box",
                 "draft-7"
@@ -43242,7 +43243,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Read the head of the project an address names: its slug, a draft's `draft-<number>`, still its project's after Create project, or its id.",
+        "summary": "Read the head of the project an address names: its slug, a draft's `draft-<number>`, still its project's after Create project, its id, or a link of the stage's, by its folder.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -43253,12 +43254,12 @@
         "operationId": "get__api_projects_items",
         "parameters": [
           {
-            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
             "in": "query",
             "name": "address",
             "required": true,
             "schema": {
-              "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+              "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
               "examples": [
                 "recipe-box",
                 "draft-7"
@@ -43383,12 +43384,12 @@
         "operationId": "get__api_projects_lookup",
         "parameters": [
           {
-            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+            "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
             "in": "query",
             "name": "address",
             "required": true,
             "schema": {
-              "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, or the project's id; an address that reads as an id is one",
+              "description": "The project's slug, a draft's `draft-<number>`, which goes on naming its project once Create project has given it its slug, the project's id, or a link of the stage's to it or to a thing of it, whose folder names it; an address that reads as an id is one",
               "examples": [
                 "recipe-box",
                 "draft-7"
@@ -43456,7 +43457,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Find the project an address names, a page's URL: its slug, a draft's `draft-<number>`, still its project's after Create project, or its id; answered with the address its pages take now.",
+        "summary": "Find the project an address names, a page's URL: its slug, a draft's `draft-<number>`, still its project's after Create project, its id, or a link of the stage's, by its folder; answered with the address its pages take now.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -51029,18 +51030,19 @@
     },
     "/api/tree/text": {
       "get": {
-        "description": "Returns:     200: The lines read, with the whole file's hash and line count     400: No path is given, a line number is under 1, a tail is asked with         a range, or the path leaves the tree     401: No one is signed in     403: The caller lacks the editor role     404: Nothing is at the path     409: The path is a directory's, the file is not UTF-8 text, or it is         read whole and is over 128 KB",
+        "description": "Returns:     200: The lines read, with the whole file's hash and line count     400: No path is given, a line number is under 1, a tail is asked with         a range, or the path leaves the tree     401: No one is signed in     403: The caller lacks the editor role     404: Nothing is at the path, or the link names nothing     409: The path is a directory's, the link names what no file holds,         the file is not UTF-8 text, or it is read whole and is over 128 KB",
         "operationId": "get__api_tree_text",
         "parameters": [
           {
-            "description": "The file's path from the tree's root, as `recipe-box/items/3-the-palette.md` is; one that starts with `/` or climbs above the root is refused",
+            "description": "The file's path from the tree's root, as `recipe-box/items/3-the-palette.md` is; one that starts with `/` or climbs above the root is refused; a link of the stage's in its place reads the file that holds what it names",
             "in": "query",
             "name": "path",
             "required": true,
             "schema": {
-              "description": "The file's path from the tree's root, as `recipe-box/items/3-the-palette.md` is; one that starts with `/` or climbs above the root is refused",
+              "description": "The file's path from the tree's root, as `recipe-box/items/3-the-palette.md` is; one that starts with `/` or climbs above the root is refused; a link of the stage's in its place reads the file that holds what it names",
               "examples": [
-                "recipe-box/timeline.json"
+                "recipe-box/timeline.json",
+                "https://pilot.example.com/projects/recipe-box/items/3-the-palette"
               ],
               "minLength": 1,
               "title": "Path",
@@ -51175,7 +51177,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Read a file of the tree as text, its lines numbered: whole up to 128 KB, or a line range or a tail of a file of any size, cut at 2,000 lines and 128 KB.",
+        "summary": "Read a file of the tree as text, by its path or by a link of the stage's, which names the file that holds what its path names (F185.5), its lines numbered: whole up to 128 KB, or a line range or a tail of a file of any size, cut at 2,000 lines and 128 KB.",
         "tags": [],
         "x-required-role": "editor"
       }

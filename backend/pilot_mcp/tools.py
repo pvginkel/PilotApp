@@ -141,10 +141,13 @@ ProjectRef = Annotated[
     Field(
         min_length=1,
         description=(
-            "The project's id or its folder: `draft-<number>` while it is a"
-            " draft, its slug once it is created. A draft's folder does not"
-            " survive Create project, which gives the project its slug: hold a"
-            " draft by its id across it"
+            "The project's id, its folder or a link: the folder is"
+            " `draft-<number>` while it is a draft, its slug once it is created;"
+            " a link of Pilot's, `https://<stage>/projects/<folder>/…`, to the"
+            " project or to any thing of it, names it by its folder. A draft's"
+            " folder given alone does not survive Create project, which gives"
+            " the project its slug, where a link's goes on naming the project:"
+            " hold a draft by its id or a link across it"
         ),
     ),
 ]
@@ -197,8 +200,9 @@ FilePath = Annotated[
         min_length=1,
         description=(
             "The file's path from the root of the projects' files (e.g."
-            " `draft-7/timeline.json`): a project's folder, then the path in it."
-            " A path that starts with `/` or climbs above the root is a"
+            " `draft-7/timeline.json`): a project's folder, then the path in it;"
+            " or a link of Pilot's, for the file that holds what it names. A path"
+            " that starts with `/` or climbs above the root is a"
             " `path-outside-projects` error."
         ),
     ),
@@ -1111,7 +1115,8 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
 
     @mcp.tool()
     async def get_project(ctx: Call, project: ProjectRef) -> ProjectHead:
-        """Read the head of a project Pilot manages, by its id or its folder:
+        """Read the head of a project Pilot manages, by its id, its folder or
+        a link:
         its state and status, whether auto pilot is on, whether it is
         unattended, Pilot creating, finishing and archiving it itself, both as
         they stood at its finish once it is finished, its members' handles,
@@ -1119,7 +1124,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         title and environment, its steps in progress and the time it still
         takes as Pilot's app shows it, the count of its open items and its page
         in Pilot's app. It answers no step or note of the plan and no file's
-        content. A project no id or folder names is refused."""
+        content. A project no id, folder or link names is refused."""
         return await api.get_project(_caller(ctx), project)
 
     @mcp.tool()
@@ -1151,7 +1156,8 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
             ),
         ] = LIST_LIMIT_DEFAULT,
     ) -> Items:
-        """List the items of a project Pilot manages, by its id or its folder,
+        """List the items of a project Pilot manages, by its id, its folder or
+        a link,
         in the order they were added: the index of its `timeline.json`. It
         lists the open items alone unless `open` is false. Returns `{items,
         totalCount, limitHit}`: an item has its `seq`, its number among the
@@ -1160,7 +1166,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         a field with nothing to say is left out: an open item has no `done_cause`, an item with no file no
         `path`. `totalCount` counts every item the call lists and `limitHit`
         says whether more remain past this page (page on with `offset`). A
-        project no id or folder names is refused."""
+        project no id, folder or link names is refused."""
         return await api.list_items(
             _caller(ctx),
             project,
@@ -1245,6 +1251,16 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         prefixed (e.g. `"1: line\n2: line\n"`), 1-indexed; `sha256` is the
         hash of the whole file's bytes, whatever was read; `totalCount` counts
         the file's lines.
+
+        A link of Pilot's, `https://<stage>/projects/<folder>/<path>`, given
+        as `path` reads the file that holds what it names: the file
+        `<folder>/<path>.md`; an item's file by the item's number, whichever
+        folder it is in; a block's document; `<folder>/plan.json` for a plan
+        task or a note; an attachment. A draft's folder in a link goes on
+        naming its project after Create project. A link that names nothing is
+        a `not-found` error, and one that names what no file holds, a project,
+        an item with no file, a removed task, a struck note or an ask the
+        draft dropped, a `not-a-file` error saying what it names.
 
         A read that names no range returns the whole file, however many lines,
         up to 128 KB; a larger file is a `file-too-large` error giving its
@@ -1735,7 +1751,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         ctx: Call, project: ProjectRef, text: MessageText
     ) -> Conversation:
         """Open a conversation with Pilot about a project Pilot manages, by
-        its id or its folder, with your first message: Pilot reads `text`
+        its id, its folder or a link, with your first message: Pilot reads `text`
         verbatim and answers it in a turn of its own, which runs on after the
         call returns: read its reply with `get_response`. On a finished project Pilot answers from what it reads
         and changes nothing. Answers the conversation as `get_conversation`
@@ -1745,7 +1761,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         is your environment's: a later session there finds it with
         `list_conversations`, and no other environment's session reaches it.
         Several may be open on one project at once. Refused, with nothing
-        opened: a project no id or folder names, a draft, an archived
+        opened: a project no id, folder or link names, a draft, an archived
         project, a call whose entry for these tools sends no environment, and
         every call while Pilot is updating."""
         return await api.start_conversation(_caller(ctx), project, text)
@@ -1824,8 +1840,9 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
             Field(
                 min_length=1,
                 description=(
-                    "The one project whose conversations to list, by its id or"
-                    " its folder. Omit for every project's."
+                    "The one project whose conversations to list, by its id, its"
+                    " folder or a link, as `start_conversation` takes it. Omit"
+                    " for every project's."
                 ),
             ),
         ] = None,
@@ -1837,7 +1854,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         that project alone. Returns `{conversations}`, each as
         `get_conversation` answers it. No other environment's conversation is
         listed, and a call whose entry for these tools sends no environment
-        lists none. A `project` no id or folder names is refused."""
+        lists none. A `project` no id, folder or link names is refused."""
         return await api.list_conversations(_caller(ctx), project)
 
     @mcp.tool()

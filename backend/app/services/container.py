@@ -700,8 +700,16 @@ class ServiceContainer(containers.DeclarativeContainer):
         attachment_store=attachment_store,
         scope=TreeScope.EVERY,
     )
+    # What a link of Pilot's names, read on the record as it stands (F185,
+    # F186), its links handed out on the stage's public address
+    permalink_service = providers.Factory(
+        PermalinkService, db=db_session, base_url=config.provided.baseurl
+    )
     tree_read_service = providers.Factory(
-        TreeReadService, tree_service=every_tree_service, view_service=view_service
+        TreeReadService,
+        tree_service=every_tree_service,
+        view_service=view_service,
+        permalink_service=permalink_service,
     )
     attach_service = providers.Factory(
         AttachService,
@@ -1031,11 +1039,6 @@ class ServiceContainer(containers.DeclarativeContainer):
         session_uses=session_uses,
     )
     link_service = providers.Factory(LinkService, db=db_session)
-    # What a link of Pilot's names, read on the record as it stands (F185,
-    # F186), its links handed out on the stage's public address
-    permalink_service = providers.Factory(
-        PermalinkService, db=db_session, base_url=config.provided.baseurl
-    )
 
     # The brain's waits, fixed at add and closed by its `done` (F27), and a
     # person's request of one (F27.3); the job service, built at the call,

@@ -17,6 +17,8 @@ from sqlalchemy import LargeBinary, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.engine.documents import PROSE
+from app.engine.paths import PLAN as PLAN_FILE
+from app.engine.paths import attachment_path
 from app.engine.permalinks import (
     ROLE_PATHS,
     UNTITLED,
@@ -97,7 +99,10 @@ class Thing:
     `link` is its full, current link. What else it carries is what its icon
     and its landing read: the item of an item and of a block of its
     document; the block's facts; the task; the note; the role of a Project
-    Document and of the draft a block is of; the attachment.
+    Document and of the draft a block is of; the attachment. `file` is the
+    file of its project's folder that holds it, its path in the folder,
+    which a link to it names (F185.5): none for a project, an item with no
+    file, and what is gone.
     """
 
     kind: ThingKind
@@ -112,6 +117,7 @@ class Thing:
     note: PlanNote | None = None
     role: DocumentRole | None = None
     attachment: Attachment | None = None
+    file: str | None = None
 
 
 @dataclass(frozen=True)
@@ -380,7 +386,9 @@ class _Found:
                 block=LinkedBlock(local_id, None, False),
                 role=DocumentRole.DRAFT,
             )
-        return _block(base, path, text, found, title, role=DocumentRole.DRAFT)
+        return _block(
+            base, path, text, found, title, document.path, role=DocumentRole.DRAFT
+        )
 
     def _items(
         self, asked: set[tuple[uuid.UUID, _ItemAt]]
@@ -548,8 +556,22 @@ def _item(base: str, row: _ItemRow) -> Thing:
     name = _item_name(row)
     path = item_path(item.seq, item.title, None if document is None else document.path)
     return Thing(
-        ThingKind.ITEM, f"{base}/{path}", name, name, _item_words(row), item=item
+        ThingKind.ITEM,
+        f"{base}/{path}",
+        name,
+        name,
+        _item_words(row),
+        item=item,
+        file=_item_file(document),
     )
+
+
+def _item_file(document: Document | None) -> str | None:
+    """The file of an item's document; none for an item with no document,
+    and for a registered one before its text arrives (TD §4.4)."""
+    if document is None or document.published_hash is None:
+        return None
+    return document.path
 
 
 def _item_name(row: _ItemRow) -> str:
@@ -585,7 +607,13 @@ def _item_block(base: str, row: _ItemRow, segment: str) -> Thing | None:
         return None
     path = item_path(row.item.seq, row.item.title, document.path)
     return _block(
-        base, path, document.published_text, found, _item_name(row), item=row.item
+        base,
+        path,
+        document.published_text,
+        found,
+        _item_name(row),
+        document.path,
+        item=row.item,
     )
 
 
@@ -601,6 +629,7 @@ def _block(
     text: str,
     block: dsl.Block,
     document_title: str,
+    file: str,
     *,
     item: Item | None = None,
     role: DocumentRole | None = None,
@@ -632,6 +661,7 @@ def _block(
         ),
         item=item,
         role=role,
+        file=file,
     )
 
 
@@ -647,6 +677,7 @@ def _task(base: str, task: PlanTask, notes: list[PlanNote]) -> Thing:
         _excerpt(words),
         gone=task.removed_at is not None,
         task=task,
+        file=None if task.removed_at is not None else PLAN_FILE,
     )
 
 
@@ -659,6 +690,7 @@ def _note(base: str, note: PlanNote) -> Thing:
         _excerpt(note.content),
         gone=note.deleted_at is not None,
         note=note,
+        file=None if note.deleted_at is not None else PLAN_FILE,
     )
 
 
@@ -681,6 +713,7 @@ def _document(
         title,
         _excerpt(_prose(text)),
         role=role,
+        file=document.path,
     )
 
 
@@ -700,6 +733,7 @@ def _attachment(base: str, attachment: Attachment, prefix: bytes | None) -> Thin
         attachment.title,
         words,
         attachment=attachment,
+        file=attachment_path(attachment),
     )
 
 

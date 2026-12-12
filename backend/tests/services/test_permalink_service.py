@@ -160,6 +160,7 @@ class TestItems:
                     "We sleep four, and the forecast is wet. The tent's size It must "
                     "hold four and their bags.",
                     item=decision,
+                    file="items/1-which-tent.md",
                 )
             ]
             * 4
@@ -226,6 +227,28 @@ class TestItems:
             "The brief Read the plan, then the handbook.",
         )
 
+    def test_an_item_with_no_file_has_none(
+        self,
+        container: ServiceContainer,
+        camp: Project,
+        project_session: models.Session,
+    ) -> None:
+        """F185.5: a work item, and a registered document before its text
+        arrives, are held in no file a link names."""
+        container.record_service().place_work(
+            camp, project_session, "Run slice 033", brief="The brief.\n"
+        )
+        container.document_service().register(
+            camp, project_session, "/work/Camp/Close out.md"
+        )
+
+        work, registered = container.permalink_service().named(
+            [_link("/items/2"), _link("/items/3")]
+        )
+
+        assert work.thing is not None and registered.thing is not None
+        assert (work.thing.file, registered.thing.file) == (None, None)
+
     def test_an_unknown_number_names_nothing_in_its_project(
         self, container: ServiceContainer, camp: Project
     ) -> None:
@@ -263,6 +286,7 @@ class TestBlocks:
                     "It must hold four and their bags.",
                     item=decision,
                     block=LinkedBlock("tent-size", BlockKind.DECISION, False),
+                    file="items/1-which-tent.md",
                 )
             ]
             * 3
@@ -299,6 +323,7 @@ class TestBlocks:
             "The children are welcome.",
             block=LinkedBlock("Q1", BlockKind.QUESTION, False),
             role=DocumentRole.DRAFT,
+            file="project.md",
         )
 
     def test_an_ask_the_draft_dropped_is_gone(
@@ -333,6 +358,7 @@ class TestPlan:
             "Book the site",
             "The lake site. It takes tents. Pay ahead! By card.",
             task=task,
+            file="plan.json",
         )
 
     def test_a_tasks_id_holding_a_hyphen_is_the_longest_part_that_names_one(
@@ -359,18 +385,27 @@ class TestPlan:
         )
 
         assert task is not None and note is not None
-        assert (task.kind, task.name, task.gone, task.task is not None) == (
-            ThingKind.TASK,
-            "Pack the car",
-            True,
-            True,
-        )
-        assert (note.kind, note.link, note.name, note.excerpt, note.gone) == (
+        assert (
+            task.kind,
+            task.name,
+            task.gone,
+            task.task is not None,
+            task.file,
+        ) == (ThingKind.TASK, "Pack the car", True, True, None)
+        assert (
+            note.kind,
+            note.link,
+            note.name,
+            note.excerpt,
+            note.gone,
+            note.file,
+        ) == (
             ThingKind.NOTE,
             _link("/plan/notes/n3-rain"),
             "Rain",
             "Bring tarps.",
             True,
+            None,
         )
 
     def test_a_notes_id_saved_twice_names_the_open_one_else_the_latest_struck(
@@ -400,6 +435,19 @@ class TestPlan:
             .values(deleted_at=datetime(2026, 11, 1, tzinfo=UTC))
         )
         assert _thing(container, _link("/plan/notes/n9")).name == "Second"
+
+    def test_a_task_and_a_note_are_held_in_the_plans_file(
+        self, container: ServiceContainer, camp: Project
+    ) -> None:
+        """F185.5: the file a link to either names."""
+        files = [
+            named.thing and named.thing.file
+            for named in container.permalink_service().named(
+                [_link("/plan/t2"), _link("/plan/notes/n1"), _link("/plan/notes/n3")]
+            )
+        ]
+
+        assert files == ["plan.json"] * 3
 
     def test_a_tasks_status_rides_with_it(
         self, container: ServiceContainer, camp: Project
@@ -434,6 +482,7 @@ class TestProjectDocuments:
             "A weekend by the lake, for the two families. Who comes The children "
             "are welcome.",
             role=DocumentRole.DRAFT,
+            file="project.md",
         )
         assert handbook == Thing(
             ThingKind.DOCUMENT,
@@ -442,6 +491,7 @@ class TestProjectDocuments:
             "House rules",
             "Keep it short.",
             role=DocumentRole.HANDBOOK,
+            file="handbook.md",
         )
         assert journal == Thing(
             ThingKind.DOCUMENT,
@@ -450,6 +500,7 @@ class TestProjectDocuments:
             "Journal",
             None,
             role=DocumentRole.JOURNAL,
+            file="journal.md",
         )
 
     def test_a_draft_has_no_handbook(
@@ -511,6 +562,7 @@ class TestAttachments:
             "Tide chart",
             "High water at six.",
             attachment=chart,
+            file="attachments/2/charts/tide chart.md",
         )
 
     def test_a_text_attachments_words_are_read_from_its_first_bytes_alone(

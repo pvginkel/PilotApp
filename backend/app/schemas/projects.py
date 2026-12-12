@@ -106,8 +106,9 @@ class ProjectLookupQuerySchema(BaseModel):
         min_length=1,
         description=(
             "The project's slug, a draft's `draft-<number>`, which goes on naming "
-            "its project once Create project has given it its slug, or the "
-            "project's id; an address that reads as an id is one"
+            "its project once Create project has given it its slug, the "
+            "project's id, or a link of the stage's to it or to a thing of it, "
+            "whose folder names it; an address that reads as an id is one"
         ),
         examples=["recipe-box", "draft-7"],
     )

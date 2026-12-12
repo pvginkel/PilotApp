@@ -24,7 +24,7 @@ from app.engine.documents import (
     OPENING,
     DocumentService,
 )
-from app.engine.permalinks import addressed, as_id, project_link
+from app.engine.permalinks import addressed, as_id, on_stage, project_link, read
 from app.engine.record import RecordService, autopilot_may_take
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -382,14 +382,18 @@ class ProjectService:
         ]
 
     def at_address(self, address: str) -> Project:
-        """The project at `address`, the name its pages' URLs take
-        (`addressed`).
+        """The project at `address`: the name its pages' URLs take
+        (`addressed`), or a link of the stage's to it or to any thing of it,
+        whose folder names it, the path after it read for nothing (F185.5).
 
         Raises:
             RecordNotFoundException: no project is at the address.
         """
+        link = (
+            read(address, self.base_url) if on_stage(address, self.base_url) else None
+        )
         project = self.db.scalars(
-            select(Project).where(addressed(address))
+            select(Project).where(addressed(address if link is None else link.folder))
         ).one_or_none()
         if project is None:
             raise RecordNotFoundException("Project", address)

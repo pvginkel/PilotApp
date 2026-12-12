@@ -1859,10 +1859,13 @@ class TestAScriptsCall:
 
 _PROJECT = {
     "description": (
-        "The project's id or its folder: `draft-<number>` while it is a draft, its"
-        " slug once it is created. A draft's folder does not survive Create"
-        " project, which gives the project its slug: hold a draft by its id across"
-        " it"
+        "The project's id, its folder or a link: the folder is `draft-<number>`"
+        " while it is a draft, its slug once it is created; a link of Pilot's,"
+        " `https://<stage>/projects/<folder>/…`, to the project or to any thing"
+        " of it, names it by its folder. A draft's folder given alone does not"
+        " survive Create project, which gives the project its slug, where a"
+        " link's goes on naming the project: hold a draft by its id or a link"
+        " across it"
     ),
     "minLength": 1,
     "title": "Project",
@@ -2409,7 +2412,8 @@ PROJECTS_SURFACE = {
             "title": "ProjectHead",
             "type": "object",
         },
-        "Read the head of a project Pilot manages, by its id or its folder: its"
+        "Read the head of a project Pilot manages, by its id, its folder or a"
+        " link: its"
         " state and status, whether auto pilot is on, whether it is unattended,"
         " Pilot creating, finishing and archiving it itself, both as they stood at"
         " its finish once it is finished, its members' handles, where"
@@ -2417,22 +2421,12 @@ PROJECTS_SURFACE = {
         " and environment, its steps in progress and the time it still takes as"
         " Pilot's app shows it, the count of its open items and its page in"
         " Pilot's app. It answers no step or note of the plan and no file's"
-        " content. A project no id or folder names is refused.",
+        " content. A project no id, folder or link names is refused.",
     ),
     "list_items": (
         {
             "properties": {
-                "project": {
-                    "description": (
-                        "The project's id or its folder: `draft-<number>` while it is a"
-                        " draft, its slug once it is created. A draft's folder does not"
-                        " survive Create project, which gives the project its slug: hold a"
-                        " draft by its id across it"
-                    ),
-                    "minLength": 1,
-                    "title": "Project",
-                    "type": "string",
-                },
+                "project": _PROJECT,
                 "open": {
                     "default": True,
                     "description": (
@@ -2623,8 +2617,8 @@ PROJECTS_SURFACE = {
             "type": "object",
         },
         (
-            "List the items of a project Pilot manages, by its id or its"
-            " folder, in the order they were added: the index of its"
+            "List the items of a project Pilot manages, by its id, its folder or"
+            " a link, in the order they were added: the index of its"
             " `timeline.json`. It lists the open items alone unless `open` is"
             " false. Returns `{items, totalCount, limitHit}`: an item has its"
             " `seq`, its number among the project's items, its `kind`, its"
@@ -2633,7 +2627,7 @@ PROJECTS_SURFACE = {
             " is left out: an open item has no `done_cause`, an item with no"
             " file no `path`. `totalCount` counts every item the call lists and"
             " `limitHit` says whether more remain past this page (page on with"
-            " `offset`). A project no id or folder names is refused."
+            " `offset`). A project no id, folder or link names is refused."
         ),
     ),
     "list_files": (
@@ -2747,8 +2741,9 @@ PROJECTS_SURFACE = {
                 "path": {
                     "description": (
                         "The file's path from the root of the projects' files (e.g."
-                        " `draft-7/timeline.json`): a project's folder, then the path in it."
-                        " A path that starts with `/` or climbs above the root is a"
+                        " `draft-7/timeline.json`): a project's folder, then the path in it;"
+                        " or a link of Pilot's, for the file that holds what it names. A"
+                        " path that starts with `/` or climbs above the root is a"
                         " `path-outside-projects` error."
                     ),
                     "minLength": 1,
@@ -2856,7 +2851,17 @@ PROJECTS_SURFACE = {
             " limitHit, lineCut}`: `content` has the file's own line numbers"
             ' prefixed (e.g. `"1: line\\n2: line\\n"`), 1-indexed; `sha256` is the'
             " hash of the whole file's bytes, whatever was read; `totalCount`"
-            " counts the file's lines. A read that names no range returns the"
+            " counts the file's lines. A link of Pilot's,"
+            " `https://<stage>/projects/<folder>/<path>`, given as `path` reads the"
+            " file that holds what it names: the file `<folder>/<path>.md`; an"
+            " item's file by the item's number, whichever folder it is in; a"
+            " block's document; `<folder>/plan.json` for a plan task or a note; an"
+            " attachment. A draft's folder in a link goes on naming its project"
+            " after Create project. A link that names nothing is a `not-found`"
+            " error, and one that names what no file holds, a project, an item"
+            " with no file, a removed task, a struck note or an ask the draft"
+            " dropped, a `not-a-file` error saying what it names. A read that"
+            " names no range returns the"
             " whole file, however many lines, up to 128 KB; a larger file is a"
             " `file-too-large` error giving its line count. A line range"
             " (`start_line`..`end_line`) or a tail (`tail_lines`, the last N"
@@ -3474,8 +3479,8 @@ PROJECTS_SURFACE = {
             "type": "object",
         },
         _CONVERSATION,
-        "Open a conversation with Pilot about a project Pilot manages, by its id"
-        " or its folder, with your first message: Pilot reads `text` verbatim and"
+        "Open a conversation with Pilot about a project Pilot manages, by its id,"
+        " its folder or a link, with your first message: Pilot reads `text` verbatim and"
         " answers it in a turn of its own, which runs on after the call returns:"
         " read its reply with `get_response`. On a finished project Pilot answers"
         " from what it reads and changes"
@@ -3485,7 +3490,7 @@ PROJECTS_SURFACE = {
         " conversation tools take as `conversation`. It is your environment's: a"
         " later session there finds it with `list_conversations`, and no other"
         " environment's session reaches it. Several may be open on one project at"
-        " once. Refused, with nothing opened: a project no id or folder names, a"
+        " once. Refused, with nothing opened: a project no id, folder or link names, a"
         " draft, an archived project, a call whose entry for these tools sends no"
         " environment, and every call while Pilot is updating.",
     ),
@@ -3620,8 +3625,9 @@ PROJECTS_SURFACE = {
                     "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
                     "default": None,
                     "description": (
-                        "The one project whose conversations to list, by its id or"
-                        " its folder. Omit for every project's."
+                        "The one project whose conversations to list, by its id, its"
+                        " folder or a link, as `start_conversation` takes it. Omit"
+                        " for every project's."
                     ),
                     "title": "Project",
                 }
@@ -3653,7 +3659,7 @@ PROJECTS_SURFACE = {
         " project alone. Returns `{conversations}`, each as `get_conversation`"
         " answers it. No other environment's conversation is listed, and a call"
         " whose entry for these tools sends no environment lists none. A `project`"
-        " no id or folder names is refused.",
+        " no id, folder or link names is refused.",
     ),
     "interrupt": (
         {**_ONE_CONVERSATION, "title": "interruptArguments"},
@@ -5792,7 +5798,10 @@ PROJECTS_INSTRUCTIONS = (
     " and how it went, and the index of where each repository of the fleet"
     " sits, start a project, and talk to Pilot about one. Load the skill"
     " `kubecoder:pilot-usage` before you use them: it maps a project's files"
-    " and says which of them answers which question."
+    " and says which of them answers which question. A link of"
+    " Pilot's, `https://<stage>/projects/<folder>/<path>`, names a project by its"
+    " folder and a thing of it by its path: hand it to any tool that asks for a"
+    " project, and to `read_file` for the file that holds the thing."
 )
 
 _FLEETS = "find_repositories"
@@ -5892,6 +5901,47 @@ class TestTheProjectsSurface:
 
         assert re.search(r"\bthe fleet's repositories\b", first), first
         assert "Pilot manages" not in first
+
+    def test_every_tool_that_takes_a_project_takes_a_link(self) -> None:
+        """F185.5, F150.4: a tool built later that takes a project takes a
+        link too."""
+        taking = {
+            tool: arguments["properties"]["project"]["description"]
+            for tool, (arguments, _, _) in PROJECTS_SURFACE.items()
+            if "project" in arguments["properties"]
+        }
+
+        assert sorted(taking) == [
+            "get_project",
+            "list_conversations",
+            "list_items",
+            "start_conversation",
+        ]
+        assert [tool for tool, said in taking.items() if " a link" not in said] == []
+
+    def test_read_file_alone_of_the_file_tools_takes_a_link(self) -> None:
+        """F185.5: `list_files` and `find_files` take none."""
+        said = {
+            tool: " ".join(_texts(PROJECTS_SURFACE[tool][0]))
+            for tool in ("read_file", "list_files", "find_files")
+        }
+
+        assert {tool: "a link" in text for tool, text in said.items()} == {
+            "read_file": True,
+            "list_files": False,
+            "find_files": False,
+        }
+
+    def test_the_instructions_say_where_a_link_goes_in_one_line(self) -> None:
+        """F185.5, F150.3."""
+        _, line = PROJECTS_INSTRUCTIONS.split(" which question. ")
+
+        assert line == (
+            "A link of Pilot's, `https://<stage>/projects/<folder>/<path>`, names a"
+            " project by its folder and a thing of it by its path: hand it to any"
+            " tool that asks for a project, and to `read_file` for the file that"
+            " holds the thing."
+        )
 
     def test_the_words_are_the_outsides(self) -> None:
         said = [PROJECTS_INSTRUCTIONS]

@@ -67,8 +67,14 @@ class TreeTextQuerySchema(BaseModel):
 
     path: str = Field(
         min_length=1,
-        description=f"The file's path {_PATH}",
-        examples=["recipe-box/timeline.json"],
+        description=(
+            f"The file's path {_PATH}; a link of the stage's in its place reads "
+            "the file that holds what it names"
+        ),
+        examples=[
+            "recipe-box/timeline.json",
+            "https://pilot.example.com/projects/recipe-box/items/3-the-palette",
+        ],
     )
     start_line: int | None = Field(
         default=None, ge=1, description="The first line to read, from 1"
