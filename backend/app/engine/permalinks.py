@@ -11,7 +11,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from sqlalchemy import ColumnElement, false
 
-from app.engine.paths import DRAFT_FOLDER, DRAFT_NUMBER_MAX, folder, item_file, slug
+from app.engine.paths import DRAFT_FOLDER, DRAFT_NUMBER_MAX, folder, item_file, slug_of
 from app.models import Project
 from app.models.reference import DocumentRole
 
@@ -57,7 +57,7 @@ def project_link(base_url: str, project: Project) -> str:
 def with_slug(key: str, title: str | None) -> str:
     """`key`, percent-encoded, then a hyphen and the slug of `title`; the key
     alone where the title gives no slug."""
-    named = "" if title is None else slug(title, LINK_SLUG_LENGTH)
+    named = "" if title is None else slug_of(title, LINK_SLUG_LENGTH)
     encoded = quote(key, safe="")
     return f"{encoded}-{named}" if named else encoded
 

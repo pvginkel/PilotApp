@@ -50,15 +50,15 @@ def attachment_path(attachment: Attachment) -> str:
     return f"attachments/{attachment.batch}/{attachment.filename}"
 
 
-def slug(name: str, most: int) -> str:
+def slug_of(name: str, most: int) -> str:
     """`name`'s ASCII letters and digits, lower case, joined by hyphens, cut
     at a hyphen to at most `most` characters; empty where it has none."""
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    joined = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
-    if len(joined) <= most:
-        return joined
-    cut = joined[: most + 1]
-    return cut.rsplit("-", 1)[0] if "-" in cut else joined[:most]
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+    if len(slug) <= most:
+        return slug
+    cut = slug[: most + 1]
+    return cut.rsplit("-", 1)[0] if "-" in cut else slug[:most]
 
 
 def item_file(folder: str, seq: int, name: str) -> str:
@@ -66,7 +66,7 @@ def item_file(folder: str, seq: int, name: str) -> str:
     slug `name`'s: `items/` by the title Pilot's own was added with, `inbox/`
     by a registered document's file name, `briefs/` by the title of the work
     item whose brief it holds."""
-    named = slug(name, FILE_SLUG_LENGTH)
+    named = slug_of(name, FILE_SLUG_LENGTH)
     return f"{folder}/{seq}-{named}.md" if named else f"{folder}/{seq}.md"
 
 
