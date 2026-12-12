@@ -955,6 +955,8 @@ class TestTheNextRun:
         chats: StandaloneChatService,
         person: User,
     ) -> None:
+        """D333: Claude never saw the message before, so the same person's
+        is named again."""
         first = _first(chats, person)
         run = _read(session, first.session_id)
         run.state_code = SessionState.FAILED
@@ -964,6 +966,7 @@ class TestTheNextRun:
         turn = chats.send(_chat_of(session, run.id).id, person, "Again")
 
         assert _read(session, turn.session_id).conversation_id is None
+        assert turn.message == "The message, from ada:\nAgain"
 
 
 class TestTheChatsConversation:
@@ -2463,8 +2466,9 @@ class TestChatWithPilot:
         person: User,
         the_store: Environment,
     ) -> None:
-        """DB 168, 677: its first run never came up, so the chat has no
-        conversation to resume."""
+        """DB 168, 677, D333: its first run never came up, so the chat has no
+        conversation to resume, and the brief names its sender, the same
+        person's included."""
         container.controller_outage().call_unanswered()
         first = _to_pilot(chats, person)
         chat_id = _chat_id(session, first.session_id)
@@ -2475,7 +2479,7 @@ class TestChatWithPilot:
         turn = chats.send(chat_id, person, "Again")
 
         assert _read(session, turn.session_id).conversation_id is None
-        assert turn.message == _brief(turn.started_at, "Again")
+        assert turn.message == _brief(turn.started_at, "The message, from ada:\nAgain")
 
     def test_its_title_never_reads_its_brief(
         self,

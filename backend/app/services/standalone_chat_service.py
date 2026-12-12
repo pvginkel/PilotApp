@@ -33,12 +33,13 @@ flight, its start held or under way among them, is refused, "a turn is in
 flight", with nothing written or held.
 
 A Turn's message is the person's words, after the line `The message, from
-<handle>:` where it is the chat's first message with an author or its author
-is not the previous one's, across its runs; the line names no standing, and
-the message quotes nothing (DB 677). The first Turn of a Pilot chat's run
-that starts its conversation afresh, its first run's or one after runs that
-never came up, carries the Pilot chat's brief before it
-(`brief_service.pilot_chat`; F181.3); a run that resumes the conversation
+<handle>:` where the chat has no conversation to resume, so that a session
+that starts afresh names its sender whoever sent the message before (D333),
+or where its author is not the previous one's, across its runs; the line
+names no standing, and the message quotes nothing (DB 677). The first Turn
+of a Pilot chat's run that starts its conversation afresh, its first run's
+or one after runs that never came up, carries the Pilot chat's brief before
+it (`brief_service.pilot_chat`; F181.3); a run that resumes the conversation
 sends none (F181.4). Every message moves the chat's `last_message_at` (DB
 682). What the browsers are told is Chat's own
 (`standalone_chat_use.chat_changed`).
@@ -602,9 +603,11 @@ class StandaloneChatService:
         return turn
 
     def _message(self, chat: StandaloneChat, person: User, words: str) -> str:
-        """`person`'s `words`, after the line naming them where the chat's
-        latest Turn with an author, across its runs, is another's or there is
-        none (DB 677)."""
+        """`person`'s `words`, after the line naming them where the chat has
+        no conversation to resume, or where its latest Turn with an author,
+        across its runs, is another's or there is none (DB 677; D333)."""
+        if chat.conversation_id is None:
+            return f"{message_from(person)}\n{words}"
         previous = self.db.scalar(
             select(Turn.author_user_id)
             .join(StandaloneChatRun, StandaloneChatRun.id == Turn.session_id)

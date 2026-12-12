@@ -116,10 +116,12 @@ the store: chats in every other environment go on. A message whose send began be
 was made lands with its run's start held at the gate. An unknown chat is a `404`.
 
 **The sender's line.** A Turn's message is the person's words after the line `The message, from
-<handle>:` where the chat's latest Turn with an author, across all its runs, is another person's or
-there is none, and the words alone otherwise. The line names no standing: a chat on no project has
-no members. The message quotes no item. The Turn's `words`, and so its `send` record, are the words
-alone.
+<handle>:` where the chat has no conversation to resume, or where the chat's latest Turn with an
+author, across all its runs, is another person's or there is none, and the words alone otherwise. So
+the first message of a run that starts afresh, after runs that never came up, names its sender even
+where the same person sent the message before, which Claude never saw (D333). The line names no
+standing: a chat on no project has no members. The message quotes no item. The Turn's `words`, and
+so its `send` record, are the words alone.
 
 **A chat with Pilot's brief.** The first Turn of a chat with Pilot's run that starts its
 conversation afresh, its first run's or one after runs that never came up, carries the brief before
@@ -128,8 +130,8 @@ PilotProjects' chat skill; `Pilot's brief · a chat with Pilot · <UTC stamp>`, 
 the line that it reads only, ``You read only — no `pilot-store`, nothing under `/work` you can
 write. Answer from the tree, the records and the fleet tools; what you would change, say so and
 name where it is done, the project's chat or the person.``; then the message, its sender's line
-where it has one. It carries no project's state, no handbook and no switch. A run that resumes the
-conversation is sent no brief.
+always before the words, since the chat has no conversation to resume. It carries no project's
+state, no handbook and no switch. A run that resumes the conversation is sent no brief.
 
 ## Stop
 
