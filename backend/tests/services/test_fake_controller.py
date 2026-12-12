@@ -121,6 +121,7 @@ class TestFakeController:
             "remove-file",
             "session-env",
             "busy",
+            "title-session",
             "play",
             "finish",
             "write-log",
@@ -585,6 +586,59 @@ class TestFakeController:
         )
 
         assert fake.session("env-1", "claude-1").session_id == "conversation-1"
+
+    def test_a_sessions_title_is_its_name_until_it_is_sent_a_prompt(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        """The worker's fallback where nothing resolves."""
+        fake.add_environment("env-1", status="running")
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+
+        snapshot = http.get(
+            "/environments/env-1/sessions/claude-1", headers=BEARER
+        ).get_json()
+
+        assert snapshot["title"] == "claude-1"
+
+    def test_a_sessions_title_is_its_last_prompt_whole(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+        for message in ("Check the badge.", "And then\nthe header."):
+            http.post(
+                "/environments/env-1/sessions/headless/claude-1/messages",
+                json={"message": message},
+                headers=BEARER,
+            )
+            fake.finish("env-1", "claude-1")
+
+        snapshot = http.get(
+            "/environments/env-1/sessions/claude-1", headers=BEARER
+        ).get_json()
+        [view] = http.get("/environments/env-1/sessions", headers=BEARER).get_json()[
+            "sessions"
+        ]
+
+        assert snapshot["title"] == view["title"] == "And then\nthe header."
+
+    def test_a_title_set_comes_before_the_prompts_until_it_is_cleared(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+        http.post(
+            "/environments/env-1/sessions/headless/claude-1/messages",
+            json={"message": "Check the badge."},
+            headers=BEARER,
+        )
+
+        fake.title_session("env-1", "claude-1", "Badge renders twice")
+        titled = fake.session("env-1", "claude-1").snapshot()["title"]
+        fake.title_session("env-1", "claude-1", None)
+
+        assert titled == "Badge renders twice"
+        assert fake.session("env-1", "claude-1").title == "Check the badge."
 
     def test_a_stopped_environment_holds_no_session(self, fake: FakeController) -> None:
         fake.add_environment("env-1", status="running")

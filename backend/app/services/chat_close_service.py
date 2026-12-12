@@ -168,7 +168,7 @@ class ChatCloseService:
         if (
             cause is None
             or _in_flight(db, session.id)
-            or _close_recorded(db, session.id)
+            or recorded_close(db, session.id) is not None
         ):
             return
         self._records(db).append(session.id, RecordKind.SERVER, payload=_closed(cause))
@@ -292,9 +292,9 @@ def _in_flight(db: Session, session_id: uuid.UUID) -> bool:
     )
 
 
-def _close_recorded(db: Session, session_id: uuid.UUID) -> bool:
-    """Whether the Session has its close's record, its `server` records read
-    newest first a page at a time."""
+def recorded_close(db: Session, session_id: uuid.UUID) -> str | None:
+    """The cause the Session's close's record names, its `server` records
+    read newest first a page at a time; None where it has none."""
     before = None
     while True:
         page = read_records(
@@ -305,8 +305,10 @@ def _close_recorded(db: Session, session_id: uuid.UUID) -> bool:
             limit=_RECORD_PAGE,
             newest_first=True,
         )
-        if any(stored.record.payload.get("type") == CLOSED for stored in page):
-            return True
+        for stored in page:
+            if stored.record.payload.get("type") == CLOSED:
+                cause: str = stored.record.payload["cause"]
+                return cause
         if len(page) < _RECORD_PAGE:
-            return False
+            return None
         before = page[-1].record.seq

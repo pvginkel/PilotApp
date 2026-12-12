@@ -111,6 +111,7 @@ from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.standalone_chat_service import StandaloneChatService
+from app.services.standalone_chat_title import StandaloneChatTitles
 from app.services.standalone_chat_use import StandaloneChatUse
 from app.services.standing_notification_service import (
     StandingNotificationService,
@@ -556,6 +557,13 @@ class ServiceContainer(containers.DeclarativeContainer):
         close_after_seconds=app_config.provided.chat_close_timeout_seconds,
     )
     register_for_background_startup(lambda c: c.chat_close_service())
+
+    # A chat's title read from KubeCoder at its turns' ends (DB 681); its job
+    # registers on the supervisor when built, before STARTUP.
+    standalone_chat_titles = providers.Singleton(
+        StandaloneChatTitles, container=__self__, supervisor=supervisor
+    )
+    register_for_background_startup(lambda c: c.standalone_chat_titles())
     # The send and the relay (design 2 §9); the relay's job registers on the
     # supervisor when built, before STARTUP.
     relay_service = providers.Singleton(

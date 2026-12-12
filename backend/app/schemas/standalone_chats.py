@@ -6,9 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-StandaloneChatChange = Literal["made", "turn_began", "turn_ended"]
+StandaloneChatChange = Literal["made", "turn_began", "turn_ended", "closed", "titled"]
 """What moved in a chat: made by its first Send, a turn of it begun by a later
-send, or a turn of it ended, however it ended."""
+send, a turn of it ended, however it ended, its run closed, or its title
+changed."""
 
 
 class StandaloneChatChangedSchema(BaseModel):

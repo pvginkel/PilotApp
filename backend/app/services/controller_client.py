@@ -322,6 +322,9 @@ class SessionSnapshot(_ControllerModel):
     """A session's status snapshot; the headless fields are null on an interactive one."""
 
     name: str
+    title: str
+    """The worker's display title: the session's transcript's, in Claude
+    Code's own order, else its name; never empty."""
     mode: Literal["interactive", "headless"]
     status: HeadlessStatus | None = None
     turn: int | None = None

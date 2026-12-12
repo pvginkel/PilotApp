@@ -1,6 +1,6 @@
 """A person's message in Chat: a chat's first Send, which makes it, and each
-later message (DB decision 93, assertions 671 to 678, 681, 682; F179.5,
-F180.3, F182.3, F182.11).
+later message; and a person's Stop (DB decision 93, assertions 671 to 678,
+681, 682; F179.5, F180.1, F180.3, F182.3, F182.11).
 
 The first Send makes a chat in an environment in one transaction: the
 Standalone Chat, bound to the environment and the folder the pick yielded,
@@ -29,6 +29,21 @@ is not the previous one's, across its runs; the line names no standing, and
 the message quotes nothing (DB 677). Every message moves the chat's
 `last_message_at` (DB 682). What the browsers are told is Chat's own
 (`standalone_chat_use.chat_changed`).
+
+Anyone's Stop ends the chat's turn in flight where it is, whoever sent its
+message, under the chat's row's lock, as a project chat's Stop ends it
+(`SessionStartService.stop_chat`): a turn running is interrupted once the
+Stop commits, a controller that does not answer letting it run out, and the
+run stays open, its conversation kept. A Stop before the run's Session came
+up, while its start is held, its environment starts or its controller
+session is being created, ends the turn unsent and closes the run at that
+Turn's end (DB 675), the environment's start carrying on; the chat's next
+message starts its next run. A Stop that finds no turn in flight is refused,
+changing nothing.
+
+The close timer may close the open run while a message or a Stop waits on its
+Session's lock, taking no chat's row: a run found closed under that lock is
+none open.
 """
 
 import uuid
@@ -59,6 +74,7 @@ from app.services.session_start_service import SessionStartService
 from app.services.standalone_chat_use import (
     STANDALONE_KIND,
     chat_changed,
+    close_run,
     lock_chat,
 )
 
@@ -70,6 +86,12 @@ SEND = "send a message"
 
 IN_FLIGHT = "a turn is in flight"
 """Why a message is refused while a turn of its chat is in flight (F182.11)."""
+
+STOP = "stop Claude's answer"
+"""The operation a refused Stop names."""
+
+NOT_IN_FLIGHT = "no turn is in flight"
+"""Why a Stop is refused where its chat's answer has ended (F180.1)."""
 
 TITLE_MAX = 200
 """The UTF-16 code units of a prompt's title before it is cut, as KubeCoder
@@ -183,20 +205,12 @@ class StandaloneChatService:
                 start held or under way among them; no controller is
                 configured
         """
-        chat = lock_chat(self.db, chat_id)
-        if chat is None:
-            raise RecordNotFoundException("Standalone chat", str(chat_id))
-        run_id = self.db.scalar(
-            select(StandaloneChatRun.id).where(
-                StandaloneChatRun.standalone_chat_id == chat.id,
-                StandaloneChatRun.closed_at.is_(None),
-            )
-        )
+        chat = self._lock(chat_id)
+        session = self._open_run(chat)
         now = datetime.now(UTC)
-        if run_id is None:
+        if session is None:
             turn = self._run(chat, person, words, now)
         else:
-            session = self.records.lock_session(run_id)
             if in_flight(session):
                 raise InvalidOperationException(SEND, IN_FLIGHT)
             turn = self.relay_service.send(
@@ -209,6 +223,64 @@ class StandaloneChatService:
         chat.last_message_at = turn.started_at
         chat_changed(self.container, chat.id, "turn_began")
         return turn
+
+    def stop(self, chat_id: uuid.UUID, person: User) -> StandaloneChat:
+        """`person`'s Stop of the chat's turn in flight, whoever sent its
+        message, in the caller's transaction, under the chat's row's lock
+        (F180.1): its run's Session `stopped` where it is
+        (`SessionStartService.stop_chat`), a turn running interrupted once
+        this commits and its run left open; one stopped before its Session
+        came up, with no controller session, has its run closed at its
+        stopped Turn's end (DB 675).
+
+        Returns:
+            The chat
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+            InvalidOperationException: No turn of the chat is in flight, or
+                the one in flight was stopped already
+        """
+        chat = self._lock(chat_id)
+        session = self._open_run(chat)
+        if session is None or not in_flight(session):
+            raise InvalidOperationException(STOP, NOT_IN_FLIGHT)
+        came_up = session.controller_session is not None
+        session = self.session_start_service.stop_chat(
+            self.db, session.id, person, STOP
+        )
+        if not came_up:
+            # A Stop of a start ends its Turn.
+            assert session.turn_ended_at is not None
+            close_run(self.container, self.db, session.id, session.turn_ended_at)
+        return chat
+
+    def _lock(self, chat_id: uuid.UUID) -> StandaloneChat:
+        """The chat's row, locked (`lock_chat`).
+
+        Raises:
+            RecordNotFoundException: No chat has the id
+        """
+        chat = lock_chat(self.db, chat_id)
+        if chat is None:
+            raise RecordNotFoundException("Standalone chat", str(chat_id))
+        return chat
+
+    def _open_run(self, chat: StandaloneChat) -> AgentSession | None:
+        """The Session of the chat's open run, locked after the chat's row,
+        which the caller holds; None where none is open, a run the close
+        timer closed while its lock was awaited among them."""
+        run_id = self.db.scalar(
+            select(StandaloneChatRun.id).where(
+                StandaloneChatRun.standalone_chat_id == chat.id,
+                StandaloneChatRun.closed_at.is_(None),
+            )
+        )
+        if run_id is None:
+            return None
+        session = self.records.lock_session(run_id)
+        run = self.db.get_one(StandaloneChatRun, run_id, populate_existing=True)
+        return None if run.closed_at is not None else session
 
     def _run(
         self, chat: StandaloneChat, person: User, words: str, now: datetime

@@ -1598,6 +1598,23 @@ class TestControllerClient:
         snapshot = controller_client.get_session(ENV, session_name)
         assert snapshot.status == "busy"
 
+    def test_a_sessions_snapshot_carries_its_title(
+        self,
+        running: ServedFakeController,
+        controller_client: ControllerClient,
+        session_name: str,
+    ) -> None:
+        """The worker's: its name where nothing resolves, then the last
+        prompt, whole."""
+        untitled = controller_client.get_session(ENV, session_name).title
+
+        controller_client.send_message(ENV, session_name, "Check\nthe badge.")
+
+        assert untitled == session_name
+        assert controller_client.get_session(ENV, session_name).title == (
+            "Check\nthe badge."
+        )
+
     def test_send_message_during_a_turn_is_session_busy(
         self,
         running: ServedFakeController,
@@ -1760,7 +1777,12 @@ class TestControllerClient:
     def test_get_session_holding_an_interactive_session_is_not_found(
         self, health_service: HealthService
     ) -> None:
-        snapshot = {"name": "claude-1", "mode": "interactive", "sessionId": None}
+        snapshot = {
+            "name": "claude-1",
+            "title": "claude-1",
+            "mode": "interactive",
+            "sessionId": None,
+        }
         answer = ("200 OK", [("Content-Type", "application/json")])
         with _scripted(*answer, [json.dumps(snapshot).encode()]) as url:
             client = ControllerClient(url, "t", health_service, ControllerOutage())

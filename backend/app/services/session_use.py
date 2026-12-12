@@ -24,8 +24,8 @@ A use answers, of each of its Sessions:
   or under Pilot's;
 - the brief its start sends, where it is placed with none (`brief`), and the
   rows the release locks before its Session's (`lock_release`);
-- the Blocks a move of it may hand to a person (`sides`), and what follows a
-  failed start of it (`start_failed`);
+- the Blocks a move of it may hand to a person (`sides`), and what a failed
+  start of it writes and what follows it (`start_failed`);
 - what its create is boxed to, and the surface Pilot's server hands it
   (`scope`), its Session Kind's surface read through the use (D067);
 - the rows a send, a resume, a stop, a failed start and a tool call lock
@@ -209,8 +209,10 @@ class SessionUse(ABC):
         return None
 
     def start_failed(self, db: Session, session: AgentSession) -> FollowUp | None:
-        """What follows the failed start of `session`, its Session locked,
-        once the failure commits; None for nothing."""
+        """What the failed start of `session` writes, in the failure's
+        transaction, its Session locked after the rows its use locks before
+        it, its Turn ended; and what follows it once the failure commits,
+        None for nothing. Nothing by default."""
         return None
 
     @abstractmethod
@@ -278,7 +280,8 @@ class SessionUse(ABC):
 
     def closed(self, db: Session, session: AgentSession) -> CloseCause | None:
         """The cause `session` closed with, read afresh; None while it is
-        open, and for a use that never closes."""
+        open, for a use that never closes, and for a close that leaves no
+        Turn in flight and writes no close's record."""
         return None
 
     def close(

@@ -2,9 +2,11 @@
 session seam: the first Send makes the chat, its run, the run's Session and
 its first Turn; a later message goes to the open run or makes the next; the
 run's environment is started for a person; the controller's outage holds a
-turn and never fails it; and what the browsers are told is Chat's own (DB
-decision 93, assertions 671 to 679, 683; F179.4, F179.5, F182.11, F182.13,
-F183.2)."""
+turn and never fails it; and what the browsers are told is Chat's own. A
+chat's life: anyone's Stop, the close on the timer, the resume, a turn that
+cannot start, and the title KubeCoder reports (DB decision 93, assertions
+671 to 679, 681, 683; F179.4 to F179.6, F180.1 to F180.4, F182.6, F182.11,
+F182.13, F183.2)."""
 
 import json
 import threading
@@ -46,20 +48,23 @@ from app.models.reference import (
     UsageWindow,
     UserKind,
 )
-from app.services.chat_close_service import ChatCloseService
+from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
+from app.services.controller_client import ControllerUnreachable
 from app.services.environment_person_start import PersonStart
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
+from app.services.fake_controller import FakeControllerProblem, Issue
 from app.services.pilot_server import PilotServer, unheld_token_hash
-from app.services.relay_service import RelayService
+from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_record_service import read_records
-from app.services.session_start_service import SessionStartService
+from app.services.session_start_service import START_FAILED, SessionStartService
 from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import (
     StandaloneChatService,
     prompt_title,
 )
+from app.services.standalone_chat_title import StandaloneChatTitles
 from app.services.standalone_chat_use import EVENT_NAME, _Told
 from app.services.start_gate import WorkSlots
 from app.services.supervisor import LoopHandle
@@ -84,20 +89,34 @@ WORDS = "Why does the badge render twice?"
 THREAD = "thread-1"
 """Claude Code's conversation a run's first turn named."""
 
+CLOSE_AFTER = 3300
+"""`chat_close_timeout`, in seconds."""
+
+POD_FAILED = "The environment's pod cannot start"
+NO_FOLDER = "cwd /work/Camp does not exist"
+
 
 class _Chats(ServedFakeController):
     """The fake, keeping each headless create's body and each send's
-    message, and running `during_settle` once, as a bring-up's wait is
-    answered."""
+    message; running `during_settle` once, as a bring-up's wait is answered,
+    and `during_create` once, as a headless create is; and refusing each
+    create with `refusal` while it is set."""
 
     def __init__(self, keepalive_seconds: float) -> None:
         super().__init__(keepalive_seconds)
         self.create_bodies: list[dict[str, Any]] = []
         self.sent: list[str] = []
         self.during_settle: Any = None
+        self.during_create: Any = None
+        self.refusal: FakeControllerProblem | None = None
 
     def _create_session(self, request: Request, env_id: str) -> Response:
         self.create_bodies.append(request.get_json(silent=True) or {})
+        hook, self.during_create = self.during_create, None
+        if hook is not None:
+            hook()
+        if self.refusal is not None:
+            raise self.refusal
         return super()._create_session(request, env_id)
 
     def _send(self, request: Request, env_id: str, name: str) -> Response:
@@ -1084,5 +1103,812 @@ class TestTwoSendsMeeting:
                     WORDS,
                     "Two",
                 ]
+        finally:
+            fake.close()
+
+
+def _chat_id(db: DbSession, run_id: uuid.UUID) -> uuid.UUID:
+    return _chat_of(db, run_id).id
+
+
+def _closed_at(db: DbSession, run_id: uuid.UUID) -> datetime | None:
+    return db.get_one(StandaloneChatRun, run_id, populate_existing=True).closed_at
+
+
+def _last(db: DbSession, run_id: uuid.UUID) -> Any:
+    """The run's last record's payload."""
+    return read_records(db, run_id, limit=1, newest_first=True)[0].record.payload
+
+
+def _running(
+    services: tuple[SessionStartService, RelayService],
+    chats: StandaloneChatService,
+    db: DbSession,
+    fake: _Chats,
+    person: User,
+) -> models.Session:
+    """A chat whose second turn runs on its run's headless session, which
+    holds `THREAD`."""
+    run = _idle(services, chats, db, fake, person)
+    chats.send(_chat_id(db, run.id), person, "And the header?")
+    clear_after_commit_callbacks()
+    run = _read(db, run.id)
+    assert run.state_code == SessionState.RUNNING
+    return run
+
+
+@pytest.fixture
+def connection(container: ServiceContainer, person: User) -> Iterator[SSEConnection]:
+    """An open connection of the person's, which hears Chat's events."""
+    manager = container.sse_connection_manager()
+    assert person.subject is not None
+    opened = manager.on_connect("ada-1", person.subject)
+    try:
+        yield opened
+    finally:
+        manager.on_disconnect(opened)
+
+
+class TestStop:
+    """Anyone in the chat ends its turn where it is, whoever sent its
+    message (F180.1; DB 672, 675)."""
+
+    def test_a_running_turn_is_interrupted_and_its_run_stays_open(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        other: User,
+    ) -> None:
+        run = _running(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+
+        chats.stop(chat_id, other)
+
+        assert _told() == [(chat_id, "turn_ended")]
+        clear_after_commit_callbacks()
+        stopped = _read(session, run.id)
+        assert (stopped.state_code, stopped.stopped_by_user_id) == (
+            SessionState.STOPPED,
+            other.id,
+        )
+        assert _closed_at(session, run.id) is None
+        services[1].interrupt(run.id, LoopHandle(f"interrupt:{run.id}"))
+        services[1].relay(run.id, LoopHandle(f"relay:{run.id}"))
+        clear_after_commit_callbacks()
+        assert _read(session, run.id).turn_ended_at is not None
+        assert _chat_of(session, run.id).conversation_id == THREAD
+        assert _closed_at(session, run.id) is None
+
+        turn = chats.send(chat_id, person, "Go on.")
+
+        assert turn.session_id == run.id
+        assert turn.seq == 3
+
+    def test_a_controller_that_does_not_answer_lets_the_turn_run_out(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _running(services, chats, session, fake, person)
+        assert run.controller_session is not None
+        chats.stop(_chat_id(session, run.id), person)
+        clear_after_commit_callbacks()
+        fake.outage()
+
+        services[1].interrupt(run.id, LoopHandle(f"interrupt:{run.id}"))
+
+        fake.outage(on=False)
+        assert fake.session(ENV, run.controller_session).status == "busy"
+        fake.finish(ENV, run.controller_session, "success", "The header too.")
+        services[1].relay(run.id, LoopHandle(f"relay:{run.id}"))
+        ended = _read(session, run.id)
+        assert (ended.state_code, ended.turn_ended_at is not None) == (
+            SessionState.STOPPED,
+            True,
+        )
+        assert _closed_at(session, run.id) is None
+
+    def test_a_held_start_ends_unsent_and_closes_its_run(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        chats: StandaloneChatService,
+        person: User,
+    ) -> None:
+        """DB 675: a Stop before the run's Session came up closes the run at
+        its stopped Turn's end; the chat then reads stopped."""
+        container.controller_outage().call_unanswered()
+        turn = _first(chats, person)
+        chat_id = _chat_id(session, turn.session_id)
+        clear_after_commit_callbacks()
+
+        chats.stop(chat_id, person)
+
+        run = _read(session, turn.session_id)
+        assert run.state_code == SessionState.STOPPED
+        assert session.get_one(Turn, turn.id).ended_at == run.turn_ended_at
+        assert _closed_at(session, run.id) == run.turn_ended_at
+        assert _last(session, run.id) == {"type": STOPPED_UNSENT}
+        assert (
+            session.scalars(
+                select(Hold).where(Hold.session_id == run.id, Hold.ended_at.is_(None))
+            ).all()
+            == []
+        )
+        assert _told() == [(chat_id, "turn_ended"), (chat_id, "closed")]
+
+    def test_one_stopped_while_its_environment_starts_closes_as_the_start_goes_on(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        other: User,
+    ) -> None:
+        turn = _first(chats, person)
+        chat_id = _chat_id(session, turn.session_id)
+        clear_after_commit_callbacks()
+        fake.during_settle = lambda: chats.stop(chat_id, other)
+
+        run = _up(services, session, turn.session_id)
+
+        assert (run.state_code, run.controller_session) == (SessionState.STOPPED, None)
+        assert _closed_at(session, run.id) == run.turn_ended_at
+        assert fake.environment(ENV).status == "running"
+        assert (fake.create_bodies, fake.sent) == ([], [])
+
+    def test_one_stopped_while_its_session_is_created_closes_and_records_none(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """The session the create made is left to the controller's reaper."""
+        turn = _first(chats, person)
+        chat_id = _chat_id(session, turn.session_id)
+        clear_after_commit_callbacks()
+        fake.during_create = lambda: chats.stop(chat_id, person)
+
+        run = _up(services, session, turn.session_id)
+
+        assert (run.state_code, run.controller_session) == (SessionState.STOPPED, None)
+        assert _closed_at(session, run.id) == run.turn_ended_at
+        assert fake.sent == []
+
+    def test_the_next_message_after_one_starts_afresh(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        chats: StandaloneChatService,
+        person: User,
+    ) -> None:
+        container.controller_outage().call_unanswered()
+        first = _first(chats, person)
+        chat_id = _chat_id(session, first.session_id)
+        chats.stop(chat_id, person)
+        container.controller_outage().probe_answered()
+        clear_after_commit_callbacks()
+
+        turn = chats.send(chat_id, person, "Again")
+
+        run = _read(session, turn.session_id)
+        assert run.id != first.session_id
+        assert (run.state_code, run.conversation_id) == (SessionState.STARTING, None)
+
+    def test_one_after_its_session_came_up_leaves_its_run_open(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        chats: StandaloneChatService,
+        person: User,
+    ) -> None:
+        """A start held after its create, its send unanswered, came up."""
+        container.controller_outage().call_unanswered()
+        turn = _first(chats, person)
+        run = _read(session, turn.session_id)
+        run.controller_session = "claude-1"
+        session.flush()
+
+        chats.stop(_chat_id(session, run.id), person)
+
+        assert _read(session, run.id).state_code == SessionState.STOPPED
+        assert _closed_at(session, run.id) is None
+
+    @pytest.mark.parametrize("closed", [False, True])
+    def test_with_no_turn_in_flight_it_is_refused_and_changes_nothing(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        closed: bool,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        if closed:
+            session.get_one(StandaloneChatRun, run.id).closed_at = datetime.now(UTC)
+            session.flush()
+
+        with pytest.raises(
+            InvalidOperationException,
+            match="Cannot stop Claude's answer because no turn is in flight",
+        ):
+            chats.stop(_chat_id(session, run.id), person)
+
+        assert _read(session, run.id).state_code == SessionState.IDLE
+        assert _told() == []
+
+    def test_a_turn_stopped_already_and_still_ending_is_refused(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        other: User,
+    ) -> None:
+        run = _running(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        chats.stop(chat_id, person)
+        clear_after_commit_callbacks()
+
+        with pytest.raises(
+            InvalidOperationException,
+            match="Cannot stop Claude's answer because it was stopped already",
+        ):
+            chats.stop(chat_id, other)
+
+        assert _read(session, run.id).stopped_by_user_id == person.id
+
+    def test_no_chat_has_the_id(
+        self, chats: StandaloneChatService, person: User
+    ) -> None:
+        with pytest.raises(RecordNotFoundException):
+            chats.stop(uuid.uuid4(), person)
+
+
+@pytest.fixture
+def closes(container: ServiceContainer, supervise: Supervise) -> ChatCloseService:
+    """The close timer, `chat_close_timeout` `CLOSE_AFTER`."""
+    supervisor, _ = supervise(container)
+    return ChatCloseService(
+        container=container,
+        supervisor=supervisor,
+        session_streams=container.session_stream_service(),
+        close_after_seconds=CLOSE_AFTER,
+    )
+
+
+def _due(db: DbSession, run: models.Session) -> None:
+    """The run's last turn ended past the timeout."""
+    run.turn_ended_at = datetime.now(UTC) - timedelta(seconds=CLOSE_AFTER + 60)
+    db.flush()
+
+
+class TestTheClose:
+    """The close timer closes an open run `chat_close_timeout` after its last
+    turn's end, ending its controller session, and the chat keeps everything
+    else (F180.2; DB 675)."""
+
+    def test_an_idle_run_past_the_timeout_closes_its_session_ended(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        _due(session, run)
+        clear_after_commit_callbacks()
+
+        closes.run_close_timer(session)
+
+        closed = _read(session, run.id)
+        assert closed.state_code == SessionState.ENDED
+        assert _closed_at(session, run.id) == closed.ended_at
+        assert _last(session, run.id) == {"type": CLOSED, "cause": "timeout"}
+        assert fake.sessions(ENV) == []
+        chat = _chat_of(session, run.id)
+        assert (chat.environment_id, chat.cwd, chat.conversation_id) == (
+            ENV,
+            CWD,
+            THREAD,
+        )
+        assert (chat.model_code, chat.reasoning_effort_code) == (
+            ModelFamily.OPUS,
+            ReasoningEffort.XHIGH,
+        )
+        assert _told() == [(chat_id, "closed")]
+
+    def test_a_run_short_of_the_timeout_or_with_a_turn_in_flight_stays_open(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        idle = _idle(services, chats, session, fake, person)
+        running = _running(services, chats, session, fake, person)
+        _due(session, running)
+
+        closes.run_close_timer(session)
+
+        assert _closed_at(session, idle.id) is None
+        assert _read(session, running.id).state_code == SessionState.RUNNING
+
+    def test_a_controller_that_does_not_answer_leaves_it_open_for_the_next_round(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        _due(session, run)
+        fake.outage()
+
+        with pytest.raises(ControllerUnreachable):
+            closes.run_close_timer(session)
+
+        assert _closed_at(session, run.id) is None
+        fake.outage(on=False)
+        closes.run_close_timer(session)
+        assert _closed_at(session, run.id) is not None
+
+
+class TestTheResume:
+    """After a close, the next message, whoever sends it, makes a new run
+    that resumes the chat's conversation in its environment and folder, on
+    its model and effort (F180.3; DB 673)."""
+
+    def test_the_next_message_resumes_the_conversation_in_a_new_run(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+        other: User,
+    ) -> None:
+        first = _idle(services, chats, session, fake, person)
+        _due(session, first)
+        closes.run_close_timer(session)
+        fake.create_bodies.clear()
+
+        turn = chats.send(_chat_id(session, first.id), other, "Picking this up.")
+        clear_after_commit_callbacks()
+        run = _up(services, session, turn.session_id)
+
+        assert run.id != first.id
+        assert run.state_code == SessionState.RUNNING
+        assert fake.create_bodies == [
+            {
+                "cwd": CWD,
+                "resume": THREAD,
+                "model": "opus",
+                "reasoningEffort": "xhigh",
+            }
+        ]
+        assert fake.sent == [turn.message]
+
+    def test_a_resume_the_controller_refuses_fails_with_its_reason_and_no_fresh_one(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        first = _idle(services, chats, session, fake, person)
+        _due(session, first)
+        closes.run_close_timer(session)
+        fake.create_bodies.clear()
+        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+
+        turn = chats.send(_chat_id(session, first.id), person, "Back again.")
+        clear_after_commit_callbacks()
+        run = _up(services, session, turn.session_id)
+
+        assert run.state_code == SessionState.FAILED
+        error = session.get_one(Turn, turn.id).error
+        assert error is not None and NO_FOLDER in error
+        assert _closed_at(session, run.id) is not None
+        assert [body.get("resume") for body in fake.create_bodies] == [THREAD]
+
+
+class TestATurnThatCannotStart:
+    """It ends at once as a failed Turn with its reason and closes its run;
+    the message stays, and the next one tries again from the start (F180.4;
+    DB 675)."""
+
+    def test_an_environment_whose_start_fails_fails_it_with_the_reason(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """F183.4: an environment that settles in error, the title of its
+        newest error issue. A new chat whose first start fails is made."""
+        fake.settle_starts(ENV, "error", Issue(severity="error", title=POD_FAILED))
+        turn = _first(chats, person)
+        chat_id = _chat_id(session, turn.session_id)
+        clear_after_commit_callbacks()
+
+        run = _up(services, session, turn.session_id)
+
+        failed = session.get_one(Turn, turn.id)
+        assert run.state_code == SessionState.FAILED
+        assert failed.error is not None and POD_FAILED in failed.error
+        assert (failed.words, failed.ended_at) == (WORDS, run.turn_ended_at)
+        assert _closed_at(session, run.id) == failed.ended_at
+        assert _last(session, run.id)["type"] == START_FAILED
+        assert session.get(StandaloneChat, chat_id) is not None
+
+    def test_a_create_kubecoder_refuses_fails_it_with_kubecoders_reason(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        connection: SSEConnection,
+    ) -> None:
+        """A folder no longer in the environment among them, with no repair."""
+        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        turn = _first(chats, person)
+        chat_id = _chat_id(session, turn.session_id)
+        clear_after_commit_callbacks()
+        _changes(connection)
+
+        run = _up(services, session, turn.session_id)
+
+        error = session.get_one(Turn, turn.id).error
+        assert error is not None and NO_FOLDER in error
+        assert _closed_at(session, run.id) is not None
+        assert len(fake.create_bodies) == 1
+        assert _changes(connection) == [
+            (str(chat_id), "turn_ended"),
+            (str(chat_id), "closed"),
+        ]
+
+    def test_the_next_message_tries_again_from_the_start(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        first = _first(chats, person)
+        clear_after_commit_callbacks()
+        _up(services, session, first.session_id)
+        fake.refusal = None
+
+        turn = chats.send(_chat_id(session, first.session_id), person, "Again")
+        clear_after_commit_callbacks()
+        run = _up(services, session, turn.session_id)
+
+        assert run.id != first.session_id
+        assert (run.state_code, run.conversation_id) == (SessionState.RUNNING, None)
+        assert fake.create_bodies[-1] == {
+            "cwd": CWD,
+            "model": "opus",
+            "reasoningEffort": "xhigh",
+        }
+
+    def test_the_controllers_outage_holds_it_and_closes_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        turn = _first(chats, person)
+        clear_after_commit_callbacks()
+        fake.during_settle = fake.outage
+
+        run = _up(services, session, turn.session_id)
+
+        assert run.state_code == SessionState.HELD
+        assert _closed_at(session, run.id) is None
+        assert session.get_one(Turn, turn.id).error is None
+
+
+@pytest.fixture
+def titles(container: ServiceContainer, supervise: Supervise) -> StandaloneChatTitles:
+    supervisor, _ = supervise(container)
+    return StandaloneChatTitles(container=container, supervisor=supervisor)
+
+
+def _title(titles: StandaloneChatTitles, db: DbSession, chat_id: uuid.UUID) -> str:
+    """The chat's title once its read has run, as its loop runs it."""
+    titles.read(chat_id, LoopHandle(f"chat-title:{chat_id}"))
+    return db.get_one(StandaloneChat, chat_id, populate_existing=True).title
+
+
+class TestTheTitle:
+    """Once the first run's first turn has ended with no error, the title is
+    the one KubeCoder reports for the session at each turn's end: the
+    person's words where it is a prompt, never the session's name (DB 681;
+    F179.6, F182.6)."""
+
+    def test_a_title_set_or_generated_is_taken_as_it_reads_and_told(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+        connection: SSEConnection,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, "Badge renders twice")
+        _changes(connection)
+
+        assert _title(titles, session, chat_id) == "Badge renders twice"
+        assert _changes(connection) == [(str(chat_id), "titled")]
+
+        assert _title(titles, session, chat_id) == "Badge renders twice"
+        assert _changes(connection) == []
+
+    def test_a_later_prompt_is_its_persons_words_alone(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+        other: User,
+    ) -> None:
+        """KubeCoder takes the last prompt whole: the sender's line and the
+        words, which Pilot sent."""
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        chats.send(chat_id, other, "And then\nthe header?")
+        clear_after_commit_callbacks()
+        assert run.controller_session is not None
+        assert fake.session(ENV, run.controller_session).title == (
+            "The message, from bo:\nAnd then\nthe header?"
+        )
+
+        assert _title(titles, session, chat_id) == "And then the header?"
+
+    def test_a_prompt_as_kubecoder_titles_it_is_its_persons_words_so_titled(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        words = "Why\n" + "twice " * 40
+        first = _first(chats, person, words)
+        clear_after_commit_callbacks()
+        _up(services, session, first.session_id)
+        run = _answered(services, session, fake, first.session_id)
+        clear_after_commit_callbacks()
+        chat_id = _chat_id(session, run.id)
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, prompt_title(first.message))
+        _chat_of(session, run.id).title = "Retitled meanwhile"
+        session.flush()
+
+        assert _title(titles, session, chat_id) == prompt_title(words)
+
+    def test_the_sessions_name_keeps_the_title(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, run.controller_session)
+
+        assert _title(titles, session, _chat_id(session, run.id)) == WORDS
+
+    def test_a_message_of_the_servers_own_keeps_the_title(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        now = datetime.now(UTC)
+        session.add(
+            Turn(
+                session_id=run.id,
+                seq=2,
+                message="continue",
+                started_at=now,
+                ended_at=now,
+                cause_code=TurnCause.CARRY_ON,
+            )
+        )
+        session.flush()
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, "continue")
+
+        assert _title(titles, session, _chat_id(session, run.id)) == WORDS
+
+    def test_a_failed_first_turn_keeps_the_first_title(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        first = _first(chats, person)
+        clear_after_commit_callbacks()
+        _up(services, session, first.session_id)
+        run = _answered(services, session, fake, first.session_id, error=True)
+        clear_after_commit_callbacks()
+        chat_id = _chat_id(session, run.id)
+        chats.send(chat_id, person, "Once more?")
+        clear_after_commit_callbacks()
+        _answered(services, session, fake, run.id)
+        clear_after_commit_callbacks()
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, "Badge renders twice")
+
+        assert _title(titles, session, chat_id) == WORDS
+
+    def test_before_its_first_turn_ends_nothing_is_read(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        first = _first(chats, person)
+        clear_after_commit_callbacks()
+        run = _up(services, session, first.session_id)
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, "Badge renders twice")
+        fake.calls.clear()
+
+        assert _title(titles, session, _chat_id(session, run.id)) == WORDS
+        assert fake.calls == []
+
+    def test_a_read_that_fails_keeps_the_title(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        titles: StandaloneChatTitles,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        assert run.controller_session is not None
+        fake.title_session(ENV, run.controller_session, "Badge renders twice")
+        fake.outage()
+
+        assert _title(titles, session, _chat_id(session, run.id)) == WORDS
+
+    def test_a_turns_end_asks_for_the_read_once_it_commits(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        titles: StandaloneChatTitles,
+    ) -> None:
+        """The relay's turn end asks; the read runs on a loop of its own."""
+        container.standalone_chat_titles.override(providers.Object(titles))
+        asked: list[uuid.UUID] = []
+        titles.ask = asked.append  # type: ignore[method-assign]
+        try:
+            first = _first(chats, person)
+            clear_after_commit_callbacks()
+            _up(services, session, first.session_id)
+            _answered(services, session, fake, first.session_id)
+        finally:
+            container.standalone_chat_titles.reset_last_overriding()
+
+        assert asked == [_chat_id(session, first.session_id)]
+
+
+class TestATimerCloseMeetingAMessage:
+    def test_a_message_that_waited_on_a_run_the_timer_closed_makes_the_next_run(
+        self, committed_app: Flask, supervise: Supervise
+    ) -> None:
+        """The timer takes no chat's row: the message reads the run anew under
+        its Session's lock."""
+        container = committed_app.container
+        fake = _Chats(keepalive_seconds=0.2)
+        client_of(container, fake)
+        fake.add_environment(ENV, name=ENV_NAME, repo=REPO, status="running")
+        try:
+            services = _services(container, supervise)
+            with scoped_session(container) as db:
+                ada = User(
+                    kind_code=UserKind.PERSON,
+                    subject="subject-ada",
+                    handle="ada",
+                    name="Ada Example",
+                    avatar_slot=1,
+                )
+                db.add(ada)
+                db.flush()
+                ada_id = ada.id
+                run_id = (
+                    _chats(container, services)
+                    .first_send(ada, WORDS, ENV, CWD)
+                    .session_id
+                )
+            services[0].run(run_id, LoopHandle(f"start:{run_id}"))
+            with scoped_session(container) as db:
+                run = db.get_one(models.Session, run_id)
+                assert run.controller_session is not None
+                fake.finish(ENV, run.controller_session, "success", "Done.")
+            services[1].relay(run_id, LoopHandle(f"relay:{run_id}"))
+            with scoped_session(container) as db:
+                chat_id = _chat_id(db, run_id)
+            locked, proceed = threading.Event(), threading.Event()
+
+            def close() -> None:
+                with scoped_session(container) as db:
+                    container.session_record_service().lock_session(run_id)
+                    db.get_one(StandaloneChatRun, run_id).closed_at = datetime.now(UTC)
+                    locked.set()
+                    assert proceed.wait(WAIT_SECONDS)
+
+            def send() -> uuid.UUID:
+                with scoped_session(container) as db:
+                    return (
+                        _chats(container, services)
+                        .send(chat_id, db.get_one(User, ada_id), "Two")
+                        .session_id
+                    )
+
+            closing = in_thread(close)
+            assert locked.wait(WAIT_SECONDS)
+            sending = in_thread(send)
+            wait_until(lambda: lock_waits(container) == 1, "the message waiting")
+            proceed.set()
+            closing.result()
+
+            assert sending.result() != run_id
         finally:
             fake.close()

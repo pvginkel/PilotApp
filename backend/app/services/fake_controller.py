@@ -31,12 +31,16 @@ A headless session takes the lowest free name, as KubeCoder's do, a name freed
 when its session ends or its environment restarts or loses its pod, so that a
 name may come back holding another conversation; the fake numbers its names
 from `claude-1`, where KubeCoder's first is `claude`. A session's conversation
-is the one its create resumed, else the first its lines name.
+is the one its create resumed, else the first its lines name. Its title is the
+worker's, in Claude Code's order: one a test sets, standing for a title set or
+generated, then the last prompt it was sent, whole, then its name.
 
 Simplifications of the real controller: a session keeps the first conversation
 it is bound to, where the worker takes the last id a turn's stream reports, so
-no suite meets a conversation bound anew; an environment that is not `running` holds no
-headless session; `wait=settled` is `wait=ready`, since no setup runs here; the
+no suite meets a conversation bound anew; a title reads the prompts the session
+itself was sent, never its conversation's before a resume, and no summary or first
+prompt; an environment that is not `running` holds no headless session;
+`wait=settled` is `wait=ready`, since no setup runs here; the
 create and the reset answer at once, taking no `wait`; a restart goes from
 `running` to `starting`, with no `stopped` between, and validates no manifest; a
 stop's and a delete's teardown end as they are answered, the pod gone with them;
@@ -495,11 +499,25 @@ class FakeSession:
     served_state: str = "running"
     served_mode: str = "headless"
     """The state and the mode its view reports: ones Pilot may not know."""
+    prompts: list[str] = field(default_factory=list)
+    """The messages it was sent, in order."""
+    set_title: str | None = None
+    """A title a test set, standing for one Claude Code set or generated."""
+
+    @property
+    def title(self) -> str:
+        """The worker's title: a title set, else the last prompt whole, else
+        its name."""
+        if self.set_title:
+            return self.set_title
+        if self.prompts and self.prompts[-1]:
+            return self.prompts[-1]
+        return self.name
 
     def snapshot(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "title": "An example session",
+            "title": self.title,
             "mode": "headless",
             "cwd": self.cwd,
             "lastActivityAt": "2026-01-01T00:00:00Z",
@@ -514,7 +532,7 @@ class FakeSession:
     def view(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "title": "An example session",
+            "title": self.title,
             "state": self.served_state,
             "mode": self.served_mode,
             "cwd": self.cwd,
@@ -722,6 +740,7 @@ class FakeController:
             "remove-file": self.remove_file,
             "session-env": self.session_env,
             "busy": self.busy,
+            "title-session": self.title_session,
             "play": self.play,
             "finish": self.finish,
             "write-log": self.write_log,
@@ -1232,6 +1251,14 @@ class FakeController:
                     409, "conflict", f"session {name} has no turn in flight"
                 )
             self._resolve(session, outcome, result)
+
+    @validate_call
+    def title_session(self, env_id: str, name: str, title: str | None) -> None:
+        """Claude Code set or generated the session's title; None clears it.
+        A `sessions` frame tells it."""
+        with self._changed:
+            self._session(env_id, name).set_title = title
+            self._publish(self._sessions_frame(env_id))
 
     @validate_call
     def write_log(self, env_id: str, name: str, lines: list[str]) -> None:
@@ -1838,6 +1865,7 @@ class FakeController:
                 )
             session.status = "busy"
             session.result = None
+            session.prompts.append(body["message"])
             failure = _spawn_failure(environment, session.box or ())
             self._publish(self._sessions_frame(env_id))
             if failure is not None:
