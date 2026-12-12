@@ -418,6 +418,31 @@ class TestLookupProject:
         assert response.status_code == 404
         assert response.get_json()["error"] == f"Project {address} was not found"
 
+    def test_a_link_finds_the_project_of_its_folder_and_answers_its_address(
+        self, client: FlaskClient, container: ServiceContainer, session: Session
+    ) -> None:
+        """F185.5: a draft's folder in it naming its project after Create."""
+        recipes = session.get_one(Project, _make(container, name="Recipe box"))
+        _sign_in(client)
+        link = f"{BASE_URL}/projects/draft-{recipes.number}/items/2-the-palette"
+
+        response = client.get(LOOKUP, query_string={"address": link})
+
+        assert response.status_code == 200
+        assert response.get_json() == {"id": str(recipes.id), "address": recipes.slug}
+
+    def test_a_link_of_another_stage_is_not_found(
+        self, client: FlaskClient, container: ServiceContainer, session: Session
+    ) -> None:
+        recipes = session.get_one(Project, _make(container, name="Recipe box"))
+        _sign_in(client)
+        link = f"https://pilot.example.com/projects/{recipes.slug}"
+
+        response = client.get(LOOKUP, query_string={"address": link})
+
+        assert response.status_code == 404
+        assert response.get_json()["error"] == f"Project {link} was not found"
+
     @pytest.mark.parametrize("query", [{}, {"address": ""}])
     def test_no_address_is_refused(
         self, client: FlaskClient, query: dict[str, str]
@@ -781,6 +806,20 @@ class TestGetProjectAtAddress:
         )
         assert body["url"] == f"{BASE_URL}/projects/draft-{draft.number}"
 
+    def test_a_link_reads_the_head_of_the_project_of_its_folder(
+        self, client: FlaskClient, container: ServiceContainer, session: Session
+    ) -> None:
+        """F185.5."""
+        recipes = session.get_one(Project, _make(container, name="Recipe box"))
+        _sign_in(client)
+
+        response = client.get(
+            HEAD, query_string={"address": f"{BASE_URL}/projects/{recipes.slug}/plan"}
+        )
+
+        assert response.status_code == 200
+        assert response.get_json() == client.get(f"{PROJECTS}/{recipes.id}").get_json()
+
     def test_a_drafts_folder_goes_on_reading_its_project_once_created(
         self, client: FlaskClient, container: ServiceContainer, session: Session
     ) -> None:
@@ -1012,6 +1051,22 @@ class TestListItemsAtAddress:
         assert [item["path"] for item in response.get_json()["items"]] == [
             f"draft-{draft.number}/items/1-the-palette.md"
         ]
+
+    def test_a_link_names_the_project_of_its_folder(
+        self, client: FlaskClient, container: ServiceContainer, session: Session
+    ) -> None:
+        """F185.5: its paths start from the project's folder as it is now."""
+        recipes = session.get_one(Project, _make(container, name="Recipe box"))
+        _sign_in(client)
+        link = f"{BASE_URL}/projects/draft-{recipes.number}/items/1"
+
+        response = client.get(ITEMS, query_string={"address": link})
+
+        assert response.status_code == 200
+        assert response.get_json() == (
+            client.get(ITEMS, query_string={"address": recipes.slug}).get_json()
+        )
+        assert [item["kind"] for item in response.get_json()["items"]] == ["opening"]
 
     def test_an_archived_projects_items_are_indexed(
         self, client: FlaskClient, container: ServiceContainer, session: Session

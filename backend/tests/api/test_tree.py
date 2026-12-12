@@ -20,6 +20,9 @@ ENTRIES = "/api/tree/entries"
 MATCHES = "/api/tree/matches"
 TEXT = "/api/tree/text"
 
+BASE_URL = "http://localhost:3500"
+"""The app's public address in the suite's settings (`baseurl`)."""
+
 
 @pytest.fixture
 def recipes(client: FlaskClient, container: ServiceContainer, person: Any) -> Project:
@@ -329,6 +332,46 @@ class TestReadText:
         assert (
             response.get_json()["sha256"]
             == container.tree_read_service().text(path, None, None, None).sha256
+        )
+
+    def test_a_link_reads_the_file_that_holds_what_it_names(
+        self, client: FlaskClient, recipes: Project
+    ) -> None:
+        """F185.5: a draft's folder in it naming its project after Create."""
+        link = f"{BASE_URL}/projects/draft-{recipes.number}/project"
+
+        response = client.get(TEXT, query_string={"path": link})
+
+        assert response.status_code == 200
+        assert response.get_json() == (
+            client.get(
+                TEXT, query_string={"path": f"{recipes.slug}/project.md"}
+            ).get_json()
+        )
+
+    def test_a_link_that_names_nothing_is_not_found(
+        self, client: FlaskClient, recipes: Project
+    ) -> None:
+        link = f"{BASE_URL}/projects/{recipes.slug}/items/99"
+
+        response = client.get(TEXT, query_string={"path": link})
+
+        assert response.status_code == 404
+        assert response.get_json()["error"] == (
+            f"Link '{link}' names nothing of the projects Pilot manages [not-found]"
+        )
+
+    def test_a_link_that_names_what_no_file_holds_is_refused(
+        self, client: FlaskClient, recipes: Project
+    ) -> None:
+        link = f"{BASE_URL}/projects/{recipes.slug}"
+
+        response = client.get(TEXT, query_string={"path": link})
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            f"Cannot read '{link}' because it names the project `{recipes.slug}`,"
+            " 'Recipe box', not a file of it [not-a-file]"
         )
 
     def test_a_directory_is_refused(
