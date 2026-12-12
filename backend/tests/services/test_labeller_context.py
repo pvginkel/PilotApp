@@ -11,11 +11,12 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Hold, Turn, User
-from app.models.reference import HoldKind, SessionState, TurnCause
+from app.models import Environment, Hold, Turn, User
+from app.models.reference import HoldKind, SessionState, StandaloneChatKind, TurnCause
 from app.services.container import ServiceContainer
 from app.services.labeller_context import BRIEF_LENGTH
 from app.services.publication_service import PublicationService
+from tests.support.dashboard import chat_run
 from tests.support.publications import STAMP, labelling, whole
 from tests.support.statements import sent
 from tests.support.transcripts import CAMP, OTHER
@@ -173,6 +174,40 @@ class TestTheConversations:
             (clarification.id, "work", AT + timedelta(minutes=2), "example/Camp", True),
             (job.id, "job", AT + timedelta(minutes=5), "example/CampSpecs", False),
         ]
+
+    def test_a_run_of_chats_is_handed_as_a_session_on_no_project(
+        self,
+        session: DbSession,
+        publications: PublicationService,
+        environment: Environment,
+    ) -> None:
+        """A chat in an environment's run and a chat with Pilot's, each on
+        its conversation, in a repository of no Work and no Project."""
+        in_one = _made(
+            session,
+            chat_run(session, StandaloneChatKind.ENVIRONMENT, environment.id, CAMP),
+            0,
+        )
+        with_pilot = _made(
+            session,
+            chat_run(session, StandaloneChatKind.PILOT, environment.id, OTHER),
+            1,
+        )
+
+        handed = {
+            conversation: [
+                (run.id, run.kind, run.created_at, run.repo, run.clarification)
+                for run in _conversation(publications, conversation).sessions
+            ]
+            for conversation in (CAMP, OTHER)
+        }
+
+        assert handed == {
+            CAMP: [(in_one.id, "standalone", AT, None, False)],
+            OTHER: [
+                (with_pilot.id, "standalone", AT + timedelta(minutes=1), None, False)
+            ],
+        }
 
     def test_a_sessions_brief_is_its_first_turn_no_person_wrote_cut_short(
         self,

@@ -18,13 +18,21 @@ from app.dashboard.dimensions import (
     version_dimension,
     version_keys,
 )
-from app.models import Component, Project, User, WorkUnitKindNesting
-from app.models.reference import ChatKind, SessionState, TurnCause, WorkTrigger
+from app.models import Component, Environment, Project, User, WorkUnitKindNesting
+from app.models.reference import (
+    ChatKind,
+    SessionState,
+    StandaloneChatKind,
+    TurnCause,
+    WorkTrigger,
+)
 from app.services.container import ServiceContainer
+from tests.support import transcripts
 from tests.support.dashboard import (
     ZONE,
     Record,
     catalogue,
+    chat_run,
     labelled,
     named,
     read,
@@ -382,17 +390,66 @@ class TestPilotsAttributes:
             ("chat", "conversation", "conversation"),
         ]
 
+    def test_a_call_of_chats_is_on_no_project_in_its_sitting_under_chat(
+        self, session: DbSession, held: Record, environment: Environment
+    ) -> None:
+        """A Call a run of Chat's launched shows on no project, in the
+        sitting it fell in, under Chat's source and its chat's kind, never
+        outside Pilot or under Pilot's chats (F182.14)."""
+        at = STARTED + timedelta(days=1, hours=1)
+        run = chat_run(session, StandaloneChatKind.PILOT, environment.id, "chatting")
+        turn_at(session, run, at)
+        read_under = session.scalars(select(models.ComponentVersion)).first()
+        assert read_under is not None
+        thread = transcripts.transcript(
+            session,
+            read_under,
+            session_id="chatting",
+            first_call_at=at,
+            last_call_at=at,
+        )
+        start = transcripts.launch(session, thread, session_id=run.id, turn_seq=1)
+        transcripts.call(session, thread, 1, completed_at=at, launch_id=start.id)
+
+        rows = _calls(session, "project", "sitting", "source", "work_type")
+
+        assert rows[-1] == (
+            None,
+            held.loose.first_call_at,
+            "standalone",
+            "standalone:pilot",
+        )
+
     def test_the_source_and_work_type_values_are_pilots_closed_lists(self) -> None:
-        assert [value.code for value in SOURCES] == ["work", "pilot", "chat"]
+        assert [value.code for value in SOURCES] == [
+            "work",
+            "pilot",
+            "chat",
+            "standalone",
+        ]
         assert [value.code for value in WORK_TYPES] == [
             *(f"chat:{kind.value}" for kind in ChatKind),
             "conversation",
+            *(f"standalone:{kind.value}" for kind in StandaloneChatKind),
             *(f"job:{trigger.value}" for trigger in WorkTrigger),
             "clarification",
             "research",
             "claimed",
             "work",
         ]
+
+    def test_chats_own_source_and_work_types_are_named_apart_from_pilots_chats(
+        self,
+    ) -> None:
+        """Chat is a source of its own, with a Work type per kind of chat."""
+        sources = {value.code: value.name for value in SOURCES}
+        work_types = {value.code: value.name for value in WORK_TYPES}
+
+        assert (sources["chat"], sources["standalone"]) == ("Pilot's chats", "Chat")
+        assert (
+            work_types["standalone:environment"],
+            work_types["standalone:pilot"],
+        ) == ("Chat in an environment", "Chat with Pilot")
 
     def test_a_turns_cause_its_person_and_whether_it_failed(
         self, session: DbSession, held: Record, person: User

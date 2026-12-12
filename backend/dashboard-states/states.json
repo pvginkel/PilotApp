@@ -2116,7 +2116,7 @@
         "- c=project:42: project takes an id, a UUID, not \"42\".",
         "- c=day:3%20Nov: day takes a date, YYYY-MM-DD, not \"3 Nov\".",
         "- c=miss:yes: \"yes\" is no value of miss. The values of miss are 1 and 0.",
-        "- c=source:chats: \"chats\" is no value of source. Did you mean \"chat\"? The values of source are work, pilot and chat.",
+        "- c=source:chats: \"chats\" is no value of source. Did you mean \"chat\" or \"standalone\"? The values of source are work, pilot, chat and standalone.",
         "A chip reads c=[~][!]<dimension>:<value>,…, c=[~]@rows,<op>,<number>,<measure>, c=[~][!]@items,<op>,<number>,<measure> or c=[~]@outliers, as in c=miss:1 or c=@items,gt,1,cost.sum."
       ]
     },

@@ -4,15 +4,17 @@ of it through the catalogue's paths.
 `record` writes: a work item's Session with one Turn, whose thread is
 collected with three Calls under its Launch, a compaction before the third;
 a chat's Session with one Turn and no thread, which stands in; and a thread
-no Session ran, with one Call. `labelled` gives that record an invented
-labeller's labels: a menu with a course in it, which the work item's Launch
-carried out, the menu's planned dishes, and its first two Calls' labels.
-`commit_record` writes the record, committed, to an app's database of its own,
-where `locked` keeps a statement of the engine's running and `waiting` and
+no Session ran, with one Call. `chat_run` writes a run of Chat's on no
+project. `labelled` gives that record an invented labeller's labels: a
+menu with a course in it, which the work item's Launch carried out, the
+menu's planned dishes, and its first two Calls' labels. `commit_record`
+writes the record, committed, to an app's database of its own, where
+`locked` keeps a statement of the engine's running and `waiting` and
 `ended` watch it.
 """
 
 import time
+import uuid
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -50,6 +52,8 @@ from app.models import (
     ReworkKind,
     Segment,
     SegmentKind,
+    StandaloneChat,
+    StandaloneChatRun,
     StopReason,
     TokenCount,
     Transcript,
@@ -61,7 +65,15 @@ from app.models import (
     WorkUnit,
     WorkUnitMeasure,
 )
-from app.models.reference import ChatKind, SessionState, TurnCause, UserKind
+from app.models.reference import (
+    ChatKind,
+    ModelFamily,
+    ReasoningEffort,
+    SessionState,
+    StandaloneChatKind,
+    TurnCause,
+    UserKind,
+)
 from tests.support import transcripts
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import COURSE, declared, work_unit
@@ -286,6 +298,46 @@ def record(
         loose=loose,
         calls=[first, second, third, explored, by_hand],
     )
+
+
+def chat_run(
+    db: DbSession,
+    kind: StandaloneChatKind,
+    environment_id: str,
+    conversation: str | None = None,
+) -> models.Session:
+    """A run of a chat of Chat's of `kind`, on no project, its Session in
+    `environment_id` on `conversation`: a chat in an environment is bound to
+    that one, in its folder, a chat with Pilot to none."""
+    in_one = kind is StandaloneChatKind.ENVIRONMENT
+    cwd = "/work/RecipeBox" if in_one else "/work/PilotProjects"
+    chat = StandaloneChat(
+        kind_code=kind,
+        environment_id=environment_id if in_one else None,
+        cwd=cwd if in_one else None,
+        model_code=ModelFamily.OPUS,
+        reasoning_effort_code=ReasoningEffort.XHIGH,
+        conversation_id=conversation,
+        title="Why the scaling rounds down",
+        last_message_at=STARTED,
+    )
+    run = models.Session(
+        environment_id=environment_id,
+        kind_code="standalone",
+        cwd=cwd,
+        conversation_id=conversation,
+        token_hash=uuid.uuid4().hex * 2,
+        state_code=SessionState.IDLE,
+    )
+    db.add_all([chat, run])
+    db.flush()
+    db.add(
+        StandaloneChatRun(
+            id=run.id, session_kind_code="standalone", standalone_chat_id=chat.id
+        )
+    )
+    db.flush()
+    return run
 
 
 @dataclass

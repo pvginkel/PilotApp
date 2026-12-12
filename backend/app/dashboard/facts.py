@@ -72,6 +72,8 @@ from app.models import (
     Segment,
     Session,
     SessionKind,
+    StandaloneChat,
+    StandaloneChatRun,
     Transcript,
     Turn,
     User,
@@ -394,10 +396,11 @@ FACTS = (CALL, TURN, EVENT, WORK_UNIT)
 
 assert tuple(kind.code for kind in OCCURRENCES) == RECORDED_ELSEWHERE
 
-# A main thread on no project (DB 540) with the start of its sitting: the
-# first Call of the earliest such thread a chain of gaps under `:gap` seconds
-# links it to, each gap from the last Call of the threads before to the next
-# one's first (DB §2.6, Transcript, `sitting_started_at`).
+# A main thread on no project (DB 540), a Session's on no project among
+# them, with the start of its sitting: the first Call of the earliest such
+# thread a chain of gaps under `:gap` seconds links it to, each gap from the
+# last Call of the threads before to the next one's first (DB §2.6,
+# Transcript, `sitting_started_at`).
 _SITTING = """
 SELECT loose.id, max(loose.first_call_at) FILTER (WHERE loose.opens) OVER (
         ORDER BY loose.first_call_at, loose.id ROWS UNBOUNDED PRECEDING
@@ -413,7 +416,8 @@ FROM (
         AND t.first_call_at IS NOT NULL
         AND NOT EXISTS (
             SELECT FROM launches AS l
-            WHERE l.transcript_id = t.id AND l.session_id IS NOT NULL
+            JOIN sessions AS s ON s.id = l.session_id
+            WHERE l.transcript_id = t.id AND s.project_id IS NOT NULL
         )
 ) AS loose
 """
@@ -434,10 +438,13 @@ BY_THREAD = "by_thread"
 # PostgreSQL stores and reads in one process.
 def _by_session() -> FromClause:
     """Each Session's project, the work type it is for and whose work it is:
-    a chat by its kind, a job by its trigger, a clarification or research
-    run, a claimed action, or a work item's run."""
+    a chat by its kind, a run of Chat's by its chat's kind, a job by its
+    trigger, a clarification or research run, a claimed action, or a work
+    item's run."""
     session = Session.__table__.alias("by_session_s")
     chat = Chat.__table__.alias("by_session_chat")
+    run = StandaloneChatRun.__table__.alias("by_session_run")
+    standalone = StandaloneChat.__table__.alias("by_session_standalone")
     work = Work.__table__.alias("by_session_work")
     clarification = ClarificationRun.__table__.alias("by_session_clarification")
     research = _assigned(ResearchAssignment.work_id, "by_session_research")
@@ -448,6 +455,7 @@ def _by_session() -> FromClause:
     work_type = case(
         (kind == "chat", "chat:" + cast(chat.c.kind_code, Text)),
         (kind == "conversation", "conversation"),
+        (kind == "standalone", "standalone:" + cast(standalone.c.kind_code, Text)),
         (kind == "job", "job:" + cast(work.c.trigger_code, Text)),
         (clarifying, "clarification"),
         (researching, "research"),
@@ -456,6 +464,7 @@ def _by_session() -> FromClause:
     )
     source = case(
         (kind.in_(("chat", "conversation")), "chat"),
+        (kind == "standalone", "standalone"),
         (kind == "job", "pilot"),
         (clarifying, "pilot"),
         (researching, "pilot"),
@@ -470,6 +479,8 @@ def _by_session() -> FromClause:
         )
         .select_from(
             session.outerjoin(chat, chat.c.id == session.c.id)
+            .outerjoin(run, run.c.id == session.c.id)
+            .outerjoin(standalone, standalone.c.id == run.c.standalone_chat_id)
             .outerjoin(work, work.c.id == session.c.id)
             .outerjoin(clarification, clarification.c.id == session.c.id)
             .outerjoin(research, research.c.work_id == session.c.id)

@@ -487,13 +487,15 @@ class TestValues:
             ),
             (
                 "c=source:chats",
-                '- c=source:chats: "chats" is no value of source. Did you mean "chat"? '
-                "The values of source are work, pilot and chat.",
+                '- c=source:chats: "chats" is no value of source. Did you mean "chat" '
+                'or "standalone"? The values of source are work, pilot, chat and '
+                "standalone.",
             ),
             (
                 "c=source:Pilot%27s%20chat",
                 '- c=source:Pilot%27s%20chat: "Pilot\'s chat" is no value of source. '
-                'Did you mean "chat"? The values of source are work, pilot and chat.',
+                'Did you mean "chat"? The values of source are work, pilot, chat and '
+                "standalone.",
             ),
         ],
     )

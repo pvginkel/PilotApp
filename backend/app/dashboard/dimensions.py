@@ -68,7 +68,12 @@ from app.dashboard.facts import (
     version_join,
 )
 from app.models import Component, Session, Transcript, Turn, WorkUnit, WorkUnitKind
-from app.models.reference import ChatKind, TurnCause, WorkTrigger
+from app.models.reference import (
+    ChatKind,
+    StandaloneChatKind,
+    TurnCause,
+    WorkTrigger,
+)
 
 _CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took")
 """What an item that is one Call carries."""
@@ -88,6 +93,7 @@ SOURCES = (
     Value(
         "chat", "Pilot's chats", "A project's chat, a definition chat or a conversation"
     ),
+    Value("standalone", "Chat", "A chat in an environment or a chat with Pilot"),
 )
 
 
@@ -95,9 +101,18 @@ def _chat_name(kind: ChatKind) -> str:
     return f"{kind.value.capitalize()} chat"
 
 
+_STANDALONE_NAMES = {
+    StandaloneChatKind.ENVIRONMENT: "Chat in an environment",
+    StandaloneChatKind.PILOT: "Chat with Pilot",
+}
+
 WORK_TYPES = (
     *(Value(f"chat:{kind.value}", _chat_name(kind)) for kind in ChatKind),
     Value("conversation", "Conversation"),
+    *(
+        Value(f"standalone:{kind.value}", _STANDALONE_NAMES[kind])
+        for kind in StandaloneChatKind
+    ),
     *(
         Value(f"job:{trigger.value}", f"Job: {trigger.value.replace('_', ' ')}")
         for trigger in WorkTrigger
@@ -359,7 +374,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             group="attribute",
             line=(
                 "Whose work a Session of Pilot's is: a work item's run, "
-                "Pilot's own jobs and runs, or Pilot's chats"
+                "Pilot's own jobs and runs, Pilot's chats, or a chat of Chat's"
             ),
             path=lambda row: row.to(BY_SESSION).c.source,
             null="(Outside Pilot)",

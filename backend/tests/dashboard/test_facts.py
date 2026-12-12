@@ -34,12 +34,21 @@ from app.dashboard.planner import Plan, Window, plan, series_plan
 from app.dashboard.reading import read as reading
 from app.dashboard.statements import happened, statements, thread_events
 from app.extensions import db
-from app.models import Project, QuotaWeek, User
+from app.models import Environment, Project, QuotaWeek, User
 from app.models.call import RECORDED_ELSEWHERE
+from app.models.reference import StandaloneChatKind
 from app.services.container import ServiceContainer
 from app.services.quota_week_service import quota_weeks
 from tests.support import transcripts
-from tests.support.dashboard import GAP, Record, catalogue, labelled, read, record
+from tests.support.dashboard import (
+    GAP,
+    Record,
+    catalogue,
+    chat_run,
+    labelled,
+    read,
+    record,
+)
 from tests.support.transcripts import OTHER, STARTED
 from tests.support.turns import turn_at
 from tests.support.working_on import Camp
@@ -783,6 +792,34 @@ class TestJoins:
         assert rows[4] == (held.project.id, "chat:project", "chat")
         assert rows[5] == (None, None, None)
 
+    def test_a_run_of_chats_is_on_no_project_and_chats_by_its_chats_kind(
+        self, session: DbSession, held: Record, environment: Environment
+    ) -> None:
+        """A chat in an environment and a chat with Pilot: Chat's source,
+        never Pilot's chats, nor outside Pilot."""
+        runs = [
+            chat_run(session, kind, environment.id)
+            for kind in (StandaloneChatKind.ENVIRONMENT, StandaloneChatKind.PILOT)
+        ]
+        for hours, run in enumerate(runs, start=3):
+            turn_at(session, run, STARTED + timedelta(hours=hours))
+
+        rows = read(
+            session,
+            catalogue(session),
+            "turn",
+            lambda row: row["session_id"],
+            lambda row: row.to(BY_SESSION).c.project_id,
+            lambda row: row.to(BY_SESSION).c.work_type,
+            lambda row: row.to(BY_SESSION).c.source,
+            by=lambda row: row["at"],
+        )
+
+        assert rows[2:] == [
+            (runs[0].id, None, "standalone:environment", "standalone"),
+            (runs[1].id, None, "standalone:pilot", "standalone"),
+        ]
+
     @pytest.mark.usefixtures("person")
     def test_a_session_assigned_several_blocks_is_one_row_of_the_sessions_set(
         self, session: DbSession, container: ServiceContainer
@@ -1062,6 +1099,26 @@ class TestSitting:
         session.flush()
 
         assert self._sittings(session) == {}
+
+    def test_a_thread_a_run_of_chats_launched_falls_in_its_sitting(
+        self, session: DbSession, held: Record, environment: Environment
+    ) -> None:
+        """A Session on no project leaves the thread it launched on no
+        project (DB 540), where a Session that works one, the work item's,
+        keeps its thread out of every sitting."""
+        run = chat_run(
+            session, StandaloneChatKind.ENVIRONMENT, environment.id, "chatting"
+        )
+        turn_at(session, run, STARTED + timedelta(days=1, hours=1))
+        chatting = self._loose(
+            session, "chatting", timedelta(days=1, hours=1), timedelta(days=1, hours=2)
+        )
+        transcripts.launch(session, chatting, session_id=run.id, turn_seq=1)
+
+        assert self._sittings(session) == {
+            held.loose.id: held.loose.first_call_at,
+            chatting.id: held.loose.first_call_at,
+        }
 
     def test_a_thread_with_no_call_has_none(
         self, session: DbSession, held: Record

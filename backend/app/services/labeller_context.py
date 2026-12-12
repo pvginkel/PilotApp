@@ -42,9 +42,10 @@ def _on_a_conversation[*Columns](
 
 
 def conversations(db: Session) -> list[HeldConversationSchema]:
-    """Every conversation a Session of Pilot's ran, by `session_id`, with
-    its Sessions in `created_at` order and the Documents they put in the
-    order they were made: four reads, however many there are."""
+    """Every conversation a Session of Pilot's ran, on a project or on none,
+    by `session_id`, with its Sessions in `created_at` order and the
+    Documents they put in the order they were made: four reads, however many
+    there are."""
     brief = (
         select(func.left(Turn.message, BRIEF_LENGTH))
         .where(Turn.session_id == AgentSession.id, Turn.author_user_id.is_(None))
@@ -62,7 +63,7 @@ def conversations(db: Session) -> list[HeldConversationSchema]:
             func.coalesce(Work.repo, Project.repo).label("repo"),
             ClarificationRun.id.is_not(None).label("clarification"),
         )
-        .join(Project, Project.id == AgentSession.project_id)
+        .outerjoin(Project, Project.id == AgentSession.project_id)
         .outerjoin(Work, Work.id == AgentSession.id)
         .outerjoin(ClarificationRun, ClarificationRun.id == AgentSession.id)
         .where(AgentSession.conversation_id.is_not(None))
