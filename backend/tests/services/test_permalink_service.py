@@ -26,6 +26,7 @@ from app.services.permalink_service import (
     Named,
     PermalinkService,
     Thing,
+    cut_name,
 )
 from tests.support.statements import sent
 
@@ -769,3 +770,73 @@ class TestOneRead:
 
         assert all(each.thing is not None for each in named)
         assert len(many.texts) == len(one.texts)
+
+
+class TestWorded:
+    """A link of Pilot's as plain words outside the page, a push's (F186.1)."""
+
+    def test_a_link_to_a_thing_is_written_as_its_name(
+        self, container: ServiceContainer, camp: Project
+    ) -> None:
+        texts = [f"Book it: {_link('/plan/t1')}.", f"Then {_link('/items/1')}"]
+
+        assert container.permalink_service().worded(texts, 80) == [
+            "Book it: Book the site.",
+            "Then Which tent?",
+        ]
+
+    def test_a_name_past_the_count_is_cut(
+        self, container: ServiceContainer, camp: Project
+    ) -> None:
+        assert container.permalink_service().worded(
+            [f"{_link('/plan/t1')} first"], 5
+        ) == ["Book… first"]
+
+    def test_what_is_gone_nothing_and_any_other_link_stay_as_written(
+        self, container: ServiceContainer, camp: Project
+    ) -> None:
+        container.plan_service().save(camp, _plan(TASKS[:1], []))
+        text = (
+            f"{_link('/plan/t2')} {_link('/items/9')}"
+            " https://pilot-dev.example.com/projects/camp/items/1"
+            " https://example.org/projects/camp"
+        )
+
+        assert container.permalink_service().worded([text], 40) == [text]
+
+    def test_texts_with_no_link_of_the_stages_read_nothing(
+        self, container: ServiceContainer, session: DbSession, camp: Project
+    ) -> None:
+        texts = ["No link", "https://example.org/projects/camp/items/1"]
+
+        with sent(session) as read:
+            worded = container.permalink_service().worded(texts, 40)
+
+        assert (worded, read.texts) == (texts, [])
+
+    def test_every_texts_links_are_read_at_once(
+        self, container: ServiceContainer, session: DbSession, camp: Project
+    ) -> None:
+        service = container.permalink_service()
+
+        with sent(session) as one:
+            service.worded([_link("/items/1")], 40)
+        with sent(session) as two:
+            worded = service.worded(
+                [_link("/items/1"), _link("/items/1/blocks/D2")], 40
+            )
+
+        assert worded == ["Which tent?", "Which tent? · D2"]
+        assert len(two.texts) == len(one.texts)
+
+
+class TestCutName:
+    def test_a_name_within_the_count_is_whole(self) -> None:
+        assert cut_name("Which tent?", 11) == "Which tent?"
+
+    def test_past_it_the_cuts_trailing_spaces_and_punctuation_go_before_the_cut(
+        self,
+    ) -> None:
+        assert cut_name("Which tent, or a tarp?", 11) == "Which tent…"
+        assert cut_name("Pay ahead! By card", 11) == "Pay ahead…"
+        assert cut_name("Book the site", 8) == "Book the…"

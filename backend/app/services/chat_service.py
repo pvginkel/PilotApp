@@ -3,12 +3,14 @@ F46.1, F130, F5.5, F128.5; DB Chat, Turn, assertions 159, 229, 243, 244, 245,
 251; DB decision 60).
 
 A message is a Turn of the project's open chat, the person's words verbatim
-with their quote tags, its `send` record in its place, and the Item or the
-Block its first quote tag names its quote. With a chat open whose session is
-up, it goes through the relay's send (`RelayService.send`), which resumes a
-controller session that is gone. With none open it starts one: a draft's
-definition chat, Chat `definition`, else a Chat `project`, its Session a
-`chat` one in the store, its first Turn its kind's brief
+with their links, its `send` record in its place, and the Item or the Block
+the first link in them to one names its quote; words sent from a page loaded
+before links carry quote tags instead, and their first tag names it (DB
+698). With a chat open whose session is up, it goes through the relay's send
+(`RelayService.send`), which resumes a controller session that is gone. With
+none open it starts one: a draft's definition chat, Chat `definition`, else a
+Chat `project`, its Session a `chat` one in the store, its first Turn its
+kind's brief
 (`BriefService.definition_chat`, `BriefService.project_chat`) followed by the
 words, through the gate (`SessionStartService.start_brain`). A draft
 brought back after Archive, which closed its definition chat, starts a fresh
@@ -53,6 +55,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.engine.paths import DRAFT
+from app.engine.permalinks import links_in
 from app.engine.views import ListedChat, ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
@@ -74,7 +77,9 @@ from app.models.reference import (
     SessionState,
     TurnCause,
 )
+from app.schemas.permalinks import ThingKind
 from app.services.brief_service import BriefService, Call
+from app.services.permalink_service import PermalinkService, Thing
 from app.services.pilot_server import unheld_token_hash
 from app.services.project_service import project_name
 from app.services.relay_service import (
@@ -131,6 +136,7 @@ class ChatService:
         brief_service: BriefService,
         session_record_service: SessionRecordService,
         view_service: ViewService,
+        permalink_service: PermalinkService,
         brain_model: str,
         brain_reasoning_effort: str,
     ) -> None:
@@ -140,6 +146,7 @@ class ChatService:
         self.relay_service = relay_service
         self.session_start_service = session_start_service
         self.brief_service = brief_service
+        self.permalink_service = permalink_service
         self.records = session_record_service
         self.view_service = view_service
         self.brain_model = brain_model
@@ -413,12 +420,20 @@ class ChatService:
 
     def _quote(self, project: Project, person: User, words: str) -> Words:
         """`person`'s `words`, quoting the Item or the Block of the project
-        their first quote tag names (DB 159), a block of its draft by
-        `project.md/<local id>`, as `answer` names it; none when it names
-        neither, a file's by its path among them (DB decision 62)."""
+        the first link in them to one names (DB 159, 698), a block of the
+        draft's among them (`_linked`). Words that carry a quote tag, sent
+        from a page loaded before links, quote what their first tag names, a
+        block of the draft by `project.md/<local id>`, as `answer` names it;
+        none when it names neither, a file's by its path among them (DB
+        decision 62)."""
         tag = QUOTE_TAG.search(words)
+        if tag is None:
+            item_id, block_id = self._linked(project, words)
+            return Words(
+                person.id, words, quote_item_id=item_id, quote_block_id=block_id
+            )
         item_id = block_id = None
-        if tag is not None and tag[1] is not None:
+        if tag[1] is not None:
             kind, ref = tag[1], tag[2]
             if kind == "item":
                 quoted = _uuid(ref)
@@ -451,6 +466,47 @@ class ChatService:
                         )
                     )
         return Words(person.id, words, quote_item_id=item_id, quote_block_id=block_id)
+
+    def _linked(
+        self, project: Project, words: str
+    ) -> tuple[uuid.UUID | None, int | None]:
+        """The Item or the Block of the project, as an Item's id or a Block's,
+        that the first link in `words` to one names (DB 698): a link to
+        anything else, a plan task, a plan note, a project document, an
+        attachment, another project's thing, what is gone or nothing, quotes
+        nothing, and the next link is read."""
+        links = [link for _, link in links_in(words)]
+        for named in self.permalink_service.named(links):
+            thing = named.thing
+            if (
+                named.project is None
+                or named.project.id != project.id
+                or thing is None
+                or thing.gone
+            ):
+                continue
+            if thing.kind is ThingKind.ITEM:
+                assert thing.item is not None
+                return thing.item.id, None
+            if thing.kind is ThingKind.BLOCK:
+                block_id = self._block_of(project, thing)
+                if block_id is not None:
+                    return None, block_id
+        return None, None
+
+    def _block_of(self, project: Project, thing: Thing) -> int | None:
+        """The Block a link names: of its item's document, else of the
+        project's draft; none while its document's blocks are not read."""
+        assert thing.block is not None
+        held = select(Block.id).where(Block.local_id == thing.block.local_id)
+        if thing.item is not None:
+            return self.db.scalar(held.where(Block.document_id == thing.item.id))
+        return self.db.scalar(
+            held.join(Document, Document.id == Block.document_id).where(
+                Document.project_id == project.id,
+                Document.role_code == DocumentRole.DRAFT,
+            )
+        )
 
 
 def lock_standing(db: Session, project_id: uuid.UUID) -> Project:

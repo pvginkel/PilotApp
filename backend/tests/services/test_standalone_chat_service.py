@@ -2202,11 +2202,16 @@ def _to_pilot(
     return chats.first_send_to_pilot(person, words, **picked)
 
 
+STAGE_ADDRESS = "The stage's address: http://localhost:3500/projects/"
+"""The line of a brief on no project with the stage's address, the suite's
+stage's (F185.4)."""
+
+
 def _brief(at: datetime, message: str) -> str:
     return "\n\n".join(
         [
             "/chat",
-            f"Pilot's brief · a chat with Pilot · {utc_time(at)}",
+            f"Pilot's brief · a chat with Pilot · {utc_time(at)}\n{STAGE_ADDRESS}",
             PILOT_CHAT_READS_ONLY,
             message,
         ]
@@ -2222,9 +2227,9 @@ def _brief_as_reported(brief: Turn) -> str:
     stamp = re.search(r"· (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\n", brief.message)
     assert stamp is not None
     return (
-        f"/chat Pilot's brief · a chat with Pilot · {stamp.group(1)}  You read only"
-        " — no `pilot-store`, nothing under `/work` you can write. Answer from the"
-        " tree, the records and the fleet tools; what you w…"
+        f"/chat Pilot's brief · a chat with Pilot · {stamp.group(1)} {STAGE_ADDRESS}"
+        "  You read only — no `pilot-store`, nothing under `/work` you can write."
+        " Answer from…"
     )
 
 

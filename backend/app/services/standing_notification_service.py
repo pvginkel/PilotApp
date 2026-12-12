@@ -1,9 +1,10 @@
 """The notifications each member of a project should see (F94.1, F94.2, F94.5;
 DB 224 to 226): one for each item that waits on them, derived from the
 record, carrying what its push does, which the reconcile pushes to the member
-until a browser of theirs took it (`NotificationReconcileService`). And what
-may stand on a device of a person's (F94.3; DB 642), which every push carries
-and a page of theirs reads.
+until a browser of theirs took it (`NotificationReconcileService`); a link of
+Pilot's in its title or its text written as the thing's name (F186.1). And
+what may stand on a device of a person's (F94.3; DB 642), which every push
+carries and a page of theirs reads.
 """
 
 import uuid
@@ -18,6 +19,7 @@ from app.engine.paths import folder
 from app.engine.permalinks import UNTITLED
 from app.models import Item, ItemKind, Project, ProjectMember, User
 from app.schemas.conditions import ConditionCode
+from app.services.permalink_service import PermalinkService
 from app.services.timeline_service import waiting, waiting_on
 from app.services.usage_halts import UsageHalts
 from app.services.web_push import Push, Standing
@@ -27,6 +29,9 @@ _MAX_TITLE = 250
 """The most of a title: a push's payload is cut in its body alone
 (`Push.payload`), which the title leaves room for."""
 _CUT = "…"
+NAME_LENGTH = 40
+"""The most characters of a thing's name a link in a push is written as, as
+an item's title draws it (F186.3)."""
 
 
 @dataclass(frozen=True)
@@ -39,7 +44,8 @@ class StandingNotification:
     title: str
     """The project's name."""
     body: str
-    """The item's title, or its kind's name where it has none; plain text."""
+    """The item's title, or its kind's name where it has none; plain text,
+    a link of Pilot's in either written as its thing's name."""
     url: str
     """The item's permalink."""
 
@@ -62,12 +68,18 @@ class _Waiting:
     title: str | None
     for_user_id: uuid.UUID | None
 
+    @property
+    def body(self) -> str:
+        """Its title, or its kind's name where it has none."""
+        return self.kind if self.title is None else self.title
+
 
 class StandingNotificationService:
     def __init__(self, db: Session, base_url: str, usage_halts: UsageHalts) -> None:
         self.db = db
         self.base_url = base_url
         self.usage_halts = usage_halts
+        self.permalinks = PermalinkService(db, base_url)
 
     def may_stand(self, person_id: uuid.UUID) -> Standing:
         """What may stand on a device of the person's (DB 642), and when it
@@ -120,9 +132,16 @@ class StandingNotificationService:
             if not project.archived and membership.left_at is None
         }
         items = self._waiting(project) if receiving else []
+        # One read for the links of every push the project's members get.
+        title, *bodies = self.permalinks.worded(
+            [project.name or UNTITLED, *(item.body for item in items)], NAME_LENGTH
+        )
+        worded = list(zip(items, bodies, strict=True))
         return {
             membership.id: (
-                self._notifications(project, items, membership.user_id)
+                self._notifications(
+                    project, _cut(title, _MAX_TITLE), worded, membership.user_id
+                )
                 if membership.id in receiving
                 else ()
             )
@@ -130,22 +149,26 @@ class StandingNotificationService:
         }
 
     def _notifications(
-        self, project: Project, items: list[_Waiting], person_id: uuid.UUID
+        self,
+        project: Project,
+        title: str,
+        items: list[tuple[_Waiting, str]],
+        person_id: uuid.UUID,
     ) -> tuple[StandingNotification, ...]:
-        """F94.1's notification of each item that waits on the person: an
-        item `for` nobody or for them waits on them, one `for` another is not
-        theirs (DB 225). The `url` names the project by its address, the name
-        its pages' URLs take."""
-        title = _cut(project.name or UNTITLED, _MAX_TITLE)
+        """F94.1's notification of each item that waits on the person, under
+        `title`, each with its body as the push words it: an item `for`
+        nobody or for them waits on them, one `for` another is not theirs (DB
+        225). The `url` names the project by its address, the name its pages'
+        URLs take."""
         timeline = f"{self.base_url}/projects/{folder(project)}"
         return tuple(
             StandingNotification(
                 item_id=item.id,
                 title=title,
-                body=item.kind if item.title is None else item.title,
+                body=body,
                 url=f"{timeline}/items/{item.id}",
             )
-            for item in items
+            for item, body in items
             if item.for_user_id is None or item.for_user_id == person_id
         )
 

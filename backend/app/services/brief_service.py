@@ -6,9 +6,12 @@ still held (§5.1; F79); and the turn that carries a work item on after its
 environment's restart cut its turn (§9.6; F71).
 
 A line that does not hold is left out, never written as "none", so that a
-brief reads as the facts of its session. A brief on no project, a Pilot
-chat's, names no project and carries no project's state (`no_project_brief`,
-`pilot_chat`). Every other brain brief but the definition chat's carries the
+brief reads as the facts of its session. Every brief's frame and a worker's
+trailer carry the project's link, which the brain writes a thing's link from
+(F185.4). A brief on no project, a Pilot chat's, names no project and carries
+no project's state, the stage's address in place of the project's link
+(`BriefService.no_project`, `BriefService.pilot_chat`). Every other brain
+brief but the definition chat's carries the
 project's state as the record holds it when the brief is composed, every open plan note whole among it, and the handbook whole
 (`BriefService._state`). The brief of the job after a worker's turn that gave
 a debrief carries the stage's full debrief and the project's journal whole,
@@ -36,6 +39,7 @@ from app.engine import claims, researches
 from app.engine.debriefs import of_notice, stage_times
 from app.engine.documents import OPENING, REVIEW
 from app.engine.paths import JOURNAL, draft_folder, folder
+from app.engine.permalinks import project_link, stage_link
 from app.engine.plan import PlanService
 from app.engine.record import ANSWERED
 from app.engine.views import caller_named, utc_time
@@ -115,6 +119,12 @@ QUOTED_BLOCK_HEADING = (
 )
 
 TRAILER_HEADING = "From Pilot:"
+
+PROJECT_LINK = "The project's link:"
+"""How the line with the project's link opens, in a brief's frame and a
+worker's trailer (§5.2, §5.4; F185.4)."""
+STAGE_ADDRESS = "The stage's address:"
+"""How the line with the stage's address opens in a brief on no project."""
 
 GRANTS_SECTION = "## In a worker's brief"
 """The section of the store's grants file that holds a worker's grants text:
@@ -208,9 +218,12 @@ class Call:
 class BriefService:
     """Composes the briefs of the brain's sessions from the record."""
 
-    def __init__(self, db: Session, plan_service: PlanService) -> None:
+    def __init__(self, db: Session, plan_service: PlanService, base_url: str) -> None:
+        """`base_url` is the stage's address, without a trailing slash, the
+        base of the link every brief carries."""
         self.db = db
         self.plan_service = plan_service
+        self.base_url = base_url
 
     def project_chat(
         self,
@@ -241,7 +254,7 @@ class BriefService:
                 "the project's chat",
                 [_switch(project), _unattended(project), self._pause(project)],
             )
-        return _frame(
+        return self._frame(
             CHAT_SKILL,
             kind,
             project,
@@ -274,7 +287,7 @@ class BriefService:
         kind = conversation_kind(environment, caller_session)
         message = [f"The message, from the session in {environment.name}:", words]
         if project.state_code is ProjectState.FINISHED:
-            return _frame(
+            return self._frame(
                 CHAT_SKILL,
                 kind,
                 project,
@@ -283,7 +296,7 @@ class BriefService:
                 *self._state(project),
                 message,
             )
-        return _frame(
+        return self._frame(
             CHAT_SKILL,
             kind,
             project,
@@ -354,7 +367,7 @@ class BriefService:
             .select_from(Attachment)
             .where(Attachment.project_id == project.id)
         )
-        return _frame(
+        return self._frame(
             CREATE_SKILL,
             "the definition chat",
             project,
@@ -452,7 +465,7 @@ class BriefService:
         firings = self._firings(wait, _retried(self.db, work))
         if firings:
             lines.extend(["Firings pending, oldest first:", *firings])
-        return _frame(
+        return self._frame(
             PLAN_SKILL,
             "a wait fired",
             project,
@@ -507,7 +520,7 @@ class BriefService:
                 Item.project_id == project.id, Item.kind_code == OPENING
             )
         ).one()
-        return _frame(
+        return self._frame(
             PLAN_SKILL,
             "the setup",
             project,
@@ -558,7 +571,7 @@ class BriefService:
         lines.extend(debriefed)
         lines.extend(self._given(run_id))
         lines.extend(researched)
-        return _frame(
+        return self._frame(
             PRE_RULE_SKILL if registered or debriefed or researched else PLAN_SKILL,
             "a worker's turn ended",
             project,
@@ -611,7 +624,7 @@ class BriefService:
         else:
             lines.append(f"Registered this run: nothing. {ASKS_NOTHING}")
         lines.extend(self._debriefed(project, run.id))
-        return _frame(
+        return self._frame(
             PRE_RULE_SKILL,
             "the writer answered",
             project,
@@ -767,7 +780,7 @@ class BriefService:
         plan's own, the plan's alone where it names none (F57.4), and the
         handbook."""
         item = self.db.get_one(Item, item_id)
-        return _frame(
+        return self._frame(
             PLAN_SKILL,
             "an item of yours is done",
             project,
@@ -797,7 +810,7 @@ class BriefService:
         (F57.4), and the handbook."""
         note = self.db.get_one(PilotNote, note_id)
         item = self.db.get_one(Item, note.item_id)
-        return _frame(
+        return self._frame(
             PLAN_SKILL,
             OFFER_TAKEN_KIND,
             project,
@@ -1169,8 +1182,8 @@ class BriefService:
         the server's trailer under one heading — the plan's task `task` it
         serves, the switch it is briefed under (F54.7) with `grants`, the
         text the store's grants file holds for that position, the work's
-        topic branch `branch` written into it, and the project's handbook
-        verbatim (F129.5), each line that holds."""
+        topic branch `branch` written into it, the project's link (F185.4),
+        and the project's handbook verbatim (F129.5), each line that holds."""
         lines = [TRAILER_HEADING]
         if task is not None:
             lines.append(
@@ -1183,12 +1196,71 @@ class BriefService:
                 f"- Auto pilot is {'on' if project.autopilot else 'off'}, and these"
                 " grants hold for this session:",
                 grants.replace(TOPIC_BRANCH, branch),
+                f"- {PROJECT_LINK} {self._project_link(project)}",
             ]
         )
         handbook = self._handbook(project)
         if handbook is not None:
             lines.extend(["- The project's handbook:", handbook])
         return f"{brief.rstrip()}\n\n" + "\n".join(lines)
+
+    def no_project(self, skill: str, kind: str, at: datetime, *groups: Group) -> str:
+        """The brief of a brain session on no project, sent at `at` (F181.3,
+        F167.6): §5.2's frame with its skill and its kind, naming no project,
+        the stage's address in place of its link, then `groups`; a base any
+        use on no project takes, a Pilot chat's the first."""
+        return self._frame(skill, kind, None, at, *groups)
+
+    def pilot_chat(self, message: str, at: datetime) -> str:
+        """The first Turn of a Pilot chat's run that starts its conversation,
+        sent at `at` (F181.3; DB 677): `/chat`, its kind line, the stage's
+        address, the line that it reads only, then the person's `message`,
+        which it ends with. A resume sends none (F181.4)."""
+        return self.no_project(CHAT_SKILL, PILOT_CHAT_KIND, at, [READS_ONLY], [message])
+
+    def _frame(
+        self,
+        skill: str,
+        kind: str,
+        project: Project | None,
+        at: datetime,
+        *groups: Group,
+    ) -> str:
+        """§5.2's frame: the skill line alone, so that Claude Code loads the
+        skill and hands it the rest; the kind, the project, where there is
+        one, and the stamp in one line, and under it the project's link, or
+        on no project the stage's address (`_address`); then each group that
+        holds a line, a blank line between two."""
+        named: tuple[str | None, ...] = ()
+        if project is not None:
+            named = (
+                None if project.name is None else f'project "{project.name}"',
+                project_folder(project),
+            )
+        head = " · ".join(
+            part
+            for part in ("Pilot's brief", kind, *named, utc_time(at))
+            if part is not None
+        )
+        blocks = [skill, f"{head}\n{self._address(project)}"]
+        for group in groups:
+            lines = [line for line in group if line is not None]
+            if lines:
+                blocks.append("\n".join(lines))
+        return "\n\n".join(blocks)
+
+    def _address(self, project: Project | None) -> str:
+        """The line a thing's link is written from (§5.2; F185.4): the
+        project's link, `https://<stage>/projects/<folder>/`, its folder
+        `draft-<number>` while a draft; on no project the stage's address,
+        `https://<stage>/projects/`, before which a link puts its project's
+        folder."""
+        if project is None:
+            return f"{STAGE_ADDRESS} {stage_link(self.base_url)}"
+        return f"{PROJECT_LINK} {self._project_link(project)}"
+
+    def _project_link(self, project: Project) -> str:
+        return f"{project_link(self.base_url, project)}/"
 
     def _handbook(self, project: Project) -> str | None:
         """The project's handbook as published; None where it is blank."""
@@ -1721,40 +1793,6 @@ def _took(seconds: int) -> str:
     return f"{minutes // 60}h {minutes % 60:02d}m"
 
 
-def _frame(
-    skill: str, kind: str, project: Project | None, at: datetime, *groups: Group
-) -> str:
-    """§5.2's frame: the skill line alone, so that Claude Code loads the skill
-    and hands it the rest; the kind, the project, where there is one, and the
-    stamp in one line; then each group that holds a line, a blank line between
-    two."""
-    named: tuple[str | None, ...] = ()
-    if project is not None:
-        named = (
-            None if project.name is None else f'project "{project.name}"',
-            project_folder(project),
-        )
-    head = " · ".join(
-        part
-        for part in ("Pilot's brief", kind, *named, utc_time(at))
-        if part is not None
-    )
-    blocks = [skill, head]
-    for group in groups:
-        lines = [line for line in group if line is not None]
-        if lines:
-            blocks.append("\n".join(lines))
-    return "\n\n".join(blocks)
-
-
-def no_project_brief(skill: str, kind: str, at: datetime, *groups: Group) -> str:
-    """The brief of a brain session on no project, sent at `at` (F181.3,
-    F167.6): §5.2's frame with its skill and its kind, naming no project,
-    then `groups`; a base any use on no project takes, a Pilot chat's the
-    first."""
-    return _frame(skill, kind, None, at, *groups)
-
-
 PILOT_CHAT_KIND = "a chat with Pilot"
 """The kind of a Pilot chat's brief, which the store's map reads its frame
 from (F181.3)."""
@@ -1767,14 +1805,6 @@ READS_ONLY = (
 )
 """The line that a Pilot chat reads only (F181.2), as the chat skill's frame
 reads it."""
-
-
-def pilot_chat(message: str, at: datetime) -> str:
-    """The first Turn of a Pilot chat's run that starts its conversation,
-    sent at `at` (F181.3; DB 677): `/chat`, its kind line, the line that it
-    reads only, then the person's `message`, which it ends with. A resume
-    sends none (F181.4)."""
-    return no_project_brief(CHAT_SKILL, PILOT_CHAT_KIND, at, [READS_ONLY], [message])
 
 
 CONVERSATION_KIND_LINE = "a conversation with a session in"

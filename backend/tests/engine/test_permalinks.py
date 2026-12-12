@@ -1,4 +1,5 @@
-"""A link of Pilot's composed and read back (F185.1, F185.2; DB 694)."""
+"""A link of Pilot's composed, found in text and read back (F185.1, F185.2;
+DB 694)."""
 
 import uuid
 
@@ -8,10 +9,12 @@ from app.engine.permalinks import (
     block_path,
     item_path,
     keys,
+    links_in,
     note_path,
     on_stage,
     project_link,
     read,
+    stage_link,
     task_path,
     with_slug,
 )
@@ -21,6 +24,9 @@ STAGE = "https://pilot.example.com"
 
 
 class TestComposing:
+    def test_the_stages_address_is_what_a_projects_folder_goes_after(self) -> None:
+        assert stage_link(STAGE) == "https://pilot.example.com/projects/"
+
     def test_a_projects_link_is_its_folder_under_the_stage(self) -> None:
         assert project_link(STAGE, Project(number=7, slug=None)) == (
             "https://pilot.example.com/projects/draft-7"
@@ -124,6 +130,42 @@ class TestReading:
         assert read(f"{STAGE}/projects/{project_id}/items/{project_id}", STAGE) == (
             Address(str(project_id), ("items", str(project_id)))
         )
+
+
+class TestLinksInText:
+    def test_each_link_is_found_in_its_order_with_where_it_starts(self) -> None:
+        text = "See https://a.example/x and http://b.example/y"
+
+        assert links_in(text) == [
+            (4, "https://a.example/x"),
+            (28, "http://b.example/y"),
+        ]
+
+    def test_a_link_ends_at_a_space_a_bracket_or_a_quote(self) -> None:
+        text = (
+            "[the tent](https://a.example/items/4) <https://a.example/plan/t5>"
+            ' "https://a.example/handbook"\nhttps://a.example/journal`'
+        )
+
+        assert [link for _, link in links_in(text)] == [
+            "https://a.example/items/4",
+            "https://a.example/plan/t5",
+            "https://a.example/handbook",
+            "https://a.example/journal",
+        ]
+
+    def test_the_stop_of_the_sentence_it_ends_and_its_marks_are_no_part_of_it(
+        self,
+    ) -> None:
+        text = "Is it https://a.example/items/4? Yes: **https://a.example/items/5**."
+
+        assert [link for _, link in links_in(text)] == [
+            "https://a.example/items/4",
+            "https://a.example/items/5",
+        ]
+
+    def test_text_with_no_link_has_none(self) -> None:
+        assert links_in("items/271, t5 and n64 are no links") == []
 
 
 class TestKeys:

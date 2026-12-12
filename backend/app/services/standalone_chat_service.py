@@ -39,7 +39,7 @@ or where its author is not the previous one's, across its runs; the line
 names no standing, and the message quotes nothing (DB 677). The first Turn
 of a Pilot chat's run that starts its conversation afresh, its first run's
 or one after runs that never came up, carries the Pilot chat's brief before
-it (`brief_service.pilot_chat`; F181.3); a run that resumes the conversation
+it (`BriefService.pilot_chat`; F181.3); a run that resumes the conversation
 sends none (F181.4). Every message moves the chat's `last_message_at` (DB
 682). What the browsers are told is Chat's own
 (`standalone_chat_use.chat_changed`).
@@ -96,7 +96,6 @@ from app.models.reference import (
     StandaloneChatKind,
     TurnCause,
 )
-from app.services.brief_service import pilot_chat
 from app.services.controller_client import ControllerProblem, ControllerProblemType
 from app.services.environment_service import GONE, LEAVING, EnvironmentService
 from app.services.environment_store import NO_STORE
@@ -559,7 +558,7 @@ class StandaloneChatService:
         if chat.kind_code is StandaloneChatKind.PILOT:
             cwd = STORE_REPO
             if chat.conversation_id is None:
-                message = pilot_chat(message, now)
+                message = self.container.brief_service().pilot_chat(message, now)
         else:
             # A chat in an environment has a folder (DB 670).
             assert chat.cwd is not None

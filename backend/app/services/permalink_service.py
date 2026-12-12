@@ -28,6 +28,7 @@ from app.engine.permalinks import (
     block_path,
     item_path,
     keys,
+    links_in,
     note_path,
     on_stage,
     project_link,
@@ -52,6 +53,8 @@ from app.services.attachment_service import PLAIN_TEXT, served_inline
 EXCERPT_WORDS = 43
 """The most words of a thing's own text a link's popover shows (F186.4)."""
 _CUT = "…"
+_NAME_END = re.compile(r"[\s.,;:!?'\"“”‘’()\[\]\-–—·…]+$")
+"""What a cut name's end drops before its "…": spaces and punctuation."""
 
 ATTACHMENT_PREFIX = 8 * 1024
 """The bytes of a text attachment read for its first words: a prefix, never
@@ -219,6 +222,33 @@ class PermalinkService:
             for link in links
         ]
 
+    def worded(self, texts: Sequence[str], most: int) -> list[str]:
+        """Each of `texts` as plain words outside the page (F186.1): each link
+        of the stage's in it that names a thing written as the thing's name,
+        cut at `most` characters (`cut_name`), the links of every text read
+        at once; a link to what is gone or to nothing, and any other link, as
+        written."""
+        found = [links_in(text) for text in texts]
+        links = list(
+            dict.fromkeys(
+                link
+                for spans in found
+                for _, link in spans
+                if on_stage(link, self.base_url)
+            )
+        )
+        if not links:
+            return list(texts)
+        names = {
+            named.link: cut_name(named.thing.name, most)
+            for named in self.named(links)
+            if named.thing is not None and not named.thing.gone
+        }
+        return [
+            _worded(text, spans, names)
+            for text, spans in zip(texts, found, strict=True)
+        ]
+
     def _projects(self, folders: Iterable[str]) -> dict[str, Project | None]:
         """The project each folder names, a link's few folders read one by
         one."""
@@ -226,6 +256,29 @@ class PermalinkService:
             each: self.db.scalars(select(Project).where(addressed(each))).one_or_none()
             for each in folders
         }
+
+
+def cut_name(name: str, most: int) -> str:
+    """`name` as a link to its thing is drawn, cut by the app at a count, never
+    by its reader (F186.3): whole within `most` characters, else its first
+    `most`, its trailing spaces and punctuation dropped, then "…"."""
+    if len(name) <= most:
+        return name
+    return _NAME_END.sub("", name[:most]) + _CUT
+
+
+def _worded(text: str, spans: list[tuple[int, str]], names: dict[str, str]) -> str:
+    """`text` with each of its links, at its start in `spans`, that `names`
+    holds written as its name."""
+    worded, last = [], 0
+    for start, link in spans:
+        name = names.get(link)
+        if name is None:
+            continue
+        worded.extend([text[last:start], name])
+        last = start + len(link)
+    worded.append(text[last:])
+    return "".join(worded)
 
 
 def _asked(segments: tuple[str, ...]) -> _At | None:

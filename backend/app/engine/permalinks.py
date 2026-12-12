@@ -1,10 +1,11 @@
 """A link of Pilot's, the permalink (F185.1, F185.2; DB decision 98, 694): the
 stage's address, `/projects/`, the project's folder, then the thing's path in
 that folder as the store has it, `.md` dropped, each id followed by a hyphen
-and the slug of its title. What is here composes a thing's link and reads a
-link back into its folder and its path; what the path names is the record's
-(`PermalinkService`)."""
+and the slug of its title. What is here composes a thing's link, finds the
+links written in a text and reads a link back into its folder and its path;
+what the path names is the record's (`PermalinkService`)."""
 
+import re
 import uuid
 from dataclasses import dataclass
 from urllib.parse import quote, unquote, urlsplit
@@ -39,6 +40,13 @@ ROLE_PATHS = {
 """A Project Document's path, its file's with `.md` dropped (DB 694)."""
 
 
+_LINK_IN_TEXT = re.compile(r"https?://[^\s<>()\[\]\"'`]+")
+"""A link written in text: up to a space, a bracket or a quote."""
+_SENTENCE_STOP = re.compile(r"[.,;:!?*_~]+$")
+"""The stop of the sentence a link in text ends, and the marks around it,
+which are no part of it."""
+
+
 @dataclass(frozen=True)
 class Address:
     """A link of the stage read back: the folder that names its project, and
@@ -49,9 +57,14 @@ class Address:
     segments: tuple[str, ...]
 
 
+def stage_link(base_url: str) -> str:
+    """The stage's address that a link puts its project's folder after."""
+    return f"{base_url}/{PROJECTS}/"
+
+
 def project_link(base_url: str, project: Project) -> str:
     """The project's link, its folder under the stage's address."""
-    return f"{base_url}/{PROJECTS}/{folder(project)}"
+    return f"{stage_link(base_url)}{folder(project)}"
 
 
 def with_slug(key: str, title: str | None) -> str:
@@ -105,6 +118,16 @@ def on_stage(link: str, base_url: str) -> bool:
         stage.scheme.lower(),
         stage.netloc.lower(),
     ) and f"{parsed.path}/".startswith(f"{stage.path.rstrip('/')}/")
+
+
+def links_in(text: str) -> list[tuple[int, str]]:
+    """Each link written in `text`, in their order, with where it starts:
+    the stop of the sentence it ends left off, as the app reads one."""
+    found = []
+    for match in _LINK_IN_TEXT.finditer(text):
+        link = _SENTENCE_STOP.sub("", match[0])
+        found.append((match.start(), link))
+    return found
 
 
 def read(link: str, base_url: str) -> Address | None:

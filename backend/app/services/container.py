@@ -1135,7 +1135,10 @@ class ServiceContainer(containers.DeclarativeContainer):
     # A person's alarms switch, on their profile (F142.1)
     notification_settings_service = providers.Factory(NotificationSettingsService)
     brief_service = providers.Factory(
-        BriefService, db=db_session, plan_service=plan_service
+        BriefService,
+        db=db_session,
+        plan_service=plan_service,
+        base_url=config.provided.baseurl,
     )
     # Pilot's own background jobs, started in the store (design 3 §5.1)
     job_service = providers.Factory(
@@ -1242,6 +1245,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         brief_service=brief_service,
         session_record_service=session_record_service,
         view_service=view_service,
+        permalink_service=permalink_service,
         brain_model=app_config.provided.brain_model,
         brain_reasoning_effort=app_config.provided.brain_reasoning_effort,
     )

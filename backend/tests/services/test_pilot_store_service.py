@@ -3439,6 +3439,10 @@ REPO = "example/Example"
 
 BRIEF = "Rename the badge."
 
+LINK = "The project's link: http://localhost:3500/projects/camp/"
+"""The trailer's line with the project's link, `_opened`'s on the suite's
+stage."""
+
 DUE = "2099-10-25T18:30:00Z"
 
 CARD_WAIT = {
@@ -3876,6 +3880,7 @@ class TestPilotStoreServiceAddWork:
             " into the front matter of every document you register.\n"
             "- Auto pilot is on, and these grants hold for this session:\n"
             f"{granted(GRANTS_ON, 'pilot/camp/badge')}\n"
+            f"- {LINK}\n"
             "- The project's handbook:\n"
             "Badges are round.\n"
         )
@@ -3953,7 +3958,8 @@ class TestPilotStoreServiceAddWork:
             "Rename the badge.\n\n"
             "From Pilot:\n"
             "- Auto pilot is off, and these grants hold for this session:\n"
-            f"{granted(GRANTS_OFF, 'pilot/camp/renaming-the-badge')}"
+            f"{granted(GRANTS_OFF, 'pilot/camp/renaming-the-badge')}\n"
+            f"- {LINK}"
         )
 
     def test_the_grants_are_the_stores_as_its_checkout_holds_them_at_the_add(
@@ -3981,7 +3987,8 @@ class TestPilotStoreServiceAddWork:
         [turn] = session.scalars(select(Turn).where(Turn.session_id == later.item.id))
         assert turn.message.endswith(
             "- Auto pilot is off, and these grants hold for this session:\n"
-            "Ask before `pilot/camp/the-badge`."
+            "Ask before `pilot/camp/the-badge`.\n"
+            f"- {LINK}"
         )
 
     def test_a_grants_file_the_controller_cannot_read_refuses_the_add(

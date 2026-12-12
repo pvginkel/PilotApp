@@ -104,6 +104,8 @@ default: The lake
 """
 NO_ITEM = "0b7c51d2-9e3f-4a61-8d0e-5f2c7a9b1e44"
 """An item id no item has."""
+SOUP = "http://localhost:3500/projects/soup-club"
+"""The link of `opened`, the project, on the suite's stage."""
 
 DECISION = """# Which stock?
 
@@ -249,6 +251,7 @@ def _chats(
         brief_service=container.brief_service(),
         session_record_service=container.session_record_service(),
         view_service=container.view_service(),
+        permalink_service=container.permalink_service(),
         brain_model="opus",
         brain_reasoning_effort="xhigh",
     )
@@ -410,6 +413,25 @@ class TestSendStartsTheChat:
         assert turn.message == container.brief_service().project_chat(
             opened, person, words, turn.started_at, quote_item_id=item.id
         )
+        assert turn.message.endswith(
+            f"{_badge(item)}\n\nThe message, from ada (not a member):\n{words}"
+        )
+
+    def test_a_link_in_its_opening_message_rides_in_its_brief_as_its_quote(
+        self,
+        container: ServiceContainer,
+        chats: ChatService,
+        fake: _Sent,
+        opened: Project,
+        person: User,
+        item: Item,
+    ) -> None:
+        """A pasted link brings the item as Discuss does (DB 698)."""
+        words = f"Is {SOUP}/items/1 still open?"
+
+        turn = _send(chats, opened, person, words)
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (item.id, None)
         assert turn.message.endswith(
             f"{_badge(item)}\n\nThe message, from ada (not a member):\n{words}"
         )
@@ -853,6 +875,31 @@ class TestSendToTheOpenChat:
         assert turn.message == "\n".join([*_stock_quote(session, decision), "", words])
         assert fake.sent == [turn.message]
 
+    def test_a_blocks_link_travels_into_its_turn_as_its_quote(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        chats: ChatService,
+        services: tuple[SessionStartService, RelayService],
+        fake: _Sent,
+        opened: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        decision, block = _stock(session, container, opened, project_session)
+        _idle_chat(services, chats, session, fake, opened, person)
+        words = f"{SOUP}/items/{decision.seq}-which-stock/blocks/D1-which-stock Leek."
+
+        turn = _send(chats, opened, person, words)
+
+        assert (turn.quote_item_id, turn.quote_block_id, turn.words) == (
+            None,
+            block.id,
+            words,
+        )
+        assert turn.message == "\n".join([*_stock_quote(session, decision), "", words])
+        assert fake.sent == [turn.message]
+
 
 def _stopped_turn_ends(
     services: tuple[SessionStartService, RelayService],
@@ -1099,8 +1146,9 @@ def _quoting(kind: str, ref: str, text: str = "Which stock?") -> str:
 
 
 class TestQuote:
-    """A Turn's quote, read from the first quote tag in its words (F38.3; DB
-    decision 29, assertion 159)."""
+    """A Turn's quote, read from the first quote tag in words that carry one,
+    sent from a page loaded before links (F38.3; DB decision 29, assertions
+    159, 698)."""
 
     @pytest.fixture
     def decision(
@@ -1303,6 +1351,192 @@ class TestQuote:
         turn = _send(
             chats, project, person, _quoting("block", f"project.md/{local_id}")
         )
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (None, None)
+
+
+class TestQuoteFromALink:
+    """A Turn's quote, read from the first link in its words to an item or a
+    block of its project, short or full (F38.3, F185.2; DB 159, 698)."""
+
+    @pytest.fixture
+    def decision(
+        self,
+        container: ServiceContainer,
+        opened: Project,
+        project_session: models.Session,
+    ) -> Item:
+        return container.document_service().bear_item(
+            opened, "decision", "Which stock?", project_session, DECISION
+        )
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            pytest.param("/items/{seq}", id="short"),
+            pytest.param("/items/{seq}-which-stock", id="full"),
+            pytest.param("/items/{seq}-a-title-it-never-had", id="a wrong slug"),
+            pytest.param("/inbox/{seq}", id="under inbox/"),
+            pytest.param("/items/{id}", id="by its id"),
+        ],
+    )
+    def test_a_link_naming_an_item_of_the_project_quotes_it(
+        self,
+        chats: ChatService,
+        opened: Project,
+        person: User,
+        decision: Item,
+        path: str,
+    ) -> None:
+        link = SOUP + path.format(seq=decision.seq, id=decision.id)
+
+        turn = _send(chats, opened, person, f"Leek, as in {link}?")
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (decision.id, None)
+
+    def test_a_link_naming_a_block_of_the_project_quotes_it(
+        self,
+        session: DbSession,
+        chats: ChatService,
+        opened: Project,
+        person: User,
+        decision: Item,
+    ) -> None:
+        block = session.scalars(
+            select(Block).where(
+                Block.document_id == decision.id, Block.local_id == "D1"
+            )
+        ).one()
+
+        turn = _send(
+            chats,
+            opened,
+            person,
+            f"[Which stock]({SOUP}/items/{decision.seq}/blocks/D1) Leek.",
+        )
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (None, block.id)
+
+    def test_the_first_link_to_an_item_or_a_block_is_the_quote(
+        self,
+        container: ServiceContainer,
+        chats: ChatService,
+        opened: Project,
+        person: User,
+        decision: Item,
+    ) -> None:
+        """A link to a plan task before it quotes nothing (DB's sample Turn
+        Input 48)."""
+        container.plan_service().save(
+            opened,
+            json.dumps(
+                {
+                    "ticket": None,
+                    "repo": None,
+                    "tasks": [{"id": "fix", "title": "Fix it", "status": "pending"}],
+                }
+            ).encode(),
+        )
+        words = (
+            f"{SOUP}/plan/fix and {SOUP}/items/{decision.seq}"
+            f" or {SOUP}/items/{decision.seq}/blocks/D1: still waiting?"
+        )
+
+        turn = _send(chats, opened, person, words)
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (decision.id, None)
+
+    @pytest.mark.parametrize(
+        "link",
+        [
+            pytest.param(f"{SOUP}", id="the project"),
+            pytest.param(f"{SOUP}/handbook", id="a project document"),
+            pytest.param(f"{SOUP}/plan/notes/n1", id="a plan note"),
+            pytest.param(f"{SOUP}/attachments/1/menu.pdf", id="an attachment"),
+            pytest.param(f"{SOUP}/items/9", id="no item"),
+            pytest.param(f"{SOUP}/items/1/blocks/D9", id="no block of the item"),
+            pytest.param(
+                "https://pilot-dev.example.com/projects/soup-club/items/1",
+                id="another stage's",
+            ),
+            pytest.param(
+                "http://localhost:3500/projects/other/items/1",
+                id="another project's item",
+            ),
+        ],
+    )
+    def test_a_link_to_anything_else_quotes_nothing(
+        self,
+        session: DbSession,
+        chats: ChatService,
+        opened: Project,
+        person: User,
+        decision: Item,
+        link: str,
+    ) -> None:
+        """The words hold it alone (DB's sample Turn Input 49)."""
+        _elsewhere(session, person)
+        words = f"Same as {link}?"
+
+        turn = _send(chats, opened, person, words)
+
+        assert (turn.quote_item_id, turn.quote_block_id, turn.words) == (
+            None,
+            None,
+            words,
+        )
+
+    def test_words_that_carry_a_tag_are_read_by_their_tag(
+        self,
+        chats: ChatService,
+        opened: Project,
+        person: User,
+        decision: Item,
+    ) -> None:
+        """Sent from a page loaded before links: a path's tag first quotes
+        nothing, as before, whatever link follows."""
+        words = (
+            '<quoted_path path="handbook.md">Rules</quoted_path path="handbook.md">'
+            f" or {SOUP}/items/{decision.seq}"
+        )
+
+        turn = _send(chats, opened, person, words)
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (None, None)
+
+    def test_a_link_to_an_ask_of_the_draft_quotes_it_in_its_definition_chat(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        chats: ChatService,
+        project: Project,
+        person: User,
+    ) -> None:
+        draft = container.document_service().bear_draft(project, DRAFT_ASKS)
+        block = session.scalars(
+            select(Block).where(Block.document_id == draft.id, Block.local_id == "Q1")
+        ).one()
+        link = (
+            f"http://localhost:3500/projects/draft-{project.number}/project/blocks/Q1"
+        )
+
+        turn = _send(chats, project, person, f"{link} The lake.")
+
+        assert (turn.quote_item_id, turn.quote_block_id) == (None, block.id)
+
+    def test_a_link_to_an_ask_the_draft_does_not_hold_quotes_nothing(
+        self,
+        container: ServiceContainer,
+        chats: ChatService,
+        project: Project,
+        person: User,
+    ) -> None:
+        container.document_service().bear_draft(project, DRAFT_ASKS)
+        link = (
+            f"http://localhost:3500/projects/draft-{project.number}/project/blocks/Q2"
+        )
+
+        turn = _send(chats, project, person, f"{link} The lake.")
 
         assert (turn.quote_item_id, turn.quote_block_id) == (None, None)
 
@@ -1950,7 +2184,9 @@ class TestACallsDraftStartedAgain:
         assert turn.message == (
             "/create\n\n"
             "Pilot's brief · the definition chat ·"
-            f" {_draft_folder(draft)} · {utc_time(turn.started_at)}\n\n"
+            f" {_draft_folder(draft)} · {utc_time(turn.started_at)}\n"
+            "The project's link:"
+            f" http://localhost:3500/projects/draft-{draft.number}/\n\n"
             "The draft: project.md, empty. Started by a call from Automation,"
             " for ada.\n"
             "Attachments so far: none.\n\n"

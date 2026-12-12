@@ -1,6 +1,7 @@
 """The notifications each member of a project should see (F94.1, F94.2,
 F94.5; DB 224 to 226): one for each item that waits on them, plain, under the
-item's id. And what may stand on a device of a person's (F94.3; DB 642)."""
+item's id, a link of Pilot's in it read as its thing's name (F186.1). And what
+may stand on a device of a person's (F94.3; DB 642)."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -534,6 +535,98 @@ class TestText:
 
         assert seen.title == "N" * 249 + "…"
         assert seen.body == "x" * 5000
+
+
+@pytest.mark.usefixtures("person")
+class TestNames:
+    """A link of Pilot's in a push's title or text reads as its thing's name
+    (F186.1, F186.3)."""
+
+    def test_a_link_in_the_text_reads_as_its_things_name(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        project = _make(
+            container,
+            tasks=[{"id": "t1", "title": "Pitch the tent", "status": "in_progress"}],
+        )
+        timeline = _timeline(container, project)
+        decision = _decision(container, session, project, environment)
+        _work(
+            session,
+            project,
+            environment,
+            SessionState.STOPPED,
+            f"Unblock {timeline}/plan/t1-pitch: see {timeline}/items/{decision.seq}.",
+        )
+
+        assert _bodies(container, session, project) == [
+            "Which tent?",
+            "Unblock Pitch the tent: see Which tent?.",
+        ]
+
+    def test_a_link_in_the_title_reads_as_its_things_name_another_projects_too(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        lake = _make(container, name="The lake")
+        project = _make(container, name=f"Camp, after {_timeline(container, lake)}/")
+        _decision(container, session, project, environment)
+
+        [seen] = _should_see(container, session, project)["ada"]
+
+        assert seen.title == "Camp, after The lake"
+
+    def test_a_name_is_cut_as_an_items_title_draws_it(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        project = _make(container)
+        run = _run(session, project, environment)
+        long = _bear(
+            container,
+            project,
+            run,
+            "question",
+            "Where do we camp, by the lake or by the river, or up on the hill?",
+            QUESTION,
+        )
+        _bear(
+            container,
+            project,
+            run,
+            "question",
+            f"After {_timeline(container, project)}/items/{long.seq}",
+            QUESTION,
+        )
+
+        assert _bodies(container, session, project) == [
+            "Where do we camp, by the lake or by the river, or up on the hill?",
+            "After Where do we camp, by the lake or by the…",
+        ]
+
+    def test_a_link_to_what_is_gone_or_to_nothing_stays_as_written(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        project = _make(container)
+        timeline = _timeline(container, project)
+        text = f"Was it {timeline}/items/99 or {timeline}/plan/t9?"
+        _work(session, project, environment, SessionState.STOPPED, text)
+
+        assert _bodies(container, session, project) == [text]
 
 
 @pytest.mark.usefixtures("person")

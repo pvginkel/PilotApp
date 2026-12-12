@@ -91,10 +91,14 @@ from tests.support.pilot_notes import a_turn, noted
 from tests.support.turns import turn_at
 
 AT = datetime(2026, 10, 26, 9, 30, 15, tzinfo=UTC)
+LINK = "The project's link: http://localhost:3500/projects/soup-club/"
+"""The line with the project's link of a brief of `opened`, on the suite's
+stage."""
 HEAD = (
     "/chat\n\n"
     "Pilot's brief · the project's chat · project \"Soup club\" ·"
-    " /work/Projects/soup-club · 2026-10-26T09:30:15Z"
+    " /work/Projects/soup-club · 2026-10-26T09:30:15Z\n"
+    f"{LINK}"
 )
 TASKS = (
     "The plan's tasks not done, in its order, as `pilot.py plan task list` prints them:"
@@ -191,6 +195,11 @@ at: 2026-10-12T09:30:00Z
 to: plan
 ```
 """
+
+
+def _link(draft: Project) -> str:
+    """The line with the project's link of a brief of the draft `draft`."""
+    return f"The project's link: http://localhost:3500/projects/draft-{draft.number}/"
 
 
 @pytest.fixture
@@ -493,7 +502,7 @@ class TestProjectChat:
 
         assert brief.startswith(
             "/chat\n\nPilot's brief · the project's chat · /work/Projects/soup-club"
-            " · 2026-10-26T09:30:15Z\n\n"
+            f" · 2026-10-26T09:30:15Z\n{LINK}\n\n"
         )
 
     def test_it_carries_the_handbook_whole_before_the_message(
@@ -999,7 +1008,8 @@ CONVERSATION_HEAD = (
     "/chat\n\n"
     "Pilot's brief · a conversation with a session in RecipeBox-2"
     " (example-recipebox-1a2b3c, session ui-sweep-triage) ·"
-    ' project "Soup club" · /work/Projects/soup-club · 2026-10-26T09:30:15Z'
+    ' project "Soup club" · /work/Projects/soup-club · 2026-10-26T09:30:15Z\n'
+    f"{LINK}"
 )
 
 
@@ -1245,7 +1255,8 @@ class TestDefinitionChat:
         assert briefs.definition_chat(draft, person, "Garden sensors?", AT) == (
             "/create\n\n"
             "Pilot's brief · the definition chat ·"
-            f" /work/Projects/draft-{draft.number} · 2026-10-26T09:30:15Z\n\n"
+            f" /work/Projects/draft-{draft.number} · 2026-10-26T09:30:15Z\n"
+            f"{_link(draft)}\n\n"
             "The draft: project.md, empty. The person who started it: ada"
             " (member).\n"
             "Attachments so far: none.\n\n"
@@ -1273,7 +1284,8 @@ class TestDefinitionChat:
         assert brief.startswith(
             "/create\n\n"
             'Pilot\'s brief · the definition chat · project "Garden sensors" ·'
-            f" /work/Projects/draft-{draft.number} · 2026-10-26T09:30:15Z\n\n"
+            f" /work/Projects/draft-{draft.number} · 2026-10-26T09:30:15Z\n"
+            f"{_link(draft)}\n\n"
             "The draft: project.md. The person who started it: ada (member).\n"
             "Attachments so far: 1 file (timeline.json lists it).\n\n"
         )
@@ -1328,7 +1340,8 @@ class TestDefinitionChatByACall:
         assert briefs.definition_chat(called, service_user, BRIEF, AT, call) == (
             "/create\n\n"
             "Pilot's brief · the definition chat ·"
-            f" /work/Projects/draft-{called.number} · 2026-10-26T09:30:15Z\n\n"
+            f" /work/Projects/draft-{called.number} · 2026-10-26T09:30:15Z\n"
+            f"{_link(called)}\n\n"
             "The draft: project.md, empty. Started by a call from Automation,"
             " for ada.\n"
             "Attachments so far: none.\n\n"
@@ -1370,7 +1383,8 @@ class TestDefinitionChatByACall:
         assert brief.startswith(
             "/create\n\n"
             'Pilot\'s brief · the definition chat · project "Sort the inbox" ·'
-            f" /work/Projects/draft-{titled.number} · 2026-10-26T09:30:15Z\n\n"
+            f" /work/Projects/draft-{titled.number} · 2026-10-26T09:30:15Z\n"
+            f"{_link(titled)}\n\n"
             "The draft: project.md. Started by a call from Automation.\n"
         )
 
@@ -1463,7 +1477,8 @@ class TestACallsBriefAgain:
         assert briefs.definition_chat(called, person, "Go on.", AGAIN) == (
             "/create\n\n"
             "Pilot's brief · the definition chat ·"
-            f" /work/Projects/draft-{called.number} · 2026-10-26T10:00:15Z\n\n"
+            f" /work/Projects/draft-{called.number} · 2026-10-26T10:00:15Z\n"
+            f"{_link(called)}\n\n"
             "The draft: project.md, empty. Started by a call from Automation,"
             " for ada.\n"
             "Attachments so far: none.\n\n"
@@ -1524,7 +1539,8 @@ class TestACallsBriefAgain:
         assert brief.startswith(
             "/create\n\n"
             'Pilot\'s brief · the definition chat · project "Sort the inbox" ·'
-            f" /work/Projects/draft-{called.number} · 2026-10-26T10:00:15Z\n\n"
+            f" /work/Projects/draft-{called.number} · 2026-10-26T10:00:15Z\n"
+            f"{_link(called)}\n\n"
             "The draft: project.md. Started by a call from Automation, for ada.\n"
             "Attachments so far: 1 file (timeline.json lists it).\n\n"
             "The message:\n"
@@ -1639,7 +1655,8 @@ class TestUnattendedDefinitionChat:
         assert briefs.definition_chat(called, service_user, BRIEF, AT, call) == (
             "/create\n\n"
             "Pilot's brief · the definition chat ·"
-            f" /work/Projects/draft-{called.number} · 2026-10-26T09:30:15Z\n\n"
+            f" /work/Projects/draft-{called.number} · 2026-10-26T09:30:15Z\n"
+            f"{_link(called)}\n\n"
             "The draft: project.md, empty. Started by a call from Automation,"
             " for ada.\n"
             "Attachments so far: none.\n"
@@ -1763,7 +1780,8 @@ class TestSetup:
         assert briefs.job(opened, setup, AT, AT) == (
             "/plan\n\n"
             'Pilot\'s brief · the setup · project "Soup club" ·'
-            " /work/Projects/soup-club · 2026-10-26T09:30:15Z\n\n"
+            " /work/Projects/soup-club · 2026-10-26T09:30:15Z\n"
+            f"{LINK}\n\n"
             "Auto pilot: off — the granted column asks for this session"
             " (rules/grants.md).\n\n"
             f"The project was created 2026-10-26T09:30:15Z from"
@@ -1860,7 +1878,8 @@ class TestSetup:
         assert brief.startswith(
             "/plan\n\n"
             'Pilot\'s brief · the setup · project "Soup club" ·'
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n\n"
+            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n"
+            f"{LINK}\n\n"
             "Auto pilot: on — the granted column holds for this session"
             " (rules/grants.md).\n\n"
             "The project was created 2026-10-26T09:30:15Z from"
@@ -1886,7 +1905,7 @@ class TestSetup:
         ).startswith(
             "/plan\n\n"
             "Pilot's brief · the setup · /work/Projects/soup-club ·"
-            " 2026-10-26T09:30:15Z\n\n"
+            f" 2026-10-26T09:30:15Z\n{LINK}\n\n"
         )
 
 
@@ -2135,7 +2154,8 @@ class TestWorkerTurnEnded:
         assert brief == (
             "/pre-rule\n\n"
             "Pilot's brief · a worker's turn ended · project \"Soup club\" ·"
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n\n"
+            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n"
+            f"{LINK}\n\n"
             "Auto pilot: on — the granted column holds for this session"
             " (rules/grants.md).\n\n"
             f'The work item: "Fixing the stock" ({run.id}), task fix "Fix the'
@@ -2234,7 +2254,7 @@ class TestWorkerTurnEnded:
         assert brief.split("\n\n")[:4] == [
             "/plan",
             "Pilot's brief · a worker's turn ended · project \"Soup club\" ·"
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z",
+            f" /work/Projects/soup-club · 2026-10-26T11:05:40Z\n{LINK}",
             "Auto pilot: off — the granted column asks for this session"
             " (rules/grants.md).",
             f'The work item: "Fixing the stock" ({run.id}), repository'
@@ -3106,7 +3126,8 @@ class TestWriterAnswered:
         assert brief == (
             "/pre-rule\n\n"
             'Pilot\'s brief · the writer answered · project "Soup club" ·'
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n\n"
+            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n"
+            f"{LINK}\n\n"
             "Auto pilot: off — the granted column asks for this session"
             " (rules/grants.md).\n\n"
             'The clarification run: "Clarify cut-over.md"'
@@ -3580,7 +3601,7 @@ class TestItemDone:
         head, switch, closed, seqs, tasks, items, notes = brief.split("\n\n")[1:]
         assert head == (
             'Pilot\'s brief · an item of yours is done · project "Soup club" ·'
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z"
+            f" /work/Projects/soup-club · 2026-10-26T11:05:40Z\n{LINK}"
         )
         assert brief.startswith("/plan\n\n")
         assert switch == (
@@ -4053,7 +4074,8 @@ class TestFinishedProjectChat:
         assert brief == (
             "/chat\n\n"
             "Pilot's brief · a finished project's chat · project \"Soup club\" ·"
-            " /work/Projects/soup-club · 2026-10-26T09:30:15Z\n\n"
+            " /work/Projects/soup-club · 2026-10-26T09:30:15Z\n"
+            f"{LINK}\n\n"
             f"{FINISH}\n\n"
             f"{PLANNED}\n\n"
             f"{PLAN_NOTES}\n\n"
@@ -4524,6 +4546,7 @@ class TestWorkItem:
             " branch,\n"
             "`pilot/soup-club/t3`, and a push that deploys.\n"
             "Never on your own say: emptying the pantry.\n"
+            f"- {LINK}\n"
             "- The project's handbook:\n"
             "# Soup club\n\nThe stock is the club's own.\n"
         )
@@ -4541,7 +4564,8 @@ class TestWorkItem:
             " branch,\n"
             "`pilot/soup-club/the-badge`.\n"
             "Asked first: a push that deploys. Never on your own say: emptying the"
-            " pantry."
+            " pantry.\n"
+            f"- {LINK}"
         )
 
     def test_the_branch_is_written_wherever_the_text_names_it(
@@ -4551,7 +4575,9 @@ class TestWorkItem:
 
         assert briefs.work_item(
             opened, "Rename the badge.", None, text, "pilot/soup-club/t3"
-        ).endswith("\nPush to `pilot/soup-club/t3`.\nName pilot/soup-club/t3 last.")
+        ).endswith(
+            f"\nPush to `pilot/soup-club/t3`.\nName pilot/soup-club/t3 last.\n- {LINK}"
+        )
 
     @pytest.mark.parametrize("handbook", ["", "\n  \n"])
     def test_a_blank_handbook_is_left_out(
@@ -4565,7 +4591,7 @@ class TestWorkItem:
 
         assert briefs.work_item(
             opened, "Rename the badge.", None, GRANTS_OFF, "pilot/soup-club/t3"
-        ).endswith(granted(GRANTS_OFF, "pilot/soup-club/t3"))
+        ).endswith(f"{granted(GRANTS_OFF, 'pilot/soup-club/t3')}\n- {LINK}")
 
 
 class TestSwitchGrants:
@@ -4775,7 +4801,7 @@ class TestWaitFired:
         head, switch, payload, seqs, tasks, items, notes = brief.split("\n\n")[1:]
         assert head == (
             'Pilot\'s brief · a wait fired · project "Soup club" ·'
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z"
+            f" /work/Projects/soup-club · 2026-10-26T11:05:40Z\n{LINK}"
         )
         assert switch == (
             "Auto pilot: off — the granted column asks for this session"
@@ -5084,7 +5110,8 @@ class TestOfferTaken:
         assert brief == (
             "/plan\n\n"
             'Pilot\'s brief · an offer of yours was taken · project "Soup club" ·'
-            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n\n"
+            " /work/Projects/soup-club · 2026-10-26T11:05:40Z\n"
+            f"{LINK}\n\n"
             "Auto pilot: off — the granted column asks for this session"
             " (rules/grants.md).\n\n"
             f'The offer, on action A1 of {path} ({item.id}), document "Store the stock",'
@@ -5307,3 +5334,58 @@ class TestUnattendedProject:
         assert briefs.job(unattended, job, AT, LATER).split("\n\n")[2] == (
             UNATTENDED_SWITCH
         )
+
+
+class TestTheProjectsLink:
+    """Every brief's frame and a worker's trailer carry the project's link, on
+    the deployment's stage, and a brief on no project the stage's address
+    (design 3 §5.2, §5.4; F185.4, F181.3)."""
+
+    @pytest.fixture
+    def staged(self, session: DbSession, container: ServiceContainer) -> BriefService:
+        """The briefs of a stage at another address than the suite's."""
+        return BriefService(
+            session, container.plan_service(), "https://pilot.example.com"
+        )
+
+    def test_it_stands_under_the_kind_line_on_the_stages_address(
+        self, staged: BriefService, opened: Project, person: User
+    ) -> None:
+        assert staged.project_chat(opened, person, "Hi", AT).split("\n")[2:4] == [
+            "Pilot's brief · the project's chat · project \"Soup club\" ·"
+            " /work/Projects/soup-club · 2026-10-26T09:30:15Z",
+            "The project's link: https://pilot.example.com/projects/soup-club/",
+        ]
+
+    def test_a_drafts_names_its_draft_folder(
+        self, staged: BriefService, project: Project, person: User
+    ) -> None:
+        assert staged.definition_chat(project, person, "Hi", AT).split("\n")[3] == (
+            "The project's link:"
+            f" https://pilot.example.com/projects/draft-{project.number}/"
+        )
+
+    def test_a_workers_trailer_carries_it_before_the_handbook(
+        self,
+        container: ServiceContainer,
+        staged: BriefService,
+        opened: Project,
+    ) -> None:
+        container.document_service().bear_handbook(opened, "# Soup club\n")
+
+        assert staged.work_item(
+            opened, "Rename the badge.", None, "Ask first.", "pilot/soup-club/t3"
+        ).endswith(
+            "Ask first.\n"
+            "- The project's link: https://pilot.example.com/projects/soup-club/\n"
+            "- The project's handbook:\n# Soup club\n"
+        )
+
+    def test_a_pilot_chats_carries_the_stages_address(
+        self, staged: BriefService
+    ) -> None:
+        assert staged.pilot_chat("Which projects wait?", AT).split("\n\n")[:2] == [
+            "/chat",
+            "Pilot's brief · a chat with Pilot · 2026-10-26T09:30:15Z\n"
+            "The stage's address: https://pilot.example.com/projects/",
+        ]

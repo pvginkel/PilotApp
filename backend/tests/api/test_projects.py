@@ -2917,7 +2917,9 @@ class TestCreateProjectByCall:
         assert turn.message == (
             "/create\n\n"
             'Pilot\'s brief · the definition chat · project "Sort the inbox" ·'
-            f" /work/Projects/draft-{draft.number} · {utc_time(turn.started_at)}\n\n"
+            f" /work/Projects/draft-{draft.number} · {utc_time(turn.started_at)}\n"
+            "The project's link:"
+            f" http://localhost:3500/projects/draft-{draft.number}/\n\n"
             f"The draft: project.md. Started by a call from {CALLER}, for ada.\n"
             "Attachments so far: none.\n\n"
             "The message:\n"
