@@ -142,7 +142,10 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
     setManagedView(toManaged);
     setChosen(null);
     list.current!.scrollTop = 0;
-    if (modal || frame.current!.contains(document.activeElement)) field.current!.focus({ preventScroll: true });
+    // The mockup's `switchTo()`: the field takes the focus wherever it was inside the picker, its
+    // head's arrow included, which goes as the managed ones do.
+    const picker = frame.current!.closest('.env-picker');
+    if (modal || picker?.contains(document.activeElement)) field.current!.focus({ preventScroll: true });
   };
   const goBack = () => {
     if (onFolders) folderPick.back();

@@ -256,6 +256,8 @@ test.describe("The picker's lists", () => {
     await expect(picker.back).toHaveCount(0);
     await expect(picker.pilot).toBeVisible();
     await expect(picker.env(`${at}-mine`)).toBeVisible();
+    // The arrow goes as the managed ones do: the field takes the focus it had.
+    await expect(picker.find).toBeFocused();
   });
 
   test('the find field matches the name and the id over both lists, the managed ones under their heading', async ({ people, controller, chatScreen }) => {
@@ -423,6 +425,16 @@ test.describe("A new chat's page on a phone", () => {
     await expect(chatScreen.picker.back).toHaveCount(0);
 
     await chatScreen.back.click();
+    await expect(page.getByTestId('home')).toBeVisible();
+    await expect(chatScreen.root).toBeHidden();
+  });
+
+  test('Esc is Back from it, as its arrow is', async ({ people, chatScreen, page }) => {
+    await people.signIn();
+    await chatScreen.open();
+    await expect(chatScreen.title).toHaveText('New chat');
+
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('home')).toBeVisible();
     await expect(chatScreen.root).toBeHidden();
   });

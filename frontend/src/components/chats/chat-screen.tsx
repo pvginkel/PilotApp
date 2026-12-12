@@ -17,7 +17,8 @@
  * again, and as the screen goes out of sight; closed but by a pick it changes nothing.
  *
  * On a phone it is a new chat's view over the home (F175.6, F176.12): its entry lies on the home's,
- * put under it where it does not, its head a view's, the arrow back at its left, the pick's line
+ * put under it where it does not, its head a view's, the arrow back at its left, Esc Back as it is
+ * (F98.5), the pick's line
  * inside it under "New chat"; the page form
  * stands across the view under the head. The modal and the popup are each a view of its own, an
  * entry in the browser's history over the page's, which its arrow, Esc and Back take off, and a
@@ -36,6 +37,7 @@ import { usePhone } from '@/hooks/use-phone';
 import { putHomeUnder } from '@/hooks/use-phone-home';
 import { ScreenInView } from '@/hooks/use-screens';
 import { whereText } from '@/lib/fleet';
+import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import './chats.css';
 
@@ -69,6 +71,8 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     const { href, state } = router.history.location;
     if (state.overHome !== true) putHomeUnder(router.history, [{ href, state: { ...state, overHome: true } }]);
   }, [phone, shown, router]);
+  // On a phone the page is a view: Esc is Back from it (F98.5), as its arrow is.
+  useEscape('overlay', phone && shown, () => router.history.back());
   // A window that crosses a phone's width takes the view's entry off.
   useEffect(() => {
     if (!phone && (viewModal || viewPopup)) router.history.back();
