@@ -43,6 +43,7 @@ from app.models import (
     ItemAttachment,
     PlanNote,
     PlanTask,
+    ProgressStep,
     Project,
     ProjectMember,
     ProjectTransition,
@@ -56,6 +57,7 @@ from app.models.reference import (
     ChatKind,
     CloseCause,
     DocumentRole,
+    ProgressState,
     ProjectState,
     RecordKind,
     SessionState,
@@ -1017,6 +1019,8 @@ class TestHead:
                 seq=session.get_one(Item, run.id).seq,
                 title="Build the camp",
                 environment=environment.name,
+                in_progress=(),
+                estimate=None,
             )
             for run in running
         )
@@ -1235,6 +1239,47 @@ class TestHeadEstimate:
             head.estimate.minutes,
             head.estimate.longer_than_usual,
         ) == (outrun.id, None, LongerThanUsual.OUTRUN)
+
+    def test_each_running_work_item_carries_its_badge_and_its_steps_in_progress(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        """F150.7: what `get_project` hands back of each, the head's badge one
+        of them, and no estimate where its badge shows nothing."""
+        made = _make(container, name="Camp")
+        ahead = _run(container, session, made, environment, SessionState.RUNNING)
+        outrun = _run(container, session, made, environment, SessionState.RUNNING)
+        held = _run(container, session, made, environment, SessionState.HELD)
+        timed(session, ahead.id, "code-writer", 20)
+        listed(session, ahead.id, "code-writer", pending=1)
+        listed(session, outrun.id, "code-writer", running=30)
+        listed(session, held.id, "code-writer", running=5)
+        session.add(
+            ProgressStep(
+                work_id=held.id,
+                code="second",
+                label="A second step that runs",
+                position=2,
+                state_code=ProgressState.ACTIVE,
+                started_at=datetime.now(UTC),
+            )
+        )
+        session.flush()
+
+        head = container.project_service().head(ADA, made.id)
+
+        assert [(work.id, work.in_progress) for work in head.running_work] == [
+            (ahead.id, ()),
+            (outrun.id, ("The step that runs",)),
+            (held.id, ("The step that runs", "A second step that runs")),
+        ]
+        first, second, third = (work.estimate for work in head.running_work)
+        assert first is not None
+        assert (first.minutes, first.longer_than_usual, first.kind) == (20, None, None)
+        assert second is head.estimate
+        assert third is None
 
     def test_a_head_none_of_whose_running_work_shows_a_badge_has_none(
         self,

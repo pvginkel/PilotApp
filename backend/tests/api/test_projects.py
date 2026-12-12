@@ -616,9 +616,49 @@ class TestGetProject:
                 "seq": work.seq,
                 "title": "Building the card page",
                 "environment": environment.name,
+                "in_progress": [],
+                "eta": None,
             }
         ]
         assert body["open_items"] == 1
+
+    def test_each_running_work_item_has_its_steps_in_progress_and_its_badge(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: Session,
+        environment: Environment,
+    ) -> None:
+        """F150.7, F150.23: the badge in the app's words and the running
+        step's kind, which the projects surface hands back, none of its
+        figures."""
+        camp = _make(container, name="Camp", environment_id=environment.id)
+        tents = _running(container, session, camp, environment, "Pitching the tents")
+        fire = _running(container, session, camp, environment, "Laying the fire")
+        water = _running(container, session, camp, environment, "Fetching water")
+        timed(session, water.id, "code-writer", 20)
+        turn_in_flight(session, tents)
+        listed(session, tents.id, "code-writer", pending=3)
+        listed(session, fire.id, "code-writer", running=30, marked=True)
+        _sign_in(client)
+
+        body = client.get(f"{PROJECTS}/{camp}").get_json()
+
+        assert [
+            (work["title"], work["in_progress"], work["eta"])
+            for work in body["running_work"]
+        ] == [
+            ("Pitching the tents", [], {"line": "1 h left", "kind": None}),
+            (
+                "Laying the fire",
+                ["The step that runs"],
+                {
+                    "line": "Its run marks this step as in trouble: it may be stuck.",
+                    "kind": "code-writer",
+                },
+            ),
+            ("Fetching water", [], None),
+        ]
 
     def test_a_work_item_held_at_the_gate_has_no_environment(
         self,

@@ -765,6 +765,24 @@ class PlanProgress(BaseModel):
     )
 
 
+class Eta(BaseModel):
+    """The time a work item still takes, as its badge in Pilot's app shows it."""
+
+    line: str = Field(
+        description=(
+            "The badge in words: the time left, or that the step runs longer"
+            " than such work usually takes, or that its run marks it as in"
+            " trouble, after the time left where the badge keeps it"
+        )
+    )
+    kind: str | None = Field(
+        description=(
+            "The kind of the running step, as its run published it, the first of"
+            " several; none where it has none"
+        )
+    )
+
+
 class RunningWork(BaseModel):
     """A work item of the project that runs or waits to start."""
 
@@ -773,6 +791,17 @@ class RunningWork(BaseModel):
     environment: str | None = Field(
         description=(
             "The name of the environment it runs in; none while it waits to start"
+        )
+    )
+    in_progress: list[str] = Field(
+        description=(
+            "The labels of the steps in progress its run published, in its list's order"
+        )
+    )
+    eta: Eta | None = Field(
+        description=(
+            "The time it still takes, as its badge in Pilot's app shows it; none"
+            " where the app shows none, as no tool estimates"
         )
     )
 
@@ -1601,6 +1630,10 @@ class PilotProjectsApi:
                     seq=work["seq"],
                     title=work["title"],
                     environment=work["environment"],
+                    in_progress=work["in_progress"],
+                    eta=(
+                        None if work["eta"] is None else Eta.model_validate(work["eta"])
+                    ),
                 )
                 for work in head["running_work"]
             ],

@@ -78,6 +78,7 @@ from tests.support.adoption import FIRST_MENUS
 from tests.support.chats import ChatWriter, close_conversation, open_conversation
 from tests.support.debriefs import DEBRIEF, FIGURES, give_debrief, placed_notice
 from tests.support.environments import reported_environment
+from tests.support.estimates import listed, timed
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.grants import store_grants
 from tests.support.pilot_mcp import (
@@ -2841,6 +2842,8 @@ class TestGetProject:
                     "seq": work.seq,
                     "title": "Refining the camp",
                     "environment": environment.name,
+                    "in_progress": [],
+                    "eta": None,
                 }
             ],
             "open_items": 2,
@@ -2893,6 +2896,62 @@ class TestGetProject:
         )
         [(_, answer)] = gated_routes.calls
         assert answer.json()["autopilot"] is False
+
+    async def test_each_running_work_item_has_its_steps_in_progress_and_its_eta(
+        self,
+        projects_app: Starlette,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+    ) -> None:
+        """F150.7, F150.23: the time left or that it runs longer than usual as
+        the app shows it, with the running step's kind; none where the app
+        shows none, as no tool estimates."""
+        recipes = _make(container, name="Recipe box")
+        ahead, outrun, bare = (
+            models.Session(
+                project_id=recipes.id,
+                environment_id=environment.id,
+                kind_code="work",
+                cwd="/work/Example",
+                token_hash=uuid.uuid4().hex * 2,
+                state_code=SessionState.RUNNING,
+            )
+            for _ in range(3)
+        )
+        for run, title in (
+            (ahead, "Pitching the tents"),
+            (outrun, "Laying the fire"),
+            (bare, "Fetching water"),
+        ):
+            session.add(run)
+            session.flush()
+            container.record_service().place_work(recipes, run, title)
+        timed(session, bare.id, "code-writer", 20)
+        listed(session, ahead.id, "code-writer", pending=2)
+        listed(session, outrun.id, "code-writer", running=30)
+        session.commit()
+
+        result = await _ask(projects_app, "get_project", {"project": recipes.slug})
+
+        assert not result.isError, result
+        assert [
+            (work["title"], work["in_progress"], work["eta"])
+            for work in result.structuredContent["running_work"]
+        ] == [
+            ("Pitching the tents", [], {"line": "40 min left", "kind": None}),
+            (
+                "Laying the fire",
+                ["The step that runs"],
+                {
+                    "line": (
+                        "It runs longer than such work usually takes: it may be stuck."
+                    ),
+                    "kind": "code-writer",
+                },
+            ),
+            ("Fetching water", [], None),
+        ]
 
     async def test_a_work_item_that_waits_to_start_names_no_environment(
         self,

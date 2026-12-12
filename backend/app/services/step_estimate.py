@@ -194,6 +194,28 @@ class WorkEstimate:
             return 60
         return _nearest(minutes / 60) * 60
 
+    @property
+    def line(self) -> str:
+        """The badge in the app's words, which the projects surface hands
+        back (F150.23): the time left as a screen reader names it, "25 min
+        left"; longer than usual, the alert's sentence with no figure in it
+        (F156.14), after the time left where the badge keeps it. None of the
+        figures on hover or press."""
+        said = [] if self.minutes is None else [f"{_minutes_words(self.minutes)} left"]
+        if self.longer_than_usual is not None:
+            said.append(
+                "Its run marks this step as in trouble: it may be stuck."
+                if self.marked
+                else "It runs longer than such work usually takes: it may be stuck."
+            )
+        return ". ".join(said)
+
+
+def _minutes_words(minutes: int) -> str:
+    """The time left as the badge rounds it, in its units: "25 min", "1 h",
+    "3 h"."""
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h"
+
 
 def _nearest(figure: float) -> int:
     """The nearest whole number, a half upward."""

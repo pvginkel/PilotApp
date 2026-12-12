@@ -15549,6 +15549,40 @@
         "title": "ProjectHeadSchema",
         "type": "object"
       },
+      "ProjectHeadSchema.e86ccd6.EtaSchema": {
+        "description": "The badge of the time a running work item still takes, as the app\nwords it, which the projects surface hands back (F150.23): none of its\nfigures.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of the running step, as its run published it, the first on the list of several; null where no step runs or it has none",
+            "examples": [
+              "code-writer"
+            ],
+            "title": "Kind"
+          },
+          "line": {
+            "description": "The badge in words: the time left as a screen reader names it; longer than usual, the alert's sentence with no figure in it, after the time left where the badge keeps it (F156.7, F156.14)",
+            "examples": [
+              "25 min left"
+            ],
+            "title": "Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "kind"
+        ],
+        "title": "EtaSchema",
+        "type": "object"
+      },
       "ProjectHeadSchema.e86ccd6.FinishedWithSchema": {
         "description": "The settings a finished project ran with, as at its finish, its latest\n(F150.7): the Finish switches auto pilot off, and a person's the\nunattended flag, so the head's own read off once it is finished.",
         "properties": {
@@ -15913,11 +15947,35 @@
             ],
             "title": "Environment"
           },
+          "eta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.EtaSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its badge of the time it still takes; null where it shows none (F156.8)"
+          },
           "id": {
             "description": "The work item's id, its session's",
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "in_progress": {
+            "description": "The labels of its run's steps in progress, in its list's order, as its progress button names them (F145.2)",
+            "examples": [
+              [
+                "Build the card page"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "In Progress",
+            "type": "array"
           },
           "seq": {
             "description": "The work item's number on the project's timeline",
@@ -15947,7 +16005,9 @@
           "id",
           "seq",
           "title",
-          "environment"
+          "environment",
+          "in_progress",
+          "eta"
         ],
         "title": "RunningWorkSchema",
         "type": "object"

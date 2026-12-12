@@ -2152,9 +2152,61 @@ PROJECTS_SURFACE = {
                             ),
                             "title": "Environment",
                         },
+                        "in_progress": {
+                            "description": (
+                                "The labels of the steps in progress its run"
+                                " published, in its list's order"
+                            ),
+                            "items": {"type": "string"},
+                            "title": "In Progress",
+                            "type": "array",
+                        },
+                        "eta": {
+                            "anyOf": [{"$ref": "#/$defs/Eta"}, {"type": "null"}],
+                            "description": (
+                                "The time it still takes, as its badge in Pilot's"
+                                " app shows it; none where the app shows none, as no"
+                                " tool estimates"
+                            ),
+                        },
                     },
-                    "required": ["seq", "title", "environment"],
+                    "required": [
+                        "seq",
+                        "title",
+                        "environment",
+                        "in_progress",
+                        "eta",
+                    ],
                     "title": "RunningWork",
+                    "type": "object",
+                },
+                "Eta": {
+                    "description": (
+                        "The time a work item still takes, as its badge in Pilot's"
+                        " app shows it."
+                    ),
+                    "properties": {
+                        "line": {
+                            "description": (
+                                "The badge in words: the time left, or that the step"
+                                " runs longer than such work usually takes, or that"
+                                " its run marks it as in trouble, after the time left"
+                                " where the badge keeps it"
+                            ),
+                            "title": "Line",
+                            "type": "string",
+                        },
+                        "kind": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The kind of the running step, as its run published"
+                                " it, the first of several; none where it has none"
+                            ),
+                            "title": "Kind",
+                        },
+                    },
+                    "required": ["line", "kind"],
+                    "title": "Eta",
                     "type": "object",
                 },
             },
@@ -2238,9 +2290,10 @@ PROJECTS_SURFACE = {
         " Pilot creating, finishing and archiving it itself, both as they stood at"
         " its finish once it is finished, its members' handles, where"
         " its plan stands, its work items that run, each with its number, title"
-        " and environment, the count of its open items and its page in Pilot's"
-        " app. It answers no step or note of the plan and no file's content. A"
-        " project no id or folder names is refused.",
+        " and environment, its steps in progress and the time it still takes as"
+        " Pilot's app shows it, the count of its open items and its page in"
+        " Pilot's app. It answers no step or note of the plan and no file's"
+        " content. A project no id or folder names is refused.",
     ),
     "list_items": (
         {

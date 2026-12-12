@@ -25,6 +25,7 @@ from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.items import ActionDoneRequestSchema, AnswerRequestSchema
 from app.schemas.projects import (
     BadgeSchema,
+    EtaSchema,
     FinishedWithSchema,
     MemberSchema,
     PlanNoteSchema,
@@ -105,6 +106,12 @@ def _project_estimate(estimate: WorkEstimate | None) -> ProjectEstimateSchema | 
     )
 
 
+def _eta(estimate: WorkEstimate | None) -> EtaSchema | None:
+    if estimate is None:
+        return None
+    return EtaSchema(line=estimate.line, kind=estimate.kind)
+
+
 def _head(head: ProjectHead) -> dict[str, Any]:
     project = head.project
     return ProjectHeadSchema(
@@ -144,6 +151,8 @@ def _head(head: ProjectHead) -> dict[str, Any]:
                 seq=work.seq,
                 title=work.title,
                 environment=work.environment,
+                in_progress=list(work.in_progress),
+                eta=_eta(work.estimate),
             )
             for work in head.running_work
         ],

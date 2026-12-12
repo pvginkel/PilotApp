@@ -1097,8 +1097,9 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         unattended, Pilot creating, finishing and archiving it itself, both as
         they stood at its finish once it is finished, its members' handles,
         where its plan stands, its work items that run, each with its number,
-        title and environment, the count of its open items and its page in
-        Pilot's app. It answers no step or note of the plan and no file's
+        title and environment, its steps in progress and the time it still
+        takes as Pilot's app shows it, the count of its open items and its page
+        in Pilot's app. It answers no step or note of the plan and no file's
         content. A project no id or folder names is refused."""
         return await api.get_project(_caller(ctx), project)
 

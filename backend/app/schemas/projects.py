@@ -214,6 +214,28 @@ class PlanTaskSchema(BaseModel):
     notes: list[PlanNoteSchema] = Field(description="The step's open notes")
 
 
+class EtaSchema(BaseModel):
+    """The badge of the time a running work item still takes, as the app
+    words it, which the projects surface hands back (F150.23): none of its
+    figures."""
+
+    line: str = Field(
+        description=(
+            "The badge in words: the time left as a screen reader names it; "
+            "longer than usual, the alert's sentence with no figure in it, "
+            "after the time left where the badge keeps it (F156.7, F156.14)"
+        ),
+        examples=["25 min left"],
+    )
+    kind: str | None = Field(
+        description=(
+            "The kind of the running step, as its run published it, the first "
+            "on the list of several; null where no step runs or it has none"
+        ),
+        examples=["code-writer"],
+    )
+
+
 class RunningWorkSchema(BaseModel):
     """A work item whose session runs, starts or waits at the gate."""
 
@@ -230,6 +252,18 @@ class RunningWorkSchema(BaseModel):
             "session has none, its start waiting at the gate"
         ),
         examples=["Recipe box 2"],
+    )
+    in_progress: list[str] = Field(
+        description=(
+            "The labels of its run's steps in progress, in its list's order, as "
+            "its progress button names them (F145.2)"
+        ),
+        examples=[["Build the card page"]],
+    )
+    eta: EtaSchema | None = Field(
+        description=(
+            "Its badge of the time it still takes; null where it shows none (F156.8)"
+        )
     )
 
 

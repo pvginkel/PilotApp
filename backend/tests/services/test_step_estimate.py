@@ -6,7 +6,7 @@ run's figures (F156.13, F156.14) and the project's pick."""
 import itertools
 import uuid
 from collections.abc import Generator, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -2173,6 +2173,44 @@ class TestWorkEstimateMinutes:
 
     def test_no_time_left_rounds_to_none(self) -> None:
         assert _shown(None, LongerThanUsual.OUTRUN).minutes is None
+
+
+class TestWorkEstimateLine:
+    """The badge in the app's words, which the projects surface hands back
+    (F150.23): `estimateLeftLabel` and `estimateAlertSentence` in
+    `frontend/src/lib/utils/status-labels.ts`, with no figure."""
+
+    @pytest.mark.parametrize(
+        ("minutes", "line"),
+        [
+            (25, "25 min left"),
+            (5, "5 min left"),
+            (60, "1 h left"),
+            (180, "3 h left"),
+        ],
+    )
+    def test_at_rest_it_is_the_time_left(self, minutes: int, line: str) -> None:
+        assert _shown(minutes * MINUTE).line == line
+
+    def test_a_step_outrun_runs_longer_than_such_work_usually_takes(self) -> None:
+        assert _shown(None, LongerThanUsual.OUTRUN).line == (
+            "It runs longer than such work usually takes: it may be stuck."
+        )
+
+    def test_a_marked_step_outrun_is_one_its_run_marks(self) -> None:
+        outrun = replace(_shown(None, LongerThanUsual.OUTRUN), marked=True)
+
+        assert outrun.line == "Its run marks this step as in trouble: it may be stuck."
+
+    def test_a_marked_step_keeps_the_time_left_before_its_mark(self) -> None:
+        assert _shown(25 * MINUTE, LongerThanUsual.MARKED).line == (
+            "25 min left. Its run marks this step as in trouble: it may be stuck."
+        )
+
+    def test_a_marked_step_with_no_estimate_is_its_mark_alone(self) -> None:
+        assert _shown(None, LongerThanUsual.MARKED).line == (
+            "Its run marks this step as in trouble: it may be stuck."
+        )
 
 
 class TestProjectEstimate:
