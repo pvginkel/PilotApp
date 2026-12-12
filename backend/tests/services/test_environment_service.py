@@ -1580,9 +1580,10 @@ def _arm_and_commit(service: EnvironmentService, db: Session) -> None:
     db.commit()
 
 
-def _callers(method: str) -> set[tuple[str, str]]:
+def _callers(method: str, *, referenced: bool = False) -> set[tuple[str, str]]:
     """Each module of the app and function in it that calls a method named
-    `method`, a provider's `db_session.reset()` left out."""
+    `method`, a provider's `db_session.reset()` left out; or, `referenced`,
+    that names it at all, a call or a method handed on as a value."""
     root = Path(environment_service.__file__).parents[1]
     found = set()
     for path in sorted(root.rglob("*.py")):
@@ -1590,13 +1591,20 @@ def _callers(method: str) -> set[tuple[str, str]]:
             if not isinstance(function, ast.FunctionDef):
                 continue
             for node in ast.walk(function):
+                if referenced:
+                    named = node if isinstance(node, ast.Attribute) else None
+                elif isinstance(node, ast.Call) and isinstance(
+                    node.func, ast.Attribute
+                ):
+                    named = node.func
+                else:
+                    named = None
                 if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == method
+                    named is not None
+                    and named.attr == method
                     and not (
-                        isinstance(node.func.value, ast.Attribute)
-                        and node.func.value.attr == "db_session"
+                        isinstance(named.value, ast.Attribute)
+                        and named.value.attr == "db_session"
                     )
                 ):
                     found.add((path.relative_to(root).as_posix(), function.name))
@@ -1608,9 +1616,14 @@ class TestResetCallers:
     environment Pilot did not create (design 5's Risks, D6; F144.3; DB 239);
     a person's press of the popup's Reset resets any (F143.1 as changed)."""
 
-    def test_the_controllers_reset_is_asked_by_the_services_reset_alone(self) -> None:
-        assert _callers("reset_environment") == {
-            ("services/environment_service.py", "reset")
+    def test_the_controllers_reset_is_named_by_the_services_and_the_acts_reset_alone(
+        self,
+    ) -> None:
+        """Any reference counts, not only a call: the popup's acts hand the
+        client's reset on as a value (F143.1 as changed, F177.7)."""
+        assert _callers("reset_environment", referenced=True) == {
+            ("services/environment_acts.py", "reset"),
+            ("services/environment_service.py", "reset"),
         }
 
     def test_the_services_reset_is_a_start_in_pilots_own_and_the_stores_update(
