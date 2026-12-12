@@ -199,6 +199,12 @@ class PlanNoteSchema(BaseModel):
     id: str = Field(
         description="The note's id in `plan.json`", examples=["card-layout"]
     )
+    link: str = Field(
+        description="The note's full link, the one its link icon copies (F185.1)",
+        examples=[
+            "https://pilot.example.com/projects/recipe-box/plan/notes/card-layout-cards-are-one-column"
+        ],
+    )
     summary: str = Field(examples=["Cards are one column"])
     content: str = Field(
         examples=["Ben chose one column, the ingredients above the method."]
@@ -209,6 +215,12 @@ class PlanTaskSchema(BaseModel):
     """A step of the plan, with its open notes."""
 
     id: str = Field(description="The step's id in `plan.json`", examples=["build"])
+    link: str = Field(
+        description="The step's full link, the one its link icon copies (F185.1)",
+        examples=[
+            "https://pilot.example.com/projects/recipe-box/plan/build-build-the-recipe-card-page"
+        ],
+    )
     title: str = Field(examples=["Build the recipe card page"])
     status: TaskStatus = Field(description="The step's status")
     notes: list[PlanNoteSchema] = Field(description="The step's open notes")

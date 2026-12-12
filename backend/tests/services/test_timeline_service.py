@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.app_config import HaltSetting
 from app.engine.paths import tree_path
+from app.engine.permalinks import ROLE_PATHS, project_link
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
     Attachment,
@@ -330,6 +331,11 @@ at: 2026-10-12T09:30:00Z
 """Its own count past the front matter, whatever collapses: `# Camp kit` 3,
 the prose 3, the heading 3, the fence's lines 2, 1, 2, 2 and 1, its answer
 lines left out."""
+
+
+def _permalink(container: ServiceContainer, project: Project, path: str) -> str:
+    """The full link of the thing at `path` in the project's folder."""
+    return f"{project_link(container.config().baseurl, project)}/{path}"
 
 
 def _make(container: ServiceContainer, **spec: Any) -> Project:
@@ -695,12 +701,18 @@ def _file(
 
 
 def _attachment(
-    attachment: Attachment, content_type: str, size: int, batch: int, source: str
+    base: str,
+    attachment: Attachment,
+    content_type: str,
+    size: int,
+    batch: int,
+    source: str,
 ) -> AttachmentSchema:
     """What the timeline says of `attachment`, a file `_file` made, copied from
-    the folder `source` names."""
+    the folder `source` names, its link under its project's link `base`."""
     return AttachmentSchema(
         id=attachment.id,
+        link=f"{base}/attachments/{batch}/{attachment.filename}",
         title=attachment.filename.split(".")[0].capitalize(),
         filename=attachment.filename,
         content_type=content_type,
@@ -1032,6 +1044,7 @@ class TestTimeline:
 
         _opening, item = _items(container, project)
 
+        assert item["link"] == _permalink(container, project, "items/2-which-tent")
         assert item["author"] is None
         assert item["words"] is None
         assert item["body"] == [
@@ -1044,6 +1057,10 @@ class TestTimeline:
                 "type": "block",
                 "block": {
                     "id": "D1",
+                    # No heading of its own: its slug is its document's title.
+                    "link": _permalink(
+                        container, project, "items/2-which-tent/blocks/D1-which-tent"
+                    ),
                     "kind": "decision",
                     "confirmation": False,
                     "because": None,
@@ -1974,6 +1991,7 @@ class TestTimeline:
     ) -> None:
         project = _make(container, environment_id=environment.id)
         source = f"{environment.id}:{_session_of(session, project).cwd}"
+        base = project_link(container.config().baseurl, project)
         data = container.test_data_service()
         notice = data.item(project.id, "notice", "Opens in May", NOTICE)
         work = _work(session, project, environment, SessionState.RUNNING)
@@ -1991,11 +2009,11 @@ class TestTimeline:
         assert [item.attachments for item in timeline.items] == [
             [],
             [
-                _attachment(sketch, "text/markdown", 9, 1, source),
-                _attachment(photo, "image/png", 3, 1, source),
-                _attachment(notes, "text/plain", 12, 2, source),
+                _attachment(base, sketch, "text/markdown", 9, 1, source),
+                _attachment(base, photo, "image/png", 3, 1, source),
+                _attachment(base, notes, "text/plain", 12, 2, source),
             ],
-            [_attachment(log, "text/plain", 2, 3, source)],
+            [_attachment(base, log, "text/plain", 2, 3, source)],
         ]
         assert timeline.unhung_attachments == []
 
@@ -2007,6 +2025,7 @@ class TestTimeline:
     ) -> None:
         project = _make(container, state="draft", environment_id=environment.id)
         source = f"{environment.id}:{_session_of(session, project).cwd}"
+        base = project_link(container.config().baseurl, project)
         data = container.test_data_service()
         sketch, notes = data.attach_to_draft(
             project.id,
@@ -2020,9 +2039,9 @@ class TestTimeline:
 
         assert timeline.items == []
         assert timeline.unhung_attachments == [
-            _attachment(notes, "text/markdown", 12, 1, source),
-            _attachment(sketch, "text/markdown", 9, 1, source),
-            _attachment(photo, "image/png", 3, 2, source),
+            _attachment(base, notes, "text/markdown", 12, 1, source),
+            _attachment(base, sketch, "text/markdown", 9, 1, source),
+            _attachment(base, photo, "image/png", 3, 2, source),
         ]
 
     def test_an_items_attachments_go_by_their_position_not_the_order_they_were_hung_in(
@@ -2033,6 +2052,7 @@ class TestTimeline:
     ) -> None:
         project = _make(container, environment_id=environment.id)
         source = f"{environment.id}:{_session_of(session, project).cwd}"
+        base = project_link(container.config().baseurl, project)
         data = container.test_data_service()
         notice = data.item(project.id, "notice", "Opens in May", NOTICE)
         sketch, photo = data.attach(
@@ -2059,9 +2079,9 @@ class TestTimeline:
         assert [item.attachments for item in timeline.items] == [
             [],
             [
-                _attachment(notes, "text/plain", 12, 2, source),
-                _attachment(sketch, "text/markdown", 9, 1, source),
-                _attachment(photo, "image/png", 3, 1, source),
+                _attachment(base, notes, "text/plain", 12, 2, source),
+                _attachment(base, sketch, "text/markdown", 9, 1, source),
+                _attachment(base, photo, "image/png", 3, 1, source),
             ],
         ]
 
@@ -4796,7 +4816,16 @@ def _read(container: ServiceContainer, item: Item) -> dict[str, Any]:
 
 
 def _text_of(entry: dict[str, Any]) -> dict[str, Any]:
-    return {key: entry[key] for key in _TEXT_KEYS}
+    """What an item document reads from its text, each block's link left
+    out: a link is the block's current one, whatever text is drawn."""
+    text = {key: entry[key] for key in _TEXT_KEYS}
+    text["body"] = [
+        {**part, "block": {**part["block"], "link": None}}
+        if part["type"] == "block"
+        else part
+        for part in text["body"]
+    ]
+    return text
 
 
 @pytest.mark.usefixtures("person")
@@ -4952,6 +4981,11 @@ class TestItemDocument:
         assert [part["type"] for part in read["body"]] == ["prose", "block", "block"]
         assert read["done"] == {**at_done["done"], "undo": True}
         assert "Bring a lantern." in _document(session, item).published_text
+        # A block's link is its current one: no heading of its own, its slug
+        # is the document's title as it stands now.
+        assert read["body"][2]["block"]["link"] == _permalink(
+            container, project, "items/2-camp-plan/blocks/Q1-camp-plan-revised"
+        )
         assert "Bring a lantern." not in done.text
         assert _items(container, project)[1]["title"] == "Camp plan, revised"
 
@@ -5484,7 +5518,12 @@ class TestProjectDocument:
         with pytest.raises(RecordNotFoundException) as raised:
             timelines.project_document(project.id, role)
 
-        assert draft.model_dump() == {"title": "Camp", "body": [], "writing": False}
+        assert draft.model_dump() == {
+            "link": _permalink(container, project, "project"),
+            "title": "Camp",
+            "body": [],
+            "writing": False,
+        }
         assert raised.value.message == (
             f"{role.value.capitalize()} of project {project.id} was not found"
         )
@@ -5497,7 +5536,12 @@ class TestProjectDocument:
 
         document = container.timeline_service().project_document(project.id, role)
 
-        assert document.model_dump() == {"title": None, "body": [], "writing": False}
+        assert document.model_dump() == {
+            "link": _permalink(container, project, ROLE_PATHS[role]),
+            "title": None,
+            "body": [],
+            "writing": False,
+        }
 
     @pytest.mark.parametrize("role", list(DocumentRole))
     def test_a_save_reads_as_drawn_written_by_pilot_until_its_turn_ends(
@@ -5517,6 +5561,7 @@ class TestProjectDocument:
         ended = timelines.project_document(project.id, role).model_dump()
 
         assert saved == {
+            "link": _permalink(container, project, ROLE_PATHS[role]),
             "title": "Camp",
             "body": [
                 {
@@ -5561,6 +5606,29 @@ class TestProjectDocument:
         answered = block.model_dump(mode="json")["block"]
         assert (answered["answer"], answered["by"]) == ("Tunnel", ADA_USER)
         assert after.model_dump()["markdown"] == "Pick before the weekend."
+        # A draft's ask has its link under `project`, its slug the draft's
+        # title where it has no heading of its own.
+        assert answered["link"] == _permalink(
+            container, project, "project/blocks/D1-camp"
+        )
+
+    def test_a_handbooks_block_has_no_link(
+        self, container: ServiceContainer, environment: Environment
+    ) -> None:
+        project = _make(container, environment_id=environment.id)
+        container.test_data_service().save_project_document(
+            project.id,
+            DocumentRole.HANDBOOK,
+            "# Camp\n\n```decision id=D1\nproposal: Keep it short.\n```\n",
+        )
+
+        (part,) = (
+            container.timeline_service()
+            .project_document(project.id, DocumentRole.HANDBOOK)
+            .body
+        )
+
+        assert part.model_dump()["block"]["link"] is None
 
     def test_a_held_save_reads_as_last_published(
         self, container: ServiceContainer, environment: Environment

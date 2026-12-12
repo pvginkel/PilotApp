@@ -4,7 +4,14 @@ import hashlib
 import uuid
 from datetime import UTC, datetime
 
-from app.engine.paths import attachment_path, folder, sha256_hex, tree_path
+from app.engine.paths import (
+    attachment_path,
+    folder,
+    item_file,
+    sha256_hex,
+    slug,
+    tree_path,
+)
 from app.models import Attachment, Project
 from app.models.reference import AttachmentSource
 
@@ -40,3 +47,23 @@ class TestPaths:
         assert sha256_hex("") == (
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         )
+
+    def test_a_slug_is_the_names_ascii_words_lower_case_joined_by_hyphens(
+        self,
+    ) -> None:
+        assert slug("Café — Which *tent* for Ostrava?", 60) == (
+            "cafe-which-tent-for-ostrava"
+        )
+        assert slug("¿¡!", 60) == ""
+
+    def test_a_long_slug_is_cut_at_a_hyphen(self) -> None:
+        assert slug("Who the tide tables are for, and how", 20) == "who-the-tide-tables"
+        assert slug("abcdefghijklmnopqrstuvwxyz", 10) == "abcdefghij"
+
+    def test_an_items_file_takes_the_slug_of_its_name_at_most_60(self) -> None:
+        name = "The store's update, its order and the promotion that follows it"
+
+        assert item_file("items", 4, name) == (
+            "items/4-the-store-s-update-its-order-and-the-promotion-that-follows.md"
+        )
+        assert item_file("inbox", 4, "!!") == "inbox/4.md"

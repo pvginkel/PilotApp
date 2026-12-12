@@ -94,6 +94,7 @@ from app.services.notification_settings_service import (
 )
 from app.services.oidc_client_service import OidcClientService
 from app.services.people_service import PeopleService
+from app.services.permalink_service import PermalinkService
 from app.services.pilot_server import PilotServer
 from app.services.pilot_store_service import PilotStoreService
 from app.services.pilot_work_service import PilotWorkService
@@ -1030,6 +1031,11 @@ class ServiceContainer(containers.DeclarativeContainer):
         session_uses=session_uses,
     )
     link_service = providers.Factory(LinkService, db=db_session)
+    # What a link of Pilot's names, read on the record as it stands (F185,
+    # F186), its links handed out on the stage's public address
+    permalink_service = providers.Factory(
+        PermalinkService, db=db_session, base_url=config.provided.baseurl
+    )
 
     # The brain's waits, fixed at add and closed by its `done` (F27), and a
     # person's request of one (F27.3); the job service, built at the call,
@@ -1057,6 +1063,7 @@ class ServiceContainer(containers.DeclarativeContainer):
         references=references,
         step_estimates=step_estimates,
         session_uses=session_uses,
+        base_url=config.provided.baseurl,
     )
     # The notifications each member of a project should see, one per item
     # that waits on them (F94.1, F94.2), their links on the stage's public

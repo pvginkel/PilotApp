@@ -504,6 +504,16 @@ class BlockSchema(BaseModel):
     id: str = Field(
         description="The block's local id, unique within its item", examples=["D1"]
     )
+    link: str | None = Field(
+        description=(
+            "The block's full link, the one its link icon copies (F185.1), under "
+            "its item's or the draft's; null for a block of the handbook or the "
+            "journal, which has none"
+        ),
+        examples=[
+            "https://pilot.example.com/projects/recipe-box/items/3-which-tent/blocks/D1-the-tent"
+        ],
+    )
     kind: BlockKind = Field(description="The block's kind")
     confirmation: bool = Field(description="Whether the decision is a confirmation")
     because: ConfirmationReasonSchema | None = Field(
@@ -616,6 +626,12 @@ class AttachmentSchema(BaseModel):
     stored type."""
 
     id: uuid.UUID = Field(description="The attachment's id, its stream's address")
+    link: str = Field(
+        description="Its full link, the one its link icon copies (F185.1)",
+        examples=[
+            "https://pilot.example.com/projects/recipe-box/attachments/1/sketch.md"
+        ],
+    )
     title: str = Field(examples=["Recipe card sketch"])
     filename: str = Field(
         description="The file's name, the one its download takes",
@@ -1251,6 +1267,13 @@ class TimelineItemSchema(BaseModel):
 
     id: uuid.UUID = Field(description="The item's id")
     seq: int = Field(description="Its place in the timeline, from 1", examples=[3])
+    link: str = Field(
+        description=(
+            "The item's full link, the one its link icon copies (F185.1): its "
+            "document's file, else the file `items/` would give it"
+        ),
+        examples=["https://pilot.example.com/projects/recipe-box/items/3-which-tent"],
+    )
     kind: ItemKindCode = Field(description="The item's kind")
     form: ItemForm = Field(description="Which subtype the item is")
     title: str | None = Field(
@@ -1620,6 +1643,13 @@ class ProjectDocumentSchema(BaseModel):
     journal, `journal.md`, read only, as the overlay draws it (F37.4, F129.4,
     F169.4)."""
 
+    link: str = Field(
+        description=(
+            "Its full link, the one its link icon copies (F185.1): the project's "
+            "link, then `project`, `handbook` or `journal`"
+        ),
+        examples=["https://pilot.example.com/projects/recipe-box/handbook"],
+    )
     title: str | None = Field(
         description=(
             "The text's title, from its front matter or its first heading; null "

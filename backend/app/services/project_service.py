@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pilot_dsl as dsl
-from sqlalchemy import ColumnElement, exists, false, func, or_, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_savepoint
@@ -24,7 +24,7 @@ from app.engine.documents import (
     OPENING,
     DocumentService,
 )
-from app.engine.paths import DRAFT_FOLDER, DRAFT_NUMBER_MAX, folder
+from app.engine.permalinks import addressed, as_id, project_link
 from app.engine.record import RecordService, autopilot_may_take
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -382,29 +382,15 @@ class ProjectService:
         ]
 
     def at_address(self, address: str) -> Project:
-        """The project at `address`, the name its pages' URLs take: its id,
-        else a draft's folder, `draft-<number>`, which goes on naming the
-        project once Create project gives it its slug, else its slug. No slug
-        starts `draft-` (`ck_projects_slug`), and Create project takes none
-        that reads as an id.
+        """The project at `address`, the name its pages' URLs take
+        (`addressed`).
 
         Raises:
             RecordNotFoundException: no project is at the address.
         """
-        project_id = _as_id(address)
-        draft = DRAFT_FOLDER.fullmatch(address)
-        if project_id is not None:
-            named = Project.id == project_id
-        elif draft is not None:
-            digits = draft["number"]
-            held = (
-                len(digits) <= len(str(DRAFT_NUMBER_MAX))
-                and int(digits) <= DRAFT_NUMBER_MAX
-            )
-            named = Project.number == int(digits) if held else false()
-        else:
-            named = Project.slug == address
-        project = self.db.scalars(select(Project).where(named)).one_or_none()
+        project = self.db.scalars(
+            select(Project).where(addressed(address))
+        ).one_or_none()
         if project is None:
             raise RecordNotFoundException("Project", address)
         return project
@@ -498,7 +484,7 @@ class ProjectService:
             open_items=open_items or 0,
             autopilot_may_take=may_take or 0,
             create_refusal=creation if isinstance(creation, str) else None,
-            url=f"{self.base_url}/projects/{folder(project)}",
+            url=project_link(self.base_url, project),
         )
 
     def _in_progress(
@@ -1002,7 +988,7 @@ class ProjectService:
                 )
             ),
         )
-        if problem is None and _as_id(slug) is not None:
+        if problem is None and as_id(slug) is not None:
             problem = ID_SLUG_PROBLEM
         if problem is not None:
             return f"the draft's slug `{slug}` {problem}"
@@ -1304,11 +1290,3 @@ def project_name(project: Project) -> str:
 
 def _operation(project: Project, kind: TransitionKind) -> str:
     return f"{_VERBS[kind]} {project_name(project)}"
-
-
-def _as_id(address: str) -> uuid.UUID | None:
-    """The id `address` reads as, none when it reads as no uuid."""
-    try:
-        return uuid.UUID(address)
-    except ValueError:
-        return None

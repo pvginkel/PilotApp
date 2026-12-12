@@ -491,6 +491,7 @@ class TestGetProject:
 
         response = client.get(f"{PROJECTS}/{recipes}")
 
+        url = f"{BASE_URL}/projects/{session.get_one(Project, recipes).slug}"
         assert response.status_code == 200
         assert response.get_json() == {
             "id": str(recipes),
@@ -518,27 +519,39 @@ class TestGetProject:
             "tasks": [
                 {
                     "id": "scope",
+                    "link": f"{url}/plan/scope-agree-the-scope",
                     "title": "Agree the scope",
                     "status": "done",
                     "notes": [],
                 },
                 {
                     "id": "build",
+                    "link": f"{url}/plan/build-build-the-card-page",
                     "title": "Build the card page",
                     "status": "in_progress",
                     "notes": [
                         {
                             "id": "card-layout",
+                            "link": f"{url}/plan/notes/card-layout-cards-are-one-column",
                             "summary": "Cards are one column",
                             "content": "Ben chose one column.",
                         }
                     ],
                 },
-                {"id": "ship", "title": "Ship it", "status": "pending", "notes": []},
+                {
+                    "id": "ship",
+                    "link": f"{url}/plan/ship-ship-it",
+                    "title": "Ship it",
+                    "status": "pending",
+                    "notes": [],
+                },
             ],
             "notes": [
                 {
                     "id": "print-view",
+                    "link": (
+                        f"{url}/plan/notes/print-view-a-print-view-is-the-plan-s-question"
+                    ),
                     "summary": "A print view is the plan's question",
                     "content": "No task covers printing yet.",
                 }
@@ -548,7 +561,7 @@ class TestGetProject:
             "open_items": 2,
             "autopilot_may_take": 0,
             "create_refusal": "it is no draft",
-            "url": f"{BASE_URL}/projects/{session.get_one(Project, recipes).slug}",
+            "url": url,
         }
 
     @pytest.mark.parametrize("state", ["draft", "open", "finished"])
@@ -1124,6 +1137,7 @@ class TestGetTimeline:
             "initials": "AE",
             "avatar_slot": 1,
         }
+        url = f"{BASE_URL}/projects/{camp.slug}"
         assert body == {
             "finished_at": None,
             "archive_question": None,
@@ -1131,6 +1145,7 @@ class TestGetTimeline:
                 {
                     "id": str(opening.id),
                     "seq": 1,
+                    "link": f"{url}/items/1-camp",
                     "kind": "opening",
                     "form": "prose",
                     "title": "Camp",
@@ -1167,6 +1182,7 @@ class TestGetTimeline:
                 {
                     "id": str(decision.id),
                     "seq": 2,
+                    "link": f"{url}/items/2-which-tent",
                     "kind": "decision",
                     "form": "prose",
                     "title": "Which tent?",
@@ -1196,6 +1212,7 @@ class TestGetTimeline:
                             "type": "block",
                             "block": {
                                 "id": "D1",
+                                "link": f"{url}/items/2-which-tent/blocks/D1-which-tent",
                                 "kind": "decision",
                                 "confirmation": False,
                                 "because": None,
@@ -1251,6 +1268,7 @@ class TestGetTimeline:
                 {
                     "id": str(notice.id),
                     "seq": 3,
+                    "link": f"{url}/items/3-storm",
                     "kind": "notice",
                     "form": "prose",
                     "title": "Storm",
@@ -1493,6 +1511,10 @@ class TestGetTimeline:
             "attachments": [
                 {
                     "id": str(sketch.id),
+                    "link": (
+                        f"{BASE_URL}/projects/{session.get_one(Project, camp).slug}"
+                        "/attachments/1/sketch.md"
+                    ),
                     "title": "Sketch",
                     "filename": "sketch.md",
                     "content_type": "text/markdown",
@@ -1728,9 +1750,10 @@ class TestGetProjectDocuments:
     only."""
 
     def test_the_handbook_and_the_journal_born_at_create_read_empty_the_draft_its_name(
-        self, client: FlaskClient, container: ServiceContainer
+        self, client: FlaskClient, container: ServiceContainer, session: Session
     ) -> None:
         camp = _make(container, name="Camp")
+        url = f"{BASE_URL}/projects/{session.get_one(Project, camp).slug}"
         _sign_in(client)
 
         handbook = client.get(f"{PROJECTS}/{camp}/handbook")
@@ -1739,24 +1762,29 @@ class TestGetProjectDocuments:
 
         assert (handbook.status_code, handbook.get_json()) == (
             200,
-            {"title": None, "body": [], "writing": False},
+            {"link": f"{url}/handbook", "title": None, "body": [], "writing": False},
         )
         assert (journal.status_code, journal.get_json()) == (
             200,
-            {"title": None, "body": [], "writing": False},
+            {"link": f"{url}/journal", "title": None, "body": [], "writing": False},
         )
         assert (draft.status_code, draft.get_json()) == (
             200,
-            {"title": "Camp", "body": [], "writing": False},
+            {"link": f"{url}/project", "title": "Camp", "body": [], "writing": False},
         )
 
-    @pytest.mark.parametrize("document", ["draft", "handbook", "journal"])
+    @pytest.mark.parametrize(
+        ("document", "path"),
+        [("draft", "project"), ("handbook", "handbook"), ("journal", "journal")],
+    )
     def test_a_save_reads_as_drawn_while_pilot_writes_it(
         self,
         client: FlaskClient,
         container: ServiceContainer,
+        session: Session,
         environment: Environment,
         document: str,
+        path: str,
     ) -> None:
         camp = _make(container, name="Camp", environment_id=environment.id)
         container.test_data_service().save_project_document(
@@ -1768,6 +1796,7 @@ class TestGetProjectDocuments:
 
         assert response.status_code == 200
         assert response.get_json() == {
+            "link": f"{BASE_URL}/projects/{session.get_one(Project, camp).slug}/{path}",
             "title": "Camp",
             "body": [{"type": "prose", "markdown": "Two tents.", "section": None}],
             "writing": True,

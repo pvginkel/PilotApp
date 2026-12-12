@@ -8971,6 +8971,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "link": {
+            "description": "The item's full link, the one its link icon copies (F185.1): its document's file, else the file `items/` would give it",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/3-which-tent"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "pilots_note": {
             "anyOf": [
               {
@@ -9152,6 +9160,7 @@
         "required": [
           "id",
           "seq",
+          "link",
           "kind",
           "form",
           "title",
@@ -9239,6 +9248,14 @@
             "title": "Id",
             "type": "string"
           },
+          "link": {
+            "description": "Its full link, the one its link icon copies (F185.1)",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/attachments/1/sketch.md"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "size": {
             "description": "Its size in bytes",
             "examples": [
@@ -9272,6 +9289,7 @@
         },
         "required": [
           "id",
+          "link",
           "title",
           "filename",
           "content_type",
@@ -9496,6 +9514,21 @@
             "$ref": "#/components/schemas/ItemDocumentSchema.1fdd8ae.BlockKind",
             "description": "The block's kind"
           },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The block's full link, the one its link icon copies (F185.1), under its item's or the draft's; null for a block of the handbook or the journal, which has none",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/3-which-tent/blocks/D1-the-tent"
+            ],
+            "title": "Link"
+          },
           "note": {
             "anyOf": [
               {
@@ -9569,6 +9602,7 @@
         },
         "required": [
           "id",
+          "link",
           "kind",
           "confirmation",
           "because",
@@ -16185,6 +16219,491 @@
         "title": "NoteRequestSchema",
         "type": "object"
       },
+      "PermalinksReadRequestSchema.7c55d22": {
+        "description": "The links to read, as they stand in text: full or short, any site's.",
+        "properties": {
+          "links": {
+            "examples": [
+              [
+                "https://pilot.example.com/projects/recipe-box/items/4",
+                "https://pilot.example.com/projects/recipe-box/plan/t5-print"
+              ]
+            ],
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Links",
+            "type": "array"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "title": "PermalinksReadRequestSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22": {
+        "description": "What each link asked names, in the order asked.",
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkSchema"
+            },
+            "title": "Links",
+            "type": "array"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "title": "PermalinksSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.BlockKind": {
+        "enum": [
+          "decision",
+          "question",
+          "action"
+        ],
+        "title": "BlockKind",
+        "type": "string"
+      },
+      "PermalinksSchema.7c55d22.DocumentRole": {
+        "enum": [
+          "draft",
+          "handbook",
+          "journal"
+        ],
+        "title": "DocumentRole",
+        "type": "string"
+      },
+      "PermalinksSchema.7c55d22.PermalinkAttachmentSchema": {
+        "description": "The attachment a link names.",
+        "properties": {
+          "content_type": {
+            "description": "The content type it was copied with, which its icon is drawn by",
+            "examples": [
+              "application/pdf"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "id": {
+            "description": "The attachment's id, its stream's address",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size": {
+            "description": "Its size in bytes",
+            "examples": [
+              2048
+            ],
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "content_type",
+          "size"
+        ],
+        "title": "PermalinkAttachmentSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkBlockSchema": {
+        "description": "The block a link names.",
+        "properties": {
+          "confirmation": {
+            "description": "Whether the decision is a confirmation",
+            "title": "Confirmation",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Its local id",
+            "examples": [
+              "D2"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.BlockKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its kind; null for a block the draft dropped"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "confirmation"
+        ],
+        "title": "PermalinkBlockSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkItemSchema": {
+        "description": "The item a link to an item, or to a block of its document, names.",
+        "properties": {
+          "id": {
+            "description": "The item's id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Its kind, which its icon is drawn by",
+            "enum": [
+              "opening",
+              "decision",
+              "confirmation",
+              "question",
+              "action",
+              "notice",
+              "document",
+              "review",
+              "archive_question",
+              "work",
+              "card_wait",
+              "timed_wait",
+              "debrief_notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seq": {
+            "description": "Its number among its project's items",
+            "examples": [
+              4
+            ],
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "kind"
+        ],
+        "title": "PermalinkItemSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkNoteSchema": {
+        "description": "The plan note a link names, struck or not.",
+        "properties": {
+          "id": {
+            "description": "Its id in the plan",
+            "examples": [
+              "n64"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task it is on; null for a note on the plan itself",
+            "examples": [
+              "t5"
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "id",
+          "step"
+        ],
+        "title": "PermalinkNoteSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkProjectSchema": {
+        "description": "The project a link's folder names, which may be another than the\ntext's (DB 695).",
+        "properties": {
+          "address": {
+            "description": "Its folder, the address its pages take",
+            "examples": [
+              "recipe-box"
+            ],
+            "title": "Address",
+            "type": "string"
+          },
+          "id": {
+            "description": "The project's id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "description": "Its link, the address of its page",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name; null while its draft names it none",
+            "examples": [
+              "Recipe box"
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "name",
+          "link"
+        ],
+        "title": "PermalinkProjectSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkSchema": {
+        "description": "A link as read.",
+        "properties": {
+          "link": {
+            "description": "The link as asked",
+            "title": "Link",
+            "type": "string"
+          },
+          "own": {
+            "description": "Whether it is on this stage's address, a link of Pilot's own, which opens in the page; any other is an ordinary link (F186.6)",
+            "title": "Own",
+            "type": "boolean"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkProjectSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project its folder names; null where it names none"
+          },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkThingSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its path names in that project; null where it names nothing (DB 694)"
+          }
+        },
+        "required": [
+          "link",
+          "own",
+          "project",
+          "thing"
+        ],
+        "title": "PermalinkSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkTaskSchema": {
+        "description": "The plan task a link names, removed or not.",
+        "properties": {
+          "id": {
+            "description": "Its id in the plan",
+            "examples": [
+              "t5"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PermalinksSchema.7c55d22.TaskStatus",
+            "description": "Its status, which its mark is drawn by"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "PermalinkTaskSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.PermalinkThingSchema": {
+        "description": "What a link names, as the record stands at the read: what a link to it\nis drawn as, what its popover shows, and what a landing on it reads.",
+        "properties": {
+          "attachment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkAttachmentSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An attachment's"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkBlockSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A block's"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first 43 words of its own text as plain text, '…' after them where it runs on; null where it has none (F186.4)",
+            "title": "Excerpt"
+          },
+          "gone": {
+            "description": "A removed task, a struck note or a block the draft dropped",
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkItemSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item of an item, and of a block of its document"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PermalinksSchema.7c55d22.ThingKind",
+            "description": "What it is: the project itself, an item, a block, a plan task, a plan note, one of the project's own documents or an attachment"
+          },
+          "link": {
+            "description": "Its full, current link, the one handed out",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/4-card-layout/blocks/D2-which-font"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "name": {
+            "description": "The words a link to it is drawn as, uncut (F186.3): a task's title, a note's summary, an item's title, a block's section's heading, else its document's title and its id, a document's title, an attachment's",
+            "examples": [
+              "Which font?"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkNoteSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plan note's"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.DocumentRole"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role of one of the project's own documents, and `draft` for a block of `project.md`"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermalinksSchema.7c55d22.PermalinkTaskSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plan task's"
+          },
+          "title": {
+            "description": "The popover's title: a block's heading, else its document's title",
+            "examples": [
+              "Which font?"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "link",
+          "name",
+          "title",
+          "excerpt",
+          "gone",
+          "item",
+          "block",
+          "task",
+          "note",
+          "role",
+          "attachment"
+        ],
+        "title": "PermalinkThingSchema",
+        "type": "object"
+      },
+      "PermalinksSchema.7c55d22.TaskStatus": {
+        "enum": [
+          "pending",
+          "in_progress",
+          "done"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
+      },
+      "PermalinksSchema.7c55d22.ThingKind": {
+        "description": "What a link names (DB 694): its project, or one of its things.",
+        "enum": [
+          "project",
+          "item",
+          "block",
+          "task",
+          "note",
+          "document",
+          "attachment"
+        ],
+        "title": "ThingKind",
+        "type": "string"
+      },
       "PersonStartSchema.ccd2dc9": {
         "description": "Pilot's start of an environment for a person, as it stands: the\nanswer to the ask, and the payload of `environment_start_ended` at its\nend.",
         "properties": {
@@ -16583,6 +17102,14 @@
             "title": "Body",
             "type": "array"
           },
+          "link": {
+            "description": "Its full link, the one its link icon copies (F185.1): the project's link, then `project`, `handbook` or `journal`",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/handbook"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "title": {
             "anyOf": [
               {
@@ -16605,6 +17132,7 @@
           }
         },
         "required": [
+          "link",
           "title",
           "body",
           "writing"
@@ -16801,6 +17329,21 @@
             "$ref": "#/components/schemas/ProjectDocumentSchema.1fdd8ae.BlockKind",
             "description": "The block's kind"
           },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The block's full link, the one its link icon copies (F185.1), under its item's or the draft's; null for a block of the handbook or the journal, which has none",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/3-which-tent/blocks/D1-the-tent"
+            ],
+            "title": "Link"
+          },
           "note": {
             "anyOf": [
               {
@@ -16874,6 +17417,7 @@
         },
         "required": [
           "id",
+          "link",
           "kind",
           "confirmation",
           "because",
@@ -18075,6 +18619,14 @@
             "title": "Id",
             "type": "string"
           },
+          "link": {
+            "description": "The note's full link, the one its link icon copies (F185.1)",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/plan/notes/card-layout-cards-are-one-column"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "summary": {
             "examples": [
               "Cards are one column"
@@ -18085,6 +18637,7 @@
         },
         "required": [
           "id",
+          "link",
           "summary",
           "content"
         ],
@@ -18143,6 +18696,14 @@
             "title": "Id",
             "type": "string"
           },
+          "link": {
+            "description": "The step's full link, the one its link icon copies (F185.1)",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/plan/build-build-the-recipe-card-page"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "notes": {
             "description": "The step's open notes",
             "items": {
@@ -18165,6 +18726,7 @@
         },
         "required": [
           "id",
+          "link",
           "title",
           "status",
           "notes"
@@ -29349,6 +29911,14 @@
             "title": "Id",
             "type": "string"
           },
+          "link": {
+            "description": "Its full link, the one its link icon copies (F185.1)",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/attachments/1/sketch.md"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "size": {
             "description": "Its size in bytes",
             "examples": [
@@ -29382,6 +29952,7 @@
         },
         "required": [
           "id",
+          "link",
           "title",
           "filename",
           "content_type",
@@ -29606,6 +30177,21 @@
             "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.BlockKind",
             "description": "The block's kind"
           },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The block's full link, the one its link icon copies (F185.1), under its item's or the draft's; null for a block of the handbook or the journal, which has none",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/3-which-tent/blocks/D1-the-tent"
+            ],
+            "title": "Link"
+          },
           "note": {
             "anyOf": [
               {
@@ -29679,6 +30265,7 @@
         },
         "required": [
           "id",
+          "link",
           "kind",
           "confirmation",
           "because",
@@ -31446,6 +32033,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "link": {
+            "description": "The item's full link, the one its link icon copies (F185.1): its document's file, else the file `items/` would give it",
+            "examples": [
+              "https://pilot.example.com/projects/recipe-box/items/3-which-tent"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
           "pilots_note": {
             "anyOf": [
               {
@@ -31606,6 +32201,7 @@
         "required": [
           "id",
           "seq",
+          "link",
           "kind",
           "form",
           "title",
@@ -42341,6 +42937,73 @@
           }
         ],
         "summary": "Read what may stand on a device of the signed-in person's, and when it was read (F94.3; DB 642): the device closes every other notification of Pilot's pushed before then.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/permalinks/read": {
+      "post": {
+        "description": "Returns:     200: Each link as read, in the order asked     400: The body is no list of links     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "post__api_permalinks_read",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermalinksReadRequestSchema.7c55d22"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermalinksSchema.7c55d22"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read what each link names, as the record stands: the project its folder names, of any project, and the thing its path names there, its ids deciding and its words read for nothing (F185.2). A read, though a POST: a text's links are too many for a query string.",
         "tags": [],
         "x-required-role": "editor"
       }

@@ -18,6 +18,7 @@ from spectree import Response as SpectreeResponse
 
 from app.api.caller import caller
 from app.engine.paths import folder
+from app.engine.permalinks import note_path, task_path
 from app.exceptions import ValidationException
 from app.models import PlanNote, User
 from app.models.reference import DocumentRole, TransitionKind, UserKind
@@ -78,8 +79,14 @@ def _progress(progress: PlanProgress) -> PlanProgressSchema:
     )
 
 
-def _note(note: PlanNote) -> PlanNoteSchema:
-    return PlanNoteSchema(id=note.note_id, summary=note.summary, content=note.content)
+def _note(note: PlanNote, base: str) -> PlanNoteSchema:
+    """A note, its link under its project's link `base`."""
+    return PlanNoteSchema(
+        id=note.note_id,
+        link=f"{base}/{note_path(note.note_id, note.summary)}",
+        summary=note.summary,
+        content=note.content,
+    )
 
 
 def _member(person: User) -> MemberSchema:
@@ -138,13 +145,14 @@ def _head(head: ProjectHead) -> dict[str, Any]:
         tasks=[
             PlanTaskSchema(
                 id=step.task.task_id,
+                link=f"{head.url}/{task_path(step.task.task_id, step.task.title)}",
                 title=step.task.title,
                 status=step.task.status_code,
-                notes=[_note(note) for note in step.notes],
+                notes=[_note(note, head.url) for note in step.notes],
             )
             for step in head.steps
         ],
-        notes=[_note(note) for note in head.notes],
+        notes=[_note(note, head.url) for note in head.notes],
         running_work=[
             RunningWorkSchema(
                 id=work.id,

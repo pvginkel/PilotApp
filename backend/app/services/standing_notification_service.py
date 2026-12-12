@@ -15,15 +15,13 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.engine.paths import folder
+from app.engine.permalinks import UNTITLED
 from app.models import Item, ItemKind, Project, ProjectMember, User
 from app.schemas.conditions import ConditionCode
 from app.services.timeline_service import waiting, waiting_on
 from app.services.usage_halts import UsageHalts
 from app.services.web_push import Push, Standing
 from app.services.working_on import Reading
-
-_UNTITLED = "New project"
-"""A draft's title before its draft names it, as its tab reads it."""
 
 _MAX_TITLE = 250
 """The most of a title: a push's payload is cut in its body alone
@@ -138,7 +136,7 @@ class StandingNotificationService:
         item `for` nobody or for them waits on them, one `for` another is not
         theirs (DB 225). The `url` names the project by its address, the name
         its pages' URLs take."""
-        title = _cut(project.name or _UNTITLED, _MAX_TITLE)
+        title = _cut(project.name or UNTITLED, _MAX_TITLE)
         timeline = f"{self.base_url}/projects/{folder(project)}"
         return tuple(
             StandingNotification(

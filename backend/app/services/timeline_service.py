@@ -23,6 +23,14 @@ from app.engine.claims import standing
 from app.engine.debriefs import stage_times
 from app.engine.documents import ARCHIVE_QUESTION, OPENING, PROSE, awaits_read
 from app.engine.paths import tree_path
+from app.engine.permalinks import (
+    ROLE_PATHS,
+    UNTITLED,
+    attachment_link_path,
+    block_path,
+    item_path,
+    project_link,
+)
 from app.engine.pilot_notes import (
     StandingAlert,
     StandingNote,
@@ -631,8 +639,10 @@ class TimelineService:
         references: References,
         step_estimates: StepEstimates,
         session_uses: SessionUses,
+        base_url: str,
     ) -> None:
         self.db = db
+        self.base_url = base_url
         self.record_service = record_service
         self.controller_outage = controller_outage
         self.work_slots = work_slots
@@ -713,7 +723,7 @@ class TimelineService:
             ),
             conversations=on_timeline(self.db, project.id, items),
             unhung_attachments=[
-                _attachment(attachment)
+                _attachment(attachment, project_link(self.base_url, project))
                 for attachment in self.db.scalars(
                     select(Attachment)
                     .where(
@@ -807,6 +817,7 @@ class TimelineService:
             )
         text = _published(document)
         parts = dsl.body(text)
+        link = f"{project_link(self.base_url, project)}/{ROLE_PATHS[role]}"
         reader = self._reader(
             project,
             self._users(set(), _answerers([parts])),
@@ -815,8 +826,16 @@ class TimelineService:
             frozenset(),
             _Pilots({}, {}, frozenset(), {}),
             {},
+            # The draft's blocks have links of their own, the handbook's and
+            # the journal's none (DB 694).
+            (
+                {document.id: _DocumentLink(link, project.name or UNTITLED)}
+                if role is DocumentRole.DRAFT
+                else {}
+            ),
         )
         return ProjectDocumentSchema(
+            link=link,
             title=dsl.parse(text).title,
             body=[reader.part(document.id, part) for part in parts],
             writing=document.writing_session_id is not None,
@@ -835,7 +854,12 @@ class TimelineService:
         bodies = {item_id: dsl.body(text) for item_id, text in texts.items()}
         counts = {item_id: dsl.words(text) for item_id, text in texts.items()}
         edited = self._edited(list(texts))
-        attachments = self._attachments([item.id for item, _, _ in rows])
+        base = project_link(self.base_url, project)
+        links = {
+            item.id: f"{base}/{item_path(item.seq, item.title, None if document is None else document.path)}"
+            for item, document, _ in rows
+        }
+        attachments = self._attachments([item.id for item, _, _ in rows], base)
         documents = [item.id for item, document, _ in rows if document is not None]
         asked = writer_asked(self.db, documents)
         clarified = on_documents(self.db, documents)
@@ -921,6 +945,14 @@ class TimelineService:
             ),
             pilots,
             on_blocks,
+            {
+                item.id: _DocumentLink(
+                    links[item.id],
+                    item.title or PurePosixPath(document.source_path or "").name,
+                )
+                for item, document, _ in rows
+                if document is not None
+            },
         )
         paths = [
             tree_path(project, document.path)
@@ -943,6 +975,7 @@ class TimelineService:
             TimelineItemSchema(
                 id=item.id,
                 seq=item.seq,
+                link=links[item.id],
                 kind=cast(ItemKindCode, item.kind_code),
                 form=cast(ItemForm, form),
                 title=item.title,
@@ -1115,6 +1148,7 @@ class TimelineService:
         asked: frozenset[tuple[uuid.UUID, str]],
         pilots: "_Pilots",
         notes: dict[tuple[uuid.UUID, str], StandingNote],
+        documents: dict[uuid.UUID, "_DocumentLink"],
     ) -> "_Reader":
         return _Reader(
             users=users,
@@ -1123,6 +1157,7 @@ class TimelineService:
             asked=asked,
             pilots=pilots,
             notes=notes,
+            documents=documents,
             tasks=dict(
                 self.db.execute(
                     select(PlanTask.task_id, PlanTask.title).where(
@@ -1421,10 +1456,10 @@ class TimelineService:
         return edited
 
     def _attachments(
-        self, item_ids: list[uuid.UUID]
+        self, item_ids: list[uuid.UUID], base: str
     ) -> dict[uuid.UUID, list[AttachmentSchema]]:
-        """The attachments hung on each item, in their order; an item with
-        none is left out."""
+        """The attachments hung on each item, in their order, their links
+        under the project's link `base`; an item with none is left out."""
         hung: dict[uuid.UUID, list[AttachmentSchema]] = {}
         for item_id, attachment in self.db.execute(
             select(ItemAttachment.item_id, Attachment)
@@ -1432,7 +1467,7 @@ class TimelineService:
             .where(ItemAttachment.item_id.in_(item_ids))
             .order_by(ItemAttachment.item_id, ItemAttachment.position)
         ):
-            hung.setdefault(item_id, []).append(_attachment(attachment))
+            hung.setdefault(item_id, []).append(_attachment(attachment, base))
         return hung
 
     def _done(self, item: Item, reader: "_Reader") -> DoneSchema | None:
@@ -1555,6 +1590,20 @@ class _Pilots:
 
 
 @dataclass(frozen=True)
+class _DocumentLink:
+    """A document's link, its item's or the draft's, and the title its
+    blocks' links take where they have no heading (DB 697)."""
+
+    link: str
+    title: str
+
+    def block_link(self, local_id: str, heading: str | None) -> str:
+        """The link of the document's block `local_id`, its slug its own
+        section's `heading`, else the document's title."""
+        return block_path(self.link, local_id, heading or self.title)
+
+
+@dataclass(frozen=True)
 class _Reader:
     """What a timeline's items name, read once for them all."""
 
@@ -1568,6 +1617,8 @@ class _Reader:
     local id."""
     tasks: dict[str, str]
     reason: Callable[[str], Reason]
+    documents: dict[uuid.UUID, "_DocumentLink"]
+    """The link of each document whose blocks have links, by its id."""
 
     def user(self, key: uuid.UUID | str | None) -> UserSchema | None:
         if key is None:
@@ -1596,8 +1647,15 @@ class _Reader:
 
     def _block(self, document_id: uuid.UUID, block: dsl.Block) -> BlockSchema:
         because = None if block.because is None else self.reason(block.because)
+        heading = None if block.section is None else block.section.heading
+        document = self.documents.get(document_id)
         return BlockSchema(
             id=block.local_id,
+            link=(
+                None
+                if document is None
+                else document.block_link(block.local_id, heading)
+            ),
             kind=BlockKind(block.kind.value),
             confirmation=block.confirmation,
             because=(
@@ -1744,9 +1802,11 @@ def _clarification(clarification: Clarification) -> ClarificationSchema:
     )
 
 
-def _attachment(attachment: Attachment) -> AttachmentSchema:
+def _attachment(attachment: Attachment, base: str) -> AttachmentSchema:
+    """An attachment, its link under its project's link `base`."""
     return AttachmentSchema(
         id=attachment.id,
+        link=f"{base}/{attachment_link_path(attachment.batch, attachment.filename)}",
         title=attachment.title,
         filename=attachment.filename,
         content_type=attachment.content_type,
