@@ -10,8 +10,9 @@
  * typed; Enter presses the one highlighted; Esc and the arrow go back to the list, as the + pressed
  * again does.
  *
- * A press on a repository asks "Create an environment for <repo>?" in the app's one question, its
- * head alone, Create its act in the primary, no name asked. The act is a press that writes (F148),
+ * A press on a repository ends the search, as KubeCoder hides its picker on accept, so that no
+ * answer landing later replaces the rows under the question; it asks "Create an environment for
+ * <repo>?" in the app's one question, its head alone, Create its act in the primary, no name asked. The act is a press that writes (F148),
  * POST /api/environments, an environment no client manages: created, the popup goes back to the
  * default list, where the new environment arrives as KubeCoder reports it; refused, a toast, "The
  * environment was not created — <cause>", and the question stands. Its form event is
@@ -45,7 +46,7 @@ interface CreateViewProps {
 }
 
 export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
-  const { listing, query } = useRepoSearch();
+  const { listing, query, end } = useRepoSearch();
   const [text, setText] = useState('');
   // The highlight, with the answer it was moved over: each answer highlights its first.
   const [chosen, setChosen] = useState<{ of: RepoListing | null; at: number }>({ of: null, at: 0 });
@@ -153,6 +154,7 @@ export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
             repo={repo}
             highlighted={at === highlight}
             pending={press.held === `${CREATE}${repo}`}
+            onAsk={end}
             onCreate={write}
             testId={`${id}.repo`}
           />
@@ -167,13 +169,15 @@ interface RepoProps {
   highlighted: boolean;
   /** Its Create's press waits. */
   pending: boolean;
+  /** Its question opens. */
+  onAsk: () => void;
   onCreate: (repo: string) => void;
   /** Its own: its question's is `<testId>.ask`. */
   testId: string;
 }
 
 /** A repository, whose press asks whether to create an environment of it. */
-function Repo({ repo, highlighted, pending, onCreate, testId }: RepoProps) {
+function Repo({ repo, highlighted, pending, onAsk, onCreate, testId }: RepoProps) {
   const ask = useAsk();
   const { anchor } = ask;
   return (
@@ -186,6 +190,10 @@ function Repo({ repo, highlighted, pending, onCreate, testId }: RepoProps) {
         aria-selected={highlighted}
         tabIndex={-1}
         {...ask.trigger}
+        onClick={() => {
+          if (!ask.open) onAsk();
+          ask.trigger.onClick();
+        }}
         data-repo={repo}
         data-testid={testId}
       >

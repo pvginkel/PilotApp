@@ -27,7 +27,8 @@
  * under the pointer and while its menu is open. Its tooltip is KubeCoder's hover (`env-row.ts`,
  * F177.5). A Start or a Retry waiting on KubeCoder's answer turns the row's icon to the loader
  * (`use-env-starts.ts`); a Start of one of yours on the hidden list takes the view back to the
- * default list once KubeCoder accepts it, a managed one's leaving it there.
+ * default list once KubeCoder accepts it, a managed one's leaving it there, and Create, where it
+ * shows, standing over it as it was.
  *
  * A row's menu (`env-menu.tsx`, F177.7), one open at a time, while its row shows with a verb to
  * offer: behind the ⋯, which opens its row's in place of another row's and closes its own; on a
@@ -122,20 +123,24 @@ export function EnvPopup({ onClose, opener, testId }: EnvPopupProps) {
     row.scrollIntoView({ block: 'nearest' });
   });
 
-  const swap = (toHidden: boolean) => {
+  const showList = (toHidden: boolean) => {
     setHiddenShown(toHidden);
-    setCreating(false);
     body.current!.scrollTop = 0;
+  };
+  const swap = (toHidden: boolean) => {
+    showList(toHidden);
+    setCreating(false);
   };
   const created = (envId: string) => {
     reveal.current = envId;
     setHiddenShown(false);
     setCreating(false);
   };
-  // KubeCoder's `startLeavesHiddenList()`: a start moves one of yours off the hidden list.
+  // KubeCoder's `startLeavesHiddenList()`: a start moves one of yours off the hidden list, and
+  // flips the list alone, Create's view standing where it shows.
   const start = (environment: FleetEnvironment, verb: StartVerb) =>
     starts.start(environment, verb, () => {
-      if (onHidden.current && environment.managed_by === null) swap(false);
+      if (onHidden.current && environment.managed_by === null) showList(false);
     });
 
   return (

@@ -3,7 +3,9 @@
  * `vscode-desktop/lib/create.ts`), from GET /api/environments/repositories: with nothing typed
  * KubeCoder's recent ones, read at once; with text, its search for the text, trimmed, a quarter of a
  * second after the last key, a blank text the recent ones again. The last answer stands while a
- * read runs, and one that later typing overtook is dropped. A request that fails is a toast, the
+ * read runs, and one that later typing overtook is dropped. A press on a repository ends the search,
+ * as KubeCoder hides its picker on accept: a read under way, or a key's still to send, answers
+ * nothing, until a key is typed again. A request that fails is a toast, the
  * last answer standing. Each read emits its list-loading test events under `envs.create.repositories`,
  * its text their `query`: `loading` as it is sent, then `ready` with its `repositories`, `aborted`
  * where later typing overtook it, or `error`.
@@ -38,6 +40,8 @@ interface RepoSearch {
   listing: RepoListing | null;
   /** A key typed: the text as it stands now. */
   query: (text: string) => void;
+  /** A repository pressed: the reads under way and to come answer nothing, until a key is typed again. */
+  end: () => void;
 }
 
 export function useRepoSearch(): RepoSearch {
@@ -59,7 +63,7 @@ export function useRepoSearch(): RepoSearch {
       search.current = null;
     };
   }, []);
-  return { listing, query: (text) => search.current?.query(text) };
+  return { listing, query: (text) => search.current?.query(text), end: () => search.current?.end() };
 }
 
 type Searcher = ReturnType<typeof searcher>;
@@ -94,12 +98,15 @@ function searcher(answer: (listing: RepoListing) => void, fail: (error: unknown)
     else timer = window.setTimeout(go, delay);
   };
 
+  const end = () => {
+    generation += 1;
+    window.clearTimeout(timer);
+  };
+
   return {
     start: () => run('', 0),
     query: (text: string) => run(text, SEARCH_DEBOUNCE_MS),
-    dispose: () => {
-      generation += 1;
-      window.clearTimeout(timer);
-    },
+    end,
+    dispose: end,
   };
 }

@@ -207,6 +207,38 @@ test.describe("The popup's Create", () => {
     expect(sent).toEqual([`${owner} al`, `${owner} alb`, `${owner} alp`]);
   });
 
+  test('a press on a repository ends the search, as KubeCoder hides its picker: a read under way answers nothing, the question standing over the rows', async ({
+    people,
+    controller,
+    chatScreen,
+    page,
+  }) => {
+    await people.signIn();
+    const owner = makeUnique('owner').toLowerCase();
+    const recent = [repoOf('example', 'Recent')];
+    await controller.recentRepositories(recent);
+    await controller.repositories([`${owner}/Alpha`]);
+    await chatScreen.open();
+    await chatScreen.envs.click();
+    const popup = chatScreen.popup;
+    await popup.plus.click();
+    await expect.poll(() => popup.repoNames()).toEqual(recent);
+
+    await controller.holdSearch(`${owner} al`);
+    const held = listed(page, 'loading', `${owner} al`);
+    await popup.createFind.pressSequentially(`${owner} al`);
+    await held;
+    const ask = askOf(page, 'chats.envs.popup.create.repo.ask');
+    await popup.repo(recent[0]).click();
+    await expect(ask.head).toHaveText(`Create an environment for ${recent[0]}?`);
+
+    const dropped = listed(page, 'aborted', `${owner} al`);
+    await controller.holdSearch(`${owner} al`, false);
+    await dropped;
+    await expect(ask.head).toHaveText(`Create an environment for ${recent[0]}?`);
+    expect(await popup.repoNames()).toEqual(recent);
+  });
+
   test('↓ and ↑ move over the repositories, round their ends; Enter asks for the one highlighted, its head alone, Create in the primary; Cancel sends nothing, and Esc goes back', async ({
     people,
     controller,
