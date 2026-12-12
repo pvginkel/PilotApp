@@ -9,26 +9,29 @@
  * phone a row off its buttons, and on a toast, which the popup takes as no press outside it either.
  * Esc closes it, the focus back where it came from.
  *
- * Each verb asks first in the app's one question (F177.8), "<Verb> <name>?" over KubeCoder's text,
- * its act in the danger's colour, the menu shrinking to the verb with the question under it. Its
+ * Each verb asks first in the app's one question (F177.8), "<Verb> <name>?" over Pilot's warnings
+ * on it, read from the record as it is pressed (F177.9), and KubeCoder's text, its act in the
+ * danger's colour, the menu shrinking to the verb with the question under it. Its
  * act is a press that writes (F148), POST /api/environments/<env_id>/restart and /reset, and
  * DELETE /api/environments/<env_id>: landed, the question and the menu go, a Delete KubeCoder
  * answers with the environment already gone among them, with no toast; refused, a toast and the
- * question stands (`use-env-acts.ts`). A press on the verb or its act reads the fleet first, and on
+ * question stands (`use-env-acts.ts`). A press on the verb or its act reads the fleet first, the
+ * verb then disabled while the warnings are read, the spinner after a third of a second, and on
  * an environment it no longer holds, or a verb its state no longer offers, toasts and sends
  * nothing. Cancel or a press outside the question closes the menu with it; Esc drops the question
  * alone.
  */
 
-import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
 import { AskPop } from '@/components/shared/ask';
+import { BusyIcon } from '@/components/shared/busy-icon';
 import { MenuPop } from '@/components/shared/menu';
 import { useAsk } from '@/hooks/use-ask';
-import { useEnvCheck, useEnvWrite, type EnvCheck, type Send } from '@/hooks/use-env-acts';
+import { useEnvCheck, useEnvWrite, type EnvCheck, type EnvWrite, type Send } from '@/hooks/use-env-acts';
 import { useDeleteEnvironmentsByEnvId, usePostEnvironmentsResetByEnvId, usePostEnvironmentsRestartByEnvId } from '@/lib/api/generated/hooks';
-import { CONFIRMATIONS, CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-actions';
+import { CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
@@ -66,7 +69,7 @@ interface RowMenuProps {
 
 export function RowMenu({ environment, at, phone, onClose, fallback, testId }: RowMenuProps) {
   const check = useEnvCheck();
-  const { write, held } = useEnvWrite();
+  const acts = useEnvWrite();
   const restart = usePostEnvironmentsRestartByEnvId();
   const reset = usePostEnvironmentsResetByEnvId();
   const remove = useDeleteEnvironmentsByEnvId();
@@ -109,8 +112,8 @@ export function RowMenu({ environment, at, phone, onClose, fallback, testId }: R
             environment={environment}
             name={name}
             check={check}
-            pending={held === verb}
-            onAct={(now) => write(verb, now, sends[verb])}
+            acts={acts}
+            send={sends[verb]}
             onClose={onClose}
             testId={`${testId}.menu`}
           />
@@ -126,17 +129,22 @@ interface VerbProps {
   environment: FleetEnvironment;
   name: string;
   check: EnvCheck;
-  pending: boolean;
-  onAct: (now: FleetEnvironment) => Promise<boolean> | null;
+  acts: EnvWrite;
+  send: Send;
   onClose: () => void;
   testId: string;
 }
 
-/** A verb of the menu, which asks first: its press reads the fleet before the question opens, and again as the act is pressed. */
-function Verb({ verb, environment, name, check, pending, onAct, onClose, testId }: VerbProps) {
+/**
+ * A verb of the menu, which reads Pilot's warnings as it is pressed and asks first: its press reads
+ * the fleet before it reads them, and again as the act is pressed.
+ */
+function Verb({ verb, environment, name, check, acts, send, onClose, testId }: VerbProps) {
   const ask = useAsk();
   const { anchor } = ask;
+  const [lines, setLines] = useState<readonly string[]>([]);
   const word = VERB_WORDS[verb];
+  const busy = acts.reading === verb;
   return (
     <>
       <button
@@ -144,13 +152,29 @@ function Verb({ verb, environment, name, check, pending, onAct, onClose, testId 
         type="button"
         role="menuitem"
         className={cn('menu-item', ask.open && 'asking')}
+        disabled={busy}
         {...ask.trigger}
         onClick={() => {
-          if (check(environment, verb) !== null) ask.trigger.onClick();
+          if (ask.open) {
+            ask.trigger.onClick();
+            return;
+          }
+          const now = check(environment, verb);
+          if (now === null) return;
+          acts.ask(
+            verb,
+            now,
+            (read) => {
+              setLines(read);
+              ask.trigger.onClick();
+            },
+            send,
+          );
         }}
         data-verb={verb}
         data-testid={`${testId}.${verb}`}
       >
+        <BusyIcon busy={busy} />
         {word}
       </button>
       <AskPop
@@ -160,12 +184,12 @@ function Verb({ verb, environment, name, check, pending, onAct, onClose, testId 
         tone="danger"
         title={`${word} ${name}`}
         head={`${word} ${name}?`}
-        lines={[CONFIRMATIONS[verb]]}
-        pending={pending}
+        lines={lines}
+        pending={acts.held === verb}
         onAct={() => {
           const now = check(environment, verb);
           if (now === null) return;
-          void onAct(now)?.then((done) => {
+          void acts.write(verb, now, send)?.then((done) => {
             if (done) onClose();
           });
         }}

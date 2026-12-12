@@ -19,9 +19,8 @@
  * beyond that, Cancel's or one outside it: a menu the question stands under closes with it.
  */
 
-import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ComponentType, type SVGAttributes, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { LucideIcon } from 'lucide-react';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import type { Ask } from '@/hooks/use-ask';
 import { useEscape } from '@/lib/keys';
@@ -31,7 +30,7 @@ interface AskPopProps<T extends HTMLElement> {
   ask: Ask<T>;
   /** The act's words on its button, its icon, and its colour. */
   label: string;
-  icon: LucideIcon;
+  icon: ComponentType<SVGAttributes<SVGSVGElement>>;
   tone: 'danger' | 'primary';
   /** The act's words in full, its button's tooltip. */
   title: string;
@@ -181,8 +180,8 @@ function Question<T extends HTMLElement>({
             <p className="ask-head" data-testid={`${testId}.head`}>
               {head}
             </p>
-            {lines.map((line) => (
-              <p key={line} data-testid={`${testId}.line`}>
+            {lines.map((line, index) => (
+              <p key={index} data-testid={`${testId}.line`}>
                 {line}
               </p>
             ))}

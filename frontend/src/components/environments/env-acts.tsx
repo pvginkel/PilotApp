@@ -5,8 +5,10 @@
  * "<title>: <name>". Start and Retry are Pilot's one start for a person (`use-env-starts.ts`),
  * neither offered while one waits on KubeCoder's answer. Stop and Kill are presses that write
  * (F148), POST /api/environments/<env_id>/stop and /kill: disabled at once, the spinner after a
- * third of a second, until the controller answers. Kill asks first in the app's one question
- * (F177.8), "Kill <name>?" over KubeCoder's text, its act in the danger's colour; landed, the
+ * third of a second, until the controller answers. Each reads Pilot's warnings on it first
+ * (F177.9), the same press: Kill asks first in the app's one question (F177.8), "Kill <name>?" over
+ * the warnings and KubeCoder's text, and Stop asks "Stop <name>?" over the warnings where a work
+ * item runs there or it is the store, else stops; the act in the danger's colour; landed, the
  * question goes, refused, it stands. A press reads the fleet first, and a refusal is a toast
  * (`use-env-acts.ts`, F177.12). After them, off a phone, the ⋯, "More Actions…", which opens and
  * closes the row's menu (F177.7) where its state offers a verb there. A button that had the
@@ -14,21 +16,22 @@
  * with the focus on it hands it to the row's first button, or to the popup where the row has none.
  */
 
-import { useCallback, useLayoutEffect, useRef, type ComponentType, type RefObject, type SVGAttributes } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type RefObject, type SVGAttributes } from 'react';
 import { Ban, Ellipsis, Play, RotateCw } from 'lucide-react';
 import { DebugStop } from '@/components/environments/env-icons';
 import { AskPop } from '@/components/shared/ask';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { focusLost } from '@/components/shared/pop-sheet';
 import { useAsk } from '@/hooks/use-ask';
-import { useEnvCheck, useEnvWrite, type EnvCheck } from '@/hooks/use-env-acts';
+import { useEnvCheck, useEnvWrite, type EnvCheck, type EnvWrite, type Send } from '@/hooks/use-env-acts';
 import type { StartVerb } from '@/hooks/use-env-starts';
 import { usePostEnvironmentsKillByEnvId, usePostEnvironmentsStopByEnvId } from '@/lib/api/generated/hooks';
-import { CONFIRMATIONS, LIFECYCLE_SLOT, type LifecycleVerb } from '@/lib/env-actions';
+import { LIFECYCLE_SLOT, VERB_WORDS, type LifecycleVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
 
-type WriteVerb = 'stop' | 'kill';
+/** The buttons that ask first, Stop under a warning of Pilot's alone. */
+type AskedVerb = 'stop' | 'kill';
 type Icon = ComponentType<SVGAttributes<SVGSVGElement>>;
 
 /** Each button's command, KubeCoder's: its codicon and its title. */
@@ -85,52 +88,44 @@ interface RowActsProps {
   onStart: (environment: FleetEnvironment, verb: StartVerb) => void;
   /** The ⋯, where the row has one: off a phone, its state offering a verb in the menu. */
   more: MoreProps | null;
-  /** The row's: a button's is `<testId>.<verb>`, the ⋯'s `<testId>.more`, Kill's question `<testId>.kill.ask`. */
+  /** The row's: a button's is `<testId>.<verb>`, the ⋯'s `<testId>.more`, Stop's and Kill's questions `<testId>.<verb>.ask`. */
   testId: string;
 }
 
 export function RowActs({ environment, starting, onStart, more, testId }: RowActsProps) {
   const check = useEnvCheck();
-  const { write: send, held: pending } = useEnvWrite();
+  const acts = useEnvWrite();
   const stop = usePostEnvironmentsStopByEnvId();
   const kill = usePostEnvironmentsKillByEnvId();
-  const acts = useRef<HTMLSpanElement>(null);
-  const { keep, held } = useKeptFocus(acts, pending !== null);
+  const row = useRef<HTMLSpanElement>(null);
+  const { keep, held } = useKeptFocus(row, acts.held !== null || acts.reading !== null);
   const name = labelOf(environment);
-
-  const write = (verb: WriteVerb, now: FleetEnvironment) => send(verb, now, (env_id) => (verb === 'stop' ? stop : kill).mutateAsync({ path: { env_id } }));
-
-  const pressed = (verb: Exclude<LifecycleVerb, 'kill'>, button: HTMLButtonElement) => {
-    const now = check(environment, verb);
-    if (now === null) return;
-    if (verb !== 'stop') {
-      onStart(now, verb);
-      return;
-    }
-    if (document.activeElement === button) keep(button);
-    void write(verb, now);
+  const sends: Record<AskedVerb, Send> = {
+    stop: (env_id) => stop.mutateAsync({ path: { env_id } }),
+    kill: (env_id) => kill.mutateAsync({ path: { env_id } }),
   };
 
   const verbs = LIFECYCLE_SLOT[environment.status].filter((verb) => !(starting && (verb === 'start' || verb === 'retry')));
   return (
-    <span ref={acts} className="ek-acts">
+    <span ref={row} className="ek-acts">
       {verbs.map((verb) => {
-        const { icon: Glyph, title } = BUTTONS[verb];
-        if (verb === 'kill') {
+        if (verb === 'stop' || verb === 'kill') {
           return (
-            <Kill
+            <Asked
               key={verb}
+              verb={verb}
               environment={environment}
               name={name}
               check={check}
-              write={write}
-              pending={pending === verb}
+              acts={acts}
+              send={sends[verb]}
+              keep={keep}
               held={held}
               testId={testId}
             />
           );
         }
-        const busy = pending === verb;
+        const { icon: Glyph, title } = BUTTONS[verb];
         return (
           <button
             key={verb}
@@ -139,14 +134,14 @@ export function RowActs({ environment, starting, onStart, more, testId }: RowAct
             className="btn btn-ghost btn-sm btn-icon"
             title={title}
             aria-label={`${title}: ${name}`}
-            disabled={busy}
-            onClick={(event) => pressed(verb, event.currentTarget)}
+            onClick={() => {
+              const now = check(environment, verb);
+              if (now !== null) onStart(now, verb);
+            }}
             data-verb={verb}
             data-testid={`${testId}.${verb}`}
           >
-            <BusyIcon busy={busy}>
-              <Glyph className="icon" aria-hidden="true" />
-            </BusyIcon>
+            <Glyph className="icon" aria-hidden="true" />
           </button>
         );
       })}
@@ -170,20 +165,26 @@ export function RowActs({ environment, starting, onStart, more, testId }: RowAct
   );
 }
 
-interface KillProps {
+interface AskedProps {
+  verb: AskedVerb;
   environment: FleetEnvironment;
   name: string;
   check: EnvCheck;
-  write: (verb: WriteVerb, now: FleetEnvironment) => Promise<boolean> | null;
-  pending: boolean;
+  acts: EnvWrite;
+  send: Send;
+  keep: (button: HTMLElement) => void;
   held: Held;
   testId: string;
 }
 
-/** Kill, which asks first: its press reads the fleet before the question opens, and again as the act is pressed. */
-function Kill({ environment, name, check, write, pending, held, testId }: KillProps) {
+/**
+ * Stop or Kill, which reads Pilot's warnings as it is pressed and asks first, Stop under a warning
+ * alone: its press reads the fleet before it reads them, and again as the act is pressed.
+ */
+function Asked({ verb, environment, name, check, acts, send, keep, held, testId }: AskedProps) {
   const ask = useAsk();
   const { anchor } = ask;
+  const [lines, setLines] = useState<readonly string[]>([]);
   const ref = useCallback(
     (button: HTMLButtonElement | null) => {
       anchor(button);
@@ -191,7 +192,9 @@ function Kill({ environment, name, check, write, pending, held, testId }: KillPr
     },
     [anchor, held],
   );
-  const { icon: Glyph, title } = BUTTONS.kill;
+  const { icon: Glyph, title } = BUTTONS[verb];
+  const word = VERB_WORDS[verb];
+  const busy = acts.reading === verb;
   return (
     <>
       <button
@@ -200,32 +203,50 @@ function Kill({ environment, name, check, write, pending, held, testId }: KillPr
         className={cn('btn btn-ghost btn-sm btn-icon', ask.open && 'asking')}
         title={title}
         aria-label={`${title}: ${name}`}
+        disabled={busy}
         {...ask.trigger}
-        onClick={() => {
-          if (check(environment, 'kill') !== null) ask.trigger.onClick();
+        onClick={(event) => {
+          if (ask.open) {
+            ask.trigger.onClick();
+            return;
+          }
+          const now = check(environment, verb);
+          if (now === null) return;
+          if (document.activeElement === event.currentTarget) keep(event.currentTarget);
+          acts.ask(
+            verb,
+            now,
+            (read) => {
+              setLines(read);
+              ask.trigger.onClick();
+            },
+            send,
+          );
         }}
-        data-verb="kill"
-        data-testid={`${testId}.kill`}
+        data-verb={verb}
+        data-testid={`${testId}.${verb}`}
       >
-        <Glyph className="icon" aria-hidden="true" />
+        <BusyIcon busy={busy}>
+          <Glyph className="icon" aria-hidden="true" />
+        </BusyIcon>
       </button>
       <AskPop
         ask={ask}
-        label="Kill"
-        icon={Ban}
+        label={word}
+        icon={Glyph}
         tone="danger"
-        title={`Kill ${name}`}
-        head={`Kill ${name}?`}
-        lines={[CONFIRMATIONS.kill]}
-        pending={pending}
+        title={`${word} ${name}`}
+        head={`${word} ${name}?`}
+        lines={lines}
+        pending={acts.held === verb}
         onAct={() => {
-          const now = check(environment, 'kill');
+          const now = check(environment, verb);
           if (now === null) return;
-          void write('kill', now)?.then((done) => {
+          void acts.write(verb, now, send)?.then((done) => {
             if (done) ask.drop();
           });
         }}
-        testId={`${testId}.kill.ask`}
+        testId={`${testId}.${verb}.ask`}
       />
     </>
   );

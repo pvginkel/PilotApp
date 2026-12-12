@@ -5,19 +5,30 @@
  * "<name> is <state> now — <Verb> is no longer offered on it.", and sends nothing. An act that
  * writes is the app's one press (F148), and a refusal is a toast in KubeCoder's words, "Could not
  * <verb> <name> — <cause>", the cause the controller's "<title> — <detail>". Its form event is
- * `envs.<verb>`'s: `success` where the controller took the act, `error` otherwise.
+ * `envs.<verb>`'s: `success` where the controller took the act, `error` otherwise. An act that asks
+ * first, and Stop, which asks under a warning of Pilot's alone, reads Pilot's warnings on it from
+ * the record as its question opens (F177.9), GET /api/environments/<env_id>/warnings, as the app's
+ * one press: its question says them before KubeCoder's text, and Stop under none writes in the same
+ * press, asking nothing.
  */
 
 import { useFleetNow } from '@/hooks/use-fleet';
 import { usePress } from '@/hooks/use-press';
 import { useToast } from '@/hooks/use-toast';
+import { toApiError } from '@/lib/api/api-error';
+import { api } from '@/lib/api/client';
 import type { EnvironmentActSchema_ccd2dc9 } from '@/lib/api/generated/hooks';
-import { offers, VERB_WORDS, type RowVerb } from '@/lib/env-actions';
+import { CONFIRMATIONS, offers, VERB_WORDS, type RowVerb } from '@/lib/env-actions';
+import { warningLines } from '@/lib/env-warnings';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
+import { parseApiError } from '@/lib/utils/error-parsing';
 
-/** The acts that write and answer done or the controller's refusal. */
+/** The acts that write and answer done or the controller's refusal, each of which a warning of Pilot's goes with. */
 type WriteVerb = 'stop' | 'kill' | 'restart' | 'reset' | 'delete';
+
+/** The key of a press that reads the warnings on an act, before the verb. */
+const READ = 'read:';
 
 /** The environment as the fleet holds it now, where it still offers `verb`; else null, and a toast that says why. */
 export type EnvCheck = (environment: FleetEnvironment, verb: RowVerb) => FleetEnvironment | null;
@@ -45,36 +56,67 @@ const causeOf = ({ reason, detail }: EnvironmentActSchema_ccd2dc9): string => (r
 /** Sends the act on the environment by its id. */
 export type Send = (envId: string) => Promise<EnvironmentActSchema_ccd2dc9>;
 
-interface EnvWrite {
+export interface EnvWrite {
   /** The act on the environment as the fleet holds it now: whether the controller took it; null where another press waits. */
   write: (verb: WriteVerb, now: FleetEnvironment, send: Send) => Promise<boolean> | null;
-  /** The verb whose press of this hook's waits; null while none does. */
+  /**
+   * The press of an act that asks first, on the environment as the fleet holds it now: reads
+   * Pilot's warnings on it, then calls `open` with its question's lines, the warnings' before
+   * KubeCoder's text. Stop under no warning asks nothing: `send` writes it in the same press. A
+   * failed read is a toast, and opens nothing; while another press waits, it does nothing.
+   */
+  ask: (verb: WriteVerb, now: FleetEnvironment, open: (lines: string[]) => void, send: Send) => void;
+  /** The verb whose write of this hook's waits; null while none does. */
   held: string | null;
+  /** The verb whose warnings this hook's press reads, Stop's write under none included; null while none does. */
+  reading: string | null;
 }
 
 export function useEnvWrite(): EnvWrite {
   const press = usePress();
-  const { showError } = useToast();
-  const write = (verb: WriteVerb, now: FleetEnvironment, send: Send): Promise<boolean> | null => {
+  const { showError, showException } = useToast();
+  const report = (verb: WriteVerb, now: FleetEnvironment, send: Send): Promise<boolean> => {
     const form = `envs.${verb}`;
     const fields = { env: now.env_id };
-    return press.run(() => {
-      trackFormSubmit(form, fields);
-      return send(now.env_id).then(
-        (answer) => {
-          if (answer.done) trackFormSuccess(form, fields);
-          else {
-            trackFormError(form, fields);
-            showError(`Could not ${verb} ${labelOf(now)} — ${causeOf(answer)}`);
-          }
-          return answer.done;
-        },
-        () => {
+    trackFormSubmit(form, fields);
+    return send(now.env_id).then(
+      (answer) => {
+        if (answer.done) trackFormSuccess(form, fields);
+        else {
           trackFormError(form, fields);
-          return false;
-        },
-      );
-    }, verb);
+          showError(`Could not ${verb} ${labelOf(now)} — ${causeOf(answer)}`);
+        }
+        return answer.done;
+      },
+      () => {
+        trackFormError(form, fields);
+        return false;
+      },
+    );
   };
-  return { write, held: press.held };
+  const ask = (verb: WriteVerb, now: FleetEnvironment, open: (lines: string[]) => void, send: Send): void => {
+    const read = press.run(async () => {
+      const result = await api.GET('/api/environments/{env_id}/warnings', { params: { path: { env_id: now.env_id } } });
+      if (result.error) throw toApiError(result.error, result.response.status);
+      const lines = warningLines(verb, labelOf(now), result.data);
+      if (verb !== 'stop') return [...lines, CONFIRMATIONS[verb]];
+      if (lines.length > 0) return lines;
+      await report(verb, now, send);
+      return null;
+    }, `${READ}${verb}`);
+    // Opened once the press has let go: while it holds, the question's act and Cancel are disabled.
+    read?.then(
+      (lines) => {
+        if (lines !== null) open(lines);
+      },
+      (error: unknown) => showException(parseApiError(error), error),
+    );
+  };
+  const reading = press.held?.startsWith(READ) === true ? press.held.slice(READ.length) : null;
+  return {
+    write: (verb, now, send) => press.run(() => report(verb, now, send), verb),
+    ask,
+    held: reading === null ? press.held : null,
+    reading,
+  };
 }
