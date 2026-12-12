@@ -9,6 +9,7 @@ cannot start, and the title KubeCoder reports (DB decision 93, assertions
 F182.13, F183.2)."""
 
 import json
+import re
 import threading
 import uuid
 from collections.abc import Iterator
@@ -2209,13 +2210,16 @@ def _brief(at: datetime, message: str) -> str:
     )
 
 
-def _brief_as_reported(at: datetime) -> str:
-    """The title KubeCoder reports for a Pilot chat's session sent its brief
-    at `at`: the brief as Claude Code records a slash command, `/chat`, a
-    space and the rest, its lines joined, cut at 200 UTF-16 units and ended
-    with "…"."""
+def _brief_as_reported(brief: Turn) -> str:
+    """The title KubeCoder reports for a Pilot chat's session sent `brief`:
+    the brief as Claude Code records a slash command, `/chat`, a space and the
+    rest, its lines joined, cut at 200 UTF-16 units and ended with "…". The
+    stamp is the one the brief carries, the send's time: the Turn's own
+    `started_at` moves on when the controller accepts it."""
+    stamp = re.search(r"· (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\n", brief.message)
+    assert stamp is not None
     return (
-        f"/chat Pilot's brief · a chat with Pilot · {utc_time(at)}  You read only"
+        f"/chat Pilot's brief · a chat with Pilot · {stamp.group(1)}  You read only"
         " — no `pilot-store`, nothing under `/work` you can write. Answer from the"
         " tree, the records and the fleet tools; what you w…"
     )
@@ -2491,7 +2495,7 @@ class TestChatWithPilot:
         assert run.controller_session is not None
         brief = _brief_turn(session, run.id)
         assert fake.session(the_store.id, run.controller_session).title == (
-            _brief_as_reported(brief.started_at)
+            _brief_as_reported(brief)
         )
         _chat_of(session, run.id).title = "Retitled meanwhile"
         session.flush()
@@ -2534,7 +2538,7 @@ class TestChatWithPilot:
         fake.title_session(
             the_store.id,
             resumed.controller_session,
-            _brief_as_reported(brief.started_at),
+            _brief_as_reported(brief),
         )
 
         assert _title(titles, session, chat_id) == ASKED
