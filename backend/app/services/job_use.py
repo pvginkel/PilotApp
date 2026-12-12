@@ -33,6 +33,7 @@ wall).
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -53,6 +54,7 @@ from app.services.project_turn_ends import (
 )
 from app.services.project_uses import (
     lock_project,
+    project_changed,
     project_id_of,
     project_paused,
     project_scope,
@@ -221,6 +223,14 @@ class JobUse(SessionUse):
     def run_moved(self, db: Session, session: AgentSession) -> None:
         """Its project's timeline's hash (`timeline_row_moved`)."""
         timeline_row_moved(self._container, db, session)
+
+    def switched(self, db: Session, moved: Sequence[AgentSession]) -> None:
+        """Their projects' timelines' hashes, whose rows of a job name its
+        environment and its controller session, one render each
+        (`timeline_row_moved`), and their projects' change."""
+        for job in {project_id_of(session): session for session in moved}.values():
+            timeline_row_moved(self._container, db, job)
+            project_changed(self._container, job)
 
     def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:
         """The engine's turn end (`let_go`)."""

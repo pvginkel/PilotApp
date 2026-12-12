@@ -6,12 +6,23 @@ One use serves both kinds of chat, reading its chat's kind where the two
 differ. A chat in an environment's run is placed in the Environment its chat
 is bound to, in the chat's folder, from its create on (DB 674), and its start
 brings that environment up by Pilot's start for a person, which takes no
-claim (`PersonStart`; DB 683). Its start is held for the controller, and for
-the store's update only where its run is in the store, its chat bound to the
+claim (`PersonStart`; DB 683). Its create has no box and no surface, so its
+token is minted for no one and its turns record no Effect and add no Item
+(F179.4; DB 679). A Pilot chat's run takes the store as the record names it at
+its start, the store started where it is stopped, as a project chat's does,
+in the store repo's root (DB 673, 674; F181.4). It reads only: its create is
+boxed with nothing under `/work` it writes and no surface, its `env` naming
+its Session and no project (`reading_scope`; F181.2).
+
+A run's start is held for the controller, and for the store's update where
+its run is in the store, a Pilot chat's or one whose chat is bound to the
 store's environment (DB 229): never for a project's pause, a usage halt, the
-slot or the queue, so it takes no slot. Its create has no box and no
-surface, so its token is minted for no one and its turns record no Effect and
-add no Item (F179.4; DB 679).
+slot or the queue, so it takes no slot. The store's acts take such a run as
+they take a project chat (`EnvironmentStore.in_store`): the update's stop
+stops it running or starting, and at its `stopped_at` every open run in the
+store not held closes (DB 280, 675); the restart on drift waits while one runs
+or starts (DB 648). The switch to a new store binds the chats bound to the one
+it replaces to it, in their own folders (DB 647).
 
 A send and a turn's end take its chat's row before its Session's (design 7
 §8, point 3), as the project's uses take their project's. Its turn's end,
@@ -24,18 +35,20 @@ Claude's reason.
 
 A run closes once, `closed_at` set (DB 675). The close timer closes an open
 one `chat_close_timeout` after its last turn's end, as it closes a project's
-chat, the close's `server` record keeping its cause (DB decision 93.9). A
-failed start closes it in the failure's transaction, at its failed Turn's
-end, that Turn failed with the start's reason (F180.4); and a person's Stop
-before its Session came up closes it at the stopped Turn's end
-(`StandaloneChatService.stop`; F180.1). Those two end in their Turn and
-write no close's record: the chat shows no divider for them.
+chat, and the store's update at its `stopped_at`, the close's `server` record
+keeping its cause (DB decision 93.9): the update's, written at the end of a
+turn still ending then, is read from that instant. A failed start closes it
+in the failure's transaction, at its failed Turn's end, that Turn failed with
+the start's reason (F180.4); and a person's Stop before its Session came up
+closes it at the stopped Turn's end (`StandaloneChatService.stop`; F180.1).
+Those two end in their Turn and write no close's record: the chat shows no
+divider for them.
 
 What the browsers are told is Chat's own (`standalone_chat_changed`), sent to
 every person's connections once the transaction commits: a chat made, a turn
 begun, a turn ended, which a move of its run's state out of the turn tells,
-a failed send among them, a run closed, and a title changed. No project's
-event names a chat.
+a failed send among them, a run closed, a title changed, and a chat bound to
+another environment. No project's event names a chat.
 """
 
 import uuid
@@ -43,11 +56,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy import ColumnElement, exists, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
-from app.models import StandaloneChat, StandaloneChatRun, Turn
+from app.models import StandaloneChat, StandaloneChatRun, StoreUpdate, Turn
 from app.models.reference import CloseCause, SessionState, StandaloneChatKind
 from app.schemas.standalone_chats import (
     StandaloneChatChange,
@@ -56,7 +69,14 @@ from app.schemas.standalone_chats import (
 from app.schemas.timeline import HeldReason
 from app.services.chat_close_service import recorded_close
 from app.services.every_person import tell_every_person
-from app.services.session_use import Scope, SessionUse, TurnEnd
+from app.services.session_scope import reading_scope
+from app.services.session_use import (
+    ClosedWith,
+    RunCloseCause,
+    Scope,
+    SessionUse,
+    TurnEnd,
+)
 from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
@@ -92,20 +112,39 @@ class StandaloneChatUse(SessionUse):
 
     def gate(self, db: Session, session: AgentSession) -> frozenset[HeldReason]:
         """The controller; and the store's update where its run is in the
-        store (`EnvironmentStore.was_a_store`)."""
-        if session.environment_id is not None and (
-            self._container.environment_store().was_a_store(db, session.environment_id)
+        store: a Pilot chat's (`in_store`), or one in an Environment that is
+        or was the store (`EnvironmentStore.was_a_store`)."""
+        if self.in_store(db, session) or (
+            session.environment_id is not None
+            and self._container.environment_store().was_a_store(
+                db, session.environment_id
+            )
         ):
             return IN_STORE_GATE
         return GATE
+
+    def in_store(self, db: Session, session: AgentSession) -> bool:
+        """A Pilot chat's run: always (DB 674)."""
+        return run_chat(db, session.id).kind_code is StandaloneChatKind.PILOT
+
+    def takes_store(self) -> ColumnElement[bool]:
+        """A Pilot chat's run."""
+        return exists().where(
+            StandaloneChatRun.id == AgentSession.id,
+            StandaloneChat.id == StandaloneChatRun.standalone_chat_id,
+            StandaloneChat.kind_code == StandaloneChatKind.PILOT,
+        )
 
     def for_person(self, db: Session, session: AgentSession) -> bool:
         """A chat in an environment's run: always."""
         return run_chat(db, session.id).kind_code is StandaloneChatKind.ENVIRONMENT
 
     def scope(self, db: Session, session: AgentSession) -> Scope:
-        """A chat in an environment's: no box and no surface, the session
-        the operator starts there (F179.4)."""
+        """A Pilot chat's: it reads only (`reading_scope`; F181.2). A chat in
+        an environment's: no box and no surface, the session the operator
+        starts there (F179.4)."""
+        if self.in_store(db, session):
+            return reading_scope(session)
         return Scope(None, None)
 
     def lock(
@@ -146,16 +185,22 @@ class StandaloneChatUse(SessionUse):
             StandaloneChatRun.closed_at.is_(None),
         )
 
-    def closed(self, db: Session, session: AgentSession) -> CloseCause | None:
+    def closed(self, db: Session, session: AgentSession) -> ClosedWith | None:
         """The cause its close's record names, once its run has closed
-        (`recorded_close`; DB decision 93.9). None too for a run closed at its
-        failed start or by a Stop before it came up, which writes no close's
-        record and leaves no Turn in flight for one to follow."""
+        (`recorded_close`; DB decision 93.9); with none yet, the store's
+        update for a run it closed at its `stopped_at`, a Turn then still in
+        flight (`store_stopped`). None too for a run closed at its failed
+        start or by a Stop before it came up, which writes no close's record
+        and leaves no Turn in flight for one to follow."""
         run = db.get_one(StandaloneChatRun, session.id, populate_existing=True)
         if run.closed_at is None:
             return None
         cause = recorded_close(db, session.id)
-        return None if cause is None else CloseCause(cause)
+        if cause is not None:
+            return RunCloseCause(cause) if cause in RunCloseCause else CloseCause(cause)
+        if db.scalar(select(exists().where(StoreUpdate.stopped_at == run.closed_at))):
+            return RunCloseCause.STORE_UPDATE
+        return None
 
     def close(
         self, db: Session, session: AgentSession, cause: CloseCause, at: datetime
@@ -163,6 +208,51 @@ class StandaloneChatUse(SessionUse):
         """Its run closed at `at` (`close_run`): the chat keeps everything it
         holds, its conversation among it (F180.2)."""
         close_run(self._container, db, session.id, at)
+
+    def store_stopped(
+        self, db: Session, in_store: ColumnElement[bool], at: datetime
+    ) -> None:
+        """Every open run in the store, `in_store`, not `held`, closed at `at`,
+        running or idle, each under its Session's lock (DB 280, 675; F181.6,
+        F183.10): its close's record naming the store's update, written now
+        where no Turn of it is in flight, at that Turn's end otherwise
+        (`ChatCloseService.record_close`). A held one's start goes on at the
+        lift, and the next message after the lift to a closed one's chat
+        resumes it in a run of its own."""
+        runs = db.scalars(
+            select(AgentSession.id)
+            .join(StandaloneChatRun, StandaloneChatRun.id == AgentSession.id)
+            .where(
+                StandaloneChatRun.closed_at.is_(None),
+                in_store,
+                AgentSession.state_code != SessionState.HELD,
+            )
+            .order_by(AgentSession.created_at, AgentSession.id)
+        ).all()
+        closes = self._container.chat_close_service()
+        for run_id in runs:
+            session = db.get_one(
+                AgentSession, run_id, with_for_update=True, populate_existing=True
+            )
+            run = db.get_one(StandaloneChatRun, run_id, populate_existing=True)
+            if run.closed_at is not None or session.state_code is SessionState.HELD:
+                continue
+            closes.record_close(db, session, RunCloseCause.STORE_UPDATE)
+            close_run(self._container, db, run_id, at)
+
+    def follow_store(self, db: Session, replaced: str, created: str) -> None:
+        """Every chat bound to the store `replaced` bound to the store
+        `created`, in its own folder, its next message resuming its
+        conversation there (DB 647; F183.11), and told so."""
+        rebound = db.scalars(
+            update(StandaloneChat)
+            .where(StandaloneChat.environment_id == replaced)
+            .values(environment_id=created)
+            .returning(StandaloneChat.id)
+            .execution_options(synchronize_session=False)
+        ).all()
+        for chat_id in rebound:
+            chat_changed(self._container, chat_id, "bound")
 
     def ended(self, db: Session, session: AgentSession, end: TurnEnd) -> None:
         """Its run came up (`_came_up`), and its title is read (`_title`)."""

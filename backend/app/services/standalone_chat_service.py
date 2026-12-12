@@ -2,16 +2,25 @@
 later message; and a person's Stop (DB decision 93, assertions 671 to 678,
 681, 682; F179.5, F180.1, F180.3, F182.3, F182.11).
 
-The first Send makes a chat in an environment in one transaction: the
-Standalone Chat, bound to the environment and the folder the pick yielded,
-on the model and the effort picked, the brain's where none was
-(`BRAIN_MODEL`, `BRAIN_REASONING_EFFORT`); its first run; the run's Session,
-of Session Kind `standalone`, on no project, in that environment and folder,
-on that model and effort; and its first Turn, which starts the Session
-through the gate (`SessionStartService.start_brain`). A model or an effort
-off the two lists is refused, and a Send refused writes none of the four. The
-chat is titled with the first message's words as KubeCoder titles a prompt:
-its lines joined, cut at 200 characters with "…" (DB 681).
+The first Send makes a chat in one transaction: the Standalone Chat, a chat
+in an environment bound to the environment and the folder the pick yielded,
+or a Pilot chat, bound to none (DB 670), on the model and the effort picked,
+the brain's where none was (`BRAIN_MODEL`, `BRAIN_REASONING_EFFORT`); its
+first run; the run's Session, of Session Kind `standalone`, on no project, in
+that environment and folder, or for a Pilot chat in the store repo's root,
+the store its start takes (DB 673, 674); and its first Turn, which starts the
+Session through the gate (`SessionStartService.start_brain`). A model or an
+effort off the two lists is refused, as is a Pilot chat's with no store
+configured, and a Send refused writes none of the four. The chat is titled
+with the first message's words as KubeCoder titles a prompt: its lines
+joined, cut at 200 characters with "…" (DB 681).
+
+Under a Store Update unlifted, the hold on the store's work, no message to a
+chat in the store is taken, a first Send included, and nothing is written
+(F181.6, F183.10; DB 282): a Pilot chat's, "Pilot is updating", or one bound
+to the store's environment, "Pilot is updating its store". Chats in every
+other environment go on. One whose send began before the update was made
+lands its run's start held at the gate.
 
 A later message is taken under the chat's row's lock, held to the commit, so
 of two that meet the first is taken (DB 678): to the chat's open run, through
@@ -26,8 +35,12 @@ flight", with nothing written or held.
 A Turn's message is the person's words, after the line `The message, from
 <handle>:` where it is the chat's first message with an author or its author
 is not the previous one's, across its runs; the line names no standing, and
-the message quotes nothing (DB 677). Every message moves the chat's
-`last_message_at` (DB 682). What the browsers are told is Chat's own
+the message quotes nothing (DB 677). The first Turn of a Pilot chat's run
+that starts its conversation afresh, its first run's or one after runs that
+never came up, carries the Pilot chat's brief before it
+(`brief_service.pilot_chat`; F181.3); a run that resumes the conversation
+sends none (F181.4). Every message moves the chat's `last_message_at` (DB
+682). What the browsers are told is Chat's own
 (`standalone_chat_use.chat_changed`).
 
 Anyone's Stop ends the chat's turn in flight where it is, whoever sent its
@@ -65,11 +78,14 @@ from app.models.reference import (
     StandaloneChatKind,
     TurnCause,
 )
+from app.services.brief_service import pilot_chat
 from app.services.controller_client import ControllerProblem, ControllerProblemType
 from app.services.environment_service import EnvironmentService
+from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_service import RelayService, Words
 from app.services.session_record_service import SessionRecordService
+from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
 from app.services.standalone_chat_use import (
     STANDALONE_KIND,
@@ -77,12 +93,26 @@ from app.services.standalone_chat_use import (
     close_run,
     lock_chat,
 )
+from app.services.store_update_service import unlifted
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
 
 SEND = "send a message"
-"""The operation a refused message names."""
+"""The operation a refused message names in a chat in an environment."""
+
+SEND_TO_PILOT = "send a message to Pilot"
+"""The operation a refused message names in a Pilot chat."""
+
+UPDATING = "Pilot is updating"
+"""Why a Pilot chat's message is refused under a Store Update unlifted
+(F181.6), as a project chat's is."""
+
+UPDATING_STORE = "Pilot is updating its store"
+"""Why the message of a chat in the store's environment is refused under a
+Store Update unlifted (F183.10)."""
+
+NO_CONTROLLER = "no controller is configured"
 
 IN_FLIGHT = "a turn is in flight"
 """Why a message is refused while a turn of its chat is in flight (F182.11)."""
@@ -155,18 +185,18 @@ class StandaloneChatService:
 
         Raises:
             InvalidOperationException: The model or the effort is off its
-                list; no controller is configured
+                list; no controller is configured; the environment is or was
+                the store, and Pilot is updating its store
             RecordNotFoundException: The controller has no such environment
             ControllerUnreachable: The controller did not answer the first
                 touch of the environment
             ExternalServiceException: The controller failed otherwise
         """
-        model_code = _picked(ModelFamily, model or self.brain_model, "model")
-        effort_code = _picked(
-            ReasoningEffort, reasoning_effort or self.brain_reasoning_effort, "effort"
-        )
-        if not self.controller_configured:
-            raise InvalidOperationException(SEND, "no controller is configured")
+        model_code, effort_code = self._picks(SEND, model, reasoning_effort)
+        if unlifted(self.db) is not None and (
+            self.container.environment_store().was_a_store(self.db, environment_id)
+        ):
+            raise InvalidOperationException(SEND, UPDATING_STORE)
         try:
             self.environment_service.ensure_environment(self.db, environment_id)
         except ControllerProblem as problem:
@@ -184,11 +214,46 @@ class StandaloneChatService:
             created_at=now,
             last_message_at=now,
         )
-        self.db.add(chat)
-        self.db.flush()
-        turn = self._run(chat, person, words, now)
-        chat_changed(self.container, chat.id, "made")
-        return turn
+        return self._made(chat, person, words, now)
+
+    def first_send_to_pilot(
+        self,
+        person: User,
+        words: str,
+        *,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> Turn:
+        """`person`'s first Send in Chat with Pilot, `words` verbatim, in the
+        caller's transaction: a Pilot chat on `model` and `reasoning_effort`,
+        the brain's where None, made with its first run and that run's first
+        Turn, its brief, which starts once this commits in the store as the
+        record names it then (DB 671, 674; F181.4). No controller call is
+        made.
+
+        Returns:
+            The chat's first Turn, its run's Session's
+
+        Raises:
+            InvalidOperationException: The model or the effort is off its
+                list; no controller or no store is configured; Pilot is
+                updating
+        """
+        model_code, effort_code = self._picks(SEND_TO_PILOT, model, reasoning_effort)
+        if self.container.environment_store().store_id(self.db) is None:
+            raise InvalidOperationException(SEND_TO_PILOT, NO_STORE)
+        if unlifted(self.db) is not None:
+            raise InvalidOperationException(SEND_TO_PILOT, UPDATING)
+        now = datetime.now(UTC)
+        chat = StandaloneChat(
+            kind_code=StandaloneChatKind.PILOT,
+            model_code=model_code,
+            reasoning_effort_code=effort_code,
+            title=prompt_title(words),
+            created_at=now,
+            last_message_at=now,
+        )
+        return self._made(chat, person, words, now)
 
     def send(self, chat_id: uuid.UUID, person: User, words: str) -> Turn:
         """`person`'s message to the chat, `words` verbatim, in the caller's
@@ -201,18 +266,20 @@ class StandaloneChatService:
 
         Raises:
             RecordNotFoundException: No chat has the id
-            InvalidOperationException: A turn of the chat is in flight, its
-                start held or under way among them; no controller is
-                configured
+            InvalidOperationException: Pilot is updating its store, for a
+                chat in the store; a turn of the chat is in flight, its start
+                held or under way among them; no controller is configured, or
+                no store for a Pilot chat
         """
         chat = self._lock(chat_id)
+        self._refuse_updating(chat)
         session = self._open_run(chat)
         now = datetime.now(UTC)
         if session is None:
             turn = self._run(chat, person, words, now)
         else:
             if in_flight(session):
-                raise InvalidOperationException(SEND, IN_FLIGHT)
+                raise InvalidOperationException(_operation(chat), IN_FLIGHT)
             turn = self.relay_service.send(
                 self.db,
                 session.id,
@@ -255,6 +322,55 @@ class StandaloneChatService:
             close_run(self.container, self.db, session.id, session.turn_ended_at)
         return chat
 
+    def _picks(
+        self, operation: str, model: str | None, reasoning_effort: str | None
+    ) -> tuple[ModelFamily, ReasoningEffort]:
+        """A first Send's model and effort, the brain's where None, from the
+        two lists.
+
+        Raises:
+            InvalidOperationException: One is off its list, or no controller
+                is configured, refused as `operation`
+        """
+        model_code = _picked(ModelFamily, model or self.brain_model, "model", operation)
+        effort_code = _picked(
+            ReasoningEffort,
+            reasoning_effort or self.brain_reasoning_effort,
+            "effort",
+            operation,
+        )
+        if not self.controller_configured:
+            raise InvalidOperationException(operation, NO_CONTROLLER)
+        return model_code, effort_code
+
+    def _made(
+        self, chat: StandaloneChat, person: User, words: str, now: datetime
+    ) -> Turn:
+        """The chat, written, with its first run, which `person`'s `words`
+        start at `now`, and told made."""
+        self.db.add(chat)
+        self.db.flush()
+        turn = self._run(chat, person, words, now)
+        chat_changed(self.container, chat.id, "made")
+        return turn
+
+    def _refuse_updating(self, chat: StandaloneChat) -> None:
+        """Under a Store Update unlifted, refuse a message to a chat in the
+        store: a Pilot chat, or one bound to an Environment that is or was the
+        store (F181.6, F183.10).
+
+        Raises:
+            InvalidOperationException: Pilot is updating its store
+        """
+        if unlifted(self.db) is None:
+            return
+        if chat.kind_code is StandaloneChatKind.PILOT:
+            raise InvalidOperationException(SEND_TO_PILOT, UPDATING)
+        # A chat in an environment is bound to one (DB 670).
+        assert chat.environment_id is not None
+        if self.container.environment_store().was_a_store(self.db, chat.environment_id):
+            raise InvalidOperationException(SEND, UPDATING_STORE)
+
     def _lock(self, chat_id: uuid.UUID) -> StandaloneChat:
         """The chat's row, locked (`lock_chat`).
 
@@ -288,12 +404,24 @@ class StandaloneChatService:
         """A new run of the chat, its row written or locked, started at `now`
         with `person`'s `words` as its first Turn, its `send` record in its
         place, through the gate. Its Session is in the chat's environment and
-        folder, on its model and effort, resuming its conversation where it
-        has one (DB 673), its token none holds until its create mints one."""
+        folder, or for a Pilot chat in the store repo's root with no
+        Environment until its start takes the store; on its model and effort,
+        resuming its conversation where it has one (DB 673, 674), else a
+        Pilot chat's Turn carrying its brief (F181.3); its token none holds
+        until its create mints one."""
+        message = self._message(chat, person, words)
+        if chat.kind_code is StandaloneChatKind.PILOT:
+            cwd = STORE_REPO
+            if chat.conversation_id is None:
+                message = pilot_chat(message, now)
+        else:
+            # A chat in an environment has a folder (DB 670).
+            assert chat.cwd is not None
+            cwd = chat.cwd
         session = AgentSession(
             environment_id=chat.environment_id,
             kind_code=STANDALONE_KIND,
-            cwd=chat.cwd,
+            cwd=cwd,
             model=chat.model_code.value,
             reasoning_effort=chat.reasoning_effort_code.value,
             conversation_id=chat.conversation_id,
@@ -314,7 +442,7 @@ class StandaloneChatService:
             session_id=session.id,
             seq=1,
             author_user_id=person.id,
-            message=self._message(chat, person, words),
+            message=message,
             words=words,
             started_at=now,
             cause_code=TurnCause.PERSON,
@@ -324,7 +452,7 @@ class StandaloneChatService:
         self.records.append(session.id, RecordKind.SEND, turn_id=turn.id)
         session.turns = turn.seq
         session.turn_started_at = now
-        self.session_start_service.start_brain(self.db, session, SEND)
+        self.session_start_service.start_brain(self.db, session, _operation(chat))
         return turn
 
     def _message(self, chat: StandaloneChat, person: User, words: str) -> str:
@@ -344,6 +472,13 @@ class StandaloneChatService:
         if previous == person.id:
             return words
         return f"{message_from(person)}\n{words}"
+
+
+def _operation(chat: StandaloneChat) -> str:
+    """The operation a message to the chat is refused as."""
+    if chat.kind_code is StandaloneChatKind.PILOT:
+        return SEND_TO_PILOT
+    return SEND
 
 
 def message_from(person: User) -> str:
@@ -380,15 +515,18 @@ def prompt_title(words: str) -> str:
     return text
 
 
-def _picked[Picked: StrEnum](listed: type[Picked], value: str, what: str) -> Picked:
+def _picked[Picked: StrEnum](
+    listed: type[Picked], value: str, what: str, operation: str
+) -> Picked:
     """`value` as a value of the list `listed`.
 
     Raises:
-        InvalidOperationException: `value` is not on it
+        InvalidOperationException: `value` is not on it, refused as
+            `operation`
     """
     try:
         return listed(value)
     except ValueError as error:
         raise InvalidOperationException(
-            SEND, f"{value!r} is no {what} on the list"
+            operation, f"{value!r} is no {what} on the list"
         ) from error

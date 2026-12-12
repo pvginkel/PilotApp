@@ -38,6 +38,10 @@ A use answers, of each of its Sessions:
 - which of its Sessions the close timer closes (`timed_close`), the cause
   one closed with (`closed`), and what its close writes and tells the
   browsers (`close`), the close's record the core's;
+- what the store's acts owe it beyond its Sessions' stops: the store's
+  update's `stopped_at` (`store_stopped`), and the switch to a new store,
+  before its Sessions move (`follow_store`) and once they have
+  (`switched`);
 - what follows a turn of it, however it ends: what it was writing let go
   (`let_go`); what the end with its `result` does to it (`ended`) and the
   server's next Turn once that left it `idle` (`next_turn`); what a stop
@@ -48,9 +52,10 @@ A use answers, of each of its Sessions:
 
 import uuid
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import ColumnElement
@@ -69,6 +74,20 @@ type FollowUp = Callable[[Session, uuid.UUID], None]
 """What a use has follow an act on a Session once the act's transaction
 commits, given the Session's id: run on a loop of its own, in a transaction
 of its own, which takes its own locks."""
+
+
+class RunCloseCause(StrEnum):
+    """A cause a close's `server` record names beside Close Cause's, which
+    classifies a Chat and a Conversation alone: a run of Chat's has no Close
+    Cause, and its close's record keeps its cause (DB decision 93.9)."""
+
+    STORE_UPDATE = "store_update"
+    """The store's update of act `reset` or `create`, at its `stopped_at`
+    (DB 280)."""
+
+
+type ClosedWith = CloseCause | RunCloseCause
+"""The cause a close's `server` record names."""
 
 
 @dataclass(frozen=True)
@@ -278,7 +297,7 @@ class SessionUse(ABC):
         that closes so. None for a use the timer never closes."""
         return None
 
-    def closed(self, db: Session, session: AgentSession) -> CloseCause | None:
+    def closed(self, db: Session, session: AgentSession) -> ClosedWith | None:
         """The cause `session` closed with, read afresh; None while it is
         open, for a use that never closes, and for a close that leaves no
         Turn in flight and writes no close's record."""
@@ -291,6 +310,32 @@ class SessionUse(ABC):
         close's record, which the caller writes: its close written and told to
         the browsers once the transaction commits. Nothing for a use that
         never closes."""
+        return None
+
+    def store_stopped(
+        self, db: Session, in_store: ColumnElement[bool], at: datetime
+    ) -> None:
+        """What the store's update of act `reset` or `create` owes its
+        Sessions in the store, `in_store` (`EnvironmentStore.in_store`), as it
+        writes its `stopped_at` `at`, in that transaction, which holds the
+        update's row: none of them `running` or `starting` then. Nothing by
+        default: a project's chat and a conversation stay open (DB 280)."""
+        return None
+
+    def follow_store(self, db: Session, replaced: str, created: str) -> None:
+        """What of its own follows the store's switch from the store
+        `replaced` to the store `created` (DB 647), in the switch's
+        transaction, before its Sessions there move: its rows locked in their
+        order, before those Sessions' rows, and told to the browsers once the
+        transaction commits. Nothing by default."""
+        return None
+
+    def switched(self, db: Session, moved: Sequence[AgentSession]) -> None:
+        """Tell the browsers, once the transaction commits, that its Sessions
+        `moved`, which the store's switch moved to the new store, moved: their
+        Environment and their controller session, read after the write;
+        together, so that what they share is told once. Nothing for a use the
+        browsers are told nothing of."""
         return None
 
     def let_go(self, db: Session, session: AgentSession) -> tuple[str, ...]:

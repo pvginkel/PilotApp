@@ -28,6 +28,7 @@ from app.models import Session as AgentSession
 from app.models.reference import CloseCause, ProjectState, RecordKind
 from app.schemas.timeline import HeldReason
 from app.services.handing import Sides, sides
+from app.services.session_scope import SESSION_VARIABLE
 from app.services.session_use import Box, Scope, kind_surface
 
 if TYPE_CHECKING:
@@ -44,11 +45,6 @@ BRAIN_GATE = frozenset({HeldReason.STORE_UPDATE, HeldReason.CONTROLLER_UNREACHAB
 """The gate's reasons that can hold a project's chat's and a conversation's
 start: the store's update and the controller, never its project's pause
 (F141.4), a usage halt, the slot or the queue."""
-
-SESSION_VARIABLE = "PILOT_SESSION"
-"""The `env` entry naming a brain session's Session, which the store's hooks
-take the write lock of its project folder with, so that its saves are
-credited to it."""
 
 
 def project_id_of(session: AgentSession) -> uuid.UUID:

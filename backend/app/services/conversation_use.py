@@ -15,6 +15,7 @@ held (F79; design 3 §5.1). It closes on the close timer as a project's chat
 does, on its Conversation's row (F150.12; DB 334).
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -85,6 +86,11 @@ class ConversationUse(SessionUse):
         """`chat.md`'s hash, where the file shows the record
         (`transcript_recorded`)."""
         transcript_recorded(self._container, db, session, kind, payload)
+
+    def switched(self, db: Session, moved: Sequence[AgentSession]) -> None:
+        """Their projects' change, once each."""
+        for session in moved:
+            project_changed(self._container, session)
 
     def send_failed(self, db: Session, session: AgentSession) -> None:
         """Its project's change: a conversation's title on the timeline reads

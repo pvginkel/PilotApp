@@ -16,7 +16,9 @@ import json
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from queue import Empty
 from typing import Any
+from unittest.mock import ANY
 
 import pytest
 from dependency_injector import providers
@@ -35,6 +37,8 @@ from app.models import (
     Item,
     Project,
     SaveError,
+    StandaloneChat,
+    StandaloneChatRun,
     StoreUpdate,
     Turn,
     User,
@@ -45,14 +49,18 @@ from app.models.reference import (
     CloseCause,
     EnvironmentUse,
     ErrorKind,
+    ModelFamily,
     ProjectState,
+    ReasoningEffort,
+    RecordKind,
     SessionState,
+    StandaloneChatKind,
     StoreUpdateAct,
     TurnCause,
     UserKind,
     WorkTrigger,
 )
-from app.services.chat_close_service import ChatCloseService
+from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_client import (
     ControllerProblem,
@@ -77,12 +85,16 @@ from app.services.handing import sides
 from app.services.job_service import retry_refusal
 from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService
+from app.services.session_record_service import read_records
 from app.services.session_start_service import (
     NUDGE_KEY,
     RELEASE_KEY,
     START_JOB,
     SessionStartService,
 )
+from app.services.sse_connection_manager import SSEConnection
+from app.services.standalone_chat_service import StandaloneChatService
+from app.services.standalone_chat_use import EVENT_NAME as CHAT_EVENT
 from app.services.start_gate import WorkSlots, queued
 from app.services.store_updater import STORE_UPDATE_JOB, StoreUpdater
 from app.services.supervisor import JOB_RESTARTS_TOTAL, TIMER_RUNS_TOTAL, LoopHandle
@@ -1497,6 +1509,338 @@ _PITCH = """# Where do we pitch?
 ```question id=Q1
 ```
 """
+
+
+def _chat_run(
+    db: DbSession,
+    state: SessionState,
+    *,
+    pilot: bool = False,
+    env_id: str | None = STORE_ENVIRONMENT_ID,
+    controller_session: str | None = None,
+    closed: bool = False,
+) -> models.Session:
+    """A run of one of Chat's chats, its Session `state` in `env_id`, with one
+    Turn, in flight while it is `running` or `starting`: a Pilot chat's, bound
+    to nothing, or a chat's bound to `env_id`, in its folder there; open
+    unless `closed`. The chat's conversation is `TALKED`."""
+    now = datetime.now(UTC)
+    chat = StandaloneChat(
+        kind_code=StandaloneChatKind.PILOT if pilot else StandaloneChatKind.ENVIRONMENT,
+        environment_id=None if pilot else env_id,
+        cwd=None if pilot else STORE_REPO,
+        model_code=ModelFamily.OPUS,
+        reasoning_effort_code=ReasoningEffort.XHIGH,
+        conversation_id=TALKED,
+        title="Which projects waited on me longest?",
+        last_message_at=now,
+    )
+    db.add(chat)
+    run = models.Session(
+        kind_code="standalone",
+        environment_id=env_id,
+        cwd=STORE_REPO,
+        conversation_id=TALKED,
+        controller_session=controller_session,
+        token_hash=uuid.uuid4().hex,
+        state_code=state,
+    )
+    db.add(run)
+    db.flush()
+    db.add(
+        StandaloneChatRun(
+            id=run.id,
+            session_kind_code="standalone",
+            standalone_chat_id=chat.id,
+            closed_at=now if closed else None,
+        )
+    )
+    in_flight = state in (SessionState.RUNNING, SessionState.STARTING)
+    db.add(
+        Turn(
+            session_id=run.id,
+            seq=1,
+            message="Which projects waited on me longest?",
+            started_at=now,
+            ended_at=None if in_flight else now,
+            cause_code=TurnCause.BRIEF,
+        )
+    )
+    run.turns, run.turn_started_at = 1, now
+    run.turn_ended_at = None if in_flight else now
+    db.flush()
+    return run
+
+
+def _run_closed_at(db: DbSession, run: models.Session) -> datetime | None:
+    return db.get_one(StandaloneChatRun, run.id, populate_existing=True).closed_at
+
+
+def _bound(db: DbSession, run: models.Session) -> str | None:
+    """The environment the run's chat is bound to."""
+    chat_id = db.get_one(StandaloneChatRun, run.id).standalone_chat_id
+    return db.get_one(StandaloneChat, chat_id, populate_existing=True).environment_id
+
+
+def _server_records(db: DbSession, run: models.Session) -> list[Any]:
+    return [
+        stored.record.payload
+        for stored in read_records(db, run.id, kind=RecordKind.SERVER, limit=50)
+    ]
+
+
+def _chat_changes(connection: SSEConnection) -> list[str]:
+    """The changes of Chat's events the connection holds."""
+    changes = []
+    while True:
+        try:
+            frame = connection.next_frame(timeout=0)
+        except Empty:
+            return changes
+        assert frame is not None
+        event = json.loads(frame.removeprefix("data: "))
+        if event["type"] == CHAT_EVENT:
+            changes.append(event["payload"]["change"])
+
+
+class TestChatsInTheStore:
+    """The store's update and its restart take every run of Chat's in the
+    store, a Pilot chat's and that of a chat bound to the store's
+    environment; chats in every other environment go on (F181.6, F183.10,
+    F183.11; DB 280, 647, 648, 675)."""
+
+    def test_its_stop_stops_them_by_pilot_and_closes_each_not_held_at_stopped_at(
+        self,
+        container: ServiceContainer,
+        updater: StoreUpdater,
+        session: DbSession,
+    ) -> None:
+        """A turn still ending then has its close's record at its end."""
+        running = _chat_run(
+            session,
+            SessionState.RUNNING,
+            pilot=True,
+            controller_session="claude-pilot",
+        )
+        idle = _chat_run(session, SessionState.IDLE, controller_session="claude-idle")
+        held = _chat_run(session, SessionState.HELD, pilot=True, env_id=None)
+        session.add(Environment(id=OTHER_ENV, name="Example-2", exempt=False))
+        session.flush()
+        elsewhere = _chat_run(
+            session,
+            SessionState.RUNNING,
+            env_id=OTHER_ENV,
+            controller_session="claude-elsewhere",
+        )
+        update = hold(session)
+
+        _run(updater)
+
+        update = _update(session, update.id)
+        assert update.stopped_at is not None
+        stopped = _session(session, running.id)
+        assert (stopped.state_code, stopped.stopped_by_user_id) == (
+            SessionState.STOPPED,
+            _pilot_id(session),
+        )
+        assert _run_closed_at(session, running) == update.stopped_at
+        assert _run_closed_at(session, idle) == update.stopped_at
+        assert _server_records(session, idle)[-1] == {
+            "type": CLOSED,
+            "cause": "store_update",
+        }
+        assert CLOSED not in [
+            record.get("type") for record in _server_records(session, running)
+        ]
+        assert _session(session, held.id).state_code == SessionState.HELD
+        assert _run_closed_at(session, held) is None
+        assert _session(session, elsewhere.id).state_code == SessionState.RUNNING
+        assert _run_closed_at(session, elsewhere) is None
+
+        turn = session.scalars(select(Turn).where(Turn.session_id == running.id)).one()
+        turn.ended_at = stopped.turn_ended_at = datetime.now(UTC)
+        session.flush()
+        container.chat_close_service().turn_ended(session, stopped)
+
+        assert _server_records(session, running)[-1] == {
+            "type": CLOSED,
+            "cause": "store_update",
+        }
+
+    @pytest.mark.parametrize("pilot", [False, True])
+    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
+    def test_a_restart_finding_one_under_way_lifts_with_no_restart(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+        pilot: bool,
+        state: SessionState,
+    ) -> None:
+        """F172.2; DB 648: a Pilot chat's run still starting holds no
+        Environment yet."""
+        update = hold(session, StoreUpdateAct.RESTART)
+        run = _chat_run(
+            session,
+            state,
+            pilot=pilot,
+            env_id=None
+            if pilot and state is SessionState.STARTING
+            else (STORE_ENVIRONMENT_ID),
+        )
+        old = _pod(fake)
+
+        _run(updater)
+
+        lifted = _update(session, update.id)
+        assert (lifted.lifted_at is not None, lifted.acted_at) == (True, None)
+        assert _restarts(fake) == []
+        assert _pod(fake) == old
+        assert _session(session, run.id).state_code == state
+
+    def test_a_restart_goes_on_over_a_chat_running_elsewhere(
+        self,
+        updater: StoreUpdater,
+        fake: ServedFakeController,
+        session: DbSession,
+    ) -> None:
+        session.add(Environment(id=OTHER_ENV, name="Example-2", exempt=False))
+        session.flush()
+        run = _chat_run(session, SessionState.RUNNING, env_id=OTHER_ENV)
+        update = hold(session, StoreUpdateAct.RESTART)
+
+        _run(updater)
+
+        assert _update(session, update.id).acted_at is not None
+        assert len(_restarts(fake)) == 1
+        assert _session(session, run.id).state_code == SessionState.RUNNING
+        assert _run_closed_at(session, run) is None
+
+    def test_its_switch_binds_the_stores_chats_and_tells_each_use_of_its_own(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        store: Environment,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        """A run on no project moved beside a project's Sessions: each
+        project told once, its timeline rendered once for its two jobs, and
+        Chat's chats told as Chat's events."""
+        _hand_made(container, session, store)
+        updater = _built(container, supervise, turn_wait=0.1)[0]
+        jobs = [
+            _brain(
+                container,
+                session,
+                camp,
+                "job",
+                SessionState.ENDED,
+                controller_session=f"claude-job-{seq}",
+            )
+            for seq in (1, 2)
+        ]
+        talk = _brain(
+            container,
+            session,
+            camp,
+            "chat",
+            SessionState.IDLE,
+            controller_session="claude-chat",
+        )
+        held = _chat_run(session, SessionState.HELD)
+        pilot = _chat_run(
+            session,
+            SessionState.ENDED,
+            pilot=True,
+            controller_session="claude-pilot",
+            closed=True,
+        )
+        manager = container.sse_connection_manager()
+        person = session.get_one(User, camp.created_by_user_id)
+        assert person.subject is not None
+        connection = manager.on_connect("ada-1", person.subject)
+        update = hold(session, StoreUpdateAct.CREATE)
+        update.stopped_at = datetime.now(UTC)
+        session.flush()
+        clear_after_commit_callbacks()
+
+        try:
+            _run(updater)
+            changes = _chat_changes(connection)
+        finally:
+            manager.on_disconnect(connection)
+
+        new = _created(session).id
+        assert _update(session, update.id).acted_at is not None
+        for moved in (*jobs, talk, held, pilot):
+            assert _session(session, moved.id).environment_id == new
+        assert _session(session, talk.id).controller_session is None
+        assert _bound(session, held) == new
+        assert _bound(session, pilot) is None
+        assert changes == ["bound"]
+        assert engine_events.count(ProjectChanged(camp.id)) == 1
+        assert [
+            event for event in engine_events if isinstance(event, TreeHashMoved)
+        ] == [TreeHashMoved("camp/timeline.json", ANY)]
+
+    def test_after_the_switch_a_chats_next_message_resumes_in_the_new_store(
+        self,
+        container: ServiceContainer,
+        supervise: Supervise,
+        fake: ServedFakeController,
+        session: DbSession,
+        camp: Project,
+        store: Environment,
+    ) -> None:
+        """F183.11; DB 647: one bound to the store it replaced resumes its
+        conversation in its own folder there, and a Pilot chat takes the new
+        store at its next start (F181.4)."""
+        _hand_made(container, session, store)
+        updater, starts, _ = _built(container, supervise, turn_wait=0.1)
+        bound = _chat_run(session, SessionState.ENDED, closed=True)
+        pilot = _chat_run(session, SessionState.ENDED, pilot=True, closed=True)
+        update = hold(session, StoreUpdateAct.CREATE)
+        _run(updater)
+        lift(session, _update(session, update.id))
+        new = _created(session).id
+        fake.put_file(new, f"{STORE_REPO}/CLAUDE.md", b"# Pilot\n")
+        person = session.get_one(User, camp.created_by_user_id)
+        chats = StandaloneChatService(
+            db=container.db_session(),
+            container=container,
+            relay_service=container.relay_service(),
+            session_start_service=starts,
+            session_record_service=container.session_record_service(),
+            environment_service=EnvironmentService(
+                container=container, stop_after_seconds=1800
+            ),
+            controller_configured=True,
+            brain_model="opus",
+            brain_reasoning_effort="xhigh",
+        )
+        bound_chat = session.get_one(StandaloneChatRun, bound.id).standalone_chat_id
+        pilot_chat = session.get_one(StandaloneChatRun, pilot.id).standalone_chat_id
+
+        resumed = [
+            _session(session, chats.send(chat_id, person, "Again?").session_id)
+            for chat_id in (bound_chat, pilot_chat)
+        ]
+        clear_after_commit_callbacks()
+        for run in resumed:
+            starts.run(run.id, LoopHandle(f"start:{run.id}"))
+            clear_after_commit_callbacks()
+
+        assert [
+            (run.environment_id, run.cwd, run.conversation_id)
+            for run in (_session(session, run.id) for run in resumed)
+        ] == [(new, STORE_REPO, TALKED), (new, STORE_REPO, TALKED)]
+        assert sorted(created.session_id for created in fake.sessions(new)) == [
+            TALKED,
+            TALKED,
+        ]
 
 
 class TestLift:

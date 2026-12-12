@@ -5,7 +5,7 @@ shared step (design 7 decisions 1, 5 and 7; F184.1, F184.3, F184.7)."""
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -177,6 +177,26 @@ class TestWhatAUseLeavesOut:
         assert (let_go, following, carried_on) == ((), None, None)
         assert statements.texts == []
         assert run.state_code == SessionState.IDLE
+        assert engine_events == []
+
+    def test_the_stores_acts_owe_it_nothing(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        probe_use: ProbeUse,
+        engine_events: list[EngineEvent],
+    ) -> None:
+        """A use whose Sessions alone are in the store has nothing of its own
+        that the store's stop closes or its switch binds, and the move of its
+        Sessions tells the browsers nothing."""
+        run = probe_session(session)
+
+        with scoped_session(container) as db, sent(db) as statements:
+            probe_use.store_stopped(db, true(), datetime.now(UTC))
+            probe_use.follow_store(db, "example-store-1", "example-store-2")
+            probe_use.switched(db, [run])
+
+        assert statements.texts == []
         assert engine_events == []
 
 

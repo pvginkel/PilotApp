@@ -13,7 +13,9 @@ The close's `server` record, `{"type": "closed", "cause": <cause>}`, is the
 session's last (F130.1). The close writes it when no Turn of the Session is
 in flight; else the end of that Turn writes it (`turn_ended`) — a turn the
 transition stopped, whose relay records the interrupt's end after the
-transition commits.
+transition commits. A close a use makes of its own, a run of Chat's at the
+store's update, writes its record so too (`record_close`), its cause one Close
+Cause has no value for (`RunCloseCause`).
 
 The tick ends the session's controller session, under its Session's lock,
 before it closes it, its Session then `ended`, its `ended_at` the close's
@@ -48,7 +50,7 @@ from app.services.controller_client import (
 )
 from app.services.session_record_service import SessionRecordService, read_records
 from app.services.session_stream_service import SessionStreamService
-from app.services.session_use import SessionUses
+from app.services.session_use import ClosedWith, SessionUses
 from app.services.supervisor import Supervisor
 
 if TYPE_CHECKING:
@@ -124,7 +126,7 @@ class ChatCloseService:
         if chat is None:
             return
         session = db.get_one(AgentSession, chat.id)
-        self._close(db, self._records(db), session, cause, at)
+        self._close(db, session, cause, at)
 
     def close_conversations(
         self, db: Session, project: Project, cause: CloseCause, at: datetime
@@ -149,7 +151,7 @@ class ChatCloseService:
                 Conversation, conversation_id, populate_existing=True
             )
             if conversation.closed_at is None:
-                self._close(db, records, session, cause, at)
+                self._close(db, session, cause, at)
 
     def end(self, db: Session, conversation: Conversation, at: datetime) -> None:
         """The open Conversation closed by its caller at `at`, `ended` (DB
@@ -158,7 +160,19 @@ class ChatCloseService:
         controller session stays, idle or interrupted, and nothing sends to
         it again."""
         session = db.get_one(AgentSession, conversation.id)
-        self._close(db, self._records(db), session, CloseCause.ENDED, at)
+        self._close(db, session, CloseCause.ENDED, at)
+
+    def record_close(
+        self, db: Session, session: AgentSession, cause: ClosedWith
+    ) -> None:
+        """The close's record of the Session, closing with `cause` under its
+        lock, written now unless a Turn of it is in flight, whose end writes
+        it (`turn_ended`): a close its use makes, whose cause its `closed`
+        then reads."""
+        if not _in_flight(db, session.id):
+            self._records(db).append(
+                session.id, RecordKind.SERVER, payload=_closed(cause)
+            )
 
     def turn_ended(self, db: Session, session: AgentSession) -> None:
         """A Turn of the Session ended, under its lock: one closed while the
@@ -229,7 +243,7 @@ class ChatCloseService:
             session.ended_at = at
             session.current_line = None
             use.moved(db, session, state=True)
-        self._close(db, self._records(db), session, CloseCause.TIMEOUT, at)
+        self._close(db, session, CloseCause.TIMEOUT, at)
 
     def _end(self, env_id: str, name: str, conversation_id: str | None) -> None:
         """End the controller session; one its environment no longer runs
@@ -250,18 +264,12 @@ class ChatCloseService:
             logger.info("Session %s has no session to end: %s", name, problem)
 
     def _close(
-        self,
-        db: Session,
-        records: SessionRecordService,
-        session: AgentSession,
-        cause: CloseCause,
-        at: datetime,
+        self, db: Session, session: AgentSession, cause: CloseCause, at: datetime
     ) -> None:
-        """Under the Session's lock: the close's record written unless a Turn
-        is in flight, then its use's close with `cause` at `at`, written and
-        told to the browsers (`SessionUse.close`)."""
-        if not _in_flight(db, session.id):
-            records.append(session.id, RecordKind.SERVER, payload=_closed(cause))
+        """Under the Session's lock: the close's record (`record_close`), then
+        its use's close with `cause` at `at`, written and told to the
+        browsers (`SessionUse.close`)."""
+        self.record_close(db, session, cause)
         self._uses().of(session).close(db, session, cause, at)
         logger.info("Session %s closed: %s", session.id, cause)
 
@@ -277,7 +285,7 @@ class ChatCloseService:
         return client
 
 
-def _closed(cause: CloseCause) -> dict[str, str]:
+def _closed(cause: ClosedWith) -> dict[str, str]:
     return {"type": CLOSED, "cause": cause}
 
 

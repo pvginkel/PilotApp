@@ -13,7 +13,10 @@ is asked (`lift_requested_at`):
    and a Chat and a Conversation left open; then a wait, bounded by
    `turn_wait_seconds`, for the turns those stops interrupted to end. Past
    it, the store's stop ends what is left as a stop made elsewhere. One gone
-   `running` or `starting` since is stopped before the column is written.
+   `running` or `starting` since is stopped before the column is written. The
+   transaction that writes it gives each use what it owes its Sessions in the
+   store then (`SessionUse.store_stopped`): a run of Chat's not held closes
+   (DB 280).
 2. `acted_at`, once the update's act has returned the store running, the
    act its row's:
    - `reset`: the store stopped, reset and started by
@@ -24,7 +27,9 @@ is asked (`lift_requested_at`):
      the store's repository, and recorded as the store in the transaction
      that takes the create's `202`, which moves every Session of the store it
      replaces to it, clearing the `controller_session` of each not `ended`,
-     and deletes the Save Errors that store holds (`_switch`); then the new
+     binds what of each use's own named that store to the new one, Chat's
+     chats, and deletes the Save Errors that store holds (`_switch`); then
+     the new
      store's bring-up awaited. The store it replaced is never started, reset
      or stopped again. A `create` resumed after its `202` waits on the store
      it recorded and creates nothing more. With no store to replace, it
@@ -131,7 +136,7 @@ from app.services.environment_store import (
 from app.services.handing import hand_over, sides
 from app.services.job_service import TURN_ENDING
 from app.services.session_start_service import SessionStartService
-from app.services.start_gate import JOB_KIND
+from app.services.session_use import SessionUse
 from app.services.store_update_service import stopped_by, under_way, unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.utils.after_commit import after_commit
@@ -314,6 +319,8 @@ class StoreUpdater:
             if not _stopping(update) or self._starts.stoppable_for_update(db):
                 return
             update.stopped_at = datetime.now(UTC)
+            for use in self._container.session_uses():
+                use.store_stopped(db, self._in_store(), update.stopped_at)
             logger.info(
                 "The store's update %s: stopped %d sessions", update_id, len(stopping)
             )
@@ -446,11 +453,14 @@ class StoreUpdater:
     def _switch(self, db: Session, created: ControllerEnvironment) -> None:
         """The transaction that takes the create's `202`, holding the store's
         turn alone, so that no sync call of the store it replaces is under
-        way (`store_turn`): the new store recorded, every Session of the store
-        it replaces moved to it, the `controller_session` of each not `ended`
-        cleared, and the Save Errors that store holds deleted (DB 647;
-        decision 89, point 8). A moved chat's or conversation's next message
-        resumes its conversation in the new store."""
+        way (`store_turn`): the new store recorded; what of each use's own
+        names the store it replaces bound to the new one, before the Sessions
+        move, Chat's chats (`SessionUse.follow_store`); every Session of the
+        store it replaces moved to it, the `controller_session` of each not
+        `ended` cleared, and each use told of its own together
+        (`SessionUse.switched`); and the Save Errors that store holds deleted
+        (DB 647; decision 89, point 8). A moved chat's or conversation's next
+        message resumes its conversation in the new store."""
         store_turn(db, switch=True)
         self._environments.record_created(
             db, created, STORE_REPOSITORY, EnvironmentUse.STORE
@@ -458,7 +468,10 @@ class StoreUpdater:
         replaced = self._stores.replaced(created.env_id)
         if replaced is None:
             return
-        moved = db.execute(
+        uses = self._container.session_uses()
+        for use in uses:
+            use.follow_store(db, replaced, created.env_id)
+        moved = db.scalars(
             update(AgentSession)
             .where(AgentSession.environment_id == replaced)
             .values(
@@ -471,27 +484,20 @@ class StoreUpdater:
                     else_=None,
                 ),
             )
-            .returning(AgentSession.id, AgentSession.project_id)
+            .returning(AgentSession.id)
             .execution_options(synchronize_session=False)
         ).all()
         db.execute(delete(SaveError).where(SaveError.environment_id == replaced))
-        uses = self._container.session_uses()
-        bus = self._container.engine_bus()
-        for project_id in sorted({row.project_id for row in moved}):
-            # A job's row on its project's timeline names its environment and
-            # its controller session.
-            job = db.scalars(
-                select(AgentSession)
-                .where(
-                    AgentSession.project_id == project_id,
-                    AgentSession.environment_id == created.env_id,
-                    AgentSession.kind_code == JOB_KIND,
-                )
-                .limit(1)
-            ).first()
-            if job is not None:
-                uses.of(job).run_moved(db, job)
-            bus.emit(ProjectChanged(project_id))
+        by_use: dict[SessionUse, list[AgentSession]] = {}
+        for session in db.scalars(
+            select(AgentSession)
+            .where(AgentSession.id.in_(moved))
+            .order_by(AgentSession.created_at, AgentSession.id)
+            .execution_options(populate_existing=True)
+        ):
+            by_use.setdefault(uses.of(session), []).append(session)
+        for use, sessions in by_use.items():
+            use.switched(db, sessions)
         logger.info(
             "The store's update: recorded the store %s, moved %d sessions from %s",
             created.env_id,

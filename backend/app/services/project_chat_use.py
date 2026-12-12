@@ -26,6 +26,7 @@ after tries again.
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -121,6 +122,11 @@ class ProjectChatUse(SessionUse):
         """`chat.md`'s hash, where the file shows the record
         (`transcript_recorded`)."""
         transcript_recorded(self._container, db, session, kind, payload)
+
+    def switched(self, db: Session, moved: Sequence[AgentSession]) -> None:
+        """Their projects' change, once each."""
+        for session in moved:
+            project_changed(self._container, session)
 
     def timed_close(self) -> ColumnElement[bool]:
         """A project's chat open: the definition chat never closes by

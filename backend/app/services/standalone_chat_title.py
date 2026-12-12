@@ -14,8 +14,10 @@ what it is from what it holds itself. The session's name, the worker's
 fallback where nothing resolves, keeps the title shown. A message Pilot sent
 in the chat, whole, as the worker takes the last prompt, or cut as it titles a
 prompt, is a prompt: the title is then the words of the person who sent it,
-by the prompt rule, never the sender's line before them, and a message of the
-server's own keeps the title shown. Anything else, a title set or generated or
+by the prompt rule, never the sender's line or a Pilot chat's brief before
+them, and a message of the server's own keeps the title shown. So does the
+command a message opens with, which the worker takes for a slash command's
+prompt: a Pilot chat's brief's `/chat` (F179.6). Anything else, a title set or generated or
 a summary, is the title as it reads. A read that fails keeps the title shown.
 A title changed is told as Chat's event.
 """
@@ -143,10 +145,12 @@ def reported_title(
     db: Session, chat_id: uuid.UUID, name: str, reported: str
 ) -> str | None:
     """The chat's title from the one KubeCoder `reported` for its controller
-    session `name`: None to keep the title shown, for the name and for a
-    message of the server's own; for a message sent in the chat, whole or as
-    KubeCoder titles a prompt, its person's words by the prompt rule, the
-    latest such message first; else `reported` as it reads."""
+    session `name`: None to keep the title shown, for the name, for a message
+    of the server's own and for the command a message sent in the chat opens
+    with, as KubeCoder titles a slash command, a Pilot chat's brief's; for a
+    message sent in the chat, whole or as KubeCoder titles a prompt, its
+    person's words by the prompt rule, the latest such message first; else
+    `reported` as it reads."""
     if reported == name:
         return None
     sent = db.execute(
@@ -158,4 +162,7 @@ def reported_title(
     for message, words in sent:
         if reported in (message, prompt_title(message)):
             return None if words is None else prompt_title(words)
+        if reported.startswith("/") and message.startswith(f"{reported}\n"):
+            # The command a brief opens with, a Pilot chat's `/chat`.
+            return None
     return reported

@@ -6,9 +6,10 @@ still held (§5.1; F79); and the turn that carries a work item on after its
 environment's restart cut its turn (§9.6; F71).
 
 A line that does not hold is left out, never written as "none", so that a
-brief reads as the facts of its session. Every brain brief but the definition
-chat's carries the project's state as the record holds it when the brief is
-composed, every open plan note whole among it, and the handbook whole
+brief reads as the facts of its session. A brief on no project, a Pilot
+chat's, names no project and carries no project's state (`no_project_brief`,
+`pilot_chat`). Every other brain brief but the definition chat's carries the
+project's state as the record holds it when the brief is composed, every open plan note whole among it, and the handbook whole
 (`BriefService._state`). The brief of the job after a worker's turn that gave
 a debrief carries the stage's full debrief and the project's journal whole,
 which no other brief carries (`BriefService._debriefed`; F52.4, F169.3). A
@@ -1721,20 +1722,21 @@ def _took(seconds: int) -> str:
 
 
 def _frame(
-    skill: str, kind: str, project: Project, at: datetime, *groups: Group
+    skill: str, kind: str, project: Project | None, at: datetime, *groups: Group
 ) -> str:
     """§5.2's frame: the skill line alone, so that Claude Code loads the skill
-    and hands it the rest; the kind, the project and the stamp in one line;
-    then each group that holds a line, a blank line between two."""
-    head = " · ".join(
-        part
-        for part in (
-            "Pilot's brief",
-            kind,
+    and hands it the rest; the kind, the project, where there is one, and the
+    stamp in one line; then each group that holds a line, a blank line between
+    two."""
+    named: tuple[str | None, ...] = ()
+    if project is not None:
+        named = (
             None if project.name is None else f'project "{project.name}"',
             project_folder(project),
-            utc_time(at),
         )
+    head = " · ".join(
+        part
+        for part in ("Pilot's brief", kind, *named, utc_time(at))
         if part is not None
     )
     blocks = [skill, head]
@@ -1743,6 +1745,36 @@ def _frame(
         if lines:
             blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
+
+
+def no_project_brief(skill: str, kind: str, at: datetime, *groups: Group) -> str:
+    """The brief of a brain session on no project, sent at `at` (F181.3,
+    F167.6): §5.2's frame with its skill and its kind, naming no project,
+    then `groups`; a base any use on no project takes, a Pilot chat's the
+    first."""
+    return _frame(skill, kind, None, at, *groups)
+
+
+PILOT_CHAT_KIND = "a chat with Pilot"
+"""The kind of a Pilot chat's brief, which the store's map reads its frame
+from (F181.3)."""
+
+READS_ONLY = (
+    "You read only — no `pilot-store`, nothing under `/work` you can write."
+    " Answer from the tree, the records and the fleet tools; what you would"
+    " change, say so and name where it is done, the project's chat or the"
+    " person."
+)
+"""The line that a Pilot chat reads only (F181.2), as the chat skill's frame
+reads it."""
+
+
+def pilot_chat(message: str, at: datetime) -> str:
+    """The first Turn of a Pilot chat's run that starts its conversation,
+    sent at `at` (F181.3; DB 677): `/chat`, its kind line, the line that it
+    reads only, then the person's `message`, which it ends with. A resume
+    sends none (F181.4)."""
+    return no_project_brief(CHAT_SKILL, PILOT_CHAT_KIND, at, [READS_ONLY], [message])
 
 
 CONVERSATION_KIND_LINE = "a conversation with a session in"
