@@ -327,7 +327,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
   });
 
-  test('followed again once the task it names is removed opens the plan with the toast that it is gone, as its reference is drawn as written', async ({
+  test('followed again once the task it names is removed opens the plan with the toast that it is gone, as its reference is drawn as a broken link by its title', async ({
     page,
     people,
     projects,
@@ -359,7 +359,9 @@ test.describe('A link of Pilot’s into the plan', () => {
     await projects.savePlan(id, { tasks: [{ id: 't2', title: 'Cook', status: 'in_progress', notes: [] }], notes: [] });
     // Where the store's sync tells the pages of a plan's save, the testing save tells them nothing: an item's birth does.
     await projects.place(id, { kind: 'notice', title: 'Later', text: NOTICE });
+    await expect(reference).toHaveAttribute('data-broken', 'true');
     await expect(reference).toHaveAttribute('data-named', 'false');
+    await expect(reference).toHaveText('Pitch the tent');
     await reference.click();
     await expect(projectHead.plan).toBeVisible();
     const toast = page.getByTestId('app-shell.toast.item');

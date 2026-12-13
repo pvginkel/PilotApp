@@ -1,23 +1,29 @@
 /**
  * A link of Pilot's own drawn as the thing's name (F186): in an item's text and its title, in a
- * chat's reply, and inside a control. Its words are the thing's name where they are the link itself
- * or an id alone, any other words kept, cut by the app at 40 characters, at 80 in a chat message
- * with the thing's icon before them, never parted from their first word, a document's the icon the
- * timeline draws for it, its most common ask's (F186.3). A link to another project's thing is drawn
- * the same way; one to what is gone or to nothing stays as written. A block of the same document,
- * `[D2](#D2)`, is drawn as the block's name (F186.6). A press lands on the thing in the page
- * (F185.6), and any other link opens in a new tab. Nothing from outside Pilot becomes a link
- * (F186.7). A done line's title holds it as a span that lands; the steps button's name holds the
- * name alone (→ D182). While a reply streams, the link it ends on is its words until it is whole
- * (F40.4). Off a phone, under the mouse or with the keyboard's focus, a named link has its popover,
- * under it and kept inside the window: the thing's icon and title, its first 43 words, another
- * project's name over them (F186.4); on a phone there is none, and a tap goes straight to the thing
- * (F98.8).
+ * document, the plan and a block's lines, in a chat's reply, and inside a control. Its words are the
+ * thing's name where they are the link itself, an id alone or the thing's own path after its
+ * project's folder, short or with slugs, any other words kept (F186.6), cut by the app at 80
+ * characters, the thing's icon before them wherever it is a link, never parted from their first word
+ * nor from a "(" written against the link, a document's the icon the timeline draws for it, its most
+ * common ask's (F186.3). A link to another project's thing is drawn the same way. One to what is
+ * gone, or to nothing, is a broken link in the destructive red with `Link2Off`, a gone thing by its
+ * name, a link to nothing by its words; an address of the app's that names no thing, and a link
+ * until it is read, stays as written (F186.5). A block of the same document, `[D2](#D2)`, is drawn
+ * as the block's name (F186.6). A press lands on the thing in the page (F185.6), and any other link
+ * opens in a new tab. Nothing from outside Pilot becomes a link (F186.7). A done line's title holds
+ * it as a span that lands; the steps button's name holds the name alone (→ D182). While a reply
+ * streams, the link it ends on is its words until it is whole (F40.4). Off a phone, under the mouse
+ * or with the keyboard's focus, a named link has its popover, under it and kept inside the window:
+ * the thing's icon and title, its first 43 words, another project's name over them (F186.4); on a
+ * phone there is none, and a tap goes straight to the thing (F98.8).
  */
 
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { conversationAddress } from '../support/page-objects/conversation-page';
+import { debriefAddress } from '../support/page-objects/debrief-page';
+import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { attachmentAddress } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
 
@@ -25,6 +31,8 @@ const NOTICE = 'A notice.\n';
 const ACTION = '```action id=A1\n```\n';
 const TENT = 'Which tent we take to the lake this summer, the light dome or the roomy tunnel with its porch and vents';
 const FIREWOOD = 'Firewood for the whole week by the lake, split and stacked';
+/** TENT as a link to it is drawn, cut at 80. */
+const TENT_CUT = 'Which tent we take to the lake this summer, the light dome or the roomy tunnel w…';
 const LONG = `${TENT}, which keeps us dry through the storms the forecast promises for the second week, and how we carry it down the trail`;
 const WORDS = Array.from({ length: 45 }, (_, index) => `word${index + 1}`);
 const PHONE = { width: 390, height: 844 };
@@ -63,6 +71,65 @@ async function colourOf(page: Page, token: string): Promise<string> {
 
 const references = (root: Locator) => root.getByTestId('reference');
 
+/** That each of `drawn` is the thing's icon, then `words`, the icon held to their first word. */
+async function expectIconed(drawn: Locator, words: string) {
+  for (const each of await drawn.all()) {
+    await expect(each).toHaveText(words);
+    await expect(each).toHaveClass(/\bref\b/);
+    const lead = each.locator('.ref-lead');
+    await expect(lead).toHaveText(words.split(' ')[0]!);
+    await expect(lead).toHaveCSS('white-space', 'nowrap');
+    await expect(lead.locator('svg.ref-icon')).toHaveCount(1);
+  }
+}
+
+/** That each of `drawn` is a broken link, `words` in the theme's destructive red after `Link2Off`, with no popover. */
+async function expectBroken(page: Page, drawn: Locator, words: string) {
+  for (const each of await drawn.all()) {
+    await expect(each).toHaveText(words);
+    await expect(each).toHaveAttribute('data-broken', 'true');
+    await expect(each).toHaveAttribute('data-named', 'false');
+    await expect(each).toHaveClass(/\bbroken\b/);
+    await expect(each).toHaveCSS('color', await colourOf(page, 'destructive-text'));
+    await expect(each.locator('.ref-lead svg.ref-icon')).toHaveClass(/\blucide-link2-off\b/);
+  }
+}
+
+/**
+ * That `reference`, written against a "(" before it, stands on the "("'s line at every width of the
+ * block it is in, from its own down to the least that still holds the "(" and the link's lead, and
+ * that at one of them the line breaks right before the "(" (F186.3).
+ */
+async function expectNeverParted(reference: Locator) {
+  const { parted, carried } = await reference.evaluate((each) => {
+    const before = each.previousSibling as Text;
+    if (!before.data.endsWith('(')) throw new Error(`No "(" before the link: ${before.data}`);
+    let block = each.parentElement!;
+    while (getComputedStyle(block).display.startsWith('inline')) block = block.parentElement!;
+    const rectOf = (at: number) => {
+      const range = document.createRange();
+      range.setStart(before, at);
+      range.setEnd(before, at + 1);
+      return range.getBoundingClientRect();
+    };
+    const icon = each.querySelector('.ref-icon')!;
+    const least = Math.ceil(each.querySelector('.ref-lead')!.getBoundingClientRect().width + rectOf(before.length - 1).width) + 2;
+    const parted: number[] = [];
+    let carried = false;
+    for (let width = Math.floor(block.getBoundingClientRect().width); width >= least; width -= 1) {
+      block.style.width = `${width}px`;
+      const mark = rectOf(before.length - 1);
+      const word = rectOf(before.length - 3);
+      if (icon.getBoundingClientRect().top > mark.top + mark.height / 2) parted.push(width);
+      if (mark.top > word.top + word.height / 2) carried = true;
+    }
+    block.style.width = '';
+    return { parted, carried };
+  });
+  expect(parted).toEqual([]);
+  expect(carried).toBe(true);
+}
+
 /** Where `pop` stands against `reference`, the link it shows for, and the window. */
 async function placeOf(reference: Locator, pop: Locator) {
   const box = (await pop.boundingBox())!;
@@ -83,7 +150,7 @@ async function expectUnder(reference: Locator, pop: Locator) {
 }
 
 test.describe('A link of Pilot’s own', () => {
-  test('in an item’s text and title is the thing’s name, its own words kept, another project’s too; what is gone or nothing as written; any other link in a new tab; a press lands', async ({
+  test('in an item’s text and title is the thing’s icon and name, cut at 80, its own words kept with the icon, another project’s too; what is gone a broken link by its name, nothing by its words; any other link in a new tab; a press lands', async ({
     page,
     people,
     projects,
@@ -116,30 +183,28 @@ test.describe('A link of Pilot’s own', () => {
     const item = timeline.item(said);
 
     const drawn = references(item.text);
-    await expect(drawn).toHaveText([
-      'Which tent we take to the lake this summ…',
-      'As you ruled',
-      'Firewood for the whole week by the lake…',
-      'Pitch the tent',
-      linkTo(id, 'plan/t2'),
-      linkTo(id, 'items/999'),
-    ]);
+    await expect(drawn).toHaveText([TENT_CUT, 'As you ruled', FIREWOOD, 'Pitch the tent', 'Cook', linkTo(id, 'items/999')]);
     const tentLink = await projects.linkAt(`${projectAddress(id)}/items/${seq}`);
     await expect(drawn.first()).toHaveAttribute('href', `${origin()}${tentLink}`);
-    await expect(drawn.first()).toHaveClass(/\bref\b/);
     await expect(drawn.first()).toHaveCSS('color', await colourOf(page, 'link'));
-    await expect(drawn.first().locator('svg')).toHaveCount(0);
-    for (const index of [4, 5]) {
-      await expect(drawn.nth(index)).toHaveAttribute('data-named', 'false');
-      await expect(drawn.nth(index)).not.toHaveClass(/\bref\b/);
+    for (const index of [0, 1, 2, 3]) {
+      await expect(drawn.nth(index)).toHaveAttribute('data-named', 'true');
+      await expect(drawn.nth(index)).toHaveAttribute('data-broken', 'false');
     }
+    await expectIconed(drawn.first(), TENT_CUT);
+    // A link with words of its own has the icon too.
+    await expectIconed(drawn.nth(1), 'As you ruled');
+    // The removed task by its title, the link to nothing by its words.
+    await expectBroken(page, drawn.nth(4), 'Cook');
+    await expectBroken(page, drawn.nth(5), linkTo(id, 'items/999'));
     // Any other link is an ordinary one, another stage's among them, and nothing else links.
     const others = item.text.locator('a:not([data-testid="reference"])');
     await expect(others).toHaveText(['https://example.com/elsewhere', 'https://pilot.other-stage.example/projects/camp/items/1']);
     for (const each of await others.all()) await expect(each).toHaveAttribute('target', '_blank');
     await expect(item.text).toContainText('P3 and T1.');
     // In plain text too: the title.
-    await expect(item.title).toHaveText('Before Which tent we take to the lake this summ…');
+    await expect(item.title).toHaveText(`Before ${TENT_CUT}`);
+    await expectIconed(references(item.title), TENT_CUT);
 
     await drawn.first().click();
     await expect(timeline.item(tent).root).toHaveClass(/\bflash\b/);
@@ -157,7 +222,7 @@ test.describe('A link of Pilot’s own', () => {
     await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(other)}/items/${woodSeq}`));
   });
 
-  test('in a done line’s title is a span that lands; in the steps button’s name the name alone, in the plan’s row a link', async ({
+  test('in a done line’s title is a span that lands, with the icon; in the steps button’s name the name alone, in the plan’s row a link with the icon', async ({
     page,
     people,
     projects,
@@ -174,20 +239,210 @@ test.describe('A link of Pilot’s own', () => {
     await timeline.open(id);
 
     const title = timeline.item(done).lineTitle;
-    await expect(title).toHaveText('Pack for Which tent we take to the lake this summ…');
+    await expect(title).toHaveText(`Pack for ${TENT_CUT}`);
     const nested = references(title);
     await expect(nested).toHaveAttribute('role', 'link');
-    await expect(nested).toHaveClass(/\bref\b/);
+    await expectIconed(nested, TENT_CUT);
 
-    await expect(projectHead.step).toContainText('Settle Which tent we take to the lake this summ…');
+    await expect(projectHead.step).toContainText(`Settle ${TENT_CUT}`);
     await expect(references(projectHead.step)).toHaveCount(0);
+    await expect(projectHead.step.locator('svg.ref-icon')).toHaveCount(0);
     await projectHead.step.click();
-    await expect(references(projectHead.planSteps)).toHaveText(['Which tent we take to the lake this summ…']);
+    await expectIconed(references(projectHead.planSteps), TENT_CUT);
     await page.keyboard.press('Escape');
 
     await nested.click();
     await expect(timeline.item(tent).root).toHaveClass(/\bflash\b/);
     await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(id)}/items/${seq}`));
+  });
+
+  test('is the thing’s icon and its name cut at 80 wherever it is a link: a document’s prose, the handbook and the project document, the plan’s own notes, a block’s option line and a proposal', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Everywhere'), members: [me.handle!] });
+    const tent = await projects.place(id, { kind: 'notice', title: TENT, text: NOTICE });
+    const link = linkTo(id, `items/${(await projects.item(id, tent)).seq}`);
+    await projects.savePlan(id, {
+      tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }],
+      notes: [{ id: 'n1', summary: `Mind ${link}`, content: `Before ${link}.` }],
+    });
+    const decision = await projects.place(id, { kind: 'decision', title: 'Which way?', text: `Choose.\n\n\`\`\`decision id=D1\noptions:\n  - Take ${link}\n  - Leave it\n\`\`\`\n` });
+    const confirmation = await projects.place(id, {
+      kind: 'confirmation',
+      title: 'Push?',
+      text: `The tag is cut.\n\n\`\`\`decision id=C1\ntype: confirmation\nproposal: Push ${link}\nbecause: auto-pilot-off\n\`\`\`\n`,
+    });
+    const document = await projects.place(id, { kind: 'document', title: 'The trip', text: `We go with ${link}.\n` });
+    await projects.saveProjectDocument(id, 'handbook', `# Camp rules\n\nMind ${link}.\n`);
+    await projects.saveProjectDocument(id, 'draft', `# The plan\n\nFirst ${link}.\n`);
+    await timeline.open(id);
+
+    // A block's option line holds it inside its button, a span with the link's role.
+    const option = references(timeline.item(decision).block.options);
+    await expect(option).toHaveAttribute('role', 'link');
+    await expectIconed(option, TENT_CUT);
+    await expectIconed(references(timeline.item(confirmation).block.proposal), TENT_CUT);
+    await projectHead.notesButton.click();
+    await expect(references(projectHead.notes)).toHaveCount(2);
+    await expectIconed(references(projectHead.notes), TENT_CUT);
+    await page.keyboard.press('Escape');
+
+    await overlay.open(id, document);
+    await expectIconed(references(overlay.root), TENT_CUT);
+    await overlay.openProjectDocument(id, 'handbook');
+    await expectIconed(references(overlay.root), TENT_CUT);
+    await overlay.openProjectDocument(id, 'draft');
+    await expectIconed(references(overlay.root), TENT_CUT);
+  });
+
+  test('whose words are its own path after the project’s folder, short or with slugs, its ids deciding, is the thing’s icon and name; another thing’s path is words of its own', async ({
+    people,
+    projects,
+    timeline,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({
+      name: makeUnique('Paths'),
+      members: [me.handle!],
+      tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }],
+    });
+    await projects.savePlan(id, {
+      tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [{ id: 'n1', summary: 'Mind the slope', content: 'It falls to the lake.' }] }],
+      notes: [{ id: 'n2', summary: 'Bring the map', content: 'The trail forks.' }],
+    });
+    const tent = await projects.place(id, { kind: 'notice', title: TENT, text: NOTICE });
+    const { seq } = await projects.item(id, tent);
+    const [map] = await projects.attach(tent, [{ title: 'Route map', filename: 'route.pdf', content_type: 'application/pdf', content: Buffer.alloc(2048) }]);
+    const font = await projects.place(id, { kind: 'decision', title: 'The font', text: FONT });
+    const { seq: fontSeq } = await projects.item(id, font);
+    await projects.saveProjectDocument(id, 'handbook', '# Camp rules\n\nBe kind.\n');
+    await projects.saveProjectDocument(id, 'journal', '# Trip log\n\nDay one.\n');
+    await projects.saveProjectDocument(id, 'draft', `# The plan\n\n${FONT}`);
+    const attachment = `${origin()}${await projects.linkAt(attachmentAddress(id, tent, map))}`;
+    const path = new URL(attachment).pathname.split('/').slice(3).join('/');
+    const paths = [
+      [`plan/t1`, linkTo(id, 'plan/t1-pitch-the-tent'), 'Pitch the tent'],
+      [`plan/t1-pitch-the-tent`, linkTo(id, 'plan/t1'), 'Pitch the tent'],
+      [`plan/t1-an-old-title`, linkTo(id, 'plan/t1-pitch-the-tent'), 'Pitch the tent'],
+      [`plan/notes/n1`, linkTo(id, 'plan/notes/n1-mind-the-slope'), 'Mind the slope'],
+      [`plan/notes/n2-bring-the-map`, linkTo(id, 'plan/notes/n2'), 'Bring the map'],
+      [`items/${seq}-which-tent`, linkTo(id, `items/${seq}`), TENT_CUT],
+      [`inbox/${seq}-which-tent`, linkTo(id, `items/${seq}-which-tent`), TENT_CUT],
+      [`items/${fontSeq}/blocks/D2`, linkTo(id, `items/${fontSeq}-the-font/blocks/D2-which-font`), 'Which font?'],
+      ['handbook', linkTo(id, 'handbook'), 'Camp rules'],
+      ['journal', linkTo(id, 'journal'), 'Trip log'],
+      ['project', linkTo(id, 'project'), 'The plan'],
+      ['project/blocks/D2-which-font', linkTo(id, 'project/blocks/D2'), 'Which font?'],
+      [path, attachment, 'Route map'],
+      // Words of its own: another thing's path, and a path of the right shape on another id.
+      ['plan/notes/n2', linkTo(id, 'plan/notes/n1'), 'plan/notes/n2'],
+      [`items/${seq}/blocks/D2`, linkTo(id, `items/${fontSeq}/blocks/D2`), `items/${seq}/blocks/D2`],
+    ] as const;
+    const said = await projects.place(id, { kind: 'notice', title: 'Paths', text: `${paths.map(([words, link]) => `[${words}](${link})`).join(', ')}.\n` });
+    await timeline.open(id);
+
+    const drawn = references(timeline.item(said).text);
+    await expect(drawn).toHaveText(paths.map(([, , name]) => name));
+    for (const [index, [, , name]] of paths.entries()) await expectIconed(drawn.nth(index), name);
+  });
+
+  test('to what is gone or to nothing is a broken link: a removed task, a struck note and an ask the draft dropped by their names, a link to nothing by its words, one with words of its own keeping them, in a link and in a span alike, in both themes; an address of the app’s that names no thing stays as written', async ({
+    page,
+    people,
+    projects,
+    timeline,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({
+      name: makeUnique('Broken'),
+      members: [me.handle!],
+      tasks: [
+        { id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [{ id: 'n1', summary: 'Mind the slope', content: 'It falls to the lake.' }] },
+        { id: 't2', title: 'Cook', status: 'pending', notes: [] },
+      ],
+    });
+    await projects.savePlan(id, { tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }], notes: [] });
+    await projects.saveProjectDocument(id, 'draft', '# The plan\n\nA week by the lake.\n');
+    const session = crypto.randomUUID();
+    const pages = [
+      `${origin()}${sessionLogAddress(id, session)}`,
+      `${origin()}${debriefAddress(id, session)}`,
+      `${origin()}${conversationAddress(id, crypto.randomUUID())}`,
+    ];
+    const nothing = `${origin()}/projects/no-such-camp/items/1`;
+    const words = [
+      `Not ${linkTo(id, 'plan/t2-cook')}, ${linkTo(id, 'plan/notes/n1')}, ${linkTo(id, 'project/blocks/D1-where-do-we-sleep')}, ${linkTo(id, 'items/999')} nor ${nothing}.`,
+      `[The cooking](${linkTo(id, 'plan/t2')}) is off.`,
+      `See ${pages.join(', ')}.`,
+    ].join('\n\n');
+    const said = await projects.place(id, { kind: 'notice', title: 'Gone', text: words });
+    const option = await projects.place(id, { kind: 'decision', title: 'Which?', text: `\`\`\`decision id=D1\noptions:\n  - Take ${linkTo(id, 'plan/t2')}\n  - Leave it\n\`\`\`\n` });
+    await timeline.open(id);
+
+    const drawn = references(timeline.item(said).text);
+    await expect(drawn).toHaveText(['Cook', 'Mind the slope', 'D1', linkTo(id, 'items/999'), nothing, 'The cooking', ...pages]);
+    for (const [index, name] of ['Cook', 'Mind the slope', 'D1', linkTo(id, 'items/999'), nothing, 'The cooking'].entries()) {
+      await expectBroken(page, drawn.nth(index), name);
+    }
+    const nested = references(timeline.item(option).block.options);
+    await expect(nested).toHaveAttribute('role', 'link');
+    await expectBroken(page, nested, 'Cook');
+    // Underlined under the mouse in the same red, with no popover.
+    await drawn.first().hover();
+    await expect(drawn.first()).toHaveCSS('text-decoration-line', 'underline');
+    await expect(drawn.first()).toHaveCSS('text-decoration-color', await colourOf(page, 'destructive-text'));
+    await expect(page.getByTestId('reference.popover')).toHaveCount(0);
+    // A session's log, its debrief and a conversation name no thing of the record's, and open in the page.
+    for (const index of [6, 7, 8]) {
+      await expect(drawn.nth(index)).toHaveAttribute('data-broken', 'false');
+      await expect(drawn.nth(index)).toHaveAttribute('data-named', 'false');
+      await expect(drawn.nth(index)).not.toHaveClass(/\bref\b/);
+      await expect(drawn.nth(index).locator('svg')).toHaveCount(0);
+    }
+
+    await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+    await expectBroken(page, drawn.first(), 'Cook');
+  });
+
+  test('never parts from a "(" written against it, at any width: in a chat message, an item’s text and title, and as a broken link', async ({
+    people,
+    projects,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({
+      name: makeUnique('Wrap'),
+      members: [me.handle!],
+      tasks: [
+        { id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] },
+        { id: 't2', title: 'Cook', status: 'pending', notes: [] },
+      ],
+    });
+    await projects.savePlan(id, { tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }], notes: [] });
+    const task = linkTo(id, 'plan/t1');
+    const gone = linkTo(id, 'plan/t2');
+    const said = await projects.place(id, { kind: 'notice', title: `Mind the poles (${task}) before dark`, text: `Mind the poles (${task}) before dark, not the stove (${gone}) after.\n` });
+    await chats.start(id, `Mind the poles (${task}) before dark.`);
+    await timeline.open(id);
+
+    const item = timeline.item(said);
+    const drawn = references(item.text);
+    await expect(drawn).toHaveText(['Pitch the tent', 'Cook']);
+    await expectNeverParted(drawn.first());
+    await expectBroken(item.root.page(), drawn.nth(1), 'Cook');
+    await expectNeverParted(drawn.nth(1));
+    await expect(references(item.title)).toHaveText('Pitch the tent');
+    await expectNeverParted(references(item.title));
+    await expect(references(chat.messageTexts)).toHaveText('Pitch the tent');
+    await expectNeverParted(references(chat.messageTexts));
   });
 
   test('whose address holds an escape that does not decode is any other link, in an item, its title and a person’s message, and such a quote no quote', async ({

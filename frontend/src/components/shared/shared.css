@@ -179,10 +179,14 @@
   /* A link of Pilot's own drawn as the thing's name (reference.tsx), in the link colour. */
   .ref { color: hsl(var(--link)); text-decoration: none; cursor: pointer; }
   .ref:hover { text-decoration: underline; }
-  /* In a chat message the thing's icon before its name, never parted from the first word, 0.8em,
-     centred on the capitals. */
+  /* The thing's icon before its name, never parted from the first word, 0.8em, centred on the
+     capitals; nor from a mark written against the link's start, such as "(": an atomic inline has a
+     soft wrap opportunity on either side, but none beside a word joiner (CSS Text 3 §5.5). */
   .ref-lead { white-space: nowrap; }
+  .ref-lead::before { content: "\2060"; }
   .ref .ref-icon { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; vertical-align: calc(0.5cap - 0.4em); }
+  /* A link to what is gone or to nothing, a broken link: in the destructive red, `Link2Off` its icon. */
+  .ref.broken { color: hsl(var(--destructive-text)); }
   /* Its popover (reference.tsx), the app's popover's look, 416px wide, on the dark theme a step
      lighter than the page, as the one question's: the icon 15px in the softer blue of an item's kind
      in its head, the title semibold, three lines at most, flowing under the icon; its first words

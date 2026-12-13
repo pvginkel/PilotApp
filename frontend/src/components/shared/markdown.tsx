@@ -110,16 +110,15 @@ function rehypeLinks(link: Linker) {
   };
 }
 
-/** What a text's links are drawn by: whether it is a chat message's, its document's link, and the link its stream ends on. */
+/** What a text's links are drawn by: its document's link, and the link its stream ends on. */
 interface Drawn {
-  chat: boolean;
   /** The link of the document the text is the prose of, which `#<block id>` is a block of. */
   document: string | null;
   /** The link a streamed text ends on, still being written. */
   open: string | null;
 }
 
-const DrawnContext = createContext<Drawn>({ chat: false, document: null, open: null });
+const DrawnContext = createContext<Drawn>({ document: null, open: null });
 
 /** The link of Pilot's own that `href` is in a text drawn as `drawn`: as written, or a block of its document's. */
 function ownOf(href: string, { document }: Drawn): string | null {
@@ -151,7 +150,7 @@ function RecordLink({ href, title, className, children, node }: LinkProps) {
   if (own !== null) {
     // The renderer hands every element it draws its node.
     return (
-      <Reference href={own} words={textOf(node!)} chat={drawn.chat}>
+      <Reference href={own} words={textOf(node!)}>
         {children}
       </Reference>
     );
@@ -264,8 +263,6 @@ interface MarkdownProps {
   materialLink?: ComponentType<DocumentLinkProps>;
   /** The block whose own section the text opens, its heading the text's first line (sections.ts `landingOf`). */
   section?: string;
-  /** The text is a chat message's. */
-  chat?: boolean;
   /** The text is a person's own words: a single line break stays a break, and HTML shows as typed. */
   typed?: boolean;
 }
@@ -277,14 +274,13 @@ export const Markdown = memo(function Markdown({
   documentLink: DocumentLink,
   materialLink: MaterialLink,
   section,
-  chat = false,
   typed = false,
 }: MarkdownProps) {
   const link = useLinker();
   const document = useContext(ProseOfContext);
   const quoted = useMemo(() => quotesToLinks(text), [text]);
   const open = deltas === undefined ? null : openLinkAtEnd(text);
-  const drawnBy = useMemo((): Drawn => ({ chat, document, open }), [chat, document, open]);
+  const drawnBy = useMemo((): Drawn => ({ document, open }), [document, open]);
   // The deltas split the text by its source positions, which the links' pieces do not keep.
   const rehypePlugins = useMemo((): Options['rehypePlugins'] => {
     const plugins: NonNullable<Options['rehypePlugins']> = [];

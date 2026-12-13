@@ -44,7 +44,7 @@ function iconOf(thing: Thing): LucideIcon {
     case 'item':
       return kindIconOf(thing.item!.icon_kind);
     case 'block':
-      // Only a block the draft dropped has no kind, and what is gone is drawn as written.
+      // Only a block the draft dropped has no kind, and what is gone never draws its own icon.
       return blockKindOf({ kind: thing.block!.kind!, confirmation: thing.block!.confirmation }).icon;
     case 'task':
       return STEP_MARKS[thing.task!.status];

@@ -18,7 +18,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ThingIcon } from '@/components/shared/thing-icon';
 import { usePermalink } from '@/hooks/use-permalink';
-import { cutName, NAME, ownLinksIn } from '@/lib/permalinks';
+import { CHIP_NAME, cutName, ownLinksIn } from '@/lib/permalinks';
 
 const CHIP = 'chip-ref';
 
@@ -270,7 +270,7 @@ function ChipBody({ link, onLeaveOut, onUnnamed, disabled }: ChipBodyProps) {
     <>
       {named !== null && <ThingIcon thing={named} className="icon" />}
       <span className="label" title={named?.name ?? link} data-testid="chat.composer.chip.label">
-        {named === null ? cutName(link, NAME) : cutName(named.name, NAME)}
+        {named === null ? cutName(link, CHIP_NAME) : cutName(named.name, CHIP_NAME)}
       </span>
       <button
         type="button"

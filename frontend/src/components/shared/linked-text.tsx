@@ -29,16 +29,14 @@ interface LinkedTextProps {
   nested?: boolean;
   /** Whether a ticket id links, and a link of Pilot's own is a link and not its name alone; repos and environments link either way. */
   tickets?: boolean;
-  /** The text is a chat message's. */
-  chat?: boolean;
 }
 
-export function LinkedText({ text, nested = false, tickets = true, chat = false }: LinkedTextProps) {
+export function LinkedText({ text, nested = false, tickets = true }: LinkedTextProps) {
   const link = useLinker();
   return ownLinksIn(text).flatMap((part, at) => {
     if (part.own) {
       const as = !tickets ? 'plain' : nested ? 'nested' : 'link';
-      return [<Reference key={at} href={part.text} words={part.text} chat={chat} as={as} />];
+      return [<Reference key={at} href={part.text} words={part.text} as={as} />];
     }
     return link(part.text).map((piece, index) => {
       if (piece.link === undefined || (!tickets && piece.link.kind === 'ticket')) return piece.text;

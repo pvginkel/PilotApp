@@ -6,6 +6,8 @@
  * is no link — a card, a commit, a slice number, a run's own id — is read as one (F186.7).
  */
 
+import type { Thing } from '@/hooks/use-permalink';
+
 /** A link written in text: up to a space, a bracket or a quote. */
 const LINK_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`]+/g;
 /** The stop of the sentence a link in text ends, and the marks around it, which are no part of it. */
@@ -15,9 +17,12 @@ const BARE = /^(?:(?:items|inbox)\/)?[A-Za-z]{0,2}\d+$/;
 /** What a cut name's end drops before its "…": spaces and punctuation. */
 const NAME_END = /[\s.,;:!?'"“”‘’()[\]\-–—·…]+$/u;
 
-/** A name's length in a chat message, and in an item, a document and every other text (F186.3). */
-export const CHAT_NAME = 80;
-export const NAME = 40;
+/** A name's length wherever a link is drawn as it, and in the composer's chip (F186.3, F44.1). */
+export const NAME = 80;
+export const CHIP_NAME = 40;
+
+/** A Project Document's path, its file's with `.md` dropped (F185.1). */
+const ROLE_PATHS: Record<NonNullable<Thing['role']>, string> = { draft: 'project', handbook: 'handbook', journal: 'journal' };
 
 /** A link as written in text, the stop of the sentence it ends left off. */
 export const trimLink = (link: string) => link.replace(SENTENCE_STOP, '');
@@ -86,10 +91,59 @@ export function openLinkAtEnd(text: string): string | null {
   return trimLink(last[0]);
 }
 
-/** Whether a link's words stand for the thing's name: the link itself, as written, or an id alone (F186.6). */
-export function wordsAreLink(words: string, href: string): boolean {
+/**
+ * Whether a link's words stand for the name of `thing`, the thing it names, they being none of their
+ * own (F186.6): the link itself, as written, an id alone, or the thing's own path after its
+ * project's folder.
+ */
+export function wordsAreLink(words: string, href: string, thing: Thing): boolean {
   const trimmed = words.trim();
-  return trimLink(trimmed) === trimLink(href) || BARE.test(trimmed);
+  return trimLink(trimmed) === trimLink(href) || BARE.test(trimmed) || (ownPathOf(thing)?.test(trimmed) ?? false);
+}
+
+/** `text` as a pattern that matches it alone. */
+const literally = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** An id in a path, alone or followed by a hyphen and words, which are read for nothing (F185.2). */
+const slugged = (id: string | number) => `${literally(String(id))}(?:-[^/]*)?`;
+
+/**
+ * The paths after its project's folder that name `thing` in a form F185.1 lists, short or with
+ * slugs, its ids deciding, an item's number in `items/` or `inbox/` alike (F185.2); none for the
+ * project itself.
+ */
+function ownPathOf(thing: Thing): RegExp | null {
+  const item = thing.item === null ? null : `(?:items|inbox)/${slugged(thing.item.seq)}`;
+  let path: string;
+  switch (thing.kind) {
+    case 'project':
+      return null;
+    case 'item':
+      path = item!;
+      break;
+    case 'block':
+      // A block of no item is the draft's.
+      path = `${item ?? 'project'}/blocks/${slugged(thing.block!.id)}`;
+      break;
+    case 'task':
+      path = `plan/${slugged(thing.task!.id)}`;
+      break;
+    case 'note':
+      path = `plan/notes/${slugged(thing.note!.id)}`;
+      break;
+    case 'document':
+      path = ROLE_PATHS[thing.role!];
+      break;
+    case 'attachment':
+      // Its batch and file, as its link names them.
+      path = literally(decodeURIComponent(new URL(thing.link).pathname.split('/').slice(3).join('/')));
+      break;
+    default: {
+      const unhandled: never = thing.kind;
+      return unhandled;
+    }
+  }
+  return new RegExp(`^${path}$`);
 }
 
 /**

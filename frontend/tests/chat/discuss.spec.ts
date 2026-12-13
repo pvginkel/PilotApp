@@ -14,6 +14,7 @@
  * scroll to the end, and another device of the person drops its dot at its next read of the list.
  */
 
+import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { allowClipboard } from '../support/clipboard';
 import { makeUnique } from '../support/helpers';
@@ -451,6 +452,81 @@ test.describe('Discuss at the narrow width', () => {
     await expect(overlay.root).toBeVisible();
     const [sheet, side] = await Promise.all([overlay.root.boundingBox(), panel.root.boundingBox()]);
     expect(sheet!.x + sheet!.width).toBeCloseTo(side!.x, 0);
+  });
+});
+
+// A name whose first 40 characters are as wide as the chip's label takes.
+const WIDE = 'WHICH WIDE MOUNTAIN TENT WE WANT FOR THE WHOLE WEEK BY THE LAKE';
+const PHONE = { width: 390, height: 844 };
+
+/**
+ * Discuss's chip and a pasted link's for the item `id`, then that the composer's field holds both
+ * within its width, never scrolling sideways, each label ellipsized (F44.1).
+ */
+async function expectChipsHeld(page: Page, chat: ChatPage, link: string, press: () => Promise<void>) {
+  await press();
+  await expect(chat.chips).toHaveCount(1);
+  await page.evaluate((text) => navigator.clipboard.writeText(text), link);
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(chat.chips).toHaveCount(2);
+  await expect(chat.chipLabels).toHaveText([`${WIDE.slice(0, 40)}…`, `${WIDE.slice(0, 40)}…`]);
+  const [scrolled, shown] = await chat.field.evaluate((field) => [field.scrollWidth, field.clientWidth]);
+  expect(scrolled).toBeLessThanOrEqual(shown);
+  for (const label of await chat.chipLabels.all()) {
+    await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+    const [whole, drawn] = await label.evaluate((each) => [each.scrollWidth, each.clientWidth]);
+    expect(whole).toBeGreaterThan(drawn);
+  }
+}
+
+test.describe('A chip in the composer', () => {
+  test('never gives the field a horizontal scrollbar at the side panel’s least width, Discuss’s and a pasted link’s of the longest name the cut allows, its label ellipsized', async ({
+    page,
+    context,
+    people,
+    projects,
+    timeline,
+    panel,
+    chat,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Chip'), members: [me.handle!] });
+    const decision = await projects.place(project, { kind: 'decision', title: WIDE, text: DECISION });
+    const { link } = await projects.item(project, decision);
+    await allowClipboard(context);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await timeline.open(project);
+    await panel.drag(300);
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '320');
+
+    const item = timeline.item(decision);
+    await expectChipsHeld(page, chat, link, async () => {
+      await item.head.hover();
+      await item.discuss.click();
+    });
+  });
+});
+
+test.describe('A chip in the composer on a phone', () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+
+  test('never gives the field a horizontal scrollbar, Discuss’s and a pasted link’s of the longest name the cut allows, its label ellipsized', async ({
+    page,
+    context,
+    people,
+    projects,
+    timeline,
+    chat,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Chip'), members: [me.handle!] });
+    const decision = await projects.place(project, { kind: 'decision', title: WIDE, text: DECISION });
+    const { link } = await projects.item(project, decision);
+    await allowClipboard(context);
+    await timeline.open(project);
+
+    const item = timeline.item(decision);
+    await expectChipsHeld(page, chat, link, () => item.discuss.tap());
   });
 });
 

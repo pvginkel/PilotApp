@@ -185,7 +185,7 @@ export function ReplySteps({
         let body: React.ReactNode;
         switch (s.kind) {
           case 'text':
-            body = <Markdown text={s.text} className={nested ? 'text-sm/[1.6]' : undefined} chat />;
+            body = <Markdown text={s.text} className={nested ? 'text-sm/[1.6]' : undefined} />;
             break;
           case 'tool':
             body = isAgent(s) ? <AgentCard call={s.call} agent={s.call.agent!} liveFrom={liveFrom} /> : <ToolCallLine call={s.call} />;

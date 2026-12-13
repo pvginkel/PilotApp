@@ -59,7 +59,7 @@ export function PersonMessage({ record, fresh, people, flash = false, onFlashed,
       ))}
       {rest !== '' && (
         <div className={cn('rounded-[14px_14px_4px] bg-bubble px-3 py-2', flash && 'flash')} data-testid="chat.person.text">
-          <Markdown text={rest} className="wrap-anywhere [&_a:not(.ref)]:underline" chat typed />
+          <Markdown text={rest} className="wrap-anywhere [&_a:not(.ref)]:underline" typed />
         </div>
       )}
       <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="chat.person.end">
