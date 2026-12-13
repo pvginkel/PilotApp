@@ -31,9 +31,9 @@ it, under the rules every data tool's answer holds to.
   from its first Call to its last, with the active time in it, its cost,
   and its round and how it ended where its part says; and every gap of
   `gap_min` minutes or more between two of its Calls, with its cause: the
-  hold, the ask, the wait of Pilot's or the CI build that covers the most
-  of it, else unknown, and the part that ended it. Its address is its
-  parts in lanes.
+  hold, the ask, the wait of Pilot's or the CI build whose spells, added up
+  within it, cover the most of it, else unknown, and the part that ended
+  it. Its address is its parts in lanes.
 - **`problems`**: each kind of trouble the thing's part has measures for,
   its count, and its cost where it has one, against the median of the
   peers among every project's, the events and the misses split by their
@@ -1092,9 +1092,9 @@ class DigestService:
         at: datetime,
     ) -> list[Gap]:
         """The stretches of `gap_min` minutes or more between two of the
-        thing's Calls, the earliest first, each with the cause that covers
-        the most of it and the name of the part whose Call ended it, among
-        `names` by its key."""
+        thing's Calls, the earliest first, each with the cause whose spells
+        cover the most of it (`_cause`) and the name of the part whose Call
+        ended it, among `names` by its key."""
         cost = catalogue.figure(COST)
         row = catalogue.row(catalogue.fact(cost.fact))
         conditions = _of(part, row, [key])
@@ -1133,12 +1133,7 @@ class DigestService:
         ]
         gaps: list[Gap] = []
         for start, end, before in found:
-            covering = [
-                (covered, -CAUSES.index(one.cause), one)
-                for one in causes
-                if (covered := _length(_clipped([(one.start, one.end)], (start, end))))
-            ]
-            cause = max(covering, key=lambda one: one[:2])[2] if covering else None
+            cause = _cause(causes, (start, end))
             gaps.append(
                 Gap(
                     start=start.astimezone(zone),
@@ -1638,6 +1633,29 @@ def _clipped(found: Iterable[Any], span: Interval) -> list[Interval]:
         and end is not None
         and min(end, span[1]) > max(start, span[0])
     ]
+
+
+def _cause(spells: Iterable[Spell], gap: Interval) -> Spell | None:
+    """The spell that names `gap`'s cause: of the cause whose spells, added
+    up within the gap and those that overlap counted once, cover the most of
+    it, the first in `CAUSES` of two that cover as much, the spell of it that
+    covers the most, the first of two; none where no spell covers it."""
+    covering: dict[Cause, list[tuple[float, Spell]]] = {}
+    for one in spells:
+        if covered := _length(_clipped([(one.start, one.end)], gap)):
+            covering.setdefault(one.cause, []).append((covered, one))
+    if not covering:
+        return None
+    cause = max(
+        covering,
+        key=lambda kind: (
+            _length(
+                _merged(_clipped(((s.start, s.end) for _, s in covering[kind]), gap))
+            ),
+            -CAUSES.index(kind),
+        ),
+    )
+    return max(covering[cause], key=lambda one: one[0])[1]
 
 
 def _merged(intervals: Iterable[Interval]) -> list[Interval]:

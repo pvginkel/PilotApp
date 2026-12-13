@@ -257,12 +257,13 @@ its `address`, its time fixed.
   in it, its `cost`, and its `round` and `outcome` where its part says; `gap_min`, 30 by default;
   and its `gaps`, each stretch of `gap_min` minutes or more between two of its Calls, `start`,
   `end`, `seconds`, `cause`, `detail` and `before`, the part whose Call ended it. A gap's cause is
-  that of the one spell that covers the most of it: `hold`, a Hold of its Sessions, detailed by its kind;
-  `ask`, an ask of it handed to a person, by its document; `wait`, a Wait its Sessions put, a
-  project's of its items, from its making to its close, by its title; `ci_build`, a CI build one
-  of its Calls' tool calls waited on, from the request to the return, "job #number"; `unknown`
-  where none covers it; and of two that cover as much, the first in that order. Its address is the
-  entry's view in lanes.
+  the one whose spells, added up within it and those that overlap counted once, cover the most of
+  it (`_cause`): `hold`, a Hold of its Sessions, detailed by its kind; `ask`, an ask of it handed to
+  a person, by its document; `wait`, a Wait its Sessions put, a project's of its items, from its
+  making to its close, by its title; `ci_build`, a CI build one of its Calls' tool calls waited on,
+  from the request to the return, "job #number"; `unknown` where none covers it; and of two that
+  cover as much, the first in that order. Its `detail` is that of its spell covering the most of
+  the gap. Its address is the entry's view in lanes.
 - **`problems`**: each kind of trouble its part has a measure of, over all time, against the median
   of its peers among every project's, a peer with none counted as 0: the error events, split by
   their kind; the failed turns; the cache misses, with their cost, split by their cause; the waits

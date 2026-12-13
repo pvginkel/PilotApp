@@ -820,6 +820,54 @@ class TestTimeline:
             ),
         )
 
+    @pytest.mark.usefixtures("peers")
+    def test_a_causes_spells_add_up_within_a_gap_an_overlap_once(
+        self,
+        session: DbSession,
+        service: DigestService,
+        worked: Record,
+        kitchen: Labelled,
+    ) -> None:
+        waited = transcripts.tool_call(
+            session,
+            _call_at(session, 3),
+            tool_use_id="toolu_gap",
+            requested_at=_at(10),
+            returned_at=_at(40),
+        )
+        session.add(CIWait(tool_call_id=waited.id, ci_build_id=ci_build(session).id))
+        halted = Hold(
+            session_id=worked.work.id,
+            kind_code=HoldKind.WEEK_HALT,
+            started_at=_at(5),
+            ended_at=_at(25),
+        )
+        slotted = Hold(
+            session_id=worked.work.id,
+            kind_code=HoldKind.SLOT,
+            started_at=_at(5),
+            ended_at=_at(21),
+        )
+        session.add_all([halted, slotted])
+        session.flush()
+        thing = f"menu:{kitchen.menu.id}"
+
+        overlapping = service.read(thing, sections=("timeline",)).timeline
+        slotted.started_at, slotted.ended_at = _at(40), _at(56)
+        session.flush()
+        apart = service.read(thing, sections=("timeline",)).timeline
+
+        assert overlapping is not None and apart is not None
+        assert (overlapping.gaps[0].start, overlapping.gaps[0].end) == (
+            _in_zone(3),
+            _in_zone(60),
+        )
+        assert (overlapping.gaps[0].cause, overlapping.gaps[0].detail) == (
+            "ci_build",
+            "RecipeBox/Build-Main #812",
+        )
+        assert (apart.gaps[0].cause, apart.gaps[0].detail) == ("hold", "week_halt")
+
     def test_a_gap_nothing_covers_is_unknown_and_gap_min_chooses(
         self, service: DigestService, kitchen: Labelled
     ) -> None:
