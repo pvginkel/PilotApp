@@ -1965,3 +1965,102 @@ class MasterDataResponseSchema(BaseModel):
             "cut, each list from its last entry"
         )
     )
+
+
+class FindQuerySchema(BaseModel):
+    """The words a thing is found by, and what narrows the search."""
+
+    words: str = Field(
+        min_length=1,
+        description=(
+            "A name, a key, a card or a number: every word, the case aside, held "
+            "by a thing's name or key, or the words a card or a number whole"
+        ),
+        examples=["Scale the recipes"],
+    )
+    kind: str | None = Field(
+        default=None,
+        description=(
+            "The kind of thing alone, a dimension a view opens on as `f=`; every "
+            "kind where none is given"
+        ),
+        examples=["psession"],
+    )
+    project: str | None = Field(
+        default=None,
+        description=(
+            "The things of one project alone: its id, its folder or its token; "
+            "every project's where none is given"
+        ),
+        examples=["recipe-box"],
+    )
+    budget: int = Field(
+        default=BUDGET,
+        ge=1,
+        le=BUDGET,
+        description=(
+            "The most bytes the answer takes as JSON, 16 KB at most: past it the "
+            "answer cuts the things from the last, and says so in `cut`"
+        ),
+    )
+
+
+class FoundThingSchema(BaseModel):
+    """A thing found."""
+
+    token: str = Field(
+        description="The thing as `<dimension>:<key>`, which a view's focus and every data tool take",
+        examples=["psession:0b6f…"],
+    )
+    kind: str = Field(
+        description="The dimension it is a value of, as `kind` names it",
+        examples=["psession"],
+    )
+    kind_name: str = Field(
+        description="What it is, in words", examples=["Pilot session"]
+    )
+    name: str | None = Field(examples=["#12 Scale the recipes"])
+    project: NamedSchema | None = Field(
+        description="The project it is of; null where it is of none"
+    )
+    state: Literal["running", "ended"]
+    first_call: datetime | None = Field(
+        description="Its first call, with its offset; null where it has none"
+    )
+    last_call: datetime | None = Field(
+        description="Its last call, with its offset; null where it has none"
+    )
+    cost: float | None = Field(
+        description="Its calls' cost, in US dollars; null where it has none"
+    )
+    open: str | None = Field(
+        description="The path of its page in the app; null where it has none",
+        examples=["/projects/recipe-box/sessions/0b6f…"],
+    )
+
+
+class FoundResponseSchema(BaseModel):
+    """The things the words found."""
+
+    words: str = Field(description="The words searched")
+    as_of: datetime | None = Field(
+        description=(
+            "When the collector last walked, with its offset: how fresh the "
+            "calls are; null before a first walk"
+        )
+    )
+    things: list[FoundThingSchema] = Field(
+        description=(
+            "At most 10: those the words are whole first, then by kind in the "
+            "order the dimensions list them, each kind's latest begun first"
+        )
+    )
+    total: int = Field(
+        description="The things the words found, those answered and the rest"
+    )
+    notes: list[str] = Field(
+        description="Where the words found nothing, or more than the answer holds"
+    )
+    cut: list[str] = Field(
+        description="What the answer left out to keep within its budget"
+    )

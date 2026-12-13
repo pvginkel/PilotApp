@@ -4,7 +4,7 @@ address (F159), its state checked and written back in its normal form; a
 view's rows (F154.1), answered from the record at the query; what a view
 shows, told in words for a data tool (F150.17, F150.20); the master data
 a view's state is written from, a part at a call, for a data tool
-(F150.21); a view's series
+(F150.21); things found by words, for a data tool (F150.18); a view's series
 and its events strip (F163.3, F164.6), its lanes (F164.6), its items and a
 conversation's calls (F165), and a conversation's reading in the reader
 under the size rule (F154.7), each a route of its own."""
@@ -53,6 +53,8 @@ from app.dashboard.rows import (
     Rows,
     RowsService,
 )
+from app.dashboard.search import Found, SearchService
+from app.dashboard.search import capped as capped_found
 from app.dashboard.series import Series, SeriesService, Shift, Sighting
 from app.dashboard.strip import Strip, StripService
 from app.dashboard.tasks import (
@@ -104,6 +106,9 @@ from app.schemas.dashboard import (
     EventDetailSchema,
     FactSchema,
     FigureSchema,
+    FindQuerySchema,
+    FoundResponseSchema,
+    FoundThingSchema,
     GrainSchema,
     ItemColumnSchema,
     ItemSchema,
@@ -259,6 +264,49 @@ def get_master_data(
     )
     return _master_data(
         capped_data(found, query.budget, lambda one: _size(_master_data(one)))
+    ).model_dump(mode="json")
+
+
+@dashboard_bp.route("/things", methods=["GET"])
+@api.validate(
+    query=FindQuerySchema,
+    resp=SpectreeResponse(
+        HTTP_200=FoundResponseSchema,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_404=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def find_things(
+    query: FindQuerySchema,
+    search_service: SearchService = Provide[ServiceContainer.search_service],
+) -> Any:
+    """Find things by words, as a data tool finds them: a project, a Session
+    of Pilot's, a work item's run by its title or its number among its
+    project's items, and a unit of each kind of work, by its name, its key,
+    its card or its number, of one kind or one project where asked. At most
+    10, those the words are whole first, each with its token, its kind, its
+    name, its project, whether it runs or ended, its first and last call and
+    their cost, and its page in the app; its times in the view's zone with
+    their offset, as of the collector's last walk, and how many the words
+    found. Past its budget, 16 KB at most, it cuts the things from the last
+    and names the cut.
+
+    Returns:
+        200: The things found
+        400: No words, or a kind no thing is of
+        401: No one is signed in
+        403: The caller lacks the editor role
+        404: No project is at the project named
+        409: A read passed the engine's bounds (`QUERY_TIMEOUT`,
+            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
+    """
+    found = search_service.find(query.words, kind=query.kind, project=query.project)
+    return _found(
+        capped_found(found, query.budget, lambda one: _size(_found(one)))
     ).model_dump(mode="json")
 
 
@@ -994,6 +1042,33 @@ def _master_data(found: MasterData) -> MasterDataResponseSchema:
         zone=found.zone,
         saved_views=_entries(found.saved_views, DataSavedViewSchema),
         quick_filters=_entries(found.quick_filters, DataQuickFilterSchema),
+        notes=list(found.notes),
+        cut=list(found.cut),
+    )
+
+
+def _found(found: Found) -> FoundResponseSchema:
+    return FoundResponseSchema(
+        words=found.words,
+        as_of=found.as_of,
+        things=[
+            FoundThingSchema(
+                token=one.token,
+                kind=one.kind,
+                kind_name=one.kind_name,
+                name=one.name,
+                project=None
+                if one.project is None
+                else NamedSchema(token=one.project.token, label=one.project.label),
+                state=one.state,
+                first_call=one.first_call,
+                last_call=one.last_call,
+                cost=one.cost,
+                open=one.open,
+            )
+            for one in found.things
+        ],
+        total=found.total,
         notes=list(found.notes),
         cut=list(found.cut),
     )

@@ -59,6 +59,7 @@ from tests.support.dashboard import (
     ended,
     engine_of,
     held,
+    labelled,
     locked,
     record,
     waiting,
@@ -1436,6 +1437,104 @@ class TestGetMasterData:
             oidc_client.get(MASTER_DATA, query_string={"part": "time"}).status_code
             == 401
         )
+
+
+THINGS = "/api/dashboard/things"
+
+
+class TestFindThings:
+    def test_it_answers_the_things_found_with_their_calls(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        course = labelled(session, worked).course
+        course.card = "P-230"
+        session.flush()
+
+        response = client.get(THINGS, query_string={"words": "p-230"})
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "words": "p-230",
+            "as_of": None,
+            "things": [
+                {
+                    "token": f"course:{course.id}",
+                    "kind": "course",
+                    "kind_name": "Course",
+                    "name": "Soup",
+                    "project": {
+                        "token": f"project:{worked.project.id}",
+                        "label": "Recipe box",
+                    },
+                    "state": "running",
+                    "first_call": "2026-11-12T10:31:00+01:00",
+                    "last_call": "2026-11-12T10:33:00+01:00",
+                    "cost": 1.85,
+                    "open": None,
+                }
+            ],
+            "total": 1,
+            "notes": [],
+            "cut": [],
+        }
+
+    def test_a_kind_and_a_project_narrow_them(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        labels = labelled(session, worked)
+
+        body = client.get(
+            THINGS,
+            query_string={
+                "words": "dinner",
+                "kind": "course",
+                "project": f"draft-{worked.project.number}",
+            },
+        ).get_json()
+
+        assert [one["token"] for one in body["things"]] == [
+            f"course:{labels.course.id}"
+        ]
+
+    def test_past_its_budget_it_cuts_the_things_and_says_so(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        body = client.get(
+            THINGS, query_string={"words": "dinner", "budget": 600}
+        ).get_json()
+
+        assert len(body["things"]) == 1
+        assert body["total"] == 2
+        assert body["cut"] == ["things: the last 1 of 2, past the answer's 600 bytes"]
+        assert len(json.dumps(body, separators=(",", ":")).encode()) <= 600
+
+    @pytest.mark.parametrize(
+        "query", [{"words": ""}, {"words": " "}, {"words": "soup", "kind": "cours"}]
+    )
+    def test_no_words_or_a_kind_no_thing_is_of_is_refused(
+        self, client: FlaskClient, worked: Record, query: dict[str, str]
+    ) -> None:
+        response = client.get(THINGS, query_string=query)
+
+        assert response.status_code == 400
+
+    def test_a_project_none_is_at_is_not_found(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        response = client.get(
+            THINGS, query_string={"words": "soup", "project": "spice-rack"}
+        )
+
+        assert response.status_code == 404
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        client.post(
+            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+        )
+
+        assert client.get(THINGS, query_string={"words": "soup"}).status_code == 403
 
 
 @contextmanager

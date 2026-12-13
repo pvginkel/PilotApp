@@ -145,13 +145,24 @@ class Thing:
     rows of that table that are the part's things; `ended` whether one has
     ended, and `role` its role where the part's things have one, which the
     peers of a thing share (`peers`); `page` the path of its page in the
-    app, none where it has none."""
+    app, none where it has none.
+
+    A thing is found by words (`search`): `name` its name, `at` when it
+    began, `texts` what else holds the words it is found by, `card` its
+    card and `number` its number, each found whole; `project` the project
+    it is of, where its own table says, none where its Calls say."""
 
     key: ColumnElement[Any]
     ended: ColumnElement[bool]
+    name: ColumnElement[Any]
+    at: ColumnElement[Any]
     kept: ColumnElement[bool] | None = None
     role: ColumnElement[Any] | None = None
     page: ColumnElement[Any] | None = None
+    texts: tuple[ColumnElement[Any], ...] = ()
+    card: ColumnElement[Any] | None = None
+    number: ColumnElement[Any] | None = None
+    project: ColumnElement[Any] | None = None
 
 
 @dataclass(frozen=True)

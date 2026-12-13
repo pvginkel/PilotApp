@@ -18,6 +18,7 @@ from app.dashboard.master_data import MasterDataService
 from app.dashboard.reader import ReaderService
 from app.dashboard.readings import ReadingsService
 from app.dashboard.rows import RowsService
+from app.dashboard.search import SearchService
 from app.dashboard.series import SeriesService
 from app.dashboard.strip import StripService
 from app.dashboard.tasks import (
@@ -1153,6 +1154,14 @@ class ServiceContainer(containers.DeclarativeContainer):
         session_uses=session_uses,
         step_estimates=step_estimates,
         base_url=config.provided.baseurl,
+    )
+    # Things found by words, for a data tool (F150.18)
+    search_service = providers.Factory(
+        SearchService,
+        db=db_session,
+        catalogue_service=catalogue_service,
+        project_service=project_service,
+        bounds=dashboard_bounds,
     )
     # What a person does to an item: its answers and marks (F14, F32.4)
     item_service = providers.Factory(

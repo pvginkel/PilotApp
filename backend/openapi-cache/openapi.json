@@ -4689,6 +4689,65 @@
         "title": "HeldFileSchema",
         "type": "object"
       },
+      "FindQuerySchema.b67cf98": {
+        "description": "The words a thing is found by, and what narrows the search.",
+        "properties": {
+          "budget": {
+            "default": 16384,
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the things from the last, and says so in `cut`",
+            "maximum": 16384,
+            "minimum": 1,
+            "title": "Budget",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The kind of thing alone, a dimension a view opens on as `f=`; every kind where none is given",
+            "examples": [
+              "psession"
+            ],
+            "title": "Kind"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The things of one project alone: its id, its folder or its token; every project's where none is given",
+            "examples": [
+              "recipe-box"
+            ],
+            "title": "Project"
+          },
+          "words": {
+            "description": "A name, a key, a card or a number: every word, the case aside, held by a thing's name or key, or the words a card or a number whole",
+            "examples": [
+              "Scale the recipes"
+            ],
+            "minLength": 1,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "title": "FindQuerySchema",
+        "type": "object"
+      },
       "FinishRequestSchema.4ff8b5e": {
         "additionalProperties": false,
         "description": "How the project is finished.",
@@ -5140,6 +5199,223 @@
           "status"
         ],
         "title": "ForceSSECallbackErrorQuerySchema",
+        "type": "object"
+      },
+      "FoundResponseSchema.b67cf98": {
+        "description": "The things the words found.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the collector last walked, with its offset: how fresh the calls are; null before a first walk",
+            "title": "As Of"
+          },
+          "cut": {
+            "description": "What the answer left out to keep within its budget",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut",
+            "type": "array"
+          },
+          "notes": {
+            "description": "Where the words found nothing, or more than the answer holds",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "things": {
+            "description": "At most 10: those the words are whole first, then by kind in the order the dimensions list them, each kind's latest begun first",
+            "items": {
+              "$ref": "#/components/schemas/FoundResponseSchema.b67cf98.FoundThingSchema"
+            },
+            "title": "Things",
+            "type": "array"
+          },
+          "total": {
+            "description": "The things the words found, those answered and the rest",
+            "title": "Total",
+            "type": "integer"
+          },
+          "words": {
+            "description": "The words searched",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "as_of",
+          "things",
+          "total",
+          "notes",
+          "cut"
+        ],
+        "title": "FoundResponseSchema",
+        "type": "object"
+      },
+      "FoundResponseSchema.b67cf98.FoundThingSchema": {
+        "description": "A thing found.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its calls' cost, in US dollars; null where it has none",
+            "title": "Cost"
+          },
+          "first_call": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its first call, with its offset; null where it has none",
+            "title": "First Call"
+          },
+          "kind": {
+            "description": "The dimension it is a value of, as `kind` names it",
+            "examples": [
+              "psession"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_name": {
+            "description": "What it is, in words",
+            "examples": [
+              "Pilot session"
+            ],
+            "title": "Kind Name",
+            "type": "string"
+          },
+          "last_call": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last call, with its offset; null where it has none",
+            "title": "Last Call"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "#12 Scale the recipes"
+            ],
+            "title": "Name"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The path of its page in the app; null where it has none",
+            "examples": [
+              "/projects/recipe-box/sessions/0b6f…"
+            ],
+            "title": "Open"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundResponseSchema.b67cf98.NamedSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project it is of; null where it is of none"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "token": {
+            "description": "The thing as `<dimension>:<key>`, which a view's focus and every data tool take",
+            "examples": [
+              "psession:0b6f…"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "kind",
+          "kind_name",
+          "name",
+          "project",
+          "state",
+          "first_call",
+          "last_call",
+          "cost",
+          "open"
+        ],
+        "title": "FoundThingSchema",
+        "type": "object"
+      },
+      "FoundResponseSchema.b67cf98.NamedSchema": {
+        "description": "A value named: its token and its label.",
+        "properties": {
+          "label": {
+            "examples": [
+              "code-writer · Review phase 3"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "token": {
+            "description": "As `<dimension>:<key>`",
+            "examples": [
+              "conversation:0b6f…"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label"
+        ],
+        "title": "NamedSchema",
         "type": "object"
       },
       "HaltSettingsSchema.c4ded92": {
@@ -37501,6 +37777,157 @@
           }
         ],
         "summary": "Answer a series' events strip from the record at the query: the events in each of its points, by their kind, and those that count as errors; asked apart from the series, so that it never holds the chart up.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/dashboard/things": {
+      "get": {
+        "description": "Returns:     200: The things found     400: No words, or a kind no thing is of     401: No one is signed in     403: The caller lacks the editor role     404: No project is at the project named     409: A read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
+        "operationId": "get__api_dashboard_things",
+        "parameters": [
+          {
+            "description": "A name, a key, a card or a number: every word, the case aside, held by a thing's name or key, or the words a card or a number whole",
+            "in": "query",
+            "name": "words",
+            "required": true,
+            "schema": {
+              "description": "A name, a key, a card or a number: every word, the case aside, held by a thing's name or key, or the words a card or a number whole",
+              "examples": [
+                "Scale the recipes"
+              ],
+              "minLength": 1,
+              "title": "Words",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The kind of thing alone, a dimension a view opens on as `f=`; every kind where none is given",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The kind of thing alone, a dimension a view opens on as `f=`; every kind where none is given",
+              "examples": [
+                "psession"
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "The things of one project alone: its id, its folder or its token; every project's where none is given",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The things of one project alone: its id, its folder or its token; every project's where none is given",
+              "examples": [
+                "recipe-box"
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the things from the last, and says so in `cut`",
+            "in": "query",
+            "name": "budget",
+            "required": false,
+            "schema": {
+              "default": 16384,
+              "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the things from the last, and says so in `cut`",
+              "maximum": 16384,
+              "minimum": 1,
+              "title": "Budget",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundResponseSchema.b67cf98"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Find things by words, as a data tool finds them: a project, a Session of Pilot's, a work item's run by its title or its number among its project's items, and a unit of each kind of work, by its name, its key, its card or its number, of one kind or one project where asked. At most 10, those the words are whole first, each with its token, its kind, its name, its project, whether it runs or ended, its first and last call and their cost, and its page in the app; its times in the view's zone with their offset, as of the collector's last walk, and how many the words found. Past its budget, 16 KB at most, it cuts the things from the last and names the cut.",
         "tags": [],
         "x-required-role": "editor"
       }

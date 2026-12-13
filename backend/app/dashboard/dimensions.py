@@ -73,10 +73,12 @@ from app.dashboard.facts import (
     version_join,
 )
 from app.models import (
+    Chat,
     Component,
     Item,
     Project,
     Session,
+    SessionKind,
     Transcript,
     Turn,
     WorkUnit,
@@ -146,19 +148,31 @@ _THREADS = Transcript.__table__
 _UNITS = WorkUnit.__table__
 _PROJECTS = Project.__table__
 _ITEMS = Item.__table__
+_CHATS = Chat.__table__
+_SESSION_KINDS = SessionKind.__table__
 
-_PAGES = literal("/projects/", Text) + func.coalesce(
+_FOLDER = func.coalesce(
     _PROJECTS.c.slug, literal("draft-", Text) + cast(_PROJECTS.c.number, Text)
 )
-"""A project's page in the app, at its folder as `app.engine.paths.folder`
-names it: its slug, else `draft-<number>`."""
+"""A project's folder as `app.engine.paths.folder` names it: its slug, else
+`draft-<number>`."""
+
+_PAGES = literal("/projects/", Text) + _FOLDER
+"""A project's page in the app, at its folder."""
 
 _PROJECT = Thing(
     key=_PROJECTS.c.id,
     ended=_PROJECTS.c.state_code == ProjectState.FINISHED.value,
+    name=func.coalesce(_PROJECTS.c.name, _FOLDER),
+    at=_PROJECTS.c.created_at,
     page=_PAGES,
+    texts=(_FOLDER,),
+    card=_PROJECTS.c.ticket,
+    project=_PROJECTS.c.id,
 )
-"""A project has ended once it is finished; its page is its timeline."""
+"""A project has ended once it is finished; its page is its timeline. It
+is named by its name, its folder where it has none yet, and found by
+either or by its card."""
 
 
 def _session_page(under: str) -> ColumnElement[Any]:
@@ -170,6 +184,37 @@ def _session_page(under: str) -> ColumnElement[Any]:
         + cast(_SESSIONS.c.id, Text)
     )
 
+
+def _words(first: str, *rest: ColumnElement[Any] | str) -> ColumnElement[Any]:
+    """The words one after the other, none where any is none."""
+    written: ColumnElement[Any] = literal(first, Text)
+    for part in rest:
+        written = written + (part if isinstance(part, str) else cast(part, Text))
+    return written
+
+
+def _name_of_session(
+    of_an_item: ColumnElement[bool],
+    seq: ColumnElement[Any],
+    title: ColumnElement[Any],
+    chat: ColumnElement[Any],
+    kind: ColumnElement[Any],
+) -> ColumnElement[Any]:
+    """A Session's name: its work item's number and title where it runs
+    one, a chat's kind, else its kind's name."""
+    return case(
+        (of_an_item, func.concat_ws(" ", _words("#", seq), title)),
+        *((chat == one.value, _chat_name(one)) for one in ChatKind),
+        else_=kind,
+    )
+
+
+def _of_its_item(column: ColumnElement[Any]) -> ColumnElement[Any]:
+    """The `column` of the work item a Session runs, which has its id."""
+    return select(column).where(_ITEMS.c.id == _SESSIONS.c.id).scalar_subquery()
+
+
+_SEQ = _of_its_item(_ITEMS.c.seq)
 
 _SESSION = Thing(
     key=_SESSIONS.c.id,
@@ -188,10 +233,25 @@ _SESSION = Thing(
         ),
         (_SESSIONS.c.kind_code == "conversation", _session_page("conversations")),
     ),
+    name=_name_of_session(
+        _SEQ.is_not(None),
+        _SEQ,
+        _of_its_item(_ITEMS.c.title),
+        select(cast(_CHATS.c.kind_code, Text))
+        .where(_CHATS.c.id == _SESSIONS.c.id)
+        .scalar_subquery(),
+        select(_SESSION_KINDS.c.name)
+        .where(_SESSION_KINDS.c.code == _SESSIONS.c.kind_code)
+        .scalar_subquery(),
+    ),
+    at=_SESSIONS.c.created_at,
+    number=_SEQ,
+    project=_SESSIONS.c.project_id,
 )
 """A Session of Pilot's has ended once it is closed, or once the work item
 it runs, which has its id, is done. A work item's has its session log for
-its page, and a conversation's its transcript; a chat's has none."""
+its page, and a conversation's its transcript; a chat's has none. A work
+item's is found by its title or by its number among its project's items."""
 
 _SESSION_START = Start(
     path=lambda row: row.to("session").c.created_at,
@@ -254,24 +314,14 @@ def _two(yes: str, no: str) -> tuple[Value, Value]:
     return (Value("1", yes), Value("0", no))
 
 
-def _words(first: str, *rest: ColumnElement[Any] | str) -> ColumnElement[Any]:
-    """The words one after the other, none where any is none."""
-    written: ColumnElement[Any] = literal(first, Text)
-    for part in rest:
-        written = written + (part if isinstance(part, str) else cast(part, Text))
-    return written
-
-
 def _session_name(row: Row) -> ColumnElement[Any]:
     item = row.to("item")
-    chat = cast(row.to("chat").c.kind_code, Text)
-    return case(
-        (
-            item.c.id.is_not(None),
-            func.concat_ws(" ", _words("#", item.c.seq), item.c.title),
-        ),
-        *((chat == kind.value, _chat_name(kind)) for kind in ChatKind),
-        else_=row.to("session_kind").c.name,
+    return _name_of_session(
+        item.c.id.is_not(None),
+        item.c.seq,
+        item.c.title,
+        cast(row.to("chat").c.kind_code, Text),
+        row.to("session_kind").c.name,
     )
 
 
@@ -904,8 +954,12 @@ def kind_dimension(kind: WorkUnitKind, key: str, below: str, hops: int) -> Dimen
         thing=Thing(
             key=_UNITS.c.id,
             ended=_UNITS.c.ended_at.is_not(None),
+            name=_UNITS.c.title,
+            at=_UNITS.c.started_at,
             kept=_UNITS.c.kind_code == kind.code,
             role=_UNITS.c.role,
+            texts=(_UNITS.c.key,),
+            card=_UNITS.c.card,
         ),
     )
 
