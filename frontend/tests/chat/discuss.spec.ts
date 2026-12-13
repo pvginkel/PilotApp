@@ -261,7 +261,8 @@ test.describe('Discuss', () => {
     await chat.send.click();
     await sent;
     const session = await opened();
-    await expect(chat.messageTexts.getByTestId('reference')).toHaveText('Which tent?');
+    // The link naming nothing is drawn as written.
+    await expect(chat.messageTexts.locator('[data-testid="reference"][data-named="true"]')).toHaveText('Which tent?');
     const [started] = (await chats.list(project)).chats;
     const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
     expect(send).toMatchObject({ message: `Pilot: ${plain} Thanks.` });
