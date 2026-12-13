@@ -73,9 +73,9 @@ PROJECTS_INSTRUCTIONS = (
     " and how it went, and the index of where each repository of the fleet"
     " sits, start a project, and talk to Pilot about one. Load the skill"
     " `kubecoder:pilot-usage` before you use them: it maps a project's files"
-    " and says which of them answers which question. A link of"
-    " Pilot's, `https://<stage>/projects/<folder>/<path>`, names a project by its"
-    " folder and a thing of it by its path: hand it to any tool that asks for a"
+    " and says which of them answers which question. A link of Pilot's,"
+    " `https://<stage>/projects/<folder>/<path>`, names a project by its folder"
+    " and a thing of it by its path: hand it to any tool that asks for a"
     " project, and to `read_file` for the file that holds the thing."
 )
 

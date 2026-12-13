@@ -1116,8 +1116,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
     @mcp.tool()
     async def get_project(ctx: Call, project: ProjectRef) -> ProjectHead:
         """Read the head of a project Pilot manages, by its id, its folder or
-        a link:
-        its state and status, whether auto pilot is on, whether it is
+        a link: its state and status, whether auto pilot is on, whether it is
         unattended, Pilot creating, finishing and archiving it itself, both as
         they stood at its finish once it is finished, its members' handles,
         where its plan stands, its work items that run, each with its number,
@@ -1157,9 +1156,8 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         ] = LIST_LIMIT_DEFAULT,
     ) -> Items:
         """List the items of a project Pilot manages, by its id, its folder or
-        a link,
-        in the order they were added: the index of its `timeline.json`. It
-        lists the open items alone unless `open` is false. Returns `{items,
+        a link, in the order they were added: the index of its `timeline.json`.
+        It lists the open items alone unless `open` is false. Returns `{items,
         totalCount, limitHit}`: an item has its `seq`, its number among the
         project's items, its `kind`, its `title`, its `path`, the file
         `read_file` takes, `created_at`, `done_cause`, `for` and `urgent`, and

@@ -2412,16 +2412,14 @@ PROJECTS_SURFACE = {
             "title": "ProjectHead",
             "type": "object",
         },
-        "Read the head of a project Pilot manages, by its id, its folder or a"
-        " link: its"
-        " state and status, whether auto pilot is on, whether it is unattended,"
-        " Pilot creating, finishing and archiving it itself, both as they stood at"
-        " its finish once it is finished, its members' handles, where"
-        " its plan stands, its work items that run, each with its number, title"
-        " and environment, its steps in progress and the time it still takes as"
-        " Pilot's app shows it, the count of its open items and its page in"
-        " Pilot's app. It answers no step or note of the plan and no file's"
-        " content. A project no id, folder or link names is refused.",
+        "Read the head of a project Pilot manages, by its id, its folder or a link: its"
+        " state and status, whether auto pilot is on, whether it is unattended, Pilot"
+        " creating, finishing and archiving it itself, both as they stood at its finish"
+        " once it is finished, its members' handles, where its plan stands, its work"
+        " items that run, each with its number, title and environment, its steps in"
+        " progress and the time it still takes as Pilot's app shows it, the count of"
+        " its open items and its page in Pilot's app. It answers no step or note of the"
+        " plan and no file's content. A project no id, folder or link names is refused.",
     ),
     "list_items": (
         {
@@ -3479,20 +3477,19 @@ PROJECTS_SURFACE = {
             "type": "object",
         },
         _CONVERSATION,
-        "Open a conversation with Pilot about a project Pilot manages, by its id,"
-        " its folder or a link, with your first message: Pilot reads `text` verbatim and"
-        " answers it in a turn of its own, which runs on after the call returns:"
-        " read its reply with `get_response`. On a finished project Pilot answers"
-        " from what it reads and changes"
-        " nothing. Answers the conversation as `get_conversation` does, `{id,"
-        " project, environment, session, opened_at, closed_at, close_cause, turns,"
-        " running}`, its first turn running: hold it by its `id`, which the other"
-        " conversation tools take as `conversation`. It is your environment's: a"
+        "Open a conversation with Pilot about a project Pilot manages, by its id, its"
+        " folder or a link, with your first message: Pilot reads `text` verbatim and"
+        " answers it in a turn of its own, which runs on after the call returns: read"
+        " its reply with `get_response`. On a finished project Pilot answers from what"
+        " it reads and changes nothing. Answers the conversation as `get_conversation`"
+        " does, `{id, project, environment, session, opened_at, closed_at, close_cause,"
+        " turns, running}`, its first turn running: hold it by its `id`, which the"
+        " other conversation tools take as `conversation`. It is your environment's: a"
         " later session there finds it with `list_conversations`, and no other"
-        " environment's session reaches it. Several may be open on one project at"
-        " once. Refused, with nothing opened: a project no id, folder or link names, a"
-        " draft, an archived project, a call whose entry for these tools sends no"
-        " environment, and every call while Pilot is updating.",
+        " environment's session reaches it. Several may be open on one project at once."
+        " Refused, with nothing opened: a project no id, folder or link names, a draft,"
+        " an archived project, a call whose entry for these tools sends no environment,"
+        " and every call while Pilot is updating.",
     ),
     "send": (
         {
@@ -3709,9 +3706,9 @@ PROJECTS_SURFACE = {
                     "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
                     "default": None,
                     "description": (
-                        "The one project whose things to find: its id, its folder, a link"
-                        " of Pilot's to it or to a thing of it, or its token, `project:<id>`."
-                        " Omit for every project's."
+                        "The one project whose things to find: its id, its folder, a"
+                        " link of Pilot's to it or to a thing of it, or its token,"
+                        " `project:<id>`. Omit for every project's."
                     ),
                     "title": "Project",
                 },
