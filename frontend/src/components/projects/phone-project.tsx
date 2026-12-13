@@ -35,7 +35,6 @@ import { goToPlan, isOwnNote, usePlanLanding, type PlanLanding, type PlanPlace }
 import { DRAFT_TABS, PhoneViewContext, PROJECT_TABS, usePhoneTab, type PhoneTab } from '@/hooks/use-phone-tab';
 import { useShownProject } from '@/hooks/use-project-address';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
-import type { QuoteRef } from '@/lib/chat/quotes';
 import { cn } from '@/lib/utils';
 
 interface PhoneProjectProps {
@@ -63,8 +62,8 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
   const unread = useChatDot(projectId);
   const navigate = useNavigate();
   const chatTab = draft ? 'timeline' : 'chat';
-  const discuss = (quote: QuoteRef) => {
-    discussIn(projectId, quote);
+  const discuss = (link: string) => {
+    discussIn(projectId, link);
     show(chatTab);
   };
   const inChat = (place: ChatPlace) => {

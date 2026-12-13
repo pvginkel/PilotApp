@@ -834,8 +834,8 @@ test.describe('On a phone', () => {
     await overlay.discuss.tap();
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', 'path journal.md');
-    await expect(chat.quoteLabel).toHaveText('How the runs go');
+    await expect(chat.chips).toHaveAttribute('data-link', /\/journal$/);
+    await expect(chat.chipLabels).toHaveText('How the runs go');
   });
 
   test('lies over the head and its arrow to the home, which its arrow back gives back to go to another project', async ({

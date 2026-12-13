@@ -137,7 +137,7 @@ test.describe('The Chat tab’s composer', () => {
     await timeline.open(project);
     await read;
     await expect(chat.empty).toBeVisible();
-    await expect(chat.field).toHaveAttribute('placeholder', 'Message Pilot');
+    await expect(chat.field).toHaveAttribute('aria-placeholder', 'Message Pilot');
     await expect(chat.send).toBeDisabled();
     await expect(chat.send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
     await chat.field.fill('  \n ');
@@ -153,7 +153,7 @@ test.describe('The Chat tab’s composer', () => {
     await chat.field.fill('Which tent');
     await chat.field.press('Enter');
     await chat.field.pressSequentially('do we take?');
-    await expect(chat.field).toHaveValue('Which tent\ndo we take?');
+    await chat.expectWords('Which tent\ndo we take?');
     await expect(chat.send).toBeEnabled();
 
     const opened = await chats.opening(project);
@@ -165,8 +165,8 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.standInTexts).toHaveText(['Which tent do we take?']);
     await expect(chat.empty).toHaveCount(0);
     await expect(chat.days).toHaveCount(1);
-    await expect(chat.field).toHaveValue('');
-    await expect(chat.field).toHaveJSProperty('readOnly', false);
+    await chat.expectWords('');
+    await expect(chat.field).not.toHaveAttribute('aria-readonly');
     await expect(chat.field).toBeFocused();
     await expect(chat.send).toBeDisabled();
     await sent;
@@ -182,7 +182,7 @@ test.describe('The Chat tab’s composer', () => {
       [1, 1],
       [1, 0],
     ]);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await expect(chat.field).toBeFocused();
     const [started] = (await chats.list(project)).chats;
     const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
@@ -201,7 +201,7 @@ test.describe('The Chat tab’s composer', () => {
     await chat.send.click();
     await again;
     await expect(chat.field).toBeFocused();
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await expect(chat.messageTexts).toHaveText(['Which tent do we take?', 'And the stove?']);
     await chats.working(session);
     await controller.finish(chats.store, session, 'success', 'The gas one.');
@@ -233,7 +233,7 @@ test.describe('The Chat tab’s composer', () => {
     // The next message is written meanwhile; Ctrl+Enter sends nothing while Pilot answers.
     await chat.field.fill('Only the lakeside ones.');
     await chat.field.press('Control+Enter');
-    await expect(chat.field).toHaveValue('Only the lakeside ones.');
+    await chat.expectWords('Only the lakeside ones.');
     await expect(chat.messages).toHaveCount(1);
 
     await controller.play(chats.store, session, [text('first', 'Three sites so far.')]);
@@ -245,12 +245,12 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.replyEnds).toContainText(['· Stopped']);
     await expect(chat.stop).toHaveCount(0);
     await expect(chat.send).toBeEnabled();
-    await expect(chat.field).toHaveValue('Only the lakeside ones.');
+    await chat.expectWords('Only the lakeside ones.');
 
     // The words written meanwhile go out as the next message of the same chat.
     await chat.send.click();
     await expect(chat.messageTexts).toHaveText(['Survey the campsites.', 'Only the lakeside ones.']);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await expect(chat.field).toBeFocused();
     await chats.working(session);
     await controller.play(chats.store, session, [text('second', 'The lakeside ones, then.')]);
@@ -321,7 +321,7 @@ test.describe('The Chat tab’s composer', () => {
     const sent = chat.acted('send');
     await chat.send.click();
     await expect(chat.messageTexts).toHaveText(['Plan the route.', 'And the tent?']);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await chat.field.pressSequentially('And the stove?');
     await expect(chat.send).toBeDisabled();
     expect(await kept()).toEqual({ [`chat/${project}`]: 'And the tent?\nAnd the stove?' });
@@ -332,7 +332,7 @@ test.describe('The Chat tab’s composer', () => {
 
     await sent;
     await restore();
-    await expect(chat.field).toHaveValue('And the stove?');
+    await chat.expectWords('And the stove?');
     await expect(chat.field).toBeFocused();
     await expect.poll(kept).toEqual({ [`chat/${project}`]: 'And the stove?' });
     await expect(chat.messageTexts).toHaveText(['Plan the route.', 'And the tent?']);
@@ -403,22 +403,22 @@ test.describe('The Chat tab’s composer', () => {
     await chat.field.fill('Which stove?');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?' });
     await page.reload();
-    await expect(chat.field).toHaveValue('Which stove?');
+    await chat.expectWords('Which stove?');
     await timeline.open(other);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await timeline.open(project);
-    await expect(chat.field).toHaveValue('Which stove?');
+    await chat.expectWords('Which stove?');
 
     // A send on its way, the server's answer two seconds off: out of the field, in the browser still.
     const opened = await chats.opening(project);
     const restore = await slowNetwork(page, 2_000);
     await chat.send.click();
     await expect(chat.standInTexts).toHaveText(['Which stove?']);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?' });
     await restore();
     await page.reload();
-    await expect(chat.field).toHaveValue('Which stove?');
+    await chat.expectWords('Which stove?');
     const session = await opened();
     await expect(chat.messageTexts).toHaveText(['Which stove?']);
     await controller.finish(chats.store, session, 'success', 'The gas one.');
@@ -434,7 +434,7 @@ test.describe('The Chat tab’s composer', () => {
       [2, 1],
       [2, 0],
     ]);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     expect(await kept()).toEqual({});
     await chats.working(session);
     await controller.finish(chats.store, session, 'success', 'The gas one.');
@@ -466,13 +466,13 @@ test.describe('The Chat tab’s composer', () => {
     await chat.send.click();
     await expect(chat.standInTexts).toHaveText(['Which stove?']);
     await expect(chat.empty).toHaveCount(0);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await chat.field.pressSequentially('And which pan?');
-    await expect(chat.field).toHaveValue('And which pan?');
+    await chat.expectWords('And which pan?');
     await toastHelper.expectErrorToast(`Cannot send a message to Pilot in ${name} because Pilot is updating`);
     await expect(chat.standIns).toHaveCount(0);
     await expect(chat.messages).toHaveCount(0);
-    await expect(chat.field).toHaveValue('Which stove?\nAnd which pan?');
+    await chat.expectWords('Which stove?\nAnd which pan?');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?\nAnd which pan?' });
     await restore();
     await expect(chat.empty).toBeVisible();
@@ -483,7 +483,7 @@ test.describe('The Chat tab’s composer', () => {
     const opened = await chats.opening(project);
     await chat.send.click();
     const session = await opened();
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await expect(chat.messageTexts).toHaveText(['Which stove? And which pan?']);
     await controller.finish(chats.store, session, 'success', 'The gas one.');
   });
@@ -505,7 +505,7 @@ test.describe('The Chat tab’s composer', () => {
     await projects.transition(project, 'archived');
     await expect(chat.archived).toHaveText(ARCHIVED);
     await expect(chat.field).toBeDisabled();
-    await expect(chat.field).toHaveValue('Shall we go after all?');
+    await chat.expectWords('Shall we go after all?');
     await expect(chat.send).toBeDisabled();
 
     // Opened again, it reads the same.

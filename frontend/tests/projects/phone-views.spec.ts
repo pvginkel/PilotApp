@@ -474,11 +474,12 @@ test.describe('Views on a phone', () => {
     await timeline.item(trip).card.open.tap();
     await overlay.attachmentChip(notes).tap();
     await expect(overlay.title).toHaveText('Tent notes');
-    const quote = await overlay.discuss.getAttribute('data-quote');
+    const link = await overlay.discuss.getAttribute('data-link');
     await overlay.discuss.tap();
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', quote!);
+    await expect(chat.chips).toHaveAttribute('data-link', link!);
+    await expect(chat.chipLabels).toHaveText('Tent notes');
     await expect(page).toHaveURL(projectAddress(id));
 
     await page.goBack();
@@ -528,7 +529,7 @@ test.describe('Views on a phone', () => {
     await sessionLog.discuss.tap();
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${work}`);
+    await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(id, work)).link);
   });
 
   test('the Documents tab’s project document, handbook and journal rows open as views over it, the arrow back showing the tab', async ({

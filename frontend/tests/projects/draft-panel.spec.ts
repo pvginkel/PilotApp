@@ -191,7 +191,7 @@ test.describe('The Draft tab', () => {
     await overlay.discuss.click();
     await expect(page).toHaveURL(projectAddress(id));
     await expect(overlay.root).toHaveCount(0);
-    await expect(definitionChat.quote).toHaveAttribute('data-quote', `path attachments/${batch}/handover.md`);
+    await expect(definitionChat.chips).toHaveAttribute('data-link', new RegExp(`/attachments/${batch}/handover\\.md$`));
     await expect(definitionChat.field).toBeFocused();
   });
 
@@ -251,7 +251,7 @@ test.describe('The Draft tab', () => {
 });
 
 test.describe('A draft’s ask and its definition chat', () => {
-  test('Discuss quotes the ask into the definition chat’s composer, the focus in its field; sent, the quote’s chip goes back to the ask in the Draft tab, its section’s heading at the top', async ({
+  test('Discuss puts the ask’s link into the definition chat’s composer as a chip, the focus in its field; sent, the link drawn as the ask’s name goes back to the ask in the Draft tab, its section’s heading at the top', async ({
     people,
     projects,
     projectHead,
@@ -266,34 +266,38 @@ test.describe('A draft’s ask and its definition chat', () => {
     await projects.endTurn(id);
     await projectHead.open(id);
 
-    // Two decisions under one heading are numbered among the draft's decisions.
-    for (const [block, label] of [
-      ['D2', `Decision 2 · ${title}`],
-      ['D3', `Decision 3 · ${title}`],
-    ]) {
-      await panel.draftBlock(block!).discuss.click();
-      await expect(definitionChat.quoteLabel).toHaveText(label!);
-    }
+    // An ask with no section of its own is named by the draft's title and its id; a second Discuss
+    // puts its chip before the first, and a chip's cross leaves it out.
+    await panel.draftBlock('D2').discuss.click();
+    await panel.draftBlock('D3').discuss.click();
+    await expect(definitionChat.chipLabels).toHaveText([`${title} · D3`, `${title} · D2`]);
+    await definitionChat.chipRemoves.first().click();
+    await definitionChat.chipRemoves.first().click();
+    await expect(definitionChat.chips).toHaveCount(0);
+    await expect(definitionChat.field).toBeFocused();
 
     const sleep = panel.draftBlock('D1');
     await expect(sleep.discuss).toHaveAttribute('title', 'Discuss: quote this block into the project’s chat');
     await sleep.discuss.click();
-    await expect(definitionChat.quote).toHaveAttribute('data-quote', 'block project.md/D1');
-    await expect(definitionChat.quoteLabel).toHaveText(`Where do we sleep? · ${title}`);
+    await expect(definitionChat.chips).toHaveAttribute('data-link', /\/project\/blocks\/D1-where-do-we-sleep$/);
+    await expect(definitionChat.chipLabels).toHaveText('Where do we sleep?');
     await expect(definitionChat.field).toBeFocused();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
 
     const opened = await chats.opening(id, folder);
-    await definitionChat.field.fill('A tent, surely?');
+    await definitionChat.field.pressSequentially('A tent, surely?');
+    const link = await definitionChat.chips.getAttribute('data-link');
     const sent = definitionChat.acted('send');
     await definitionChat.send.click();
     await sent;
     await opened();
-    await expect(definitionChat.quotes).toHaveCount(1);
-    await expect(definitionChat.quote).toHaveCount(0);
+    const reference = definitionChat.messageTexts.getByTestId('reference');
+    await expect(reference).toHaveAttribute('data-ref', link!);
+    await expect(reference).toHaveText('Where do we sleep?');
+    await expect(definitionChat.chips).toHaveCount(0);
 
     await panel.documentsTab.click();
-    await definitionChat.quotes.click();
+    await reference.click();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(sleep.root).toHaveClass(/\bflash\b/);
     await expect(sleep.root).toHaveCSS('animation-name', 'jump');
@@ -418,7 +422,7 @@ test.describe('A draft’s panel at the narrow width', () => {
     await panel.draftBlock('D1').discuss.click();
     await expect(panel.root).toBeVisible();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
-    await expect(definitionChat.quote).toHaveAttribute('data-quote', 'block project.md/D1');
+    await expect(definitionChat.chips).toHaveAttribute('data-link', /\/project\/blocks\/D1(-|$)/);
     await expect(definitionChat.field).toBeFocused();
   });
 });

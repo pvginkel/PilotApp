@@ -77,9 +77,9 @@ test.describe('The plus', () => {
     expect((await projects.list()).filter((tab) => tab.member)).toEqual([]);
 
     await projectList.newProject.click();
-    await expect(definitionChat.field).toHaveValue('Let us plan the summer trip.');
+    await definitionChat.expectWords('Let us plan the summer trip.');
     await page.reload();
-    await expect(definitionChat.field).toHaveValue('Let us plan the summer trip.');
+    await definitionChat.expectWords('Let us plan the summer trip.');
     expect((await projects.list()).filter((tab) => tab.member)).toEqual([]);
   });
 
@@ -110,8 +110,8 @@ test.describe('The plus', () => {
     await expect(definitionChat.standInTexts).toHaveText(['Let us plan the summer trip.']);
     await expect(definitionChat.days).toHaveCount(1);
     await expect(definitionChat.empty).toHaveCount(0);
-    await expect(definitionChat.field).toHaveValue('');
-    await expect(definitionChat.field).toHaveJSProperty('readOnly', true);
+    await definitionChat.expectWords('');
+    await expect(definitionChat.field).toHaveAttribute('aria-readonly', 'true');
     await expect(page).toHaveURL('/projects/draft-new');
     expect(await kept()).toEqual({ 'chat/new-project': 'Let us plan the summer trip.' });
     const id = (await created).fields!.project as string;
@@ -140,7 +140,7 @@ test.describe('The plus', () => {
     ]);
     await expect(definitionChat.empty).toHaveCount(0);
     await expect(definitionChat.stop).toBeVisible();
-    await expect(definitionChat.field).toHaveValue('');
+    await definitionChat.expectWords('');
     await expect(definitionChat.field).toBeFocused();
     expect((await chats.list(id)).chats.map((chat) => chat.kind)).toEqual(['definition']);
 
@@ -150,7 +150,7 @@ test.describe('The plus', () => {
 
     // The plus's chat starts empty again: what was sent left it.
     await projectList.newProject.click();
-    await expect(definitionChat.field).toHaveValue('');
+    await definitionChat.expectWords('');
     await controller.finish(chats.store, session, 'success', 'Noted.');
   });
 
@@ -188,9 +188,9 @@ test.describe('The plus', () => {
     await expect(definitionChat.empty).toBeVisible();
     await expect(definitionChat.standInTexts).toHaveCount(0);
     await expect(definitionChat.field).toBeFocused();
-    await expect(definitionChat.field).toHaveJSProperty('readOnly', false);
+    await expect(definitionChat.field).not.toHaveAttribute('aria-readonly');
     await page.keyboard.type('And the winter one.');
-    await expect(definitionChat.field).toHaveValue('And the winter one.');
+    await definitionChat.expectWords('And the winter one.');
     await expect(projectList.tab('New project', projectList.mine)).toHaveCount(1);
     await definitionChat.field.fill('');
 
@@ -218,11 +218,11 @@ test.describe('The plus', () => {
     await definitionChat.field.fill('Which stove?');
     await definitionChat.send.click();
     await expect(definitionChat.standInTexts).toHaveText(['Which stove?']);
-    await expect(definitionChat.field).toHaveValue('');
+    await definitionChat.expectWords('');
     await toastHelper.expectErrorToast('Cannot send a message to Pilot in the untitled project because Pilot is updating');
     await restore();
     await expect(definitionChat.standIns).toHaveCount(0);
-    await expect(definitionChat.field).toHaveValue('Which stove?');
+    await definitionChat.expectWords('Which stove?');
     await expect(definitionChat.field).toBeEditable();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pilot.unsent')!) as object)).toEqual({ 'chat/new-project': 'Which stove?' });
     await expect(page).toHaveURL('/projects/draft-new');

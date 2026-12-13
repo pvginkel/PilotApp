@@ -350,7 +350,7 @@ test.describe('A wait’s done line on a phone', () => {
     await item.wait.note.tap();
     await item.lineMenuDiscuss.tap();
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${wait}`);
+    await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(id, wait)).link);
   });
 });
 

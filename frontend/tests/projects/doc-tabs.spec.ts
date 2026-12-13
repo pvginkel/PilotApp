@@ -507,7 +507,7 @@ test.describe('Documents in tabs', () => {
     await expect(overlay.root).toHaveCount(0);
     await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(projectAddress(id));
-    await expect(definitionChat.quote).toBeVisible();
+    await expect(definitionChat.chips).toBeVisible();
   });
 });
 

@@ -87,7 +87,7 @@ test.describe('In the chat', () => {
     await stove.inChat.click();
     await letGo;
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveCount(0);
+    await expect(chat.chips).toHaveCount(0);
     await expect(chat.messageTexts).toHaveText(['Gas for the stove.', 'And the dome.']);
     await expect(chat.messageTexts.first()).toHaveClass(/\bflash\b/);
     await expect(chat.messageTexts.first()).toHaveCSS('animation-name', 'jump');

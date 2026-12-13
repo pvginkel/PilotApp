@@ -59,7 +59,7 @@ function topMost(): OpenThing | undefined {
 }
 
 function inTextField(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('input, textarea, [contenteditable="true"]') !== null;
+  return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea') !== null);
 }
 
 /** Listens for the shell's keys while the shell is mounted; `?` calls `onKeysList`. */

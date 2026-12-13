@@ -31,7 +31,6 @@
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfAttachment, quoteOfItem } from '@/components/chat/discuss-quotes';
 import { AttachmentBody, AttachmentTitles } from '@/components/overlay/attachment-overlay';
 import { Clarifications } from '@/components/overlay/clarification';
 import { useClarificationBox } from '@/components/overlay/clarification-box';
@@ -94,7 +93,7 @@ export function DocumentOverlay({ projectId, project, documentId, block, attachm
       <Overlay
         showing={`attachment ${attachment}`}
         titles={headed && shown && <AttachmentTitles item={headed} attachment={shown} document={{ documentId }} />}
-        acts={shown && <DiscussButton quote={quoteOfAttachment(shown)} testId="overlay.discuss" />}
+        acts={shown && <DiscussButton link={shown.link} testId="overlay.discuss" />}
         foot={null}
         onClose={close}
       >
@@ -133,7 +132,7 @@ function Acts({ item }: { item: ItemDocument }) {
       {item.job !== null && <JobOn job={item.job} testId="overlay.job" />}
       {item.done?.undo && <Undo itemId={item.id} testId="overlay.undo" />}
       {item.text !== null && <CopyButton text={item.text} title="Copy the document’s text" testId="overlay.copy" />}
-      <DiscussButton quote={quoteOfItem(item)} testId="overlay.discuss" />
+      <DiscussButton link={item.link} testId="overlay.discuss" />
     </>
   );
 }

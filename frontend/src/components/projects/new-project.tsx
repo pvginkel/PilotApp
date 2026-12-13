@@ -119,7 +119,7 @@ function NewComposer({ moving, onDraft }: NewComposerProps) {
   const { text, change, leave } = useUnsentText(UNSENT);
   const start = useStartProject();
   const navigate = useNavigate();
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLDivElement>(null);
   const words = text.trim();
   const sendable = !start.pending && !moving && words !== '';
 
@@ -131,7 +131,7 @@ function NewComposer({ moving, onDraft }: NewComposerProps) {
   const send = () => {
     field.current!.focus();
     if (!sendable) return;
-    const standIn = standInFor(NEW_PROJECT, words, null);
+    const standIn = standInFor(NEW_PROJECT, words);
     const left = leave();
     void start.act(words).then((draft) => {
       if (draft === null) {

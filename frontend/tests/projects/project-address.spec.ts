@@ -103,7 +103,7 @@ test.describe("A project's address", () => {
     await expect(page).toHaveURL(projectAddress(id));
     await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
     expect(await docTabs.keys()).toEqual([`document ${trip}`]);
-    await expect(chat.field).toHaveValue('Which stove?');
+    await chat.expectWords('Which stove?');
     const kept = await page.evaluate(() => ({
       lines: Object.keys((JSON.parse(localStorage.getItem('pilot')!) as { lines: Record<string, unknown> }).lines),
       unsent: Object.keys(JSON.parse(localStorage.getItem('pilot.unsent')!) as Record<string, unknown>),

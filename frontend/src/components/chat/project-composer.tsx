@@ -2,24 +2,22 @@
  * The Chat tab's composer, the shared one (composer.tsx) with the project chat's own over it. Pilot
  * answers in it, and Stop shows in every member's composer whoever sent the message. A message with
  * no chat open starts one, which the tab shows where it opens. Its words are kept by the project,
- * under `chat/<project id>` (use-discuss.ts). What Discuss quoted stands over the field as a chip,
- * with its remove, kept in the browser beside the words until the server takes its message, and
- * goes out as its tag before the words (F38.3, F39.3); Discuss puts the focus in the field, once
- * nothing lies over it. In an archived project it takes no message, and says why (F128.5); the
- * server refuses one all the same. In a draft it lies over the definition chat, in the timeline's
- * column (F46.1), and so does a new project's, whose box its first send wires (`new-project.tsx`),
- * its field waiting from that send until the draft shows.
+ * under `chat/<project id>` (use-discuss.ts), the chips Discuss put at the field's start among them
+ * as their links (F39.3); Discuss puts the focus in the field, at its end, once nothing lies over
+ * it. In an archived project it takes no message, and says why (F128.5); the server refuses one all
+ * the same. In a draft it lies over the definition chat, in the timeline's column (F46.1), and so
+ * does a new project's, whose box its first send wires (`new-project.tsx`), its field waiting from
+ * that send until the draft shows.
  */
 
 import { useEffect, useRef } from 'react';
 import { useSendMessage, useStopChat } from '@/hooks/use-chats';
-import { composerField, focusTaken, useDiscussed } from '@/hooks/use-discuss';
+import { composerField, focusTaken, useDiscussFocus } from '@/hooks/use-discuss';
 import { useArchived } from '@/hooks/use-projects';
-import { useSendOnWay } from '@/hooks/use-stand-ins';
 import type { ChatHome } from './chat-empty-state';
+import { focusAtEnd } from './chat-field';
 import { Composer } from './composer';
 import { PILOT } from './party';
-import { ComposerQuote } from './quote-chip';
 
 interface ProjectComposerProps {
   projectId: string;
@@ -36,41 +34,29 @@ interface ProjectComposerProps {
 }
 
 export function ProjectComposer({ projectId, home, answering, onSent, onDiscussed, covered }: ProjectComposerProps) {
-  const chatKey = composerField(projectId);
-  const discussed = useDiscussed(projectId);
-  const { focus, drop } = discussed;
+  const focus = useDiscussFocus(projectId);
   const sending = useSendMessage(projectId);
   const stopping = useStopChat(projectId);
   const archived = useArchived(projectId);
-  const onWay = useSendOnWay(chatKey);
-  const field = useRef<HTMLTextAreaElement>(null);
-  // The quote of the message on its way stands with it.
-  const quote = discussed.quote === onWay?.quote ? null : discussed.quote;
+  const field = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!focus || covered) return;
     focusTaken(projectId);
-    field.current!.focus();
+    focusAtEnd(field.current!);
     onDiscussed();
   }, [focus, covered, projectId, onDiscussed]);
 
-  const leaveOut = () => {
-    drop(quote!);
-    field.current!.focus();
-  };
-
   return (
     <Composer
-      chatKey={chatKey}
+      chatKey={composerField(projectId)}
       home={home}
       party={PILOT}
       answering={answering}
       send={sending.act}
       stop={stopping}
       onSent={onSent}
-      onTaken={quote === null ? undefined : () => drop(quote)}
       field={field}
-      quote={quote}
       disabled={archived}
     >
       {archived && (
@@ -78,7 +64,6 @@ export function ProjectComposer({ projectId, home, answering, onSent, onDiscusse
           The project is archived: bring it back to message Pilot.
         </p>
       )}
-      {quote !== null && <ComposerQuote quote={quote} onRemove={leaveOut} />}
     </Composer>
   );
 }

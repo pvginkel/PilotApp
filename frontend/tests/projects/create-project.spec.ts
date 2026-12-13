@@ -441,11 +441,11 @@ test.describe('Create project', () => {
     await expect(docTabs.attachment(packing).root).toBeVisible();
     expect(await docTabs.keys()).toEqual([`attachment ${packing}`]);
     await chat.tab.click();
-    await expect(chat.field).toHaveValue('Which stove?');
+    await chat.expectWords('Which stove?');
     await page.reload();
     await expect(docTabs.attachment(packing).root).toBeVisible();
     expect(await docTabs.keys()).toEqual([`attachment ${packing}`]);
-    await expect(chat.field).toHaveValue('Which stove?');
+    await chat.expectWords('Which stove?');
     // The tab, opened at the draft's name and not showing at Create, is at the slug: no lookup.
     const lookups: string[] = [];
     const looked = (request: { url(): string }) => void (request.url().includes('/api/projects/lookup') && lookups.push(request.url()));

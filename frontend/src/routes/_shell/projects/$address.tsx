@@ -74,7 +74,6 @@ import { knowAt, ShownProjectContext, useProjectIdAt, useShownProject } from '@/
 import { useProjectHead, type ProjectHead as ProjectHeadOf } from '@/hooks/use-projects';
 import { useTimelineItem, type TimelineItem } from '@/hooks/use-timeline';
 import { rememberInBrowser, type DocTab } from '@/lib/browser-state';
-import type { QuoteRef } from '@/lib/chat/quotes';
 import { addressUnder, pathWithin } from '@/lib/project-paths';
 import { readFirst, readProject } from '@/lib/screen-reads';
 
@@ -252,8 +251,8 @@ function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, plan, 
   const toDefinitionChat = () => {
     if (covered) line.show(null);
   };
-  const discuss = (quote: QuoteRef | null) => {
-    discussIn(projectId, quote);
+  const discuss = (link: string) => {
+    discussIn(projectId, link);
     if (draft) toDefinitionChat();
     else panel.show('chat');
   };

@@ -38,7 +38,6 @@ import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent, ty
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, CircleDashed, FileText, MessagesSquare, ScrollText, StickyNote, TriangleAlert, Undo2, X } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfItem } from '@/components/chat/discuss-quotes';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -408,7 +407,7 @@ function MenuLine({ item, job, line }: MenuLineProps) {
             className="btn btn-ghost btn-sm"
             onClick={() => {
               close();
-              discuss(quoteOfItem(item));
+              discuss(item.link);
             }}
             data-testid="timeline.line.menu.discuss"
           >
@@ -456,7 +455,7 @@ function Line({ item, lineFocus, onTap }: LineProps) {
         {!phone && hasBehind(item) && <Open item={item} />}
         {item.done?.undo && <Undo itemId={item.id} testId="timeline.line.undo" />}
         {closes && <LineClose item={item} focus={lineFocus} />}
-        {!phone && <DiscussButton quote={quoteOfItem(item)} testId="timeline.line.discuss" />}
+        {!phone && <DiscussButton link={item.link} testId="timeline.line.discuss" />}
       </span>
       {item.work?.debriefed && <DebriefButton itemId={item.id} testId="timeline.line.debrief" />}
       <LineAttachments item={item} />
@@ -539,7 +538,7 @@ function PilotsLine({ item, pilots, onTap }: PilotsLineProps) {
       )}
       <span className="line-acts">
         {!phone && read && <Open item={item} />}
-        {!phone && <DiscussButton quote={quoteOfItem(item)} testId="timeline.line.discuss" />}
+        {!phone && <DiscussButton link={item.link} testId="timeline.line.discuss" />}
       </span>
       <span className="pilots-slot">
         <PilotsButton pilots={pilots} testId="timeline.line.pilots" />

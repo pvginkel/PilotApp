@@ -1,0 +1,290 @@
+/**
+ * The composer's field (F44.1; the permalinks mockup's composer): plain text and Markdown, holding
+ * the words and, inline, a chip per thing of Pilot's it names (F39.3). A chip is the thing's icon
+ * and its name cut at 40 characters (F186.3), and its cross, *Leave it out*, drops it. Its text is
+ * its words, a line break a newline and a chip the thing's full link, standing apart from the
+ * words by white space, so that the message Send writes carries the link (F38.3); a text put in it
+ * from outside — the words kept in the browser, a chip Discuss puts at its start — is drawn with
+ * each link of this stage's as a chip. A paste brings plain text, each link of this stage's in it a
+ * chip at the caret; a drop brings plain text, and no key makes bold: it is no rich text editor. A
+ * copy or a cut of what is selected in it gives its text, a chip its link. A link that turns out to
+ * name nothing, or what is gone, is its words again. One line at rest, growing to five, then
+ * scrolling, its window whole lines; Enter breaks the line and Ctrl+Enter (Cmd+Enter) sends
+ * (F110). While it has the focus, its parent, the row that holds Send, is kept in view.
+ */
+
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import { ThingIcon } from '@/components/shared/thing-icon';
+import { usePermalink } from '@/hooks/use-permalink';
+import { cutName, NAME, ownLinksIn } from '@/lib/permalinks';
+
+const CHIP = 'chip-ref';
+
+/** What may follow a link in text and leave it whole: white space, or the stop of a sentence and white space. */
+const ENDS_LINK = /^[.,;:!?)]*(?:\s|$)/;
+
+/** A piece of the field's text: words, or a chip's link. */
+type Piece = string | { link: string };
+
+function piecesOf(node: Node): Piece[] {
+  const pieces: Piece[] = [];
+  const walk = (parent: Node) => {
+    for (const child of parent.childNodes) {
+      if (child instanceof Text) pieces.push(child.data.replace(/\u00a0/g, ' '));
+      else if (child instanceof HTMLElement && child.classList.contains(CHIP)) pieces.push({ link: child.dataset.link! });
+      else if (child.nodeName === 'BR') pieces.push('\n');
+      else {
+        // A line the browser made a block of its own.
+        if (/^(DIV|P)$/.test(child.nodeName) && !endsLine(pieces)) pieces.push('\n');
+        walk(child);
+      }
+    }
+  };
+  walk(node);
+  return pieces;
+}
+
+function endsLine(pieces: readonly Piece[]): boolean {
+  const last = pieces.at(-1);
+  return last === undefined || (typeof last === 'string' && last.endsWith('\n'));
+}
+
+/** The pieces as text, each link set apart from the words by white space. */
+function textOf(pieces: readonly Piece[]): string {
+  let text = '';
+  pieces.forEach((piece, index) => {
+    if (typeof piece === 'string') {
+      text += piece;
+      return;
+    }
+    if (text !== '' && !/[\s(]$/.test(text)) text += ' ';
+    text += piece.link;
+    const after = pieces.slice(index + 1).map((each) => (typeof each === 'string' ? each : ' ')).join('');
+    if (!ENDS_LINK.test(after)) text += ' ';
+  });
+  // A line break at the field's end shows no line of its own: the browser writes a second.
+  return text.endsWith('\n') ? text.slice(0, -1) : text;
+}
+
+/** The field's text, as Send writes it. */
+const fieldText = (node: Node) => textOf(piecesOf(node));
+
+function chipFor(link: string): HTMLElement {
+  const chip = document.createElement('span');
+  chip.className = CHIP;
+  chip.contentEditable = 'false';
+  chip.dataset.link = link;
+  chip.dataset.testid = 'chat.composer.chip';
+  return chip;
+}
+
+/** `text` as the field holds it: its words, each link of this stage's a chip. */
+function nodesOf(text: string): Node[] {
+  const nodes = ownLinksIn(text).map((piece) => (piece.own ? chipFor(piece.text) : document.createTextNode(piece.text)));
+  if (text.endsWith('\n')) nodes.push(document.createTextNode('\n'));
+  return nodes;
+}
+
+const chipsIn = (field: HTMLElement) => [...field.querySelectorAll<HTMLElement>(`.${CHIP}`)];
+
+/** Puts the focus in the field, the caret at its end. */
+export function focusAtEnd(field: HTMLElement): void {
+  field.focus();
+  const range = document.createRange();
+  range.selectNodeContents(field);
+  range.collapse(false);
+  const selection = getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/** Each chip's key, for its portal. */
+const keys = new WeakMap<HTMLElement, number>();
+let lastKey = 0;
+const keyOf = (chip: HTMLElement) => {
+  if (!keys.has(chip)) keys.set(chip, ++lastKey);
+  return keys.get(chip)!;
+};
+
+interface ChatFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  onSend: () => void;
+  label: string;
+  placeholder: string;
+  /** It takes no message. */
+  disabled?: boolean;
+  /** It takes no typing for now and keeps the focus: the chat's message on its way. */
+  readOnly?: boolean;
+  testId: string;
+  ref?: Ref<HTMLDivElement>;
+}
+
+export function ChatField({ value, onChange, onSend, label, placeholder, disabled = false, readOnly = false, testId, ref }: ChatFieldProps) {
+  const field = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => field.current!, []);
+  const [chips, setChips] = useState<readonly HTMLElement[]>([]);
+  /** The text the field holds as last drawn or edited: a value other than it comes from outside. */
+  const held = useRef<string | null>(null);
+  const blocked = disabled || readOnly;
+
+  useLayoutEffect(() => {
+    const element = field.current!;
+    if (held.current !== value) {
+      held.current = value;
+      element.replaceChildren(...nodesOf(value));
+      setChips(chipsIn(element));
+      if (document.activeElement === element) focusAtEnd(element);
+    }
+    if (document.activeElement === element) element.parentElement!.scrollIntoView({ block: 'nearest' });
+  }, [value]);
+
+  // While it waits, nothing the browser would edit in it is taken.
+  useEffect(() => {
+    if (!readOnly) return;
+    const element = field.current!;
+    const refuse = (event: Event) => event.preventDefault();
+    element.addEventListener('beforeinput', refuse);
+    return () => element.removeEventListener('beforeinput', refuse);
+  }, [readOnly]);
+
+  /** The field as edited: its text told, its chips drawn. */
+  const edited = () => {
+    const element = field.current!;
+    const text = fieldText(element);
+    held.current = text;
+    setChips(chipsIn(element));
+    onChange(text);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      onSend();
+    }
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const selection = getSelection()!;
+    if (blocked || selection.rangeCount === 0) return;
+    const nodes = nodesOf(event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const last = nodes.at(-1);
+    nodes.reverse().forEach((node) => range.insertNode(node));
+    if (last !== undefined) range.setEndAfter(last);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    edited();
+  };
+
+  const onCopy = (event: ClipboardEvent<HTMLDivElement>) => {
+    const selection = getSelection()!;
+    if (selection.rangeCount === 0 || selection.isCollapsed) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', fieldText(selection.getRangeAt(0).cloneContents()));
+  };
+
+  const onCut = (event: ClipboardEvent<HTMLDivElement>) => {
+    onCopy(event);
+    if (blocked || !event.defaultPrevented) return;
+    getSelection()!.deleteFromDocument();
+    edited();
+  };
+
+  // With the space after it, which Discuss put there.
+  const leaveOut = (chip: HTMLElement) => {
+    const after = chip.nextSibling;
+    if (after instanceof Text && after.data.startsWith(' ')) after.deleteData(0, 1);
+    chip.remove();
+    edited();
+    focusAtEnd(field.current!);
+  };
+
+  /** A chip whose link names nothing, or what is gone: its link as words, the caret kept where it stood. */
+  const unchip = (chip: HTMLElement) => {
+    if (!chip.isConnected) return;
+    const selection = getSelection()!;
+    const caret = selection.rangeCount === 0 ? null : selection.getRangeAt(0).cloneRange();
+    chip.replaceWith(chip.dataset.link!);
+    if (caret !== null && document.activeElement === field.current) {
+      selection.removeAllRanges();
+      selection.addRange(caret);
+    }
+    edited();
+  };
+
+  return (
+    <>
+      <div
+        ref={field}
+        className="field chat-field"
+        contentEditable={disabled ? false : 'plaintext-only'}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={label}
+        aria-placeholder={placeholder}
+        aria-disabled={disabled || undefined}
+        aria-readonly={readOnly || undefined}
+        data-empty={value === '' || undefined}
+        data-survives-reload
+        data-testid={testId}
+        onInput={edited}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        onCopy={onCopy}
+        onCut={onCut}
+      />
+      {chips.map((chip) =>
+        createPortal(
+          <ChipBody link={chip.dataset.link!} onLeaveOut={() => leaveOut(chip)} onUnnamed={() => unchip(chip)} disabled={blocked} />,
+          chip,
+          keyOf(chip),
+        ),
+      )}
+    </>
+  );
+}
+
+interface ChipBodyProps {
+  link: string;
+  onLeaveOut: () => void;
+  /** Its link names nothing, or what is gone. */
+  onUnnamed: () => void;
+  disabled: boolean;
+}
+
+/** A chip's icon, name and cross; while its link is read, its link stands for the name. */
+function ChipBody({ link, onLeaveOut, onUnnamed, disabled }: ChipBodyProps) {
+  const read = usePermalink(link);
+  const named = read?.thing && !read.thing.gone ? read.thing : null;
+  const unnamed = read !== undefined && named === null;
+  useEffect(() => {
+    if (unnamed) onUnnamed();
+  });
+  return (
+    <>
+      {named !== null && <ThingIcon thing={named} className="icon" />}
+      <span className="label" title={named?.name ?? link} data-testid="chat.composer.chip.label">
+        {named === null ? cutName(link, NAME) : cutName(named.name, NAME)}
+      </span>
+      <button
+        type="button"
+        className="chip-x"
+        tabIndex={-1}
+        disabled={disabled}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onLeaveOut}
+        title="Leave it out"
+        aria-label="Leave it out"
+        data-testid="chat.composer.chip.remove"
+      >
+        <X className="icon" aria-hidden="true" />
+      </button>
+    </>
+  );
+}

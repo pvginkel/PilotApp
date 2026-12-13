@@ -1,40 +1,28 @@
 /**
  * Discuss (F39): one chat per project, whichever Discuss opens it (F39.4). Discuss on an item, a
- * block, a file's overlay or a session log opens the side panel on the Chat tab, on top, with what
- * it quotes in the composer, until the message carrying it is sent or the quote is dropped (F39.3);
- * the project's head has no Discuss (F39.2). In a draft, Discuss takes its definition chat in the
- * timeline's place instead (F46.1). Either asks for the focus in the composer's field. The quote is
- * kept by the project in the browser's storage, beside the composer's unsent words, until the
- * message carrying it is sent or it is dropped (F133): a reload finds it over the words it is about.
+ * block, a file's overlay or a session log opens the side panel on the Chat tab, on top, the
+ * thing's full link at the start of the composer's field, drawn there as a chip, a second Discuss
+ * adding a second before it (F39.3); the project's head has no Discuss (F39.2). In a draft, Discuss
+ * takes its definition chat in the timeline's place instead (F46.1). Either asks for the focus in
+ * the composer's field. The link is among the composer's unsent words, which the browser keeps
+ * (F133): a reload finds its chip where it stood.
  */
 
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { keepUnsentQuote, unsentQuote } from '@/lib/browser-state';
-import type { QuoteRef } from '@/lib/chat/quotes';
+import { putUnsentFirst } from '@/hooks/use-unsent-text';
 
-/** The project's composer's field, which keys its unsent words and its quote in the browser. */
+/** The project's composer's field, which keys its unsent words in the browser. */
 export const composerField = (projectId: string): string => `chat/${projectId}`;
 
-interface Discussed {
-  /** What the composer quotes. */
-  quote: QuoteRef | null;
-  /** Discuss asked for the focus in the composer's field, which takes it once drawn. */
-  focus: boolean;
-}
-
-let discussed: Record<string, Discussed> = {};
+/** The projects whose composer's field Discuss asked the focus for, which it takes once drawn. */
+let focusing: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
 
-/** The project's, read from the browser at the page's first look. */
-function stateOf(projectId: string): Discussed {
-  discussed[projectId] ??= { quote: unsentQuote(composerField(projectId)), focus: false };
-  return discussed[projectId];
-}
-
-function update(projectId: string, change: Partial<Discussed>): void {
-  const next = { ...stateOf(projectId), ...change };
-  discussed = { ...discussed, [projectId]: next };
-  if (change.quote !== undefined) keepUnsentQuote(composerField(projectId), next.quote);
+function setFocusing(projectId: string, asked: boolean): void {
+  const next = new Set(focusing);
+  if (asked) next.add(projectId);
+  else next.delete(projectId);
+  focusing = next;
   listeners.forEach((listener) => listener());
 }
 
@@ -43,32 +31,25 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Puts `quote` in the project's composer, none dropping the one there, and asks for the focus in its field. */
-export function discussIn(projectId: string, quote: QuoteRef | null): void {
-  update(projectId, { quote, focus: true });
+/** Puts `link` at the start of the project's composer's field, none putting nothing, and asks for the focus in its field. */
+export function discussIn(projectId: string, link: string | null): void {
+  if (link !== null) putUnsentFirst(composerField(projectId), `${link} `);
+  setFocusing(projectId, true);
 }
 
 /** The composer's field took the focus Discuss asked for. */
 export function focusTaken(projectId: string): void {
-  update(projectId, { focus: false });
+  setFocusing(projectId, false);
 }
 
-/** The project's composer's quote, whether Discuss asks for the focus in its field, and the quote's drop. */
-export function useDiscussed(projectId: string) {
-  const { quote, focus } = useSyncExternalStore(subscribe, () => stateOf(projectId));
-  return {
-    quote,
-    focus,
-    /** Drops `which` where it is still the composer's quote. */
-    drop: (which: QuoteRef) => {
-      if (stateOf(projectId).quote === which) update(projectId, { quote: null });
-    },
-  };
+/** Whether Discuss asks for the focus in the project's composer's field. */
+export function useDiscussFocus(projectId: string): boolean {
+  return useSyncExternalStore(subscribe, () => focusing.has(projectId));
 }
 
-/** Discuss on a project's screens, which the project's route gives: the Chat tab on top, `quote` in its composer. */
-export const DiscussContext = createContext<((quote: QuoteRef) => void) | null>(null);
+/** Discuss on a project's screens, which the project's route gives: the Chat tab on top, the thing's `link` in its composer. */
+export const DiscussContext = createContext<((link: string) => void) | null>(null);
 
-export function useDiscuss(): (quote: QuoteRef) => void {
+export function useDiscuss(): (link: string) => void {
   return useContext(DiscussContext)!;
 }

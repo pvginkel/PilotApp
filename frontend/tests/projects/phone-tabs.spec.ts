@@ -386,14 +386,16 @@ test.describe('The tabs at the bottom on a phone', () => {
 
     await timeline.item(decision).discuss.tap();
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${decision}`);
+    await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(id, decision)).link);
     await expect(chat.field).toBeFocused();
 
     await overlay.open(id, trip);
     await overlay.discuss.tap();
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${trip}`);
+    // A second Discuss puts its chip before the first.
+    await expect(chat.chips).toHaveCount(2);
+    await expect(chat.chips.first()).toHaveAttribute('data-link', (await projects.item(id, trip)).link);
   });
 });
 
@@ -443,14 +445,14 @@ test.describe('A draft’s tabs on a phone', () => {
     await phoneTabs.tab('draft').tap();
     await panel.draftBlock('D1').discuss.tap();
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(definitionChat.quote).toHaveAttribute('data-quote', 'block project.md/D1');
+    await expect(definitionChat.chips).toHaveAttribute('data-link', /\/project\/blocks\/D1(-|$)/);
     await expect(definitionChat.field).toBeFocused();
 
-    await definitionChat.field.fill('A tent, surely?');
+    await definitionChat.field.pressSequentially('A tent, surely?');
     const sent = definitionChat.acted('send');
     await definitionChat.send.tap();
     await sent;
-    await definitionChat.quotes.tap();
+    await definitionChat.messageTexts.getByTestId('reference').tap();
     await expect(phoneTabs.tab('draft')).toHaveAttribute('aria-selected', 'true');
     await expect(panel.draftBlock('D1').root).toHaveClass(/\bflash\b/);
   });

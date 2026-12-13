@@ -18,7 +18,6 @@ import { useContext } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Download, Paperclip } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfAttachment } from '@/components/chat/discuss-quotes';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
@@ -55,7 +54,7 @@ export function AttachmentOverlay({ projectId, attachmentId, itemId }: Attachmen
     <Overlay
       showing={`attachment ${attachmentId}`}
       titles={found && <AttachmentTitles item={found.item} attachment={found.attachment} />}
-      acts={found && <DiscussButton quote={quoteOfAttachment(found.attachment)} testId="overlay.discuss" />}
+      acts={found && <DiscussButton link={found.attachment.link} testId="overlay.discuss" />}
       foot={null}
       onClose={close}
     >

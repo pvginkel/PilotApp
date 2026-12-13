@@ -481,8 +481,8 @@ test.describe('The debrief’s notice', () => {
     await expect(item.root).toHaveAttribute('data-folded', 'false');
 
     await item.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${notice}`);
-    await expect(chat.quoteLabel).toHaveText(`Debrief · ${SUBJECT}`);
+    await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(project, notice)).link);
+    await expect(chat.chipLabels).toHaveText(`Debrief · ${SUBJECT}`);
   });
 
   test.describe('in a short window', () => {

@@ -29,6 +29,11 @@ export function putUnsentText(field: string, text: string): void {
   }
 }
 
+/** Puts `words` before the text of the field `field`, as typing them there would. */
+export function putUnsentFirst(field: string, words: string): void {
+  putUnsentText(field, `${words}${leaving.get(field)?.since ?? unsentText(field) ?? ''}`);
+}
+
 /** `field` keys the text in the browser; `initial` stands while none is kept. */
 export function useUnsentText(field: string, initial = '') {
   const [text, setText] = useState(() => leaving.get(field)?.since ?? unsentText(field) ?? initial);

@@ -20,7 +20,6 @@
 import type { ReactNode } from 'react';
 import { Pencil, TriangleAlert, UserRound } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfItem } from '@/components/chat/discuss-quotes';
 import { Avatar } from '@/components/shared/avatar';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -150,7 +149,7 @@ export function ItemHead({ item, because = null, mayTake = false, asked = false,
       {asked && <WriterAsked documentId={item.id} testId="timeline.item.writer-asked" />}
       {children}
       {prose !== '' && <CopyButton text={prose} title="Copy the action’s text" className="item-copy" testId="timeline.item.copy" />}
-      <DiscussButton quote={quoteOfItem(item)} className="item-discuss" testId="timeline.item.discuss" />
+      <DiscussButton link={item.link} className="item-discuss" testId="timeline.item.discuss" />
     </div>
   );
 }

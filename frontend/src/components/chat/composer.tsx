@@ -1,7 +1,9 @@
 /**
  * A session's composer (F44; the chat mockup's decision 7; design 7 decision 6): the growing field
- * (F115), to five lines, Enter breaking the line and Ctrl+Enter (Cmd+Enter) sending (F110), and
- * Send beside it, disabled while the field is empty and while a message is on its way. Send takes
+ * (F115), to five lines, Enter breaking the line and Ctrl+Enter (Cmd+Enter) sending (F110), its
+ * words and a chip per thing of Pilot's it names (chat-field.tsx, F44.1), and Send beside it,
+ * disabled while the field is empty and while a message is on its way. Send writes each chip as
+ * the thing's full link in the words (F39.3), and takes
  * the words out of the field at once, to stand at the chat's end as the message (use-stand-ins.ts);
  * the field takes the next message meanwhile. A send the server refuses puts them back, what was
  * typed since under the words. While the party answers, Send's place is Stop, whoever sent the
@@ -14,15 +16,12 @@
 
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { SendHorizontal, Square } from 'lucide-react';
-import { TextField } from '@/components/shared/text-field';
 import { standInFor, standInRefused, standInTaken, useSendOnWay } from '@/hooks/use-stand-ins';
 import { useUnsentText } from '@/hooks/use-unsent-text';
-import { quoteTag, type QuoteRef } from '@/lib/chat/quotes';
 import { cn } from '@/lib/utils';
 import type { ChatHome } from './chat-empty-state';
+import { ChatField } from './chat-field';
 import type { Party } from './party';
-
-const LINES = 5;
 
 /** A press on a button leaves the focus in the field. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
@@ -42,19 +41,15 @@ interface ComposerProps {
   stop: { act: () => Promise<void>; pending: boolean };
   /** A message of this browser's left for the server. */
   onSent: () => void;
-  /** The server took a message of this browser's. */
-  onTaken?: () => void;
   /** The field, which a use can put the focus in. */
-  field: RefObject<HTMLTextAreaElement | null>;
-  /** What the message opens with, its tag before the words, standing with its stand-in. */
-  quote?: QuoteRef | null;
+  field: RefObject<HTMLDivElement | null>;
   /** The field takes no message. */
   disabled?: boolean;
   /** What stands over the field. */
   children?: ReactNode;
 }
 
-export function Composer({ chatKey, home, party, answering, send, stop, onSent, onTaken, field, quote = null, disabled = false, children }: ComposerProps) {
+export function Composer({ chatKey, home, party, answering, send, stop, onSent, field, disabled = false, children }: ComposerProps) {
   const { text, change, leave } = useUnsentText(chatKey);
   const onWay = useSendOnWay(chatKey);
   const words = text.trim();
@@ -63,14 +58,12 @@ export function Composer({ chatKey, home, party, answering, send, stop, onSent, 
   const sendIt = () => {
     field.current!.focus();
     if (!sendable) return;
-    const message = quote === null ? words : `${quoteTag(quote)} ${words}`;
-    const standIn = standInFor(chatKey, message, quote);
+    const standIn = standInFor(chatKey, words);
     const left = leave();
     onSent();
-    void send(message).then((took) => {
+    void send(words).then((took) => {
       if (took) {
         left.taken();
-        onTaken?.();
         standInTaken(standIn);
       } else {
         left.refused();
@@ -104,7 +97,7 @@ interface ComposerBoxProps {
   home: ChatHome;
   /** Who answers, whom the field and Stop name. */
   party: Party;
-  field: RefObject<HTMLTextAreaElement | null>;
+  field: RefObject<HTMLDivElement | null>;
   text: string;
   onChange: (text: string) => void;
   onSend: () => void;
@@ -134,7 +127,7 @@ export function ComposerBox({ home, party, field, text, onChange, onSend, sendab
         </div>
         {children}
         <div className="field-row">
-          <TextField
+          <ChatField
             ref={field}
             value={text}
             onChange={onChange}
@@ -143,8 +136,6 @@ export function ComposerBox({ home, party, field, text, onChange, onSend, sendab
             placeholder={party.field}
             disabled={disabled}
             readOnly={waiting}
-            lines={LINES}
-            survivesReload
             testId="chat.composer.field"
           />
           {stop !== null ? (

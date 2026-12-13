@@ -45,7 +45,6 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfBlock, quoteOfDraftBlock } from '@/components/chat/discuss-quotes';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { Avatar } from '@/components/shared/avatar';
 import { Time } from '@/components/shared/time';
@@ -71,7 +70,6 @@ import { useChoice, useNoChoice } from '@/hooks/use-choice';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived, useAutopilotOff } from '@/hooks/use-projects';
 import { isAnswered, type Block as BlockData, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
-import type { QuoteRef } from '@/lib/chat/quotes';
 import { cn } from '@/lib/utils';
 
 interface BlockProps {
@@ -122,7 +120,7 @@ export function Block({ item, block, solo = false, section = [{ type: 'block', b
       starts={isOneAsk(item) && item.close_starts_work}
       settled={item.done !== null}
       disabled={archived || locked || block.held !== null}
-      quote={solo ? null : quoteOfBlock(item, block)}
+      link={solo ? null : block.link}
       asked={block.writer_asked && !solo ? item.id : null}
       flash={flash}
       held={held}
@@ -149,7 +147,7 @@ export function DocumentBlock({ document, block }: { document: string; block: Bl
       starts={false}
       settled={false}
       disabled
-      quote={null}
+      link={null}
       asked={null}
       flash={null}
       held={null}
@@ -162,15 +160,11 @@ export function DocumentBlock({ document, block }: { document: string; block: Bl
 interface DraftBlockProps {
   projectId: string;
   block: BlockData;
-  /** The draft's blocks, among which its Discuss's label numbers it. */
-  blocks: readonly BlockData[];
-  /** The draft's title, which its Discuss's label names. */
-  title: string | null;
   flash: Flash;
 }
 
 /** A block of a draft's `project.md`, in the Draft tab: answered in place (F47.4). */
-export function DraftBlock({ projectId, block, blocks, title, flash }: DraftBlockProps) {
+export function DraftBlock({ projectId, block, flash }: DraftBlockProps) {
   const answering = useDraftAnswer(projectId, block.id);
   const archived = useArchived(projectId);
   return (
@@ -184,7 +178,7 @@ export function DraftBlock({ projectId, block, blocks, title, flash }: DraftBloc
       starts={false}
       settled={false}
       disabled={archived}
-      quote={quoteOfDraftBlock(block, blocks, title)}
+      link={block.link}
       asked={null}
       flash={flash}
       held={null}
@@ -226,8 +220,8 @@ interface BlockPanelProps {
   settled: boolean;
   /** Its controls stand and take nothing. */
   disabled: boolean;
-  /** What its head's Discuss quotes; none where its head has no Discuss. */
-  quote: QuoteRef | null;
+  /** The full link its head's Discuss puts in the chat; none where its head has no Discuss. */
+  link: string | null;
   /** The document its head's mark opens at the questions to its writer; none where it carries no mark. */
   asked: string | null;
   flash: Flash | null;
@@ -241,7 +235,7 @@ interface BlockPanelProps {
   over?: ReactNode;
 }
 
-function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, quote, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
+function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, link, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
   const [opened, setOpened] = useState(false);
   // Its note's latest take's ask for the focus, on the field it filled.
   const [focusing, setFocusing] = useState<FocusAsk | null>(null);
@@ -370,7 +364,7 @@ function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, 
           answered={answered}
           closed={closed}
           onToggle={opens ? () => setOpened(!opened) : null}
-          quote={quote}
+          link={link}
         />
       )}
       {over}
@@ -394,10 +388,10 @@ interface BlockHeadProps {
   closed: boolean;
   /** Toggles a closed answer open and closed again; none where it stays as it is. */
   onToggle: (() => void) | null;
-  quote: QuoteRef | null;
+  link: string | null;
 }
 
-function BlockHead({ block, mayTake, asked, undone, answered, closed, onToggle, quote }: BlockHeadProps) {
+function BlockHead({ block, mayTake, asked, undone, answered, closed, onToggle, link }: BlockHeadProps) {
   const { icon: Icon, label } = blockKindOf(block);
   const toggle = closed ? EXPAND : 'Show only the answer';
   return (
@@ -446,9 +440,9 @@ function BlockHead({ block, mayTake, asked, undone, answered, closed, onToggle, 
           {block.by !== null && <UserAvatar user={block.by} size="xs" />}
         </span>
       )}
-      {quote !== null && (
+      {link !== null && (
         <DiscussButton
-          quote={quote}
+          link={link}
           title="Discuss: quote this block into the project’s chat"
           className="block-discuss"
           testId="timeline.block.discuss"

@@ -74,7 +74,7 @@
      as the timeline flashes what it goes to (F42.3). */
   .project-chat .flash { animation: jump 2s linear; }
 
-  /* The composer (composer.tsx): what Discuss quoted, the field that grows as you type, Send. It
+  /* The composer (composer.tsx): the field that grows as you type, Send. It
      lies over the chat's foot, across it, and the chat scrolls under it, seen through frosted
      glass, with no divider: the Fieldnotes ruling pane's glass, turned over to the foot (mockup
      M3). The blur starts --above over the field: a line scrolling down blurs over that band, more
@@ -109,6 +109,51 @@
       hsl(var(--background) / 0.3) calc(100% - var(--above)),
       hsl(var(--background) / 0) 100%);
   }
+
+  /* The composer's field (chat-field.tsx): editable plain text in the frame of a text field, one
+     line at rest and five at most, then scrolling inside its clear border as a textarea scrolls;
+     its placeholder drawn while it holds nothing, where the caret stands. */
+  .chat-field {
+    position: relative;
+    height: auto;
+    min-height: 38px;
+    max-height: calc(5 * 24px + 16px);
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+  }
+  .chat-field[data-empty]::before {
+    content: attr(aria-placeholder);
+    position: absolute;
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+  }
+  /* A chip in it: the thing's icon and its name, and its cross, in the old quote chip's look, the
+     primary's tint and its edge, at the text's height (the permalinks mockup's choice 8). */
+  .chip-ref {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    margin: 0 1px;
+    padding: 0 1px 0 7px;
+    border-left: 3px solid hsl(var(--primary));
+    border-radius: 4px;
+    background: hsl(var(--primary-muted) / 0.6);
+    color: hsl(var(--primary-muted-foreground));
+    font-size: var(--text-sm);
+    line-height: 22px;
+    vertical-align: 1px;
+    white-space: nowrap;
+    cursor: default;
+    user-select: none;
+  }
+  .chip-ref > .icon { flex: none; width: 13px; height: 13px; }
+  .chip-ref .label { min-width: 0; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  .chip-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
+  .chip-x:hover { background: hsl(var(--primary-muted-strong)); }
+  .chip-x .icon { width: 12px; height: 12px; }
 
   /* A draft's Draft tab (the mockup's "A new project: the draft"). */
   .draft-empty { margin: 16px 18px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }

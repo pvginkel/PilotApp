@@ -177,7 +177,7 @@ test.describe('A new version', () => {
     const reloaded = page.waitForEvent('load');
     await chat.field.press('Tab');
     await reloaded;
-    await expect(chat.field).toHaveValue('Shall we go after all?');
+    await chat.expectWords('Shall we go after all?');
   });
 
   test('reloads as the tab comes back into view, the focus in a field aside', async ({ page, backendUrl, people, projects, timeline, chat, deploymentSse }) => {

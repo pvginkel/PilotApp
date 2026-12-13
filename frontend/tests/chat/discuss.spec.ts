@@ -1,12 +1,12 @@
 /**
  * Discuss (F39): on every item head, done line, block of a document, confirmation card, overlay
- * head and session log it shows the side panel's Chat tab and puts what it stands on in the
- * composer as a chip that can be dropped, which the sent message carries as its tag before the
- * words (F38.3, F39.3); the handbook's, the journal's, the project document's and an attachment's overlay quote
- * the file by its path in the project's folder. A block with no section of its own is named by its
- * kind, numbered among its document's blocks of that kind where it holds more than one (C14). The
- * quote is kept beside the composer's words in the browser until sent (C12). It puts the focus in
- * the composer's field. The head has none (F2.3; tests/projects/panel.spec.ts).
+ * head and session log it shows the side panel's Chat tab and puts the full link of what it stands
+ * on at the start of the composer's field, as a chip: the thing's icon and its name, which its cross
+ * leaves out; a second Discuss puts a second before it (F39.3, F44.1). A link of this stage's that
+ * a person pastes becomes the same chip, the rest of the paste plain text. The sent message carries
+ * each chip as the thing's full link, drawn there as the thing's name (F38.3). The chips are kept
+ * among the composer's words in the browser until sent (C12). It puts the focus in the composer's
+ * field. The head has none (F2.3; tests/projects/panel.spec.ts).
  *
  * The unread dot (F43) stands on the Chat tab while a reply of Pilot's came
  * after the person last saw the chat to its end; the chat shown at its end is marked seen, so a
@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { allowClipboard } from '../support/clipboard';
 import { makeUnique } from '../support/helpers';
 import { slowNetwork } from '../support/network';
 import { ChatPage } from '../support/page-objects/chat-page';
@@ -43,11 +44,8 @@ const NOTES = { title: 'Tent notes', filename: 'tent-notes.md', content_type: 't
 
 const ROUTE = Array.from({ length: 40 }, (_, index) => `Stage ${index + 1}, by the lake.`).join('\n\n');
 
-const itemTag = (id: string, title: string) => `<quoted_item id="${id}">${title}</quoted_item id="${id}">`;
-const pathTag = (path: string, title: string) => `<quoted_path path="${path}">${title}</quoted_path path="${path}">`;
-
 test.describe('Discuss', () => {
-  test('on an item’s head shows the Chat tab, the item quoted over the field, the focus in it; the quote can be dropped, and the message sent carries it as its tag before the words, the quote over it in the chat from its Send', async ({
+  test('on an item’s head shows the Chat tab, the item’s link a chip at the field’s start, the focus in it; its cross leaves it out, and the message sent carries the link, drawn as the item’s name', async ({
     page,
     people,
     projects,
@@ -60,55 +58,59 @@ test.describe('Discuss', () => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Discuss'), members: [me.handle!] });
     const decision = await projects.place(project, { kind: 'decision', title: 'Which tent?', text: DECISION });
+    const { link } = await projects.item(project, decision);
     await timeline.open(project);
     await panel.documentsTab.click();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'false');
 
     const item = timeline.item(decision);
     await expect(item.discuss).toHaveAttribute('title', 'Discuss: quote this into the project’s chat');
-    // A one-ask item's block is quoted through its item's head.
+    // A one-ask item's block is put in through its item's head.
     await expect(item.block.discuss).toHaveCount(0);
+    await chat.tab.click();
+    await chat.field.fill('Dome or tunnel?');
+    await panel.documentsTab.click();
     await item.discuss.click();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${decision}`);
-    await expect(chat.quoteLabel).toHaveText('Which tent?');
+    await expect(chat.chips).toHaveAttribute('data-link', link);
+    await expect(chat.chipLabels).toHaveText('Which tent?');
+    await expect(chat.chips.locator('svg')).toHaveCount(2);
     await expect(chat.field).toBeFocused();
+    await chat.expectWords(`${link} Dome or tunnel?`);
 
-    await chat.quoteRemove.click();
-    await expect(chat.quote).toHaveCount(0);
+    await expect(chat.chipRemoves).toHaveAttribute('title', 'Leave it out');
+    await chat.chipRemoves.click();
+    await expect(chat.chips).toHaveCount(0);
     await expect(chat.field).toBeFocused();
+    await chat.expectWords('Dome or tunnel?');
 
     await item.discuss.click();
-    await expect(chat.quoteLabel).toHaveText('Which tent?');
-    await chat.field.fill('Dome or tunnel?');
+    await expect(chat.chipLabels).toHaveText('Which tent?');
     const opened = await chats.opening(project);
-    // On its way, the quote stands over the message in the chat, off the field, in the browser still.
+    // On its way, the message stands in the chat, the link drawn as the item's name, the field empty.
     const restore = await slowNetwork(page, 2_000);
     const sent = chat.acted('send');
     await chat.send.click();
-    await expect(chat.standIns.getByTestId('chat.quote')).toHaveText('Which tent?');
-    await expect(chat.standInTexts).toHaveText(['Dome or tunnel?']);
-    await expect(chat.quote).toHaveCount(0);
-    expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pilot.unsent')!) as object).sort())).toEqual([
-      `chat/${project}`,
-      `chat/${project}/quote`,
-    ]);
+    await expect(chat.standInTexts.getByTestId('reference')).toHaveText('Which tent?');
+    await expect(chat.chips).toHaveCount(0);
+    expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pilot.unsent')!) as object))).toEqual([`chat/${project}`]);
     await sent;
     await restore();
     const session = await opened();
-    await expect(chat.quote).toHaveCount(0);
-    await expect(chat.field).toHaveValue('');
+    await chat.expectWords('');
     await expect(chat.field).toBeFocused();
-    await expect(chat.messages.getByTestId('chat.quote')).toHaveAttribute('data-quote', `item ${decision}`);
-    await expect(chat.messages.getByTestId('chat.quote')).toHaveText('Which tent?');
-    await expect(chat.messageTexts).toHaveText(['Dome or tunnel?']);
+    const reference = chat.messageTexts.getByTestId('reference');
+    await expect(reference).toHaveAttribute('data-ref', link);
+    await expect(reference).toHaveText('Which tent?');
+    await expect(chat.messageTexts).toHaveText(['Which tent? Dome or tunnel?']);
+    await expect(chat.quotes).toHaveCount(0);
     const [started] = (await chats.list(project)).chats;
     const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
-    expect(send).toMatchObject({ message: `${itemTag(decision, 'Which tent?')} Dome or tunnel?` });
+    expect(send).toMatchObject({ message: `${link} Dome or tunnel?` });
     await controller.finish(chats.store, session, 'success', 'The dome.');
   });
 
-  test('on a document’s block, a done line, a confirmation card and a work item quotes each, a block by its item and its id, its label its heading and the item’s title', async ({
+  test('on a document’s block, a done line, a confirmation card and a work item puts in each one’s link, a second Discuss’s chip before the first, a block’s under its item’s', async ({
     people,
     projects,
     timeline,
@@ -120,6 +122,7 @@ test.describe('Discuss', () => {
     const notice = await projects.place(project, { kind: 'notice', title: 'Storm tonight', text: 'Tie the tent down.\n' });
     const confirmation = await projects.place(project, { kind: 'confirmation', title: 'Ship 1.2?', text: CONFIRM });
     const work = await projects.startWork(project, { title: 'Survey the stylesheets', brief: 'Survey them.', cwd: '/work/Example' });
+    const linkOf = async (item: string) => (await projects.item(project, item)).link;
     await timeline.open(project);
     await timeline.item(notice).read.click();
     await expect(timeline.item(notice).line).toBeVisible();
@@ -127,25 +130,25 @@ test.describe('Discuss', () => {
     const block = timeline.item(packing).blockAt('D1');
     await expect(block.discuss).toHaveAttribute('title', 'Discuss: quote this block into the project’s chat');
     await block.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `block ${packing}/D1`);
-    await expect(chat.quoteLabel).toHaveText('Which stove? · Packing');
+    await expect(chat.chips).toHaveAttribute('data-link', `${await linkOf(packing)}/blocks/D1-which-stove`);
+    await expect(chat.chipLabels).toHaveText('Which stove?');
 
     await timeline.item(notice).line.hover();
     await timeline.item(notice).lineDiscuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${notice}`);
-    await expect(chat.quoteLabel).toHaveText('Storm tonight');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', await linkOf(notice));
+    await expect(chat.chipLabels).toHaveText(['Storm tonight', 'Which stove?']);
 
     await timeline.item(confirmation).discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${confirmation}`);
-    await expect(chat.quoteLabel).toHaveText('Ship 1.2?');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', await linkOf(confirmation));
+    await expect(chat.chipLabels.first()).toHaveText('Ship 1.2?');
 
     await timeline.item(work).discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${work}`);
-    await expect(chat.quoteLabel).toHaveText('Survey the stylesheets');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', await linkOf(work));
+    await expect(chat.chipLabels).toHaveText(['Survey the stylesheets', 'Ship 1.2?', 'Storm tonight', 'Which stove?']);
     await expect(chat.field).toBeFocused();
   });
 
-  test('names a block with no section of its own by its kind, numbered among its document’s blocks of that kind where it holds more than one, in the chip and the message sent', async ({
+  test('names a block by its section’s heading, else its document’s title and its id, in the chip and the message sent', async ({
     people,
     projects,
     controller,
@@ -154,34 +157,27 @@ test.describe('Discuss', () => {
     chats,
   }) => {
     const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Ordinal'), members: [me.handle!] });
+    const project = await projects.makeWithSession({ name: makeUnique('Named'), members: [me.handle!] });
     const packing = await projects.place(project, { kind: 'document', title: 'Packing', text: GEAR });
     await timeline.open(project);
     const item = timeline.item(packing);
 
-    for (const [block, label] of [
-      ['Q1', 'Question · Packing'],
-      ['D1', 'Decision 1 · Packing'],
-      ['D2', 'Decision 2 · Packing'],
-      ['D3', 'Stove · Packing'],
-    ]) {
-      await item.blockAt(block!).discuss.click();
-      await expect(chat.quote).toHaveAttribute('data-quote', `block ${packing}/${block}`);
-      await expect(chat.quoteLabel).toHaveText(label!);
-    }
+    for (const block of ['Q1', 'D1', 'D2', 'D3']) await item.blockAt(block).discuss.click();
+    await expect(chat.chipLabels).toHaveText(['Stove', 'Packing · D2', 'Packing · D1', 'Packing · Q1']);
 
+    await chat.field.fill('');
     await item.blockAt('D1').discuss.click();
-    await chat.field.fill('Which one is this?');
+    await chat.field.pressSequentially('Which one is this?');
     const opened = await chats.opening(project);
     const sent = chat.acted('send');
     await chat.send.click();
     await sent;
     const session = await opened();
-    await expect(chat.messages.getByTestId('chat.quote')).toHaveText('Decision 1 · Packing');
+    await expect(chat.messageTexts.getByTestId('reference')).toHaveText('Packing · D1');
     await controller.finish(chats.store, session, 'success', 'The tent.');
   });
 
-  test('keeps its quote beside the composer’s words in the browser: a reload finds both, a dropped quote stays dropped, and a sent message leaves neither', async ({
+  test('keeps its chips among the composer’s words in the browser: a reload finds them where they stood, a chip left out stays out, and a sent message leaves none', async ({
     page,
     people,
     projects,
@@ -193,36 +189,86 @@ test.describe('Discuss', () => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Reload'), members: [me.handle!] });
     const decision = await projects.place(project, { kind: 'decision', title: 'Which tent?', text: DECISION });
+    const { link } = await projects.item(project, decision);
     await timeline.open(project);
     await timeline.item(decision).discuss.click();
-    await chat.field.fill('Dome or tunnel?');
+    await chat.field.pressSequentially('Dome or tunnel?');
+    await chat.expectWords(`${link} Dome or tunnel?`);
 
     await page.reload();
-    await expect(chat.field).toHaveValue('Dome or tunnel?');
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${decision}`);
-    await expect(chat.quoteLabel).toHaveText('Which tent?');
+    await chat.expectWords(`${link} Dome or tunnel?`);
+    await expect(chat.chips).toHaveAttribute('data-link', link);
+    await expect(chat.chipLabels).toHaveText('Which tent?');
 
-    await chat.quoteRemove.click();
-    await expect(chat.quote).toHaveCount(0);
+    await chat.chipRemoves.click();
+    await expect(chat.chips).toHaveCount(0);
     await page.reload();
-    await expect(chat.field).toHaveValue('Dome or tunnel?');
-    await expect(chat.quote).toHaveCount(0);
+    await chat.expectWords('Dome or tunnel?');
+    await expect(chat.chips).toHaveCount(0);
 
     await timeline.item(decision).discuss.click();
-    await expect(chat.quoteLabel).toHaveText('Which tent?');
+    await expect(chat.chipLabels).toHaveText('Which tent?');
     const opened = await chats.opening(project);
     const sent = chat.acted('send');
     await chat.send.click();
     await sent;
     const session = await opened();
     await page.reload();
-    await expect(chat.messages.getByTestId('chat.quote')).toHaveText('Which tent?');
-    await expect(chat.field).toHaveValue('');
-    await expect(chat.quote).toHaveCount(0);
+    await expect(chat.messageTexts.getByTestId('reference')).toHaveText('Which tent?');
+    await chat.expectWords('');
+    await expect(chat.chips).toHaveCount(0);
     await controller.finish(chats.store, session, 'success', 'The dome.');
   });
 
-  test('on an overlay’s head quotes what it shows: a document the item, the handbook, the journal, the project document and an attachment by their paths; the session log’s popover has none', async ({
+  test('turns a paste’s links of this stage’s things into chips at the caret, the rest plain text: a link naming nothing and another site’s stay words, and no formatting comes with it; sent, the words carry the links', async ({
+    page,
+    context,
+    people,
+    projects,
+    controller,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Pasted'), members: [me.handle!] });
+    const decision = await projects.place(project, { kind: 'decision', title: 'Which tent?', text: DECISION });
+    const { link } = await projects.item(project, decision);
+    const nothing = link.replace(/\/(items|inbox)\/.*$/, '/items/9999');
+    await allowClipboard(context);
+    await timeline.open(project);
+
+    const plain = `Is ${link}, or ${nothing}, settled? See https://example.com/tents.`;
+    await page.evaluate(
+      ([text, html]) =>
+        navigator.clipboard.write([
+          new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) }),
+        ]),
+      [plain, `<b>Is</b> <a href="${link}">it</a> settled?`],
+    );
+    await chat.field.pressSequentially('Pilot: ');
+    await chat.field.press('ControlOrMeta+V');
+    await expect(chat.chips).toHaveCount(1);
+    await expect(chat.chips).toHaveAttribute('data-link', link);
+    await expect(chat.chipLabels).toHaveText('Which tent?');
+    await expect(chat.field.locator('b, a')).toHaveCount(0);
+    await chat.expectWords(`Pilot: ${plain}`);
+    await chat.field.pressSequentially(' Thanks.');
+    await chat.expectWords(`Pilot: ${plain} Thanks.`);
+
+    const opened = await chats.opening(project);
+    const sent = chat.acted('send');
+    await chat.send.click();
+    await sent;
+    const session = await opened();
+    await expect(chat.messageTexts.getByTestId('reference')).toHaveText('Which tent?');
+    const [started] = (await chats.list(project)).chats;
+    const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
+    expect(send).toMatchObject({ message: `Pilot: ${plain} Thanks.` });
+    await controller.finish(chats.store, session, 'success', 'It is.');
+  });
+
+  test('on an overlay’s head puts in what it shows: a document’s item, the handbook, the journal, the project document and an attachment; the session log’s popover has none', async ({
     people,
     projects,
     timeline,
@@ -241,38 +287,41 @@ test.describe('Discuss', () => {
     const [notes] = await projects.attach(packing, [NOTES]);
     const { batch } = (await projects.item(project, packing)).attachments[0]!;
     const work = await projects.startWork(project, { title: 'Survey the stylesheets', brief: 'Survey them.', cwd: '/work/Example' });
+    const { link } = await projects.item(project, packing);
+    const projectLink = link.replace(/(items|inbox)\/.*$/, '');
 
     await overlay.open(project, packing);
     await overlay.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `item ${packing}`);
-    await expect(chat.quoteLabel).toHaveText('Packing');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', link);
+    await expect(chat.chipLabels.first()).toHaveText('Packing');
 
     await overlay.attachmentChip(notes!).click();
     await expect(overlay.attachment.prose).toContainText('The dome is lighter.');
     await overlay.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `path attachments/${batch}/tent-notes.md`);
-    await expect(chat.quoteLabel).toHaveText('Tent notes');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', `${projectLink}attachments/${batch}/tent-notes.md`);
+    await expect(chat.chipLabels.first()).toHaveText('Tent notes');
 
     await overlay.openProjectDocument(project, 'handbook');
     await overlay.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', 'path handbook.md');
-    await expect(chat.quoteLabel).toHaveText('Camping handbook');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', `${projectLink}handbook`);
+    await expect(chat.chipLabels.first()).toHaveText('Camping handbook');
 
     await overlay.openProjectDocument(project, 'journal');
     await overlay.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', 'path journal.md');
-    await expect(chat.quoteLabel).toHaveText('How the runs go');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', `${projectLink}journal`);
+    await expect(chat.chipLabels.first()).toHaveText('How the runs go');
 
     await overlay.openProjectDocument(project, 'draft');
     await overlay.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', 'path project.md');
-    await expect(chat.quoteLabel).toHaveText('The trip plan');
+    await expect(chat.chips.first()).toHaveAttribute('data-link', `${projectLink}project`);
+    await expect(chat.chipLabels.first()).toHaveText('The trip plan');
 
     // An attachment at its address under its item's.
     await docTabs.first.click();
     await timeline.item(packing).attachment(notes!).click();
     await overlay.discuss.click();
-    await expect(chat.quote).toHaveAttribute('data-quote', `path attachments/${batch}/tent-notes.md`);
+    await expect(chat.chips.first()).toHaveAttribute('data-link', `${projectLink}attachments/${batch}/tent-notes.md`);
+    await expect(chat.chips).toHaveCount(6);
 
     // Off a phone the session log is a popover with no Discuss (F69.1; the phone's view has it, D127).
     await sessionLog.open(project, work);
@@ -280,7 +329,7 @@ test.describe('Discuss', () => {
     await expect(sessionLog.discuss).toHaveCount(0);
   });
 
-  test('sends a file quoted by its path as its path tag, the message opening with its line', async ({
+  test('sends a file by its link, drawn as its name in the message: an attachment and the journal', async ({
     page,
     people,
     projects,
@@ -293,46 +342,24 @@ test.describe('Discuss', () => {
     const project = await projects.makeWithSession({ name: makeUnique('Path'), members: [me.handle!] });
     const notice = await projects.place(project, { kind: 'notice', title: 'Sketches', text: 'The sketches are attached.\n' });
     const [notes] = await projects.attach(notice, [NOTES]);
-    const { batch } = (await projects.item(project, notice)).attachments[0]!;
-    const path = `attachments/${batch}/tent-notes.md`;
-    await page.goto(attachmentAddress(project, notice, notes!));
-    await overlay.discuss.click();
-    await chat.field.fill('Is this current?');
-    const opened = await chats.opening(project);
-    await chat.send.click();
-    const session = await opened();
-    await expect(chat.messages.getByTestId('chat.quote')).toHaveAttribute('data-quote', `path ${path}`);
-    const [started] = (await chats.list(project)).chats;
-    const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
-    expect(send).toMatchObject({ message: `${pathTag(path, 'Tent notes')} Is this current?` });
-    await controller.finish(chats.store, session, 'success', 'It is.');
-  });
-
-  test('sends the journal quoted by its path, `journal.md`, as its path tag, the message opening with its line', async ({
-    people,
-    projects,
-    controller,
-    overlay,
-    chat,
-    chats,
-  }) => {
-    const me = await people.signIn();
-    const project = await projects.makeWithSession({ name: makeUnique('Journal'), members: [me.handle!] });
     await projects.saveProjectDocument(project, 'journal', '# How the runs go\n\nReviews take two rounds.\n');
     await projects.endTurn(project);
+    const { batch } = (await projects.item(project, notice)).attachments[0]!;
+    const projectLink = (await projects.item(project, notice)).link.replace(/(items|inbox)\/.*$/, '');
+    await page.goto(attachmentAddress(project, notice, notes!));
+    await overlay.discuss.click();
     await overlay.openProjectDocument(project, 'journal');
     await overlay.discuss.click();
-    await chat.field.fill('Is that still so?');
+    await chat.field.pressSequentially('Are these current?');
     const opened = await chats.opening(project);
     await chat.send.click();
     const session = await opened();
-    const quote = chat.messages.getByTestId('chat.quote');
-    await expect(quote).toHaveAttribute('data-quote', 'path journal.md');
-    await expect(quote).toHaveText('How the runs go');
+    const references = chat.messageTexts.getByTestId('reference');
+    await expect(references).toHaveText(['How the runs go', 'Tent notes']);
     const [started] = (await chats.list(project)).chats;
     const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
-    expect(send).toMatchObject({ message: `${pathTag('journal.md', 'How the runs go')} Is that still so?` });
-    await controller.finish(chats.store, session, 'success', 'It is.');
+    expect(send).toMatchObject({ message: `${projectLink}journal ${projectLink}attachments/${batch}/tent-notes.md Are these current?` });
+    await controller.finish(chats.store, session, 'success', 'They are.');
   });
 });
 
@@ -355,7 +382,7 @@ test.describe('Discuss at the narrow width', () => {
     await overlay.discuss.click();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
     await expect(panel.root).not.toHaveAttribute('inert');
-    await expect(chat.quoteLabel).toHaveText('Packing');
+    await expect(chat.chipLabels).toHaveText('Packing');
     await expect(chat.field).toBeFocused();
     await expect(overlay.root).toBeVisible();
     const [sheet, side] = await Promise.all([overlay.root.boundingBox(), panel.root.boundingBox()]);

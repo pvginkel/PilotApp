@@ -15,7 +15,6 @@
 import { Link } from '@tanstack/react-router';
 import { BookText, FileText, NotebookText, type LucideIcon } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfFile, type ProjectFile } from '@/components/chat/discuss-quotes';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown, type DocumentLinkProps } from '@/components/shared/markdown';
@@ -77,7 +76,7 @@ interface ReadOnlyOverlayProps extends ProjectDocumentOverlayProps {
   read: { data: ProjectDocument | undefined; error: unknown };
   showing: string;
   /** Its path in the project's folder. */
-  path: ProjectFile;
+  path: 'handbook.md' | 'journal.md' | 'project.md';
   /** What it is, which titles it where its text gives no title. */
   role: string;
   icon: LucideIcon;
@@ -111,7 +110,7 @@ function ReadOnlyOverlay({ projectId, project, read: { data, error }, showing, p
           </>
         )
       }
-      acts={!failed && data && <DiscussButton quote={quoteOfFile(path, title)} testId="overlay.discuss" />}
+      acts={!failed && data && <DiscussButton link={data.link} testId="overlay.discuss" />}
       foot={null}
       onClose={close}
     >

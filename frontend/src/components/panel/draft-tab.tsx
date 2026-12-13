@@ -59,7 +59,6 @@ export function DraftTab({ projectId }: { projectId: string }) {
       </>
     );
   }
-  const blocks = data.body.flatMap((part) => (part.type === 'block' ? [part.block] : []));
   const openings = sectionOpenings(data.body);
   return (
     <ProseOfContext.Provider value={data.link}>
@@ -75,8 +74,6 @@ export function DraftTab({ projectId }: { projectId: string }) {
               key={`block ${part.block.id}`}
               projectId={projectId}
               block={part.block}
-              blocks={blocks}
-              title={data.title}
               flash={{
                 flashing: fresh.has(part.block.id),
                 onAnimationEnd: (event: AnimationEvent) => {

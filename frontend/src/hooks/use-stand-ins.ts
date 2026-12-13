@@ -13,7 +13,6 @@
 
 import { useSyncExternalStore } from 'react';
 import { wallClock } from '@/hooks/use-now';
-import type { QuoteRef } from '@/lib/chat/quotes';
 import type { ChatRecord } from '@/lib/chat/records';
 
 /** The key a new project's first message stands by until its draft is made. */
@@ -23,10 +22,8 @@ export interface StandIn {
   id: number;
   /** Its composer's key. */
   key: string;
-  /** The message as sent, a quote's tag before the words. */
+  /** The message as sent. */
   message: string;
-  /** What it quotes. */
-  quote: QuoteRef | null;
   /** When Send was pressed, by this page's clock. */
   at: string;
   /** The server has not answered its send yet. */
@@ -65,10 +62,10 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Send was pressed on `message` in the composer of `key`: its stand-in, by its id. */
-export function standInFor(key: string, message: string, quote: QuoteRef | null): number {
+export function standInFor(key: string, message: string): number {
   const id = ++lastId;
   const at = new Date(wallClock()).toISOString();
-  update((standIns) => [...standIns, { id, key, message, quote, at, onWay: true, landed: false, held: new Map(held) }]);
+  update((standIns) => [...standIns, { id, key, message, at, onWay: true, landed: false, held: new Map(held) }]);
   return id;
 }
 

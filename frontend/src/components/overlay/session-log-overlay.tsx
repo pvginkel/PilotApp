@@ -26,7 +26,6 @@ import { useMemo, useRef, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Check, CircleAlert, RotateCw, ScrollText, Square } from 'lucide-react';
 import { DiscussButton } from '@/components/chat/discuss-button';
-import { quoteOfItem } from '@/components/chat/discuss-quotes';
 import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/pilot-reply';
 import { StepLine } from '@/components/chat/step-line';
@@ -83,7 +82,7 @@ export function SessionLogOverlay({ projectId, sessionId }: SessionLogOverlayPro
           <>
             {item.after_turn !== null && <JobOn job={item.after_turn} testId="overlay.job" />}
             {phone && work?.debriefed && <DebriefButton itemId={item.id} testId="overlay.debrief" />}
-            {phone && work && <DiscussButton quote={quoteOfItem(item)} title="Discuss: ask Pilot about this session" testId="overlay.discuss" />}
+            {phone && work && <DiscussButton link={item.link} title="Discuss: ask Pilot about this session" testId="overlay.discuss" />}
           </>
         )
       }
