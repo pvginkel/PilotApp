@@ -20,7 +20,7 @@ from app.dashboard.search import Found, FoundThing, SearchService, capped
 from app.dashboard.words import Named
 from app.exceptions import RecordNotFoundException, ValidationException
 from app.models import Project, User
-from app.models.reference import SessionState
+from app.models.reference import ProjectState, SessionState
 from app.services.container import ServiceContainer
 from tests.support.dashboard import Labelled, Record, labelled, record
 from tests.support.labels import COURSE, MENU, work_unit
@@ -176,7 +176,10 @@ class TestAWorkItemsRun:
         self, session: DbSession, service: SearchService, worked: Record
     ) -> None:
         _work_item(session, worked)
-        folder = f"draft-{worked.project.number}"
+        # An open project, whose folder, its slug, holds no number searched.
+        worked.project.state_code = ProjectState.OPEN
+        worked.project.slug = folder = "recipe-box"
+        session.flush()
 
         expected = FoundThing(
             token=f"psession:{worked.work.id}",
