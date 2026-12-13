@@ -100,6 +100,13 @@ export function focusAtEnd(field: HTMLElement): void {
   selection.addRange(range);
 }
 
+/** Puts the focus in the field, the caret where it stands in it, else at its end, as the textarea it replaced kept its own. */
+export function focusField(field: HTMLElement): void {
+  const selection = getSelection();
+  if (selection !== null && selection.rangeCount > 0 && field.contains(selection.getRangeAt(0).commonAncestorContainer)) field.focus();
+  else focusAtEnd(field);
+}
+
 /** Each chip's key, for its portal. */
 const keys = new WeakMap<HTMLElement, number>();
 let lastKey = 0;

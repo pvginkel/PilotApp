@@ -17,6 +17,7 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { ChatEmptyState } from '@/components/chat/chat-empty-state';
+import { focusField } from '@/components/chat/chat-field';
 import { ComposerBox } from '@/components/chat/composer';
 import { PILOT } from '@/components/chat/party';
 import { chatPeople } from '@/components/chat/people';
@@ -125,7 +126,7 @@ function NewComposer({ moving, onDraft }: NewComposerProps) {
 
   // As it is drawn, and as a move to a draft is cut short.
   useEffect(() => {
-    if (!moving) field.current!.focus();
+    if (!moving) focusField(field.current!);
   }, [moving]);
 
   const send = () => {

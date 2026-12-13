@@ -78,8 +78,12 @@ test.describe('The plus', () => {
 
     await projectList.newProject.click();
     await definitionChat.expectWords('Let us plan the summer trip.');
+    // The caret stands after the kept words, so what is typed follows them.
+    await expect(definitionChat.field).toBeFocused();
+    await page.keyboard.type(' Soon.');
+    await definitionChat.expectWords('Let us plan the summer trip. Soon.');
     await page.reload();
-    await definitionChat.expectWords('Let us plan the summer trip.');
+    await definitionChat.expectWords('Let us plan the summer trip. Soon.');
     expect((await projects.list()).filter((tab) => tab.member)).toEqual([]);
   });
 

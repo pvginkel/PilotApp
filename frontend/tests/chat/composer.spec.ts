@@ -209,6 +209,7 @@ test.describe('The Chat tab’s composer', () => {
   });
 
   test('puts Stop in Send’s place in every member’s composer while Pilot answers, whoever sent the message; the field does not wait, and Stop ends the turn where it is, the focus in the field', async ({
+    page,
     people,
     projects,
     controller,
@@ -238,6 +239,8 @@ test.describe('The Chat tab’s composer', () => {
 
     await controller.play(chats.store, session, [text('first', 'Three sites so far.')]);
     await expect(chat.texts).toHaveText(['Three sites so far.']);
+    // The reply's words selected, the caret leaves the field; Stop puts it back after its words.
+    await chat.texts.first().selectText();
     const stopped = chat.acted('stop');
     await chat.stop.click();
     await stopped;
@@ -245,11 +248,12 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.replyEnds).toContainText(['· Stopped']);
     await expect(chat.stop).toHaveCount(0);
     await expect(chat.send).toBeEnabled();
-    await chat.expectWords('Only the lakeside ones.');
+    await page.keyboard.type(' Please.');
+    await chat.expectWords('Only the lakeside ones. Please.');
 
     // The words written meanwhile go out as the next message of the same chat.
     await chat.send.click();
-    await expect(chat.messageTexts).toHaveText(['Survey the campsites.', 'Only the lakeside ones.']);
+    await expect(chat.messageTexts).toHaveText(['Survey the campsites.', 'Only the lakeside ones. Please.']);
     await chat.expectWords('');
     await expect(chat.field).toBeFocused();
     await chats.working(session);

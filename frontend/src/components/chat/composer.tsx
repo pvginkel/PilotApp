@@ -20,7 +20,7 @@ import { standInFor, standInRefused, standInTaken, useSendOnWay } from '@/hooks/
 import { useUnsentText } from '@/hooks/use-unsent-text';
 import { cn } from '@/lib/utils';
 import type { ChatHome } from './chat-empty-state';
-import { ChatField } from './chat-field';
+import { ChatField, focusField } from './chat-field';
 import type { Party } from './party';
 
 /** A press on a button leaves the focus in the field. */
@@ -72,7 +72,7 @@ export function Composer({ chatKey, home, party, answering, send, stop, onSent, 
     });
   };
   const stopIt = () => {
-    field.current!.focus();
+    focusField(field.current!);
     void stop.act();
   };
 
