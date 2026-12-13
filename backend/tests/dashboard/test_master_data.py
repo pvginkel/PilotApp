@@ -338,6 +338,15 @@ class TestTime:
             '"d2", "d7" or "l8"?',
         )
 
+    @pytest.mark.usefixtures("weeks")
+    def test_a_weeks_key_as_a_state_writes_it_or_decoded(
+        self, service: MasterDataService
+    ) -> None:
+        written = _part(service, "time", keys=["2026-11-12T09%3A30%3A00Z"])
+
+        assert [one.label for one in written.quota_weeks or ()] == ["2026-W46"]
+        assert written.notes == ()
+
 
 class TestViews:
     def test_the_saved_views_and_the_quick_filters_each_with_its_address(

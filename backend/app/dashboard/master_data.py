@@ -38,7 +38,7 @@ from app.dashboard.cap import Cut, within
 from app.dashboard.catalogue import Catalogue, Dimension, Group
 from app.dashboard.counts import CountsService
 from app.dashboard.refusal import listed, nearest, quoted
-from app.dashboard.state import PREFIX, RatioKey, State, dec, instant, write
+from app.dashboard.state import PREFIX, RatioKey, State, dec, enc, instant, write
 from app.dashboard.words import UNITS, definition, figure, token
 from app.exceptions import ValidationException
 from app.services.dashboard_store_service import DashboardStoreService
@@ -346,14 +346,17 @@ class MasterDataService:
         ranges = [Defined(one.key, one.label, one.line) for one in catalogue.ranges]
         notes = _missed(
             keys,
-            [*(one.key for one in ranges), *(one.key for one in weeks)],
+            [
+                *(one.key for one in ranges),
+                *(name for one in weeks for name in _as_written(one.key)),
+            ],
             NAMED["time"],
         )
         return replace(
             found,
             notes=notes,
             ranges=tuple(_kept(ranges, keys, lambda one: (one.key,))),
-            quota_weeks=tuple(_kept(weeks, keys, lambda one: (one.key,))),
+            quota_weeks=tuple(_kept(weeks, keys, lambda one: _as_written(one.key))),
             zone=catalogue.zone,
         )
 
@@ -553,6 +556,11 @@ def _written(token_: str) -> tuple[str, ...]:
     """A value's key in its token, as a state writes it and decoded."""
     key = token_.partition(":")[2]
     return tuple(dict.fromkeys((key, dec(key))))
+
+
+def _as_written(key: str) -> tuple[str, ...]:
+    """A key decoded, as itself and as a state writes it."""
+    return tuple(dict.fromkeys((key, enc(key))))
 
 
 def _week_label(starts_at: datetime, ends_at: datetime) -> str:
