@@ -4,7 +4,8 @@ address (F159), its state checked and written back in its normal form; a
 view's rows (F154.1), answered from the record at the query; what a view
 shows, told in words for a data tool (F150.17, F150.20); the master data
 a view's state is written from, a part at a call, for a data tool
-(F150.21); things found by words, for a data tool (F150.18); a view's series
+(F150.21); things found by words, for a data tool (F150.18); the digest of a
+thing, for a data tool (F150.19); a view's series
 and its events strip (F163.3, F164.6), its lanes (F164.6), its items and a
 conversation's calls (F165), and a conversation's reading in the reader
 under the size rule (F154.7), each a route of its own."""
@@ -29,6 +30,8 @@ from app.dashboard.address import AddressService, View
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.catalogue import Catalogue, Dimension, Grain
 from app.dashboard.counts import CountsService
+from app.dashboard.digest import Against, Digest, DigestService, FigureWords
+from app.dashboard.digest import capped as capped_digest
 from app.dashboard.items import Calls, Column, Detail, Items, ItemsService, Listed
 from app.dashboard.lanes import Lanes, LanesService
 from app.dashboard.master_data import MasterData, MasterDataService
@@ -73,7 +76,9 @@ from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.dashboard import (
     AddressQuerySchema,
     AddressResponseSchema,
+    AgainstSchema,
     AggregateSchema,
+    AskedSchema,
     AttributeValueSchema,
     BandSchema,
     BandWordsSchema,
@@ -101,11 +106,15 @@ from app.schemas.dashboard import (
     DataSavedViewSchema,
     DataValueSchema,
     DefinedSchema,
+    DigestQuerySchema,
+    DigestResponseSchema,
     DimensionSchema,
     DotSchema,
     EventDetailSchema,
     FactSchema,
     FigureSchema,
+    FiguresSchema,
+    FigureWordsSchema,
     FindQuerySchema,
     FoundResponseSchema,
     FoundThingSchema,
@@ -123,6 +132,7 @@ from app.schemas.dashboard import (
     MasterDataResponseSchema,
     MeasureWordsSchema,
     NamedSchema,
+    NowSchema,
     OpenedSchema,
     PanelSchema,
     PlacedBlockSchema,
@@ -143,6 +153,7 @@ from app.schemas.dashboard import (
     RowWordsSchema,
     RunColorSchema,
     RunColorValueSchema,
+    RunNowSchema,
     RunSchema,
     SeenKindSchema,
     SelectedSchema,
@@ -154,6 +165,7 @@ from app.schemas.dashboard import (
     SpanSchema,
     StandInSchema,
     StateQuerySchema,
+    StepsSchema,
     StripResponseSchema,
     TimeRangeSchema,
     ValueSchema,
@@ -163,6 +175,7 @@ from app.schemas.dashboard import (
     WaitSchema,
     WordsQuerySchema,
 )
+from app.schemas.projects import EtaSchema
 from app.services.base_task import BaseTask
 from app.services.container import ServiceContainer
 from app.services.dashboard_store_service import DashboardStoreService
@@ -307,6 +320,51 @@ def find_things(
     found = search_service.find(query.words, kind=query.kind, project=query.project)
     return _found(
         capped_found(found, query.budget, lambda one: _size(_found(one)))
+    ).model_dump(mode="json")
+
+
+@dashboard_bp.route("/digest", methods=["GET"])
+@api.validate(
+    query=DigestQuerySchema,
+    resp=SpectreeResponse(
+        HTTP_200=DigestResponseSchema,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def get_digest(
+    query: DigestQuerySchema,
+    digest_service: DigestService = Provide[ServiceContainer.digest_service],
+) -> Any:
+    """Read the digest of a thing of any kind, as a data tool reads it, a
+    route no control of the screen calls: where it stands, running, held,
+    waiting on a person or ended, since when and on what, each of its runs
+    still going with its steps and the time it still takes as the app shows
+    it, its last call, and when and how it ended; and its figures, cost,
+    calls, its time from first call to last, held, waited on a person and
+    active, its parts, cost per part, the rework share, the misses' cost and
+    peak context, each against the peers of its project and of every
+    project, a running thing's partial. Each section ends on its address,
+    its time fixed; times in the view's zone with their offset, as of the
+    collector's last walk. Past its budget, 16 KB at most, it cuts the asks,
+    the runs and the figures, each from its last, and names each cut.
+
+    Returns:
+        200: The sections asked for, every one where none is named
+        400: The thing is no thing: the error names its fault, its kind one
+            no view opens on or a key no thing of it has, with the nearest
+            names, and ends on a correct example
+        401: No one is signed in
+        403: The caller lacks the editor role
+        409: A read passed the engine's bounds (`QUERY_TIMEOUT`,
+            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
+    """
+    found = digest_service.read(query.thing, sections=query.sections)
+    return _digest(
+        capped_digest(found, query.budget, lambda one: _size(_digest(one)))
     ).model_dump(mode="json")
 
 
@@ -1071,6 +1129,93 @@ def _found(found: Found) -> FoundResponseSchema:
         total=found.total,
         notes=list(found.notes),
         cut=list(found.cut),
+    )
+
+
+def _digest(found: Digest) -> DigestResponseSchema:
+    now = found.now
+    figures = found.figures
+    return DigestResponseSchema(
+        thing=found.thing,
+        kind=found.kind,
+        kind_name=found.kind_name,
+        name=found.name,
+        project=None
+        if found.project is None
+        else NamedSchema(token=found.project.token, label=found.project.label),
+        as_of=found.as_of,
+        now=None
+        if now is None
+        else NowSchema(
+            state=now.state,
+            since=now.since,
+            held=now.held,
+            asks=[
+                AskedSchema(document=one.document, asks=one.asks, since=one.since)
+                for one in now.asks
+            ],
+            runs=[
+                RunNowSchema(
+                    token=run.token,
+                    name=run.name,
+                    steps=None
+                    if run.steps is None
+                    else StepsSchema(
+                        done=run.steps.done,
+                        of=run.steps.of,
+                        in_progress=list(run.steps.in_progress),
+                        since=run.steps.since,
+                    ),
+                    eta=None
+                    if run.eta is None
+                    else EtaSchema(line=run.eta.line, kind=run.eta.kind),
+                    open=run.open,
+                )
+                for run in now.runs
+            ],
+            last_call=now.last_call,
+            ended_at=now.ended_at,
+            outcome=now.outcome,
+            address=now.address,
+        ),
+        figures=None
+        if figures is None
+        else FiguresSchema(
+            partial=figures.partial,
+            figures=[_figure_words(one) for one in figures.figures],
+            address=figures.address,
+        ),
+        cut=list(found.cut),
+    )
+
+
+def _figure_words(found: FigureWords) -> FigureWordsSchema:
+    return FigureWordsSchema(
+        key=found.key,
+        name=found.name,
+        unit=found.unit,
+        definition=found.definition,
+        value=found.value,
+        project=_against(found.project),
+        every=_against(found.every),
+    )
+
+
+def _against(found: Against | None) -> AgainstSchema | None:
+    if found is None:
+        return None
+    baseline = found.baseline
+    return AgainstSchema(
+        baseline=BaselineSchema(
+            median=baseline.median,
+            first=baseline.first,
+            third=baseline.third,
+            count=baseline.count,
+            over=baseline.over,
+        ),
+        times=found.times,
+        rank=found.rank,
+        of=found.of,
     )
 
 

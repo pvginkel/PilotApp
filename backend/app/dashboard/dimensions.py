@@ -75,12 +75,15 @@ from app.dashboard.facts import (
 from app.models import (
     Chat,
     Component,
+    DoneCause,
     Item,
     Project,
+    ProjectTransition,
     Session,
     SessionKind,
     Transcript,
     Turn,
+    UnitOutcome,
     WorkUnit,
     WorkUnitKind,
 )
@@ -88,6 +91,7 @@ from app.models.reference import (
     ChatKind,
     ProjectState,
     StandaloneChatKind,
+    TransitionKind,
     TurnCause,
     WorkTrigger,
 )
@@ -169,10 +173,21 @@ _PROJECT = Thing(
     texts=(_FOLDER,),
     card=_PROJECTS.c.ticket,
     project=_PROJECTS.c.id,
+    ended_at=case(
+        (
+            _PROJECTS.c.state_code == ProjectState.FINISHED.value,
+            select(func.max(ProjectTransition.at))
+            .where(
+                ProjectTransition.project_id == _PROJECTS.c.id,
+                ProjectTransition.kind_code == TransitionKind.FINISHED,
+            )
+            .scalar_subquery(),
+        )
+    ),
 )
-"""A project has ended once it is finished; its page is its timeline. It
-is named by its name, its folder where it has none yet, and found by
-either or by its card."""
+"""A project has ended once it is finished, at its latest finish; its page
+is its timeline. It is named by its name, its folder where it has none yet,
+and found by either or by its card."""
 
 
 def _session_page(under: str) -> ColumnElement[Any]:
@@ -247,11 +262,21 @@ _SESSION = Thing(
     at=_SESSIONS.c.created_at,
     number=_SEQ,
     project=_SESSIONS.c.project_id,
+    ended_at=func.coalesce(_of_its_item(_ITEMS.c.done_at), _SESSIONS.c.ended_at),
+    outcome=func.coalesce(
+        select(DoneCause.name)
+        .join(_ITEMS, _ITEMS.c.done_cause_code == DoneCause.code)
+        .where(_ITEMS.c.id == _SESSIONS.c.id)
+        .scalar_subquery(),
+        case((_SESSIONS.c.ended_at.is_not(None), cast(_SESSIONS.c.state_code, Text))),
+    ),
 )
 """A Session of Pilot's has ended once it is closed, or once the work item
-it runs, which has its id, is done. A work item's has its session log for
-its page, and a conversation's its transcript; a chat's has none. A work
-item's is found by its title or by its number among its project's items."""
+it runs, which has its id, is done: then, and as its item's done cause
+names it, else as its Session's state does. A work item's has its session
+log for its page, and a conversation's its transcript; a chat's has none. A
+work item's is found by its title or by its number among its project's
+items."""
 
 _SESSION_START = Start(
     path=lambda row: row.to("session").c.created_at,
@@ -960,6 +985,10 @@ def kind_dimension(kind: WorkUnitKind, key: str, below: str, hops: int) -> Dimen
             role=_UNITS.c.role,
             texts=(_UNITS.c.key,),
             card=_UNITS.c.card,
+            ended_at=_UNITS.c.ended_at,
+            outcome=select(UnitOutcome.name)
+            .where(UnitOutcome.code == _UNITS.c.outcome_code)
+            .scalar_subquery(),
         ),
     )
 

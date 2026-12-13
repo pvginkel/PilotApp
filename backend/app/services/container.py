@@ -12,6 +12,7 @@ from app.dashboard.address import AddressService
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.bounds import Bounds
 from app.dashboard.counts import CountsService
+from app.dashboard.digest import DigestService
 from app.dashboard.items import ItemsService
 from app.dashboard.lanes import LanesService
 from app.dashboard.master_data import MasterDataService
@@ -864,6 +865,15 @@ class ServiceContainer(containers.DeclarativeContainer):
         series_service=series_service,
         lanes_service=lanes_service,
         counts_service=counts_service,
+    )
+    # The digest of a thing, for a data tool (F150.19)
+    digest_service = providers.Factory(
+        DigestService,
+        db=db_session,
+        address_service=address_service,
+        rows_service=rows_service,
+        step_estimates=step_estimates,
+        bounds=dashboard_bounds,
     )
     attribute_counts_task = providers.Factory(AttributeCountsTask, container=__self__)
     quick_filter_counts_task = providers.Factory(

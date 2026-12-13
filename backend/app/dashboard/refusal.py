@@ -90,6 +90,11 @@ FORMS: dict[str, tuple[str, str, str]] = {
         "it=conversation,<id>&call=<call>",
     ),
     "f": ("A focus", "f=<dimension>:<key>", "f=project:<id>"),
+    "thing": (
+        "A thing",
+        "<dimension>:<key>, its part one a view opens on, as find_work hands it back",
+        "psession:<id>",
+    ),
     "rel": ("Relative", "rel=1", "rel=1"),
     "mk": ("A list of markers", "mk=<kind>,… or mk=none", "mk=none"),
     "dw": (
@@ -120,6 +125,21 @@ def refusal(faults: Sequence[Fault]) -> str:
     example of each kind of part refused."""
     return _text(
         f"Cannot read the view because its state has {_count(faults)}.", faults
+    )
+
+
+def refused_thing(faults: Sequence[Fault]) -> StateRefusedException:
+    """The refusal of a data tool's thing, `<dimension>:<key>`, with the
+    faults of the focus it is read as, each named as the thing written."""
+    named = tuple(
+        replace(fault, part=f"thing={fault.part.removeprefix('f=')}", kind="thing")
+        if fault.part.startswith("f=")
+        else fault
+        for fault in faults
+    )
+    return StateRefusedException(
+        _text(f"Cannot read the work because its thing has {_count(named)}.", named),
+        named,
     )
 
 

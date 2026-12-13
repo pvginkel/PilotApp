@@ -30,6 +30,7 @@ from pilot_collection.reading import (
 from pydantic import BaseModel, Field
 
 from app.dashboard.cap import BUDGET
+from app.schemas.projects import EtaSchema
 from app.schemas.task_schema import TaskStatus
 
 CataloguePart = Literal["dimensions", "measures", "time", "stored"]
@@ -2061,6 +2062,189 @@ class FoundResponseSchema(BaseModel):
     notes: list[str] = Field(
         description="Where the words found nothing, or more than the answer holds"
     )
+    cut: list[str] = Field(
+        description="What the answer left out to keep within its budget"
+    )
+
+
+class DigestQuerySchema(BaseModel):
+    """The thing a digest is of, and its sections."""
+
+    thing: str = Field(
+        min_length=1,
+        description=(
+            "The thing as `<dimension>:<key>`, its dimension one a view opens on, "
+            "as find_work hands it back"
+        ),
+        examples=["psession:0b6f…"],
+    )
+    sections: list[Literal["now", "figures"]] = Field(
+        default_factory=list,
+        description="The sections to answer; every one where none is named",
+        examples=[["now"]],
+    )
+    budget: int = Field(
+        default=BUDGET,
+        ge=1,
+        le=BUDGET,
+        description=(
+            "The most bytes the answer takes as JSON, 16 KB at most: past it the "
+            "answer cuts the asks, the runs and the figures, each from its last, "
+            "and says so in `cut`"
+        ),
+    )
+
+
+class StepsSchema(BaseModel):
+    """The steps a run published."""
+
+    done: int = Field(description="How many are done")
+    of: int = Field(description="How many it listed")
+    in_progress: list[str] = Field(
+        description="The labels of those in progress, in its list's order",
+        examples=[["Review"]],
+    )
+    since: datetime | None = Field(
+        description="When the first of those in progress began, with its offset"
+    )
+
+
+class RunNowSchema(BaseModel):
+    """A run of the thing still going."""
+
+    token: str = Field(
+        description="The run as `<dimension>:<key>`", examples=["psession:0b6f…"]
+    )
+    name: str | None = Field(examples=["#12 Scale the recipes"])
+    steps: StepsSchema | None = Field(
+        description="The steps it published; null where it published none"
+    )
+    eta: EtaSchema | None = Field(
+        description="The time it still takes as the app shows it; null where the app shows none"
+    )
+    open: str | None = Field(
+        description="The path of its page in the app; null where it has none"
+    )
+
+
+class AskedSchema(BaseModel):
+    """A document whose asks are a person's to answer."""
+
+    document: str | None = Field(examples=["Requirements"])
+    asks: int = Field(description="How many of its asks are open")
+    since: datetime = Field(
+        description="When the first of them came to the person, with its offset"
+    )
+
+
+class NowSchema(BaseModel):
+    """Where the thing stands."""
+
+    state: Literal["running", "held", "waiting", "ended"] = Field(
+        description=(
+            "Running; held by Pilot; waiting on a person to answer its asks; or ended"
+        )
+    )
+    since: datetime | None = Field(
+        description=(
+            "Since when, with its offset: the hold's start, the first open ask's "
+            "handing, the step in progress's start or the end"
+        )
+    )
+    held: str | None = Field(
+        description="The kind of hold while it is held", examples=["week_halt"]
+    )
+    asks: list[AskedSchema] = Field(
+        description="The asks a person was handed and has not answered, by document"
+    )
+    runs: list[RunNowSchema] = Field(
+        description="Its runs still going, the earliest begun first"
+    )
+    last_call: datetime | None = Field(
+        description="Its last call, with its offset; null where it has none"
+    )
+    ended_at: datetime | None = Field(
+        description="When it ended, with its offset; null while it runs"
+    )
+    outcome: str | None = Field(
+        description="How it ended, in words; null while it runs or where nothing says",
+        examples=["Done"],
+    )
+    address: str = Field(
+        description="The view of the thing drilled into, by its parts, its time fixed"
+    )
+
+
+class AgainstSchema(BaseModel):
+    """A figure against one set of peers."""
+
+    baseline: BaselineSchema
+    times: float | None = Field(
+        description="The figure's multiple of the peers' median; null on a median of 0"
+    )
+    rank: int = Field(description="Its rank among the peers and it, the largest first")
+    of: int = Field(description="The peers and it")
+
+
+class FigureWordsSchema(BaseModel):
+    """A figure of the thing."""
+
+    key: str = Field(
+        description="The measure as a view's normal form writes it, or the time's name",
+        examples=["cost.sum"],
+    )
+    name: str = Field(examples=["Cost (sum)"])
+    unit: str = Field(
+        description="What the figure is counted in", examples=["US dollars"]
+    )
+    definition: str
+    value: float | None = Field(description="The thing's; null where it has none")
+    project: AgainstSchema | None = Field(
+        description=(
+            "Against the peers of its project; null where none has a value, or for "
+            "a project"
+        )
+    )
+    every: AgainstSchema | None = Field(
+        description="Against the peers of every project; null where none has a value"
+    )
+
+
+class FiguresSchema(BaseModel):
+    """The thing's figures."""
+
+    partial: bool = Field(description="Whether it still runs, so its figures grow")
+    figures: list[FigureWordsSchema]
+    address: str = Field(
+        description="The view of the thing among its peers, its time fixed"
+    )
+
+
+class DigestResponseSchema(BaseModel):
+    """The digest of a thing: how it goes, and its figures against its
+    peers'."""
+
+    thing: str = Field(
+        description="The thing as `<dimension>:<key>`", examples=["psession:0b6f…"]
+    )
+    kind: str = Field(
+        description="The dimension it is a value of", examples=["psession"]
+    )
+    kind_name: str = Field(
+        description="What it is, in words", examples=["Pilot session"]
+    )
+    name: str | None = Field(examples=["#12 Scale the recipes"])
+    project: NamedSchema | None = Field(
+        description="The project it is of; null where it is of none"
+    )
+    as_of: datetime | None = Field(
+        description=(
+            "When the collector last walked, with its offset: how fresh the "
+            "calls are; null before a first walk"
+        )
+    )
+    now: NowSchema | None = Field(description="Null where it was not asked for")
+    figures: FiguresSchema | None = Field(description="Null where it was not asked for")
     cut: list[str] = Field(
         description="What the answer left out to keep within its budget"
     )

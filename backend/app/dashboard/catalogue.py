@@ -150,7 +150,11 @@ class Thing:
     A thing is found by words (`search`): `name` its name, `at` when it
     began, `texts` what else holds the words it is found by, `card` its
     card and `number` its number, each found whole; `project` the project
-    it is of, where its own table says, none where its Calls say."""
+    it is of, where its own table says, none where its Calls say.
+
+    A thing that ended says when and how (`digest`): `ended_at` its end,
+    `outcome` how it ended in words, none where its part says nothing of
+    either."""
 
     key: ColumnElement[Any]
     ended: ColumnElement[bool]
@@ -163,6 +167,8 @@ class Thing:
     card: ColumnElement[Any] | None = None
     number: ColumnElement[Any] | None = None
     project: ColumnElement[Any] | None = None
+    ended_at: ColumnElement[Any] | None = None
+    outcome: ColumnElement[Any] | None = None
 
 
 @dataclass(frozen=True)

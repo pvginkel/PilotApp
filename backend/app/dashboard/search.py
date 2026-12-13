@@ -115,7 +115,7 @@ class _Candidate:
 
 
 @dataclass(frozen=True)
-class _Calls:
+class ThingCalls:
     """A thing's Calls: the project they are of, the most cost first, their
     first and last moment and their cost."""
 
@@ -166,7 +166,7 @@ class SearchService:
             else self.project_service.at_address(project.removeprefix(f"{TOP}:")).id
         )
         found: list[_Candidate] = []
-        calls: dict[tuple[str, Value], _Calls] = {}
+        calls: dict[tuple[str, Value], ThingCalls] = {}
         total = 0
         with self.bounds.read(self.db) as db:
             for part in parts:
@@ -176,7 +176,9 @@ class SearchService:
                     held, count = _candidates(db, part, searched, of, FOUND)
                 else:
                     held, _ = _candidates(db, part, searched, None, None)
-                    read = _calls(db, catalogue, part, held, of)
+                    read = thing_calls(
+                        db, catalogue, part, [one.key for one in held], of
+                    )
                     held = [one for one in held if one.key in read]
                     count = len(held)
                     calls |= {(part.key, key): one for key, one in read.items()}
@@ -190,7 +192,7 @@ class SearchService:
                     for one in chosen
                     if one.part is part and (part.key, one.key) not in calls
                 ]
-                read = _calls(db, catalogue, part, unread)
+                read = thing_calls(db, catalogue, part, [one.key for one in unread])
                 calls |= {(part.key, key): one for key, one in read.items()}
             projects = _projects(db, catalogue, chosen, calls)
         zone = ZoneInfo(catalogue.zone)
@@ -331,19 +333,19 @@ def _number(words: str) -> int | None:
     return int(digits) if digits.isdigit() and digits.isascii() else None
 
 
-def _calls(
+def thing_calls(
     db: Session,
     catalogue: Catalogue,
     part: Dimension,
-    candidates: Sequence[_Candidate],
+    keys: Sequence[Value],
     project: uuid.UUID | None = None,
-) -> dict[Value, _Calls]:
-    """The Calls of each of `candidates`, by its key, read down the
-    catalogue's paths over the fact of the Calls, those of `project` alone
-    where it is given; none for a thing with no Call."""
+) -> dict[Value, ThingCalls]:
+    """The Calls of each thing of `part` among `keys`, by its key, read down
+    the catalogue's paths over the fact of the Calls, those of `project`
+    alone where it is given; none for a thing with no Call."""
     thing = part.thing
     assert thing is not None
-    if not candidates:
+    if not keys:
         return {}
     cost = catalogue.figure(COST)
     row = catalogue.row(catalogue.fact(cost.fact))
@@ -351,10 +353,10 @@ def _calls(
     of = catalogue.dimension(TOP).path(row)
     amount = cost.path(row)
     at = row["at"]
-    keys = literal([one.key for one in candidates], ARRAY(thing.key.type))
-    conditions = [key == any_(keys)]
+    held = literal(list(keys), ARRAY(thing.key.type))
+    conditions = [key == any_(held)]
     if part.narrows is not None:
-        conditions.append(part.narrows(row, keys))
+        conditions.append(part.narrows(row, held))
     if project is not None:
         conditions.append(of == project)
     rows = (
@@ -380,14 +382,14 @@ def _calls(
     return {name: _taken(groups) for name, groups in read.items()}
 
 
-def _taken(groups: Sequence[Any]) -> _Calls:
+def _taken(groups: Sequence[Any]) -> ThingCalls:
     """A thing's Calls from its groups, one a project: the project of the
     most cost, the earliest first moment, the latest last and the cost of
     them all."""
     costs = [None if one[4] is None else float(one[4]) for one in groups]
     most = max(range(len(groups)), key=lambda at: costs[at] or 0.0)
     known = [one for one in costs if one is not None]
-    return _Calls(
+    return ThingCalls(
         project=groups[most][1],
         first=min(one[2] for one in groups),
         last=max(one[3] for one in groups),
@@ -399,7 +401,7 @@ def _projects(
     db: Session,
     catalogue: Catalogue,
     chosen: Sequence[_Candidate],
-    calls: dict[tuple[str, Value], _Calls],
+    calls: dict[tuple[str, Value], ThingCalls],
 ) -> dict[uuid.UUID, Named]:
     """The project of each of `chosen`, named, by its id."""
     projects = catalogue.dimension(TOP)
@@ -417,7 +419,7 @@ def _projects(
 
 
 def _project(
-    candidate: _Candidate, calls: dict[tuple[str, Value], _Calls]
+    candidate: _Candidate, calls: dict[tuple[str, Value], ThingCalls]
 ) -> uuid.UUID | None:
     """A thing's project: the one its table says, else its Calls'."""
     if candidate.project is not None:
@@ -428,7 +430,7 @@ def _project(
 
 def _thing(
     candidate: _Candidate,
-    calls: dict[tuple[str, Value], _Calls],
+    calls: dict[tuple[str, Value], ThingCalls],
     projects: dict[uuid.UUID, Named],
     zone: ZoneInfo,
 ) -> FoundThing:

@@ -1537,6 +1537,123 @@ class TestFindThings:
         assert client.get(THINGS, query_string={"words": "soup"}).status_code == 403
 
 
+DIGEST = "/api/dashboard/digest"
+
+
+class TestDigest:
+    def test_it_answers_where_a_running_thing_stands_and_its_figures(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        course = labelled(session, worked).course
+
+        response = client.get(DIGEST, query_string={"thing": f"course:{course.id}"})
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert {key: body[key] for key in ("thing", "kind", "kind_name", "name")} == {
+            "thing": f"course:{course.id}",
+            "kind": "course",
+            "kind_name": "Course",
+            "name": "Soup",
+        }
+        assert body["project"] == {
+            "token": f"project:{worked.project.id}",
+            "label": "Recipe box",
+        }
+        now = body["now"]
+        assert {key: now[key] for key in now if key != "address"} == {
+            "state": "running",
+            "since": None,
+            "held": None,
+            "asks": [],
+            "runs": [],
+            "last_call": "2026-11-12T10:33:00+01:00",
+            "ended_at": None,
+            "outcome": None,
+        }
+        assert now["address"].endswith(f"&f=course:{course.id}")
+        figures = body["figures"]
+        assert figures["partial"] is True
+        assert figures["figures"][0] == {
+            "key": "cost.sum",
+            "name": "Cost (sum)",
+            "unit": "US dollars",
+            "definition": (
+                "A Call's tokens of each kind at the Price in force when it ran, "
+                "in US dollars; an estimate's is its Turn's own reported cost. "
+                "Sum over the calls: the items' figures added up."
+            ),
+            "value": 1.85,
+            "project": None,
+            "every": None,
+        }
+        assert figures["address"].startswith("#dash/t=all&by=course&m=cost.sum&")
+        assert body["cut"] == []
+
+    def test_an_ended_thing_says_when_and_how_and_the_sections_choose(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        course = labelled(session, worked).course
+        course.ended_at = STARTED + timedelta(minutes=8)
+        session.flush()
+
+        body = client.get(
+            DIGEST, query_string={"thing": f"course:{course.id}", "sections": "now"}
+        ).get_json()
+
+        assert body["figures"] is None
+        assert (
+            body["now"]["state"],
+            body["now"]["ended_at"],
+            body["now"]["outcome"],
+        ) == ("ended", "2026-11-12T10:38:00+01:00", "Served")
+
+    def test_past_its_budget_it_cuts_and_says_so(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        course = labelled(session, worked).course
+
+        body = client.get(
+            DIGEST, query_string={"thing": f"course:{course.id}", "budget": 2000}
+        ).get_json()
+
+        assert body["cut"][0].startswith("figures: the last ")
+        assert body["cut"][0].endswith(", past the answer's 2000 bytes")
+        assert len(json.dumps(body, separators=(",", ":")).encode()) <= 2000
+
+    def test_a_thing_no_thing_is_is_refused_whole(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        response = client.get(DIGEST, query_string={"thing": "slice:042"})
+
+        assert response.status_code == 400
+        body = response.get_json()
+        assert body["code"] == "STATE_REFUSED"
+        assert body["error"].splitlines() == [
+            "Cannot read the work because its thing has 1 fault.",
+            '- thing=slice:042: "slice" is no focus. A focus is project or psession.',
+            "A thing reads <dimension>:<key>, its part one a view opens on, as "
+            "find_work hands it back, as in psession:<id>.",
+        ]
+
+    @pytest.mark.parametrize(
+        "query", [{}, {"thing": ""}, {"thing": "project:1", "sections": "timeline"}]
+    )
+    def test_no_thing_or_a_section_there_is_not_is_refused(
+        self, client: FlaskClient, query: dict[str, str]
+    ) -> None:
+        assert client.get(DIGEST, query_string=query).status_code == 400
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        client.post(
+            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+        )
+
+        assert (
+            client.get(DIGEST, query_string={"thing": "project:1"}).status_code == 403
+        )
+
+
 @contextmanager
 def _served(app: Flask) -> Iterator[int]:
     """`app` served by Waitress as production serves it (`backend/run.py`),

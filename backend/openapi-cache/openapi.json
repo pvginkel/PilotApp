@@ -4327,6 +4327,681 @@
         "title": "DeploymentTriggerResponseSchema",
         "type": "object"
       },
+      "DigestQuerySchema.b67cf98": {
+        "description": "The thing a digest is of, and its sections.",
+        "properties": {
+          "budget": {
+            "default": 16384,
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the asks, the runs and the figures, each from its last, and says so in `cut`",
+            "maximum": 16384,
+            "minimum": 1,
+            "title": "Budget",
+            "type": "integer"
+          },
+          "sections": {
+            "description": "The sections to answer; every one where none is named",
+            "examples": [
+              [
+                "now"
+              ]
+            ],
+            "items": {
+              "enum": [
+                "now",
+                "figures"
+              ],
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "thing": {
+            "description": "The thing as `<dimension>:<key>`, its dimension one a view opens on, as find_work hands it back",
+            "examples": [
+              "psession:0b6f…"
+            ],
+            "minLength": 1,
+            "title": "Thing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thing"
+        ],
+        "title": "DigestQuerySchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98": {
+        "description": "The digest of a thing: how it goes, and its figures against its\npeers'.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the collector last walked, with its offset: how fresh the calls are; null before a first walk",
+            "title": "As Of"
+          },
+          "cut": {
+            "description": "What the answer left out to keep within its budget",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut",
+            "type": "array"
+          },
+          "figures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.FiguresSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null where it was not asked for"
+          },
+          "kind": {
+            "description": "The dimension it is a value of",
+            "examples": [
+              "psession"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_name": {
+            "description": "What it is, in words",
+            "examples": [
+              "Pilot session"
+            ],
+            "title": "Kind Name",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "#12 Scale the recipes"
+            ],
+            "title": "Name"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.NowSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null where it was not asked for"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.NamedSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project it is of; null where it is of none"
+          },
+          "thing": {
+            "description": "The thing as `<dimension>:<key>`",
+            "examples": [
+              "psession:0b6f…"
+            ],
+            "title": "Thing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thing",
+          "kind",
+          "kind_name",
+          "name",
+          "project",
+          "as_of",
+          "now",
+          "figures",
+          "cut"
+        ],
+        "title": "DigestResponseSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.AgainstSchema": {
+        "description": "A figure against one set of peers.",
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.BaselineSchema"
+          },
+          "of": {
+            "description": "The peers and it",
+            "title": "Of",
+            "type": "integer"
+          },
+          "rank": {
+            "description": "Its rank among the peers and it, the largest first",
+            "title": "Rank",
+            "type": "integer"
+          },
+          "times": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The figure's multiple of the peers' median; null on a median of 0",
+            "title": "Times"
+          }
+        },
+        "required": [
+          "baseline",
+          "times",
+          "rank",
+          "of"
+        ],
+        "title": "AgainstSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.AskedSchema": {
+        "description": "A document whose asks are a person's to answer.",
+        "properties": {
+          "asks": {
+            "description": "How many of its asks are open",
+            "title": "Asks",
+            "type": "integer"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "Requirements"
+            ],
+            "title": "Document"
+          },
+          "since": {
+            "description": "When the first of them came to the person, with its offset",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "asks",
+          "since"
+        ],
+        "title": "AskedSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.BaselineSchema": {
+        "description": "What a figure is set against: the peers' median and quartiles, how\nmany the peers are and what they are.",
+        "properties": {
+          "count": {
+            "description": "How many the peers are",
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "description": "The peers' first quartile",
+            "title": "First",
+            "type": "number"
+          },
+          "median": {
+            "description": "The median the screen draws",
+            "title": "Median",
+            "type": "number"
+          },
+          "over": {
+            "description": "What the peers are, in words",
+            "examples": [
+              "3 ended Pilot sessions"
+            ],
+            "title": "Over",
+            "type": "string"
+          },
+          "third": {
+            "description": "The peers' third quartile",
+            "title": "Third",
+            "type": "number"
+          }
+        },
+        "required": [
+          "median",
+          "first",
+          "third",
+          "count",
+          "over"
+        ],
+        "title": "BaselineSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.EtaSchema": {
+        "description": "The badge of the time a running work item still takes, as the app\nwords it, which the projects surface hands back (F150.23): none of its\nfigures.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of the running step, as its run published it, the first on the list of several; null where no step runs or it has none",
+            "examples": [
+              "code-writer"
+            ],
+            "title": "Kind"
+          },
+          "line": {
+            "description": "The badge in words: the time left as a screen reader names it; longer than usual, the alert's sentence with no figure in it, after the time left where the badge keeps it (F156.7, F156.14)",
+            "examples": [
+              "25 min left"
+            ],
+            "title": "Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "kind"
+        ],
+        "title": "EtaSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.FigureWordsSchema": {
+        "description": "A figure of the thing.",
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "every": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AgainstSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Against the peers of every project; null where none has a value"
+          },
+          "key": {
+            "description": "The measure as a view's normal form writes it, or the time's name",
+            "examples": [
+              "cost.sum"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "Cost (sum)"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AgainstSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Against the peers of its project; null where none has a value, or for a project"
+          },
+          "unit": {
+            "description": "What the figure is counted in",
+            "examples": [
+              "US dollars"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thing's; null where it has none",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "definition",
+          "value",
+          "project",
+          "every"
+        ],
+        "title": "FigureWordsSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.FiguresSchema": {
+        "description": "The thing's figures.",
+        "properties": {
+          "address": {
+            "description": "The view of the thing among its peers, its time fixed",
+            "title": "Address",
+            "type": "string"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.FigureWordsSchema"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "partial": {
+            "description": "Whether it still runs, so its figures grow",
+            "title": "Partial",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "partial",
+          "figures",
+          "address"
+        ],
+        "title": "FiguresSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.NamedSchema": {
+        "description": "A value named: its token and its label.",
+        "properties": {
+          "label": {
+            "examples": [
+              "code-writer · Review phase 3"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "token": {
+            "description": "As `<dimension>:<key>`",
+            "examples": [
+              "conversation:0b6f…"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label"
+        ],
+        "title": "NamedSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.NowSchema": {
+        "description": "Where the thing stands.",
+        "properties": {
+          "address": {
+            "description": "The view of the thing drilled into, by its parts, its time fixed",
+            "title": "Address",
+            "type": "string"
+          },
+          "asks": {
+            "description": "The asks a person was handed and has not answered, by document",
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AskedSchema"
+            },
+            "title": "Asks",
+            "type": "array"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended, with its offset; null while it runs",
+            "title": "Ended At"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of hold while it is held",
+            "examples": [
+              "week_halt"
+            ],
+            "title": "Held"
+          },
+          "last_call": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last call, with its offset; null where it has none",
+            "title": "Last Call"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended, in words; null while it runs or where nothing says",
+            "examples": [
+              "Done"
+            ],
+            "title": "Outcome"
+          },
+          "runs": {
+            "description": "Its runs still going, the earliest begun first",
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.RunNowSchema"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Since when, with its offset: the hold's start, the first open ask's handing, the step in progress's start or the end",
+            "title": "Since"
+          },
+          "state": {
+            "description": "Running; held by Pilot; waiting on a person to answer its asks; or ended",
+            "enum": [
+              "running",
+              "held",
+              "waiting",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "since",
+          "held",
+          "asks",
+          "runs",
+          "last_call",
+          "ended_at",
+          "outcome",
+          "address"
+        ],
+        "title": "NowSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.RunNowSchema": {
+        "description": "A run of the thing still going.",
+        "properties": {
+          "eta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.EtaSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The time it still takes as the app shows it; null where the app shows none"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "#12 Scale the recipes"
+            ],
+            "title": "Name"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The path of its page in the app; null where it has none",
+            "title": "Open"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.StepsSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The steps it published; null where it published none"
+          },
+          "token": {
+            "description": "The run as `<dimension>:<key>`",
+            "examples": [
+              "psession:0b6f…"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "name",
+          "steps",
+          "eta",
+          "open"
+        ],
+        "title": "RunNowSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.StepsSchema": {
+        "description": "The steps a run published.",
+        "properties": {
+          "done": {
+            "description": "How many are done",
+            "title": "Done",
+            "type": "integer"
+          },
+          "in_progress": {
+            "description": "The labels of those in progress, in its list's order",
+            "examples": [
+              [
+                "Review"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "In Progress",
+            "type": "array"
+          },
+          "of": {
+            "description": "How many it listed",
+            "title": "Of",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the first of those in progress began, with its offset",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "done",
+          "of",
+          "in_progress",
+          "since"
+        ],
+        "title": "StepsSchema",
+        "type": "object"
+      },
       "DimensionFavouriteSchema.ddf95d6": {
         "description": "A dimension in one of the two lists, By's or Color's.",
         "properties": {
@@ -36403,6 +37078,126 @@
           }
         ],
         "summary": "Change a ratio a person made, for everyone, under its key: the views that show it show it changed.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/dashboard/digest": {
+      "get": {
+        "description": "Returns:     200: The sections asked for, every one where none is named     400: The thing is no thing: the error names its fault, its kind one         no view opens on or a key no thing of it has, with the nearest         names, and ends on a correct example     401: No one is signed in     403: The caller lacks the editor role     409: A read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
+        "operationId": "get__api_dashboard_digest",
+        "parameters": [
+          {
+            "description": "The thing as `<dimension>:<key>`, its dimension one a view opens on, as find_work hands it back",
+            "in": "query",
+            "name": "thing",
+            "required": true,
+            "schema": {
+              "description": "The thing as `<dimension>:<key>`, its dimension one a view opens on, as find_work hands it back",
+              "examples": [
+                "psession:0b6f…"
+              ],
+              "minLength": 1,
+              "title": "Thing",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The sections to answer; every one where none is named",
+            "in": "query",
+            "name": "sections",
+            "required": false,
+            "schema": {
+              "description": "The sections to answer; every one where none is named",
+              "examples": [
+                [
+                  "now"
+                ]
+              ],
+              "items": {
+                "enum": [
+                  "now",
+                  "figures"
+                ],
+                "type": "string"
+              },
+              "title": "Sections",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the asks, the runs and the figures, each from its last, and says so in `cut`",
+            "in": "query",
+            "name": "budget",
+            "required": false,
+            "schema": {
+              "default": 16384,
+              "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the asks, the runs and the figures, each from its last, and says so in `cut`",
+              "maximum": 16384,
+              "minimum": 1,
+              "title": "Budget",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestResponseSchema.b67cf98"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the digest of a thing of any kind, as a data tool reads it, a route no control of the screen calls: where it stands, running, held, waiting on a person or ended, since when and on what, each of its runs still going with its steps and the time it still takes as the app shows it, its last call, and when and how it ended; and its figures, cost, calls, its time from first call to last, held, waited on a person and active, its parts, cost per part, the rework share, the misses' cost and peak context, each against the peers of its project and of every project, a running thing's partial. Each section ends on its address, its time fixed; times in the view's zone with their offset, as of the collector's last walk. Past its budget, 16 KB at most, it cuts the asks, the runs and the figures, each from its last, and names each cut.",
         "tags": [],
         "x-required-role": "editor"
       }
