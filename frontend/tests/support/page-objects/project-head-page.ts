@@ -99,11 +99,14 @@ export class ProjectHeadPage {
     return this.root.locator('button, a.btn').evaluateAll((controls) => controls.map((control) => control.getAttribute('data-testid')));
   }
 
-  /** The plan popover's step titled `title`, with its notes icon and the notes it lists. */
-  planStep(title: string): { root: Locator; notesButton: Locator; notes: Locator } {
+  /** The plan popover's step titled `title`, with its link icon and Discuss, its notes icon and the notes it lists. */
+  planStep(title: string): { root: Locator; link: Locator; discuss: Locator; notesButton: Locator; notes: Locator } {
     const root = this.planSteps.filter({ has: this.page.getByTestId('project.plan.step.title').getByText(title, { exact: true }) });
     return {
       root,
+      /** The row's link icon and Discuss, putting the task into the chat (F187.1); each note's are `.note.link` and `.note.discuss` in `notes`. */
+      link: root.getByTestId('project.plan.step.link'),
+      discuss: root.getByTestId('project.plan.step.discuss'),
       notesButton: root.getByTestId('project.plan.step.notes-button'),
       notes: root.getByTestId('project.plan.step.notes'),
     };

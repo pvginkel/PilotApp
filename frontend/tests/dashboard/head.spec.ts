@@ -17,7 +17,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { allowClipboard, copied } from '../support/clipboard';
+import { allowClipboard, copied, expectCopied } from '../support/clipboard';
 import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
@@ -576,7 +576,7 @@ test.describe('The table', () => {
     expect(answer.all.values).toEqual([TALLY.cost, TALLY.calls]);
 
     await dashboard.copy.click();
-    await expect(dashboard.copy).toHaveAttribute('data-copy-state', 'success');
+    await expectCopied(page, dashboard.copy, 'Rows copied');
     expect(await copied(page)).toBe(lines.map((each) => each.join('\t')).join('\n'));
 
     const download = page.waitForEvent('download');

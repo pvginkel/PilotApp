@@ -5,11 +5,12 @@
  * finished turn stays as it streamed (decision 10, ruled 2026-10-18). In the chat, an ended turn
  * closes on the party's avatar and its time, "· Stopped" by a stopped turn's and "· Failed" in red
  * by a failed one's (F44), then the copy of what the party said in it, its texts as written, a
- * blank line apart.
+ * blank line apart, each link of Pilot's own in them the full one (F185.4).
  */
 
 import { CircleAlert } from 'lucide-react';
 import { sentFromHere } from '@/hooks/use-chats';
+import { useFullLinks } from '@/hooks/use-permalink';
 import { activityOf } from '@/lib/chat/activity';
 import { duration } from '@/lib/chat/format';
 import type { Phantom } from '@/lib/chat/stream-state';
@@ -92,7 +93,7 @@ export function PilotReply({
   liveFrom: number | null;
   streamed?: ReadonlySet<number>;
 }) {
-  const said = turn.steps.flatMap((step) => (step.kind === 'text' ? [step.text.trim()] : [])).join('\n\n');
+  const said = useFullLinks(turn.steps.flatMap((step) => (step.kind === 'text' ? [step.text.trim()] : [])).join('\n\n'));
   return (
     <div className="flex min-w-0 flex-col" data-testid="chat.pilot">
       <ReplyBody turn={turn} phantom={phantom} liveFrom={liveFrom} streamed={streamed} />
@@ -107,7 +108,7 @@ export function PilotReply({
             <Time at={turn.endedAt} format="clock" />
             {turn.state === 'interrupted' && <span>· Stopped</span>}
             {turn.state === 'failed' && <span className="text-destructive-text">· Failed</span>}
-            {said !== '' && <CopyButton text={said} title="Copy the reply" className="-my-1 [--h:24px]" testId="chat.pilot.copy" />}
+            {said !== '' && <CopyButton content={said} title="Copy the reply" noun="reply" className="-my-1 [--h:24px]" testId="chat.pilot.copy" />}
           </div>
         )
       )}

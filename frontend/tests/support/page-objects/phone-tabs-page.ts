@@ -37,11 +37,14 @@ export class PhoneTabsPage {
     return this.root.getByTestId(`project.tabs.${key}`);
   }
 
-  /** The Plan tab's step titled `title`, with its notes icon and the notes it lists. */
-  planStep(title: string): { root: Locator; notesButton: Locator; notes: Locator } {
+  /** The Plan tab's step titled `title`, with its link icon and Discuss, its notes icon and the notes it lists. */
+  planStep(title: string): { root: Locator; link: Locator; discuss: Locator; notesButton: Locator; notes: Locator } {
     const root = this.plan.steps.filter({ has: this.plan.root.page().getByTestId('project.plan.step.title').getByText(title, { exact: true }) });
     return {
       root,
+      /** The row's link icon and Discuss, putting the task into the chat (F187.1); each note's are `.note.link` and `.note.discuss` in `notes`. */
+      link: root.getByTestId('project.plan.step.link'),
+      discuss: root.getByTestId('project.plan.step.discuss'),
       notesButton: root.getByTestId('project.plan.step.notes-button'),
       notes: root.getByTestId('project.plan.step.notes'),
     };

@@ -58,6 +58,10 @@
   .btn-sm { --h: 28px; padding: 0 10px; font-size: var(--text-sm); gap: 6px; }
   .btn-icon { width: var(--h); padding: 0; align-items: center; }
   .btn-icon .icon { top: 0; }
+  /* A copy once the browser has it: the check in the success green, for 1.5 s (copy-button.tsx, F187.3). */
+  .btn.copied > .icon { color: hsl(var(--success)); }
+  /* The link icon and Discuss, the pair (F187): two buttons side by side, touching. */
+  .pair { display: inline-flex; flex: none; }
   /* White text sits on the deeper blue: on the header's #568ed2 it has 3.4:1, here 5.7:1. */
   .btn-primary {
     border-color: hsl(var(--primary-edge));
@@ -596,6 +600,22 @@
   .plan-step .step-notes { flex: none; padding: 0; border: 0; background: none; color: hsl(var(--muted-foreground)); font: inherit; cursor: pointer; }
   .plan-step .step-notes:hover, .plan-step .step-notes[aria-expanded="true"] { color: hsl(var(--foreground)); }
   .plan-step .note-list { flex-basis: 100%; margin: 4px 0 2px; padding-left: 28px; }
+  /* A plan task's row and a note: the link icon and Discuss (F187.1) floated at the end of the
+     title's first line, centred on it, before the sticky note, so that only that line makes room
+     for them; a button's height overhangs the line, adding none to it. Off a phone they show on the
+     row's or the note's hover or keyboard focus, their room kept while hidden, so that no title
+     wraps under the pointer; a step's while the pointer is on the step, not on one of its notes
+     (F187.2). On the phone's Plan tab, where they always show, a step without notes keeps the
+     sticky note's room, so that the pairs stand in one column. */
+  .row-pair, .note-pair { float: right; margin: calc((1lh - 16px) / 2) 0 0 6px; }
+  .row-pair .btn, .note-pair .btn { --h: 24px; margin-block: -4px; }
+  .row-pair .btn .icon, .note-pair .btn .icon { width: 14px; height: 14px; }
+  .plan-page .plan-step:not(:has(> .step-notes))::after { content: ''; flex: none; width: 1em; }
+  @media (hover: hover) and (min-width: 901px) {
+    .plan-step:not(:hover):not(:focus-within) > .step-title > .row-pair,
+    .plan-step:has(> .note-list:hover) > .step-title > .row-pair,
+    .note-list > li:not(:hover):not(:focus-within) > .note-pair { opacity: 0; }
+  }
   /* A step's why: a line of its own close under its label, a size down and muted, in the text's
      weight under a step in progress too; a path in it, the longest word of a why, breaks at the popover's edge. */
   .plan-step .why { display: block; margin-top: -1px; font-size: var(--text-sm); font-weight: 400; line-height: 1.4; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }

@@ -10,8 +10,10 @@
  * chat, going to its message (F42.3). An answer that is not a person's, and every
  * answer in a done item, reads closed: the answer only, which opens, as the chevron does, to the
  * block's controls, live while the item is not done (F31.2); a done question has no chevron, since
- * it opens to nothing more than its answer. In a document its head ends in
- * Discuss, quoting the block (F39.1); a one-ask item's is its head's, quoting the item. A deferred block reads "Deferred to
+ * it opens to nothing more than its answer. In a document its head has the link icon and Discuss,
+ * quoting the block (F187.1, F39.1), left of when and by whom it was answered, so that nothing moves
+ * as they show: off a phone on the block's hover or keyboard focus, taking no room until then, on a
+ * phone always (F187.2); a one-ask item's are its head's, quoting the item. A deferred block reads "Deferred to
  * <task>", or to the project's end, its note under it; opened, its controls, nothing chosen, stand
  * under that line (F31.4). A note sits under its answer with its icon (F17.4). Gone to at its
  * address, it flashes (F97). In an archived project its controls stand disabled, which the API
@@ -44,7 +46,7 @@
 
 import { useContext, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { DiscussButton } from '@/components/chat/discuss-button';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { Avatar } from '@/components/shared/avatar';
 import { Time } from '@/components/shared/time';
@@ -69,7 +71,7 @@ import { useAnswer, useDraftAnswer, type Answering } from '@/hooks/use-answer';
 import { useChoice, useNoChoice } from '@/hooks/use-choice';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived, useAutopilotOff } from '@/hooks/use-projects';
-import { isAnswered, type Block as BlockData, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
+import { isAnswered, titleOf, type Block as BlockData, type BodyPart, type TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 
 interface BlockProps {
@@ -120,7 +122,7 @@ export function Block({ item, block, solo = false, section = [{ type: 'block', b
       starts={isOneAsk(item) && item.close_starts_work}
       settled={item.done !== null}
       disabled={archived || locked || block.held !== null}
-      link={solo ? null : block.link}
+      thing={solo || block.link === null ? null : { link: block.link, name: blockName(block, titleOf(item)) }}
       asked={block.writer_asked && !solo ? item.id : null}
       flash={flash}
       held={held}
@@ -147,7 +149,7 @@ export function DocumentBlock({ document, block }: { document: string; block: Bl
       starts={false}
       settled={false}
       disabled
-      link={null}
+      thing={null}
       asked={null}
       flash={null}
       held={null}
@@ -160,11 +162,13 @@ export function DocumentBlock({ document, block }: { document: string; block: Bl
 interface DraftBlockProps {
   projectId: string;
   block: BlockData;
+  /** The draft's title, a block's name's where its section has no heading. */
+  title: string;
   flash: Flash;
 }
 
 /** A block of a draft's `project.md`, in the Draft tab: answered in place (F47.4). */
-export function DraftBlock({ projectId, block, flash }: DraftBlockProps) {
+export function DraftBlock({ projectId, block, title, flash }: DraftBlockProps) {
   const answering = useDraftAnswer(projectId, block.id);
   const archived = useArchived(projectId);
   return (
@@ -178,7 +182,7 @@ export function DraftBlock({ projectId, block, flash }: DraftBlockProps) {
       starts={false}
       settled={false}
       disabled={archived}
-      link={block.link}
+      thing={block.link === null ? null : { link: block.link, name: blockName(block, title) }}
       asked={null}
       flash={flash}
       held={null}
@@ -189,6 +193,15 @@ export function DraftBlock({ projectId, block, flash }: DraftBlockProps) {
 }
 
 type Flash = ReturnType<typeof useBlockFlash>;
+
+/** A thing's link and its name, which its link icon and Discuss carry. */
+interface Quoted {
+  link: string;
+  name: string;
+}
+
+/** A block's name, as a link to it is drawn: its section's heading, else its document's title and its id (F186.3). */
+const blockName = (block: BlockData, title: string) => block.section?.heading ?? `${title} · ${block.id}`;
 
 /** A held block's line: what holds it, its section, and whether the section stands open under it. */
 interface Held {
@@ -220,8 +233,8 @@ interface BlockPanelProps {
   settled: boolean;
   /** Its controls stand and take nothing. */
   disabled: boolean;
-  /** The full link its head's Discuss puts in the chat; none where its head has no Discuss. */
-  link: string | null;
+  /** The full link and the name its head's link icon and Discuss carry; none where its head has neither. */
+  thing: Quoted | null;
   /** The document its head's mark opens at the questions to its writer; none where it carries no mark. */
   asked: string | null;
   flash: Flash | null;
@@ -235,7 +248,7 @@ interface BlockPanelProps {
   over?: ReactNode;
 }
 
-function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, link, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
+function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, settled, disabled, thing, asked, flash, held, note, offerAt, over }: BlockPanelProps) {
   const [opened, setOpened] = useState(false);
   // Its note's latest take's ask for the focus, on the field it filled.
   const [focusing, setFocusing] = useState<FocusAsk | null>(null);
@@ -364,7 +377,7 @@ function BlockPanel({ field, block, solo, mayTake, answering, choosing, starts, 
           answered={answered}
           closed={closed}
           onToggle={opens ? () => setOpened(!opened) : null}
-          link={link}
+          thing={thing}
         />
       )}
       {over}
@@ -388,10 +401,10 @@ interface BlockHeadProps {
   closed: boolean;
   /** Toggles a closed answer open and closed again; none where it stays as it is. */
   onToggle: (() => void) | null;
-  link: string | null;
+  thing: Quoted | null;
 }
 
-function BlockHead({ block, mayTake, asked, undone, answered, closed, onToggle, link }: BlockHeadProps) {
+function BlockHead({ block, mayTake, asked, undone, answered, closed, onToggle, thing }: BlockHeadProps) {
   const { icon: Icon, label } = blockKindOf(block);
   const toggle = closed ? EXPAND : 'Show only the answer';
   return (
@@ -433,20 +446,21 @@ function BlockHead({ block, mayTake, asked, undone, answered, closed, onToggle, 
         </span>
       )}
       <span className="grow" />
+      {thing !== null && (
+        <DiscussPair
+          link={thing.link}
+          name={thing.name}
+          title="Discuss: quote this block into the project’s chat"
+          className="block-pair"
+          testId="timeline.block"
+        />
+      )}
       {answered && (
         <span className="who" data-testid="timeline.block.who">
           {block.in_chat !== null && <InChatButton place={block.in_chat} testId="timeline.block.in-chat" />}
           {block.at !== null && <Time at={block.at} format="clock" testId="timeline.block.time" />}
           {block.by !== null && <UserAvatar user={block.by} size="xs" />}
         </span>
-      )}
-      {link !== null && (
-        <DiscussButton
-          link={link}
-          title="Discuss: quote this block into the project’s chat"
-          className="block-discuss"
-          testId="timeline.block.discuss"
-        />
       )}
     </div>
   );

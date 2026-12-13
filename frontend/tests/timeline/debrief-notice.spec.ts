@@ -480,6 +480,7 @@ test.describe('The debrief’s notice', () => {
     await unfolding;
     await expect(item.root).toHaveAttribute('data-folded', 'false');
 
+    await item.head.hover();
     await item.discuss.click();
     await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(project, notice)).link);
     await expect(chat.chipLabels).toHaveText(`Debrief · ${SUBJECT}`);
@@ -616,7 +617,7 @@ test.describe('The debrief’s notice on a phone', () => {
     await expect(item.open).toHaveCount(0);
     await expect(item.lineDiscuss).toHaveCount(0);
     await item.lineTitle.tap();
-    await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Discuss']);
+    await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Copy link', 'Discuss']);
     await expect(overlay.root).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(project));
     await item.lineTitle.tap();

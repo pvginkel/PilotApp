@@ -1,7 +1,7 @@
 /**
  * An attachment opened (F28.5), reader's material and never an item (F36): off a phone a tab of its
- * own, on a phone a view. Its head is its clip and title over "Attachment of “<item>”", and
- * Discuss, quoting it by its path in the project's folder (F39.1). In its tab, where its item is a
+ * own, on a phone a view. Its head is its clip and title over "Attachment of “<item>”", and the
+ * link icon and Discuss, quoting it by its link (F187.1, F39.1). In its tab, where its item is a
  * document or a review, the document's title there is the link to it, opening its tab; on a phone, opened
  * from the item's document, the link is Back to it where its view lies under the attachment's,
  * the view's own arrow Back (F98.4). Its body goes by its type: Markdown as a read-only document, its
@@ -17,7 +17,7 @@
 import { useContext } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Download, Paperclip } from 'lucide-react';
-import { DiscussButton } from '@/components/chat/discuss-button';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
@@ -54,7 +54,7 @@ export function AttachmentOverlay({ projectId, attachmentId, itemId }: Attachmen
     <Overlay
       showing={`attachment ${attachmentId}`}
       titles={found && <AttachmentTitles item={found.item} attachment={found.attachment} />}
-      acts={found && <DiscussButton link={found.attachment.link} testId="overlay.discuss" />}
+      acts={found && <DiscussPair link={found.attachment.link} name={found.attachment.title} testId="overlay" />}
       foot={null}
       onClose={close}
     >

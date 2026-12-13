@@ -1,13 +1,16 @@
 /**
  * Settled sections, each one line (F31.5), consecutive ones a tight list: Pilot's mark, the
  * heading's words, the answer as the closed block shows it, and the note as a second muted line,
- * each clipped to its line. A click opens the whole section, under its head: Pilot's mark and the
+ * each clipped to its line; at the line's end the link icon and Discuss, quoting the block, off a
+ * phone on the line's hover or keyboard focus, taking no room until then (F187.1, F187.2). A
+ * click opens the whole section, under its head: Pilot's mark and the
  * heading's words, whose click folds it back to its line. Each gives its button to `button`, so
  * that the one pressed hands the keyboard focus to the one that replaces it (document.tsx).
  */
 
 import type { RefCallback } from 'react';
 import { ChevronDown, ChevronUp, StickyNote } from 'lucide-react';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HeadingWords } from '@/components/shared/markdown';
 import { DEFERRED } from '@/components/timeline/said';
@@ -30,8 +33,17 @@ export function SettledLines({ blocks, onOpen, button }: SettledLinesProps) {
   return (
     <ul className="settled-lines" data-testid="timeline.settled">
       {blocks.map((block) => (
-        <li key={block.id}>
+        <li key={block.id} className="settled-row">
           <SettledLine block={block} onOpen={() => onOpen(block)} button={button(block)} />
+          {block.link !== null && (
+            <DiscussPair
+              link={block.link}
+              name={block.section!.heading}
+              title="Discuss: quote this block into the project’s chat"
+              className="settled-pair"
+              testId="timeline.settled"
+            />
+          )}
         </li>
       ))}
     </ul>

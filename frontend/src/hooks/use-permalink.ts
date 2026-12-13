@@ -6,10 +6,11 @@
  * (use-project-events.ts).
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import type { components } from '@/lib/api/generated/types';
+import { ownLinksIn } from '@/lib/permalinks';
 
 /** A link as read: the project its folder names, and the thing its path names there, null where it names none. */
 export type Permalink = components['schemas']['PermalinksSchema.7c55d22.PermalinkSchema'];
@@ -73,4 +74,17 @@ export function usePermalink(link: string | null): Permalink | undefined {
     enabled: link !== null,
   });
   return data;
+}
+
+/**
+ * `text` with each link of Pilot's own in it as the full one, the thing's current link, the form a
+ * copy hands out (F185.4); one not read yet, or naming nothing, as written.
+ */
+export function useFullLinks(text: string): string {
+  const pieces = ownLinksIn(text);
+  const reads = useQueries({
+    queries: pieces.filter((piece) => piece.own).map(({ text: link }) => ({ queryKey: [PERMALINK, link], queryFn: () => ask(link) })),
+  });
+  let read = 0;
+  return pieces.map((piece) => (piece.own ? (reads[read++]!.data?.thing?.link ?? piece.text) : piece.text)).join('');
 }

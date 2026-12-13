@@ -5,7 +5,9 @@
  * progress "Not started", "N of M done" or "All steps done". Its popover lists the steps in order, done ones ticked, every
  * step in progress highlighted, side by side (F3.4), how many are done in its heading, and beside a
  * step with open notes the sticky-note icon, listing them on hover and on a tap (F3.6), and under
- * a step with a why its why, on a line of its own (F145.3). It opens with its first step in
+ * a step with a why its why, on a line of its own (F145.3); a plan task's row, and each of its
+ * notes, has the link icon and Discuss at the end of its first line, which put the task or the note
+ * into the chat (F187.1, F187.2). It opens with its first step in
  * progress, or with none its first not started, at its middle. The plan's is opened by a landing in
  * it too, a step's row or a note under it flashing (`plan-popover.tsx`).
  */
@@ -13,6 +15,7 @@
 import { useLayoutEffect, useRef, useState, type AnimationEvent } from 'react';
 import { Check, StickyNote } from 'lucide-react';
 import { toMiddle } from '@/components/overlay/scroll-to';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { NoteList } from '@/components/projects/plan-notes';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Popover } from '@/components/shared/popover';
@@ -31,6 +34,8 @@ export interface Step {
   notes?: Note[];
   /** Why the round before a repeat round's step did not settle it (F145.1); the button never shows it. */
   why?: string | null;
+  /** A plan task's full link, which its row's link icon and Discuss carry. */
+  link?: string;
 }
 
 interface StepsButtonProps {
@@ -208,6 +213,7 @@ export function StepRow({ step, testId, flashes, noted = null }: StepRowProps) {
         {mark === 'done' && <Check className="icon" aria-hidden="true" />}
       </span>
       <span className="step-title" data-testid={`${testId}.title`}>
+        {step.link !== undefined && <DiscussPair link={step.link} name={step.title} className="row-pair" testId={testId} />}
         <LinkedText text={step.title} />
         {step.why != null && (
           <span className="why" data-testid={`${testId}.why`}>

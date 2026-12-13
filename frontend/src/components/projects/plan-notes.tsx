@@ -1,12 +1,15 @@
 /**
  * The plan's open notes (F57.2), the brain's working state, read only and never counted: the
  * plan's own behind a button in the head's icon group while it has any (F2.7), a step's beside it
- * in the plan popover (F3.6). A plan note's link lands on it (F185.6): the plan's own opens the
- * head's notes at it, flashed (F185.7); a step's is the plan's (`plan-popover.tsx`).
+ * in the plan popover (F3.6), each with the link icon and Discuss at the end of its summary's first
+ * line, which put the note into the chat (F187.1, F187.2). A plan note's link lands on it
+ * (F185.6): the plan's own opens the head's notes at it, flashed (F185.7); a step's is the plan's
+ * (`plan-popover.tsx`).
  */
 
 import { useLayoutEffect, useRef, useState, type AnimationEvent } from 'react';
 import { StickyNote } from 'lucide-react';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { toMiddle } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Popover } from '@/components/shared/popover';
@@ -24,7 +27,7 @@ interface NoteListProps {
   flashes?: Flashing;
 }
 
-/** Each note's summary, then its content. */
+/** Each note's summary, then its content; the pair at the summary's first line's end. */
 export function NoteList({ notes, testId, flashes }: NoteListProps) {
   return (
     <ul className="note-list" data-testid={testId}>
@@ -42,6 +45,7 @@ export function NoteList({ notes, testId, flashes }: NoteListProps) {
             data-testid={`${testId}.note`}
             data-note-id={note.id}
           >
+            <DiscussPair link={note.link} name={note.summary} className="note-pair" testId={`${testId}.note`} />
             <strong className="note-summary" data-testid={`${testId}.note.summary`}>
               <LinkedText text={note.summary} />
             </strong>

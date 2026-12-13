@@ -74,6 +74,7 @@ export function DraftTab({ projectId }: { projectId: string }) {
               key={`block ${part.block.id}`}
               projectId={projectId}
               block={part.block}
+              title={data.title ?? 'New project'}
               flash={{
                 flashing: fresh.has(part.block.id),
                 onAnimationEnd: (event: AnimationEvent) => {

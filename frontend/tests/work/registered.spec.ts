@@ -138,7 +138,7 @@ async function continued(projects: Projects, project: string, continuation: stri
 }
 
 test.describe('A registered document', () => {
-  test('is Pilot’s line until its run’s end reads it and the pass after it ends: its file’s name opening nothing, “Awaiting the run” going to the work item, no pulse and no Open, its Discuss under the mouse as a done line’s, and in the overlay the strip saying nothing of it has been read yet, with no Stop and no close; then its text’s title opening the document, Open under the mouse, and “Pre-ruling” pulsing, opening the pass’s session log, the pass no line of its own and no job’s button beside it; then its kind’s icon on a published card, the ended pass’s mark in its head, live', async ({
+  test('is Pilot’s line until its run’s end reads it and the pass after it ends: its file’s name opening nothing, “Awaiting the run” going to the work item, no pulse and no Open, its link icon and Discuss under the mouse as a done line’s, and in the overlay the strip saying nothing of it has been read yet, with no Stop and no close; then its text’s title opening the document, Open under the mouse, and “Pre-ruling” pulsing, opening the pass’s session log, the pass no line of its own and no job’s button beside it; then its kind’s icon on a published card, the ended pass’s mark in its head, live', async ({
     people,
     projects,
     controller,
@@ -172,10 +172,13 @@ test.describe('A registered document', () => {
     // Its actions show as a done line’s, while the mouse is on it (F13.8).
     await page.mouse.move(1, 1);
     await expect(item.open).toHaveCount(0);
+    await expect(item.lineLink).toBeHidden();
     await expect(item.lineDiscuss).toBeHidden();
     await expect(item.lineTitle).not.toHaveAttribute('href');
     await item.line.hover();
-    await expect(item.lineDiscuss).toBeVisible();
+    // The link icon immediately left of Discuss, touching it (F187.1).
+    const [link, discuss] = await Promise.all([item.lineLink.boundingBox(), item.lineDiscuss.boundingBox()]);
+    expect(link!.x + link!.width).toBeCloseTo(discuss!.x, 0);
     await expect(item.lineTime).toBeVisible();
     await expect(item.card.root).toHaveCount(0);
     await expect(item.writing).toHaveCount(0);
@@ -239,9 +242,10 @@ test.describe('A registered document', () => {
       await expect(item.root).toHaveAttribute('data-state', 'pilots');
       await expect(item.lineTitle).toHaveText('survey.md');
       await expect(item.open).toHaveCount(0);
+      await expect(item.lineLink).toHaveCount(0);
       await expect(item.lineDiscuss).toHaveCount(0);
       await item.lineKind.tap();
-      await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Discuss']);
+      await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Copy link', 'Discuss']);
       await expect(page).toHaveURL(projectAddress(project));
       await item.lineKind.tap();
       await expect(item.lineMenu).toHaveCount(0);

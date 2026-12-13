@@ -5,16 +5,17 @@
  * *left open* once the run's turn ended with the wait open; each arrives on the open timeline as it
  * lands. A timed wait open shows its hourglass and its due time from now in one coarse unit, *Due
  * now* under a minute, its full stamp the tooltip, counted by the wall clock and again as the page
- * comes back into view (W1), and once its due time fired it, how long ago and Pilot's turn. The head's one button, touching Discuss, is *Check now* on a card wait and *Skip
+ * comes back into view (W1), and once its due time fired it, how long ago and Pilot's turn. The head's one button, touching Discuss on its left, is *Check now* on a card wait and *Skip
  * wait* on a timed wait, its label its tooltip; a press records the person's request, which fires
  * the wait, and while Pilot is checking it is disabled, the reason its tooltip. Pilot's close
  * leaves the line its title, its time and the note under it, with no Open and no Undo, its title
  * opening nothing; Finish's leaves no note. On a phone a tap on a wait's line opens a menu of its
- * actions under it, Discuss alone, which a tap elsewhere closes.
+ * actions under it, Copy link and Discuss, which a tap elsewhere closes.
  */
 
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { allowClipboard, copied, expectCopied } from '../support/clipboard';
 import { makeUnique, makeUniqueToken } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 
@@ -124,7 +125,7 @@ test.describe('A card wait', () => {
 });
 
 test.describe('The request’s button', () => {
-  test('is an icon in the head touching Discuss, its label its tooltip, Check now on a card wait, the job’s mark under the mouse; a press records the person’s request, Pilot checking until the run it fired ends', async ({
+  test('is an icon in the head touching Discuss on its left, its label its tooltip, Check now on a card wait, the job’s mark under the mouse; a press records the person’s request, Pilot checking until the run it fired ends', async ({
     people,
     projects,
     timeline,
@@ -148,7 +149,8 @@ test.describe('The request’s button', () => {
     await request.hover();
     await expect(request.locator('.job-glyph')).toBeVisible();
     await expect(request.locator('svg:not(.job-glyph)')).toBeHidden();
-    await touching(request, item.discuss);
+    await touching(item.link, item.discuss);
+    await touching(item.discuss, request);
 
     await request.click();
     await expect(firings).toHaveText([new RegExp(`^Check requested by ${me.handle} · ${CLOCK} · Pilot’s turn$`)]);
@@ -304,7 +306,8 @@ test.describe('A wait done', () => {
 test.describe('A wait’s done line on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a tap on it opens the menu of its actions under it, Discuss alone and no Undo, which a tap elsewhere closes; its Discuss quotes the wait into the chat', async ({
+  test('a tap on it opens the menu of its actions under it, Copy link and Discuss and no Undo, which a tap elsewhere closes; Copy link copies the wait’s link, the menu kept for its check, and its Discuss quotes the wait into the chat', async ({
+    context,
     page,
     people,
     projects,
@@ -314,6 +317,7 @@ test.describe('A wait’s done line on a phone', () => {
     chat,
     phoneTabs,
   }) => {
+    await allowClipboard(context);
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Menu'), members: [me.handle!] });
     const wait = await waits.add(id, { kind: 'card_wait', title: 'The card is done', cards: [`${keyOf()}-3`], states: ['Done'] });
@@ -323,10 +327,12 @@ test.describe('A wait’s done line on a phone', () => {
 
     await expect(item.root).toHaveAttribute('data-state', 'done');
     await expect(item.undo).toHaveCount(0);
+    await expect(item.lineLink).toHaveCount(0);
     await expect(item.lineDiscuss).toHaveCount(0);
     await expect(item.lineMenu).toHaveCount(0);
     await item.lineTitle.tap();
-    await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Discuss']);
+    await expect(item.lineMenu.getByRole('menuitem')).toHaveText(['Copy link', 'Discuss']);
+    await expect(item.lineMenuLink.locator('.lucide-link')).toBeVisible();
     await expect(overlay.root).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(id));
     await item.lineTitle.tap();
@@ -347,10 +353,15 @@ test.describe('A wait’s done line on a phone', () => {
     await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
     await phoneTabs.tab('timeline').tap();
 
+    const { link } = await projects.item(id, wait);
     await item.wait.note.tap();
+    await item.lineMenuLink.tap();
+    await expectCopied(page, item.lineMenuLink, 'Link copied');
+    expect(await copied(page)).toBe(link);
+    await expect(item.lineMenu).toBeVisible();
     await item.lineMenuDiscuss.tap();
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
-    await expect(chat.chips).toHaveAttribute('data-link', (await projects.item(id, wait)).link);
+    await expect(chat.chips).toHaveAttribute('data-link', link);
   });
 });
 

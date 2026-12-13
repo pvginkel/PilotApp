@@ -44,7 +44,8 @@ export class OverlayPage {
   readonly editedTime: Locator;
   readonly maximize: Locator;
   readonly close: Locator;
-  /** The head's Discuss (F39.1). */
+  /** The head's link icon and Discuss, the pair, shown always (F187.1, F39.1). */
+  readonly link: Locator;
   readonly discuss: Locator;
   /** The head's copy of the document's text as written; `data-copy-state` says once it is copied. */
   readonly copy: Locator;
@@ -123,6 +124,7 @@ export class OverlayPage {
     this.editedTime = this.head.getByTestId('timeline.item.edited.time');
     this.maximize = this.root.getByTestId('overlay.maximize');
     this.close = this.root.getByTestId('overlay.close');
+    this.link = this.head.getByTestId('overlay.link');
     this.discuss = this.head.getByTestId('overlay.discuss');
     this.copy = this.head.getByTestId('overlay.copy');
     this.job = {

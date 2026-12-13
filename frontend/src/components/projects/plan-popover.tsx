@@ -20,7 +20,7 @@ import { planStepMark } from '@/lib/utils/status-labels';
 type Task = ProjectHead['tasks'][number];
 
 const stepsOf = (tasks: Task[]): Step[] =>
-  tasks.map((task) => ({ id: task.id, title: task.title, mark: planStepMark(task.status), notes: task.notes }));
+  tasks.map((task) => ({ id: task.id, title: task.title, mark: planStepMark(task.status), notes: task.notes, link: task.link }));
 
 /**
  * The plan's steps going to the place a landing put in the project's plan, its own note the head's

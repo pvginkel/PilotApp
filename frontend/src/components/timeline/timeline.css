@@ -134,19 +134,23 @@
      as a kind's icon is. */
   .ap-may { display: inline-flex; align-items: baseline; color: hsl(var(--muted-foreground)); cursor: help; }
   .item-head .ap-may .icon, .block-head .ap-may .icon { position: relative; top: calc(0.5em - 0.5cap); }
-  /* Discuss at the head's end, pushed there by its margin, which costs no gap as a spacer would;
-     an action's copy before it takes the push and touches it, the head's gap taken back. */
-  .item-head .item-discuss, .item-head .item-copy { margin-left: auto; }
-  .item-head .item-copy + .item-discuss { margin-left: -8px; }
-  .item-head .btn { align-self: center; }
-  /* A work item's Session log and Stop stand with Discuss at the head's end, pushed there in its
-     place; Stop's square is the red of the session log's failed turn end. */
-  .item-head .work-log { margin-left: auto; }
-  .item-head .work-log ~ .item-discuss { margin-left: 0; }
+  /* The link icon and Discuss, the pair (F187), at the head's end, pushed there by its margin,
+     which costs no gap as a spacer would; after it the icons the head shows always, a work item's
+     Session log and Stop, a wait's request, an action's copy, each touching the one before it, the
+     head's gap taken back (F187.2). Stop's square is the red of the session log's failed turn end. */
+  .item-head .item-pair { margin-left: auto; }
+  .item-head :is(.btn, .pair) { align-self: center; }
+  .item-head > :is(.item-pair, .btn-icon) + .btn-icon { margin-left: -8px; }
   .item-head .work-stop .icon { color: hsl(var(--destructive-text)); }
-  /* A wait's request button stands at the head's end touching Discuss, the head's gap taken back. */
-  .item-head .wait-request { margin-left: auto; }
-  .item-head .wait-request + .item-discuss { margin-left: -8px; }
+  /* Off a phone the pair shows on the item's hover or keyboard focus, as a done line's actions do
+     (F187.2): hidden, it takes no room, the icons after it taking its push, and its buttons stay
+     boxes of no size that can take the focus, which shows them; shown while a work item's badge
+     measures its row (`eta-fit`, work.tsx). */
+  @media (hover: hover) and (min-width: 901px) {
+    .item:not(:hover):not(:focus-within) .item-head:not(.eta-fit) > .item-pair,
+    .item:not(:hover):not(:focus-within) .item-head:not(.eta-fit) > .item-pair > .btn { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
+    .item:not(:hover):not(:focus-within) .item-head:not(.eta-fit) > .item-pair + .btn-icon { margin-left: auto; }
+  }
   .chip.for { background: hsl(330 60% 50% / 0.12); color: hsl(330 55% 38%); }
   :root[data-theme="dark"] .chip.for { color: hsl(330 70% 78%); }
   /* The "for" chip stands in the head's line, its icon a phone's alone. */
@@ -222,9 +226,15 @@
   .block-head .toggle .icon { width: 12px; height: 12px; stroke-width: 2.2; }
   /* Who answered: the time, then the avatar, which keeps one place whatever comes before it. */
   .block-head .who { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  /* Discuss centres on the label's capitals, whatever the font: its baseline is the icon's foot,
-     lowered by half the icon less half the cap height. */
-  .block-head .block-discuss { position: relative; top: calc(0.5em - 0.5cap); }
+  /* The link icon and Discuss, the pair (F187), left of who answered and when, so that nothing
+     moves as they show; centred on the label's capitals, whatever the font: its baseline is the
+     icon's foot, lowered by half the icon less half the cap height. Off a phone they show on the
+     block's hover or keyboard focus, taking no width until then, clipped, their height and
+     baseline kept, so that the head's line stands as high either way (F187.2). */
+  .block-head .block-pair { position: relative; top: calc(0.5em - 0.5cap); }
+  @media (hover: hover) and (min-width: 901px) {
+    .block:not(:hover):not(:focus-within) > .block-head > .block-pair > .btn { width: 0; border-inline-width: 0; clip-path: inset(50%); }
+  }
   /* An answer given in the chat: a small button to its message (F42.3), in a block's head before
      who answered and in a done line after the answer, kept whole. */
   .in-chat {
@@ -403,6 +413,17 @@
     cursor: pointer;
   }
   .settled:hover { background: hsl(var(--muted) / 0.6); }
+  /* A line's link icon and Discuss (F187.1) at its end, on its first row, inside its tint; off a
+     phone on the line's hover or keyboard focus, taking no room until then (F187.2). */
+  .settled-row { display: flex; align-items: flex-start; border-radius: 6px; }
+  .settled-row:hover { background: hsl(var(--muted) / 0.6); }
+  .settled-row > .settled { flex: 1; min-width: 0; }
+  .settled-row > .settled:hover { background: none; }
+  .settled-pair { margin: 1px 4px 0 0; }
+  @media (hover: hover) and (min-width: 901px) {
+    .settled-row:not(:hover):not(:focus-within) > .settled-pair,
+    .settled-row:not(:hover):not(:focus-within) > .settled-pair > .btn { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
+  }
   /* The heading and the answer grow alike from nothing, each up to its own width, so the one that
      fits shows whole and the two split what is left; the chevron at the line's end. */
   .settled-main {
@@ -603,7 +624,8 @@
   .item.collapsed { border-color: transparent; background: none; margin: 2px 0; }
   .line .kind-icon { color: hsl(var(--primary)); }
   /* Its icon buttons side by side touch. */
-  .line .btn-icon + .btn-icon, .line .btn-icon + .menu-anchor, .line .menu-anchor + .btn-icon { margin-left: -10px; }
+  .line .btn-icon + .btn-icon, .line .btn-icon + .menu-anchor, .line .menu-anchor + .btn-icon, .line .btn-icon + .pair { margin-left: -10px; }
+  .line .pair > .btn-icon { margin-left: 0; }
   /* Its menu drops under its button, at its static place, and stands at the line's end, no wider
      than the line. */
   .line .menu-anchor { position: static; }
@@ -699,7 +721,8 @@
   .line .line-acts .btn { margin-block: -4px; }
   .line .line-acts:not(:empty) + :is(.btn-icon, .menu-anchor) { margin-left: -10px; }
   @media (hover: hover) and (min-width: 901px) {
-    .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts > :not(:has(.spinner)) { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
+    .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts > :not(:has(.spinner)),
+    .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts > .pair > .btn { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
     .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts + :is(.btn-icon, .menu-anchor) { margin-left: 0; }
   }
 
@@ -784,18 +807,20 @@
   @media (max-width: 600px) {
     .block-head { flex-wrap: wrap; }
     /* An item head's parts 4px apart, and Urgent its triangle bare, so that a document's head with
-       Urgent, Edited and its asks' count holds one line at 390px in the scale's sm. Discuss stands
-       at the end of its first line however the rest wraps, in room kept for it, an action's copy
-       beside it in room of its own; a wait's request still touches it. The "for" chip takes a line of its own under the rest, led by its icon.
+       Urgent, Edited and its asks' count holds one line at 390px in the scale's sm. The link icon
+       and Discuss stand at the end of its first line however the rest wraps, in room kept for
+       them, an action's copy beside them in room of its own; the icons it shows always touch them
+       and each other, with no gap between them (F187.2). The "for" chip takes a line of its own under the rest, led by its icon.
        The triangle, at the chip's size, is centred on the capitals of the head's text: its chip,
        the word out of the flow, takes its baseline from the triangle's foot, in the head's font. */
-    .item-head { position: relative; column-gap: 4px; padding-right: 32px; }
-    .item-head .item-discuss { position: absolute; top: 0; right: 0; }
-    .item-head:has(.item-copy) { padding-right: 60px; }
-    /* A conversation's head has no Discuss to keep room for. */
+    .item-head { position: relative; column-gap: 4px; padding-right: 56px; }
+    .item-head .item-pair { position: absolute; top: 0; right: 0; }
+    .item-head > .item-pair + .btn-icon { margin-left: auto; }
+    .item-head > .btn-icon + .btn-icon { margin-left: -4px; }
+    .item-head:has(.item-copy) { padding-right: 84px; }
+    /* A conversation's head has no pair to keep room for. */
     .item-head.conversation-head { padding-right: 0; }
-    .item-head .item-copy { position: absolute; top: 0; right: 28px; }
-    .item-head .wait-request { margin-right: -4px; }
+    .item-head .item-copy { position: absolute; top: 0; right: 56px; }
     .item-head .for-line { display: block; order: 1; flex-basis: 100%; }
     .chip.for .icon { display: inline-block; }
     .item-head .kind, .item-head .edited { gap: 4px; }

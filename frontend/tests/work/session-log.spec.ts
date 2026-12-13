@@ -925,6 +925,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     await timeline.item(first).work.sessionLog.click();
     await expect(page).toHaveURL(sessionLogAddress(project, first));
     await expect(sessionLog.item).toHaveText(TITLE);
+    await expect(sessionLog.link).toHaveCount(0);
     await expect(sessionLog.discuss).toHaveCount(0);
     await expect(timeline.root).not.toHaveAttribute('inert');
     const stage = (await timeline.root.locator('xpath=..').boundingBox())!;

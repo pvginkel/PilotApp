@@ -1,6 +1,6 @@
 /**
  * An open wait on the timeline (F27), as `design/ui-conventions.md` has it. Its head carries the
- * request's one button, an icon alone touching Discuss, its label its tooltip: *Check now* on a
+ * request's one button, an icon alone after the link icon and Discuss, touching them, its label its tooltip: *Check now* on a
  * card wait, *Skip wait* on a timed wait (F27.3). A press records the person's request, which fires
  * the wait; while the wait takes none the button is disabled, the server's reason its tooltip,
  * "Pilot is checking". A card wait shows its cards as ticket links (F93) and the states it waits
@@ -77,9 +77,7 @@ export function WaitItem({ item }: { item: TimelineItem }) {
   const kind = item.kind as WaitKind;
   return (
     <div className="item-body">
-      <ItemHead item={item}>
-        <RequestButton item={item} wait={wait} />
-      </ItemHead>
+      <ItemHead item={item} acts={<RequestButton item={item} wait={wait} />} />
       <div className="item-title" data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>

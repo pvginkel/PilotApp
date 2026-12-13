@@ -16,8 +16,9 @@
  * it shows afresh. A segment in it goes to
  * its block in its body, which flashes (F33), and opened at a block it goes there once its body
  * draws it; either opens the block's collapsed section (F31.5), and lands on the section's heading
- * where the block has a section of its own, else on the block's top. Its head carries Discuss,
- * quoting what it shows (F39.1), after Pilot's job on it and its Undo where it has them (F28.10), its
+ * where the block has a section of its own, else on the block's top. Its head carries the link
+ * icon and Discuss, quoting what it shows (F187.1, F39.1), after Pilot's job on it and its Undo
+ * where it has them (F28.10), its
  * buttons level with its title's first line, and its last line, where what it shows has one, an
  * alert across its width; a strip under its head,
  * where what it shows has one, says what Pilot does on it (F28.9). On a phone it is a view pushed
@@ -55,7 +56,7 @@ interface OverlayProps {
   back?: ReactNode;
   /** Off a phone its popover is the taller frame: the full debrief's. */
   tall?: boolean;
-  /** Its head's buttons, once what it shows is read: Pilot's job on it, its Undo, Discuss. */
+  /** Its head's buttons, once what it shows is read: Pilot's job on it, its Undo, the link icon and Discuss. */
   acts?: ReactNode;
   /** Its head's last line, across its width: Pilot's alert on a document. */
   alert?: ReactNode;

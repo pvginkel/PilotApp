@@ -419,7 +419,11 @@ test.describe('The plan’s notes', () => {
     await projectHead.notesButton.click();
     await expect(projectHead.notes.getByTestId('project.notes.list.note.summary')).toHaveText(['Summary one', 'Summary two']);
     await expect(projectHead.notes.getByTestId('project.notes.list.note.content')).toHaveText(['Content one', 'Content two']);
-    await expect(projectHead.notes.locator('input, textarea, select, button, [contenteditable]')).toHaveCount(0);
+    await expect(projectHead.notes.locator('input, textarea, select, [contenteditable]')).toHaveCount(0);
+    // Its only buttons are each note's link icon and Discuss (F187.1).
+    const buttons = projectHead.notes.getByRole('button');
+    await expect(buttons).toHaveCount(4);
+    for (const [index, name] of ['Copy the link', 'Discuss', 'Copy the link', 'Discuss'].entries()) await expect(buttons.nth(index)).toHaveAccessibleName(name);
 
     await page.keyboard.press('Escape');
     await expect(projectHead.notes).toHaveCount(0);

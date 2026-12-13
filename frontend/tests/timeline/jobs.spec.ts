@@ -389,7 +389,7 @@ test.describe('Pilot’s job on a phone', () => {
 
     await expect(item.root).toHaveAttribute('data-state', 'done');
     await item.lineTitle.tap();
-    await expect(item.lineMenu.getByRole('menuitem')).toHaveText([title, 'Discuss']);
+    await expect(item.lineMenu.getByRole('menuitem')).toHaveText([title, 'Copy link', 'Discuss']);
     await item.lineMenuJob.tap();
     await expect(page).toHaveURL(sessionLogAddress(project, run));
     await expect(sessionLog.item).toHaveText(title);

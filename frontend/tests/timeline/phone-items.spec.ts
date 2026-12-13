@@ -311,10 +311,12 @@ test.describe('An item’s address on a phone', () => {
 test.describe('An item’s head on a phone', () => {
   test.use({ viewport: PHONE });
 
-  /** Discuss stands at the end of the head's first line, the line the kind's on. */
-  const discussOnFirstLine = async (head: Locator, kind: Locator, discuss: Locator) => {
-    const [headBox, kindBox, discussBox] = await Promise.all([box(head), box(kind), box(discuss)]);
+  /** The link icon and Discuss stand side by side at the end of the head's first line, the line the kind's on (F187.2). */
+  const discussOnFirstLine = async (head: Locator, kind: Locator, link: Locator, discuss: Locator) => {
+    const [headBox, kindBox, linkBox, discussBox] = await Promise.all([box(head), box(kind), box(link), box(discuss)]);
     expect(discussBox.y).toBeCloseTo(headBox.y, 0);
+    expect(linkBox.y).toBeCloseTo(discussBox.y, 0);
+    expect(linkBox.x + linkBox.width).toBeCloseTo(discussBox.x, 0);
     expect(discussBox.x + discussBox.width).toBeCloseTo(headBox.x + headBox.width, 0);
     expect(Math.abs(discussBox.y + discussBox.height / 2 - (kindBox.y + kindBox.height / 2))).toBeLessThan(2);
   };
@@ -366,18 +368,18 @@ test.describe('An item’s head on a phone', () => {
       const [head, kind, chip] = await Promise.all([box(item.head), box(item.kind), box(item.forUser)]);
       expect(chip.y).toBeGreaterThanOrEqual(kind.y + kind.height);
       expect(chip.x).toBeCloseTo(head.x, 0);
-      await discussOnFirstLine(item.head, item.kind, item.discuss);
+      await discussOnFirstLine(item.head, item.kind, item.link, item.discuss);
     }
     const confirmation = timeline.item(placed[1]);
     const [kind, why] = await Promise.all([box(confirmation.kind), box(confirmation.why)]);
     expect(why.y).toBeGreaterThanOrEqual(kind.y + kind.height);
 
-    // A wait's request still touches Discuss.
+    // A wait's request touches the link icon.
     const item = timeline.item(wait);
     await expect(item.forUser).toHaveCount(0);
-    await discussOnFirstLine(item.head, item.kind, item.discuss);
-    const [request, discuss] = await Promise.all([box(item.wait.request), box(item.discuss)]);
-    expect(request.x + request.width).toBeCloseTo(discuss.x, 0);
+    await discussOnFirstLine(item.head, item.kind, item.link, item.discuss);
+    const [request, link] = await Promise.all([box(item.wait.request), box(item.link)]);
+    expect(request.x + request.width).toBeCloseTo(link.x, 0);
   });
 
   test('ends no row on a dot, each dot going with the part after it, a reason wider than the row wrapping behind its dot, on every kind', async ({
@@ -435,7 +437,7 @@ test.describe('An item’s head on a phone', () => {
     }
   });
 
-  test('of a work item keeps Discuss at the end of its first line, Session log and Stop beside it', async ({ people, projects, timeline }) => {
+  test('of a work item keeps the link icon and Discuss at the end of its first line, Session log and Stop beside them, touching', async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Work head'), members: [me.handle!] });
     const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
@@ -444,11 +446,12 @@ test.describe('An item’s head on a phone', () => {
     const item = timeline.item(work);
 
     await expect(item.work.running).toBeVisible();
-    await discussOnFirstLine(item.head, item.kind, item.discuss);
-    const [log, stop, discuss] = await Promise.all([box(item.work.sessionLog), box(item.work.stop), box(item.discuss)]);
-    expect(stop.y).toBeCloseTo(discuss.y, 0);
-    expect(log.y).toBeCloseTo(discuss.y, 0);
-    expect(discuss.x - (stop.x + stop.width)).toBeCloseTo(4, 0);
+    await discussOnFirstLine(item.head, item.kind, item.link, item.discuss);
+    const [log, stop, link] = await Promise.all([box(item.work.sessionLog), box(item.work.stop), box(item.link)]);
+    expect(stop.y).toBeCloseTo(link.y, 0);
+    expect(log.y).toBeCloseTo(link.y, 0);
+    expect(log.x + log.width).toBeCloseTo(stop.x, 0);
+    expect(stop.x + stop.width).toBeCloseTo(link.x, 0);
   });
 });
 
@@ -597,9 +600,10 @@ test.describe('A done line on a phone', () => {
     await expect(page).toHaveURL(sessionLogAddress(id, work));
     await expect(sessionLog.debrief).toBeVisible();
     await expect(sessionLog.debrief).toHaveAttribute('title', 'Debrief');
-    const [debriefButton, discuss] = await Promise.all([box(sessionLog.debrief), box(sessionLog.discuss)]);
-    expect(debriefButton.x).toBeLessThan(discuss.x);
-    expect(debriefButton.y).toBeCloseTo(discuss.y, 0);
+    const [debriefButton, link, discuss] = await Promise.all([box(sessionLog.debrief), box(sessionLog.link), box(sessionLog.discuss)]);
+    expect(debriefButton.x).toBeLessThan(link.x);
+    expect(link.x).toBeLessThan(discuss.x);
+    for (const each of [debriefButton, link]) expect(each.y).toBeCloseTo(discuss.y, 0);
     await sessionLog.debrief.tap();
     await expect(page).toHaveURL(debriefAddress(id, work));
     await expect(debrief.text).toHaveText('It went well, if slowly.');

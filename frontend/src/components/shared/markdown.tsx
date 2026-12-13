@@ -203,7 +203,7 @@ function CodeBlock({ node, children, ...props }: ComponentProps<'pre'> & ExtraPr
   return (
     <div className="code-block">
       <pre {...props}>{children}</pre>
-      <CopyButton text={source} title="Copy the code" className="code-copy" testId="prose.code.copy" />
+      <CopyButton content={source} title="Copy the code" noun="code" className="code-copy" testId="prose.code.copy" />
     </div>
   );
 }

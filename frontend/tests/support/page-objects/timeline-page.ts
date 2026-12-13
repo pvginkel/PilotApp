@@ -113,7 +113,11 @@ export class TimelinePage {
     return {
       root,
       head: root.getByTestId('timeline.item.head'),
-      /** The head's Discuss, quoting the item (F39.1). */
+      /**
+       * The head's link icon and Discuss, the pair, quoting the item (F187.1, F39.1); off a phone
+       * they show on the item's hover or keyboard focus, taking no room until then (F187.2).
+       */
+      link: root.getByTestId('timeline.item.link'),
       discuss: root.getByTestId('timeline.item.discuss'),
       /** The head's copy of an action's prose; `data-copy-state` says once it is copied. */
       copy: root.getByTestId('timeline.item.copy'),
@@ -139,9 +143,10 @@ export class TimelinePage {
       lineTime: root.getByTestId('timeline.line.time'),
       said: root.getByTestId('timeline.line.said'),
       note: root.getByTestId('timeline.line.note'),
-      /** A line's Undo, Open and Discuss; they show off a phone only while the mouse is on its `line` or the focus in it (F13.8). */
+      /** A line's Undo, Open, link icon and Discuss; they show off a phone only while the mouse is on its `line` or the focus in it (F13.8). */
       undo: root.getByTestId('timeline.line.undo'),
       open: root.getByTestId('timeline.line.open'),
+      lineLink: root.getByTestId('timeline.line.link'),
       lineDiscuss: root.getByTestId('timeline.line.discuss'),
       /** A done work item's Close among the line's actions while its run waits on its documents; its question is `work.closeAsk`. */
       lineClose: root.getByTestId('timeline.line.close'),
@@ -149,10 +154,12 @@ export class TimelinePage {
       debrief: root.getByTestId('timeline.line.debrief'),
       /**
        * The menu a tap opens on a phone on a line with nothing behind it, a done wait's or that of an
-       * item Pilot is working on before its read: its row of Pilot's job on it, and its Discuss (F13.9).
+       * item Pilot is working on before its read: its row of Pilot's job on it, *Copy link* and
+       * its Discuss (F13.9, F187.2).
        */
       lineMenu: root.getByTestId('timeline.line.menu'),
       lineMenuJob: root.getByTestId('timeline.line.menu.job'),
+      lineMenuLink: root.getByTestId('timeline.line.menu.link'),
       lineMenuDiscuss: root.getByTestId('timeline.line.menu.discuss'),
       /** What Pilot does on an item that is Pilot's, its line's button, and its pulsing dot (F13.7). */
       pilots: {
@@ -477,11 +484,19 @@ export function alertParts(within: Locator) {
   };
 }
 
-/** A settled section's line (F31.5), by its block's id: Pilot's mark, the heading's words, the answer, the note. */
+/**
+ * A settled section's line (F31.5), by its block's id: Pilot's mark, the heading's words, the
+ * answer, the note; beside it the link icon and Discuss, quoting the block (F187.1).
+ */
 export function settledParts(within: Locator, blockId: string) {
-  const root = within.locator(`[data-testid="timeline.settled.line"][data-section="${blockId}"]`);
+  const line = `[data-testid="timeline.settled.line"][data-section="${blockId}"]`;
+  const root = within.locator(line);
+  const row = within.locator('li.settled-row', { has: within.page().locator(line) });
   return {
     root,
+    row,
+    link: row.getByTestId('timeline.settled.link'),
+    discuss: row.getByTestId('timeline.settled.discuss'),
     avatar: root.locator('.avatar'),
     heading: root.getByTestId('timeline.settled.heading'),
     answer: root.getByTestId('timeline.settled.answer'),
@@ -508,6 +523,8 @@ export function blockParts(page: Page, root: Locator) {
   return {
     root,
     head: root.getByTestId('timeline.block.head'),
+    /** The head's link icon and Discuss, quoting the block (F187.1); off a phone on the block's hover or focus (F187.2). */
+    link: root.getByTestId('timeline.block.link'),
     discuss: root.getByTestId('timeline.block.discuss'),
     kind: root.getByTestId('timeline.block.kind'),
     /** A confirmation block's auto pilot mark (F4.4). */

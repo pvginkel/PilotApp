@@ -18,14 +18,14 @@
  * line's (F13.7, F12.1, F24.1). Done, an item is its line (F13.1, F13.2), its
  * title opening what is behind it, with its attachments' indicator (F13.6) and *In the chat* after a
  * one-ask item's answer given in the chat (F42.3), and its actions under the mouse (F13.8): Open
- * (F13.3), Undo while the record offers it (F14.1) and Discuss (F13.4); a work item's is quieter,
+ * (F13.3), Undo while the record offers it (F14.1), the link icon and Discuss (F187.1, F13.4); a work item's is quieter,
  * its Open the session log (F13.5, F26.6), and where its stage session gave a debrief it carries
  * the Debrief, shown always, on a phone too, right of the actions under the mouse (F26.6, D158). Pilot's job on an item shows on it, its line's or its
  * head's (job.tsx, F59.1). A wait open is its own (wait.tsx, F27); done, its line has nothing behind
  * it, no Open and no Undo, and the note Pilot closed it with under its title (F27.4); a debrief's
  * notice's line has nothing behind it either, its Undo kept (F26.13). On a phone the line has Undo alone among its actions,
- * and a tap on it opens what its title opens, as a view whose head carries Discuss, or, on a line
- * with nothing behind it, a menu of its actions under it, its job and Discuss (F13.9).
+ * and a tap on it opens what its title opens, as a view whose head carries the link icon and Discuss, or, on a line
+ * with nothing behind it, a menu of its actions under it, its job, *Copy link* and Discuss (F13.9, F187.2).
  * On the timeline an open item folds by the kind in its head (fold.ts, F12.3): folded, it is its
  * head and about three lines, the last fading out, everything in it drawn and taking nothing, and
  * the box its own one control, a press or Enter anywhere on it unfolding it. A done line and the
@@ -37,9 +37,10 @@
 import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, CircleDashed, FileText, MessagesSquare, ScrollText, StickyNote, TriangleAlert, Undo2, X } from 'lucide-react';
-import { DiscussButton } from '@/components/chat/discuss-button';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { BusyIcon } from '@/components/shared/busy-icon';
+import { LinkButton } from '@/components/shared/link-button';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
 import { ProseOfContext } from '@/components/shared/prose-of';
@@ -351,12 +352,12 @@ function inChatOf(item: TimelineItem) {
  * job's line with an orange triangle, its time when it was retried, with no Undo.
  * It does not expand. Its actions, the mark of Pilot's job on it once the job ended, Open where
  * something is behind it, Undo while the record offers it, a work item's Close while its run waits
- * on its documents (work.tsx) and Discuss, show while the mouse is on
+ * on its documents (work.tsx) and the link icon and Discuss, show while the mouse is on
  * it or the focus in it, and always where nothing hovers (timeline.css, F13.8), and while the Close
  * asks; the Debrief after
  * them shows always and never moves as they show (F26.6, D158); a job not ended
- * stands at its end beside the time, shown always (F59.1). On a phone the job's mark, Open and
- * Discuss leave it, and a tap on it anywhere but on a control of its own opens what its title
+ * stands at its end beside the time, shown always (F59.1). On a phone the job's mark, Open, the
+ * link icon and Discuss leave it, and a tap on it anywhere but on a control of its own opens what its title
  * opens, or the menu of a line with nothing behind it (F13.9).
  */
 function DoneLine({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocus }) {
@@ -387,7 +388,8 @@ interface MenuLineProps {
 /**
  * A phone's line with nothing behind it, a wait's or a debrief's notice's, or one of an item Pilot
  * is working on before its text is read: a tap on it opens the menu of its actions under it, as the mockup's `lineMenu()`
- * offers them, Pilot's job on it where one shows and Discuss, never Undo, and a tap on it again or
+ * offers them, Pilot's job on it where one shows, *Copy link*, which stays for its check, and
+ * Discuss, never Undo, and a tap on it again or
  * anywhere else closes the menu (F13.9).
  */
 function MenuLine({ item, job, line }: MenuLineProps) {
@@ -401,6 +403,7 @@ function MenuLine({ item, job, line }: MenuLineProps) {
       {open && (
         <div className="line-menu" role="menu" aria-label="The line’s actions" data-testid="timeline.line.menu">
           {job !== null && <JobMenuRow job={job} onOpen={close} />}
+          <LinkButton link={item.link} name={titleOf(item)} label="Copy link" role="menuitem" testId="timeline.line.menu.link" />
           <button
             type="button"
             role="menuitem"
@@ -455,7 +458,7 @@ function Line({ item, lineFocus, onTap }: LineProps) {
         {!phone && hasBehind(item) && <Open item={item} />}
         {item.done?.undo && <Undo itemId={item.id} testId="timeline.line.undo" />}
         {closes && <LineClose item={item} focus={lineFocus} />}
-        {!phone && <DiscussButton link={item.link} testId="timeline.line.discuss" />}
+        {!phone && <DiscussPair link={item.link} name={title} testId="timeline.line" />}
       </span>
       {item.work?.debriefed && <DebriefButton itemId={item.id} testId="timeline.line.debrief" />}
       <LineAttachments item={item} />
@@ -492,7 +495,7 @@ function Line({ item, lineFocus, onTap }: LineProps) {
 
 /**
  * An item Pilot is working on, on a phone as a done line is there (F13.9): a tap on its line opens
- * its document once its text is read, else the menu of its Discuss.
+ * its document once its text is read, else the menu of its *Copy link* and Discuss.
  */
 function PilotsItem({ item, pilots }: { item: TimelineItem; pilots: PilotsWork }) {
   const phone = usePhone();
@@ -514,9 +517,9 @@ interface PilotsLineProps {
 /**
  * The line of an item Pilot is working on (F13.7), as a done line is: a dashed circle in the time's
  * grey in its kind's place, the title, the file's name before the read, opening the document once
- * its text is read, its actions under the mouse, Open once its text is read and Discuss (F13.8),
- * what Pilot does on it, and when it was placed. It takes no answer. On a phone Open and Discuss
- * leave it.
+ * its text is read, its actions under the mouse, Open once its text is read, the link icon and Discuss (F13.8, F187.1),
+ * what Pilot does on it, and when it was placed. It takes no answer. On a phone Open, the link
+ * icon and Discuss leave it.
  */
 function PilotsLine({ item, pilots, onTap }: PilotsLineProps) {
   const phone = usePhone();
@@ -538,7 +541,7 @@ function PilotsLine({ item, pilots, onTap }: PilotsLineProps) {
       )}
       <span className="line-acts">
         {!phone && read && <Open item={item} />}
-        {!phone && <DiscussButton link={item.link} testId="timeline.line.discuss" />}
+        {!phone && <DiscussPair link={item.link} name={title} testId="timeline.line" />}
       </span>
       <span className="pilots-slot">
         <PilotsButton pilots={pilots} testId="timeline.line.pilots" />

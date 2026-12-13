@@ -5,7 +5,7 @@
  * item's env chip (environment-chip.tsx), going nowhere, once its start has one, none for Pilot's
  * own work (F26.3); a worker's run's carries Pilot's job after its turn, in whichever form it
  * stands, whose log then takes its place, on a phone pushed over it (F59.1); on a phone the Debrief, where the item has one, opening the debrief over it
- * (F26.6), and Discuss, quoting the item (F69.1, D127). Its body is the session's records rendered
+ * (F26.6), and the link icon and Discuss, quoting the item (F69.1, D127, F187.1). Its body is the session's records rendered
  * as the chat renders a reply — the runs of calls, the sub-agents' cards, the phantom — streamed
  * from the first record while it is open (F40.3), one reply per turn, each ended one closing on
  * its time; it sticks to the end while it grows, and only the reader's own scrolling lets go
@@ -25,7 +25,7 @@
 import { useMemo, useRef, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Check, CircleAlert, RotateCw, ScrollText, Square } from 'lucide-react';
-import { DiscussButton } from '@/components/chat/discuss-button';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { PILOT } from '@/components/chat/party';
 import { ReplyBody, ReplyCue } from '@/components/chat/pilot-reply';
 import { StepLine } from '@/components/chat/step-line';
@@ -82,7 +82,7 @@ export function SessionLogOverlay({ projectId, sessionId }: SessionLogOverlayPro
           <>
             {item.after_turn !== null && <JobOn job={item.after_turn} testId="overlay.job" />}
             {phone && work?.debriefed && <DebriefButton itemId={item.id} testId="overlay.debrief" />}
-            {phone && work && <DiscussButton link={item.link} title="Discuss: ask Pilot about this session" testId="overlay.discuss" />}
+            {phone && work && <DiscussPair link={item.link} name={titleOf(item)} title="Discuss: ask Pilot about this session" testId="overlay" />}
           </>
         )
       }

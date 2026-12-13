@@ -121,7 +121,8 @@ test.describe('An open item’s fold', () => {
     await expect(item.discuss).toHaveCount(1);
     for (const control of [item.kind, item.discuss, item.read]) expect(await takesFocus(control)).toBe(false);
 
-    // A press where Discuss is drawn, inert.
+    // A press where Discuss is drawn, inert, the mouse on the item showing it.
+    await item.root.hover();
     const discuss = (await item.discuss.boundingBox())!;
     await page.mouse.click(discuss.x + discuss.width / 2, discuss.y + discuss.height / 2);
     await expect(item.root).toHaveAttribute('data-folded', 'false');

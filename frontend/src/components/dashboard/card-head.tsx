@@ -300,7 +300,7 @@ function TableTools({ rows }: { rows: Rows }) {
   const csv = 'Download the rows as a CSV file';
   return (
     <>
-      <CopyButton text={copied} title="Copy the rows, tab-separated" testId="dashboard.copy" />
+      <CopyButton content={copied} title="Copy the rows, tab-separated" noun="rows" testId="dashboard.copy" />
       <button type="button" className="btn btn-ghost btn-sm btn-icon" title={csv} aria-label={csv} onClick={download} data-testid="dashboard.csv">
         <Download className="icon" aria-hidden="true" />
       </button>

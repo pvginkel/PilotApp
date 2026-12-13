@@ -64,9 +64,9 @@ async function destructiveText(page: Page): Promise<string> {
   });
 }
 
-/** The test ids of the head's last four parts, in order. */
+/** The test ids of the head's last five parts, in order, the pair's two buttons each a part. */
 async function headEnd(head: Locator): Promise<(string | null)[]> {
-  return (await head.locator('> *').evaluateAll((parts) => parts.map((part) => part.getAttribute('data-testid')))).slice(-4);
+  return (await head.locator(':scope > *, :scope > .pair > *').evaluateAll((parts) => parts.flatMap((part) => (part.matches('.pair') ? [] : [part.getAttribute('data-testid')])))).slice(-5);
 }
 
 /** The classes of the item body's parts, in order. */
@@ -92,7 +92,7 @@ test.describe('Stop', () => {
     const tile = timeline.item(work);
     const item = tile.work;
     await expect(item.running).toBeVisible();
-    expect(await headEnd(tile.head)).toEqual(['timeline.work.live', 'timeline.work.session-log', 'timeline.work.stop', 'timeline.item.discuss']);
+    expect(await headEnd(tile.head)).toEqual(['timeline.work.live', 'timeline.item.link', 'timeline.item.discuss', 'timeline.work.session-log', 'timeline.work.stop']);
     await expect(item.stop).toHaveText('');
     await expect(item.stop).toHaveAttribute('title', 'Stop');
     await expect(item.stop).toHaveAccessibleName('Stop');

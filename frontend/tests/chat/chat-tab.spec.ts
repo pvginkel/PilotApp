@@ -28,7 +28,7 @@
 import type { Locator, Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
-import { allowClipboard, copied } from '../support/clipboard';
+import { allowClipboard, copied, expectCopied } from '../support/clipboard';
 import { coloursOf, cssColour, hue, lightness } from '../support/contrast';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import type { Chats } from '../support/chats';
@@ -617,8 +617,7 @@ test.describe('The Chat tab', () => {
     expect(at.y + at.height / 2).toBeCloseTo(time.y + time.height / 2, 0);
 
     await copy.click();
-    await expect(copy).toHaveAttribute('data-copy-state', 'success');
-    await expect(copy.locator('.lucide-check')).toBeVisible();
+    await expectCopied(page, copy, 'Reply copied');
     expect(await copied(page)).toBe(`${first}\n\n${second}`);
     await expect(copy).toHaveAttribute('data-copy-state', 'idle');
 
@@ -630,6 +629,37 @@ test.describe('The Chat tab', () => {
     await expect(chat.replyCopies).toHaveCount(1);
     const [said, silent] = await Promise.all([chat.replyEnds.first(), chat.replyEnds.last()].map(async (each) => (await each.boundingBox())!));
     expect(said.height).toBe(silent.height);
+  });
+
+  test('a reply’s copy gives each link of Pilot’s own in it as the full one, its thing’s current link, and any other link as written', async ({
+    context,
+    page,
+    people,
+    projects,
+    controller,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    await allowClipboard(context);
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Full'), members: [me.handle!] });
+    const decision = await projects.place(project, { kind: 'decision', title: 'Which tent?', text: 'Which one?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n' });
+    const { link } = await projects.item(project, decision);
+    // The brain's short link: the ids alone.
+    const short = link.replace(/-[^/]*$/, '');
+    expect(short).toMatch(/\/items\/\d+$/);
+    await timeline.open(project);
+    const { session } = await chats.start(project, 'Which tent do we take?');
+    const reply = `Answer [the tent](${short}) first, then ${short}. See https://example.com/tents.`;
+    await controller.play(chats.store, session, [text('one', reply)]);
+    await controller.finish(chats.store, session, 'success', reply);
+    await expect(chat.texts.getByTestId('reference')).toHaveCount(2);
+    await expect(chat.texts.getByTestId('reference').last()).toHaveText('Which tent?');
+
+    await chat.replyCopies.first().click();
+    await expectCopied(page, chat.replyCopies.first(), 'Reply copied');
+    expect(await copied(page)).toBe(`Answer [the tent](${link}) first, then ${link}. See https://example.com/tents.`);
   });
 
   test('counts Thinking from the press of Send, by this page’s clock where this page sent the message and by the message’s record where it did not, never again from a later block; its dots dancing, “Waiting for Pilot” among them', async ({

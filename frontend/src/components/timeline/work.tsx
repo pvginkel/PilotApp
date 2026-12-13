@@ -7,7 +7,7 @@
  * the tile's one motion, its line standing still (D167); after the time, the badge of the time it
  * still takes and the running step's kind as its run published it (F156.8), both on a line of their
  * own under the head where its row would cut them, as on a phone; then Session log and Stop as icons, their
- * names their tooltips, before the head's Discuss (F26.8). Under its title is its one line
+ * names their tooltips, after the head's link icon and Discuss (F26.8, F187.2). Under its title is its one line
  * (F26.2): the server's own words while its session comes up, or comes back while its environment
  * restarts; the call it runs alone, "Reading …/chat/tools.ts", Thinking or Writing alone, the
  * sub-agent it waits for and that one's description, while it runs; why the gate holds its start;
@@ -89,13 +89,19 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
   const handoff = useHandoff(actions);
   return (
     <div className="item-body">
-      <ItemHead item={item}>
+      <ItemHead
+        item={item}
+        acts={
+          <>
+            <SessionLog item={item} />
+            {actions === 'stop' && <Stop item={item} handoff={handoff} />}
+          </>
+        }
+      >
         {/* A job's environment is the store's once its start takes it. */}
         {!work.pilots_own && work.environment !== null && <EnvironmentChip name={work.environment.name} testId="timeline.work.environment" />}
         {underWay(work) && <Live since={work.state === 'running' ? work.started_at : null} scope="timeline.work" />}
         {work.estimate !== null && <Eta estimate={work.estimate} />}
-        <SessionLog item={item} />
-        {actions === 'stop' && <Stop item={item} handoff={handoff} />}
       </ItemHead>
       <div className="item-title" data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
@@ -400,7 +406,9 @@ function Running({ since, testId }: { since: string; testId: string }) {
 /**
  * The badge of the time the work item still takes, alone, the running step's kind standing in its
  * figures. In the head's row it stands after the running time; where that row wraps with it in it,
- * it takes a line of its own under it (`eta-below`, timeline.css), the row as it was.
+ * it takes a line of its own under it (`eta-below`, timeline.css), the row as it was. The row is
+ * measured with the link icon and Discuss shown (`eta-fit`), so that the mouse showing them moves
+ * nothing.
  */
 function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -410,9 +418,12 @@ function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
     // React writes `className` only when it changes, so the class set here stays.
     const fit = () => {
       head.classList.remove('eta-below');
+      head.classList.add('eta-fit');
       const row = head.firstElementChild!.getBoundingClientRect().bottom;
       const under = (part: Element) => part.getBoundingClientRect().top >= row - 1;
-      head.classList.toggle('eta-below', under(box) || under(head.lastElementChild!));
+      const below = under(box) || under(head.lastElementChild!);
+      head.classList.remove('eta-fit');
+      head.classList.toggle('eta-below', below);
     };
     fit();
     // The line it takes changes the head's height, never its width.

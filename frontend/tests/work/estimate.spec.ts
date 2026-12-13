@@ -541,16 +541,17 @@ test.describe('The time a running work item still takes', () => {
     expect((await box(item.head)).height).toBe(row.height);
     expect((await box(item.work.eta)).y).toBeLessThan(row.y + row.height);
 
-    // A head too narrow for it: under the row, from its left; Session log, Stop and Discuss stay in the row, at its end.
+    // A head too narrow for it: under the row, from its left; the link icon, Discuss, Session log and Stop stay in the row, at its end.
     await page.setViewportSize({ width: 1280, height: 800 });
+    await item.head.hover();
     await expect.poll(async () => (await box(item.head)).height).toBe(2 * row.height);
-    const [head, first, eta, log, stop, discuss] = await Promise.all(
-      [item.head, item.kind, item.work.eta, item.work.sessionLog, item.work.stop, item.discuss].map(box),
+    const [head, first, eta, link, discuss, log, stop] = await Promise.all(
+      [item.head, item.kind, item.work.eta, item.link, item.discuss, item.work.sessionLog, item.work.stop].map(box),
     );
     expect(eta.y).toBeGreaterThanOrEqual(first.y + first.height);
     expect(eta.x).toBeCloseTo(head.x, 0);
-    for (const button of [log, stop, discuss]) expect(button.y).toBeLessThan(first.y + first.height);
-    expect(discuss.x + discuss.width).toBeCloseTo(head.x + head.width, 0);
+    for (const button of [link, discuss, log, stop]) expect(button.y).toBeLessThan(first.y + first.height);
+    expect(stop.x + stop.width).toBeCloseTo(head.x + head.width, 0);
 
     // Wide again, it is back in the row.
     await page.setViewportSize(WIDE);

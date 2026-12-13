@@ -46,11 +46,16 @@ async function crowded(people: People, projects: Projects, timeline: TimelinePag
 
 /** The head's parts stand on one line, and none past the card's edge. */
 async function expectOneLineInside(card: Locator, head: Locator): Promise<void> {
-  const box = (await card.boundingBox())!;
   const tops = await head.locator('> *').evaluateAll((parts) =>
     parts.map((part) => part.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => rect.top + rect.height / 2),
   );
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(6);
+  await expectInside(card, head);
+}
+
+/** None of the head's parts stands past the card's edge. */
+async function expectInside(card: Locator, head: Locator): Promise<void> {
+  const box = (await card.boundingBox())!;
   const right = await head.locator('> *').evaluateAll((parts) => Math.max(...parts.map((part) => part.getBoundingClientRect().right)));
   expect(right).toBeLessThanOrEqual(box.x + box.width);
   expect(await head.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
@@ -104,7 +109,7 @@ test.describe('On a phone', () => {
 test.describe('On a phone’s Chrome', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('an item’s head keeps to its card on one line, Urgent its triangle and Edited a pencil, and the page scrolls no wider than itself', async ({
+  test('an item’s head keeps to its card, a work item’s on one line, Urgent its triangle and Edited a pencil, and the page scrolls no wider than itself', async ({
     people,
     projects,
     timeline,
@@ -124,7 +129,9 @@ test.describe('On a phone’s Chrome', () => {
     await expect(doc.edited).toHaveText(/^Edited \d\d:\d\d$/);
     expect((await doc.edited.locator('.edited-label').boundingBox())!.width).toBeLessThanOrEqual(1);
 
-    await expectOneLineInside(doc.root, doc.head);
+    // The link icon and Discuss at the end of its first line take the room that kept a document's
+    // head this crowded on one line (F187.2): its last parts wrap.
+    await expectInside(doc.root, doc.head);
     await expectOneLineInside(running.root, running.head);
     expect(await timeline.root.evaluate((feed) => feed.scrollWidth - feed.clientWidth)).toBe(0);
   });

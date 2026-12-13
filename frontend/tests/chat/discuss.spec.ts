@@ -70,6 +70,8 @@ test.describe('Discuss', () => {
     await chat.tab.click();
     await chat.field.fill('Dome or tunnel?');
     await panel.documentsTab.click();
+    // Off a phone the head's link icon and Discuss show on the item's hover (F187.2).
+    await item.head.hover();
     await item.discuss.click();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
     await expect(chat.chips).toHaveAttribute('data-link', link);
@@ -84,6 +86,7 @@ test.describe('Discuss', () => {
     await expect(chat.field).toBeFocused();
     await chat.expectWords('Dome or tunnel?');
 
+    await item.head.hover();
     await item.discuss.click();
     await expect(chat.chipLabels).toHaveText('Which tent?');
     const opened = await chats.opening(project);
@@ -129,6 +132,7 @@ test.describe('Discuss', () => {
 
     const block = timeline.item(packing).blockAt('D1');
     await expect(block.discuss).toHaveAttribute('title', 'Discuss: quote this block into the project’s chat');
+    await block.head.hover();
     await block.discuss.click();
     await expect(chat.chips).toHaveAttribute('data-link', `${await linkOf(packing)}/blocks/D1-which-stove`);
     await expect(chat.chipLabels).toHaveText('Which stove?');
@@ -138,10 +142,12 @@ test.describe('Discuss', () => {
     await expect(chat.chips.first()).toHaveAttribute('data-link', await linkOf(notice));
     await expect(chat.chipLabels).toHaveText(['Storm tonight', 'Which stove?']);
 
+    await timeline.item(confirmation).head.hover();
     await timeline.item(confirmation).discuss.click();
     await expect(chat.chips.first()).toHaveAttribute('data-link', await linkOf(confirmation));
     await expect(chat.chipLabels.first()).toHaveText('Ship 1.2?');
 
+    await timeline.item(work).head.hover();
     await timeline.item(work).discuss.click();
     await expect(chat.chips.first()).toHaveAttribute('data-link', await linkOf(work));
     await expect(chat.chipLabels).toHaveText(['Survey the stylesheets', 'Ship 1.2?', 'Storm tonight', 'Which stove?']);
@@ -162,10 +168,14 @@ test.describe('Discuss', () => {
     await timeline.open(project);
     const item = timeline.item(packing);
 
-    for (const block of ['Q1', 'D1', 'D2', 'D3']) await item.blockAt(block).discuss.click();
+    for (const block of ['Q1', 'D1', 'D2', 'D3']) {
+      await item.blockAt(block).head.hover();
+      await item.blockAt(block).discuss.click();
+    }
     await expect(chat.chipLabels).toHaveText(['Stove', 'Packing · D2', 'Packing · D1', 'Packing · Q1']);
 
     await chat.field.fill('');
+    await item.blockAt('D1').head.hover();
     await item.blockAt('D1').discuss.click();
     await chat.field.pressSequentially('Which one is this?');
     const opened = await chats.opening(project);
@@ -191,6 +201,7 @@ test.describe('Discuss', () => {
     const decision = await projects.place(project, { kind: 'decision', title: 'Which tent?', text: DECISION });
     const { link } = await projects.item(project, decision);
     await timeline.open(project);
+    await timeline.item(decision).head.hover();
     await timeline.item(decision).discuss.click();
     await chat.field.pressSequentially('Dome or tunnel?');
     await chat.expectWords(`${link} Dome or tunnel?`);
@@ -206,6 +217,7 @@ test.describe('Discuss', () => {
     await chat.expectWords('Dome or tunnel?');
     await expect(chat.chips).toHaveCount(0);
 
+    await timeline.item(decision).head.hover();
     await timeline.item(decision).discuss.click();
     await expect(chat.chipLabels).toHaveText('Which tent?');
     const opened = await chats.opening(project);

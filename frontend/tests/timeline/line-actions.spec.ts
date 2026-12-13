@@ -1,6 +1,7 @@
 /**
  * A done line's actions under the mouse (F13.8): what the line says shows always, its actions — Open,
- * Undo, Discuss — only while the mouse is on the line or the focus in it, taking no room until then
+ * Undo, the link icon and Discuss, side by side with no gap (F187.2) — only while the mouse is on
+ * the line or the focus in it, taking no room until then
  * and adding no height, and always on a screen with no hover wider than a phone; a done work
  * item's Debrief shows always, right of them and before the time, and never moves as they show
  * (F26.6, D158); its title opens what is behind the line, the document in its tab or a work item's
@@ -36,7 +37,7 @@ test.describe('A done line’s actions', () => {
     await projects.answer(decision, 'D1', 'Tunnel', 'Lighter to carry');
     await timeline.open(id);
     const item = timeline.item(decision);
-    const actions = [item.open, item.undo, item.lineDiscuss];
+    const actions = [item.open, item.undo, item.lineLink, item.lineDiscuss];
 
     await away(page);
     await expect(item.root).toHaveAttribute('data-state', 'done');
@@ -53,7 +54,9 @@ test.describe('A done line’s actions', () => {
     // The actions take the title's room, before the indicator, which stays and touches them.
     expect((await box(item.lineTitle)).width).toBeLessThan(title.width - 3 * 20);
     expect((await box(item.lineAttachment)).x).toBe(attachment.x);
-    const discuss = await box(item.lineDiscuss);
+    // The link icon immediately left of Discuss, the icons side by side with no gap (F187.2).
+    const [link, discuss] = await Promise.all([box(item.lineLink), box(item.lineDiscuss)]);
+    expect(link.x + link.width).toBeCloseTo(discuss.x, 0);
     expect(discuss.x + discuss.width).toBeCloseTo(attachment.x, 0);
     for (const action of actions) {
       const { y, height: tall } = await box(action);
@@ -73,6 +76,8 @@ test.describe('A done line’s actions', () => {
     await expect(item.open).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(item.undo).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(item.lineLink).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(item.lineDiscuss).toBeFocused();
     await page.keyboard.press('Tab');
@@ -96,6 +101,7 @@ test.describe('A done line’s actions', () => {
     const line = await height(item.line);
     await item.line.hover();
     await expect(item.open).toBeVisible();
+    await expect(item.lineLink).toBeVisible();
     await expect(item.lineDiscuss).toBeVisible();
     expect(await height(item.line)).toBe(line);
   });
@@ -124,7 +130,7 @@ test.describe('A done line’s actions', () => {
     expect(debrief.x + debrief.width).toBeLessThanOrEqual(time.x);
 
     await item.line.hover();
-    for (const action of [item.open, item.lineDiscuss]) await expect(action).toBeVisible();
+    for (const action of [item.open, item.lineLink, item.lineDiscuss]) await expect(action).toBeVisible();
     expect(await box(item.debrief)).toEqual(debrief);
     const discuss = await box(item.lineDiscuss);
     expect(discuss.x + discuss.width).toBeCloseTo(debrief.x, 0);
@@ -137,6 +143,8 @@ test.describe('A done line’s actions', () => {
     await item.lineTitle.focus();
     await page.keyboard.press('Tab');
     await expect(item.open).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(item.lineLink).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(item.lineDiscuss).toBeFocused();
     await page.keyboard.press('Tab');
@@ -186,7 +194,7 @@ test.describe('A done line’s actions', () => {
 
       expect(await page.evaluate(() => window.matchMedia('(hover: hover)').matches)).toBe(false);
       await expect(item.root).toHaveAttribute('data-state', 'done');
-      for (const action of [item.open, item.undo, item.lineDiscuss]) await expect(action).toBeVisible();
+      for (const action of [item.open, item.undo, item.lineLink, item.lineDiscuss]) await expect(action).toBeVisible();
     });
 
     test('and a done work item’s Debrief after them', async ({ people, projects, timeline }) => {
@@ -200,7 +208,7 @@ test.describe('A done line’s actions', () => {
       const item = timeline.item(work);
 
       await expect(item.root).toHaveAttribute('data-state', 'done');
-      for (const shown of [item.open, item.lineDiscuss, item.debrief]) await expect(shown).toBeVisible();
+      for (const shown of [item.open, item.lineLink, item.lineDiscuss, item.debrief]) await expect(shown).toBeVisible();
       const [discuss, debrief] = await Promise.all([box(item.lineDiscuss), box(item.debrief)]);
       expect(discuss.x + discuss.width).toBeCloseTo(debrief.x, 0);
     });

@@ -12,7 +12,7 @@
  * segment bar, on a document that is the person's (F168.6). Its head's buttons are Pilot's job on
  * the item, its
  * Undo while it lasts, the copy of its text as written, front matter, prose and blocks, as the read
- * is drawn from it, and Discuss (F28.10): the job opens its session log, off a phone the popover
+ * is drawn from it, and the link icon and Discuss, shown always (F28.10, F187.2): the job opens its session log, off a phone the popover
  * over the tab, which closing shows again, on a phone a view pushed over the document's. *Edited* and the dots tell of the text as it
  * stands, so a document read as Done fixed it has neither; its foot "Done · <stamp> · <who>", naming who did it unless it was the person, or
  * Reviewed on an open review, or *Send answers* on an open document, which closes its tab or its
@@ -30,7 +30,7 @@
 
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
-import { DiscussButton } from '@/components/chat/discuss-button';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { AttachmentBody, AttachmentTitles } from '@/components/overlay/attachment-overlay';
 import { Clarifications } from '@/components/overlay/clarification';
 import { useClarificationBox } from '@/components/overlay/clarification-box';
@@ -93,7 +93,7 @@ export function DocumentOverlay({ projectId, project, documentId, block, attachm
       <Overlay
         showing={`attachment ${attachment}`}
         titles={headed && shown && <AttachmentTitles item={headed} attachment={shown} document={{ documentId }} />}
-        acts={shown && <DiscussButton link={shown.link} testId="overlay.discuss" />}
+        acts={shown && <DiscussPair link={shown.link} name={shown.title} testId="overlay" />}
         foot={null}
         onClose={close}
       >
@@ -125,14 +125,14 @@ export function DocumentOverlay({ projectId, project, documentId, block, attachm
   );
 }
 
-/** The head's buttons: Pilot's job on the item in whichever form it stands, its Undo while the record offers it, its text's copy, Discuss (F28.10). */
+/** The head's buttons: Pilot's job on the item in whichever form it stands, its Undo while the record offers it, its text's copy, the link icon and Discuss (F28.10, F187.2). */
 function Acts({ item }: { item: ItemDocument }) {
   return (
     <>
       {item.job !== null && <JobOn job={item.job} testId="overlay.job" />}
       {item.done?.undo && <Undo itemId={item.id} testId="overlay.undo" />}
-      {item.text !== null && <CopyButton text={item.text} title="Copy the document’s text" testId="overlay.copy" />}
-      <DiscussButton link={item.link} testId="overlay.discuss" />
+      {item.text !== null && <CopyButton content={item.text} title="Copy the document’s text" noun="document’s text" testId="overlay.copy" />}
+      <DiscussPair link={item.link} name={titleOf(item)} testId="overlay" />
     </>
   );
 }

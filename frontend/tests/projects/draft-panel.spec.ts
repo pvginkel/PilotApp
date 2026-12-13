@@ -268,8 +268,10 @@ test.describe('A draft’s ask and its definition chat', () => {
 
     // An ask with no section of its own is named by the draft's title and its id; a second Discuss
     // puts its chip before the first, and a chip's cross leaves it out.
-    await panel.draftBlock('D2').discuss.click();
-    await panel.draftBlock('D3').discuss.click();
+    for (const ask of ['D2', 'D3']) {
+      await panel.draftBlock(ask).head.hover();
+      await panel.draftBlock(ask).discuss.click();
+    }
     await expect(definitionChat.chipLabels).toHaveText([`${title} · D3`, `${title} · D2`]);
     await definitionChat.chipRemoves.first().click();
     await definitionChat.chipRemoves.first().click();
@@ -278,6 +280,7 @@ test.describe('A draft’s ask and its definition chat', () => {
 
     const sleep = panel.draftBlock('D1');
     await expect(sleep.discuss).toHaveAttribute('title', 'Discuss: quote this block into the project’s chat');
+    await sleep.head.hover();
     await sleep.discuss.click();
     await expect(definitionChat.chips).toHaveAttribute('data-link', /\/project\/blocks\/D1-where-do-we-sleep$/);
     await expect(definitionChat.chipLabels).toHaveText('Where do we sleep?');
@@ -419,6 +422,7 @@ test.describe('A draft’s panel at the narrow width', () => {
     expect(chat!.x + chat!.width).toBeLessThanOrEqual(side!.x + 1);
     expect(await isOnTop(panel.draft.root)).toBe(true);
 
+    await panel.draftBlock('D1').head.hover();
     await panel.draftBlock('D1').discuss.click();
     await expect(panel.root).toBeVisible();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');

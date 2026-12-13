@@ -25,8 +25,9 @@ test.describe('A notice', () => {
     await expect(item.text).toHaveText('Tie the tent down.');
     await expect(item.read).toHaveText('Read');
     await expect(item.read).toHaveClass(/\bbtn-primary\b/);
-    // Its kind's fold, Discuss and Read.
-    await expect(item.root.getByRole('button')).toHaveCount(3);
+    // Its kind's fold, the link icon, Discuss and Read.
+    await expect(item.root.getByRole('button')).toHaveCount(4);
+    await expect(item.link).toHaveAccessibleName('Copy the link');
     await expect(item.discuss).toHaveAccessibleName('Discuss');
 
     await item.read.click();

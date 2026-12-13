@@ -4,13 +4,14 @@
  * (job.tsx, F59.1), a confirmation's reason line with its tooltip (F22.1), and the
  * Urgent and "for <user>" chips (F10.1, F107); the mark of Pilot's question to a registered
  * document's writer, where the head is its one block's (F52.2); after them what a document's head
- * adds; at its end
- * an action's copy, its prose as Pilot wrote it, and
- * Discuss, quoting the item (F39.1). A document Pilot changed in a turn after the text it was first
+ * adds; at its end the link icon and Discuss, the pair, quoting the item (F187.1, F39.1), then the
+ * icons the head shows always: a work item's Session log and Stop, a wait's request, an action's
+ * copy, its prose as Pilot wrote it. Off a phone the pair shows on the item's hover or keyboard
+ * focus, taking no room until then (F187.2). A document Pilot changed in a turn after the text it was first
  * shown with says so, *Edited <time>* beside Pilot's mark (F28.7). On a phone Urgent is its
  * triangle and *Edited* a pencil, their words left to a screen reader; the kind never wraps, and
- * the head wraps where its parts still do not fit, so that none leaves the card, the copy and
- * Discuss staying at the end of its first line; the "for" chip takes a line of its own under it, led by its icon. A
+ * the head wraps where its parts still do not fit, so that none leaves the card, the pair and the
+ * copy staying at the end of its first line; the "for" chip takes a line of its own under it, led by its icon. A
  * dot goes with the part after it, so that no row of a wrapping head ends on one. On the timeline
  * the kind is the button that folds the item, for every member, the pointer its only sign (F12.3,
  * fold.ts), its icon the spinner while this browser's fold or unfold of it waits (F148); off it,
@@ -19,7 +20,7 @@
 
 import type { ReactNode } from 'react';
 import { Pencil, TriangleAlert, UserRound } from 'lucide-react';
-import { DiscussButton } from '@/components/chat/discuss-button';
+import { DiscussPair } from '@/components/chat/discuss-button';
 import { Avatar } from '@/components/shared/avatar';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -29,7 +30,7 @@ import { useFolds } from '@/components/timeline/fold';
 import { JobOn } from '@/components/timeline/job';
 import { kindOf } from '@/components/timeline/kinds';
 import { WriterAsked } from '@/components/timeline/writer-asked';
-import { proseOf, type Block, type TimelineItem } from '@/hooks/use-timeline';
+import { proseOf, titleOf, type Block, type TimelineItem } from '@/hooks/use-timeline';
 
 type Reason = NonNullable<Block['because']>;
 
@@ -79,9 +80,11 @@ interface ItemHeadProps {
   asked?: boolean;
   /** What a document's head adds after the chips. */
   children?: ReactNode;
+  /** The icons it shows always, after the pair: a work item's Session log and Stop, a wait's request. */
+  acts?: ReactNode;
 }
 
-export function ItemHead({ item, because = null, mayTake = false, asked = false, children }: ItemHeadProps) {
+export function ItemHead({ item, because = null, mayTake = false, asked = false, children, acts = null }: ItemHeadProps) {
   const { icon: Icon, label } = kindOf(item);
   const why = because === null ? null : whyOf(because);
   const prose = item.kind === 'action' ? proseOf(item) : '';
@@ -148,8 +151,9 @@ export function ItemHead({ item, because = null, mayTake = false, asked = false,
       )}
       {asked && <WriterAsked documentId={item.id} testId="timeline.item.writer-asked" />}
       {children}
-      {prose !== '' && <CopyButton text={prose} title="Copy the action’s text" className="item-copy" testId="timeline.item.copy" />}
-      <DiscussButton link={item.link} className="item-discuss" testId="timeline.item.discuss" />
+      <DiscussPair link={item.link} name={titleOf(item)} className="item-pair" testId="timeline.item" />
+      {acts}
+      {prose !== '' && <CopyButton content={prose} title="Copy the action’s text" noun="action’s text" className="item-copy" testId="timeline.item.copy" />}
     </div>
   );
 }

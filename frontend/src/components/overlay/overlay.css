@@ -28,7 +28,9 @@
     padding: 10px 16px 10px 32px;
     border-bottom: 1px solid hsl(var(--border));
   }
-  .sheet-head > .btn-sm { flex: none; margin-block: calc((var(--title-line) - var(--h)) / 2); }
+  /* The link icon and Discuss, the pair (F187.2), stand as its other buttons do, its gaps kept. */
+  .sheet-head > .pair { display: contents; }
+  .sheet-head > .btn-sm, .sheet-head > .pair > .btn-sm { flex: none; margin-block: calc((var(--title-line) - var(--h)) / 2); }
   /* Pilot's job on what it shows (job.tsx) among them, its title cut short before the head's gives
      way. */
   .sheet-head > .pilots-slot > .btn-sm { align-self: flex-start; margin-block: calc((var(--title-line) - var(--h)) / 2); }
@@ -41,7 +43,7 @@
   .sheet-head .sub .step { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .sheet-head .edited { display: inline-flex; align-items: baseline; gap: 6px; }
   .sheet-head .edited .avatar { align-self: center; }
-  .sheet-head .btn-icon + .btn-icon { margin-left: -10px; }
+  .sheet-head .btn-icon + .btn-icon, .sheet-head .btn-icon + .pair > .btn-icon:first-child { margin-left: -10px; }
   /* Pilot's alert on the document (send-alert.tsx): the head's last line, across its width. */
   .sheet-head:has(> .doc-alert) { flex-wrap: wrap; }
   .sheet-head > .doc-alert { flex-basis: 100%; min-width: 0; margin-bottom: 2px; }
