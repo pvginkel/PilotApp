@@ -116,6 +116,9 @@ test.describe('A conversation’s transcript', () => {
     await expect(conversation.phantom).toHaveCount(0);
     await expect(conversation.texts).toHaveText(['Two tests to go.']);
     await controller.finish(chats.store, session, 'success', 'Two tests to go.');
+    // The end line stands before the records are read: read straight after the finish, the last
+    // record may be the one before the turn's end, a minute earlier when the finish crosses one.
+    await expect(conversation.replyEnds).toHaveCount(1);
     const { records } = await projects.records(id);
     await expect(conversation.replyEnds).toHaveText([clock(records.at(-1)!.at)]);
     await expect(conversation.cue).toHaveCount(0);
