@@ -120,6 +120,7 @@ def register_root_blueprints(app: Flask) -> None:
     from app.api.testing_dashboard_bounds import testing_dashboard_bounds_bp
     from app.api.testing_halt_settings import testing_halt_settings_bp
     from app.api.testing_links import testing_links_bp
+    from app.api.testing_permalink_reads import testing_permalink_reads_bp
     from app.api.testing_pool_guard import testing_pool_guard_bp
     from app.api.testing_push_service import testing_push_service_bp
     from app.api.testing_statement_cap import testing_statement_cap_bp
@@ -140,6 +141,7 @@ def register_root_blueprints(app: Flask) -> None:
     app.register_blueprint(testing_push_service_bp)
     app.register_blueprint(testing_pool_guard_bp)
     app.register_blueprint(testing_statement_cap_bp)
+    app.register_blueprint(testing_permalink_reads_bp)
 
 
 def register_cli_commands(cli: click.Group) -> None:

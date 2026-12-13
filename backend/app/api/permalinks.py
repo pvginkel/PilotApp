@@ -25,6 +25,7 @@ from app.schemas.permalinks import (
 from app.schemas.timeline import ItemKindCode
 from app.services.container import ServiceContainer
 from app.services.permalink_service import Named, PermalinkService, Thing
+from app.utils.read_hold import ReadHold
 from app.utils.spectree_config import api
 
 permalinks_bp = Blueprint("permalinks", __name__, url_prefix="/permalinks")
@@ -43,6 +44,7 @@ permalinks_bp = Blueprint("permalinks", __name__, url_prefix="/permalinks")
 @inject
 def read_permalinks(
     permalink_service: PermalinkService = Provide[ServiceContainer.permalink_service],
+    hold: ReadHold = Provide[ServiceContainer.permalink_read_hold],
 ) -> Any:
     """Read what each link names, as the record stands: the project its
     folder names, of any project, and the thing its path names there, its
@@ -56,6 +58,8 @@ def read_permalinks(
         403: The caller lacks the editor role
     """
     body = PermalinksReadRequestSchema.model_validate(request.get_json())
+    # A spec's hold, in testing mode alone (app/api/testing_permalink_reads.py).
+    hold.wait()
     return PermalinksSchema(
         links=[
             _named(named, permalink_service.base_url)

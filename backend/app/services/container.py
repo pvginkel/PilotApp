@@ -151,6 +151,7 @@ from app.services.work_item_use import WorkItemUse
 from app.services.write_back_service import WriteBackService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from app.utils.pool_guard import PoolGuard
+from app.utils.read_hold import ReadHold
 from app.utils.statement_cap import StatementCap
 from app.utils.temp_file_manager import TempFileManager
 
@@ -705,6 +706,8 @@ class ServiceContainer(containers.DeclarativeContainer):
     permalink_service = providers.Factory(
         PermalinkService, db=db_session, base_url=config.provided.baseurl
     )
+    # The hold a spec puts on the reads of links (app/utils/read_hold.py)
+    permalink_read_hold = providers.Singleton(ReadHold)
     tree_read_service = providers.Factory(
         TreeReadService,
         tree_service=every_tree_service,

@@ -16352,6 +16352,25 @@
         "title": "NoteRequestSchema",
         "type": "object"
       },
+      "PermalinkReadsSchema.badcce4": {
+        "description": "The hold on the reads of links (POST /api/permalinks/read).",
+        "properties": {
+          "held": {
+            "description": "Whether each read of links waits, before it reads, until the hold is set again, not held",
+            "examples": [
+              true,
+              false
+            ],
+            "title": "Held",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "held"
+        ],
+        "title": "PermalinkReadsSchema",
+        "type": "object"
+      },
       "PermalinksReadRequestSchema.7c55d22": {
         "description": "The links to read, as they stand in text: full or short, any site's.",
         "properties": {
@@ -48835,6 +48854,53 @@
           }
         ],
         "summary": "Put a person on the record as the handle step does, under a subject no one signs in with.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/testing/permalink-reads": {
+      "put": {
+        "description": "Returns:     200: The hold as the app now holds it     400: A hold not true or false",
+        "operationId": "put__api_testing_permalink-reads",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermalinkReadsSchema.badcce4"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermalinkReadsSchema.badcce4"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Hold the reads of links, or end the hold: held, each read from here on waits before it reads until the next PUT ends the hold, which every read waiting then goes on from.",
         "tags": [],
         "x-required-role": "editor"
       }
