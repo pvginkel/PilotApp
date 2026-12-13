@@ -6,7 +6,9 @@
  * for and whole where it did not. Each asked block's head carries the mark, and no line under the
  * title says the writer was asked: on the timeline the mark opens the document at the box's
  * address, the box gone to and flashing, and in the overlay it goes to the box. A section the pass
- * settled on the reply is its line, with no mark, its note quoting the writer (F31.5). While the
+ * settled on the reply is its line, with no mark, its note quoting the writer (F31.5). The box's
+ * address, a cold load at it among them, gives way in the bar to the item's link once the box is
+ * gone to, the entry keeping the document, which a reload leaves for the timeline at the item. While the
  * clarification run runs, the document is Pilot's line, "Asking the writer" standing still with the pulse (F13.7), and opened it reads only,
  * under the gold strip saying so, with *Stop and take over* (F28.9). The run's continuation, placed while the
  * clarification run runs on the same conversation, waits for it: "Waiting for the run before it"
@@ -139,7 +141,8 @@ test.describe('Pilot asking the writer', () => {
     // Short enough a window that the kit's summary and the route's text run past the overlay's body.
     await page.setViewportSize({ width: 1280, height: 480 });
     await inline.blockAt('D4').writerAsked.click();
-    await expect(page).toHaveURL(clarificationAddress(project, kit));
+    // Gone to the box, the bar holds the item's link.
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, kit)));
     await expect(overlay.clarificationBox).toHaveClass(/\bflash\b/);
     await expect(overlay.clarificationBox).toBeInViewport();
     await expect(overlay.clarifications).toHaveCount(1);
@@ -180,6 +183,45 @@ test.describe('Pilot asking the writer', () => {
     await expect(overlay.clarificationBox).toBeInViewport();
     await expect(overlay.clarificationBox).toHaveClass(/\bflash\b/);
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, route)));
+  });
+
+  test('opened cold at the box’s address goes to the box, flashed, and the bar then holds the item’s link, its entry keeping the document: Forward finds it shown, a reload the timeline at the item', async ({
+    people,
+    projects,
+    controller,
+    chats,
+    timeline,
+    overlay,
+    page,
+  }) => {
+    const {
+      project,
+      documents: [kit],
+    } = await written({ people, projects, controller, chats }, [[KIT_PATH, KIT_SUMMED]]);
+    await projects.askWriter(kit, [{ block: 'D4', question: CHAIN }]);
+    await projects.clarify(kit, SPLIT);
+    const link = await projects.linkAt(documentAddress(project, kit));
+    // Short enough a window that the kit's summary runs past the overlay's body, the box under it.
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await page.goto('/profile');
+
+    await page.goto(clarificationAddress(project, kit));
+    await expect(overlay.clarificationBox).toHaveClass(/\bflash\b/);
+    await expect(overlay.clarificationBox).toBeInViewport();
+    await expect(page).toHaveURL(link);
+    await expect(overlay.clarification().question('D4').text).toHaveText(CHAIN);
+
+    await page.goBack();
+    await expect(page).toHaveURL('/profile');
+    await page.goForward();
+    await expect(page).toHaveURL(link);
+    await expect(overlay.title).toHaveText('The kit');
+    await expect(overlay.clarification().question('D4').text).toHaveText(CHAIN);
+
+    await page.reload();
+    await expect(page).toHaveURL(link);
+    await expect(timeline.item(kit).root).toHaveClass(/\bflash\b/);
+    await expect(overlay.root).toHaveCount(0);
   });
 
   test('a heading in the writer’s reply reads as one: a step of the type scale over the reply’s words, bold, its space above it', async ({

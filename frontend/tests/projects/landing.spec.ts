@@ -15,7 +15,7 @@
  * its link, its body at its scroll and the focus in it kept.
  */
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { RouteTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
@@ -95,6 +95,43 @@ async function notices(projects: Projects, id: string): Promise<void> {
   for (let index = 0; index < 8; index += 1) {
     await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: NOTICE });
   }
+}
+
+/** A link of this stage's to the project's `path`. */
+const linkTo = (id: string, path: string) => `${new URL(process.env.FRONTEND_URL!).origin}${projectAddress(id)}/${path}`;
+
+/** The timeline at its end, `item` out of view and its flash over. */
+async function scrolledAway(timeline: TimelinePage, item: Locator): Promise<void> {
+  await timeline.root.evaluate((feed) => feed.scrollTo({ top: feed.scrollHeight }));
+  await expect(item).not.toBeInViewport();
+  await expect(item).not.toHaveClass(/\bflash\b/);
+}
+
+/**
+ * A project of the signed-in person's whose plan had a second task, removed since, and whose
+ * timeline holds a decision, notices under it, and last a notice whose text links the decision,
+ * quotes it, and links the plan's task and the removed one.
+ */
+async function pressable(projects: Projects, handle: string) {
+  const id = await projects.makeWithSession({
+    name: makeUnique('Pressed'),
+    members: [handle],
+    tasks: [
+      { id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] },
+      { id: 't2', title: 'Cook', status: 'pending', notes: [] },
+    ],
+  });
+  await projects.savePlan(id, { tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }], notes: [] });
+  const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
+  await notices(projects, id);
+  const { seq } = await projects.item(id, decision);
+  const quote = `<quoted_item id="${decision}">Which tent?</quoted_item id="${decision}">`;
+  const said = await projects.place(id, {
+    kind: 'notice',
+    title: 'Links',
+    text: `Read ${linkTo(id, `items/${seq}`)} and ${quote}; then ${linkTo(id, 'plan/t1')}, not ${linkTo(id, 'plan/t2')}.\n`,
+  });
+  return { id, decision, said };
 }
 
 test.describe('A link of Pilot’s', () => {
@@ -371,6 +408,106 @@ test.describe('A link of Pilot’s into the plan', () => {
   });
 });
 
+test.describe('A press on a link of Pilot’s', () => {
+  test('pressed again lands again: the timeline at the item, flashed, and so a quote’s chip, the bar’s rewrite to the link landing nothing again; the plan at its step; the toast that a task is gone', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    projectHead,
+    linkReads,
+  }) => {
+    const me = await people.signIn();
+    const { id, decision, said } = await pressable(projects, me.handle!);
+    const link = await projects.linkAt(addressOf(id, decision));
+    await timeline.open(id);
+    const text = timeline.item(said).text;
+    const references = text.getByTestId('reference');
+    await expect(references).toHaveText(['Which tent?', 'Pitch the tent', 'Cook']);
+    const item = timeline.item(decision);
+
+    for (let press = 0; press < 2; press += 1) {
+      if (press > 0) await scrolledAway(timeline, item.root);
+      await references.first().click();
+      await expect(item.root).toHaveClass(/\bflash\b/);
+      await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+      await expect(page).toHaveURL(link);
+    }
+
+    // A quote's chip goes to the item's address by its id, which lands at once; the bar's rewrite
+    // to the item's link after it lands nothing again.
+    await scrolledAway(timeline, item.root);
+    await linkReads.hold();
+    await text.getByTestId('chat.quote').click();
+    await expect(item.root).toHaveClass(/\bflash\b/);
+    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect(page).toHaveURL(addressOf(id, decision));
+    await scrolledAway(timeline, item.root);
+    const drawn = waitTestEvent<RouteTestEvent>(page, 'route', (event) => event.to === link);
+    await linkReads.hold(false);
+    await drawn;
+    await expect(page).toHaveURL(link);
+    await expect(item.root).not.toBeInViewport();
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
+
+    const step = projectHead.planStep('Pitch the tent');
+    for (let press = 0; press < 2; press += 1) {
+      await references.nth(1).click();
+      await expect(projectHead.plan).toBeVisible();
+      await expect(step.root).toHaveClass(/\bflash\b/);
+      await page.keyboard.press('Escape');
+      await expect(projectHead.plan).toHaveCount(0);
+    }
+
+    const toast = page.getByTestId('app-shell.toast.item');
+    for (let press = 0; press < 2; press += 1) {
+      await references.nth(2).click();
+      await expect(projectHead.plan).toBeVisible();
+      await expect(toast).toHaveText(/That task is no longer in the plan/);
+      // Esc closes the plan and the toast alike.
+      await page.keyboard.press('Escape');
+      await expect(projectHead.plan).toHaveCount(0);
+      await expect(toast).toHaveCount(0);
+    }
+  });
+
+  test('pressed again lands again on a block of a document shown in its tab, and on an ask of the draft in the Draft tab', async ({
+    page,
+    people,
+    projects,
+    overlay,
+    panel,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Pressed'), members: [me.handle!] });
+    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
+    const { seq } = await projects.item(id, trip);
+    await projects.save(trip, `${TRIP}\nPack as ${linkTo(id, `items/${seq}/blocks/A2`)} asks.\n`);
+    const { id: draft, folder } = await projects.makeDraft({ members: [me.handle!] });
+    await projects.saveProjectDocument(draft, 'draft', `${SLEEP}\nAs ${new URL(process.env.FRONTEND_URL!).origin}/projects/${folder}/project/blocks/D1 asks.\n`);
+
+    await overlay.open(id, trip);
+    const stove = overlay.blockAt('A2').root;
+    const block = await projects.linkAt(addressOf(id, trip, 'A2'));
+    for (let press = 0; press < 2; press += 1) {
+      await overlay.body.getByTestId('reference').click();
+      await expect(stove).toHaveClass(/\bflash\b/);
+      await expect(page).toHaveURL(block);
+      await expect(stove).not.toHaveClass(/\bflash\b/);
+    }
+
+    await page.goto(`/projects/${folder}`);
+    await panel.draftTab.click();
+    const ask = panel.draftBlock('D1').root;
+    for (let press = 0; press < 2; press += 1) {
+      await panel.body.getByTestId('reference').click();
+      await expect(ask).toHaveClass(/\bflash\b/);
+      await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
+      await expect(ask).not.toHaveClass(/\bflash\b/);
+    }
+  });
+});
+
 test.describe('A link of Pilot’s on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
@@ -446,5 +583,51 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('app-shell.toast.item')).toHaveText(/That task is no longer in the plan/);
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1`);
+  });
+  test('pressed again lands again: the Timeline at the item, the Plan tab at its step, a block of a document in its view', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+    phoneTabs,
+  }) => {
+    const me = await people.signIn();
+    const { id, decision, said } = await pressable(projects, me.handle!);
+    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
+    const { seq } = await projects.item(id, trip);
+    await projects.save(trip, `${TRIP}\nPack as ${linkTo(id, `items/${seq}/blocks/A2`)} asks.\n`);
+    const link = await projects.linkAt(addressOf(id, decision));
+    await timeline.open(id);
+    const references = timeline.item(said).text.getByTestId('reference');
+    await expect(references).toHaveText(['Which tent?', 'Pitch the tent', 'Cook']);
+    const item = timeline.item(decision);
+
+    for (let press = 0; press < 2; press += 1) {
+      if (press > 0) await scrolledAway(timeline, item.root);
+      await references.first().tap();
+      await expect(item.root).toHaveClass(/\bflash\b/);
+      await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+      await expect(page).toHaveURL(link);
+    }
+
+    const step = phoneTabs.planStep('Pitch the tent');
+    for (let press = 0; press < 2; press += 1) {
+      await references.nth(1).tap();
+      await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
+      await expect(step.root).toHaveClass(/\bflash\b/);
+      await phoneTabs.tab('timeline').tap();
+      await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    }
+
+    await timeline.item(trip).card.open.tap();
+    const stove = overlay.blockAt('A2').root;
+    await expect(stove).toBeVisible();
+    for (let press = 0; press < 2; press += 1) {
+      await overlay.body.getByTestId('reference').tap();
+      await expect(stove).toHaveClass(/\bflash\b/);
+      await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'A2')));
+      await expect(stove).not.toHaveClass(/\bflash\b/);
+    }
   });
 });

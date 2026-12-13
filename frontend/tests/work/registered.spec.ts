@@ -315,7 +315,7 @@ test.describe('A registered document', () => {
     for (const item of [inline, card, one, confirmation]) await expect(item.root).not.toContainText('Pilot asked the writer about');
 
     await one.writerAsked.click();
-    await expect(page).toHaveURL(clarificationAddress(project, pitch));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, pitch)));
     await expect(overlay.clarification().question('Q1').text).toHaveText('Is the hill the one past the lake?');
     await expect(overlay.clarificationBox).toBeInViewport();
     await expect(overlay.blockAt('Q1').writerAsked).toHaveText('Pilot asked the writer');

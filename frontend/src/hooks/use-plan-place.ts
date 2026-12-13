@@ -6,7 +6,8 @@
  * project, until the plan reaches it; each go puts it afresh, so the same place is gone to again.
  */
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useReached } from '@/hooks/use-reached';
 
 /** Where in the plan a landing goes. */
 export interface PlanPlace {
@@ -53,19 +54,23 @@ export function usePlanPlace(projectId: string) {
   return { place, reached };
 }
 
-/** A landing in the plan: its place, and its key, the same while the address names the same place. */
+/** A landing in the plan: its place, its key, the same while the address names the same place, and its entry's press. */
 export interface PlanLanding {
   place: PlanPlace;
   key: string;
+  press: number | undefined;
 }
 
-/** The place in the plan an address lands on, gone to with `toPlan` once, and again once the address has named another and come back. */
+/**
+ * The place in the plan an address lands on, gone to with `toPlan` once, again once the address has
+ * named another and come back, and again at a later press (`use-reached.ts`).
+ */
 export function usePlanLanding(landing: PlanLanding | null, toPlan: (place: PlanPlace) => void): void {
-  const gone = useRef<string | null>(null);
+  const gone = useReached();
   useEffect(() => {
     const key = landing?.key ?? null;
-    if (key === gone.current) return;
-    gone.current = key;
+    if (gone.has(key, landing?.press)) return;
+    gone.set(key, landing?.press);
     if (landing !== null) toPlan(landing.place);
   });
 }

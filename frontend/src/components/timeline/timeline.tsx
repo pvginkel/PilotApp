@@ -26,7 +26,8 @@
  * timeline (F97, F185.6). An address whose item the timeline as read lacks — read before the item
  * came, as a chat's quote chip can open it — waits: the timeline is read again, and the address
  * goes to its item once that read draws it, or leaves the timeline where it stands, and says so,
- * once that read has landed without it. A segment opens its block's
+ * once that read has landed without it. A press on a link to it goes there again each time
+ * (`use-reached.ts`). A segment opens its block's
  * collapsed section too (F33). Under a tab or the overlay it takes no focus, and keeps its scroll.
  * Every jump lands where reading starts: an item's top at the top of the view, under the banner,
  * whatever its height; a block's own section's heading where it has one, else the block's top; the
@@ -49,6 +50,7 @@ import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { GONE, useSayGone } from '@/hooks/use-landing';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
+import { useReached } from '@/hooks/use-reached';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
 import { smoothly } from '@/lib/motion';
 
@@ -57,10 +59,11 @@ const END_SLACK = 48;
 /** How far under the banner an item's end may stand, in pixels, and still read as scrolled out above. */
 const ABOVE_SLACK = 8;
 
-/** Where the timeline is opened: an item, or one of its blocks. */
+/** Where the timeline is opened: an item, or one of its blocks, and its entry's press. */
 interface Address {
   item: string;
   block: string | null;
+  press: number | undefined;
 }
 
 /** A read of the timeline an address asked for, by the address's key. */
@@ -147,7 +150,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   // An address jumps: a smooth scroll's first frames, still near the end, read as following it,
   // and the head drawn above the timeline in them would pin it back there. A segment glides.
   // A block of a folded item is laid out under the fold's cut, out of sight: its box is gone to.
-  const goTo = ({ item, block }: Address, behavior: ScrollBehavior = 'instant') => {
+  const goTo = ({ item, block }: Omit<Address, 'press'>, behavior: ScrollBehavior = 'instant') => {
     const article = articleOf(item);
     if (article === null) {
       sayGone(GONE.item);
@@ -167,8 +170,8 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
     goTo({ item, block }, smoothly());
   };
   // The address last gone to: each is gone to once, when the timeline is read, or when it is opened
-  // with the timeline on screen.
-  const reached = useRef<string | null>(null);
+  // with the timeline on screen, and again at a later press (`use-reached.ts`).
+  const reached = useReached();
   // The read an address asked for, its item lacking from the timeline as read, and the last that landed.
   const asked = useRef<Ask | null>(null);
   const [landed, setLanded] = useState<Ask | null>(null);
@@ -181,12 +184,12 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   // After the pin to the end above, on every render.
   useLayoutEffect(() => {
     if (address === null) {
-      reached.current = null;
+      reached.set(null, undefined);
       asked.current = null;
       return;
     }
     const key = address.block === null ? address.item : blockKey(address.item, address.block);
-    if (data === undefined || reached.current === key) return;
+    if (data === undefined || reached.has(key, address.press)) return;
     if (!data.items.some((item) => item.id === address.item)) {
       if (asked.current?.key !== key) {
         const ask = { key };
@@ -196,7 +199,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
       }
       if (landed !== asked.current || isFetching) return;
     }
-    reached.current = key;
+    reached.set(key, address.press);
     goTo(address);
   });
 

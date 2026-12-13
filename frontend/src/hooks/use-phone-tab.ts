@@ -8,7 +8,8 @@
  * tab's change takes the views off; reached cold — a notification's link among them, or a reload of
  * an item's document's view, which then shows the Timeline at the item — it has the home's put
  * under it, and so has one followed where the way back to the Timeline's entry would leave the page
- * for an earlier one's, which loads afresh. Leaving the Timeline, or a draft's Chat in its place,
+ * for an earlier one's, which loads afresh; what such an address lands on, it lands on once it has
+ * taken that place. Leaving the Timeline, or a draft's Chat in its place,
  * is an entry of its own, pushed over the Timeline's; a change between the other tabs replaces it,
  * so that Back from any of them shows the Timeline, and on the Timeline Back is the browser's own.
  * An entry that keeps no tab shows the Timeline, and every address gone to keeps none: a project
@@ -76,6 +77,11 @@ interface PhoneScreen {
   /** The view on top's scroll as it was left, and its keep. */
   scroll: number;
   keep: (top: number) => void;
+  /**
+   * An address followed on the screen shows at the entry it was pushed at, to go back to the
+   * Timeline's entry: what it lands on waits until it has taken that entry's place, and lands there.
+   */
+  following: boolean;
 }
 
 /** Each view's scroll, by the key of its entry in the browser's history. */
@@ -155,7 +161,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
   const followed = useRef<{ href: string; from: number; to: number } | null>(null);
   const show = (to: PhoneTab) => {
     const { history } = router;
-    // Where the address followed goes, it lands again, and shows its tab there.
+    // Where the address followed goes, it lands, and shows its tab there.
     if (followed.current !== null) return;
     if (views.length > 0) {
       afterViews.current = to;
@@ -226,6 +232,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
 
   // The history keys every entry, the page's first included.
   const entry = shown.location.state.__TSR_key!;
+  const following = shown.unsaid === 'followed' && shown.location.state.__TSR_index - shown.over >= LOADED_AT;
   return {
     tab,
     show,
@@ -235,5 +242,6 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
     back: () => router.history.back(),
     scroll: scrolls.get(entry) ?? 0,
     keep: (top) => void scrolls.set(entry, top),
+    following,
   };
 }

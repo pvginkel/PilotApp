@@ -70,13 +70,15 @@ interface DocumentOverlayProps {
   documentId: string;
   /** The block it opens at. */
   block: string | null;
+  /** The press that opened it at the block, which goes there again at a later one. */
+  press?: number;
   /** Its attachment, shown in its place. */
   attachment: string | null;
   /** It opens at the box of Pilot's questions to its writer and the reply. */
   box: boolean;
 }
 
-export function DocumentOverlay({ projectId, project, documentId, block, attachment, box }: DocumentOverlayProps) {
+export function DocumentOverlay({ projectId, project, documentId, block, press, attachment, box }: DocumentOverlayProps) {
   const clarification = useClarificationBox(box && attachment === null ? documentId : null);
   const { handle } = usePerson();
   const close = useOverlayClose();
@@ -104,7 +106,7 @@ export function DocumentOverlay({ projectId, project, documentId, block, attachm
   return (
     <Overlay
       showing={documentId}
-      at={block === null ? null : { item: documentId, block }}
+      at={block === null ? null : { item: documentId, block, press }}
       titles={headed && <Titles item={headed} project={project} />}
       acts={headed && <Acts item={headed} />}
       // Each document opens with its alert closed.

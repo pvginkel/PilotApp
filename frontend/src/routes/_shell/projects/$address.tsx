@@ -8,7 +8,9 @@
  * `inbox/`, and under that a block's, open the timeline at the item or the block, and a document's opens
  * the document (F97), as a block's does where its document is a card, at the block (F33), the
  * document's own address giving way in the bar to its item's link, at which its entry shows it but
- * a reload lands on the timeline at the item (`use-landing.ts`), and the address under a document's of the box of Pilot's questions to its writer at the box (F52.2). An
+ * a reload lands on the timeline at the item (`use-landing.ts`), and the address under a
+ * document's of the box of Pilot's questions to its writer at the box (F52.2), which gives way so
+ * too once the box is gone to. A press on a link lands again each time (`use-reached.ts`). An
  * attachment's address under an item's or a document's opens it (F28.5), and under the project's,
  * by its path or its id, wherever it hangs, a draft's material hung on nothing (F36.6). The
  * handbook's address, the journal's and the project document's, `project` or `project-document`,
@@ -63,9 +65,9 @@ import { isCard } from '@/components/timeline/document-state';
 import { Timeline } from '@/components/timeline/timeline';
 import { DocTabContext, tabLeftOn, TabMovesContext, useDocTabs } from '@/hooks/use-doc-tabs';
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
-import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
+import { DraftBlockContext, goToDraftBlock, useDraftLanding, type DraftLanding } from '@/hooks/use-draft-place';
 import { useEstimates } from '@/hooks/use-estimates';
-import { DRAFT_BLOCK, planLandingOf, useGoneToast, useItemDocument, useLanding, useLinkInBar } from '@/hooks/use-landing';
+import { CLARIFICATION, DRAFT_BLOCK, planLandingOf, useGoneToast, useItemDocument, useLanding, useLinkInBar, usePressAt } from '@/hooks/use-landing';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanel } from '@/hooks/use-panel';
 import { isPhone, usePhone } from '@/hooks/use-phone';
@@ -74,6 +76,7 @@ import { knowAt, ShownProjectContext, useProjectIdAt, useShownProject } from '@/
 import { useProjectHead, type ProjectHead as ProjectHeadOf } from '@/hooks/use-projects';
 import { useTimelineItem, type TimelineItem } from '@/hooks/use-timeline';
 import { rememberInBrowser, type DocTab } from '@/lib/browser-state';
+import { useGetItemsDocumentByItemId } from '@/lib/api/generated/hooks';
 import { addressUnder, pathWithin } from '@/lib/project-paths';
 import { readFirst, readProject } from '@/lib/screen-reads';
 
@@ -126,18 +129,25 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const { route, documentId: documentAt, params } = shownAt(router, pathname);
   const landing = useLanding(projectId, address, route, pathWithin(pathname), params, useItemDocument(at));
   const { itemId, blockId, attachmentId, draftBlock } = landing;
-  useGoneToast(landing.gone, pathWithin(pathname));
-  const plan = planLandingOf(landing, pathWithin(pathname));
+  // Under the session log's popover no press goes to the tab's address.
+  const pressAt = usePressAt(at);
+  const press = under === null ? pressAt : undefined;
+  useGoneToast(landing.gone, pathWithin(pathname), press);
+  const plan = planLandingOf(landing, pathWithin(pathname), press);
   const documentId = landing.document ?? documentAt;
   const draft = data?.state === 'draft';
   const addressed = useTimelineItem(projectId, blockId === undefined ? undefined : itemId);
-  const box = route === '/_shell/projects/$address/documents/$documentId/clarification';
+  const box = route === CLARIFICATION;
+  // At the box's address the bar waits for the document's read, fetching nothing: the box is drawn
+  // with the document and gone to in the commit that draws it, before the bar gives way to the
+  // item's link, where it is not gone to.
+  const boxRead = useGetItemsDocumentByItemId({ path: { item_id: documentId } }, { enabled: false }).data !== undefined;
   const opened =
-    documentId !== undefined ? { documentId, block: null, attachment: attachmentId ?? null, box } : cardAt(addressed, blockId);
+    documentId !== undefined ? { documentId, block: null, attachment: attachmentId ?? null, box } : cardAt(addressed, blockId, press);
   // An item's attachment, or the project's by its link, the one overlay at either.
   const attached = documentId === undefined && attachmentId !== undefined ? { itemId: itemId ?? null, attachmentId } : null;
   // A card's block opens its document, not the timeline at it.
-  const goneTo = itemId === undefined || attached !== null || opened !== null ? null : { item: itemId, block: blockId ?? null };
+  const goneTo = itemId === undefined || attached !== null || opened !== null ? null : { item: itemId, block: blockId ?? null, press };
   const handbook = route === '/_shell/projects/$address/handbook';
   const journal = route === '/_shell/projects/$address/journal';
   // Past Create an ask of the draft opens the project document.
@@ -169,9 +179,9 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
     landing.pending || (blockId !== undefined && addressed === undefined) || (route === DRAFT_BLOCK && data === undefined)
       ? null
       : opened !== null || attached !== null || handbook || journal || projectDocument || log !== null;
-  useLinkInBar(projectId, address, pathWithin(pathname), landing, under === null && overlaid !== null);
+  useLinkInBar(projectId, address, pathWithin(pathname), landing, under === null && overlaid !== null && (!box || boxRead));
   // An ask of the draft goes to the Draft tab at it, where its project is a draft.
-  const draftPlace = draft ? (draftBlock ?? null) : null;
+  const draftPlace = draft && draftBlock !== undefined ? { block: draftBlock, press } : null;
   if (phone) {
     return (
       <ShownProjectContext.Provider value={shown}>
@@ -225,9 +235,9 @@ interface DeskProjectProps {
   project: ProjectHeadOf | undefined;
   /** The tab the address shows, or the session log's popover lies over, none for the timeline. */
   tab: DocTab | null;
-  goneTo: { item: string; block: string | null } | null;
-  /** The ask of the draft the address goes to, by its local id. */
-  draftBlock: string | null;
+  goneTo: { item: string; block: string | null; press: number | undefined } | null;
+  /** The ask of the draft the address goes to. */
+  draftBlock: DraftLanding | null;
   /** Where in the plan the address goes. */
   plan: PlanLanding | null;
   /** The session log, a done work item's debrief or a conversation's transcript, the address opens in its popover, or none. */
@@ -326,9 +336,9 @@ function shownAt(router: ReturnType<typeof useRouter>, pathname: string) {
   return { route: routes.at(-1)!.id, documentId, sessionId, conversationId, params };
 }
 
-/** The document a block's address opens, at the block: its item, where it is a card. */
-function cardAt(item: TimelineItem | null | undefined, blockId: string | undefined) {
+/** The document a block's address opens, at the block, at its entry's press: its item, where it is a card. */
+function cardAt(item: TimelineItem | null | undefined, blockId: string | undefined, press: number | undefined) {
   return item !== undefined && item !== null && blockId !== undefined && isCard(item)
-    ? { documentId: item.id, block: blockId, attachment: null, box: false }
+    ? { documentId: item.id, block: blockId, press, attachment: null, box: false }
     : null;
 }

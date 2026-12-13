@@ -28,7 +28,7 @@ import { PlanPage } from '@/components/projects/plan-popover';
 import { Timeline } from '@/components/timeline/timeline';
 import { useChatDot } from '@/hooks/use-chats';
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
-import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
+import { DraftBlockContext, goToDraftBlock, useDraftLanding, type DraftLanding } from '@/hooks/use-draft-place';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanelDocuments } from '@/hooks/use-panel';
 import { goToPlan, isOwnNote, usePlanLanding, type PlanLanding, type PlanPlace } from '@/hooks/use-plan-place';
@@ -43,10 +43,10 @@ interface PhoneProjectProps {
   project: Project | undefined;
   /** Whether a view the address opens lies over the screen; null while a read says whether one does. */
   overlaid: boolean | null;
-  /** The item or the block the address goes to on the Timeline. */
-  goneTo: { item: string; block: string | null } | null;
-  /** The ask of the draft the address goes to, by its local id. */
-  draftBlock: string | null;
+  /** The item or the block the address goes to on the Timeline, and its entry's press. */
+  goneTo: { item: string; block: string | null; press: number | undefined } | null;
+  /** The ask of the draft the address goes to. */
+  draftBlock: DraftLanding | null;
   /** Where in the plan the address goes. */
   plan: PlanLanding | null;
   /** The view the address opens. */
@@ -55,7 +55,7 @@ interface PhoneProjectProps {
 
 export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draftBlock, plan, children }: PhoneProjectProps) {
   const draft = project?.state === 'draft';
-  const { tab, show, home, views, back, scroll, keep } = usePhoneTab(draft, opens);
+  const { tab, show, home, views, back, scroll, keep, following } = usePhoneTab(draft, opens);
   const overlaid = opens === true;
   const { address } = useShownProject();
   const documents = usePanelDocuments(projectId);
@@ -78,12 +78,13 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
     goToDraftBlock(projectId, block);
     show('draft');
   };
-  useDraftLanding(draftBlock, toDraftBlock);
+  // An address followed lands once it has taken the Timeline's entry's place.
+  useDraftLanding(following ? null : draftBlock, toDraftBlock);
   const toPlan = (place: PlanPlace) => {
     goToPlan(projectId, place);
     if (!isOwnNote(place)) show('plan');
   };
-  usePlanLanding(plan, toPlan);
+  usePlanLanding(following ? null : plan, toPlan);
   const away = tab !== 'timeline';
   return (
     <DiscussContext.Provider value={discuss}>
@@ -103,7 +104,7 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
                       end={<CreateProject project={project} />}
                     />
                   ) : (
-                    <Timeline projectId={projectId} address={goneTo} inert={overlaid || away} />
+                    <Timeline projectId={projectId} address={following ? null : goneTo} inert={overlaid || away} />
                   )}
                   {(tab === 'chat' || tab === 'documents' || tab === 'draft') && (
                     <PhonePanel projectId={projectId} draft={draft} members={project.members} tab={tab} documents={documents} covered={overlaid} />

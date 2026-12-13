@@ -5,7 +5,8 @@
  * tab reaches it; each go puts it afresh, so the same ask is gone to again.
  */
 
-import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from 'react';
+import { useReached } from '@/hooks/use-reached';
 
 /** The ask of the draft's `project.md` gone to, by its local id. */
 interface DraftPlace {
@@ -50,15 +51,22 @@ export function useToDraftBlock(): (block: string) => void {
   return useContext(DraftBlockContext)!;
 }
 
+/** An ask of the draft an address lands on, by its local id, at its entry's press. */
+export interface DraftLanding {
+  block: string;
+  press: number | undefined;
+}
+
 /**
- * An ask of the draft an address lands on (F185.6), by its local id, gone to with `toDraftBlock`
- * once, and again once the address has named another and come back.
+ * An ask of the draft an address lands on (F185.6), gone to with `toDraftBlock` once, again once
+ * the address has named another and come back, and again at a later press (`use-reached.ts`).
  */
-export function useDraftLanding(draftBlock: string | null, toDraftBlock: (block: string) => void): void {
-  const gone = useRef<string | null>(null);
+export function useDraftLanding(landing: DraftLanding | null, toDraftBlock: (block: string) => void): void {
+  const gone = useReached();
   useEffect(() => {
-    if (draftBlock === gone.current) return;
-    gone.current = draftBlock;
-    if (draftBlock !== null) toDraftBlock(draftBlock);
+    const key = landing?.block ?? null;
+    if (gone.has(key, landing?.press)) return;
+    gone.set(key, landing?.press);
+    if (landing !== null) toDraftBlock(landing.block);
   });
 }

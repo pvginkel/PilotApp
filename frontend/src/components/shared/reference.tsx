@@ -8,8 +8,9 @@
  * gone thing by its name, a link to nothing by its words (F186.5); an address of the app's that
  * names no thing, a session's log, its debrief or a conversation, stays as written, as a link does
  * until it is read. A press goes to the thing in the page, through the landing every way in takes,
- * which flashes it, or says that it is gone (F185.6): on the desktop in the entry's place where it
- * stays in the project shown (F97), else in an entry of its own. A press with a key held or the
+ * which flashes it, or says that it is gone (F185.6), again at each press (`use-reached.ts`): on
+ * the desktop in the entry's place where it stays in the project shown (F97), else in an entry of
+ * its own. A press with a key held or the
  * middle button is the browser's own, the link the thing's full one. Inside a link or a button,
  * where a link cannot nest, it is a span that goes there on a click or on Enter; where a ticket id
  * is plain text there, a project's tab and a steps button's name, it is the name alone (→ D182).
@@ -27,6 +28,7 @@ import { TabMovesContext } from '@/hooks/use-doc-tabs';
 import { usePermalink, type Thing } from '@/hooks/use-permalink';
 import { isPhone } from '@/hooks/use-phone';
 import { ShownProjectContext } from '@/hooks/use-project-address';
+import { pressed } from '@/hooks/use-reached';
 import { sizeOf } from '@/lib/file-size';
 import { useEscape } from '@/lib/keys';
 import { cutName, folderOf, NAME, pathOf, wordsAreLink } from '@/lib/permalinks';
@@ -110,7 +112,7 @@ export function Reference({ href, words, children = words, as = 'link' }: Refere
   const go = (event: SyntheticEvent) => {
     event.preventDefault();
     unpop();
-    void navigate({ href: pathOf(link), replace: tabMoves && within });
+    void navigate({ href: pathOf(link), replace: tabMoves && within, state: pressed() });
   };
   const popUnder = (element: HTMLElement) => {
     if (named === null || isPhone()) return;

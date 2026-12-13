@@ -15,8 +15,9 @@
  * Its body keeps its scroll while what it shows is read again, and starts at its top for each thing
  * it shows afresh. A segment in it goes to
  * its block in its body, which flashes (F33), and opened at a block it goes there once its body
- * draws it; either opens the block's collapsed section (F31.5), and lands on the section's heading
- * where the block has a section of its own, else on the block's top. Its head carries the link
+ * draws it, and again at each press on the block's link; either opens the block's collapsed
+ * section (F31.5), and lands on the section's heading where the block has a section of its own,
+ * else on the block's top. Its head carries the link
  * icon and Discuss, quoting what it shows (F187.1, F39.1), after Pilot's job on it and its Undo
  * where it has them (F28.10), its
  * buttons level with its title's first line, and its last line, where what it shows has one, an
@@ -41,6 +42,7 @@ import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/ti
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { DocTabContext } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
+import { useReached } from '@/hooks/use-reached';
 import { useEscape } from '@/lib/keys';
 import { smoothly } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -48,8 +50,8 @@ import { cn } from '@/lib/utils';
 interface OverlayProps {
   /** What it shows, by a key of its own. */
   showing: string;
-  /** A block of what it shows, to go to once its body draws it. */
-  at?: { item: string; block: string } | null;
+  /** A block of what it shows, to go to once its body draws it, and again at a later press (`use-reached.ts`). */
+  at?: { item: string; block: string; press: number | undefined } | null;
   /** Its head's titles: the title and the line under it. */
   titles: ReactNode;
   /** Off a phone, before its titles: the arrow back in its frame, the full debrief's to the debrief. */
@@ -139,12 +141,12 @@ export function Overlay({
     goTo(itemId, blockId);
   };
   // The block it was opened at, once gone to.
-  const reached = useRef<string | null>(null);
+  const reached = useReached();
   useLayoutEffect(() => {
     if (at === null) return;
     const key = blockKey(at.item, at.block);
-    if (reached.current === key || blockIn(at.block) === null) return;
-    reached.current = key;
+    if (reached.has(key, at.press) || blockIn(at.block) === null) return;
+    reached.set(key, at.press);
     goTo(at.item, at.block, 'instant');
   });
 
