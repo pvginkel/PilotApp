@@ -35,6 +35,8 @@ from waitress import create_server
 
 from app import models
 from app.dashboard.bounds import Bounds
+from app.dashboard.digest import GAP_MIN_MOST
+from app.dashboard.search import NUMBER_MOST
 from app.dashboard.views import VIEWS
 from app.database import scoped_session
 from app.models import (
@@ -1510,6 +1512,14 @@ class TestFindThings:
         assert body["cut"] == ["things: the last 1 of 2, past the answer's 600 bytes"]
         assert len(json.dumps(body, separators=(",", ":")).encode()) <= 600
 
+    def test_a_number_past_any_items_is_found_as_words_alone(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        response = client.get(THINGS, query_string={"words": str(NUMBER_MOST + 1)})
+
+        assert response.status_code == 200
+        assert response.get_json()["things"] == []
+
     @pytest.mark.parametrize(
         "query", [{"words": ""}, {"words": " "}, {"words": "soup", "kind": "cours"}]
     )
@@ -1684,6 +1694,19 @@ class TestDigest:
         assert body["cut"][0].startswith("figures: the last ")
         assert body["cut"][0].endswith(", past the answer's 2000 bytes")
         assert len(json.dumps(body, separators=(",", ":")).encode()) <= 2000
+
+    def test_a_gap_past_what_a_duration_holds_is_refused(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        course = labelled(session, worked).course
+        asked = {"thing": f"course:{course.id}", "sections": "timeline"}
+
+        longest = client.get(DIGEST, query_string={**asked, "gap_min": GAP_MIN_MOST})
+        past = client.get(DIGEST, query_string={**asked, "gap_min": GAP_MIN_MOST + 1})
+
+        assert longest.status_code == 200
+        assert longest.get_json()["timeline"]["gaps"] == []
+        assert past.status_code == 400
 
     def test_a_thing_no_thing_is_is_refused_whole(
         self, client: FlaskClient, worked: Record

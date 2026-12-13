@@ -30,7 +30,7 @@ from pilot_collection.reading import (
 from pydantic import BaseModel, Field
 
 from app.dashboard.cap import BUDGET
-from app.dashboard.digest import GAP_MIN
+from app.dashboard.digest import GAP_MIN, GAP_MIN_MOST
 from app.schemas.projects import EtaSchema
 from app.schemas.task_schema import TaskStatus
 
@@ -2090,6 +2090,7 @@ class DigestQuerySchema(BaseModel):
     gap_min: int = Field(
         default=GAP_MIN,
         ge=1,
+        le=GAP_MIN_MOST,
         description="The shortest gap between two calls the timeline names, in minutes",
     )
     budget: int = Field(

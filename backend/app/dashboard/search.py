@@ -327,11 +327,19 @@ def _or_none(column: ColumnElement[Any] | None) -> ColumnElement[Any]:
     return literal(None) if column is None else column
 
 
+NUMBER_MOST = 2**31 - 1
+"""The largest number an item's number holds, an integer column's."""
+
+
 def _number(words: str) -> int | None:
     """The number the words are whole, `12` or `#12`; none where they are
-    no number."""
+    no number, or one past any item's number, which they find as words
+    alone."""
     digits = words.removeprefix("#")
-    return int(digits) if digits.isdigit() and digits.isascii() else None
+    if not (digits.isdigit() and digits.isascii()):
+        return None
+    number = int(digits)
+    return number if number <= NUMBER_MOST else None
 
 
 def thing_calls(

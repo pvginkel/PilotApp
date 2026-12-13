@@ -123,6 +123,10 @@ GAP_MIN = 30
 """The shortest gap between two Calls the timeline names, in minutes, where
 none is asked for."""
 
+GAP_MIN_MOST = timedelta.max // timedelta(minutes=1)
+"""The longest shortest gap that may be asked for, in minutes: the most a
+duration holds."""
+
 OUTLYING = 5
 """How many of the parts far above their role's usual cost the problems
 name, the furthest first."""
