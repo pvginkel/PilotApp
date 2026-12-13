@@ -22,6 +22,12 @@ export const PERMALINK = 'permalink';
 /** The most links one read takes (the server's `LINKS_MAX`). */
 const LINKS_MAX = 500;
 
+/** The longest link a read takes (the server's `LINK_MAX_LENGTH`), which refuses the whole read over one longer. */
+const LINK_MAX_LENGTH = 2048;
+
+/** Whether `link` is asked at all: a longer one stays as written, and never fails the read of the links asked with it. */
+const readable = (link: string) => link.length <= LINK_MAX_LENGTH;
+
 interface Asked {
   promise: Promise<Permalink>;
   resolve: (read: Permalink) => void;
@@ -71,7 +77,7 @@ export function usePermalink(link: string | null): Permalink | undefined {
   const { data } = useQuery({
     queryKey: [PERMALINK, link],
     queryFn: () => ask(link!),
-    enabled: link !== null,
+    enabled: link !== null && readable(link),
   });
   return data;
 }
@@ -83,7 +89,9 @@ export function usePermalink(link: string | null): Permalink | undefined {
 export function useFullLinks(text: string): string {
   const pieces = ownLinksIn(text);
   const reads = useQueries({
-    queries: pieces.filter((piece) => piece.own).map(({ text: link }) => ({ queryKey: [PERMALINK, link], queryFn: () => ask(link) })),
+    queries: pieces
+      .filter((piece) => piece.own)
+      .map(({ text: link }) => ({ queryKey: [PERMALINK, link], queryFn: () => ask(link), enabled: readable(link) })),
   });
   let read = 0;
   return pieces.map((piece) => (piece.own ? (reads[read++]!.data?.thing?.link ?? piece.text) : piece.text)).join('');

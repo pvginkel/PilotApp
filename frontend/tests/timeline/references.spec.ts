@@ -244,6 +244,20 @@ test.describe('A link of Pilot’s own', () => {
     await expect(dashboard.screen).toBeVisible();
   });
 
+  test('longer than the server’s read takes stays as written alone, a link read beside it still its thing’s name', async ({ people, projects, timeline }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Long'), members: [me.handle!] });
+    const stove = await projects.place(id, { kind: 'notice', title: 'The stove', text: NOTICE });
+    const { seq } = await projects.item(id, stove);
+    const long = `${origin()}${projectAddress(id)}#dash/${'x'.repeat(2100)}`;
+    const said = await projects.place(id, { kind: 'notice', title: 'Both', text: `See ${linkTo(id, `items/${seq}`)} and ${long}\n` });
+    await timeline.open(id);
+
+    const drawn = references(timeline.item(said).text);
+    await expect(drawn).toHaveText(['The stove', long]);
+    await expect(drawn.nth(1)).toHaveAttribute('data-named', 'false');
+  });
+
   test('to an item that comes later is as written until it comes, then its name, the timeline kept live', async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Later'), members: [me.handle!] });
