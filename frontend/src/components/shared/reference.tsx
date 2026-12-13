@@ -22,7 +22,7 @@ import { ShownProjectContext } from '@/hooks/use-project-address';
 import { CHAT_NAME, cutName, folderOf, NAME, pathOf, wordsAreLink } from '@/lib/permalinks';
 
 /** Where a reference stands: in text, inside a link or a button, or where a ticket id is plain text. */
-export type ReferenceAs = 'link' | 'nested' | 'plain';
+type ReferenceAs = 'link' | 'nested' | 'plain';
 
 interface ReferenceProps {
   /** The link as written, a link of Pilot's own (`isOwn`). */
