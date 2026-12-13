@@ -114,8 +114,9 @@ view read and the answer choosing what it tells. A state with faults is the engi
   value that keeps no row in the view's time and scope, with the nearest that would
   (`keeping_none`, through the filter pane's read, `CountsService.values_of`); a median over fewer
   than five peers, or over none where the view has rows (`few`); and a range the calls do not
-  reach, or of which fewer quota weeks are known than it names (`reached`), in whose presence the
-  filters' notes are left out:
+  reach, or of which fewer quota weeks are known than it names (`reached`). Where the range reaches
+  no call, the filters' notes are left out; fewer quota weeks known keeps them, since the view
+  still reads rows:
 
   ```text
   c=model:a,b: no row in the view's time and scope has Model "b". The nearest that would: model:a.
