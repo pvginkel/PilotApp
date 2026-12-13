@@ -633,8 +633,9 @@ class RowsResponseSchema(BaseModel):
     sort: SortSchema
 
 
-class RowsWordsQuerySchema(StateQuerySchema):
-    """A view's state, and the rows to tell in words."""
+class WordsQuerySchema(StateQuerySchema):
+    """A view's state, and the rows to tell in words: a view's rows, a
+    series' points or its lanes."""
 
     things: list[str] = Field(
         default_factory=list,
@@ -656,6 +657,15 @@ class RowsWordsQuerySchema(StateQuerySchema):
             "answer cuts rows and the color's values, and says so in `cut`"
         ),
     )
+
+
+class BandWordsSchema(BaseModel):
+    """The band's latest value: the rolling quartiles at the last point, or
+    dot, a series draws them at."""
+
+    first: float
+    median: float
+    third: float
 
 
 class BaselineSchema(BaseModel):
@@ -703,6 +713,12 @@ class MeasureWordsSchema(BaseModel):
     )
     stand_in: str | None = Field(
         description="The measure answered in its place, as the normal form writes it"
+    )
+    band: BandWordsSchema | None = Field(
+        description=(
+            "A series' band at its last point, or dot: the rolling median and "
+            "quartiles of the values before it; null where the view draws no band"
+        )
     )
 
 
@@ -761,6 +777,29 @@ class RowWordsSchema(BaseModel):
         description="A Call's row alone: the conversation it is of, by its token "
         "and its name, with no text of it"
     )
+    starts_at: datetime | None = Field(
+        description=(
+            "Where it lies in time, with its offset: a series' point in order its "
+            "place on the axis, over time its span's start; a lane its first call"
+        )
+    )
+    ends_at: datetime | None = Field(
+        description=(
+            "A series' point over time its span's end, exclusive; a lane its last call"
+        )
+    )
+
+
+class MarkerWordsSchema(BaseModel):
+    """A marker in range: where a value was first seen, or where a role's
+    model or effort changed."""
+
+    kind: str = Field(examples=["Claude Code version"])
+    at: datetime = Field(description="Its moment, with its offset")
+    label: str = Field(
+        description="What it followed and became",
+        examples=["code-writer: claude-opus-5-5 xhigh → claude-fable-5-2 high"],
+    )
 
 
 class ColorWordsValueSchema(BaseModel):
@@ -787,8 +826,8 @@ class ColorWordsSchema(BaseModel):
     more: int = Field(description="How many values it has besides those")
 
 
-class RowsWordsResponseSchema(BaseModel):
-    """What a view's rows show, in words."""
+class ViewWordsResponseSchema(BaseModel):
+    """What a view shows, in words: its rows, a series' points or its lanes."""
 
     address: str = Field(
         description=(
@@ -805,6 +844,13 @@ class RowsWordsResponseSchema(BaseModel):
     shown: str = Field(
         description="The view in one line of words",
         examples=["Cost (sum) by Project, in rows, this quota week"],
+    )
+    presentation: Literal["rows", "table", "order", "time", "lanes"] = Field(
+        description=(
+            "How the view draws its rows: in rows or a table, a series in order "
+            "or over time, whose rows are its points, or lanes, whose rows are "
+            "its lanes"
+        )
     )
     scope: list[str] = Field(
         description="What the view keeps and marks, in words: its focus, its drill, its chips"
@@ -824,19 +870,29 @@ class RowsWordsResponseSchema(BaseModel):
     rows: list[RowWordsSchema] = Field(
         description="The rows asked for, in the view's order"
     )
-    total_rows: int = Field(description="The By's rows, those told and the rest")
-    color: ColorWordsSchema | None
+    total_rows: int = Field(description="The view's rows, those told and the rest")
+    color: ColorWordsSchema | None = Field(
+        description="In lanes, the color their runs are drawn in"
+    )
+    markers: list[MarkerWordsSchema] | None = Field(
+        description=(
+            "A series' markers within the span of its axis, the earliest first; "
+            "null where the view draws none"
+        )
+    )
     notes: list[str] = Field(
         description=(
             "What is not wrong but probably not meant: a part dropped, a thing "
-            "asked for that no row holds"
+            "asked for that no row holds, a filter's value that keeps no row "
+            "with the nearest that would, a median over fewer than five peers "
+            "or over none, a range the calls do not reach"
         )
     )
     cut: list[str] = Field(
         description=(
             "What the answer left out to keep within its budget, in the order "
             "cut: the leading rows the things asked for did not name, then the "
-            "color's values, then the rows the things named"
+            "color's values, then the markers, then the rows the things named"
         )
     )
 

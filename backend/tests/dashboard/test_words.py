@@ -1,33 +1,40 @@
 """What a view shows, in words, for a data tool (F150.17, F150.20): a view's
-rows told in words, under the rules every data tool's answer holds to.
+rows, a series' points or its lanes told in words, under the rules every
+data tool's answer holds to, with notes on what is probably not meant.
 
 The record is `tests.support.dashboard.record`'s: on the project Recipe box,
 a work item's Pilot session whose Calls cost 1.85, and a chat's whose Turn of
 0.75 stands in; and on no project a thread of one Call of 0.05, a day later.
 """
 
+import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import delete
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard.rows import Color, ColorValue
+from app.dashboard.series import Band
 from app.dashboard.things import Baseline
 from app.dashboard.words import (
+    MarkerWords,
     Named,
-    RowsInWords,
+    ViewInWords,
     WordsService,
     asked,
     capped,
+    drawn_rows,
     figure,
     in_words,
 )
 from app.exceptions import StateRefusedException
-from app.models import Project, User, Walk
+from app.models import Project, QuotaWeek, User, Walk
 from app.services.container import ServiceContainer
+from tests.dashboard.test_series import _a_later_version, members
 from tests.support.dashboard import Record, record
 from tests.support.transcripts import OPUS, STARTED
 
@@ -54,8 +61,8 @@ def service(container: ServiceContainer) -> WordsService:
     return container.words_service()
 
 
-def _words(service: WordsService, written: str, **asked: object) -> RowsInWords:
-    return service.rows(written, now=NOW, **asked)  # type: ignore[arg-type]
+def _words(service: WordsService, written: str, **asked: object) -> ViewInWords:
+    return service.view(written, now=NOW, **asked)  # type: ignore[arg-type]
 
 
 class TestTheView:
@@ -248,7 +255,9 @@ class TestRows:
         )
 
         assert [row.rank for row in found.rows] == [1, 2, 3]
-        assert found.notes == ()
+        assert found.notes == (
+            "m=cost.sum: no peer has a value, so the view draws no median.",
+        )
 
     def test_a_thing_no_row_holds_or_of_another_part_is_a_note(
         self, service: WordsService, worked: Record
@@ -261,11 +270,11 @@ class TestRows:
         )
 
         assert found.rows == ()
-        assert found.notes[-2:] == (
+        assert [note for note in found.notes if note.startswith("things=")] == [
             f"things=project:{worked.project.id}: the view's rows are By Pilot "
             "session, so a thing among them is psession:<key>.",
             "things=psession:42: no row of the view holds it.",
-        )
+        ]
 
     def test_a_things_key_written_encoded_or_not(
         self, service: WordsService, worked: Record
@@ -282,7 +291,10 @@ class TestRows:
         )
 
         assert [row.token for row in found.rows] == ["sitting:2026-11-13T09%3A30%3A00Z"]
-        assert found.notes == ("things=sitting:100%: no row of the view holds it.",)
+        assert found.notes == (
+            "things=sitting:100%: no row of the view holds it.",
+            "m=cost.sum: its median is over 1 sitting, fewer than 5 peers.",
+        )
 
     def test_a_time_is_in_the_zone_with_its_offset(
         self, service: WordsService, worked: Record
@@ -305,7 +317,7 @@ class TestWhereARowLeads:
     def test_a_projects_row_drills_into_it_and_opens_its_timeline(
         self, service: WordsService, worked: Record
     ) -> None:
-        (row,) = service.rows("t=d7&by=project", now=STARTED).rows
+        (row,) = service.view("t=d7&by=project", now=STARTED).rows
 
         project = worked.project
         assert (row.token, row.drill, row.open, row.conversation) == (
@@ -365,17 +377,231 @@ class TestWhereARowLeads:
         )
 
 
+class TestASeries:
+    def test_its_points_along_the_axis_with_the_median_and_the_band_it_draws(
+        self, service: WordsService, session: DbSession, project: Project
+    ) -> None:
+        runs = members(session, project, ["1", "2", "3", "4", "5", "6"])
+
+        found = _words(service, "t=all&by=psession&p=order&roll=2,2", rows=2)
+
+        assert (found.presentation, found.shown, found.order) == (
+            "order",
+            "Cost (sum) by Pilot session, in order, all time",
+            "Along the axis, the earliest first",
+        )
+        assert [
+            (row.token, row.rank, row.values, row.starts_at, row.ends_at)
+            for row in found.rows
+        ] == [
+            (f"psession:{run.id}", rank, (float(rank),), run.created_at, None)
+            for rank, run in enumerate(runs[:2], start=1)
+        ]
+        assert found.rows[0].starts_at is not None
+        assert found.rows[0].starts_at.utcoffset() == timedelta(hours=2)
+        assert found.total_rows == 6
+        (measure,) = found.measures
+        assert measure.baseline == Baseline(
+            3.5, 2.25, 4.75, 6, "6 ended Pilot sessions"
+        )
+        assert measure.band == Band(4.25, 4.5, 4.75)
+        assert found.markers == ()
+        assert found.notes == ()
+
+    def test_a_point_in_order_drills_into_its_thing_on_rows(
+        self, service: WordsService, session: DbSession, project: Project
+    ) -> None:
+        (run,) = members(session, project, ["1"])
+
+        (row,) = _words(service, "t=all&by=psession&p=order").rows
+
+        assert row.drill == (
+            f"#dash/t=all&by=pturn&m=cost.sum&dr=psession:{run.id}@session_start"
+            "&col=none"
+        )
+
+    def test_over_time_its_points_are_spans_with_no_drill_and_its_markers(
+        self, service: WordsService, session: DbSession, worked: Record
+    ) -> None:
+        later = _a_later_version(session, worked)
+
+        found = _words(service, "t=all&p=time,day")
+
+        assert (found.shown, found.order) == (
+            "Cost (sum), over time by day, all time",
+            "In time, the earliest first",
+        )
+        assert [
+            (row.token, row.starts_at, row.ends_at, row.drill) for row in found.rows
+        ] == [
+            (
+                "day:2026-11-12",
+                datetime(2026, 11, 12, tzinfo=ZONE),
+                datetime(2026, 11, 13, tzinfo=ZONE),
+                None,
+            ),
+            (
+                "day:2026-11-13",
+                datetime(2026, 11, 13, tzinfo=ZONE),
+                datetime(2026, 11, 14, tzinfo=ZONE),
+                None,
+            ),
+        ]
+        assert found.measures[0].band is None
+        assert found.markers == (
+            MarkerWords("claude-code version", later, "2.1.317 → 2.1.318"),
+        )
+        assert found.markers[0].at.utcoffset() == timedelta(hours=1)
+
+    def test_a_view_in_rows_draws_no_markers(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        assert _words(service, "t=all").markers is None
+
+
+class TestTheLanes:
+    def test_its_lanes_in_the_order_they_began_with_their_spans(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        found = _words(service, "t=all&p=lanes")
+
+        assert (found.presentation, found.order, found.total_rows) == (
+            "lanes",
+            "In the order they began, the earliest first",
+            2,
+        )
+        assert [
+            (row.token, row.rank, row.values, row.starts_at, row.ends_at)
+            for row in found.rows
+        ] == [
+            (
+                f"project:{worked.project.id}",
+                1,
+                (2.6,),
+                STARTED + timedelta(minutes=1),
+                STARTED + timedelta(minutes=123),
+            ),
+            (
+                "project:~",
+                2,
+                (0.05,),
+                STARTED + timedelta(days=1),
+                STARTED + timedelta(days=1),
+            ),
+        ]
+        assert found.rows[0].drill == (
+            f"#dash/t=all&by=psession&p=lanes&m=cost.sum"
+            f"&dr=project:{worked.project.id}@project&col=none"
+        )
+        assert found.markers is None
+
+    def test_its_color_is_the_one_its_runs_are_drawn_in(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        color = _words(service, "t=all&p=lanes").color
+
+        assert color is not None
+        assert (color.key, color.measure) == ("segment_kind", "cost.sum")
+        totals = [total for _, _, total in color.values]
+        assert totals == sorted(totals, key=lambda total: -(total or 0))
+
+
+class TestNotes:
+    def test_a_chips_value_no_row_holds_with_the_nearest_that_would(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        unused = OPUS.replace("4-5", "4-7")
+
+        found = _words(service, f"t=all&by=psession&c=model:{OPUS},{unused}")
+
+        assert len(found.rows) == 2
+        assert found.notes[0] == (
+            f"c=model:{OPUS},{unused}: no row in the view's time and scope has "
+            f'Model "{unused}". The nearest that would: model:{OPUS}.'
+        )
+
+    def test_a_measures_filter_too_and_none_where_none_is_near(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        unused = OPUS.replace("4-5", "4-7")
+        elsewhere = uuid.uuid4()
+
+        found = _words(
+            service,
+            f"t=all&by=psession&m=cost.sum(model={unused})&c=project:{elsewhere}",
+        )
+
+        assert found.notes[:2] == (
+            f"c=project:{elsewhere}: no row in the view's time and scope has "
+            f'Project "{elsewhere}".',
+            # The chip keeps no row, so no model's value would.
+            f"m=cost.sum(model={unused}): no row in the view's time and scope has "
+            f'Model "{unused}".',
+        )
+
+    def test_a_median_over_fewer_than_five_peers(
+        self, service: WordsService, ended: Record
+    ) -> None:
+        found = _words(service, "t=all&by=psession")
+
+        assert found.notes == (
+            "m=cost.sum: its median is over 2 ended Pilot sessions, fewer than 5 "
+            "peers.",
+        )
+
+    def test_none_over_five(
+        self, service: WordsService, session: DbSession, project: Project
+    ) -> None:
+        members(session, project, ["1", "2", "3", "4", "5"])
+
+        assert _words(service, "t=all&by=psession").notes == ()
+
+    def test_a_range_no_call_lies_in(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        found = _words(service, "t=c,2026-01-01,2026-01-31&by=psession")
+
+        assert found.notes == (
+            "t=c,2026-01-01,2026-01-31: no call lies in its range: the calls run "
+            "from 2026-11-12T10:31:00+01:00 to 2026-11-13T10:30:00+01:00.",
+        )
+
+    def test_a_range_before_any_call(self, service: WordsService) -> None:
+        assert _words(service, "t=d7").notes == (
+            "t=d7: no call has been collected yet, so the view reads none.",
+        )
+
+    def test_a_range_of_more_quota_weeks_than_are_known(
+        self, service: WordsService, session: DbSession, worked: Record
+    ) -> None:
+        session.execute(delete(QuotaWeek))
+        session.add_all(
+            QuotaWeek(starts_at=start, ends_at=start + timedelta(days=7))
+            for start in (STARTED - timedelta(days=7), STARTED)
+        )
+        session.flush()
+
+        assert _words(service, "t=l8&by=psession").notes[-1] == (
+            "t=l8: 2 quota weeks of the 8 it names are known, so the view reads those."
+        )
+        session.execute(delete(QuotaWeek))
+        session.flush()
+        assert _words(service, "t=l8&by=psession").notes[-1] == (
+            "t=l8: no quota week of it is known, so the view reads no time."
+        )
+
+
 class TestCapped:
     """`capped` on a measure of an answer by its rows and the color's
     values: a hundred bytes a row, ten a value."""
 
     @staticmethod
-    def _size(found: RowsInWords) -> int:
+    def _size(found: ViewInWords) -> int:
         colors = 0 if found.color is None else len(found.color.values)
         return 100 * len(found.rows) + 10 * colors
 
     @pytest.fixture
-    def found(self, service: WordsService, worked: Record) -> RowsInWords:
+    def found(self, service: WordsService, worked: Record) -> ViewInWords:
         every = _words(service, "t=all&by=call&col=model").rows
         found = _words(
             service,
@@ -393,11 +619,11 @@ class TestCapped:
         assert found.color is not None and len(found.color.values) == 2
         return found
 
-    def test_an_answer_within_its_budget_is_whole(self, found: RowsInWords) -> None:
+    def test_an_answer_within_its_budget_is_whole(self, found: ViewInWords) -> None:
         assert capped(found, 520, self._size) == found
 
     def test_the_leading_rows_not_named_go_first_from_the_last(
-        self, found: RowsInWords
+        self, found: ViewInWords
     ) -> None:
         cut = capped(found, 320, self._size)
 
@@ -408,7 +634,7 @@ class TestCapped:
             "320 bytes",
         )
 
-    def test_then_the_colors_values_from_the_smallest(self, found: RowsInWords) -> None:
+    def test_then_the_colors_values_from_the_smallest(self, found: ViewInWords) -> None:
         cut = capped(found, 210, self._size)
 
         assert [row.rank for row in cut.rows] == [4, 6]
@@ -421,7 +647,7 @@ class TestCapped:
             "color: 1 of its values told, the smallest, past the answer's 210 bytes",
         )
 
-    def test_then_the_rows_named_from_the_last(self, found: RowsInWords) -> None:
+    def test_then_the_rows_named_from_the_last(self, found: ViewInWords) -> None:
         cut = capped(found, 100, self._size)
 
         assert [row.rank for row in cut.rows] == [4]
@@ -464,7 +690,12 @@ class TestColor:
 
         colored = replace(found, color=color)
         told = in_words(
-            view, colored, asked(colored, view.catalogue, (), 0), None, NOW, {}
+            view,
+            drawn_rows(colored),
+            asked(colored, view.catalogue, (), 0),
+            None,
+            NOW,
+            {},
         ).color
 
         assert told is not None

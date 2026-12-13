@@ -419,7 +419,8 @@ def bound(value: Bound | None) -> str:
     return enc(value.isoformat())
 
 
-def _time(time: Time) -> str:
+def time_key(time: Time) -> str:
+    """A time range as the normal form writes it."""
     if isinstance(time, Preset):
         return time.key
     if isinstance(time, Weeks):
@@ -428,7 +429,7 @@ def _time(time: Time) -> str:
 
 
 def _parts(state: State) -> list[tuple[str, str]]:
-    parts: list[tuple[str, str]] = [("t", _time(state.time)), ("by", state.by)]
+    parts: list[tuple[str, str]] = [("t", time_key(state.time)), ("by", state.by)]
     if state.presentation != "rows":
         axis = f",{state.axis}" if state.axis is not None else ""
         parts.append(("p", f"{state.presentation}{axis}"))

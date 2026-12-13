@@ -1,6 +1,13 @@
 """What a view shows, in words, for a data tool (F150.17, F150.20): the
-screen's own answer read down its one path and told in words, under the
-rules every data tool's answer holds to.
+screen's own answer read down its one path, the rows', the series' or the
+lanes' as the state draws it, and told in words, under the rules every data
+tool's answer holds to.
+
+- A series' rows are its points in the axis's order, each a panel's
+  baseline the median the panel draws, over its points or its dots, with
+  the band's latest value where it draws one, and the markers in range; the
+  lanes' rows are its lanes in the order they began, each with its span,
+  the color the one their runs are drawn in.
 
 - Times are in the catalogue's zone with their offset, never instants in
   UTC; a duration is a number of seconds, as the figures in seconds are.
@@ -20,8 +27,14 @@ rules every data tool's answer holds to.
   opens the reader on it; no row carries a transcript's text.
 - An answer is 16 KB at most (`cap`): past its budget it cuts the leading
   rows the things asked for did not name, from the last, then the color's
-  values, from the smallest, then the rows the things named, from the last,
-  and names each cut. The view's own parts are never cut.
+  values, from the smallest, then the markers, the earliest first, then the
+  rows the things named, from the last, and names each cut. The view's own
+  parts are never cut.
+- `notes` say what is not wrong but probably not meant: a part dropped, a
+  thing asked for that no row holds, a filter's value that keeps no row in
+  the view's time and scope with the nearest that would, a median over
+  fewer than `PEERS` peers or over none, and a range the calls do not reach
+  or of which fewer quota weeks are known than it names.
 - A figure is rounded to four significant digits, a whole one written
   whole.
 """
@@ -32,22 +45,36 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from math import floor, log10
+from typing import Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.dashboard.address import AddressService, View, fixed
 from app.dashboard.cap import Cut, within
 from app.dashboard.catalogue import Catalogue, Dimension, Format
+from app.dashboard.counts import CountsService, Values
 from app.dashboard.dimensions import conversation_name
 from app.dashboard.drill import drilled, read_in
 from app.dashboard.facts import CALL
+from app.dashboard.lanes import Lane, Lanes, LanesService
 from app.dashboard.planner import Window
+from app.dashboard.planner import window as window_of
 from app.dashboard.reading import READER
-from app.dashboard.refusal import listed, quoted
-from app.dashboard.rows import ByRow, Rows, RowsService
+from app.dashboard.refusal import listed, nearest, quoted
+from app.dashboard.rows import ByRow, Color, Rows, RowsService
 from app.dashboard.rows import Measure as Answered
+from app.dashboard.series import (
+    Band,
+    Configuration,
+    Point,
+    Series,
+    SeriesService,
+    Shift,
+    Sighting,
+    on_a_line,
+)
 from app.dashboard.state import (
     PREFIX,
     TOKEN_KIND,
@@ -64,18 +91,21 @@ from app.dashboard.state import (
     Preset,
     RatioKey,
     Simple,
+    Sort,
     State,
     Time,
     Value,
     Weeks,
+    chip_key,
     dec,
     measure_key,
     simple_key,
+    time_key,
     write,
     write_value,
 )
 from app.dashboard.things import Baseline, part_of
-from app.models import Call, Transcript
+from app.models import Call, Transcript, Turn
 from app.services.walk_service import latest_walk_end
 
 ROWS = 10
@@ -83,6 +113,13 @@ ROWS = 10
 
 COLORS = 5
 """The color's values an answer names, the largest first."""
+
+PEERS = 5
+"""The peers a median is over, fewer than which an answer notes it."""
+
+RUNS = "cost.sum"
+"""The measure the lanes' runs' color totals: the cost of the Calls in each
+of its values' runs."""
 
 UNITS: dict[Format, str] = {
     "usd": "US dollars",
@@ -100,6 +137,13 @@ PRESENTED = {
     "time": "over time",
     "lanes": "in lanes",
 }
+
+ORDERS = {
+    "order": "Along the axis, the earliest first",
+    "time": "In time, the earliest first",
+    "lanes": "In the order they began, the earliest first",
+}
+"""The rows' order in words, where the view's presentation sets it."""
 
 OPERATORS = {
     "gt": "above",
@@ -124,6 +168,9 @@ class MeasureWords:
     baseline: Baseline | None
     refused: str | None
     stand_in: str | None
+    band: Band | None = None
+    """The band's latest value: the rolling quartiles at the last point, or
+    dot, a series draws them at; none where it draws no band."""
 
 
 @dataclass(frozen=True)
@@ -140,7 +187,9 @@ class RowWords:
     state writes its value, its label, the instant its value is at, its
     rank in the view's order, each measure's value and its multiple of that
     measure's median; the view a click on it gives, its thing's page in the
-    app, a Call's conversation, and whether the things asked for named it."""
+    app, a Call's conversation, and whether the things asked for named it;
+    where it lies in time, a series' point and a lane: a point in order its
+    place on the axis, over time its span, a lane its first and last call."""
 
     token: str
     label: str
@@ -154,6 +203,18 @@ class RowWords:
     open: str | None
     conversation: Named | None
     named: bool
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class MarkerWords:
+    """A marker in range told in words: its kind's label, its moment and
+    what it followed and became."""
+
+    kind: str
+    at: datetime
+    label: str
 
 
 @dataclass(frozen=True)
@@ -170,12 +231,14 @@ class ColorWords:
 
 
 @dataclass(frozen=True)
-class RowsInWords:
-    """A view's rows told in words."""
+class ViewInWords:
+    """What a view shows told in words: its rows, a series' points or its
+    lanes, as its `presentation` draws them."""
 
     address: str
     as_of: datetime | None
     shown: str
+    presentation: Literal["rows", "order", "time", "lanes", "table"]
     scope: tuple[str, ...]
     window: tuple[tuple[datetime | None, datetime | None], ...] | None
     by: Dimension
@@ -184,10 +247,26 @@ class RowsInWords:
     rows: tuple[RowWords, ...]
     total_rows: int
     color: ColorWords | None
+    markers: tuple[MarkerWords, ...] | None
+    """The markers in range, the earliest first; none where the view draws
+    none."""
     notes: tuple[str, ...]
     cut: tuple[str, ...] = ()
     """What the answer left out to keep within its budget, each part's cut
     in words."""
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """What a view draws, whatever its presentation: its rows as the rows
+    answer them, a series' points or its lanes among them; the band's latest
+    value on each measure; the markers in range, none where it draws none;
+    and the measure its color's totals are of."""
+
+    rows: Rows
+    bands: tuple[Band | None, ...]
+    markers: tuple[Sighting | Shift, ...] | None
+    colored: str | None
 
 
 @dataclass(frozen=True)
@@ -213,21 +292,32 @@ class WordsService:
     path, under the rules every data tool's answer holds to."""
 
     def __init__(
-        self, db: Session, address_service: AddressService, rows_service: RowsService
+        self,
+        db: Session,
+        address_service: AddressService,
+        rows_service: RowsService,
+        series_service: SeriesService,
+        lanes_service: LanesService,
+        counts_service: CountsService,
     ) -> None:
         self.db = db
         self.address_service = address_service
         self.rows_service = rows_service
+        self.series_service = series_service
+        self.lanes_service = lanes_service
+        self.counts_service = counts_service
 
-    def rows(
+    def view(
         self,
         written: str,
         things: Sequence[str] = (),
         rows: int = ROWS,
         now: datetime | None = None,
-    ) -> RowsInWords:
-        """The rows of the state `written` in words, at `now`: the leading
-        `rows` of them and the `things` named, each `<dimension>:<key>`.
+    ) -> ViewInWords:
+        """What the state `written` shows in words, at `now`, as its
+        presentation draws it: the leading `rows` of its rows, a series'
+        points or its lanes, and the `things` named, each
+        `<dimension>:<key>`.
 
         Raises:
             StateRefusedException: the state has a fault
@@ -235,14 +325,139 @@ class WordsService:
         """
         now = now or datetime.now(UTC)
         view = self.address_service.view(written, now=now)
-        found = self.rows_service.answer(view, now, every=True)
-        told = asked(found, view.catalogue, things, rows)
+        state = view.address.state
+        if state.presentation in ("order", "time"):
+            drawn = drawn_series(self.series_service.answer(view, now))
+        elif state.presentation == "lanes":
+            drawn = drawn_lanes(self.lanes_service.answer(view, now))
+        else:
+            drawn = drawn_rows(self.rows_service.answer(view, now, every=True))
+        told = asked(drawn.rows, view.catalogue, things, rows)
         conversations = (
             self.conversations([row.key for _, row in told.rows])
-            if found.by.key == CALL.key
+            if _of_calls(state)
             else {}
         )
-        return in_words(view, found, told, latest_walk_end(self.db), now, conversations)
+        found = in_words(
+            view, drawn, told, latest_walk_end(self.db), now, conversations
+        )
+        reached = self.reached(view, now)
+        return replace(
+            found,
+            notes=(
+                *found.notes,
+                *(self.keeping_none(view, now) if reached is None else ()),
+                *few(found.measures, found.total_rows),
+                *(() if reached is None else (reached,)),
+            ),
+        )
+
+    def keeping_none(self, view: View, now: datetime) -> tuple[str, ...]:
+        """A note for each value of a chip or of a measure's filter that no
+        row in the view's time and scope holds, with the values nearest it
+        that one does."""
+        catalogue = view.catalogue
+        state = view.address.state
+        zone = ZoneInfo(catalogue.zone)
+        filtered = [
+            (f"c={chip_key(chip)}", chip.dimension, chip.values)
+            for chip in state.chips
+            if isinstance(chip, Pin)
+        ] + [
+            (f"m={measure_key(measure)}", one.dimension, one.values)
+            for measure in state.measures
+            if isinstance(measure, Simple)
+            for one in measure.filters
+        ]
+        held: dict[str, Values] = {}
+        notes: list[str] = []
+        for part, key, values in filtered:
+            if key not in held:
+                held[key] = self.counts_service.values_of(view, key, None, now)
+            found = held[key]
+            keys = {one.key for one in found.values}
+            dimension = catalogue.dimension(key)
+            for value in values:
+                if value in keys or (
+                    found.total > len(found.values)
+                    and self.holds(view, key, value, now)
+                ):
+                    continue
+                written = value_words(dimension, value, zone)
+                names = {
+                    name: token(dimension, one.key)
+                    for one in found.values
+                    for name in (dec(write_value(one.key)), one.label)
+                    if name
+                }
+                tokens = dict.fromkeys(names[name] for name in nearest(written, names))
+                notes.append(
+                    f"{part}: no row in the view's time and scope has "
+                    f'{dimension.label} "{written}".'
+                    + (
+                        f" The nearest that would: {listed(list(tokens), 'or')}."
+                        if tokens
+                        else ""
+                    )
+                )
+        return tuple(notes)
+
+    def holds(self, view: View, dimension: str, value: Value, now: datetime) -> bool:
+        """Whether a row in the view's time and scope has `value` of
+        `dimension`, among those past the values a first read lists."""
+        searched = self.counts_service.values_of(
+            view, dimension, dec(write_value(value)), now
+        )
+        return any(one.key == value for one in searched.values)
+
+    def reached(self, view: View, now: datetime) -> str | None:
+        """A note where the view's range is one the calls do not reach, or
+        one of which fewer quota weeks are known than it names; none where
+        they reach it."""
+        catalogue = view.catalogue
+        state = view.address.state
+        if isinstance(state.time, Preset):
+            named = next(one for one in catalogue.ranges if one.key == state.time.key)
+            if named.unit is None:
+                return None
+        part = f"t={time_key(state.time)}"
+        time = fixed(state.time, catalogue, view.weeks, now)
+        if isinstance(time, Preset):
+            return f"{part}: no quota week of it is known, so the view reads no time."
+        if isinstance(state.time, Preset) and isinstance(time, Weeks):
+            named = next(one for one in catalogue.ranges if one.key == state.time.key)
+            if len(time.starts) < named.count:
+                return (
+                    f"{part}: {len(time.starts)} quota weeks of the {named.count} it "
+                    "names are known, so the view reads those."
+                )
+        first, last = self.span()
+        zone = ZoneInfo(catalogue.zone)
+        if first is None or last is None:
+            return f"{part}: no call has been collected yet, so the view reads none."
+        window = window_of(time, catalogue, view.weeks, now) or ()
+        if all(
+            (end is not None and end <= first) or (start is not None and start > last)
+            for start, end in window
+        ):
+            return (
+                f"{part}: no call lies in its range: the calls run from "
+                f"{first.astimezone(zone).isoformat()} to "
+                f"{last.astimezone(zone).isoformat()}."
+            )
+        return None
+
+    def span(self) -> tuple[datetime | None, datetime | None]:
+        """The first and the last moment of the calls, a Turn's where it
+        stands in for its own."""
+        calls = self.db.execute(
+            select(func.min(Call.completed_at), func.max(Call.completed_at))
+        ).one()
+        moment = func.coalesce(Turn.ended_at, Turn.started_at)
+        turns = self.db.execute(select(func.min(moment), func.max(moment))).one()
+        firsts = [one for one in (calls[0], turns[0]) if one is not None]
+        lasts = [one for one in (calls[1], turns[1]) if one is not None]
+        return min(firsts, default=None), max(lasts, default=None)
 
     def conversations(self, calls: Collection[Value]) -> dict[Value, Conversation]:
         """The conversation of each Call among `calls`, by the Call's key."""
@@ -255,12 +470,12 @@ class WordsService:
 
 
 def capped(
-    found: RowsInWords, budget: int, size: Callable[[RowsInWords], int]
-) -> RowsInWords:
+    found: ViewInWords, budget: int, size: Callable[[ViewInWords], int]
+) -> ViewInWords:
     """`found` within `budget` bytes as `size` measures it: the leading rows
     the things asked for did not name cut first, from the last, then the
-    color's values, from the smallest, then the rows the things named, from
-    the last, each cut named."""
+    color's values, from the smallest, then the markers, the earliest first,
+    then the rows the things named, from the last, each cut named."""
     return within(
         found,
         budget,
@@ -275,6 +490,10 @@ def capped(
                 lambda one, count: _color_cut(one, count, budget),
             ),
             Cut(
+                lambda one: len(one.markers or ()),
+                lambda one, count: _markers_cut(one, count, budget),
+            ),
+            Cut(
                 lambda one: sum(row.named for row in one.rows),
                 lambda one, count: _rows_cut(one, True, count, budget),
             ),
@@ -282,7 +501,7 @@ def capped(
     )
 
 
-def _rows_cut(found: RowsInWords, named: bool, count: int, budget: int) -> RowsInWords:
+def _rows_cut(found: ViewInWords, named: bool, count: int, budget: int) -> ViewInWords:
     """`found` with the last `count` of its rows the things asked for named,
     or of those they did not, cut, saying so."""
     among = [row for row in found.rows if row.named == named]
@@ -300,7 +519,7 @@ def _rows_cut(found: RowsInWords, named: bool, count: int, budget: int) -> RowsI
     )
 
 
-def _color_cut(found: RowsInWords, count: int, budget: int) -> RowsInWords:
+def _color_cut(found: ViewInWords, count: int, budget: int) -> ViewInWords:
     """`found` with the `count` smallest of the color's values told cut,
     counted among those it has besides them, saying so."""
     color = found.color
@@ -312,6 +531,19 @@ def _color_cut(found: RowsInWords, count: int, budget: int) -> RowsInWords:
             *found.cut,
             f"color: {count} of its values told, the smallest, past the answer's "
             f"{budget} bytes",
+        ),
+    )
+
+
+def _markers_cut(found: ViewInWords, count: int, budget: int) -> ViewInWords:
+    """`found` with its `count` earliest markers cut, saying so."""
+    assert found.markers is not None
+    return replace(
+        found,
+        markers=found.markers[count:],
+        cut=(
+            *found.cut,
+            f"markers: the {count} earliest, past the answer's {budget} bytes",
         ),
     )
 
@@ -331,37 +563,102 @@ def asked(found: Rows, catalogue: Catalogue, things: Sequence[str], rows: int) -
     )
 
 
+def drawn_rows(found: Rows) -> Drawn:
+    """What a view in rows or in a table draws."""
+    return Drawn(
+        rows=found,
+        bands=(None,) * len(found.measures),
+        markers=None,
+        colored=next(
+            (measure.key for measure in found.measures if measure.stacks), None
+        ),
+    )
+
+
+def drawn_series(found: Series) -> Drawn:
+    """What a series draws, its points as its rows in the axis's order, each
+    measure as its panel answers it, the median the panel draws."""
+    return Drawn(
+        rows=Rows(
+            address=found.address,
+            zone=found.zone,
+            window=found.window,
+            by=found.by,
+            measures=tuple(panel.measure for panel in found.panels),
+            color=found.color,
+            all=found.all,
+            rows=found.points,
+            total_rows=found.total_points,
+            sort=Sort("asc", "axis"),
+        ),
+        bands=tuple(
+            next((band for band in reversed(panel.band) if band is not None), None)
+            if panel.band is not None
+            else None
+            for panel in found.panels
+        ),
+        markers=found.markers if on_a_line(found.by) else None,
+        colored=next(
+            (panel.measure.key for panel in found.panels if panel.measure.stacks), None
+        ),
+    )
+
+
+def drawn_lanes(found: Lanes) -> Drawn:
+    """What the lanes draw, the lanes as their rows in the order they began,
+    the color their runs'."""
+    return Drawn(
+        rows=Rows(
+            address=found.address,
+            zone=found.zone,
+            window=found.window,
+            by=found.by,
+            measures=found.measures,
+            color=found.run_color,
+            all=found.all,
+            rows=found.lanes,
+            total_rows=found.total_lanes,
+            sort=Sort("asc", "axis"),
+        ),
+        bands=(None,) * len(found.measures),
+        markers=None,
+        colored=RUNS,
+    )
+
+
 def in_words(
     view: View,
-    found: Rows,
+    drawn: Drawn,
     told: Asked,
     as_of: datetime | None,
     now: datetime,
     conversations: Mapping[Value, Conversation],
-) -> RowsInWords:
-    """`found`, the rows of `view` read at `now`, told in words: the rows
-    `told`, a Call's with its conversation among `conversations`."""
+) -> ViewInWords:
+    """What `view`, read at `now`, `drawn`, told in words: the rows `told`, a
+    Call's with its conversation among `conversations`."""
+    found = drawn.rows
     catalogue = view.catalogue
     state = view.address.state
     zone = ZoneInfo(catalogue.zone)
     part = part_of(catalogue, found.by)
     reader = catalogue.dimension(READER)
     measures = tuple(
-        _measure(catalogue, written, answered, total)
-        for written, answered, total in zip(
-            state.measures, found.measures, found.all.values, strict=True
+        _measure(catalogue, written, answered, total, band)
+        for written, answered, total, band in zip(
+            state.measures, found.measures, found.all.values, drawn.bands, strict=True
         )
     )
     time = fixed(state.time, catalogue, view.weeks, now)
     read = replace(state, time=time)
-    return RowsInWords(
+    return ViewInWords(
         address=PREFIX + write(read),
         as_of=None if as_of is None else as_of.astimezone(zone),
-        shown=shown(catalogue, state, found.by, time),
+        shown=shown(catalogue, state, catalogue.dimension(state.by), time),
+        presentation=state.presentation,
         scope=scope(catalogue, state),
         window=_window(found.window, zone),
         by=found.by,
-        order=_order(catalogue, state, found),
+        order=ORDERS.get(state.presentation) or _order(catalogue, state, found),
         measures=measures,
         rows=tuple(
             _row(
@@ -378,22 +675,82 @@ def in_words(
             for rank, row in told.rows
         ),
         total_rows=found.total_rows,
-        color=_color(found, zone),
+        color=_color(found.color, drawn.colored, zone),
+        markers=None
+        if drawn.markers is None
+        else tuple(
+            _marker(catalogue, marker, zone)
+            for marker in sorted(drawn.markers, key=lambda marker: marker.at)
+        ),
         notes=(*view.address.notes, *told.notes),
     )
+
+
+def few(measures: Sequence[MeasureWords], rows: int) -> tuple[str, ...]:
+    """A note for each measure whose median is over fewer than `PEERS`
+    peers, or over none where the view has rows."""
+    notes: list[str] = []
+    for measure in measures:
+        baseline = measure.baseline
+        if baseline is None:
+            if rows:
+                notes.append(
+                    f"m={measure.key}: no peer has a value, so the view draws no median."
+                )
+        elif baseline.count < PEERS:
+            notes.append(
+                f"m={measure.key}: its median is over {baseline.over}, fewer than "
+                f"{PEERS} peers."
+            )
+    return tuple(notes)
+
+
+def _of_calls(state: State) -> bool:
+    """Whether the view's rows are Calls: its By's, but over time."""
+    return state.by == CALL.key and state.presentation != "time"
 
 
 def _drill(
     state: State, catalogue: Catalogue, key: Value, conversation: Conversation | None
 ) -> str | None:
     """The address of the view a click on the row of `key` gives, a Call's
-    in `conversation`."""
+    in `conversation`; none over time, whose rows are spans of it."""
     opened: State | None
-    if state.by == CALL.key:
+    if state.presentation == "time":
+        opened = None
+    elif _of_calls(state):
         opened = read_in(state, key, None if conversation is None else conversation.key)
     else:
         opened = drilled(state, catalogue, key)
     return None if opened is None else PREFIX + write(opened)
+
+
+def _marker(
+    catalogue: Catalogue, marker: Sighting | Shift, zone: ZoneInfo
+) -> MarkerWords:
+    """A marker in words: a value's sighting as the value it followed and
+    the one first seen, a role's configuration's change as the role and the
+    model and effort it ran on before and after."""
+    kind = next(one for one in catalogue.markers if one.key == marker.kind)
+    if isinstance(marker, Shift):
+        label = (
+            f"{marker.role}: {_configuration(marker.before)} → "
+            f"{_configuration(marker.value)}"
+        )
+    else:
+        assert kind.dimension is not None
+        dimension = catalogue.dimension(kind.dimension)
+        label = (
+            f"{value_words(dimension, marker.before, zone)} → "
+            f"{value_words(dimension, marker.value, zone)}"
+        )
+    return MarkerWords(kind=kind.label, at=marker.at.astimezone(zone), label=label)
+
+
+def _configuration(configuration: Configuration) -> str:
+    return " ".join(
+        one for one in (configuration.model, configuration.effort) if one is not None
+    )
 
 
 def _conversation(reader: Dimension, conversation: Conversation | None) -> Named | None:
@@ -418,21 +775,20 @@ def _figure(value: float | None) -> float | None:
 
 
 def shown(catalogue: Catalogue, state: State, by: Dimension, time: Time) -> str:
-    """The view in one line of words: its measures, its By, how it is drawn,
-    its time and its color."""
+    """The view in one line of words: its measures, its By but over time,
+    where it plays no part, how it is drawn, its time and its color."""
     measures = listed([named(catalogue, measure) for measure in state.measures])
     drawn = PRESENTED[state.presentation]
     if state.presentation == "time" and state.axis is not None:
         drawn += f" by {catalogue.dimension(state.axis).label.lower()}"
+    else:
+        measures += f" by {by.label}"
     color = (
         ""
         if state.color is None
         else f", colored by {_color_label(catalogue, state.color)}"
     )
-    return (
-        f"{measures} by {by.label}, {drawn}, {timed(catalogue, state.time, time)}"
-        f"{color}"
-    )
+    return f"{measures}, {drawn}, {timed(catalogue, state.time, time)}{color}"
 
 
 def named(catalogue: Catalogue, measure: Measure) -> str:
@@ -569,6 +925,7 @@ def _measure(
     written: Measure,
     answered: Answered,
     total: float | None,
+    band: Band | None,
 ) -> MeasureWords:
     baseline = answered.baseline
     return MeasureWords(
@@ -587,6 +944,9 @@ def _measure(
         ),
         refused=answered.refused,
         stand_in=None if answered.stand_in is None else answered.stand_in.key,
+        band=None
+        if band is None
+        else Band(figure(band.first), figure(band.median), figure(band.third)),
     )
 
 
@@ -617,7 +977,23 @@ def _row(
         open=row.open,
         conversation=conversation,
         named=named,
+        starts_at=_in(_starts_at(row), zone),
+        ends_at=_in(row.ends_at if isinstance(row, (Point, Lane)) else None, zone),
     )
+
+
+def _starts_at(row: ByRow) -> datetime | None:
+    """Where a row starts in time: a point in order its place on the axis,
+    over time its span's start; a lane its first call."""
+    if isinstance(row, Point):
+        return row.axis or row.starts_at
+    if isinstance(row, Lane):
+        return row.starts_at
+    return None
+
+
+def _in(moment: datetime | None, zone: ZoneInfo) -> datetime | None:
+    return None if moment is None else moment.astimezone(zone)
 
 
 def _times(value: float | None, baseline: Baseline | None) -> float | None:
@@ -628,19 +1004,20 @@ def _times(value: float | None, baseline: Baseline | None) -> float | None:
     return round(value / baseline.median, 2)
 
 
-def _color(found: Rows, zone: ZoneInfo) -> ColorWords | None:
-    color = found.color
+def _color(
+    color: Color | None, measure: str | None, zone: ZoneInfo
+) -> ColorWords | None:
+    """The color's largest values, their totals those of `measure`."""
     if color is None:
         return None
     own = [value for value in color.values if not value.others]
     largest = sorted(
         own, key=lambda value: (value.total is None, -(value.total or 0.0))
     )[:COLORS]
-    stacked = next((measure.key for measure in found.measures if measure.stacks), None)
     return ColorWords(
         key=color.key,
         label=color.label,
-        measure=stacked,
+        measure=measure,
         values=tuple(
             (
                 f"{color.key}:{write_value(value.key)}",

@@ -265,9 +265,17 @@ class SeriesService:
                 or over time
             QueryRefusedException: a statement passed the engine's bounds
         """
-        view = self.address_service.view(written)
+        return self.answer(self.address_service.view(written), now or datetime.now(UTC))
+
+    def answer(self, view: View, now: datetime) -> Series:
+        """The series of `view`, its time as it stands at `now`.
+
+        Raises:
+            StateRefusedException: the view is not in order or over time
+            QueryRefusedException: a statement passed the engine's bounds
+        """
         state = view.address.state
-        found = series_plan(state, view.catalogue, view.weeks, now or datetime.now(UTC))
+        found = series_plan(state, view.catalogue, view.weeks, now)
         presented = presentation(state)
         with self.bounds.read(self.db, view.deadline) as db:
             return _Drawer(db, view, found).drawn(presented)
@@ -338,6 +346,7 @@ class _Drawer:
             at=row.at,
             focus=row.focus,
             marked=row.marked,
+            open=row.open,
             axis=axis,
             starts_at=starts_at,
             ends_at=ends_at,

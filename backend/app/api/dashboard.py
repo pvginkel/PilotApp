@@ -1,8 +1,8 @@
 """The dashboard's catalogue (F154.4), what a view may name, read through
 one route, a part at a call, with what the dashboard stores (F155); a view's
 address (F159), its state checked and written back in its normal form; a
-view's rows (F154.1), answered from the record at the query, and told in
-words for a data tool (F150.17, F150.20); a view's series
+view's rows (F154.1), answered from the record at the query; what a view
+shows, told in words for a data tool (F150.17, F150.20); a view's series
 and its events strip (F163.3, F164.6), its lanes (F164.6), its items and a
 conversation's calls (F165), and a conversation's reading in the reader
 under the size rule (F154.7), each a route of its own."""
@@ -58,7 +58,7 @@ from app.dashboard.tasks import (
 from app.dashboard.words import (
     ColorWords,
     MeasureWords,
-    RowsInWords,
+    ViewInWords,
     WordsService,
     capped,
 )
@@ -69,6 +69,7 @@ from app.schemas.dashboard import (
     AggregateSchema,
     AttributeValueSchema,
     BandSchema,
+    BandWordsSchema,
     BaselineSchema,
     BucketSchema,
     ByRowSchema,
@@ -98,6 +99,7 @@ from app.schemas.dashboard import (
     LanesResponseSchema,
     LineSchema,
     MarkerSchema,
+    MarkerWordsSchema,
     MeasureWordsSchema,
     NamedSchema,
     OpenedSchema,
@@ -117,8 +119,6 @@ from app.schemas.dashboard import (
     RowsDimensionSchema,
     RowsMeasureSchema,
     RowsResponseSchema,
-    RowsWordsQuerySchema,
-    RowsWordsResponseSchema,
     RowWordsSchema,
     RunColorSchema,
     RunColorValueSchema,
@@ -138,7 +138,9 @@ from app.schemas.dashboard import (
     ValueSchema,
     ValuesQuerySchema,
     ValuesResponseSchema,
+    ViewWordsResponseSchema,
     WaitSchema,
+    WordsQuerySchema,
 )
 from app.services.base_task import BaseTask
 from app.services.container import ServiceContainer
@@ -261,11 +263,11 @@ def get_rows(
     return _rows(rows_service.rows(query.state)).model_dump(mode="json")
 
 
-@dashboard_bp.route("/rows/words", methods=["GET"])
+@dashboard_bp.route("/words", methods=["GET"])
 @api.validate(
-    query=RowsWordsQuerySchema,
+    query=WordsQuerySchema,
     resp=SpectreeResponse(
-        HTTP_200=RowsWordsResponseSchema,
+        HTTP_200=ViewWordsResponseSchema,
         HTTP_400=ApiErrorResponseSchema,
         HTTP_401=ApiErrorResponseSchema,
         HTTP_403=ApiErrorResponseSchema,
@@ -273,22 +275,25 @@ def get_rows(
     ),
 )
 @inject
-def get_rows_in_words(
-    query: RowsWordsQuerySchema,
+def get_view_in_words(
+    query: WordsQuerySchema,
     words_service: WordsService = Provide[ServiceContainer.words_service],
 ) -> Any:
-    """Tell a view's rows in words, as a data tool reads them: the view in
-    one line, its scope, each measure with its definition, its total and the
-    median the screen draws with what it is over, the leading rows and the
-    things asked for, each with its value, its multiple of the median, its
-    rank, the view a click on it gives and its page in the app, and the
-    color's largest values; its times in the view's zone with their offset,
-    as of the collector's last walk, and its address with its time range
-    fixed. Past its budget, 16 KB at most, it cuts rows and the color's
-    values in a fixed order and names each cut.
+    """Tell what a view shows in words, as a data tool reads it, its rows as
+    its presentation draws them, a series' points or its lanes: the view in
+    one line, its scope, each measure with its definition, its total, the
+    median the screen draws with what it is over and a series' band at its
+    last point, the leading rows and the things asked for, each with its
+    value, its multiple of the median, its rank, the view a click on it
+    gives and its page in the app, the color's largest values, a series'
+    markers in range, and notes on what is probably not meant; its times in
+    the view's zone with their offset, as of the collector's last walk, and
+    its address with its time range fixed. Past its budget, 16 KB at most,
+    it cuts rows, the color's values and markers in a fixed order and names
+    each cut.
 
     Returns:
-        200: The view's rows in words
+        200: What the view shows, in words
         400: The state has faults: the error names every one, and ends on a
             correct example of each kind of part refused
         401: No one is signed in
@@ -298,9 +303,9 @@ def get_rows_in_words(
             temporary files (`QUERY_TEMP_FILE_LIMIT`), or no slot among its
             statements at once freed in time (`QUERY_BUSY`)
     """
-    found = words_service.rows(query.state, things=query.things, rows=query.rows)
-    return _rows_in_words(
-        capped(found, query.budget, lambda one: _size(_rows_in_words(one)))
+    found = words_service.view(query.state, things=query.things, rows=query.rows)
+    return _view_in_words(
+        capped(found, query.budget, lambda one: _size(_view_in_words(one)))
     ).model_dump(mode="json")
 
 
@@ -808,11 +813,12 @@ def _size(answer: BaseModel) -> int:
     return len(answer.model_dump_json().encode())
 
 
-def _rows_in_words(found: RowsInWords) -> RowsWordsResponseSchema:
-    return RowsWordsResponseSchema(
+def _view_in_words(found: ViewInWords) -> ViewWordsResponseSchema:
+    return ViewWordsResponseSchema(
         address=found.address,
         as_of=found.as_of,
         shown=found.shown,
+        presentation=found.presentation,
         scope=list(found.scope),
         window=None
         if found.window is None
@@ -837,11 +843,19 @@ def _rows_in_words(found: RowsInWords) -> RowsWordsResponseSchema:
                 else NamedSchema(
                     token=row.conversation.token, label=row.conversation.label
                 ),
+                starts_at=row.starts_at,
+                ends_at=row.ends_at,
             )
             for row in found.rows
         ],
         total_rows=found.total_rows,
         color=_color_words(found.color),
+        markers=None
+        if found.markers is None
+        else [
+            MarkerWordsSchema(kind=marker.kind, at=marker.at, label=marker.label)
+            for marker in found.markers
+        ],
         notes=list(found.notes),
         cut=list(found.cut),
     )
@@ -866,6 +880,13 @@ def _measure_words(measure: MeasureWords) -> MeasureWordsSchema:
         ),
         refused=measure.refused,
         stand_in=measure.stand_in,
+        band=None
+        if measure.band is None
+        else BandWordsSchema(
+            first=measure.band.first,
+            median=measure.band.median,
+            third=measure.band.third,
+        ),
     )
 
 

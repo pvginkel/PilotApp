@@ -2,8 +2,8 @@
 at a call (F154.4), with what the dashboard stores (F155);
 /api/dashboard/address, a view's state checked and written back in its
 normal form (F159); /api/dashboard/rows, a view's rows (F154.1), and
-/api/dashboard/rows/words, the same told in words for a data tool (F150.17,
-F150.20); /api/dashboard/series and /api/dashboard/series/events, a view's series and
+/api/dashboard/words, what a view shows told in words for a data tool
+(F150.17, F150.20); /api/dashboard/series and /api/dashboard/series/events, a view's series and
 its events strip (F163.3, F164.6); /api/dashboard/lanes, a view's lanes
 (F164.6); /api/dashboard/items and a conversation's calls, a view's items
 (F165); /api/dashboard/counts/attributes and
@@ -978,10 +978,10 @@ class TestGetRows:
                 assert read.execute(text("SELECT 1")).scalar_one() == 1
 
 
-ROWS_IN_WORDS = "/api/dashboard/rows/words"
+IN_WORDS = "/api/dashboard/words"
 
 
-class TestGetRowsInWords:
+class TestGetViewInWords:
     def test_it_tells_the_rows_in_words(
         self, client: FlaskClient, session: DbSession, worked: Record
     ) -> None:
@@ -990,7 +990,7 @@ class TestGetRowsInWords:
         session.flush()
 
         response = client.get(
-            ROWS_IN_WORDS,
+            IN_WORDS,
             query_string={
                 "state": "t=c,2026-11-12,2026-11-13&by=psession&col=model",
                 "rows": "1",
@@ -1006,6 +1006,7 @@ class TestGetRowsInWords:
                 "Cost (sum) by Pilot session, in rows, from 2026-11-12 to "
                 "2026-11-13, colored by Model"
             ),
+            "presentation": "rows",
             "scope": [],
             "window": [
                 {
@@ -1036,6 +1037,7 @@ class TestGetRowsInWords:
                     },
                     "refused": None,
                     "stand_in": None,
+                    "band": None,
                 }
             ],
             "rows": [
@@ -1054,6 +1056,8 @@ class TestGetRowsInWords:
                     ),
                     "open": None,
                     "conversation": None,
+                    "starts_at": None,
+                    "ends_at": None,
                 }
             ],
             "total_rows": 3,
@@ -1071,7 +1075,11 @@ class TestGetRowsInWords:
                 ],
                 "more": 0,
             },
-            "notes": [],
+            "markers": None,
+            "notes": [
+                "m=cost.sum: its median is over 2 ended Pilot sessions, fewer than "
+                "5 peers."
+            ],
             "cut": [],
         }
 
@@ -1081,7 +1089,7 @@ class TestGetRowsInWords:
         call = worked.calls[0]
 
         body = client.get(
-            ROWS_IN_WORDS,
+            IN_WORDS,
             query_string=[
                 ("state", "t=all&by=call"),
                 ("rows", "0"),
@@ -1100,12 +1108,12 @@ class TestGetRowsInWords:
         self, client: FlaskClient, worked: Record
     ) -> None:
         whole = client.get(
-            ROWS_IN_WORDS, query_string={"state": "t=all&by=call", "rows": "6"}
+            IN_WORDS, query_string={"state": "t=all&by=call", "rows": "6"}
         ).get_json()
         budget = len(json.dumps(whole, separators=(",", ":")).encode()) - 1
 
         body = client.get(
-            ROWS_IN_WORDS,
+            IN_WORDS,
             query_string={"state": "t=all&by=call", "rows": "6", "budget": budget},
         ).get_json()
 
@@ -1116,12 +1124,31 @@ class TestGetRowsInWords:
             f"{budget} bytes"
         ]
 
+    def test_a_series_is_told_by_its_points_with_its_band_and_markers(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        body = client.get(
+            IN_WORDS, query_string={"state": "t=all&p=time,day", "rows": "1"}
+        ).get_json()
+
+        assert (body["presentation"], body["markers"], body["total_rows"]) == (
+            "time",
+            [],
+            2,
+        )
+        (row,) = body["rows"]
+        assert (row["token"], row["starts_at"], row["ends_at"], row["drill"]) == (
+            "day:2026-11-12",
+            "2026-11-12T00:00:00+01:00",
+            "2026-11-13T00:00:00+01:00",
+            None,
+        )
+        assert body["measures"][0]["band"] is None
+
     def test_a_budget_past_sixteen_kilobytes_is_refused(
         self, client: FlaskClient
     ) -> None:
-        response = client.get(
-            ROWS_IN_WORDS, query_string={"state": "", "budget": "16385"}
-        )
+        response = client.get(IN_WORDS, query_string={"state": "", "budget": "16385"})
 
         assert response.status_code == 400
 
@@ -1129,7 +1156,7 @@ class TestGetRowsInWords:
         self, client: FlaskClient, worked: Record
     ) -> None:
         body = client.get(
-            ROWS_IN_WORDS,
+            IN_WORDS,
             query_string=[
                 ("state", "t=all&by=psession"),
                 ("rows", "0"),
@@ -1147,7 +1174,7 @@ class TestGetRowsInWords:
         self, client: FlaskClient, worked: Record
     ) -> None:
         body = client.get(
-            ROWS_IN_WORDS,
+            IN_WORDS,
             query_string={
                 "state": "t=all&by=psession",
                 "rows": "0",
@@ -1157,39 +1184,39 @@ class TestGetRowsInWords:
 
         assert (body["rows"], body["notes"]) == (
             [],
-            ["things=psession:7: no row of the view holds it."],
+            [
+                "things=psession:7: no row of the view holds it.",
+                "m=cost.sum: no peer has a value, so the view draws no median.",
+            ],
         )
 
     def test_a_state_with_faults_is_refused_with_its_text(
         self, client: FlaskClient
     ) -> None:
-        response = client.get(ROWS_IN_WORDS, query_string={"state": "by=phases"})
+        response = client.get(IN_WORDS, query_string={"state": "by=phases"})
 
         assert response.status_code == 400
         assert response.get_json()["code"] == "STATE_REFUSED"
 
     def test_fewer_than_no_rows_is_refused(self, client: FlaskClient) -> None:
-        response = client.get(ROWS_IN_WORDS, query_string={"state": "", "rows": "-1"})
+        response = client.get(IN_WORDS, query_string={"state": "", "rows": "-1"})
 
         assert response.status_code == 400
 
     def test_no_state_is_refused(self, client: FlaskClient) -> None:
-        assert client.get(ROWS_IN_WORDS).status_code == 400
+        assert client.get(IN_WORDS).status_code == 400
 
     def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
         client.post(
             "/api/testing/auth/session", json={"subject": "someone", "roles": []}
         )
 
-        assert client.get(ROWS_IN_WORDS, query_string={"state": ""}).status_code == 403
+        assert client.get(IN_WORDS, query_string={"state": ""}).status_code == 403
 
     def test_without_a_token_it_is_unauthenticated(
         self, oidc_client: FlaskClient
     ) -> None:
-        assert (
-            oidc_client.get(ROWS_IN_WORDS, query_string={"state": ""}).status_code
-            == 401
-        )
+        assert oidc_client.get(IN_WORDS, query_string={"state": ""}).status_code == 401
 
 
 @contextmanager

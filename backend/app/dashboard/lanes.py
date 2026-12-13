@@ -238,11 +238,19 @@ class LanesService:
             StateRefusedException: the state has a fault, or is not in lanes
             QueryRefusedException: a statement passed the engine's bounds
         """
-        view = self.address_service.view(written)
+        return self.answer(self.address_service.view(written), now or datetime.now(UTC))
+
+    def answer(self, view: View, now: datetime) -> Lanes:
+        """The lanes of `view`, its time as it stands at `now`.
+
+        Raises:
+            StateRefusedException: the view is not in lanes
+            QueryRefusedException: a statement passed the engine's bounds
+        """
         state = view.address.state
         lanes_of(state)
         catalogue = view.catalogue
-        found = plan(state, catalogue, view.weeks, now or datetime.now(UTC))
+        found = plan(state, catalogue, view.weeks, now)
         with self.bounds.read(self.db, view.deadline) as db:
             shaper, read = answered(db, found, catalogue, view.address)
             shaped = shaper.shaped(every=True)

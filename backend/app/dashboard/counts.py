@@ -236,7 +236,23 @@ class CountsService:
             ValidationException: the catalogue has no dimension `dimension`
             QueryRefusedException: a statement passed the engine's bounds
         """
-        view = self.address_service.view(written)
+        return self.values_of(
+            self.address_service.view(written),
+            dimension,
+            search,
+            now or datetime.now(UTC),
+        )
+
+    def values_of(
+        self, view: View, dimension: str, search: str | None, now: datetime
+    ) -> Values:
+        """The values of the attribute `dimension` in the scope of `view`
+        without its own chips, as `values` gives them.
+
+        Raises:
+            ValidationException: the catalogue has no dimension `dimension`
+            QueryRefusedException: a statement passed the engine's bounds
+        """
         catalogue = view.catalogue
         keys = [one.key for one in catalogue.dimensions]
         if dimension not in keys:
@@ -256,7 +272,7 @@ class CountsService:
                 if not (isinstance(chip, Pin) and chip.dimension == dimension)
             ),
         )
-        found = _scope(plan(own, catalogue, view.weeks, now or datetime.now(UTC)))
+        found = _scope(plan(own, catalogue, view.weeks, now))
         words = (search or "").strip().casefold() or None
         closed = chosen.values is not None
         statement = valued(

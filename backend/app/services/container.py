@@ -802,13 +802,6 @@ class ServiceContainer(containers.DeclarativeContainer):
         address_service=address_service,
         bounds=dashboard_bounds,
     )
-    # What a view shows, in words, for a data tool (F150.17, F150.20)
-    words_service = providers.Factory(
-        WordsService,
-        db=db_session,
-        address_service=address_service,
-        rows_service=rows_service,
-    )
     # A view's series and its events strip (F163.3, F164.6)
     series_service = providers.Factory(
         SeriesService,
@@ -859,6 +852,16 @@ class ServiceContainer(containers.DeclarativeContainer):
         db=db_session,
         address_service=address_service,
         bounds=dashboard_bounds,
+    )
+    # What a view shows, in words, for a data tool (F150.17, F150.20)
+    words_service = providers.Factory(
+        WordsService,
+        db=db_session,
+        address_service=address_service,
+        rows_service=rows_service,
+        series_service=series_service,
+        lanes_service=lanes_service,
+        counts_service=counts_service,
     )
     attribute_counts_task = providers.Factory(AttributeCountsTask, container=__self__)
     quick_filter_counts_task = providers.Factory(
