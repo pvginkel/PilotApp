@@ -18,7 +18,8 @@ the brain's tools serve is [`chats.md`](chats.md)'s.
 
 Beside the two, the same process serves `pilot-projects`, the projects surface, to any session of
 KubeCoder's production fleet, Pilot's own included: tools that read the projects Pilot manages,
-their items and their files, `find_repositories`, which answers where each repository of the fleet
+their items and their files, four data tools that read what their work cost and how it went
+([`data-tools.md`](data-tools.md)), `find_repositories`, which answers where each repository of the fleet
 sits, `start_project`, which starts a draft, the tools of a conversation
 with Pilot about one ([`conversations.md`](conversations.md)), and `load_workflow_views`, the
 workflow plugin's load of its views and ratios into the dashboard
@@ -39,8 +40,8 @@ write each document under `/work`, register it, attach what backs it and end its
 waiting for the answers (`server.py`'s `WORK_INSTRUCTIONS`); `pilot-store`'s say that its tools act on the one project `$PILOT_PROJECT`
 names, only while the session's turn runs, how an item and a block are named, and that a call the
 record refuses changes nothing (`STORE_INSTRUCTIONS`); `pilot-projects`' say what the surface is,
-Pilot and its projects, that its tools read a project, its documents and its items, and the index of
-where each repository of the fleet sits, start a project, and talk to Pilot about one, and ask the
+Pilot and its projects, that its tools read a project, its documents and its items, what the
+projects' work cost and how it went, and the index of where each repository of the fleet sits, start a project, and talk to Pilot about one, and ask the
 session to load the skill `kubecoder:pilot-usage` before it uses them (`PROJECTS_INSTRUCTIONS`).
 
 - **The bearer gate** (`server.py`, `BearerRequired`): a request with no `Authorization: Bearer
@@ -618,7 +619,7 @@ record's place: a work item's session log ([`work.md`](work.md)), the Chat tab a
 ## The projects surface
 
 `pilot-projects` is any session's: its tools read the projects Pilot manages, their items and their
-files, answer where each repository of the fleet sits, start a draft, talk to Pilot about one, and load the workflow's views and ratios into the
+files, and what their work cost and how it went, answer where each repository of the fleet sits, start a draft, talk to Pilot about one, and load the workflow's views and ratios into the
 dashboard, for a session in any environment that holds the surface's token, which
 every environment of KubeCoder's production fleet does ([`deployment.md`](deployment.md#secrets)).
 Nothing of it is a session's of Pilot's: it takes no session's bearer, and its calls write no
@@ -659,7 +660,7 @@ its id. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 | Tool | Route | Answers |
 |---|---|---|
 | `list_projects(archived?)` | `GET /api/projects` | `{projects}`, a row per project, `{id, folder, name, state, status}`, the unarchived ones, or with `archived` the archived alone, in the order they were started |
-| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: `autopilot` and `unattended` the live switches, a finished project's as they stood at its finish (the head's `finished_with`), the members by handle, each running work item `{seq, title, environment}`, and no step, note or file |
+| `get_project(project)` | `GET /api/projects/head?address=` | `{id, folder, name, state, archived, status, autopilot, unattended, members, progress, running_work, open_items, url}`: `autopilot` and `unattended` the live switches, a finished project's as they stood at its finish (the head's `finished_with`), the members by handle, each running work item `{seq, title, environment, in_progress, eta}`, its steps in progress and the time it still takes as the app's badge says it ([`projects.md`](projects.md#the-time-its-work-still-takes)), and no step of the plan, note or file |
 | `list_items(project, open?, kind?, offset, limit)` | `GET /api/projects/items?address=` | `{items, totalCount, limitHit}`: a row per item in `seq` order, `{seq, kind, title, path, created_at, done_cause, for, urgent}`, a field that is none or false left out; the open items alone unless `open` is false, of `kind` alone where one is given |
 | `list_files(path?, offset, limit)` | `GET /api/tree/entries?path=` | `{files: [{path, isDirectory}], totalCount, limitHit}`, folders first |
 | `find_files(path_pattern, offset, limit)` | `GET /api/tree/matches?pattern=` | `{pattern, files, totalCount, limitHit}`, the paths in path order |
@@ -674,6 +675,10 @@ its id. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 | `interrupt(conversation)` | `POST /api/conversations/<id>/interrupt` | the conversation |
 | `end_conversation(conversation)` | `POST /api/conversations/<id>/end` | the conversation, closed |
 | `load_workflow_views(views, ratios)` | `PUT /api/dashboard/workflow` `{views, ratios}` | `{views, ratios, notes}`, each of the two `{added, changed, removed}` |
+| `find_work(words, kind?, project?)` | `GET /api/dashboard/things` | `{words, as_of, things, total, notes, cut}`, at most ten things found by name, card or number ([below](#the-data-tools)) |
+| `read_work(thing, sections?, gap_min?)` | `GET /api/dashboard/digest` | `{thing, kind, kind_name, name, project, as_of, now, figures, timeline, problems, cut}`, a thing's digest |
+| `read_view(state, things?, rows?)` | `GET /api/dashboard/words` | `{address, as_of, shown, presentation, scope, window, by, order, measures, rows, total_rows, color, markers, notes, cut}`, what a view shows |
+| `describe_data(part, keys?, dimension?, state?, words?)` | `GET /api/dashboard/master-data` | `{part, as_of, …, notes, cut}`, one part of the master data, the others none |
 
 The routes answer a list whole and the process pages it (`_page`): `offset`, and a `limit` of 100
 by default and 1,000 at most for `list_items` and `list_files`, 50 and 200 for `find_files`, a
@@ -713,6 +718,28 @@ the dashboard those entries, by key, or refuses the call whole and changes nothi
 ([`dashboard.md`](dashboard.md#the-workflows-load)). The route is the service user's alone, which
 every call of the surface is.
 
+### The data tools
+
+`find_work`, `read_work`, `read_view` and `describe_data` read what the projects' work cost and how
+it went, every project's whichever session calls them, and write nothing: each is one `GET` to its
+route of the dashboard's engine, whose answers, caps and refusals are
+[`data-tools.md`](data-tools.md)'s. A thing is its token, `<dimension>:<key>`, which `find_work`
+hands back and the others take; `read_view` takes a state with `#dash/` before it or without, and
+the link a session gives a person is an answer's `address` or a row's `drill`. `read_work` and
+`get_project` hand back the time a work item still takes as the app's badge says it, and no tool
+estimates one.
+
+The process sends `gap_min` and `rows` always, `sections`, `things` and `keys` as repeated query
+parameters, and no `budget`, so an answer is the route's own, within 16 KB. It validates the
+route's JSON into the surface's own models, field for field (`FoundWork`, `WorkDigest`,
+`ViewInWords` and `MasterData`, sharing `Named`, `Baseline` and `Eta`), which are the tools' output
+schemas, and returns it as a `CallToolResult` (`tools.py`, `_as_counted`): its text block the
+answer's compact JSON, as many bytes as its route sent and its cap counted, where FastMCP would
+indent it, and its structured content the same answer. An argument the route would refuse for its
+shape, an empty text, a `gap_min` under 1 or a negative `rows`, is refused before any call; the
+route's refusal is the tool's error, its `error` whole, "Error executing tool read_work: Cannot
+read the work because its thing has 1 fault. …".
+
 ### A conversation
 
 The conversation's tools are KubeCoder's session tools one for one, on a conversation with Pilot
@@ -745,10 +772,12 @@ stands.
 description names "project(s) Pilot manages" before its first comma, but `find_repositories`', which
 names "the fleet's repositories" there, and no word of the surface,
 its instructions, its descriptions, its parameters or its answers, names the brain, the store, the
-record or the tree (`TestTheProjectsSurface`). What the tools do not say, the map of a project's
-folder and which file answers which question, is the skill `kubecoder:pilot-usage` in
-KubeCoderConfig's `kubecoder` plugin, kept as the tree and the tools are
-([`slice-doc-plan.md`](slice-doc-plan.md)).
+record or the tree (`INSIDE_WORDS`, `backend/tests/support/pilot_mcp.py`): neither does a text of
+the engine's a data tool passes on, a definition, a note or a refusal (`TestTheProjectsSurface`;
+`test_the_data_tools_answers_and_refusals_keep_the_outsides_words`). What the tools do not say,
+the map of a project's folder, which file or data tool answers which question, a thing's token
+and how a view's state is written, is the skill `kubecoder:pilot-usage` in KubeCoderConfig's
+`kubecoder` plugin, kept as the tree and the tools are ([`slice-doc-plan.md`](slice-doc-plan.md)).
 
 **Reaching it.** The surface is at `https://<mcp.host>/mcp/projects`, `pilot-mcp.home` on production
 and `pilot-dev-mcp.home` on dev ([`deployment.md`](deployment.md)). A session reaches it through
@@ -764,10 +793,16 @@ The server is pinned in `backend/tests/pilot_mcp/`: a real MCP client drives the
 test's session, and `test_main.py` runs `python -m pilot_mcp` as a process, with the projects
 surface's settings and without them. The projects surface is `TestTheProjectsSurface` and
 `TestTheProjectsDoor` in `test_server.py`, each tool's served schema and words `PROJECTS_SURFACE`
-there, and its tools `TestListProjects` to `TestLoadWorkflowViews` in `test_tools.py`, a held
+there, and its tools `TestListProjects` to `TestDescribeData` in `test_tools.py`, a held
 `get_response` on the API client's clock, the suite's `SteppedClock`
 (`backend/tests/support/pilot_mcp.py`), whose sleep takes no time, through the OIDC app's gate under a token the fake endpoint, `TokenEndpoint`,
-signs with the suite's key; the credential is `test_credential.py`, the settings `test_config.py`,
+signs with the suite's key. The data tools read `supper`, an invented scenario
+(`pilot_scenario`) written on one project, and its Pilot session alone written again on that
+project and on a second, so that a Pilot session has one peer in its project and two
+among every project's: each tool's answers, their baselines and addresses, and its refusals word for
+word, each the route's `error` (`TestFindWork` to `TestDescribeData`), and each answer's text the
+bytes its route sent (`test_a_data_tools_answer_reaches_the_session_as_its_route_counted_it`). The
+credential is `test_credential.py`, the settings `test_config.py`,
 and the tree's routes `tests/api/test_tree.py` and `tests/services/test_tree_read_service.py`. The injection is
 `tests/services/test_pilot_server.py`, with the creates in `test_session_start_service.py` and
 `test_relay_service.py`, whose `_services(..., mcp_url=)` and `_relay_service(..., mcp_url=)` build

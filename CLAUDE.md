@@ -195,4 +195,5 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/store-update.md`](docs/store-update.md): the store's update.
 - [`docs/dashboard.md`](docs/dashboard.md): the dashboard's query engine.
 - [`docs/dashboard-screen.md`](docs/dashboard-screen.md): the dashboard screen, its tabs, scope and view.
+- [`docs/data-tools.md`](docs/data-tools.md): the data tools' answers: a view in words, the master data, things found, the digest.
 - [`docs/waits.md`](docs/waits.md): the brain's card and timed waits.

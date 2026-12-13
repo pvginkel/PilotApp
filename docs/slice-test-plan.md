@@ -1038,7 +1038,11 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    Turns are by, `ada` and `ben`, put on the record first with `POST /api/testing/people` where dev
    lacks one, and reads one view through `GET /api/dashboard/rows` and on the page opened after the
    load at `#dash/<tab>/<state>`, the engine reading the record at the query; the tally's figures
-   are known on its own projects alone. One that needs a project as a person makes it starts a draft from the
+   are known on its own projects alone. A data tool's answer on them is read through dev's projects
+   surface, one JSON-RPC `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under
+   `Authorization: Bearer $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as a script calls
+   a tool ([`mcp.md`](mcp.md#handed-to-every-session)), its thing's token from `find_work` or a
+   row of `read_view` ([`data-tools.md`](data-tools.md)). One that needs a project as a person makes it starts a draft from the
    plus with its first message, `POST /api/projects` `{words}`, and drives it to Create project
    through the definition chat on the real brain. Through the API, curl sends the session and keeps the cookies a refresh replaces:
 

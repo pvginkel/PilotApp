@@ -174,7 +174,9 @@ another presentation, In order, Over time or Lanes, is drawn as its rows, neithe
 - **Rows** (`rows-chart.tsx` over `rows-layout.ts`): the legend of the color's values, the
   headings' row, in sight while the rows scroll, the All row, then a row per value of the By, the
   first 40 and up to 1,000 with Show all, each label cut to its column and whole in its tooltip,
-  each measure's bar split by the color, its figure and the peers' median as a tick. A By of Pilot
+  each measure's bar split by the color, its figure and the peers' median as a tick, titled with
+  what the peers are, "the peers' median, over 2 ended projects"
+  ([`dashboard.md`](dashboard.md#things-and-their-peers)). A By of Pilot
   sessions, Pilot turns, conversations or Calls gives each row a second line, its time. A row is a
   button where the view drills into its value.
 - **Table** (`rows-table.tsx`, `table.ts`): the All row and the By's rows, a column per measure and

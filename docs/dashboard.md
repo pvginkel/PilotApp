@@ -1,7 +1,8 @@
 # The dashboard's query engine
 
 One engine in the backend answers every view of the analysis dashboard from Pilot's record at the
-query: the package `backend/app/dashboard/`, beside the record's engine ([`engine.md`](engine.md))
+query, and the projects surface's data tools in words ([`data-tools.md`](data-tools.md)): the
+package `backend/app/dashboard/`, beside the record's engine ([`engine.md`](engine.md))
 and not inside it, writing nothing. A view's whole state travels as the URL writes it, and the
 server alone gives it its meaning, down one path: read, checked against the catalogue in every
 part, written back in its normal form as the answer's `address`, planned, run under the engine's
@@ -136,7 +137,8 @@ state names it by, its `ends_at`, exclusive, its label as facts, `year` and `wee
 its Thursday, or `starts_on`, the date of a week cut short with no Thursday in it, and `running`,
 true on the first alone, the words being the page's; or `stored`, the saved views with their
 addresses and every quick filter and stored ratio row with whether the catalogue offers it. A part
-it does not have is a `400`.
+it does not have is a `400`. A data tool reads the same catalogue through a route of its own, in
+the outside's words ([`data-tools.md`](data-tools.md#the-master-data)).
 
 | Setting | Default | |
 |---|---|---|
@@ -181,15 +183,22 @@ and `ev` sorted with no repeat, the chips, levels and measures in their order, a
 and `col` always written. **An entry**, a state that names its focus alone, `f=<dimension>:<key>`,
 the app's way into the dashboard on one thing, is filled in from the record (`AddressService.entry`):
 its focus's path as the drill, By the focus's next part in rows, cost and the cache misses, and the
-quota weeks its Calls fall in, all time where it has none.
+quota weeks its Calls fall in, all time where it has none, with a note, "f=<part>: it has no calls
+yet, so the view takes all time.".
 
 **A refusal** (`refusal.py`) names every fault at once, each on a line with its part as written,
-what is wrong, the nearest names by spelling and what is allowed there, and ends on a correct
+what is wrong, the nearest names by spelling and what is allowed there, the short list itself or
+the data tool's call that lists it, `describe_data("dimensions") lists them`, and ends on a correct
 example of each kind of part refused: `400` `STATE_REFUSED`, the text whole in `error`, built in
 this one place for the screen and a tool alike. A part the view cannot have is a fault, among them a
 presentation its By lacks, a call selected outside an opened conversation, values lit with no color
 and a number that is not finite. What a state names by key and is gone, a quick filter or a ratio,
 is dropped with a note, never a fault: every answer carries `notes`, one per part dropped.
+
+**Did you mean**, in a refusal and a note alike (`refusal.nearest`), offers the names nearest the one
+written, its case aside, by the edits between them, a swap of two neighbouring letters counting as
+one: within a third of its length, at least one edit and at most three, the nearest three at most.
+A dimension, a measure, an aggregate, a value and a thing's key are matched alike.
 
 **`GET /api/dashboard/address?state=&fix_time=`** answers `{address, look, notes}`: the view's address,
 `#dash/` and the state in its normal form, the state taken with `#dash/` before it or without, its
@@ -202,6 +211,28 @@ that a link shows the time an answer was about.
 its normal form, its look-only parts, its notes and the query it means, the planner's, or the
 refusal's exact text. `tests/dashboard/test_states.py` reads it whole; its `about` says what each
 entry carries.
+
+## Things and their peers
+
+A part that has things declares where they are on their own table, `Dimension.thing`
+(`catalogue.py`, `Thing`): the project, the Pilot session and each Work Unit Kind's part. A thing's
+key there is the value of its part, which rows of the table are the part's things, whether one has
+ended, its role where the part's things have one, the path of its page in the app, and what a data
+tool finds it by and says of its end ([`data-tools.md`](data-tools.md)). A part that has things is
+one a view opens on (`Dimension.focus`), and its things are what the data tools take; a focus whose
+key no thing of its part has is a fault, with the nearest keys by spelling, before any answer reads
+(`AddressService.known`). A thing has ended (`dimensions.py`): a project once it is finished, never
+while it is open or adopted; a Pilot session once its Session has ended or the item that shares its
+id is done; a unit once it has its end.
+
+**The peers** (`things.py`) are the one rule every median of a thing reads, the screen's and the
+data tools' alike: the things of the part, and of the role of the thing the view is opened on where
+it has one, that have ended; never the focus's row, a thing still running or the row of none. A
+dimension whose values are no things has every value a peer but those two. A measure's
+**baseline** is the peers' median, their first and third quartiles, how many they are and what they
+are in words, its `over`: "2 ended projects", "3 ended Pilot sessions", "1 ended Errand of the role
+cook". The rows read each row's standing, and the focus's, in one more statement of the read, by
+key over the rows kept (`standings`).
 
 ## The answers
 
@@ -223,12 +254,14 @@ text: the page writes them.
 | `GET /api/dashboard/values?dimension=&search=` | one attribute's values for a filter's pane, at once ([below](#the-two-counts)) |
 | `POST /api/dashboard/counts/attributes`, `…/counts/quick-filters` | `202`: By's counts and the quick filters' counts, each a task ([below](#the-two-counts)) |
 | `GET /api/dashboard/conversations/<transcript_id>/reading`, `…/reading/texts`, `…/reading/block` | a conversation in the reader ([below](#a-conversations-reading)) |
+| `GET /api/dashboard/words`, `…/master-data`, `…/things`, `…/digest` | the data tools' answers: a view in words, the master data, things found and a thing's digest, which no control of the screen calls ([`data-tools.md`](data-tools.md)) |
 
 - **The rows.** A row is a value of the By any statement reads, `n` its items with a value. A ratio
   is its two sides divided in the process, none over none or zero. The rows are in the state's sort,
   else by the first measure, the largest first, at most 2,000 with the count of all; the color's
   values are those the stacking measures hold on the All row, past 12 folded into one. A measure's
-  `median` is its rows', the rows holding the focus left out. A measure whose fact has no By is
+  `median` is its baseline's, its peers' among the rows ([above](#things-and-their-peers)), and
+  `over` says what they are, none where no row is a peer. A measure whose fact has no By is
   refused with why, and answered by its stand-in where a figure of a fact that has the By stands
   for it (`Figure.stands_for`).
 - **Thresholds and the outlier rows.** A chip on the By's rows, `@rows`, keeps or marks the rows
@@ -243,8 +276,9 @@ text: the page writes them.
   (D290). A row is marked where every mark on the view holds.
 - **The series** takes the By's order dimension in order, the grain over time, the By then playing
   no part. A sum or a count is a column per point, stacked by the color; a measure over the items of
-  a part other than the points' is the items' dots, at most 4,000; any other one dot a point. The
-  band is the rolling median and its quartiles over `roll`'s items, warmed on the members or items
+  a part other than the points' is the items' dots, at most 4,000; any other one dot a point. A
+  panel's median, its dashed line, is its points' or its dots' baseline, their peers' as the rows'
+  is. The band is the rolling median and its quartiles over `roll`'s items, warmed on the members or items
   before the window under the scope alone, the latest first (`series.before`). A value whose part
   has a start of its own, a Pilot session's creation, a Pilot turn's start, a Work Unit's start or
   a conversation's first Call, is placed at that start and found by it (D311): a few at a time, the
@@ -587,7 +621,7 @@ it. `tests/tools/` pins the tools.
 The engine's suite is `backend/tests/dashboard/`, a module a file of the package, and the one
 rule for every kind of work, a kind's order, the configuration's marker, the outliers among one
 role and work done again, in `test_rules.py`, on invented units and on the scenario's units as the
-stub labeller gives them; with the routes'
+stub labeller gives them; the peers' rule in `tests/dashboard/test_things.py`; with the routes'
 in `tests/api/test_dashboard.py` and `test_dashboard_store.py`, the store in
 `tests/services/test_dashboard_store_service.py` and `tests/models/test_dashboard.py`, and the
 load's tool in `tests/pilot_mcp/`. `tests/support/dashboard.py` assembles a test's own catalogue

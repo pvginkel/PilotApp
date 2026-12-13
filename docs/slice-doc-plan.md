@@ -72,12 +72,21 @@ One surface there is this phase's whatever the slice's phases touched: the skill
 (`kubecoder/skills/pilot-usage/SKILL.md`), which a session loads before it uses `pilot-projects`
 ([`mcp.md`](mcp.md#the-projects-surface)). It carries what the tools and the files do not say: what
 a project and its items are, each path of a project's folder with what it holds, the meanings no
-file gives, the done causes' among them, recipes by question, and when `start_project` is the call.
+file gives, the done causes' among them, recipes by question, which data tool answers which
+question and a thing's token, the tutorial of a view's state, and when `start_project` is the call.
 A slice that changes any of it — a new path of a project's folder, a meaning a file does not carry,
 a new tool or a field a recipe would use — brings the skill in line, repeating none of the tools'
 parameters, caps or errors, which their descriptions carry, nor a file's fields or codes, which a
 session reads off the file, and bumps the plugin's version with the change, as KubeCoderConfig's
 `CLAUDE.md` asks.
+
+The tutorial of a view's state, the dashboard's query language the data tools read
+([`dashboard.md`](dashboard.md#a-views-state), [`data-tools.md`](data-tools.md)), is held twice
+and taught the same: in that skill, for a session outside Pilot's store, and in PilotProjects'
+`rules/views.md`, for Pilot's own sessions. A slice that changes the state's grammar, a part, its
+form or its normal form, or how a data tool's answer hands a view back, brings both in line, the
+second too whatever the slice's phases touched. Neither lists a dimension, a measure, a value or a
+time range, which `describe_data` hands back at the call.
 
 ### 6. The feature ledger
 

@@ -57,9 +57,11 @@ projects too.
   running_work, estimate, open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
   the order they joined; a task is a step, `{id, title, status, notes}`, with its open notes; `notes`
   are the plan's own; a note is `{id, summary, content}`. `running_work` is `[{id, seq, title,
-  environment}]`, in timeline order, the work items whose session runs, starts or is held, which
-  Finish and Archive stop, `environment` the name of its Session's environment, null while it has
-  none. `estimate` is the badge of the time its running work still takes, one of `running_work`'s,
+  environment, in_progress, eta}]`, in timeline order, the work items whose session runs, starts or
+  is held, which Finish and Archive stop, `environment` the name of its Session's environment, null
+  while it has none, `in_progress` the labels of its run's steps in progress in its list's order, a
+  held or starting one's too, and `eta` its badge in words, `{line, kind}`, null where it shows none,
+  as only a running session's can (below). `estimate` is the badge of the time its running work still takes, one of `running_work`'s,
   null while none shows one ([below](#the-time-its-work-still-takes)). `url` is the project's page in the app, `<BASEURL>/projects/<address>`. `open_items` counts
   the project's open items but the opening, which is never done (D016), and those, which Finish
   closes unanswered; a finished project's is its archive question, while it
@@ -512,6 +514,16 @@ The head carries it as `estimate`, as it read when the head was built: a work it
 (`ProjectEstimateSchema`, `backend/app/schemas/projects.py`), null while none of `running_work`
 shows a badge. It rides no `work_moved`: the head is read again on `project_changed`, and by the
 minute's read.
+
+Each item of `running_work` carries its own badge in words as `eta` (`EtaSchema`), for the
+projects surface's `get_project` and `read_work`, which hand back what the app shows and no
+more ([`data-tools.md`](data-tools.md#the-digest)): `line`, written once
+(`WorkEstimate.line`, `backend/app/services/step_estimate.py`), the time left as a screen reader
+names the badge, "25 min left", or "1 h left" from the hour on; on the alert "It runs longer than
+such work usually takes: it may be stuck.", and on a step its run marks as in trouble, outrun or
+not, "Its run marks this step as in trouble: it may be stuck.", either sentence after "25 min
+left. " where the badge keeps the time; and `kind`, the running step's kind as its run published it, the first of
+several. None of the badge's figures on hover or press goes with it.
 
 **`GET /api/projects/<id>/estimates`** answers `{estimate, work_items: [{id, estimate}]}`, the time
 the project's running work still takes as it reads now: the head's `estimate`, and each open work
