@@ -29,6 +29,7 @@ import { PhoneViewContext, type PhoneView } from '@/hooks/use-phone-tab';
 import { useShownProject } from '@/hooks/use-project-address';
 import { attachmentIn, hungById, titleOf, type Attachment, type TimelineItem } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
+import { sizeOf } from '@/lib/file-size';
 import { pathWithin } from '@/lib/project-paths';
 
 /** An attachment of an item of the project's timeline, at the attachment's address under the item's. */
@@ -246,12 +247,4 @@ function FileCard({ attachment }: { attachment: Attachment }) {
       </button>
     </div>
   );
-}
-
-const SIZE = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
-
-function sizeOf(bytes: number): string {
-  if (bytes < 1024) return bytes === 1 ? '1 byte' : `${bytes} bytes`;
-  if (bytes < 1024 * 1024) return `${SIZE.format(bytes / 1024)} KB`;
-  return `${SIZE.format(bytes / (1024 * 1024))} MB`;
 }

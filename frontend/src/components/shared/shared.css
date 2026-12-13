@@ -179,6 +179,34 @@
      centred on the capitals. */
   .ref-lead { white-space: nowrap; }
   .ref .ref-icon { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; vertical-align: calc(0.5cap - 0.4em); }
+  /* Its popover (reference.tsx), the app's popover's look, 416px wide, on the dark theme a step
+     lighter than the page, as the one question's: the icon 15px in the softer blue of an item's kind
+     in its head, the title semibold, three lines at most, flowing under the icon; its first words
+     muted and a size down; another project's name over them. */
+  .ref-pop {
+    position: fixed;
+    z-index: 45;
+    width: 416px;
+    max-width: calc(100vw - 16px);
+    padding: 10px 12px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    box-shadow: var(--shadow-lg);
+    color: hsl(var(--foreground));
+    font-size: var(--text-base);
+    font-weight: 400;
+    line-height: 1.4;
+    pointer-events: none;
+  }
+  :root[data-theme="dark"] .ref-pop { background: hsl(217 32% 12%); }
+  .ref-pop .icon { width: 15px; height: 15px; color: hsl(var(--primary-muted-foreground)); position: relative; top: calc(0.5em - 0.5cap); }
+  .rp-project { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
+  .rp-project .icon { width: 13px; height: 13px; }
+  .rp-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .rp-title > .icon { top: 0; margin-right: 7px; }
+  .rp-title b { font-weight: 600; }
+  .rp-text { margin-top: 4px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }
 
   /* ---- Markdown (markdown.tsx) ---------------------------------------------------------- */
 

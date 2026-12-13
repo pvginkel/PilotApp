@@ -21,6 +21,9 @@ import {
 import { blockKindOf, kindIconOf } from '@/components/timeline/kinds';
 import type { Thing } from '@/hooks/use-permalink';
 
+/** A project's icon, a link to it and the popover's line naming another project. */
+export const ProjectIcon = FolderKanban;
+
 const STEP_MARKS: Record<NonNullable<Thing['task']>['status'], LucideIcon> = {
   pending: Circle,
   in_progress: CircleDot,
@@ -36,7 +39,7 @@ const DOCUMENTS: Record<NonNullable<Thing['role']>, LucideIcon> = {
 function iconOf(thing: Thing): LucideIcon {
   switch (thing.kind) {
     case 'project':
-      return FolderKanban;
+      return ProjectIcon;
     case 'item':
       return kindIconOf(thing.item!.kind);
     case 'block':
