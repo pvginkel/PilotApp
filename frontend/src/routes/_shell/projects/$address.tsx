@@ -47,7 +47,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createFileRoute, redirect, useMatches, useNavigate, useRouter } from '@tanstack/react-router';
 import { ProjectChat } from '@/components/chat/project-chat';
-import { ItemAttachmentOverlay, ProjectAttachmentOverlay } from '@/components/overlay/attachment-overlay';
+import { AttachmentOverlay } from '@/components/overlay/attachment-overlay';
 import { ConversationOverlay } from '@/components/overlay/conversation-overlay';
 import { DebriefOverlay } from '@/components/overlay/debrief-overlay';
 import { DocumentOverlay } from '@/components/overlay/document-overlay';
@@ -135,8 +135,8 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const box = route === '/_shell/projects/$address/documents/$documentId/clarification';
   const opened =
     documentId !== undefined ? { documentId, block: null, attachment: attachmentId ?? null, box } : cardAt(addressed, blockId);
-  const attached = itemId !== undefined && attachmentId !== undefined ? { itemId, attachmentId } : null;
-  const loose = itemId === undefined && documentId === undefined ? (attachmentId ?? null) : null;
+  // An item's attachment, or the project's by its link, the one overlay at either.
+  const attached = documentId === undefined && attachmentId !== undefined ? { itemId: itemId ?? null, attachmentId } : null;
   // A card's block opens its document, not the timeline at it.
   const goneTo = itemId === undefined || attached !== null || opened !== null ? null : { item: itemId, block: blockId ?? null };
   const handbook = route === '/_shell/projects/$address/handbook';
@@ -149,8 +149,7 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const documents = (
     <>
       {opened !== null && <DocumentOverlay projectId={projectId} project={data} {...opened} />}
-      {attached !== null && <ItemAttachmentOverlay projectId={projectId} {...attached} />}
-      {loose !== null && <ProjectAttachmentOverlay projectId={projectId} attachmentId={loose} />}
+      {attached !== null && <AttachmentOverlay projectId={projectId} {...attached} />}
       {handbook && <HandbookOverlay projectId={projectId} project={data} />}
       {journal && <JournalOverlay projectId={projectId} project={data} />}
       {projectDocument && <ProjectDocumentOverlay projectId={projectId} project={data} />}
@@ -170,7 +169,7 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const overlaid =
     landing.pending || (blockId !== undefined && addressed === undefined) || (route === DRAFT_BLOCK && data === undefined)
       ? null
-      : opened !== null || attached !== null || loose !== null || handbook || journal || projectDocument || log !== null;
+      : opened !== null || attached !== null || handbook || journal || projectDocument || log !== null;
   useLinkInBar(projectId, address, pathWithin(pathname), landing, under === null && overlaid !== null);
   // An ask of the draft goes to the Draft tab at it, where its project is a draft.
   const draftPlace = draft ? (draftBlock ?? null) : null;

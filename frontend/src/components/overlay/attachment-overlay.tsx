@@ -27,47 +27,39 @@ import { DocTabContext } from '@/hooks/use-doc-tabs';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { PhoneViewContext, type PhoneView } from '@/hooks/use-phone-tab';
 import { useShownProject } from '@/hooks/use-project-address';
-import { attachmentIn, hungById, titleOf, type Attachment, type TimelineItem } from '@/hooks/use-timeline';
+import { hungById, titleOf, type Attachment, type TimelineItem } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 import { sizeOf } from '@/lib/file-size';
 import { pathWithin } from '@/lib/project-paths';
 
-/** An attachment of an item of the project's timeline, at the attachment's address under the item's. */
-export function ItemAttachmentOverlay({ projectId, itemId, attachmentId }: { projectId: string; itemId: string; attachmentId: string }) {
+interface AttachmentOverlayProps {
+  projectId: string;
+  attachmentId: string;
+  /** The item at whose address it is opened, by its id; none at its address under the project's. */
+  itemId: string | null;
+}
+
+/**
+ * An attachment of the project: at its address under its item's, that item's; at its address under
+ * the project's, wherever it hangs. It is the one overlay at both, so that the bar taking the
+ * attachment's link in the place of its item's address keeps it, its body, scroll and focus.
+ */
+export function AttachmentOverlay({ projectId, attachmentId, itemId }: AttachmentOverlayProps) {
   const close = useOverlayClose();
   // The timeline's read, which the timeline under it reports.
   const { data, error } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
-  const item = data?.items.find((each) => each.id === itemId);
-  const attachment = item && attachmentIn(item, attachmentId);
-  const failed = error !== null || (data !== undefined && attachment === undefined);
-  return (
-    <Overlay
-      showing={`attachment ${attachmentId}`}
-      titles={item && attachment && <AttachmentTitles item={item} attachment={attachment} />}
-      acts={attachment && <DiscussButton quote={quoteOfAttachment(attachment)} testId="overlay.discuss" />}
-      foot={null}
-      onClose={close}
-    >
-      {failed ? <DidNotLoad /> : attachment && <AttachmentBody attachment={attachment} />}
-    </Overlay>
-  );
-}
-
-/** An attachment of the project, at its address under the project's, wherever it hangs. */
-export function ProjectAttachmentOverlay({ projectId, attachmentId }: { projectId: string; attachmentId: string }) {
-  const close = useOverlayClose();
-  const { data, error } = useGetProjectsTimelineByProjectId({ path: { project_id: projectId } });
   const hung = data && hungById(data, attachmentId);
-  const failed = error !== null || (data !== undefined && hung === undefined);
+  const found = hung !== undefined && (itemId === null || hung.item?.id === itemId) ? hung : undefined;
+  const failed = error !== null || (data !== undefined && found === undefined);
   return (
     <Overlay
       showing={`attachment ${attachmentId}`}
-      titles={hung && <AttachmentTitles item={hung.item} attachment={hung.attachment} />}
-      acts={hung && <DiscussButton quote={quoteOfAttachment(hung.attachment)} testId="overlay.discuss" />}
+      titles={found && <AttachmentTitles item={found.item} attachment={found.attachment} />}
+      acts={found && <DiscussButton quote={quoteOfAttachment(found.attachment)} testId="overlay.discuss" />}
       foot={null}
       onClose={close}
     >
-      {failed ? <DidNotLoad /> : hung && <AttachmentBody attachment={hung.attachment} />}
+      {failed ? <DidNotLoad /> : found && <AttachmentBody attachment={found.attachment} />}
     </Overlay>
   );
 }

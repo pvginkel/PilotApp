@@ -11,13 +11,18 @@
  * plan's own, in the head's notes; each flashed. A link to a removed task, a struck note or an ask
  * the draft dropped opens the plan or the draft with a toast in the destructive colour that it is
  * gone, one that names nothing, by its link or by an item's id, says so, and either stays in the
- * bar as it stands.
+ * bar as it stands. An attachment opened from its item stays the same tab or view as the bar takes
+ * its link, its body at its scroll and the focus in it kept.
  */
 
+import type { Page } from '@playwright/test';
+import type { RouteTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
+import { makeUnique, waitTestEvent } from '../support/helpers';
 import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
-import { attachmentAddress, addressOf } from '../support/page-objects/timeline-page';
+import type { LinkReads } from '../support/link-reads';
+import type { OverlayPage } from '../support/page-objects/overlay-page';
+import { attachmentAddress, addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile, type Projects } from '../support/projects';
 
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
@@ -32,6 +37,13 @@ const NOTES: AttachedFile = {
   content_type: 'text/markdown',
   content: '# The tents we looked at\n\nThe dome is lighter.\n',
 };
+// Long enough that its view scrolls on either width.
+const MAP: AttachedFile = {
+  title: 'Camp map',
+  filename: 'camp-map.md',
+  content_type: 'text/markdown',
+  content: `${Array.from({ length: 80 }, (_, index) => `Paragraph ${index + 1} of the map.`).join('\n\n')}\n`,
+};
 const PHONE = { width: 390, height: 844 };
 
 type Status = 'done' | 'in_progress' | 'pending';
@@ -43,6 +55,40 @@ const STEPS = Array.from({ length: 30 }, (_, index) => ({
   status: (index === 0 ? 'in_progress' : 'pending') as Status,
   notes: index === 24 ? [note('n1', 'Pegs')] : [],
 }));
+
+/**
+ * An attachment opened from its item's chip, at its address under the item's, while the landing's
+ * read is held: its body scrolled and the focus on its Discuss, then the read let go. Once the
+ * router has drawn the attachment's link, which the bar then holds, the body is the same, at its
+ * scroll, and the focus still on Discuss.
+ */
+async function keptAsTheBarTakesItsLink(
+  { page, projects, timeline, overlay, linkReads }: { page: Page; projects: Projects; timeline: TimelinePage; overlay: OverlayPage; linkReads: LinkReads },
+  id: string,
+): Promise<void> {
+  const notice = await projects.place(id, { kind: 'notice', title: 'The camp', text: 'What we saw.\n' });
+  const [map] = await projects.attach(notice, [MAP]);
+  const { batch } = (await projects.item(id, notice)).attachments[0]!;
+  const link = `${projectAddress(id)}/attachments/${batch}/camp-map.md`;
+  await timeline.open(id);
+  await linkReads.hold();
+
+  await timeline.item(notice).attachment(map!).click();
+  await expect(overlay.attachment.root).toContainText('Paragraph 80 of the map.');
+  await overlay.body.evaluate((body) => body.scrollTo({ top: 300 }));
+  await expect.poll(() => overlay.scrollTop()).toBe(300);
+  await overlay.discuss.focus();
+  const body = await overlay.body.elementHandle();
+  await expect(page).toHaveURL(attachmentAddress(id, notice, map!));
+
+  const drawn = waitTestEvent<RouteTestEvent>(page, 'route', (event) => event.to === link);
+  await linkReads.hold(false);
+  await drawn;
+  await expect(page).toHaveURL(link);
+  expect(await overlay.body.evaluate((shown, held) => shown === held, body)).toBe(true);
+  expect(await overlay.scrollTop()).toBe(300);
+  await expect(overlay.discuss).toBeFocused();
+}
 
 /** Enough notices after what is placed that the timeline, at its end, shows none of it. */
 async function notices(projects: Projects, id: string): Promise<void> {
@@ -159,6 +205,23 @@ test.describe('A link of Pilot’s', () => {
     await expect(overlay.title).toHaveText('Tent notes');
     await expect(page).toHaveURL(link);
     expect(await docTabs.keys()).toEqual(['project-document', `attachment ${notes}`]);
+  });
+
+  test('to an attachment opened from its item keeps its tab as the bar takes it: its body at its scroll, the focus in it', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+    docTabs,
+    linkReads,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 520 });
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Kept'), members: [me.handle!] });
+
+    await keptAsTheBarTakesItsLink({ page, projects, timeline, overlay, linkReads }, id);
+    await expect(docTabs.tabs).toHaveCount(1);
   });
 
   test('to an ask of the draft opens the Draft tab at it; past Create, the project document', async ({ page, people, projects, panel, overlay }) => {
@@ -297,6 +360,20 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(overlay.attachment.prose).toContainText('The dome is lighter.');
     await expect(page).toHaveURL(link);
     expect(notes).toBe(attachments[0]!.id);
+  });
+
+  test('to an attachment opened from its item keeps its view as the bar takes it: its body at its scroll, the focus in it', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+    linkReads,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Kept'), members: [me.handle!] });
+
+    await keptAsTheBarTakesItsLink({ page, projects, timeline, overlay, linkReads }, id);
   });
 
   test('to a plan task opens the Plan tab at its step, flashed; to the plan’s own note, the head’s notes; to a removed task, the Plan tab with the toast', async ({
