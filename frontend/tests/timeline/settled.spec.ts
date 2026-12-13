@@ -256,7 +256,7 @@ test.describe('A section Pilot settled', () => {
     await item.settledHead('Q1').root.click();
     await expect(item.settledLine('Q1').root).toBeVisible();
     await expect(item.blockAt('Q1').root).toHaveCount(0);
-    await expect(page).toHaveURL(addressOf(id, trip, 'Q1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'Q1')));
     await timeline.refocus();
     await expect(item.settledLine('Q1').root).toBeVisible();
     await expect(item.blockAt('Q1').root).toHaveCount(0);
@@ -454,7 +454,7 @@ test.describe('A settled section’s block address', () => {
     await expect(bikes.root).toBeInViewport();
     await expect.poll(() => overlay.topOf(overlay.settledHead('D3').root)).toBe(BLOCK_MARGIN);
     await expect(overlay.settledLines).toHaveCount(0);
-    await expect(page).toHaveURL(addressOf(id, trip, 'D3'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'D3')));
 
     await docTabs.document(trip).close.click();
     await expect(overlay.root).toHaveCount(0);

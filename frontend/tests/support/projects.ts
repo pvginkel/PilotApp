@@ -61,6 +61,7 @@ type RecordPage = components['schemas']['SessionRecordPageSchema.01118bb'];
 type Block = components['schemas']['TimelineSchema.1fdd8ae.BlockSchema'];
 type BlockPart = components['schemas']['TimelineSchema.1fdd8ae.BlockPartSchema'];
 type ProjectDocument = components['schemas']['ProjectDocumentSchema.1fdd8ae'];
+type Permalinks = components['schemas']['PermalinksSchema.7c55d22'];
 
 /** The slug the testing route gives an open project it makes: `project-` and its id's first 12 hex digits. */
 export function slugOf(projectId: string): string {
@@ -396,6 +397,20 @@ export class Projects {
   async environment(projectId: string, itemId: string): Promise<Environment> {
     await expect.poll(async () => (await this.work(projectId, itemId)).environment).not.toBeNull();
     return (await this.work(projectId, itemId)).environment!;
+  }
+
+  /**
+   * The path of the full link of what `address`, an address of the page's, names, as the server
+   * reads it (POST /api/permalinks/read): where the address bar stands once the address has landed
+   * (F185.6).
+   */
+  async linkAt(address: string): Promise<string> {
+    const link = new URL(address, process.env.FRONTEND_URL).href;
+    const response = await this.page.request.post(`${this.backendUrl}/api/permalinks/read`, { data: { links: [link] } });
+    expect(response.status(), await response.text()).toBe(200);
+    const [named] = ((await response.json()) as Permalinks).links;
+    expect(named!.thing, `${address} names nothing`).not.toBeNull();
+    return new URL(named!.thing!.link).pathname;
   }
 
   /** An item, as the signed-in person reads the project's timeline. */

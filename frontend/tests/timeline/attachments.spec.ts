@@ -104,7 +104,7 @@ test.describe('Attachments', () => {
     await timeline.open(id);
 
     await timeline.item(decision).attachment(notes).click();
-    await expect(page).toHaveURL(attachmentAddress(id, decision, notes));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, decision, notes)));
     await expect(overlay.title).toHaveText('Tent notes');
     await expect(overlay.sub).toHaveText('Attachment of “Which tent?”');
     await expect(overlay.documentLink).toHaveCount(0);
@@ -257,7 +257,7 @@ test.describe('Attachments', () => {
     await expect(timeline.item(none).lineAttachments).toHaveCount(0);
 
     await timeline.item(one).lineAttachment.click();
-    await expect(page).toHaveURL(attachmentAddress(id, one, notes));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, one, notes)));
     await expect(overlay.title).toHaveText('Tent notes');
     await expect(overlay.sub).toHaveText('Attachment of “Which tent?”');
     await docTabs.first.click();
@@ -266,12 +266,18 @@ test.describe('Attachments', () => {
     await expect(timeline.item(several).lineAttachmentItems).toHaveText(['Lake map', 'Route map']);
     await timeline.item(several).lineAttachmentItems.filter({ hasText: 'Route map' }).click();
     await expect(timeline.item(several).lineAttachmentsMenu).toHaveCount(0);
-    await expect(page).toHaveURL(attachmentAddress(id, several, map));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, several, map)));
     await expect(overlay.title).toHaveText('Route map');
     await expect(overlay.sub).toHaveText('Attachment of “Where do we pitch?”');
   });
 
-  test('that an address names on no item of it read “The document did not load”', async ({ page, people, projects, overlay, docTabs }) => {
+  test('that an address names under another item opens at its own link, its id deciding; one a document’s address names and no item has reads “The document did not load”', async ({
+    page,
+    people,
+    projects,
+    overlay,
+    docTabs,
+  }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: LONG });
@@ -279,8 +285,9 @@ test.describe('Attachments', () => {
     const [notes] = await projects.attach(trip, [NOTES]);
 
     await page.goto(attachmentAddress(id, notice, notes));
-    await expect(overlay.failed).toHaveText('The document did not load.');
-    await expect(overlay.attachment.root).toHaveCount(0);
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, trip, notes)));
+    await expect(overlay.title).toHaveText('Tent notes');
+    await expect(overlay.sub).toHaveText('Attachment of “The trip”');
 
     const missing = randomUUID();
     await page.goto(documentAttachmentAddress(id, trip, missing));

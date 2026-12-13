@@ -17,6 +17,9 @@ import { useGetProjects, useGetProjectsLookup, type ProjectListResponseSchema_e8
 /** An id as the API writes it; another spelling of one is looked up, which answers it so. */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Whether `text` is an id as the API writes it. */
+export const isId = (text: string): boolean => ID.test(text);
+
 /**
  * Each address the page has resolved, to its project's id, for as long as the page: a project that
  * leaves the list it was found in, archived or brought back, stays known at it.
@@ -33,7 +36,7 @@ export function knowAt(address: string, id: string): void {
  * own, one resolved before, a listed project's; undefined where only a lookup says.
  */
 export function heldAt(address: string, lists: readonly (ProjectListResponseSchema_e86ccd6 | undefined)[]): string | undefined {
-  if (ID.test(address)) return address;
+  if (isId(address)) return address;
   return known.get(address) ?? lists.flatMap((list) => list?.projects ?? []).find((each) => each.address === address)?.id;
 }
 

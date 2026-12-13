@@ -153,8 +153,8 @@ function MaterialLink({ href, children }: DocumentLinkProps) {
   const attachmentId = hung.attachment.id;
   return hung.item === null ? (
     <Link
-      to="/projects/$address/attachments/$attachmentId"
-      params={{ address, attachmentId }}
+      to="/projects/$address/attachments/$"
+      params={{ address, _splat: attachmentId }}
       replace={replace}
       data-testid="overlay.material-link"
     >

@@ -82,10 +82,12 @@ test.describe('An item’s address on a phone', () => {
     const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
     await notices(projects, id);
     await timeline.open(before);
+    // A notification's link is the item's full link (F94.2).
+    const link = await projects.linkAt(addressOf(id, decision));
 
-    await timeline.openAt(id, decision);
+    await timeline.openAtPath(link);
     const item = timeline.item(decision);
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(link);
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(item.root).toHaveClass(/\bfresh\b/);
@@ -100,7 +102,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL('/');
     await expect(shell.home).toBeVisible();
     await page.goForward();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(link);
     await expect(item.root).toBeVisible();
     await shell.homeButton.tap();
     await expect(page).toHaveURL('/');
@@ -134,7 +136,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(overlay.discuss).toBeVisible();
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(item.said).toHaveText('Tunnel');
   });
@@ -221,7 +223,7 @@ test.describe('An item’s address on a phone', () => {
 
     await phoneTabs.tab('chat').tap();
     await chat.quotes.first().tap();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     const item = timeline.item(decision);
@@ -256,7 +258,7 @@ test.describe('An item’s address on a phone', () => {
     await timeline.open(id);
 
     await timeline.item(document).blockAt('A1').held.pilots.tap();
-    await expect(page).toHaveURL(addressOf(id, rotating));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, rotating)));
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(timeline.item(rotating).root).toHaveClass(/\bfresh\b/);
@@ -447,7 +449,7 @@ test.describe('A done line on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
 
     await item.lineAttachment.tap();
-    await expect(page).toHaveURL(attachmentAddress(id, decision, notes));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, decision, notes)));
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
 
@@ -591,7 +593,7 @@ test.describe('Off a phone', () => {
     await expect(item.open).toBeVisible();
     await expect(item.lineDiscuss).toBeVisible();
     await item.said.click();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(overlay.root).toHaveCount(0);
   });
 });

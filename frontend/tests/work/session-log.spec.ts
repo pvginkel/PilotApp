@@ -439,7 +439,7 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.steps.last()).toHaveText('Attached · route.txt');
 
     await sessionLog.tools.getByRole('button', { name: registered }).click();
-    await expect(page).toHaveURL(new RegExp(`${projectAddress(project)}/items/${survey}$`));
+    await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(project)}/items/${survey}`));
     await expect(sessionLog.overlay).toHaveCount(0);
   });
 
@@ -472,7 +472,7 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.texts.last()).toHaveText('The sketch: The tent shows it.');
 
     await sessionLog.texts.last().getByTestId('chat.quote').click();
-    await expect(page).toHaveURL(attachmentAddress(project, work, tent.id));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(project, work, tent.id)));
     await expect(overlay.attachment.prose).toContainText('The dome is lighter.');
   });
 

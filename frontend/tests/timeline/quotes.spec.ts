@@ -54,12 +54,12 @@ test.describe('A quote', () => {
     await expect(text).not.toContainText('pilot-quote');
 
     await chips.first().click();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(timeline.item(decision).root).toBeInViewport();
     await expect.poll(() => timeline.topOf(timeline.item(decision).root)).toBe(ITEM_MARGIN);
 
     await chips.last().click();
-    await expect(page).toHaveURL(addressOf(id, card, 'D1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, card, 'D1')));
     await expect(overlay.root).toBeVisible();
     await expect(overlay.blockAt('D1').root).toBeVisible();
   });
@@ -123,7 +123,7 @@ test.describe('A quote', () => {
     await expect(overlay.root).toHaveCount(0);
 
     await chips.nth(3).click();
-    await expect(page).toHaveURL(attachmentAddress(id, sketches, notes!));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, sketches, notes!)));
     await expect(overlay.attachment.prose).toContainText('The dome is lighter.');
   });
 
@@ -160,11 +160,11 @@ test.describe('A quote', () => {
     const details = timeline.item(confirmation).confirm;
     await details.details.click();
     await details.prose.getByTestId('chat.quote').click();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
 
     await overlay.open(id, card);
     await overlay.document.getByTestId('chat.quote').click();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(overlay.root).toHaveCount(0);
 
     await overlay.openProjectDocument(id, 'handbook');
@@ -173,12 +173,12 @@ test.describe('A quote', () => {
     await expect(overlay.role).toHaveText('Project document');
 
     await overlay.document.getByTestId('chat.quote').click();
-    await expect(page).toHaveURL(addressOf(id, decision, 'D1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision, 'D1')));
     await expect(timeline.item(decision).block.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(timeline.item(decision).block.root)).toBe(BLOCK_MARGIN);
 
     await timeline.item(decision).attachment(notes!).click();
-    await expect(page).toHaveURL(attachmentAddress(id, decision, notes!));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, decision, notes!)));
     await overlay.attachment.prose.getByTestId('chat.quote').click();
     await expect(page).toHaveURL(handbookAddress(id));
     await expect(overlay.role).toHaveText('Handbook');

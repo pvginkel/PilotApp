@@ -473,9 +473,9 @@ test.describe('The Chat tab', () => {
     await expect(chat.messageTexts.getByTestId('chat.quote')).toHaveText(['Which tent?']);
 
     await chat.messageTexts.getByTestId('chat.quote').click();
-    await expect(page).toHaveURL(addressOf(project, packing, 'D1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, packing, 'D1')));
     await chat.quotes.first().click();
-    await expect(page).toHaveURL(addressOf(project, packing));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, packing)));
   });
 
   test('shows a stopped turn as it streamed, its half-written block gone, with “· Stopped” by its time; a failed one its reason in red and “· Failed”', async ({

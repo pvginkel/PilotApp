@@ -2,13 +2,17 @@
  * A project at its own address (F1.6), its slug or a draft's `draft-<number>` (`use-project-address.ts`):
  * its head over its timeline. At its id, or a created project's `draft-<number>`, it is the same
  * screen, and its own address takes the other's place. The browser remembers it as the current
- * project, which the bare address opens. Under it an item's address,
- * and under that a block's, open the timeline at the item or the block, and a document's opens
+ * project, which the bare address opens. An address under it that names a thing of the project, a
+ * link of Pilot's or one of today's addresses by id, lands as `use-landing.ts` reads it, the bar
+ * then holding the thing's full link (F185.6). Under it an item's address, under `items/` or
+ * `inbox/`, and under that a block's, open the timeline at the item or the block, and a document's opens
  * the document (F97), as a block's does where its document is a card, at the block (F33), and the
  * address under a document's of the box of Pilot's questions to its writer at the box (F52.2). An
  * attachment's address under an item's or a document's opens it (F28.5), and under the project's,
- * wherever it hangs, a draft's material hung on nothing (F36.6). The handbook's address, the
- * journal's and the project document's open it (F129.4, F169.4, F37.4), and a work item's session log's opens it (F69):
+ * by its path or its id, wherever it hangs, a draft's material hung on nothing (F36.6). The
+ * handbook's address, the journal's and the project document's, `project` or `project-document`,
+ * open it (F129.4, F169.4, F37.4); an ask of the draft's, `project/blocks/<id>`, goes to it in the
+ * Draft tab, and past Create opens the project document; a work item's session log's opens it (F69):
  * off a phone a popover over the tab showing, the one the line showed last, as its own address
  * draws it (F69.1); a done work item's debrief's, under it, opens the debrief there (F26.9), and
  * its full debrief's, under that, the full debrief in the debrief's place (F26.10). A
@@ -55,8 +59,9 @@ import { isCard } from '@/components/timeline/document-state';
 import { Timeline } from '@/components/timeline/timeline';
 import { DocTabContext, tabLeftOn, TabMovesContext, useDocTabs } from '@/hooks/use-doc-tabs';
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
-import { DraftBlockContext, goToDraftBlock } from '@/hooks/use-draft-place';
+import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
 import { useEstimates } from '@/hooks/use-estimates';
+import { DRAFT_BLOCK, useLanding, useLinkInBar } from '@/hooks/use-landing';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanel } from '@/hooks/use-panel';
 import { isPhone, usePhone } from '@/hooks/use-phone';
@@ -114,7 +119,10 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   // Off a phone the session log's address, and a conversation's, names no tab: the one under it is the line's last.
   const under = phone || (sessionId === undefined && conversationId === undefined) ? null : tabLeftOn(projectId);
   const pathname = under === null ? at : addressUnder(address, under.path);
-  const { route, itemId, blockId, documentId, attachmentId } = shownAt(router, pathname);
+  const { route, documentId, params } = shownAt(router, pathname);
+  const landing = useLanding(projectId, address, route, pathWithin(pathname), params);
+  const { itemId, blockId, attachmentId, draftBlock } = landing;
+  const draft = data?.state === 'draft';
   const addressed = useTimelineItem(projectId, blockId === undefined ? undefined : itemId);
   const box = route === '/_shell/projects/$address/documents/$documentId/clarification';
   const opened =
@@ -125,7 +133,11 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const goneTo = itemId === undefined || attached !== null || opened !== null ? null : { item: itemId, block: blockId ?? null };
   const handbook = route === '/_shell/projects/$address/handbook';
   const journal = route === '/_shell/projects/$address/journal';
-  const projectDocument = route === '/_shell/projects/$address/project-document';
+  // Past Create an ask of the draft opens the project document.
+  const projectDocument =
+    route === '/_shell/projects/$address/project-document' ||
+    route === '/_shell/projects/$address/project' ||
+    (route === DRAFT_BLOCK && data !== undefined && !draft);
   const documents = (
     <>
       {opened !== null && <DocumentOverlay projectId={projectId} project={data} {...opened} />}
@@ -145,16 +157,20 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
     ) : (
       <SessionLogOverlay projectId={projectId} sessionId={sessionId} />
     );
+  // A link waits for the read of what it names, a block's address for the timeline's, which says
+  // whether its item is a card, and an ask of the draft's for the head, which says whether it is one.
+  const overlaid =
+    landing.pending || (blockId !== undefined && addressed === undefined) || (route === DRAFT_BLOCK && data === undefined)
+      ? null
+      : opened !== null || attached !== null || loose !== null || handbook || journal || projectDocument || log !== null;
+  useLinkInBar(projectId, address, pathWithin(pathname), landing, under === null && overlaid !== null);
+  // An ask of the draft goes to the Draft tab at it, where its project is a draft.
+  const draftPlace = draft ? (draftBlock ?? null) : null;
   if (phone) {
-    // A block's address waits for the read, which says whether its item is a card.
-    const overlaid =
-      blockId !== undefined && addressed === undefined
-        ? null
-        : opened !== null || attached !== null || loose !== null || handbook || journal || projectDocument || log !== null;
     return (
       <ShownProjectContext.Provider value={shown}>
         <Estimates projectId={projectId} />
-        <PhoneProject projectId={projectId} project={data} overlaid={overlaid} goneTo={goneTo}>
+        <PhoneProject projectId={projectId} project={data} overlaid={overlaid} goneTo={goneTo} draftBlock={draftPlace}>
           {documents}
           {log}
         </PhoneProject>
@@ -179,12 +195,13 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
           : journal
             ? { key: 'journal', kind: 'journal', id: null, path }
             : projectDocument
-              ? { key: 'project-document', kind: 'project-document', id: null, path }
+              ? // Its tab shows it again at its own link, not at an ask's.
+                { key: 'project-document', kind: 'project-document', id: null, path: route === DRAFT_BLOCK ? 'project' : path }
               : null;
   return (
     <ShownProjectContext.Provider value={shown}>
       <Estimates projectId={projectId} />
-      <DeskProject projectId={projectId} project={data} tab={tab} goneTo={goneTo} log={log}>
+      <DeskProject projectId={projectId} project={data} tab={tab} goneTo={goneTo} draftBlock={draftPlace} log={log}>
         {documents}
       </DeskProject>
     </ShownProjectContext.Provider>
@@ -203,6 +220,8 @@ interface DeskProjectProps {
   /** The tab the address shows, or the session log's popover lies over, none for the timeline. */
   tab: DocTab | null;
   goneTo: { item: string; block: string | null } | null;
+  /** The ask of the draft the address goes to, by its local id. */
+  draftBlock: string | null;
   /** The session log, a done work item's debrief or a conversation's transcript, the address opens in its popover, or none. */
   log: ReactNode | null;
   /** What the tab showing shows. */
@@ -213,7 +232,7 @@ interface DeskProjectProps {
  * Off a phone: the head over the tab line, and the timeline, or a draft's definition chat, or the
  * tab showing in its place, the session log's popover over it; the side panel beside them.
  */
-function DeskProject({ projectId, project: data, tab, goneTo, log, children }: DeskProjectProps) {
+function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, log, children }: DeskProjectProps) {
   const { address } = useShownProject();
   const draft = data?.state === 'draft';
   const panel = usePanel(projectId, draft);
@@ -236,12 +255,13 @@ function DeskProject({ projectId, project: data, tab, goneTo, log, children }: D
   };
   const toDraftBlock = (block: string) => {
     if (!draft) {
-      void navigate({ to: '/projects/$address/project-document', params: { address }, replace: true });
+      void navigate({ to: '/projects/$address/project', params: { address }, replace: true });
       return;
     }
     goToDraftBlock(projectId, block);
     panel.show('draft');
   };
+  useDraftLanding(draftBlock, toDraftBlock);
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   return (
@@ -291,9 +311,10 @@ function DeskProject({ projectId, project: data, tab, goneTo, log, children }: D
 
 /** What an address of the project shows: its route, by its id, and its params. */
 function shownAt(router: ReturnType<typeof useRouter>, pathname: string) {
-  const [routes, params] = router.getMatchedRoutes(pathname);
-  const { itemId, blockId, documentId, attachmentId, sessionId, conversationId } = params as Partial<Record<string, string>>;
-  return { route: routes.at(-1)!.id, itemId, blockId, documentId, attachmentId, sessionId, conversationId };
+  const [routes, matched] = router.getMatchedRoutes(pathname);
+  const params = matched as Partial<Record<string, string>>;
+  const { documentId, sessionId, conversationId } = params;
+  return { route: routes.at(-1)!.id, documentId, sessionId, conversationId, params };
 }
 
 /** The document a block's address opens, at the block: its item, where it is a card. */

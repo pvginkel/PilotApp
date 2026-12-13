@@ -371,7 +371,7 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
     const entries = await page.evaluate(() => history.length);
     await overlay.documentLink.tap();
-    await expect(page).toHaveURL(addressOf(id, trip, 'A2'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'A2')));
     await expect(overlay.summary).toHaveText(SUMMARY);
     expect(await page.evaluate(() => history.length)).toBe(entries);
     await overlay.back.tap();

@@ -115,8 +115,8 @@ function DraftLink({ href, children }: DocumentLinkProps) {
   if (hung === undefined) return <>{children}</>;
   return (
     <Link
-      to="/projects/$address/attachments/$attachmentId"
-      params={{ address, attachmentId: hung.attachment.id }}
+      to="/projects/$address/attachments/$"
+      params={{ address, _splat: hung.attachment.id }}
       replace={replace}
       data-testid="panel.draft.link"
     >

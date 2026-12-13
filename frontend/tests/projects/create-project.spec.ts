@@ -403,7 +403,7 @@ test.describe('Create project', () => {
     await expect(panel.handbook.root).toBeVisible();
     await expect(panel.journal.root).toBeVisible();
     await panel.projectDocument.root.click();
-    await expect(page).toHaveURL(`/projects/${slug}/project-document`);
+    await expect(page).toHaveURL(`/projects/${slug}/project`);
   });
 
   test('moves the page to the project’s slug, the project remembered as before, its tab line and its words not sent kept, a tab opened while drafting showing at the slug with no lookup; its draft’s name still opens it there, the rest of the address kept', async ({
@@ -424,7 +424,7 @@ test.describe('Create project', () => {
     await chats.ready(id, slug);
     await panel.documentsTab.click();
     await panel.attachment(packing).root.click();
-    await expect(page).toHaveURL(`/projects/${folder}/attachments/${packing}`);
+    await expect(page).toHaveURL(await projects.linkAt(`/projects/${folder}/attachments/${packing}`));
     await docTabs.first.click();
     await expect(page).toHaveURL(`/projects/${folder}`);
     await definitionChat.field.fill('Which stove?');
@@ -451,13 +451,13 @@ test.describe('Create project', () => {
     const looked = (request: { url(): string }) => void (request.url().includes('/api/projects/lookup') && lookups.push(request.url()));
     page.on('request', looked);
     await docTabs.attachment(packing).show.click();
-    await expect(page).toHaveURL(`/projects/${slug}/attachments/${packing}`);
+    await expect(page).toHaveURL(await projects.linkAt(`/projects/${slug}/attachments/${packing}`));
     await expect(overlay.title).toHaveText('Packing list');
     await expect(docTabs.attachment(packing).show).toHaveAttribute('aria-selected', 'true');
     page.off('request', looked);
     expect(lookups).toEqual([]);
     await page.goto(`/projects/${folder}/project-document`);
-    await expect(page).toHaveURL(`/projects/${slug}/project-document`);
+    await expect(page).toHaveURL(`/projects/${slug}/project`);
     await expect(overlay.title).toHaveText(title);
     expect(await remembered()).toBe(id);
   });

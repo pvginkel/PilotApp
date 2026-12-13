@@ -223,7 +223,7 @@ test.describe('Documents in tabs', () => {
     // A segment of a card opens its document at the block's address, its tab showing.
     await docTabs.first.click();
     await timeline.item(route).segment('D1').click();
-    await expect(page).toHaveURL(addressOf(id, route, 'D1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, route, 'D1')));
     await expect(docTabs.document(route).show).toHaveAttribute('aria-selected', 'true');
     await expect(overlay.title).toHaveText('The route');
 
@@ -394,7 +394,7 @@ test.describe('Documents in tabs', () => {
     // Its chip on the card opens the same tab, at the attachment's address under the item's.
     await docTabs.first.click();
     await timeline.item(trip).attachment(notes).click();
-    await expect(page).toHaveURL(attachmentAddress(id, trip, notes));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, trip, notes)));
     expect(await docTabs.keys()).toEqual([`document ${trip}`, `attachment ${notes}`]);
     await expect(overlay.documentLink).toBeVisible();
 

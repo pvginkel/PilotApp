@@ -92,6 +92,11 @@ export class TimelinePage {
     await this.goto(addressOf(id, itemId, blockId));
   }
 
+  /** Opens an address of the page's, a link's among them, once its project's timeline is read and drawn. */
+  async openAtPath(path: string): Promise<void> {
+    await this.goto(path);
+  }
+
   private async goto(path: string): Promise<void> {
     const read = waitTestEvent<UiStateTestEvent>(
       this.page,

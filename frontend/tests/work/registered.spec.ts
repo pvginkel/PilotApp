@@ -180,7 +180,7 @@ test.describe('A registered document', () => {
     await expect(item.card.root).toHaveCount(0);
     await expect(item.writing).toHaveCount(0);
     await item.pilots.root.click();
-    await expect(page).toHaveURL(addressOf(project, work));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, work)));
 
     const pass = await chats.pass(project);
     await endTurn(controller, environment);

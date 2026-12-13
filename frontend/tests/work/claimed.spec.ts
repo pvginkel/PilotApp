@@ -226,7 +226,7 @@ test.describe('A claimed action', () => {
     await action.held.toggle.click();
     await expect(action.held.body).toHaveCount(0);
     await action.held.pilots.click();
-    await expect(page).toHaveURL(addressOf(project, rotating));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, rotating)));
     await expect(action.held.body).toHaveCount(0);
 
     // The one block it leaves open held by the work doing it, the document is Pilot's.
@@ -252,7 +252,7 @@ test.describe('A claimed action', () => {
     await expect(overlay.foot).toHaveCount(0);
     await inOverlay.claimWork.click();
     await expect(overlay.root).toHaveCount(0);
-    await expect(page).toHaveURL(addressOf(project, rotating));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, rotating)));
   });
 
   test('queued at the gate, the work doing it held by the pause, it is its held line, the dot pulsing, its controls taking nothing and its segment in progress; once that work is stopped it unfolds, live, with its controls, its head saying Pilot’s work left it undone', async ({

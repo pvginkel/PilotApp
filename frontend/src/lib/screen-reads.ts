@@ -1,7 +1,8 @@
 /**
  * What a project's screens read before the router swaps one in: a project's head and its
- * timeline, or a draft's chats in the timeline's place; a document's tab its document, a card's
- * block its card's, the handbook's, the journal's and the project document's their own. A route's loader reads
+ * timeline, or a draft's chats in the timeline's place; what a thing's address names; a document's
+ * tab its document, a card's block its card's, the handbook's, the journal's and the project
+ * document's their own. A route's loader reads
  * them into the page's cache, each under its generated hook's key, so that the router keeps the
  * screen showing until they are in, and the loading bar tells of a wait past 200 ms
  * (`loading-bar.tsx`); a project's tab reads its project's as the router preloads its route, on
@@ -12,11 +13,13 @@
  */
 
 import { isCard } from '@/components/timeline/document-state';
-import { heldAt, knowAt } from '@/hooks/use-project-address';
+import { readLanding } from '@/hooks/use-landing';
+import { heldAt, isId, knowAt } from '@/hooks/use-project-address';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import type { components } from '@/lib/api/generated/types';
+import { pathWithin } from '@/lib/project-paths';
 import { queryClient } from '@/lib/query-client';
 
 type Schemas = components['schemas'];
@@ -28,12 +31,12 @@ export function screenShown(): void {
   shown = true;
 }
 
-/** A route's loader that reads `reads` before the router swaps its screen in, a stale match's again. */
-export function readFirst<P>(reads: (params: P) => Promise<unknown>) {
+/** A route's loader that reads `reads`, given its params and its pathname, before the router swaps its screen in, a stale match's again. */
+export function readFirst<P>(reads: (params: P, pathname: string) => Promise<unknown>) {
   return {
-    handler: async ({ params, preload }: { params: P; preload: boolean }) => {
+    handler: async ({ params, preload, location }: { params: P; preload: boolean; location: { pathname: string } }) => {
       if (!shown && !preload) return;
-      await reads(params).catch(() => undefined);
+      await reads(params, location.pathname).catch(() => undefined);
     },
     staleReloadMode: 'blocking' as const,
   };
@@ -98,10 +101,23 @@ export async function readProject(address: string): Promise<void> {
 /** A document's tab: its document. */
 export const readDocument = (documentId: string): Promise<unknown> => documentRead(documentId);
 
-/** A block's address: where its item is a card, the card's document, which opens at the block. */
-export async function readBlock(address: string, itemId: string): Promise<void> {
-  const item = (await timelineRead(await idAt(address))).items.find((each) => each.id === itemId);
-  if (item !== undefined && isCard(item)) await documentRead(itemId);
+/**
+ * What a link of a thing of the project names (`use-landing.ts`); nothing for an address by `id`,
+ * which names its thing as it stands.
+ */
+export async function readThing(address: string, pathname: string, id: string): Promise<unknown> {
+  return isId(id) ? undefined : readLanding(await idAt(address), address, pathWithin(pathname));
+}
+
+/** A block's address: where its item is a card, the card's document, which opens at the block; its item read from its link. */
+export async function readBlock(address: string, pathname: string, itemAt: string): Promise<void> {
+  const id = await idAt(address);
+  const [itemId, timeline] = await Promise.all([
+    isId(itemAt) ? itemAt : readLanding(id, address, pathWithin(pathname)).then((named) => named.thing?.item?.id),
+    timelineRead(id),
+  ]);
+  const item = timeline.items.find((each) => each.id === itemId);
+  if (item !== undefined && isCard(item)) await documentRead(item.id);
 }
 
 /** The handbook's tab. */

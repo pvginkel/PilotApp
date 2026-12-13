@@ -27,7 +27,7 @@ import { PlanPage } from '@/components/projects/plan-popover';
 import { Timeline } from '@/components/timeline/timeline';
 import { useChatDot } from '@/hooks/use-chats';
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
-import { DraftBlockContext, goToDraftBlock } from '@/hooks/use-draft-place';
+import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanelDocuments } from '@/hooks/use-panel';
 import { DRAFT_TABS, PhoneViewContext, PROJECT_TABS, usePhoneTab, type PhoneTab } from '@/hooks/use-phone-tab';
@@ -44,11 +44,13 @@ interface PhoneProjectProps {
   overlaid: boolean | null;
   /** The item or the block the address goes to on the Timeline. */
   goneTo: { item: string; block: string | null } | null;
+  /** The ask of the draft the address goes to, by its local id. */
+  draftBlock: string | null;
   /** The view the address opens. */
   children: ReactNode;
 }
 
-export function PhoneProject({ projectId, project, overlaid: opens, goneTo, children }: PhoneProjectProps) {
+export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draftBlock, children }: PhoneProjectProps) {
   const draft = project?.state === 'draft';
   const { tab, show, home, views, back, scroll, keep } = usePhoneTab(draft, opens);
   const overlaid = opens === true;
@@ -67,12 +69,13 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, chil
   };
   const toDraftBlock = (block: string) => {
     if (!draft) {
-      void navigate({ to: '/projects/$address/project-document', params: { address } });
+      void navigate({ to: '/projects/$address/project', params: { address } });
       return;
     }
     goToDraftBlock(projectId, block);
     show('draft');
   };
+  useDraftLanding(draftBlock, toDraftBlock);
   const away = tab !== 'timeline';
   return (
     <DiscussContext.Provider value={discuss}>

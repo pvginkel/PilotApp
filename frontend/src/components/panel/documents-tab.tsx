@@ -39,7 +39,7 @@ export function DocumentsTab({ projectId, draft, documents: { projectDocument, l
         <ul>
           <li>
             <Link
-              to="/projects/$address/project-document"
+              to="/projects/$address/project"
               params={{ address }}
               replace={replace}
               className="doc-row"
@@ -209,7 +209,7 @@ function AttachmentRow({ address, item, attachment, children }: AttachmentRowPro
   const replace = useTabReplace();
   const props = { replace, className: 'doc-row', 'data-testid': 'panel.attachment', 'data-attachment-id': attachment.id };
   return item === null ? (
-    <Link to="/projects/$address/attachments/$attachmentId" params={{ address, attachmentId: attachment.id }} {...props}>
+    <Link to="/projects/$address/attachments/$" params={{ address, _splat: attachment.id }} {...props}>
       {row}
     </Link>
   ) : (

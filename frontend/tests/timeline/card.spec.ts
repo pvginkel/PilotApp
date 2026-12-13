@@ -202,7 +202,7 @@ test.describe('A larger document', () => {
     await timeline.open(id);
 
     await timeline.item(trip).segment('A1').click();
-    await expect(page).toHaveURL(addressOf(id, trip, 'A1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip, 'A1')));
     const van = overlay.blockAt('A1').root;
     await expect(van).toHaveClass(/\bflash\b/);
     await expect(van).toBeInViewport();

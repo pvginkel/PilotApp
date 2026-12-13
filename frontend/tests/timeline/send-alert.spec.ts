@@ -75,7 +75,7 @@ test.describe('Pilot’s alert on a document', () => {
     // Nothing waits on it.
     await expect(overlay.send).toBeEnabled();
     await alert.go.click();
-    await expect(page).toHaveURL(addressOf(project, field, 'D1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(project, field, 'D1')));
   });
 
   test('stands at an inline document’s top, and goes, live, once the item of the ask it names is done', async ({

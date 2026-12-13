@@ -66,7 +66,7 @@ test.describe('An item’s address', () => {
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(item.root).not.toHaveClass(/\bfresh\b/);
     await expect.poll(() => timeline.fromEnd()).toBeGreaterThan(100);
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(projectList.tab(name)).toHaveAttribute('aria-current', 'page');
     await expect(item.block.root).not.toHaveClass(/\bflash\b/);
 
@@ -130,7 +130,7 @@ test.describe('An item’s address', () => {
     await expect(item.root).not.toBeInViewport();
 
     await chip.click();
-    await expect(page).toHaveURL(addressOf(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(item.root).toHaveClass(/\bfresh\b/);
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
@@ -182,12 +182,13 @@ test.describe('An item’s address', () => {
     await expect(timeline.item(late).root).toHaveCount(0);
 
     await chip.click();
-    await expect(page).toHaveURL(addressOf(id, late));
     const item = timeline.item(late);
     await expect(item.root).toBeAttached({ timeout: 20_000 });
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
+    // The bar holds the item's link once the read of what its address names is in.
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, late)), { timeout: 20_000 });
     await restore();
   });
 
@@ -222,7 +223,7 @@ test.describe('A block’s address', () => {
     await expect.poll(() => timeline.topOf(item.block.root)).toBe(BLOCK_MARGIN);
     await expect(item.root).not.toHaveClass(/\bfresh\b/);
     await expect(item.block.root).not.toHaveClass(/\bflash\b/);
-    await expect(page).toHaveURL(addressOf(id, decision, 'D1'));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision, 'D1')));
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
   });
 

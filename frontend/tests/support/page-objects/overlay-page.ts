@@ -297,7 +297,7 @@ export function journalAddress(projectId: string): string {
   return `${projectAddress(projectId)}/journal`;
 }
 
-/** The project document's address under its project's (F37.4). */
+/** The project document's address under its project's (F37.4), its link, `project` (F185.1). */
 export function projectDocumentAddress(projectId: string): string {
-  return `${projectAddress(projectId)}/project-document`;
+  return `${projectAddress(projectId)}/project`;
 }

@@ -38,13 +38,13 @@ export function useOpenQuote(): (quote: QuoteRef) => void {
       } else if (id === 'journal.md') {
         void navigate({ to: '/projects/$address/journal', params: { address }, replace });
       } else if (id === 'project.md') {
-        void navigate({ to: '/projects/$address/project-document', params: { address }, replace });
+        void navigate({ to: '/projects/$address/project', params: { address }, replace });
       } else {
         const hung = data === undefined ? undefined : hungAt(data, id);
         if (hung === undefined) return;
         const attachmentId = hung.attachment.id;
         void (hung.item === null
-          ? navigate({ to: '/projects/$address/attachments/$attachmentId', params: { address, attachmentId }, replace })
+          ? navigate({ to: '/projects/$address/attachments/$', params: { address, _splat: attachmentId }, replace })
           : navigate({
               to: '/projects/$address/items/$itemId/attachments/$attachmentId',
               params: { address, itemId: hung.item.id, attachmentId },

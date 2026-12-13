@@ -617,7 +617,7 @@ test.describe('A link to the project’s attached material', () => {
 
     const entries = await page.evaluate(() => history.length);
     await overlay.materialLinks.filter({ hasText: 'the map' }).click();
-    await expect(page).toHaveURL(attachmentAddress(id, camp, map));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, camp, map)));
     await expect(overlay.title).toHaveText('Camp map');
     await expect(overlay.sub).toHaveText('Attachment of “The camp”');
     await expect(overlay.attachment.prose).toContainText('By the lake.');
@@ -631,7 +631,7 @@ test.describe('A link to the project’s attached material', () => {
     await expect(overlay.role).toHaveText('Project document');
 
     await overlay.materialLinks.filter({ hasText: 'the list' }).click();
-    await expect(page).toHaveURL(attachmentAddress(id, opening, list));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, opening, list)));
     await expect(overlay.title).toHaveText('Packing list');
     await expect(overlay.attachment.prose).toContainText('The stove.');
     expect(await docTabs.keys()).toEqual(['project-document', `attachment ${list}`]);
@@ -648,7 +648,7 @@ test.describe('A link to the project’s attached material', () => {
     await overlay.openProjectDocument(id, 'handbook');
 
     await overlay.materialLinks.click();
-    await expect(page).toHaveURL(attachmentAddress(id, camp, map));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, camp, map)));
     await expect(overlay.title).toHaveText('Camp map');
     expect(await docTabs.keys()).toEqual(['handbook', `attachment ${map}`]);
     await docTabs.attachment(map).close.click();
@@ -683,7 +683,7 @@ test.describe('On a phone', () => {
     const read = await overlay.scrollTop();
 
     await overlay.materialLinks.tap();
-    await expect(page).toHaveURL(attachmentAddress(id, camp, map));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, camp, map)));
     await expect(overlay.title).toHaveText('Camp map');
     await expect(overlay.back).toBeVisible();
     expect(await overlay.scrollTop()).toBe(0);

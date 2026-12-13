@@ -1,7 +1,7 @@
 /**
  * A member's notifications (F94, F147; `database.md` assertions 226, 313 and 314): each item that
  * waits on the person is pushed to their browser as a notification of its own, under the item's
- * id and at its permalink, alerting, whether or not a page of theirs is open, the project's page
+ * id and at its full link (F94.2), alerting, whether or not a page of theirs is open, the project's page
  * included. A push their browser took writes the item's sighting, and a page writes none. The
  * pushes reach the worker's fake push service, which keeps them; the reconcile runs off the
  * request, so a spec waits on what it wrote.
@@ -21,13 +21,13 @@ function firstBeat(page: Page): Promise<Response> {
   return page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.request().url()).pathname === PAGES);
 }
 
-/** The push of the item, as the browser decrypts it: what may stand on the person's devices names it. */
-function pushOf(name: string, projectId: string, itemId: string, body: string) {
+/** The push of the item, at `link`, its full link's path, as the browser decrypts it: what may stand on the person's devices names it. */
+function pushOf(name: string, link: string, itemId: string, body: string) {
   return {
     title: name,
     body,
     tag: itemId,
-    url: expect.stringMatching(new RegExp(`${projectAddress(projectId)}/items/${itemId}$`)),
+    url: new URL(link, process.env.FRONTEND_URL).href,
     renotify: true,
     read_at: expect.any(String),
     standing: expect.arrayContaining([itemId, 'outage']),
@@ -47,8 +47,10 @@ test.describe("A member's notifications", () => {
     await profile.turnDevice();
 
     const question = await projects.place(projectId, { kind: 'question', title: 'Which lake?', text: QUESTION });
+    const link = await projects.linkAt(`${projectAddress(projectId)}/items/${question}`);
 
-    await expect.poll(() => browserPush.pushes()).toEqual([pushOf(name, projectId, question, 'Which lake?')]);
+    expect(link).toMatch(new RegExp(`^${projectAddress(projectId)}/items/\\d+-which-lake$`));
+    await expect.poll(() => browserPush.pushes()).toEqual([pushOf(name, link, question, 'Which lake?')]);
   });
 
   test('a page showing the project holds nothing back and sights nothing: each ask is a push of its own', async ({ page, people, projects, projectList, shell, browserPush }) => {
@@ -69,9 +71,11 @@ test.describe("A member's notifications", () => {
     const tent = await projects.place(projectId, { kind: 'question', title: 'Which tent?', text: QUESTION });
     const site = await projects.place(projectId, { kind: 'question', title: 'Which site?', text: QUESTION });
 
+    const [tentLink, siteLink] = [await projects.linkAt(`${projectAddress(projectId)}/items/${tent}`), await projects.linkAt(`${projectAddress(projectId)}/items/${site}`)];
+
     await expect
       .poll(() => browserPush.pushes())
-      .toEqual([pushOf(name, projectId, tent, 'Which tent?'), pushOf(name, projectId, site, 'Which site?')]);
+      .toEqual([pushOf(name, tentLink, tent, 'Which tent?'), pushOf(name, siteLink, site, 'Which site?')]);
     await expect.poll(() => projects.sightings(projectId, me.handle!)).toEqual([tent, site].sort());
   });
 });

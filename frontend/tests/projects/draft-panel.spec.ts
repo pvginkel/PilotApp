@@ -182,7 +182,7 @@ test.describe('The Draft tab', () => {
     await expect(panel.draft.links).toHaveText(['the handover']);
 
     await panel.draft.links.click();
-    await expect(page).toHaveURL(`${projectAddress(id)}/attachments/${handover}`);
+    await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(id)}/attachments/${handover}`));
     await expect(overlay.title).toHaveText('Handover');
     await expect(overlay.sub).toHaveText('Attachment of the draft');
     await expect(overlay.attachment.prose).toContainText('The lake.');
@@ -386,7 +386,7 @@ test.describe('A draft’s Documents tab', () => {
     await expect(together.files.getByTestId('panel.row.sub')).toHaveText(['handover.md', 'map.txt']);
 
     await panel.attachment(card).root.click();
-    await expect(page).toHaveURL(`${projectAddress(id)}/attachments/${card}`);
+    await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(id)}/attachments/${card}`));
     await expect(overlay.title).toHaveText('The card');
     await expect(overlay.sub).toHaveText('Attachment of the draft');
     await expect(overlay.attachment.text).toHaveText('RB-12');

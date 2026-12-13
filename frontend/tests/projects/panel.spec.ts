@@ -185,7 +185,7 @@ test.describe('The side panel on a wide window', () => {
     await expect(panel.root).toBeVisible();
 
     await panel.attachment(p.map).root.click();
-    await expect(page).toHaveURL(attachmentAddress(p.id, p.notice, p.map));
+    await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(p.id, p.notice, p.map)));
     await expect(overlay.title).toHaveText('The map');
     await expect(overlay.attachment.text).toHaveText('North.');
     await docTabs.attachment(p.map).close.click();
@@ -401,7 +401,7 @@ test.describe('The side panel at the narrow width', () => {
     await expect(panel.root).toBeVisible();
 
     await timeline.openAt(p.id, p.notice);
-    await expect(page).toHaveURL(addressOf(p.id, p.notice));
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(p.id, p.notice)));
     await expect(panel.root).toBeVisible();
     for (const width of [901, 1199]) {
       await page.setViewportSize({ width, height: 800 });
