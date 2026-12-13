@@ -8,7 +8,7 @@ it, and the brain writes it wherever it names a thing.
 
 ## The link
 
-A link is the stage's address, its `BASEURL` ([`deployment.md`](deployment.md)), then
+A link is the stage's address, the setting `BASEURL` (`backend/app/config.py`), then
 `/projects/`, the project's folder, then the thing's path in that folder as the store's tree has
 it ([`projection.md`](projection.md)), `.md` dropped, each id followed by a hyphen and the slug of
 the thing's title (`backend/app/engine/permalinks.py`):
