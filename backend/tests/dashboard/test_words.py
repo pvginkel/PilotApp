@@ -617,6 +617,26 @@ class TestNotes:
             "t=l8: no quota week of it is known, so the view reads no time."
         )
 
+    def test_a_filters_value_keeping_no_row_where_fewer_weeks_are_known(
+        self, service: WordsService, session: DbSession, worked: Record
+    ) -> None:
+        unused = OPUS.replace("4-5", "4-7")
+        session.execute(delete(QuotaWeek))
+        session.add_all(
+            QuotaWeek(starts_at=start, ends_at=start + timedelta(days=7))
+            for start in (STARTED - timedelta(days=7), STARTED)
+        )
+        session.flush()
+
+        found = _words(service, f"t=l8&by=psession&c=model:{OPUS},{unused}")
+
+        assert found.rows
+        assert (found.notes[0], found.notes[-1]) == (
+            f"c=model:{OPUS},{unused}: no row in the view's time and scope has "
+            f'Model "{unused}". The nearest that would: model:{OPUS}.',
+            "t=l8: 2 quota weeks of the 8 it names are known, so the view reads those.",
+        )
+
 
 class TestCapped:
     """`capped` on a measure of an answer by its rows and the color's

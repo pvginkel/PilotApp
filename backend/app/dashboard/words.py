@@ -341,12 +341,12 @@ class WordsService:
         found = in_words(
             view, drawn, told, latest_walk_end(self.db), now, conversations
         )
-        reached = self.reached(view, now)
+        reached, reads = self.reached(view, now)
         return replace(
             found,
             notes=(
                 *found.notes,
-                *(self.keeping_none(view, now) if reached is None else ()),
+                *(self.keeping_none(view, now) if reads else ()),
                 *few(found.measures, found.total_rows),
                 *(() if reached is None else (reached,)),
             ),
@@ -410,31 +410,40 @@ class WordsService:
         )
         return any(one.key == value for one in searched.values)
 
-    def reached(self, view: View, now: datetime) -> str | None:
+    def reached(self, view: View, now: datetime) -> tuple[str | None, bool]:
         """A note where the view's range is one the calls do not reach, or
         one of which fewer quota weeks are known than it names; none where
-        they reach it."""
+        they reach it. Beside it, whether the view reads any call: not where
+        the range reaches none, so that no filter's value is said to keep no
+        row there."""
         catalogue = view.catalogue
         state = view.address.state
         if isinstance(state.time, Preset):
             named = next(one for one in catalogue.ranges if one.key == state.time.key)
             if named.unit is None:
-                return None
+                return None, True
         part = f"t={time_key(state.time)}"
         time = fixed(state.time, catalogue, view.weeks, now)
         if isinstance(time, Preset):
-            return f"{part}: no quota week of it is known, so the view reads no time."
+            return (
+                f"{part}: no quota week of it is known, so the view reads no time.",
+                False,
+            )
         if isinstance(state.time, Preset) and isinstance(time, Weeks):
             named = next(one for one in catalogue.ranges if one.key == state.time.key)
             if len(time.starts) < named.count:
                 return (
                     f"{part}: {len(time.starts)} quota weeks of the {named.count} it "
-                    "names are known, so the view reads those."
+                    "names are known, so the view reads those.",
+                    True,
                 )
         first, last = self.span()
         zone = ZoneInfo(catalogue.zone)
         if first is None or last is None:
-            return f"{part}: no call has been collected yet, so the view reads none."
+            return (
+                f"{part}: no call has been collected yet, so the view reads none.",
+                False,
+            )
         window = window_of(time, catalogue, view.weeks, now) or ()
         if all(
             (end is not None and end <= first) or (start is not None and start > last)
@@ -443,9 +452,10 @@ class WordsService:
             return (
                 f"{part}: no call lies in its range: the calls run from "
                 f"{first.astimezone(zone).isoformat()} to "
-                f"{last.astimezone(zone).isoformat()}."
+                f"{last.astimezone(zone).isoformat()}.",
+                False,
             )
-        return None
+        return None, True
 
     def span(self) -> tuple[datetime | None, datetime | None]:
         """The first and the last moment of the calls, a Turn's where it
