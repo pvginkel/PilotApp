@@ -3709,8 +3709,9 @@ PROJECTS_SURFACE = {
                     "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
                     "default": None,
                     "description": (
-                        "The one project whose things to find: its id, its folder or its"
-                        " token, `project:<id>`. Omit for every project's."
+                        "The one project whose things to find: its id, its folder, a link"
+                        " of Pilot's to it or to a thing of it, or its token, `project:<id>`."
+                        " Omit for every project's."
                     ),
                     "title": "Project",
                 },
@@ -3830,7 +3831,7 @@ PROJECTS_SURFACE = {
             " every thing the words found, and `as_of` is when Pilot last"
             " gathered the fleet's transcripts. Refused, with what is"
             " allowed: words with nothing in them, a `kind` no thing is of,"
-            " with the nearest, and a `project` no id or folder names."
+            " with the nearest, and a `project` no id, folder or link names."
         ),
     ),
     "read_work": (
@@ -5912,6 +5913,7 @@ class TestTheProjectsSurface:
         }
 
         assert sorted(taking) == [
+            "find_work",
             "get_project",
             "list_conversations",
             "list_items",

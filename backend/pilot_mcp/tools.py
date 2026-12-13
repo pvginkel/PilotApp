@@ -1396,8 +1396,9 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
             Field(
                 min_length=1,
                 description=(
-                    "The one project whose things to find: its id, its folder or"
-                    " its token, `project:<id>`. Omit for every project's."
+                    "The one project whose things to find: its id, its folder, a"
+                    " link of Pilot's to it or to a thing of it, or its token,"
+                    " `project:<id>`. Omit for every project's."
                 ),
             ),
         ] = None,
@@ -1416,7 +1417,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         thing the words found, and `as_of` is when Pilot last gathered the
         fleet's transcripts. Refused, with what is allowed: words with
         nothing in them, a `kind` no thing is of, with the nearest, and a
-        `project` no id or folder names."""
+        `project` no id, folder or link names."""
         return _as_counted(await api.find_work(_caller(ctx), words, kind, project))
 
     @mcp.tool()

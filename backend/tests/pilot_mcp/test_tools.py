@@ -5984,6 +5984,37 @@ class TestFindWork:
         )
         _passed_on(gated_routes, result)
 
+    async def test_a_link_narrows_the_search_to_the_project_of_its_folder(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        test_settings: Settings,
+        supper: Supper,
+    ) -> None:
+        """F185.5: a link's draft folder naming its project after Create too,
+        its path read for nothing."""
+        link = f"{test_settings.baseurl}/projects/draft-{supper.recipes.number}/items/1"
+        asked = {"words": "Work", "kind": "psession"}
+
+        by_link, by_slug = await _ask_each(
+            projects_app,
+            "find_work",
+            asked | {"project": link},
+            asked | {"project": supper.recipes.slug},
+        )
+
+        assert not by_link.isError, by_link
+        assert by_link.structuredContent == by_slug.structuredContent
+        assert {
+            thing["project"]["label"] for thing in by_link.structuredContent["things"]
+        } == {"Recipe box"}
+        assert [
+            list(request.url.params.multi_items()) for request, _ in gated_routes.calls
+        ] == [
+            [("words", "Work"), ("kind", "psession"), ("project", link)],
+            [("words", "Work"), ("kind", "psession"), ("project", supper.recipes.slug)],
+        ]
+
     @pytest.mark.parametrize(
         ("arguments", "refusal"),
         [

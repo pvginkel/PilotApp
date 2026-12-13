@@ -1994,8 +1994,9 @@ class FindQuerySchema(BaseModel):
     project: str | None = Field(
         default=None,
         description=(
-            "The things of one project alone: its id, its folder or its token; "
-            "every project's where none is given"
+            "The things of one project alone: its id, its folder, a link of the "
+            "stage's to it or to a thing of it, whose folder names it, or its "
+            "token; every project's where none is given"
         ),
         examples=["recipe-box"],
     )

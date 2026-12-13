@@ -145,7 +145,8 @@ class SearchService:
         self, words: str, kind: str | None = None, project: str | None = None
     ) -> Found:
         """The things `words` finds, of the part `kind` where it is given
-        and of `project`, the project's id, its folder or its token.
+        and of `project`, the project's id, its folder, a link of the
+        stage's or its token.
 
         Raises:
             ValidationException: no words are given, or `kind` names no part
