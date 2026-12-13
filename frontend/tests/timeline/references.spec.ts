@@ -186,6 +186,34 @@ test.describe('A link of Pilot’s own', () => {
     await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(id)}/items/${seq}`));
   });
 
+  test('whose address holds an escape that does not decode is any other link, in an item, its title and a person’s message, and such a quote no quote', async ({
+    people,
+    projects,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Escape'), members: [me.handle!] });
+    const sale = `${origin()}/projects/50%off/items/1`;
+    const lone = `${origin()}/projects/50%/items/1`;
+    const later = linkTo(id, 'items/1%zz');
+    const said = await projects.place(id, { kind: 'notice', title: `Before ${lone}`, text: `Read ${sale}, [the sale](${sale}) and ${later}.\n` });
+    await chats.start(id, `About ${sale} and [that quote](pilot-quote:item/%zz).`);
+    await timeline.open(id);
+
+    const item = timeline.item(said);
+    await expect(references(item.text)).toHaveCount(0);
+    const links = item.text.locator('a');
+    await expect(links).toHaveText([sale, 'the sale', later]);
+    for (const each of await links.all()) await expect(each).toHaveAttribute('target', '_blank');
+    await expect(item.title).toHaveText(`Before ${lone}`);
+    await expect(references(item.title)).toHaveCount(0);
+    await expect(chat.messageTexts).toHaveText(`About ${sale} and that quote.`);
+    await expect(references(chat.messageTexts)).toHaveCount(0);
+    await expect(chat.messageTexts.getByTestId('chat.quote')).toHaveCount(0);
+  });
+
   test('to a block of the same document, `[D2](#D2)`, is the block’s name where its words are its id, other words kept', async ({
     people,
     projects,

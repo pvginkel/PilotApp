@@ -22,7 +22,11 @@ export const NAME = 40;
 /** A link as written in text, the stop of the sentence it ends left off. */
 export const trimLink = (link: string) => link.replace(SENTENCE_STOP, '');
 
-/** Whether `href` is a link of this stage's to a project or a thing of one: a link of Pilot's own. */
+/**
+ * Whether `href` is a link of this stage's to a project or a thing of one, its path one the page can
+ * read: a link of Pilot's own. A path whose escapes do not decode names nothing and goes nowhere in
+ * the page, so it is any other link.
+ */
 export function isOwn(href: string): boolean {
   let url: URL;
   try {
@@ -30,7 +34,17 @@ export function isOwn(href: string): boolean {
   } catch {
     return false;
   }
-  return url.origin === window.location.origin && /^\/projects\/[^/]+/.test(url.pathname);
+  return url.origin === window.location.origin && /^\/projects\/[^/]+/.test(url.pathname) && decodes(url.pathname);
+}
+
+function decodes(path: string): boolean {
+  try {
+    decodeURIComponent(path);
+    return true;
+  } catch (error) {
+    if (error instanceof URIError) return false;
+    throw error;
+  }
 }
 
 /** The pathname, query and fragment of a link of the stage's, which the page goes to. */

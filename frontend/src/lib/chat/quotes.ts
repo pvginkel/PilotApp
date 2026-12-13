@@ -129,7 +129,13 @@ export function parseQuoteHref(href: string): QuoteRef | null {
   const slash = rest.indexOf('/');
   const kind = rest.slice(0, slash);
   if (kind !== 'item' && kind !== 'block' && kind !== 'path') return null;
-  return { kind, id: decodeURIComponent(rest.slice(slash + 1)), label: '' };
+  try {
+    return { kind, id: decodeURIComponent(rest.slice(slash + 1)), label: '' };
+  } catch (error) {
+    // `quotesToLinks` writes no escape that does not decode: such a link is no quote.
+    if (error instanceof URIError) return null;
+    throw error;
+  }
 }
 
 const OPENINGS = ['<quoted_item id="', '<quoted_block id="', '<quoted_path path="'];
