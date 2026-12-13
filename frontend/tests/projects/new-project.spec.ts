@@ -112,6 +112,15 @@ test.describe('The plus', () => {
     await expect(definitionChat.empty).toHaveCount(0);
     await definitionChat.expectWords('');
     await expect(definitionChat.field).toHaveAttribute('aria-readonly', 'true');
+    // While the draft is made the field keeps the focus and takes nothing, typed or composed, as a
+    // phone's keyboard and an IME write.
+    await expect(definitionChat.field).toBeFocused();
+    await page.keyboard.type('And');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'more', selectionStart: 4, selectionEnd: 4 });
+    await cdp.send('Input.insertText', { text: 'more' });
+    // Read once: the draft's own field, empty, soon takes its place.
+    expect(await definitionChat.words()).toBe('');
     await expect(page).toHaveURL('/projects/draft-new');
     expect(await kept()).toEqual({ 'chat/new-project': 'Let us plan the summer trip.' });
     const id = (await created).fields!.project as string;

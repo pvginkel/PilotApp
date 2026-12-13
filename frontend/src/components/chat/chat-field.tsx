@@ -141,15 +141,6 @@ export function ChatField({ value, onChange, onSend, label, placeholder, disable
     if (document.activeElement === element) element.parentElement!.scrollIntoView({ block: 'nearest' });
   }, [value]);
 
-  // While it waits, nothing the browser would edit in it is taken.
-  useEffect(() => {
-    if (!readOnly) return;
-    const element = field.current!;
-    const refuse = (event: Event) => event.preventDefault();
-    element.addEventListener('beforeinput', refuse);
-    return () => element.removeEventListener('beforeinput', refuse);
-  }, [readOnly]);
-
   /** The field as edited: its text told, its chips drawn. */
   const edited = () => {
     const element = field.current!;
@@ -223,7 +214,9 @@ export function ChatField({ value, onChange, onSend, label, placeholder, disable
       <div
         ref={field}
         className="field chat-field"
-        contentEditable={disabled ? false : 'plaintext-only'}
+        contentEditable={blocked ? false : 'plaintext-only'}
+        // While it waits it takes no input of any kind, and keeps the focus.
+        tabIndex={readOnly ? 0 : undefined}
         role="textbox"
         aria-multiline="true"
         aria-label={label}
