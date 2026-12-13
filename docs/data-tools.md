@@ -75,7 +75,8 @@ returning the answer's schema whole so that spectree sends those very bytes. Pas
 the answer's parts in a fixed order, each by the fewest of its last items that bring the answer
 within the budget, else whole, before the next is touched, and each cut names itself in `cut`:
 "rows: the leading rows from rank 6 on, 1 of them, past the answer's 16384 bytes". What a route
-never cuts stands whatever its size, so an answer whose uncut parts pass the budget answers past
+never cuts stands whatever its size: a view whose own parts pass the budget is refused
+([below](#a-view-in-words)), and an answer of another route whose uncut parts pass it answers past
 it. The tools send no `budget`.
 
 ## A view in words
@@ -126,7 +127,13 @@ view read and the answer choosing what it tells. A state with faults is the engi
 
 - `cut`. The cap cuts the leading rows the things did not name, from the last; then the color's
   values, the smallest first; then the markers, the earliest first; then the rows the things named,
-  from the last. The address, the line, the scope, the measures and the notes are never cut.
+  from the last. The address, the line, the scope, the measures and the notes are never cut, so a
+  state whose answer is still past the budget with all of those cut is refused (`capped`), a
+  fault of its `m`, saying how many bytes the view's own parts take and that fewer measures fit:
+
+  ```text
+  - m=cost.sum&…: the view's own parts, its address, its line, its scope, its measures with their definitions and its notes, take 16502 bytes, and no answer cuts them: with every row, value of the color and marker cut, the answer takes 16611, past its 16384. Fewer measures fit.
+  ```
 
 ## The master data
 

@@ -29,7 +29,9 @@ tool's answer holds to.
   rows the things asked for did not name, from the last, then the color's
   values, from the smallest, then the markers, the earliest first, then the
   rows the things named, from the last, and names each cut. The view's own
-  parts are never cut.
+  parts are never cut: a view whose answer is past its budget with all of
+  those cut is refused, saying how many bytes its own parts take and that
+  fewer measures fit.
 - `notes` say what is not wrong but probably not meant: a part dropped, a
   thing asked for that no row holds, a filter's value that keeps no row in
   the view's time and scope with the nearest that would, a median over
@@ -62,7 +64,7 @@ from app.dashboard.lanes import Lane, Lanes, LanesService
 from app.dashboard.planner import Window
 from app.dashboard.planner import window as window_of
 from app.dashboard.reading import READER
-from app.dashboard.refusal import listed, nearest, quoted
+from app.dashboard.refusal import Fault, listed, nearest, quoted, refused
 from app.dashboard.rows import ByRow, Color, Rows, RowsService
 from app.dashboard.rows import Measure as Answered
 from app.dashboard.series import (
@@ -485,7 +487,39 @@ def capped(
     """`found` within `budget` bytes as `size` measures it: the leading rows
     the things asked for did not name cut first, from the last, then the
     color's values, from the smallest, then the markers, the earliest first,
-    then the rows the things named, from the last, each cut named."""
+    then the rows the things named, from the last, each cut named.
+
+    Raises:
+        StateRefusedException: the answer is past `budget` with all of them
+            cut, the view's own parts, which no cut reaches, too large: the
+            refusal says how many bytes they take and that fewer measures
+            fit
+    """
+    answer = _cut(found, budget, size)
+    if (taken := size(answer)) <= budget:
+        return answer
+    own = size(replace(answer, cut=()))
+    raise refused(
+        [
+            Fault(
+                part="&".join(f"m={one.key}" for one in found.measures),
+                kind="m",
+                wrong=(
+                    "the view's own parts, its address, its line, its scope, its "
+                    f"measures with their definitions and its notes, take {own} "
+                    "bytes, and no answer cuts them: with every row, value of the "
+                    f"color and marker cut, the answer takes {taken}, past its "
+                    f"{budget}"
+                ),
+                allowed="Fewer measures fit",
+            )
+        ]
+    )
+
+
+def _cut(
+    found: ViewInWords, budget: int, size: Callable[[ViewInWords], int]
+) -> ViewInWords:
     return within(
         found,
         budget,

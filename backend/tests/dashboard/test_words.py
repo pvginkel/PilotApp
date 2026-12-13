@@ -743,6 +743,37 @@ class TestCapped:
             "markers: the 2 earliest, past the answer's 201 bytes",
         )
 
+    def test_a_view_whose_own_parts_pass_its_budget_is_refused(
+        self, found: ViewInWords
+    ) -> None:
+        with pytest.raises(StateRefusedException) as refusal:
+            capped(
+                found,
+                400,
+                lambda one: self._size(one) + 500 + 10 * len(one.cut),
+            )
+
+        assert refusal.value.message.splitlines() == [
+            "Cannot read the view because its state has 1 fault.",
+            "- m=cost.sum: the view's own parts, its address, its line, its "
+            "scope, its measures with their definitions and its notes, take 500 "
+            "bytes, and no answer cuts them: with every row, value of the color "
+            "and marker cut, the answer takes 530, past its 400. Fewer measures "
+            "fit.",
+            "A measure reads m=<figure>.<aggregate>[.<grain>][(<filter>;…)], "
+            "m=r:<ratio> or m=r:<name>:<measure>/<measure>, as in "
+            "m=cost.median.conversation or m=cost.sum(miss=1).",
+        ]
+
+    def test_an_answer_past_its_budget_only_by_what_it_names_cut_is_refused(
+        self, found: ViewInWords
+    ) -> None:
+        with pytest.raises(StateRefusedException) as refusal:
+            capped(found, 510, lambda one: self._size(one) + 500 + 10 * len(one.cut))
+
+        assert "take 500 bytes" in refusal.value.message
+        assert "the answer takes 530, past its 510" in refusal.value.message
+
     def test_a_leading_row_named_between_those_cut_is_named_as_kept(
         self, service: WordsService, worked: Record
     ) -> None:

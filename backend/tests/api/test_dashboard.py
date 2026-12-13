@@ -1129,6 +1129,27 @@ class TestGetViewInWords:
             f"{budget} bytes"
         ]
 
+    def test_a_view_whose_own_parts_pass_its_budget_is_refused(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        asked = {"state": "t=all&by=call&m=cost.sum&m=calls.count", "rows": "0"}
+        whole = client.get(IN_WORDS, query_string=asked).get_json()
+        assert (whole["rows"], whole["color"], whole["markers"]) == ([], None, None)
+        size = len(json.dumps(whole, separators=(",", ":")).encode())
+
+        response = client.get(IN_WORDS, query_string=asked | {"budget": size - 1})
+
+        assert response.status_code == 400
+        body = response.get_json()
+        assert body["code"] == "STATE_REFUSED"
+        assert body["error"].splitlines()[1] == (
+            "- m=cost.sum&m=calls.count: the view's own parts, its address, its "
+            "line, its scope, its measures with their definitions and its notes, "
+            f"take {size} bytes, and no answer cuts them: with every row, value of "
+            f"the color and marker cut, the answer takes {size}, past its "
+            f"{size - 1}. Fewer measures fit."
+        )
+
     def test_a_series_is_told_by_its_points_with_its_band_and_markers(
         self, client: FlaskClient, worked: Record
     ) -> None:
