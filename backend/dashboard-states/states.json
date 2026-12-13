@@ -2255,7 +2255,7 @@
       "state": "it=event,a%2Cb",
       "refusal": [
         "Cannot read the view because its state has 1 fault.",
-        "- it=event,a%2Cb: \"a,b\" is no event's key. An event's key reads <kind>:<id>, the id of the row that records it.",
+        "- it=event,a%2Cb: \"a,b\" is no event's key. An event's key reads <kind>:<id>, its kind and the event's id.",
         "An item reads it=<grain>,<its key>, as in it=conversation,<id>."
       ]
     },

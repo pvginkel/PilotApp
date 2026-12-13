@@ -22,6 +22,7 @@ from pilot_mcp.api import ENVIRONMENT_HEADER, SESSION_HEADER
 from pilot_mcp.server import PROJECTS_PATH, STORE_PATH, WORK_PATH
 from tests.support.pilot_mcp import (
     BEARER,
+    INSIDE_WORDS,
     PROJECTS_HEADERS,
     PROJECTS_TOKEN,
     TOKEN,
@@ -29,6 +30,7 @@ from tests.support.pilot_mcp import (
     TokenEndpoint,
     http_client,
     mcp_session,
+    texts,
 )
 
 _PATH = {
@@ -2039,8 +2041,130 @@ _NOT_YOURS = (
     " opened is refused in the same words."
 )
 
+_TOKEN = {
+    "description": (
+        "As its token, `<dimension>:<key>`, which `read_work`,"
+        " `read_view`'s `things` and a view's focus take"
+    ),
+    "title": "Token",
+    "type": "string",
+}
+
+_ITS_NAME = {
+    "anyOf": [{"type": "string"}, {"type": "null"}],
+    "description": "Its name; none where it has none",
+    "title": "Name",
+}
+
+_AS_OF = {
+    "anyOf": [{"type": "string"}, {"type": "null"}],
+    "description": (
+        "When Pilot last gathered the fleet's transcripts, with its"
+        " offset: how fresh the figures of their calls are; none before"
+        " the first time"
+    ),
+    "title": "As Of",
+}
+
+_CUT = {
+    "description": (
+        "What the answer left out to stay within 16 KB, in the order it"
+        " was cut, each list from its last entry"
+    ),
+    "items": {"type": "string"},
+    "title": "Cut",
+    "type": "array",
+}
+
+_OPEN = {
+    "anyOf": [{"type": "string"}, {"type": "null"}],
+    "description": "The path of its page in Pilot's app; none where it has none",
+    "title": "Open",
+}
+
+_GROUP = {
+    "description": (
+        "`part`, a part of the work; `attribute`; `time`; or `order`, a"
+        " part along an order"
+    ),
+    "enum": ["part", "attribute", "time", "order"],
+    "title": "Group",
+    "type": "string",
+}
+
+_OF_PROJECT = {
+    "anyOf": [{"$ref": "#/$defs/Named"}, {"type": "null"}],
+    "description": "The project it is of; none where it is of none",
+}
+
+_NAMED = {
+    "description": "A thing or a value, by its token and its name.",
+    "properties": {
+        "token": _TOKEN,
+        "label": {"description": "Its name", "title": "Label", "type": "string"},
+    },
+    "required": ["token", "label"],
+    "title": "Named",
+    "type": "object",
+}
+
+_BASELINE = {
+    "description": "What a figure is set against: its peers' median, quartiles and count.",
+    "properties": {
+        "median": {
+            "description": "The peers' median, the one the dashboard draws",
+            "title": "Median",
+            "type": "number",
+        },
+        "first": {
+            "description": "The peers' first quartile",
+            "title": "First",
+            "type": "number",
+        },
+        "third": {
+            "description": "The peers' third quartile",
+            "title": "Third",
+            "type": "number",
+        },
+        "count": {
+            "description": "How many the peers are",
+            "title": "Count",
+            "type": "integer",
+        },
+        "over": {
+            "description": (
+                "What the peers are, in words, as `3 ended Pilot sessions`: the"
+                " ended things of its kind, and of its role where it has one,"
+                " never the thing itself, one still running or the row of none"
+            ),
+            "title": "Over",
+            "type": "string",
+        },
+    },
+    "required": ["median", "first", "third", "count", "over"],
+    "title": "Baseline",
+    "type": "object",
+}
+
+_VIEW_BY = {
+    "description": "A dimension, by its key, its label and its group.",
+    "properties": {
+        "key": {
+            "description": "What a view's state names it by",
+            "title": "Key",
+            "type": "string",
+        },
+        "label": {"description": "Its label", "title": "Label", "type": "string"},
+        "group": _GROUP,
+    },
+    "required": ["key", "label", "group"],
+    "title": "ViewBy",
+    "type": "object",
+}
+
 # Each tool: its parameters, its result and its description, the words as a
-# session anywhere in the fleet reads them (F150.3 to F150.11).
+# session anywhere in the fleet reads them (F150.3 to F150.11, F150.16 to
+# F150.23).
 PROJECTS_SURFACE = {
     "list_projects": (
         {
@@ -3552,32 +3676,2120 @@ PROJECTS_SURFACE = {
         " closed already succeeds and changes nothing: it stays closed as it was."
         + _NOT_YOURS,
     ),
+    "find_work": (
+        {
+            "properties": {
+                "words": {
+                    "description": (
+                        "A name, a key, a card or a number: every word, the case aside,"
+                        " held by a thing's name or key, or the words a card or a number"
+                        " whole"
+                    ),
+                    "minLength": 1,
+                    "title": "Words",
+                    "type": "string",
+                },
+                "kind": {
+                    "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
+                    "default": None,
+                    "description": (
+                        "The one kind of thing to find, a dimension a view opens on, as"
+                        ' `describe_data("dimensions")` marks with `focus`. Omit for'
+                        " every kind."
+                    ),
+                    "title": "Kind",
+                },
+                "project": {
+                    "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
+                    "default": None,
+                    "description": (
+                        "The one project whose things to find: its id, its folder or its"
+                        " token, `project:<id>`. Omit for every project's."
+                    ),
+                    "title": "Project",
+                },
+            },
+            "required": ["words"],
+            "title": "find_workArguments",
+            "type": "object",
+        },
+        {
+            "$defs": {
+                "FoundThing": {
+                    "description": "A thing the words found.",
+                    "properties": {
+                        "token": _TOKEN,
+                        "kind": {
+                            "description": "The dimension it is a value of, which `kind` takes",
+                            "title": "Kind",
+                            "type": "string",
+                        },
+                        "kind_name": {
+                            "description": "What it is, in words",
+                            "title": "Kind Name",
+                            "type": "string",
+                        },
+                        "name": _ITS_NAME,
+                        "project": _OF_PROJECT,
+                        "state": {
+                            "description": "Whether it still runs or has ended",
+                            "enum": ["running", "ended"],
+                            "title": "State",
+                            "type": "string",
+                        },
+                        "first_call": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "Its first call, with its offset; none where it has none"
+                            ),
+                            "title": "First Call",
+                        },
+                        "last_call": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Its last call, with its offset; none where it has none",
+                            "title": "Last Call",
+                        },
+                        "cost": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": "Its calls' cost, in US dollars; none where it has none",
+                            "title": "Cost",
+                        },
+                        "open": _OPEN,
+                    },
+                    "required": [
+                        "token",
+                        "kind",
+                        "kind_name",
+                        "name",
+                        "project",
+                        "state",
+                        "first_call",
+                        "last_call",
+                        "cost",
+                        "open",
+                    ],
+                    "title": "FoundThing",
+                    "type": "object",
+                },
+                "Named": _NAMED,
+            },
+            "description": "The things of the projects Pilot manages that the words found.",
+            "properties": {
+                "words": {
+                    "description": "The words searched",
+                    "title": "Words",
+                    "type": "string",
+                },
+                "as_of": _AS_OF,
+                "things": {
+                    "description": (
+                        "At most 10: those the words name whole first, then by kind in"
+                        " the order the dimensions list them, each kind's latest begun"
+                        " first"
+                    ),
+                    "items": {"$ref": "#/$defs/FoundThing"},
+                    "title": "Things",
+                    "type": "array",
+                },
+                "total": {
+                    "description": "How many things the words found, those answered and the rest",
+                    "title": "Total",
+                    "type": "integer",
+                },
+                "notes": {
+                    "description": "Where the words found nothing, or more than the answer holds",
+                    "items": {"type": "string"},
+                    "title": "Notes",
+                    "type": "array",
+                },
+                "cut": _CUT,
+            },
+            "required": ["words", "as_of", "things", "total", "notes", "cut"],
+            "title": "FoundWork",
+            "type": "object",
+        },
+        (
+            "Find the things of the projects Pilot manages by their name,"
+            " their card or their number: a project, a session of Pilot's, a"
+            " work item's run by its title or its number among its project's"
+            " items, and a part of the work of any kind a view opens on, of"
+            " one `kind` or one `project` where asked. It reads every"
+            " project's work, whichever project your session works on."
+            " Returns `{words, as_of, things, total, notes, cut}`: at most 10"
+            " things, those the words name whole first, each with its"
+            " `token`, `<dimension>:<key>`, which the other data tools take,"
+            " its `kind`, its name, its project, whether it runs or ended,"
+            " its first and last call with their offset, their cost in US"
+            " dollars, and `open`, its page in Pilot's app; `total` counts"
+            " every thing the words found, and `as_of` is when Pilot last"
+            " gathered the fleet's transcripts. Refused, with what is"
+            " allowed: words with nothing in them, a `kind` no thing is of,"
+            " with the nearest, and a `project` no id or folder names."
+        ),
+    ),
+    "read_work": (
+        {
+            "properties": {
+                "thing": {
+                    "description": (
+                        "The thing as its token, `<dimension>:<key>`, as `find_work`"
+                        " hands it back and a view's focus writes it (e.g."
+                        " `psession:<id>`)"
+                    ),
+                    "minLength": 1,
+                    "title": "Thing",
+                    "type": "string",
+                },
+                "sections": {
+                    "default": [],
+                    "description": (
+                        "The sections to answer, of `now`, `figures`, `timeline` and"
+                        " `problems`. Omit for all four."
+                    ),
+                    "items": {
+                        "enum": ["now", "figures", "timeline", "problems"],
+                        "type": "string",
+                    },
+                    "title": "Sections",
+                    "type": "array",
+                },
+                "gap_min": {
+                    "default": 30,
+                    "description": (
+                        "The shortest gap between two of its calls the timeline names, in"
+                        " minutes. Default: 30."
+                    ),
+                    "minimum": 1,
+                    "title": "Gap Min",
+                    "type": "integer",
+                },
+            },
+            "required": ["thing"],
+            "title": "read_workArguments",
+            "type": "object",
+        },
+        {
+            "$defs": {
+                "Against": {
+                    "description": "A figure against one set of peers.",
+                    "properties": {
+                        "baseline": {"$ref": "#/$defs/Baseline"},
+                        "times": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": (
+                                "The figure's multiple of the peers' median; none on a median of"
+                                " 0"
+                            ),
+                            "title": "Times",
+                        },
+                        "rank": {
+                            "description": "Its rank among the peers and it, the largest first",
+                            "title": "Rank",
+                            "type": "integer",
+                        },
+                        "of": {
+                            "description": "How many the peers and it are",
+                            "title": "Of",
+                            "type": "integer",
+                        },
+                    },
+                    "required": ["baseline", "times", "rank", "of"],
+                    "title": "Against",
+                    "type": "object",
+                },
+                "Baseline": _BASELINE,
+                "Eta": {
+                    "description": (
+                        "The time a work item still takes, as its badge in Pilot's app"
+                        " shows it."
+                    ),
+                    "properties": {
+                        "line": {
+                            "description": (
+                                "The badge in words: the time left, or that the step runs longer"
+                                " than such work usually takes, or that its run marks it as in"
+                                " trouble, after the time left where the badge keeps it"
+                            ),
+                            "title": "Line",
+                            "type": "string",
+                        },
+                        "kind": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The kind of the running step, as its run published it, the first"
+                                " of several; none where it has none"
+                            ),
+                            "title": "Kind",
+                        },
+                    },
+                    "required": ["line", "kind"],
+                    "title": "Eta",
+                    "type": "object",
+                },
+                "Gap": {
+                    "description": "A stretch between two of the thing's calls with none in it.",
+                    "properties": {
+                        "start": {
+                            "description": "The call before it, with its offset",
+                            "title": "Start",
+                            "type": "string",
+                        },
+                        "end": {
+                            "description": "The call that ended it, with its offset",
+                            "title": "End",
+                            "type": "string",
+                        },
+                        "seconds": {
+                            "description": "Its length, in seconds",
+                            "title": "Seconds",
+                            "type": "number",
+                        },
+                        "cause": {
+                            "description": (
+                                "What covers the most of it: `hold`, Pilot held one of the"
+                                " thing's sessions; `ask`, an ask of it was a person's to answer;"
+                                " `wait`, it waited on a card or a time; `ci_build`, a call of it"
+                                " waited on a CI build; or `unknown`"
+                            ),
+                            "enum": ["hold", "ask", "wait", "ci_build", "unknown"],
+                            "title": "Cause",
+                            "type": "string",
+                        },
+                        "detail": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The hold's kind, the ask's document, the wait's title or the"
+                                " build's job and number; none for `unknown`"
+                            ),
+                            "title": "Detail",
+                        },
+                        "before": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The name of the part whose call ended it; none where it has none"
+                            ),
+                            "title": "Before",
+                        },
+                    },
+                    "required": [
+                        "start",
+                        "end",
+                        "seconds",
+                        "cause",
+                        "detail",
+                        "before",
+                    ],
+                    "title": "Gap",
+                    "type": "object",
+                },
+                "Named": _NAMED,
+                "OpenAsks": {
+                    "description": "A document whose asks wait on a person.",
+                    "properties": {
+                        "document": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Its title; none where it has none",
+                            "title": "Document",
+                        },
+                        "asks": {
+                            "description": "How many of its asks are open",
+                            "title": "Asks",
+                            "type": "integer",
+                        },
+                        "since": {
+                            "description": (
+                                "When the first of them came to the person, with its offset"
+                            ),
+                            "title": "Since",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["document", "asks", "since"],
+                    "title": "OpenAsks",
+                    "type": "object",
+                },
+                "Outlier": {
+                    "description": "A part far above its role's usual cost.",
+                    "properties": {
+                        "token": _TOKEN,
+                        "name": _ITS_NAME,
+                        "role": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Its role; none where it has none",
+                            "title": "Role",
+                        },
+                        "cost": {
+                            "description": "Its calls' cost, in US dollars",
+                            "title": "Cost",
+                            "type": "number",
+                        },
+                        "against": {
+                            "$ref": "#/$defs/Against",
+                            "description": "Against the ended parts of its role",
+                        },
+                    },
+                    "required": ["token", "name", "role", "cost", "against"],
+                    "title": "Outlier",
+                    "type": "object",
+                },
+                "RunSteps": {
+                    "description": "The steps a run published.",
+                    "properties": {
+                        "done": {
+                            "description": "How many are done",
+                            "title": "Done",
+                            "type": "integer",
+                        },
+                        "of": {
+                            "description": "How many it listed",
+                            "title": "Of",
+                            "type": "integer",
+                        },
+                        "in_progress": {
+                            "description": "The labels of those in progress, in its list's order",
+                            "items": {"type": "string"},
+                            "title": "In Progress",
+                            "type": "array",
+                        },
+                        "since": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "When the first of those in progress began, with its offset; none"
+                                " where none is"
+                            ),
+                            "title": "Since",
+                        },
+                    },
+                    "required": ["done", "of", "in_progress", "since"],
+                    "title": "RunSteps",
+                    "type": "object",
+                },
+                "RunningRun": {
+                    "description": (
+                        "A run of the thing that still goes: a work item's session or a"
+                        " job."
+                    ),
+                    "properties": {
+                        "token": _TOKEN,
+                        "name": _ITS_NAME,
+                        "steps": {
+                            "anyOf": [{"$ref": "#/$defs/RunSteps"}, {"type": "null"}],
+                            "description": "The steps it published; none where it published none",
+                        },
+                        "eta": {
+                            "anyOf": [{"$ref": "#/$defs/Eta"}, {"type": "null"}],
+                            "description": (
+                                "The time it still takes, as its badge in Pilot's app shows it;"
+                                " none where the app shows none, as no tool estimates"
+                            ),
+                        },
+                        "open": _OPEN,
+                    },
+                    "required": ["token", "name", "steps", "eta", "open"],
+                    "title": "RunningRun",
+                    "type": "object",
+                },
+                "Trouble": {
+                    "description": "A kind of trouble, against the peers' median.",
+                    "properties": {
+                        "key": {
+                            "description": "Its key, as `misses`",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "name": {
+                            "description": "Its name",
+                            "title": "Name",
+                            "type": "string",
+                        },
+                        "definition": {
+                            "description": "What it is",
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                        "count": {
+                            "description": "The thing's, 0 where it has none",
+                            "title": "Count",
+                            "type": "number",
+                        },
+                        "median": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": "The peers' median count; none where it has no peers",
+                            "title": "Median",
+                        },
+                        "amount": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": (
+                                "Its cost, in US dollars; none where the trouble has none"
+                            ),
+                            "title": "Amount",
+                        },
+                        "amount_median": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": "The peers' median cost; none where it has none",
+                            "title": "Amount Median",
+                        },
+                        "by": {
+                            "description": (
+                                "Its count by kind or cause, the most first, where it is split"
+                            ),
+                            "items": {"$ref": "#/$defs/TroubleSplit"},
+                            "title": "By",
+                            "type": "array",
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "name",
+                        "definition",
+                        "count",
+                        "median",
+                        "amount",
+                        "amount_median",
+                        "by",
+                    ],
+                    "title": "Trouble",
+                    "type": "object",
+                },
+                "TroubleSplit": {
+                    "description": "A trouble's share of one kind or cause.",
+                    "properties": {
+                        "label": {
+                            "description": "The kind or the cause",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "count": {
+                            "description": "How many",
+                            "title": "Count",
+                            "type": "number",
+                        },
+                        "amount": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": "Their cost, in US dollars; none where it has none",
+                            "title": "Amount",
+                        },
+                    },
+                    "required": ["label", "count", "amount"],
+                    "title": "TroubleSplit",
+                    "type": "object",
+                },
+                "WorkFigure": {
+                    "description": "A figure of the thing.",
+                    "properties": {
+                        "key": {
+                            "description": (
+                                "The measure as a view's state writes it, or the time's name, as"
+                                " `cost.sum` or `elapsed`"
+                            ),
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "name": {
+                            "description": "Its name",
+                            "title": "Name",
+                            "type": "string",
+                        },
+                        "unit": {
+                            "description": "What it is counted in, as `US dollars` or `seconds`",
+                            "title": "Unit",
+                            "type": "string",
+                        },
+                        "definition": {
+                            "description": "What it is",
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                        "value": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": "The thing's; none where it has none",
+                            "title": "Value",
+                        },
+                        "project": {
+                            "anyOf": [{"$ref": "#/$defs/Against"}, {"type": "null"}],
+                            "description": (
+                                "Against the peers of its project; none where no peer has a"
+                                " value, and for a project"
+                            ),
+                        },
+                        "every": {
+                            "anyOf": [{"$ref": "#/$defs/Against"}, {"type": "null"}],
+                            "description": (
+                                "Against the peers of every project; none where no peer has a"
+                                " value"
+                            ),
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "name",
+                        "unit",
+                        "definition",
+                        "value",
+                        "project",
+                        "every",
+                    ],
+                    "title": "WorkFigure",
+                    "type": "object",
+                },
+                "WorkFigures": {
+                    "description": "The thing's figures, each against its peers'.",
+                    "properties": {
+                        "partial": {
+                            "description": (
+                                "Whether it still runs, so that its figures are partial and grow"
+                            ),
+                            "title": "Partial",
+                            "type": "boolean",
+                        },
+                        "figures": {
+                            "items": {"$ref": "#/$defs/WorkFigure"},
+                            "title": "Figures",
+                            "type": "array",
+                        },
+                        "address": {
+                            "description": (
+                                "The view of the thing among its peers, its time range fixed: the"
+                                " link to give a person"
+                            ),
+                            "title": "Address",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["partial", "figures", "address"],
+                    "title": "WorkFigures",
+                    "type": "object",
+                },
+                "WorkNow": {
+                    "description": "Where the thing stands.",
+                    "properties": {
+                        "state": {
+                            "description": (
+                                "`running`; `held`, Pilot holding one of its sessions; `waiting`,"
+                                " on a person to answer its asks; or `ended`"
+                            ),
+                            "enum": ["running", "held", "waiting", "ended"],
+                            "title": "State",
+                            "type": "string",
+                        },
+                        "since": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "Since when, with its offset: the hold's start, the first open"
+                                " ask's coming to the person, the start of the step in progress"
+                                " or the end; none where none says"
+                            ),
+                            "title": "Since",
+                        },
+                        "held": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The kind of Pilot's hold while it is held, by its code, as"
+                                " `week_halt`; none otherwise"
+                            ),
+                            "title": "Held",
+                        },
+                        "asks": {
+                            "description": (
+                                "The asks a person was handed and has not answered, by document"
+                            ),
+                            "items": {"$ref": "#/$defs/OpenAsks"},
+                            "title": "Asks",
+                            "type": "array",
+                        },
+                        "runs": {
+                            "description": "Its runs that still go, the earliest begun first",
+                            "items": {"$ref": "#/$defs/RunningRun"},
+                            "title": "Runs",
+                            "type": "array",
+                        },
+                        "last_call": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Its last call, with its offset; none where it has none",
+                            "title": "Last Call",
+                        },
+                        "ended_at": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "When it ended, with its offset; none while it runs",
+                            "title": "Ended At",
+                        },
+                        "outcome": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "How it ended, in words; none while it runs or where nothing says"
+                            ),
+                            "title": "Outcome",
+                        },
+                        "address": {
+                            "description": (
+                                "The view of the thing drilled into, by its parts, its time range"
+                                " fixed: the link to give a person"
+                            ),
+                            "title": "Address",
+                            "type": "string",
+                        },
+                    },
+                    "required": [
+                        "state",
+                        "since",
+                        "held",
+                        "asks",
+                        "runs",
+                        "last_call",
+                        "ended_at",
+                        "outcome",
+                        "address",
+                    ],
+                    "title": "WorkNow",
+                    "type": "object",
+                },
+                "WorkPart": {
+                    "description": "A part of the thing one level down.",
+                    "properties": {
+                        "token": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "As its token, `<dimension>:<key>`, which `read_work` takes; none"
+                                " for its calls in no part"
+                            ),
+                            "title": "Token",
+                        },
+                        "name": _ITS_NAME,
+                        "start": {
+                            "description": "Its first call, with its offset",
+                            "title": "Start",
+                            "type": "string",
+                        },
+                        "end": {
+                            "description": "Its last call, with its offset",
+                            "title": "End",
+                            "type": "string",
+                        },
+                        "active": {
+                            "description": (
+                                "The seconds from its first call to its last, less what the thing"
+                                " was held or waited on a person in them"
+                            ),
+                            "title": "Active",
+                            "type": "number",
+                        },
+                        "cost": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": "Its calls' cost, in US dollars",
+                            "title": "Cost",
+                        },
+                        "round": {
+                            "anyOf": [{"type": "integer"}, {"type": "null"}],
+                            "description": (
+                                "Its round among the parts that repeat it; none where none says"
+                            ),
+                            "title": "Round",
+                        },
+                        "outcome": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "How it ended, in words; none while it runs or where nothing says"
+                            ),
+                            "title": "Outcome",
+                        },
+                    },
+                    "required": [
+                        "token",
+                        "name",
+                        "start",
+                        "end",
+                        "active",
+                        "cost",
+                        "round",
+                        "outcome",
+                    ],
+                    "title": "WorkPart",
+                    "type": "object",
+                },
+                "WorkProblems": {
+                    "description": "What is out of the ordinary in the thing.",
+                    "properties": {
+                        "none": {
+                            "description": (
+                                "Whether nothing is: no trouble above its peers' median, or above"
+                                " none where it has no peers, and no part far above"
+                            ),
+                            "title": "None",
+                            "type": "boolean",
+                        },
+                        "over": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "What the peers its troubles are set against are, in words; none"
+                                " where it has none"
+                            ),
+                            "title": "Over",
+                        },
+                        "troubles": {
+                            "items": {"$ref": "#/$defs/Trouble"},
+                            "title": "Troubles",
+                            "type": "array",
+                        },
+                        "outliers": {
+                            "description": (
+                                "Its parts far above their role's usual cost, by the outlier rule"
+                                " the dashboard draws, the furthest first, five at most"
+                            ),
+                            "items": {"$ref": "#/$defs/Outlier"},
+                            "title": "Outliers",
+                            "type": "array",
+                        },
+                        "more": {
+                            "description": "How many more parts are far above",
+                            "title": "More",
+                            "type": "integer",
+                        },
+                        "address": {
+                            "description": (
+                                "The view of its events by kind, its time range fixed: the link"
+                                " to give a person"
+                            ),
+                            "title": "Address",
+                            "type": "string",
+                        },
+                    },
+                    "required": [
+                        "none",
+                        "over",
+                        "troubles",
+                        "outliers",
+                        "more",
+                        "address",
+                    ],
+                    "title": "WorkProblems",
+                    "type": "object",
+                },
+                "WorkTimeline": {
+                    "description": "The thing's parts in time, and its gaps.",
+                    "properties": {
+                        "parts": {
+                            "description": "Its parts, in the order they began",
+                            "items": {"$ref": "#/$defs/WorkPart"},
+                            "title": "Parts",
+                            "type": "array",
+                        },
+                        "gap_min": {
+                            "description": "The shortest gap named, in minutes",
+                            "title": "Gap Min",
+                            "type": "integer",
+                        },
+                        "gaps": {
+                            "description": "Its gaps, the earliest first",
+                            "items": {"$ref": "#/$defs/Gap"},
+                            "title": "Gaps",
+                            "type": "array",
+                        },
+                        "address": {
+                            "description": (
+                                "The view of its parts in lanes, its time range fixed: the link"
+                                " to give a person"
+                            ),
+                            "title": "Address",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["parts", "gap_min", "gaps", "address"],
+                    "title": "WorkTimeline",
+                    "type": "object",
+                },
+            },
+            "description": "The digest of a thing of the projects Pilot manages.",
+            "properties": {
+                "thing": {
+                    "description": (
+                        "As its token, `<dimension>:<key>`, which `read_work`,"
+                        " `read_view`'s `things` and a view's focus take"
+                    ),
+                    "title": "Thing",
+                    "type": "string",
+                },
+                "kind": {
+                    "description": "The dimension it is a value of",
+                    "title": "Kind",
+                    "type": "string",
+                },
+                "kind_name": {
+                    "description": "What it is, in words",
+                    "title": "Kind Name",
+                    "type": "string",
+                },
+                "name": _ITS_NAME,
+                "project": _OF_PROJECT,
+                "as_of": _AS_OF,
+                "now": {"anyOf": [{"$ref": "#/$defs/WorkNow"}, {"type": "null"}]},
+                "figures": {
+                    "anyOf": [{"$ref": "#/$defs/WorkFigures"}, {"type": "null"}],
+                },
+                "timeline": {
+                    "anyOf": [{"$ref": "#/$defs/WorkTimeline"}, {"type": "null"}],
+                },
+                "problems": {
+                    "anyOf": [{"$ref": "#/$defs/WorkProblems"}, {"type": "null"}],
+                },
+                "cut": _CUT,
+            },
+            "required": [
+                "thing",
+                "kind",
+                "kind_name",
+                "name",
+                "project",
+                "as_of",
+                "now",
+                "figures",
+                "timeline",
+                "problems",
+                "cut",
+            ],
+            "title": "WorkDigest",
+            "type": "object",
+        },
+        (
+            "Read how a thing of the projects Pilot manages goes, by its"
+            " token, as `find_work` hands it back: a project, a session of"
+            " Pilot's, a work item's run or a part of its work, of any"
+            " project. It answers how the work goes, why it is slow and"
+            " whether there are problems, in four sections, all of them"
+            " unless `sections` names some. `now`: where it stands, running,"
+            " held by Pilot, waiting on a person's answer or ended, since"
+            " when and on what, each run that still goes with its steps and"
+            " the time it still takes as Pilot's app shows it, its last call,"
+            " and when and how it ended. `figures`: its cost, its calls, the"
+            " time from its first call to its last, held, waited on a person"
+            " and active, its parts and their cost, each against the peers of"
+            " its project and of every project, with their median, quartiles"
+            " and count and what they are in words, a running thing's"
+            " partial. `timeline`: its parts one level down in the order they"
+            " began, and each gap between its calls of `gap_min` minutes or"
+            " more with its cause. `problems`: each kind of trouble against"
+            " its peers' median, and its parts far above their role's usual"
+            " cost; `none` where nothing is out of the ordinary. Returns"
+            " `{thing, kind, kind_name, name, project, as_of, now, figures,"
+            " timeline, problems, cut}`, a section not asked for none, each"
+            " section ending on its `address`, the view of it in the"
+            " dashboard, the link to give a person. Times have their offset"
+            " and a duration is seconds; the answer stays within 16 KB and"
+            " `cut` says what it left out. No tool estimates: where the app"
+            " shows no time left, neither does this. A thing of a kind no"
+            " view opens on, or a key no thing of its kind has, is refused"
+            " with the nearest names and an example of a thing."
+        ),
+    ),
+    "read_view": (
+        {
+            "properties": {
+                "state": {
+                    "description": (
+                        "The view's state as the dashboard's address writes it after"
+                        " `#dash/` (e.g. `t=qw&by=project&m=cost.sum`): one an answer's"
+                        " `address` or a row's `drill` handed back, one of those changed,"
+                        " or one written anew"
+                    ),
+                    "minLength": 1,
+                    "title": "State",
+                    "type": "string",
+                },
+                "things": {
+                    "default": [],
+                    "description": (
+                        "Rows to tell whatever their rank, each a thing's token,"
+                        " `<dimension>:<key>`. Omit for none."
+                    ),
+                    "items": {"type": "string"},
+                    "title": "Things",
+                    "type": "array",
+                },
+                "rows": {
+                    "default": 10,
+                    "description": "The leading rows to tell. Default: 10; 0 for none.",
+                    "minimum": 0,
+                    "title": "Rows",
+                    "type": "integer",
+                },
+            },
+            "required": ["state"],
+            "title": "read_viewArguments",
+            "type": "object",
+        },
+        {
+            "$defs": {
+                "Band": {
+                    "description": (
+                        "A series' band at its last point: the rolling median and"
+                        " quartiles."
+                    ),
+                    "properties": {
+                        "first": {
+                            "description": "The first quartile",
+                            "title": "First",
+                            "type": "number",
+                        },
+                        "median": {
+                            "description": "The median",
+                            "title": "Median",
+                            "type": "number",
+                        },
+                        "third": {
+                            "description": "The third quartile",
+                            "title": "Third",
+                            "type": "number",
+                        },
+                    },
+                    "required": ["first", "median", "third"],
+                    "title": "Band",
+                    "type": "object",
+                },
+                "Baseline": _BASELINE,
+                "ColorValue": {
+                    "description": "A value of the color.",
+                    "properties": {
+                        "token": {
+                            "description": "As `<dimension>:<key>`",
+                            "title": "Token",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "total": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": (
+                                "Its amount of the measure the color splits, over every row"
+                            ),
+                            "title": "Total",
+                        },
+                    },
+                    "required": ["token", "label", "total"],
+                    "title": "ColorValue",
+                    "type": "object",
+                },
+                "Named": _NAMED,
+                "ViewBy": _VIEW_BY,
+                "ViewColor": {
+                    "description": "The color, by its largest values.",
+                    "properties": {
+                        "key": {
+                            "description": "A dimension's key, or `token_kind`",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "measure": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The measure its amounts are of; none where no measure splits by"
+                                " it"
+                            ),
+                            "title": "Measure",
+                        },
+                        "values": {
+                            "description": "Its five largest values, the largest first",
+                            "items": {"$ref": "#/$defs/ColorValue"},
+                            "title": "Values",
+                            "type": "array",
+                        },
+                        "more": {
+                            "description": "How many values it has besides those",
+                            "title": "More",
+                            "type": "integer",
+                        },
+                    },
+                    "required": ["key", "label", "measure", "values", "more"],
+                    "title": "ViewColor",
+                    "type": "object",
+                },
+                "ViewMarker": {
+                    "description": (
+                        "A marker in range: a value first seen, or a role's model or"
+                        " effort changed."
+                    ),
+                    "properties": {
+                        "kind": {
+                            "description": "What it marks",
+                            "title": "Kind",
+                            "type": "string",
+                        },
+                        "at": {
+                            "description": "Its moment, with its offset",
+                            "title": "At",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "What it followed and became",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["kind", "at", "label"],
+                    "title": "ViewMarker",
+                    "type": "object",
+                },
+                "ViewMeasure": {
+                    "description": "A measure of the view, in the view's order.",
+                    "properties": {
+                        "key": {
+                            "description": "The measure as the view's state writes it",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "name": {
+                            "description": "Its name",
+                            "title": "Name",
+                            "type": "string",
+                        },
+                        "unit": {
+                            "description": "What its figures are counted in",
+                            "title": "Unit",
+                            "type": "string",
+                        },
+                        "definition": {
+                            "description": (
+                                "What it is: its figure, its aggregate over its items and the"
+                                " rows its filters keep, or a ratio's numerator and denominator"
+                            ),
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                        "total": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": (
+                                "Its value over every row of the view; none where it has no item"
+                            ),
+                            "title": "Total",
+                        },
+                        "baseline": {
+                            "anyOf": [{"$ref": "#/$defs/Baseline"}, {"type": "null"}],
+                            "description": (
+                                "The peers' median of its rows' values, the one the dashboard"
+                                " draws; none where no peer has a value"
+                            ),
+                        },
+                        "refused": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "Why the view's By refuses it, where it does; its values are then"
+                                " its stand-in's"
+                            ),
+                            "title": "Refused",
+                        },
+                        "stand_in": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The measure answered in its place, as a view's state writes it"
+                            ),
+                            "title": "Stand In",
+                        },
+                        "band": {
+                            "anyOf": [{"$ref": "#/$defs/Band"}, {"type": "null"}],
+                            "description": (
+                                "A series' band at its last point; none where the view draws no"
+                                " band"
+                            ),
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "name",
+                        "unit",
+                        "definition",
+                        "total",
+                        "baseline",
+                        "refused",
+                        "stand_in",
+                        "band",
+                    ],
+                    "title": "ViewMeasure",
+                    "type": "object",
+                },
+                "ViewRow": {
+                    "description": (
+                        "A row of the view: a value of its By, a series' point or a lane."
+                    ),
+                    "properties": {
+                        "token": _TOKEN,
+                        "label": {
+                            "description": "Its label, a time with its offset",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "at": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The instant its value is at, with its offset, where the By's"
+                                " values have one"
+                            ),
+                            "title": "At",
+                        },
+                        "rank": {
+                            "description": "Its place in the view's order, from 1",
+                            "title": "Rank",
+                            "type": "integer",
+                        },
+                        "focus": {
+                            "description": "Whether it holds the view's focus",
+                            "title": "Focus",
+                            "type": "boolean",
+                        },
+                        "marked": {
+                            "description": "Whether every mark of the view holds on it",
+                            "title": "Marked",
+                            "type": "boolean",
+                        },
+                        "values": {
+                            "description": "Each measure's value; none where it has no item here",
+                            "items": {
+                                "anyOf": [{"type": "number"}, {"type": "null"}],
+                            },
+                            "title": "Values",
+                            "type": "array",
+                        },
+                        "times": {
+                            "description": (
+                                "Each value's multiple of its measure's median; none where either"
+                                " is none or the median is 0"
+                            ),
+                            "items": {
+                                "anyOf": [{"type": "number"}, {"type": "null"}],
+                            },
+                            "title": "Times",
+                            "type": "array",
+                        },
+                        "drill": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The view a click on the row gives, an address as `address` is: a"
+                                " call's row opens the dashboard's reader on its conversation;"
+                                " none where the row leads nowhere"
+                            ),
+                            "title": "Drill",
+                        },
+                        "open": _OPEN,
+                        "conversation": {
+                            "anyOf": [{"$ref": "#/$defs/Named"}, {"type": "null"}],
+                            "description": (
+                                "A call's row alone: the conversation it is of, with no text of"
+                                " it"
+                            ),
+                        },
+                        "starts_at": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "Where it lies in time, with its offset: a series' point in order"
+                                " its place on the axis, over time its span's start; a lane its"
+                                " first call"
+                            ),
+                            "title": "Starts At",
+                        },
+                        "ends_at": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "A series' point over time its span's end, exclusive; a lane its"
+                                " last call"
+                            ),
+                            "title": "Ends At",
+                        },
+                    },
+                    "required": [
+                        "token",
+                        "label",
+                        "at",
+                        "rank",
+                        "focus",
+                        "marked",
+                        "values",
+                        "times",
+                        "drill",
+                        "open",
+                        "conversation",
+                        "starts_at",
+                        "ends_at",
+                    ],
+                    "title": "ViewRow",
+                    "type": "object",
+                },
+                "ViewSpan": {
+                    "description": "A span of the time a view reads.",
+                    "properties": {
+                        "start": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Its start, with its offset; none where it is open",
+                            "title": "Start",
+                        },
+                        "end": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "Its end, exclusive, with its offset; none where it is open"
+                            ),
+                            "title": "End",
+                        },
+                    },
+                    "required": ["start", "end"],
+                    "title": "ViewSpan",
+                    "type": "object",
+                },
+            },
+            "description": "What a view of the dashboard of the projects Pilot manages shows.",
+            "properties": {
+                "address": {
+                    "description": (
+                        "The view read, as the dashboard's address writes it, `#dash/`"
+                        " and its state in its normal form, its time range fixed as it"
+                        " stood at the call: the link to give a person, on the"
+                        " dashboard's page in Pilot's app"
+                    ),
+                    "title": "Address",
+                    "type": "string",
+                },
+                "as_of": _AS_OF,
+                "shown": {
+                    "description": "The view in one line of words",
+                    "title": "Shown",
+                    "type": "string",
+                },
+                "presentation": {
+                    "description": (
+                        "How the view draws its rows: `rows` or a `table`; a series in"
+                        " `order` or over `time`, whose rows are its points; or `lanes`,"
+                        " whose rows are its lanes"
+                    ),
+                    "enum": ["rows", "table", "order", "time", "lanes"],
+                    "title": "Presentation",
+                    "type": "string",
+                },
+                "scope": {
+                    "description": (
+                        "What the view keeps and marks, in words: its focus, its drill,"
+                        " its chips"
+                    ),
+                    "items": {"type": "string"},
+                    "title": "Scope",
+                    "type": "array",
+                },
+                "window": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/ViewSpan"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "The time it reads; none for all time, empty for none of it",
+                    "title": "Window",
+                },
+                "by": {"$ref": "#/$defs/ViewBy"},
+                "order": {
+                    "description": "The rows' order, in words",
+                    "title": "Order",
+                    "type": "string",
+                },
+                "measures": {
+                    "items": {"$ref": "#/$defs/ViewMeasure"},
+                    "title": "Measures",
+                    "type": "array",
+                },
+                "rows": {
+                    "description": "The rows asked for, in the view's order",
+                    "items": {"$ref": "#/$defs/ViewRow"},
+                    "title": "Rows",
+                    "type": "array",
+                },
+                "total_rows": {
+                    "description": "The view's rows, those told and the rest",
+                    "title": "Total Rows",
+                    "type": "integer",
+                },
+                "color": {
+                    "anyOf": [{"$ref": "#/$defs/ViewColor"}, {"type": "null"}],
+                    "description": "In lanes, the color their runs are drawn in; none otherwise",
+                },
+                "markers": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/ViewMarker"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": (
+                        "A series' markers in range, the earliest first; none where the"
+                        " view draws none"
+                    ),
+                    "title": "Markers",
+                },
+                "notes": {
+                    "description": (
+                        "What is not wrong but probably not meant: a part dropped, a"
+                        " thing asked for that no row holds, a filter's value that keeps"
+                        " no row with the nearest that would, a median over fewer than"
+                        " five peers or over none, a range the calls do not reach"
+                    ),
+                    "items": {"type": "string"},
+                    "title": "Notes",
+                    "type": "array",
+                },
+                "cut": _CUT,
+            },
+            "required": [
+                "address",
+                "as_of",
+                "shown",
+                "presentation",
+                "scope",
+                "window",
+                "by",
+                "order",
+                "measures",
+                "rows",
+                "total_rows",
+                "color",
+                "markers",
+                "notes",
+                "cut",
+            ],
+            "title": "ViewInWords",
+            "type": "object",
+        },
+        (
+            "Read what a view of the dashboard of the projects Pilot manages"
+            " shows, from its state, every project's work in it: rows or a"
+            " table, a series in order or over time, or lanes. Check a state"
+            " you wrote with it before you show it to a person, and give them"
+            " the answer's `address`, the same view in its normal form, its"
+            " time range fixed. Returns `{address, as_of, shown,"
+            " presentation, scope, window, by, order, measures, rows,"
+            " total_rows, color, markers, notes, cut}`: the view in one line"
+            " of words, its scope, each measure with its definition, its"
+            " total, the median the dashboard draws with what it is over and"
+            " a series' band at its last point, the leading `rows` and the"
+            " `things` asked for, each with its values, their multiple of the"
+            " median, its rank, its `drill`, the view a click on it gives,"
+            " and its page in Pilot's app, the color's five largest values in"
+            " lanes, a series' markers in range, and `notes`, what is not"
+            " wrong but probably not meant. A row of calls names its"
+            " conversation, and its `drill` opens the dashboard's reader on"
+            " it; no answer holds a transcript's text. Times have their"
+            " offset; the answer stays within 16 KB and `cut` says what it"
+            " left out. A state with faults is refused with every fault at"
+            " once, each with its part as written, what is wrong, what is"
+            " allowed there and what was probably meant, and an example of"
+            " each kind of part refused."
+        ),
+    ),
+    "describe_data": (
+        {
+            "properties": {
+                "part": {
+                    "description": (
+                        "`dimensions`, `measures`, `values`, `time` or `views`: the one"
+                        " part to answer"
+                    ),
+                    "enum": ["dimensions", "measures", "values", "time", "views"],
+                    "title": "Part",
+                    "type": "string",
+                },
+                "keys": {
+                    "default": [],
+                    "description": (
+                        "The entries to answer, each by its key, a saved view by its name"
+                        " too and a value as a view's state writes it. Omit for every"
+                        " entry."
+                    ),
+                    "items": {"type": "string"},
+                    "title": "Keys",
+                    "type": "array",
+                },
+                "dimension": {
+                    "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
+                    "default": None,
+                    "description": "`values` alone: the dimension whose values to list",
+                    "title": "Dimension",
+                },
+                "state": {
+                    "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
+                    "default": None,
+                    "description": (
+                        "`values` alone: the view's state whose scope the values are in,"
+                        " as the dashboard's address writes it after `#dash/`. Omit for"
+                        " all time."
+                    ),
+                    "title": "State",
+                },
+                "words": {
+                    "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
+                    "default": None,
+                    "description": (
+                        "`values` alone: words a value's label or key holds, the case"
+                        " aside"
+                    ),
+                    "title": "Words",
+                },
+            },
+            "required": ["part"],
+            "title": "describe_dataArguments",
+            "type": "object",
+        },
+        {
+            "$defs": {
+                "DataDimension": {
+                    "description": "What a view is By, filtered on and colored by.",
+                    "properties": {
+                        "key": {
+                            "description": "What a view's state names it by",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "group": _GROUP,
+                        "definition": {
+                            "description": "What it is",
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                        "focus": {
+                            "description": (
+                                "Whether a value of it is a thing, `<dimension>:<key>`, that a"
+                                " view opens on as `f=` and `read_work` takes"
+                            ),
+                            "title": "Focus",
+                            "type": "boolean",
+                        },
+                        "closed": {
+                            "description": (
+                                "Whether its values are a closed list, which a state names no"
+                                " other value of"
+                            ),
+                            "title": "Closed",
+                            "type": "boolean",
+                        },
+                        "base": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "An order dimension's alone: the part it puts in order",
+                            "title": "Base",
+                        },
+                        "unit": {
+                            "anyOf": [
+                                {
+                                    "enum": ["day", "quota_week"],
+                                    "type": "string",
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "A time dimension's alone: the span one of its values is; none"
+                                " where its values come round again, as a weekday's and an hour's"
+                                " do"
+                            ),
+                            "title": "Unit",
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "label",
+                        "group",
+                        "definition",
+                        "focus",
+                        "closed",
+                        "base",
+                        "unit",
+                    ],
+                    "title": "DataDimension",
+                    "type": "object",
+                },
+                "DataFigure": {
+                    "description": (
+                        "A number of one row: a measure is"
+                        " `<figure>.<aggregate>[.<grain>]`."
+                    ),
+                    "properties": {
+                        "key": {
+                            "description": "What a measure names it by",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "definition": {
+                            "description": "What it is",
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                        "unit": {
+                            "description": "What it is counted in",
+                            "title": "Unit",
+                            "type": "string",
+                        },
+                        "of": {
+                            "description": "The rows it is a number of",
+                            "title": "Of",
+                            "type": "string",
+                        },
+                        "aggregate": {
+                            "description": (
+                                "The aggregate a measure of it takes where it names none"
+                            ),
+                            "title": "Aggregate",
+                            "type": "string",
+                        },
+                        "aggregates": {
+                            "description": "The aggregates a measure of it takes",
+                            "items": {"type": "string"},
+                            "title": "Aggregates",
+                            "type": "array",
+                        },
+                        "grains": {
+                            "description": "The grains a measure of it takes",
+                            "items": {"type": "string"},
+                            "title": "Grains",
+                            "type": "array",
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "label",
+                        "definition",
+                        "unit",
+                        "of",
+                        "aggregate",
+                        "aggregates",
+                        "grains",
+                    ],
+                    "title": "DataFigure",
+                    "type": "object",
+                },
+                "DataGrain": {
+                    "description": "What a measure's items are: a part, or a row of its own.",
+                    "properties": {
+                        "key": {
+                            "description": "What a measure names it by",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "one": {
+                            "description": "The noun of one item",
+                            "title": "One",
+                            "type": "string",
+                        },
+                        "many": {
+                            "description": "The noun of several",
+                            "title": "Many",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["key", "one", "many"],
+                    "title": "DataGrain",
+                    "type": "object",
+                },
+                "DataQuickFilter": {
+                    "description": "A filter kept under a key, which a view turns on in `b=`.",
+                    "properties": {
+                        "key": {
+                            "description": "What `b=` names it by",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "note": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "A line of explanation shown with it",
+                            "title": "Note",
+                        },
+                        "condition": {
+                            "description": (
+                                "The chip it applies, as a view's state writes it after `c=`"
+                            ),
+                            "title": "Condition",
+                            "type": "string",
+                        },
+                        "marks": {
+                            "description": (
+                                "Whether it marks what the chip keeps rather than filters to it"
+                            ),
+                            "title": "Marks",
+                            "type": "boolean",
+                        },
+                        "amount": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The figure shown summed beside its count; none for none"
+                            ),
+                            "title": "Amount",
+                        },
+                        "address": {
+                            "description": (
+                                "The view with it on, `#dash/` and its state in its normal form"
+                            ),
+                            "title": "Address",
+                            "type": "string",
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "label",
+                        "note",
+                        "condition",
+                        "marks",
+                        "amount",
+                        "address",
+                    ],
+                    "title": "DataQuickFilter",
+                    "type": "object",
+                },
+                "DataQuotaWeek": {
+                    "description": (
+                        "A quota week, from one reset of the subscription's weekly window"
+                        " to the next."
+                    ),
+                    "properties": {
+                        "key": {
+                            "description": (
+                                "What a view's state names it by, `t=wk,<key>`: the instant it"
+                                " starts"
+                            ),
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": (
+                                "Its ISO week, or the date it starts on where it was cut short"
+                                " with no Thursday in it; two weeks may share one"
+                            ),
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "starts_at": {
+                            "description": "When it starts, with its offset",
+                            "title": "Starts At",
+                            "type": "string",
+                        },
+                        "ends_at": {
+                            "description": "When it ends, exclusive, with its offset",
+                            "title": "Ends At",
+                            "type": "string",
+                        },
+                        "running": {
+                            "description": "Whether it is the running week, the latest",
+                            "title": "Running",
+                            "type": "boolean",
+                        },
+                    },
+                    "required": ["key", "label", "starts_at", "ends_at", "running"],
+                    "title": "DataQuotaWeek",
+                    "type": "object",
+                },
+                "DataRatio": {
+                    "description": (
+                        "Two measures, the first over the second, which a measure names"
+                        " `r:<key>`."
+                    ),
+                    "properties": {
+                        "key": {
+                            "description": "What a measure names it by, after `r:`",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "definition": {
+                            "description": "What it is, and its two sides",
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                        "unit": {
+                            "description": "What it is counted in",
+                            "title": "Unit",
+                            "type": "string",
+                        },
+                        "numerator": {
+                            "description": "A measure, as a view's state writes it",
+                            "title": "Numerator",
+                            "type": "string",
+                        },
+                        "denominator": {
+                            "description": "A measure, as a view's state writes it",
+                            "title": "Denominator",
+                            "type": "string",
+                        },
+                    },
+                    "required": [
+                        "key",
+                        "label",
+                        "definition",
+                        "unit",
+                        "numerator",
+                        "denominator",
+                    ],
+                    "title": "DataRatio",
+                    "type": "object",
+                },
+                "DataSavedView": {
+                    "description": "A view kept under a name, for everyone.",
+                    "properties": {
+                        "name": {
+                            "description": "Its name",
+                            "title": "Name",
+                            "type": "string",
+                        },
+                        "key": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "A view of Pilot's or the workflow's own key; none for one a"
+                                " person saved"
+                            ),
+                            "title": "Key",
+                        },
+                        "origin": {
+                            "description": "Whose it is: Pilot's own, the workflow's or a person's",
+                            "enum": ["pilot", "workflow", "person"],
+                            "title": "Origin",
+                            "type": "string",
+                        },
+                        "note": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "A line of explanation shown with it",
+                            "title": "Note",
+                        },
+                        "address": {
+                            "description": (
+                                "Its address, `#dash/` and its state in its normal form, as it"
+                                " was saved"
+                            ),
+                            "title": "Address",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["name", "key", "origin", "note", "address"],
+                    "title": "DataSavedView",
+                    "type": "object",
+                },
+                "DataValue": {
+                    "description": "One value of a dimension in a view's scope.",
+                    "properties": {
+                        "token": {
+                            "description": (
+                                "The value as `<dimension>:<key>`, the key as a view's state"
+                                " writes it"
+                            ),
+                            "title": "Token",
+                            "type": "string",
+                        },
+                        "label": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Its label; none where the key is its own, as a date's",
+                            "title": "Label",
+                        },
+                        "count": {
+                            "description": (
+                                "The rows that hold it in the scope; 0 for a value of a closed"
+                                " list that none holds"
+                            ),
+                            "title": "Count",
+                            "type": "integer",
+                        },
+                        "cost": {
+                            "anyOf": [{"type": "number"}, {"type": "null"}],
+                            "description": (
+                                "Their cost, in US dollars; none where its rows have no cost"
+                            ),
+                            "title": "Cost",
+                        },
+                        "definition": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "What it is, where its closed list says; none otherwise",
+                            "title": "Definition",
+                        },
+                    },
+                    "required": ["token", "label", "count", "cost", "definition"],
+                    "title": "DataValue",
+                    "type": "object",
+                },
+                "Defined": {
+                    "description": "An entry by its key, its label and what it is.",
+                    "properties": {
+                        "key": {
+                            "description": "What a view's state names it by",
+                            "title": "Key",
+                            "type": "string",
+                        },
+                        "label": {
+                            "description": "Its label",
+                            "title": "Label",
+                            "type": "string",
+                        },
+                        "definition": {
+                            "description": "What it is",
+                            "title": "Definition",
+                            "type": "string",
+                        },
+                    },
+                    "required": ["key", "label", "definition"],
+                    "title": "Defined",
+                    "type": "object",
+                },
+                "ViewBy": _VIEW_BY,
+            },
+            "description": "One part of the master data a view's state is written from.",
+            "properties": {
+                "part": {
+                    "description": "The part answered",
+                    "enum": ["dimensions", "measures", "values", "time", "views"],
+                    "title": "Part",
+                    "type": "string",
+                },
+                "as_of": _AS_OF,
+                "dimensions": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataDimension"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`dimensions`: in their groups, in the order a view lists them",
+                    "title": "Dimensions",
+                },
+                "markers": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/Defined"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": (
+                        "`dimensions`: the kinds of marker a series draws, as `mk=` names"
+                        " them"
+                    ),
+                    "title": "Markers",
+                },
+                "figures": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataFigure"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`measures`: the figures",
+                    "title": "Figures",
+                },
+                "aggregates": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/Defined"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`measures`: the aggregates",
+                    "title": "Aggregates",
+                },
+                "grains": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataGrain"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`measures`: the grains",
+                    "title": "Grains",
+                },
+                "ratios": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataRatio"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`measures`: the ratios built in, then those kept under a name",
+                    "title": "Ratios",
+                },
+                "dimension": {
+                    "anyOf": [{"$ref": "#/$defs/ViewBy"}, {"type": "null"}],
+                    "description": "`values`: the dimension listed",
+                },
+                "address": {
+                    "anyOf": [{"type": "string"}, {"type": "null"}],
+                    "description": (
+                        "`values`: the view whose scope was read, `#dash/` and its state"
+                        " in its normal form, its time range fixed as it stood at the"
+                        " call"
+                    ),
+                    "title": "Address",
+                },
+                "values": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataValue"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": (
+                        "`values`: the largest cost first, else the most rows, a time's"
+                        " in their order, then a closed list's values none holds; at most"
+                        " 200"
+                    ),
+                    "title": "Values",
+                },
+                "total": {
+                    "anyOf": [{"type": "integer"}, {"type": "null"}],
+                    "description": (
+                        "`values`: the values the words keep, those answered and the rest"
+                    ),
+                    "title": "Total",
+                },
+                "ranges": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/Defined"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`time`: the ranges a view's state names, `t=<key>`",
+                    "title": "Ranges",
+                },
+                "quota_weeks": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataQuotaWeek"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`time`: every quota week known, newest first",
+                    "title": "Quota Weeks",
+                },
+                "zone": {
+                    "anyOf": [{"type": "string"}, {"type": "null"}],
+                    "description": (
+                        "`time`: the zone a range's dates, `t=c,<from>,<to>`, are read in"
+                    ),
+                    "title": "Zone",
+                },
+                "saved_views": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataSavedView"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": (
+                        "`views`: Pilot's own and the workflow's, then those a person"
+                        " saved, each by name"
+                    ),
+                    "title": "Saved Views",
+                },
+                "quick_filters": {
+                    "anyOf": [
+                        {
+                            "items": {"$ref": "#/$defs/DataQuickFilter"},
+                            "type": "array",
+                        },
+                        {"type": "null"},
+                    ],
+                    "description": "`views`: in the order they were made",
+                    "title": "Quick Filters",
+                },
+                "notes": {
+                    "description": (
+                        "A note for each key that names no entry, with the nearest that"
+                        " would, and for each part of the values' state dropped"
+                    ),
+                    "items": {"type": "string"},
+                    "title": "Notes",
+                    "type": "array",
+                },
+                "cut": _CUT,
+            },
+            "required": [
+                "part",
+                "as_of",
+                "dimensions",
+                "markers",
+                "figures",
+                "aggregates",
+                "grains",
+                "ratios",
+                "dimension",
+                "address",
+                "values",
+                "total",
+                "ranges",
+                "quota_weeks",
+                "zone",
+                "saved_views",
+                "quick_filters",
+                "notes",
+                "cut",
+            ],
+            "title": "MasterData",
+            "type": "object",
+        },
+        (
+            "Describe the data of the projects Pilot manages that a view's"
+            " state is written from, one part at a call, so that you write a"
+            " state from what is there now. `dimensions`: what a view is By,"
+            " filtered on and colored by, each defined, `focus` where its"
+            " values are things `read_work` reads, and the kinds of marker a"
+            " series draws. `measures`: the figures with the aggregates and"
+            " grains each takes, the aggregates, the grains and the ratios,"
+            " each defined. `values`: one `dimension`'s values in the scope"
+            " of a view's `state`, all time where none is given, searched by"
+            " `words`, each as a token with how many rows hold it and their"
+            " cost. `time`: the ranges a state names and the quota weeks,"
+            " each by its key. `views`: the saved views and the quick"
+            " filters, each with its address. `keys` narrows a part to the"
+            " entries named. Returns `{part, as_of, …, notes, cut}`, the"
+            " fields of the part asked for set and every other part's none:"
+            " `notes` names a key that names nothing, with the nearest that"
+            " would, and `cut` what the answer left out to stay within 16 KB."
+            " Refused, with what is allowed: the values with no dimension or"
+            " one there is not, a `dimension`, `state` or `words` on another"
+            " part, and a `state` with faults, every fault named."
+        ),
+    ),
 }
 
 PROJECTS_INSTRUCTIONS = (
     "Pilot, the project manager, and its projects. These tools read a project"
-    " Pilot manages, its documents and its items, and the index of where each"
-    " repository of the fleet sits, start a project, and talk to Pilot about"
-    " one. Load the skill `kubecoder:pilot-usage` before you use them: it maps a"
-    " project's files and says which of them answers which question."
+    " Pilot manages, its documents and its items, what the projects' work cost"
+    " and how it went, and the index of where each repository of the fleet"
+    " sits, start a project, and talk to Pilot about one. Load the skill"
+    " `kubecoder:pilot-usage` before you use them: it maps a project's files"
+    " and says which of them answers which question."
 )
-
-_INSIDE_WORDS = re.compile(r"\b(brain|stor(e|es|ed|ing)|record\w*|trees?)\b", re.I)
-"""Pilot's own words for its inside, which mean nothing outside it (F150.3)."""
 
 _FLEETS = "find_repositories"
 """The tool that reads the fleet's repositories, not Pilot's projects."""
-
-
-def _texts(value: Any) -> list[str]:
-    """Every string of a schema: its descriptions, titles and names."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [text for key, item in value.items() for text in [key, *_texts(item)]]
-    if isinstance(value, list):
-        return [text for item in value for text in _texts(item)]
-    return []
 
 
 @pytest.mark.anyio
@@ -3648,9 +5860,10 @@ class TestTheProjectsSurface:
 
         assert opening == (
             "Pilot, the project manager, and its projects. These tools read a"
-            " project Pilot manages, its documents and its items, and the index"
-            " of where each repository of the fleet sits, start a project, and"
-            " talk to Pilot about one."
+            " project Pilot manages, its documents and its items, what the"
+            " projects' work cost and how it went, and the index of where each"
+            " repository of the fleet sits, start a project, and talk to Pilot"
+            " about one."
         )
         assert skill.startswith("`kubecoder:pilot-usage`")
 
@@ -3676,9 +5889,9 @@ class TestTheProjectsSurface:
     def test_the_words_are_the_outsides(self) -> None:
         said = [PROJECTS_INSTRUCTIONS]
         for arguments, result, description in PROJECTS_SURFACE.values():
-            said += [description, *_texts(arguments), *_texts(result)]
+            said += [description, *texts(arguments), *texts(result)]
 
-        assert [text for text in said if _INSIDE_WORDS.search(text)] == []
+        assert [text for text in said if INSIDE_WORDS.search(text)] == []
 
     def test_the_callers_two_headers_are_pinned(self) -> None:
         """The operator's entry in `~/.claude.json` is written against them

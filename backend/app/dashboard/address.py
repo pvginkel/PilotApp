@@ -169,8 +169,8 @@ class AddressService:
         notes = checked.notes
         if not found:
             notes += (
-                f"f={focus.dimension}: the record holds nothing of it yet, so the "
-                "view takes all time.",
+                f"f={focus.dimension}: it has no calls yet, so the view takes all "
+                "time.",
             )
         whole = next(
             time_range.key for time_range in catalogue.ranges if time_range.unit is None

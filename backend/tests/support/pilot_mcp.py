@@ -4,6 +4,7 @@ answered by the test app's own routes, in the test's database session; the
 projects surface with its token endpoint, a fake of Keycloak's."""
 
 import asyncio
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -59,9 +60,24 @@ TOKEN_URL = "https://auth.example.com/realms/test/protocol/openid-connect/token"
 CLIENT_ID = "pilot-test-service"
 CLIENT_SECRET = "client-secret-of-the-suite"
 
+INSIDE_WORDS = re.compile(r"\b(brain|stor(e|es|ed|ing)|record\w*|trees?)\b", re.I)
+"""Pilot's own words for its inside, which mean nothing outside it (F150.3)."""
+
 _MCP_URL = "http://pilot-mcp.test"
 
 _NOT_FORWARDED = ("host", "content-length")
+
+
+def texts(value: Any) -> list[str]:
+    """Every string of a schema or an answer: its descriptions, titles, names
+    and values."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for key, item in value.items() for text in [key, *texts(item)]]
+    if isinstance(value, list):
+        return [text for item in value for text in texts(item)]
+    return []
 
 
 def running_session(

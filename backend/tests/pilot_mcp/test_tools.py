@@ -2,12 +2,15 @@
 (F86) driven through a real MCP client to the API's routes: each one REST call
 under the caller's bearer as it came, its answer the route's, and the route's
 refusal the tool's error, its reason whole. And `pilot-projects`' (F150.5 to
-F150.9, F173.4), each one REST call to a route under `/api/`, behind the
-sign-in gate, under the service user's token and never the caller's bearer
-(F150.13)."""
+F150.9, F150.16 to F150.23, F173.4), each one REST call to a route under
+`/api/`, behind the sign-in gate, under the service user's token and never the
+caller's bearer (F150.13); its data tools on the invented scenario, their
+answers, baselines and addresses and their refusals' texts pinned (F122.6)."""
 
 import json
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from typing import Any
@@ -16,6 +19,8 @@ import httpx
 import pytest
 from dependency_injector import providers
 from flask import Flask
+from pilot_scenario import SCENARIO, Builder
+from pilot_scenario.scenario import HALVING
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 from starlette.applications import Starlette
@@ -86,6 +91,7 @@ from tests.support.pilot_mcp import (
     BEARER,
     CALLER_ENVIRONMENT,
     CALLER_SESSION,
+    INSIDE_WORDS,
     PROJECTS_HEADERS,
     PROJECTS_TOKEN,
     ApiRoutes,
@@ -98,6 +104,7 @@ from tests.support.pilot_mcp import (
     mcp_session,
     running_session,
     service_token,
+    texts,
 )
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
@@ -4299,6 +4306,10 @@ class TestStartProject:
         ("find_files", {"path_pattern": "**"}),
         ("read_file", {"path": "reference.json"}),
         ("find_repositories", {}),
+        ("find_work", {"words": "stew"}),
+        ("read_work", {"thing": "project:1"}),
+        ("read_view", {"state": "t=all"}),
+        ("describe_data", {"part": "time"}),
     ],
 )
 async def test_each_read_is_one_call_under_the_minted_token_with_the_callers_headers(
@@ -5614,3 +5625,1057 @@ class TestLoadWorkflowViews:
         assert result.isError
         assert gated_routes.calls == []
         assert token_endpoint.forms == []
+
+
+SUPPER_UNTIL = datetime(2026, 11, 12, 11, 30, tzinfo=UTC)
+"""The invented scenario's last moment, in quota week 46."""
+
+GATHERED = SUPPER_UNTIL + timedelta(minutes=5)
+"""The collector's last walk."""
+
+AS_OF = "2026-11-12T12:35:00+01:00"
+
+_ITS_SESSION_ALONE = replace(
+    SCENARIO, units=(), sessions=(replace(HALVING, unit=None),)
+)
+"""The scenario's Pilot session alone, in no unit of work."""
+
+
+@dataclass(frozen=True)
+class Supper:
+    """The invented scenario on two projects: `recipes` holds the whole of
+    it, its Pilot session `halving` with its main thread `thread`, and a
+    second run of that session, `again`; `club` holds a third run, `clubs`.
+    The errand and its leg, the stew, are `recipes`' alone, and the gears'
+    thread, run by hand, is the adopted project `rides`'."""
+
+    recipes: Project
+    club: Project
+    rides: Project
+    halving: models.Session
+    again: models.Session
+    clubs: models.Session
+    thread: models.Transcript
+    errand: models.WorkUnit
+    stew: models.WorkUnit
+
+
+@pytest.fixture
+def supper(
+    container: ServiceContainer, session: DbSession, person: User, service_user: User
+) -> Supper:
+    """The scenario written at `SUPPER_UNTIL`, its last walk `GATHERED`,
+    committed, so that a refused call's rollback keeps it."""
+    made = container.test_data_service()
+    recipes = made.project(
+        InventedProjectCreateSchema(name="Recipe box", members=[person.handle])
+    )
+    club = made.project(
+        InventedProjectCreateSchema(name="Supper club", members=[person.handle])
+    )
+    runs = []
+    threads = []
+    for scenario, project in (
+        (SCENARIO, recipes),
+        (replace(_ITS_SESSION_ALONE, name="supper-again"), recipes),
+        (replace(_ITS_SESSION_ALONE, name="supper-club"), club),
+    ):
+        built = Builder(scenario, SUPPER_UNTIL)
+        threads += container.scenario_service().write(built, {"recipe-box": project.id})
+        [run] = built.runs()
+        runs.append(
+            session.scalars(
+                select(models.Session).where(
+                    models.Session.conversation_id == run.conversation
+                )
+            ).one()
+        )
+    session.add(models.Walk(ended_at=GATHERED))
+    session.commit()
+    units = {unit.title: unit for unit in session.scalars(select(models.WorkUnit))}
+    rides = session.scalars(
+        select(Project).where(Project.state_code == ProjectState.ADOPTED)
+    ).one()
+    return Supper(
+        recipes,
+        club,
+        rides,
+        *runs,
+        threads[0],
+        units["Scale the recipes"],
+        units["Halve the stew"],
+    )
+
+
+def _token(dimension: str, value: object) -> str:
+    return f"{dimension}:{value}"
+
+
+def _query(routes: ApiRoutes) -> tuple[str, list[tuple[str, str]]]:
+    """The path of the one call the tool made, and its query's values in
+    their order."""
+    [(request, answer)] = routes.calls
+    assert request.method == "GET"
+    return request.url.path, list(request.url.params.multi_items())
+
+
+def _passed_on(routes: ApiRoutes, result: Any) -> None:
+    """The tool's answer is its route's, as the route words it."""
+    [(_, answer)] = routes.calls
+    assert answer.status_code == 200
+    assert result.structuredContent == answer.json()
+
+
+@pytest.mark.anyio
+class TestFindWork:
+    """`find_work` (F150.18), on the invented scenario: things found by their
+    name, their card or their number, of every project."""
+
+    async def test_a_thing_is_found_by_its_name_through_one_call_to_its_route(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        token_endpoint: TokenEndpoint,
+        supper: Supper,
+    ) -> None:
+        result = await _ask(projects_app, "find_work", {"words": "Halve the stew"})
+
+        assert not result.isError, result
+        assert result.structuredContent == {
+            "words": "Halve the stew",
+            "as_of": AS_OF,
+            "things": [
+                {
+                    "token": _token("leg", supper.stew.id),
+                    "kind": "leg",
+                    "kind_name": "Leg",
+                    "name": "Halve the stew",
+                    "project": {
+                        "token": _token("project", supper.recipes.id),
+                        "label": "Recipe box",
+                    },
+                    "state": "ended",
+                    "first_call": "2026-11-12T12:14:07+01:00",
+                    "last_call": "2026-11-12T12:17:29+01:00",
+                    "cost": 0.6503,
+                    "open": None,
+                }
+            ],
+            "total": 1,
+            "notes": [],
+            "cut": [],
+        }
+        assert _query(gated_routes) == (
+            "/api/dashboard/things",
+            [("words", "Halve the stew")],
+        )
+        _passed_on(gated_routes, result)
+        [(request, _)] = gated_routes.calls
+        [minted] = token_endpoint.minted
+        assert request.headers["authorization"] == f"Bearer {minted}"
+
+    async def test_a_kind_and_a_project_narrow_the_search(
+        self, projects_app: Starlette, gated_routes: ApiRoutes, supper: Supper
+    ) -> None:
+        result = await _ask(
+            projects_app,
+            "find_work",
+            {"words": "Work", "kind": "psession", "project": supper.recipes.slug},
+        )
+
+        assert not result.isError, result
+        assert sorted(
+            (thing["token"], thing["project"]["label"])
+            for thing in result.structuredContent["things"]
+        ) == sorted(
+            [
+                (_token("psession", supper.again.id), "Recipe box"),
+                (_token("psession", supper.halving.id), "Recipe box"),
+            ]
+        )
+        assert _query(gated_routes) == (
+            "/api/dashboard/things",
+            [("words", "Work"), ("kind", "psession"), ("project", supper.recipes.slug)],
+        )
+        _passed_on(gated_routes, result)
+
+    @pytest.mark.parametrize(
+        ("arguments", "refusal"),
+        [
+            (
+                {"words": " "},
+                "Cannot find work because no words are given: a name, a card or"
+                ' a number, as in find_work("Scale the recipes").',
+            ),
+            (
+                {"words": "stew", "kind": "erand"},
+                'Cannot find work of the kind "erand" because no thing is of that'
+                ' kind. Did you mean "errand"? The kinds are "project",'
+                ' "psession", "errand" and "leg"; describe_data("dimensions")'
+                " defines each, its focus true.",
+            ),
+            (
+                {"words": "stew", "project": "nowhere"},
+                "Project nowhere was not found",
+            ),
+        ],
+        ids=["blank-words", "a-kind-no-thing-is-of", "a-project-nothing-names"],
+    )
+    async def test_a_refusal_is_its_routes_reason_whole(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        supper: Supper,
+        arguments: dict[str, Any],
+        refusal: str,
+    ) -> None:
+        result = await _ask(projects_app, "find_work", arguments)
+
+        assert error_text(result) == f"Error executing tool find_work: {refusal}"
+        assert error_text(result) == _refusal(gated_routes, "find_work")
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            {},
+            {"words": ""},
+            {"words": "stew", "kind": ""},
+            {"words": "stew", "project": ""},
+        ],
+        ids=["no-words", "empty-words", "an-empty-kind", "an-empty-project"],
+    )
+    async def test_arguments_the_route_would_refuse_are_refused_without_calling_it(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        token_endpoint: TokenEndpoint,
+        arguments: dict[str, Any],
+    ) -> None:
+        result = await _ask(projects_app, "find_work", arguments)
+
+        assert result.isError
+        assert gated_routes.calls == []
+        assert token_endpoint.forms == []
+
+
+def _its_turn(session: DbSession, run: models.Session) -> str:
+    return _token(
+        "pturn", session.scalars(select(Turn.id).where(Turn.session_id == run.id)).one()
+    )
+
+
+@pytest.mark.anyio
+class TestReadWork:
+    """`read_work` (F150.19, F150.23), on the invented scenario: the digest of
+    a thing of any kind, its figures against its project's peers and every
+    project's, each section ending on its address."""
+
+    async def test_the_digest_is_read_through_one_call_to_its_route(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        session: DbSession,
+        supper: Supper,
+    ) -> None:
+        thing = _token("psession", supper.halving.id)
+        entry = (
+            f"&dr=project:{supper.recipes.id}@project&dr={thing}@psession"
+            f"&col=none&f={thing}"
+        )
+        week = "#dash/t=wk,2026-11-12T10%3A00%3A00Z"
+
+        result = await _ask(projects_app, "read_work", {"thing": thing})
+
+        assert not result.isError, result
+        digest = result.structuredContent
+        assert {key: digest[key] for key in digest if key not in SECTIONS} == {
+            "thing": thing,
+            "kind": "psession",
+            "kind_name": "Pilot session",
+            "name": "Work",
+            "project": {
+                "token": _token("project", supper.recipes.id),
+                "label": "Recipe box",
+            },
+            "as_of": AS_OF,
+            "cut": [],
+        }
+        assert digest["now"] == {
+            "state": "ended",
+            "since": "2026-11-12T12:17:32+01:00",
+            "held": None,
+            "asks": [],
+            "runs": [],
+            "last_call": "2026-11-12T12:17:29+01:00",
+            "ended_at": "2026-11-12T12:17:32+01:00",
+            "outcome": "ended",
+            "address": f"{week}&by=pturn&m=cost.sum&m=misses.sum{entry}",
+        }
+        figures = digest["figures"]
+        assert figures["partial"] is False
+        assert figures["figures"][0] == {
+            "key": "cost.sum",
+            "name": "Cost (sum)",
+            "unit": "US dollars",
+            "definition": (
+                "A Call's tokens of each kind at the Price in force when it ran,"
+                " in US dollars; an estimate's is its Turn's own reported cost."
+                " Sum over the calls: the items' figures added up."
+            ),
+            "value": 0.6503,
+            "project": {
+                "baseline": {
+                    "median": 0.6503,
+                    "first": 0.6503,
+                    "third": 0.6503,
+                    "count": 1,
+                    "over": "1 ended Pilot session",
+                },
+                "times": 1.0,
+                "rank": 1,
+                "of": 2,
+            },
+            "every": {
+                "baseline": {
+                    "median": 0.6503,
+                    "first": 0.6503,
+                    "third": 0.6503,
+                    "count": 2,
+                    "over": "2 ended Pilot sessions",
+                },
+                "times": 1.0,
+                "rank": 1,
+                "of": 3,
+            },
+        }
+        assert [figure["key"] for figure in figures["figures"]] == [
+            "cost.sum",
+            "calls.count",
+            "elapsed",
+            "held",
+            "waited_on_person",
+            "active",
+            "miss_cost.sum",
+            "r:rework_share",
+            "ctx.max",
+            "calls.count.pturn",
+            "cost.mean.pturn",
+        ]
+        assert figures["address"] == (
+            "#dash/t=all&by=psession&m=cost.sum&m=calls.count&m=miss_cost.sum"
+            "&m=r:rework_share&m=ctx.max&m=calls.count.pturn&m=cost.mean.pturn"
+            f"&col=none&f={thing}"
+        )
+        assert digest["timeline"] == {
+            "parts": [
+                {
+                    "token": _its_turn(session, supper.halving),
+                    "name": "Turn 1 · brief",
+                    "start": "2026-11-12T12:14:07+01:00",
+                    "end": "2026-11-12T12:17:29+01:00",
+                    "active": 202.0,
+                    "cost": 0.6503,
+                    "round": None,
+                    "outcome": None,
+                }
+            ],
+            "gap_min": 30,
+            "gaps": [],
+            "address": f"{week}&by=pturn&p=lanes&m=cost.sum&m=misses.sum{entry}",
+        }
+        problems = digest["problems"]
+        assert {key: problems[key] for key in problems if key != "troubles"} == {
+            "none": True,
+            "over": "2 ended Pilot sessions",
+            "outliers": [],
+            "more": 0,
+            "address": (
+                f"{week}&by=event_kind&m=events.count&m=error_events.sum{entry}"
+            ),
+        }
+        assert [
+            (trouble["key"], trouble["count"], trouble["median"])
+            for trouble in problems["troubles"]
+        ] == [
+            ("error_events", 3.0, 3.0),
+            ("failed_turns", 0.0, 0.0),
+            ("misses", 1.0, 1.0),
+            ("past_ttl", 0.0, 0.0),
+            ("compactions", 1.0, 1.0),
+            ("rewinds", 0.0, 0.0),
+            ("flaky_test_runs", 0.0, 0.0),
+        ]
+        assert _query(gated_routes) == (
+            "/api/dashboard/digest",
+            [("thing", thing), ("gap_min", "30")],
+        )
+        _passed_on(gated_routes, result)
+
+    async def test_its_sections_and_its_shortest_gap_are_passed_on(
+        self, projects_app: Starlette, gated_routes: ApiRoutes, supper: Supper
+    ) -> None:
+        thing = _token("errand", supper.errand.id)
+
+        result = await _ask(
+            projects_app,
+            "read_work",
+            {"thing": thing, "sections": ["now", "figures"], "gap_min": 5},
+        )
+
+        assert not result.isError, result
+        digest = result.structuredContent
+        assert (digest["timeline"], digest["problems"]) == (None, None)
+        assert (digest["now"]["state"], digest["figures"]["partial"]) == (
+            "running",
+            True,
+        )
+        assert digest["figures"]["figures"][0]["value"] == 0.6503
+        assert (
+            digest["figures"]["figures"][0]["project"],
+            digest["figures"]["figures"][0]["every"],
+        ) == (None, None)
+        assert _query(gated_routes) == (
+            "/api/dashboard/digest",
+            [
+                ("thing", thing),
+                ("gap_min", "5"),
+                ("sections", "now"),
+                ("sections", "figures"),
+            ],
+        )
+        _passed_on(gated_routes, result)
+
+    async def test_a_running_work_item_has_its_steps_and_its_eta_as_the_app_shows_it(
+        self,
+        projects_app: Starlette,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        supper: Supper,
+    ) -> None:
+        """F150.23: longer than usual where the app shows it so, with the
+        running step's kind; no tool estimates."""
+        run = running_session(session, container, supper.recipes, environment)
+        timed(session, run.id, "code-writer", 20)
+        listed(session, run.id, "code-writer", running=30)
+        session.commit()
+        seq = session.get_one(Item, run.id).seq
+
+        result = await _ask(
+            projects_app,
+            "read_work",
+            {"thing": _token("project", supper.recipes.id), "sections": ["now"]},
+        )
+
+        assert not result.isError, result
+        [going] = result.structuredContent["now"]["runs"]
+        assert {key: going[key] for key in going if key != "steps"} == {
+            "token": _token("psession", run.id),
+            "name": f"#{seq} Refining the camp",
+            "eta": {
+                "line": "It runs longer than such work usually takes: it may be stuck.",
+                "kind": "code-writer",
+            },
+            "open": f"/projects/{supper.recipes.slug}/sessions/{run.id}",
+        }
+        assert (going["steps"]["done"], going["steps"]["in_progress"]) == (
+            0,
+            ["The step that runs"],
+        )
+
+    @pytest.mark.parametrize(
+        ("thing", "fault"),
+        [
+            (
+                lambda supper: f"erand:{supper.errand.id}",
+                lambda supper: (
+                    f'- thing=erand:{supper.errand.id}: "erand" is no focus. Did you'
+                    ' mean "errand"? A focus is project, psession, errand or leg.'
+                ),
+            ),
+            (
+                lambda supper: _token("psession", _near(supper.halving.id)),
+                lambda supper: (
+                    f"- thing=psession:{_near(supper.halving.id)}: no Pilot session"
+                    f' has the key "{_near(supper.halving.id)}". Did you mean'
+                    f' "{supper.halving.id}"?'
+                ),
+            ),
+        ],
+        ids=["a-kind-no-view-opens-on", "a-key-no-thing-has"],
+    )
+    async def test_a_refusal_is_its_routes_reason_whole_with_what_was_meant(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        supper: Supper,
+        thing: Callable[[Supper], str],
+        fault: Callable[[Supper], str],
+    ) -> None:
+        result = await _ask(projects_app, "read_work", {"thing": thing(supper)})
+
+        assert error_text(result) == (
+            "Error executing tool read_work: Cannot read the work because its"
+            f" thing has 1 fault.\n{fault(supper)}\nA thing reads"
+            " <dimension>:<key>, its part one a view opens on, as find_work hands"
+            " it back, as in psession:<id>."
+        )
+        assert error_text(result) == _refusal(gated_routes, "read_work")
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            {},
+            {"thing": ""},
+            {"thing": "project:1", "gap_min": 0},
+            {"thing": "project:1", "sections": ["later"]},
+        ],
+        ids=["no-thing", "an-empty-thing", "a-gap-of-none", "a-section-there-is-not"],
+    )
+    async def test_arguments_the_route_would_refuse_are_refused_without_calling_it(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        token_endpoint: TokenEndpoint,
+        arguments: dict[str, Any],
+    ) -> None:
+        result = await _ask(projects_app, "read_work", arguments)
+
+        assert result.isError
+        assert gated_routes.calls == []
+        assert token_endpoint.forms == []
+
+
+SECTIONS = ("now", "figures", "timeline", "problems")
+
+
+def _near(key: uuid.UUID) -> str:
+    """A key one letter off `key`."""
+    written = str(key)
+    return written[:-1] + ("0" if written[-1] != "0" else "1")
+
+
+@pytest.mark.anyio
+class TestReadView:
+    """`read_view` (F150.20), on the invented scenario: what a view shows, in
+    words, from its state, whatever its presentation."""
+
+    async def test_a_view_is_told_through_one_call_to_its_route(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        container: ServiceContainer,
+        person: User,
+        supper: Supper,
+    ) -> None:
+        container.project_service().transition_as(
+            person, supper.club.id, TransitionKind.FINISHED
+        )
+        recipes = _token("project", supper.recipes.id)
+
+        result = await _ask(projects_app, "read_view", {"state": "t=all&by=project"})
+
+        assert not result.isError, result
+        assert result.structuredContent == {
+            "address": "#dash/t=all&by=project&m=cost.sum&col=none",
+            "as_of": AS_OF,
+            "shown": "Cost (sum) by Project, in rows, all time",
+            "presentation": "rows",
+            "scope": [],
+            "window": None,
+            "by": {"key": "project", "label": "Project", "group": "part"},
+            "order": "By Cost (sum), the largest first",
+            "measures": [
+                {
+                    "key": "cost.sum",
+                    "name": "Cost (sum)",
+                    "unit": "US dollars",
+                    "definition": (
+                        "A Call's tokens of each kind at the Price in force when"
+                        " it ran, in US dollars; an estimate's is its Turn's own"
+                        " reported cost. Sum over the calls: the items' figures"
+                        " added up."
+                    ),
+                    "total": 2.4,
+                    "baseline": {
+                        "median": 0.6503,
+                        "first": 0.6503,
+                        "third": 0.6503,
+                        "count": 1,
+                        "over": "1 ended project",
+                    },
+                    "refused": None,
+                    "stand_in": None,
+                    "band": None,
+                }
+            ],
+            "rows": [
+                _project_row(recipes, "Recipe box", 1, 1.301, 2.0, supper.recipes),
+                _project_row(
+                    _token("project", supper.club.id),
+                    "Supper club",
+                    2,
+                    0.6503,
+                    1.0,
+                    supper.club,
+                ),
+                _project_row(
+                    _token("project", supper.rides.id),
+                    "Bike log: the first rides",
+                    3,
+                    0.449,
+                    0.69,
+                    supper.rides,
+                ),
+            ],
+            "total_rows": 3,
+            "color": None,
+            "markers": None,
+            "notes": [
+                "m=cost.sum: its median is over 1 ended project, fewer than 5 peers."
+            ],
+            "cut": [],
+        }
+        assert _query(gated_routes)[0] == "/api/dashboard/words"
+        assert _query(gated_routes)[1] == [
+            ("state", "t=all&by=project"),
+            ("rows", "10"),
+        ]
+        _passed_on(gated_routes, result)
+
+    async def test_the_things_asked_for_are_told_whatever_their_rank(
+        self, projects_app: Starlette, gated_routes: ApiRoutes, supper: Supper
+    ) -> None:
+        clubs = _token("psession", supper.clubs.id)
+
+        result = await _ask(
+            projects_app,
+            "read_view",
+            {"state": "t=all&by=psession", "things": [clubs], "rows": 0},
+        )
+
+        assert not result.isError, result
+        view = result.structuredContent
+        assert [(row["token"], row["values"]) for row in view["rows"]] == [
+            (clubs, [0.6503])
+        ]
+        assert view["measures"][0]["baseline"] == {
+            "median": 0.6503,
+            "first": 0.6503,
+            "third": 0.6503,
+            "count": 3,
+            "over": "3 ended Pilot sessions",
+        }
+        assert _query(gated_routes) == (
+            "/api/dashboard/words",
+            [("state", "t=all&by=psession"), ("rows", "0"), ("things", clubs)],
+        )
+        _passed_on(gated_routes, result)
+
+    async def test_a_row_of_calls_names_its_conversation_and_opens_the_reader(
+        self, projects_app: Starlette, supper: Supper
+    ) -> None:
+        """F150.16: and no text of it."""
+        state = f"t=all&by=call&c=psession:{supper.halving.id}"
+
+        result = await _ask(projects_app, "read_view", {"state": state, "rows": 1})
+
+        assert not result.isError, result
+        [row] = result.structuredContent["rows"]
+        call = row["token"].removeprefix("call:")
+        assert (row["label"], row["values"], row["conversation"]) == (
+            "Call 5",
+            [0.2482],
+            {"token": f"conversation:{supper.thread.id}", "label": "Main thread"},
+        )
+        assert row["drill"] == (
+            f"#dash/t=all&by=call&m=cost.sum&c=psession:{supper.halving.id}&col=none"
+            f"&d=items&sel={call}&it=conversation,{supper.thread.id}&call={call}"
+        )
+
+    @pytest.mark.parametrize(
+        ("state", "presentation"),
+        [
+            ("t=all&by=psession&p=lanes", "lanes"),
+            ("t=all&by=leg&p=order", "order"),
+            ("t=c,2026-11-12,2026-11-12&p=time", "time"),
+            ("t=all&by=project&p=table", "table"),
+        ],
+    )
+    async def test_every_presentation_is_read_through_the_same_route(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        supper: Supper,
+        state: str,
+        presentation: str,
+    ) -> None:
+        result = await _ask(projects_app, "read_view", {"state": state})
+
+        assert not result.isError, result
+        assert result.structuredContent["presentation"] == presentation
+        assert _query(gated_routes) == (
+            "/api/dashboard/words",
+            [("state", state), ("rows", "10")],
+        )
+        _passed_on(gated_routes, result)
+
+    async def test_a_state_with_faults_is_refused_with_every_fault_at_once(
+        self, projects_app: Starlette, gated_routes: ApiRoutes, supper: Supper
+    ) -> None:
+        """F150.22: each with its part as written, what is wrong, what is
+        allowed there and what was probably meant, and an example of each
+        kind of part refused."""
+        result = await _ask(
+            projects_app, "read_view", {"state": "t=all&by=phases&m=cost.medain"}
+        )
+
+        assert error_text(result) == (
+            "Error executing tool read_view: Cannot read the view because its"
+            " state has 2 faults.\n"
+            '- by=phases: "phases" is no dimension. By takes a part or an'
+            ' attribute; describe_data("dimensions") lists them.\n'
+            '- m=cost.medain: "medain" is no aggregate. Did you mean "median" or'
+            ' "mean"? cost takes sum, median, mean, max and p90, and calls.count'
+            " counts its fact's items.\n"
+            "A By reads by=<dimension>, as in by=project.\n"
+            "A measure reads m=<figure>.<aggregate>[.<grain>][(<filter>;…)],"
+            " m=r:<ratio> or m=r:<name>:<measure>/<measure>, as in"
+            " m=cost.median.conversation or m=cost.sum(miss=1)."
+        )
+        assert error_text(result) == _refusal(gated_routes, "read_view")
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            {},
+            {"state": ""},
+            {"state": "t=all", "rows": -1},
+            {"state": "t=all", "things": "x"},
+        ],
+        ids=["no-state", "an-empty-state", "rows-below-none", "things-not-a-list"],
+    )
+    async def test_arguments_the_route_would_refuse_are_refused_without_calling_it(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        token_endpoint: TokenEndpoint,
+        arguments: dict[str, Any],
+    ) -> None:
+        result = await _ask(projects_app, "read_view", arguments)
+
+        assert result.isError
+        assert gated_routes.calls == []
+        assert token_endpoint.forms == []
+
+
+def _project_row(
+    token: str, label: str, rank: int, cost: float, times: float, project: Project
+) -> dict[str, Any]:
+    return {
+        "token": token,
+        "label": label,
+        "at": None,
+        "rank": rank,
+        "focus": False,
+        "marked": False,
+        "values": [cost],
+        "times": [times],
+        "drill": (f"#dash/t=all&by=psession&m=cost.sum&dr={token}@project&col=none"),
+        "open": f"/projects/{project.slug or f'draft-{project.number}'}",
+        "conversation": None,
+        "starts_at": None,
+        "ends_at": None,
+    }
+
+
+PARTS = {
+    "dimensions": ("dimensions", "markers"),
+    "measures": ("figures", "aggregates", "grains", "ratios"),
+    "values": ("dimension", "address", "values", "total"),
+    "time": ("ranges", "quota_weeks", "zone"),
+    "views": ("saved_views", "quick_filters"),
+}
+"""Each part, and the fields of the answer it sets."""
+
+
+@pytest.mark.anyio
+class TestDescribeData:
+    """`describe_data` (F150.21), on the invented scenario: the master data a
+    view's state is written from, one part at a call."""
+
+    @pytest.mark.parametrize("part", sorted(PARTS))
+    async def test_each_part_is_read_through_one_call_to_its_route(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        supper: Supper,
+        part: str,
+    ) -> None:
+        arguments = {"part": part} | (
+            {"dimension": "segment_kind"} if part == "values" else {}
+        )
+
+        result = await _ask(projects_app, "describe_data", arguments)
+
+        assert not result.isError, result
+        data = result.structuredContent
+        assert data["part"] == part
+        assert data["as_of"] == AS_OF
+        assert [
+            field
+            for fields in PARTS.values()
+            for field in fields
+            if data[field] is not None
+        ] == list(PARTS[part])
+        assert _query(gated_routes) == (
+            "/api/dashboard/master-data",
+            list(arguments.items()),
+        )
+        _passed_on(gated_routes, result)
+
+    async def test_keys_narrow_a_part_and_a_key_that_names_nothing_is_noted(
+        self, projects_app: Starlette, gated_routes: ApiRoutes, supper: Supper
+    ) -> None:
+        result = await _ask(
+            projects_app,
+            "describe_data",
+            {"part": "dimensions", "keys": ["project", "errand", "projects"]},
+        )
+
+        assert not result.isError, result
+        data = result.structuredContent
+        assert (data["dimensions"], data["markers"], data["notes"]) == (
+            [
+                {
+                    "key": "project",
+                    "label": "Project",
+                    "group": "part",
+                    "definition": (
+                        "The project a Session of Pilot's worked, or the adopted"
+                        " one a thread is of"
+                    ),
+                    "focus": True,
+                    "closed": False,
+                    "base": None,
+                    "unit": None,
+                },
+                {
+                    "key": "errand",
+                    "label": "Errand",
+                    "group": "part",
+                    "definition": "The widest kind of work.",
+                    "focus": True,
+                    "closed": False,
+                    "base": None,
+                    "unit": None,
+                },
+            ],
+            [],
+            [
+                "keys=projects: no dimension or kind of marker has that key. Did"
+                ' you mean "project"?'
+            ],
+        )
+        assert _query(gated_routes) == (
+            "/api/dashboard/master-data",
+            [
+                ("part", "dimensions"),
+                ("keys", "project"),
+                ("keys", "errand"),
+                ("keys", "projects"),
+            ],
+        )
+        _passed_on(gated_routes, result)
+
+    async def test_the_values_are_one_dimensions_in_a_views_scope_searched_by_words(
+        self, projects_app: Starlette, gated_routes: ApiRoutes, supper: Supper
+    ) -> None:
+        state = f"t=all&c=project:{supper.club.id}"
+
+        result = await _ask(
+            projects_app,
+            "describe_data",
+            {
+                "part": "values",
+                "dimension": "segment_kind",
+                "state": state,
+                "words": "sim",
+            },
+        )
+
+        assert not result.isError, result
+        data = result.structuredContent
+        assert {key: data[key] for key in PARTS["values"]} == {
+            "dimension": {
+                "key": "segment_kind",
+                "label": "Segment kind",
+                "group": "attribute",
+            },
+            "address": (
+                f"#dash/t=all&by=project&m=cost.sum&c=project:{supper.club.id}&col=none"
+            ),
+            "values": [
+                {
+                    "token": "segment_kind:simmer",
+                    "label": "Simmer",
+                    "count": 2,
+                    "cost": 0.2583,
+                    "definition": "Running a command.",
+                }
+            ],
+            "total": 1,
+        }
+        assert _query(gated_routes) == (
+            "/api/dashboard/master-data",
+            [
+                ("part", "values"),
+                ("dimension", "segment_kind"),
+                ("state", state),
+                ("words", "sim"),
+            ],
+        )
+        _passed_on(gated_routes, result)
+
+    @pytest.mark.parametrize(
+        ("arguments", "refusal"),
+        [
+            (
+                {"part": "values"},
+                "Cannot list values because no dimension is named:"
+                ' describe_data("values", dimension="model") lists the models, and'
+                ' describe_data("dimensions") lists the dimensions.',
+            ),
+            (
+                {"part": "values", "dimension": "modle"},
+                'Cannot list the values of "modle" because it is no dimension. Did'
+                ' you mean "model"? describe_data("dimensions") lists them.',
+            ),
+            (
+                {"part": "time", "dimension": "model"},
+                "Cannot describe the time because dimension narrows the values"
+                ' alone, as in describe_data("values", dimension="model",'
+                ' words="opus").',
+            ),
+            (
+                {"part": "values", "dimension": "model", "state": "t=al"},
+                "Cannot read the view because its state has 1 fault.\n"
+                '- t=al: "al" is no time range. Did you mean "all"? A range is'
+                " today, d2, d7, qw, lqw, l2, l4, l8 or all.\n"
+                "A time reads t=<range>, t=wk,<week's key>,… or t=c,<from>,<to>,"
+                " as in t=qw or t=c,2026-11-01,2026-11-07.",
+            ),
+        ],
+        ids=[
+            "values-of-no-dimension",
+            "a-dimension-there-is-not",
+            "a-dimension-on-another-part",
+            "a-state-with-a-fault",
+        ],
+    )
+    async def test_a_refusal_is_its_routes_reason_whole(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        supper: Supper,
+        arguments: dict[str, Any],
+        refusal: str,
+    ) -> None:
+        result = await _ask(projects_app, "describe_data", arguments)
+
+        assert error_text(result) == f"Error executing tool describe_data: {refusal}"
+        assert error_text(result) == _refusal(gated_routes, "describe_data")
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            {},
+            {"part": "people"},
+            {"part": "values", "dimension": ""},
+            {"part": "values", "dimension": "model", "words": ""},
+        ],
+        ids=["no-part", "a-part-there-is-not", "an-empty-dimension", "empty-words"],
+    )
+    async def test_arguments_the_route_would_refuse_are_refused_without_calling_it(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        token_endpoint: TokenEndpoint,
+        arguments: dict[str, Any],
+    ) -> None:
+        result = await _ask(projects_app, "describe_data", arguments)
+
+        assert result.isError
+        assert gated_routes.calls == []
+        assert token_endpoint.forms == []
+
+
+@pytest.mark.anyio
+async def test_the_data_tools_answers_and_refusals_keep_the_outsides_words(
+    projects_app: Starlette,
+    container: ServiceContainer,
+    session: DbSession,
+    supper: Supper,
+) -> None:
+    """F150.3: the engine's texts a data tool passes on name nothing of
+    Pilot's inside, the catalogue's definitions, the notes and the refusals
+    among them."""
+    quiet = _make(container, name="Quiet corner")
+    session.commit()
+    things = [
+        _token("project", supper.recipes.id),
+        _token("psession", supper.halving.id),
+        _token("errand", supper.errand.id),
+        _token("leg", supper.stew.id),
+    ]
+    calls = [
+        *(
+            ("find_work", {"words": words})
+            for words in ("Halve", "Work", "Recipe box", "nothing of the kind")
+        ),
+        *(("read_work", {"thing": thing}) for thing in things),
+        *(
+            ("read_view", {"state": state})
+            for state in (
+                "t=all&by=project&p=table&m=cost.sum&m=r:rework_share",
+                "t=all&by=psession&p=lanes",
+                "t=all&by=leg&p=order&mk=model",
+                "t=c,2026-11-12,2026-11-12&p=time&mk=claude_code_version",
+                f"t=all&by=call&c=psession:{supper.halving.id}",
+                "t=all&by=event_kind&m=events.count",
+                "t=qw&by=project&c=model:claude-opus-9",
+                f"f=project:{quiet.id}",
+            )
+        ),
+        *(
+            ("describe_data", {"part": part})
+            for part in sorted(set(PARTS) - {"values"})
+        ),
+        *(
+            ("describe_data", {"part": "values", "dimension": dimension})
+            for dimension in ("segment_kind", "event_kind", "model", "project")
+        ),
+        ("find_work", {"words": "stew", "kind": "erand"}),
+        ("read_work", {"thing": "erand:1"}),
+        ("read_work", {"thing": _token("psession", _near(supper.halving.id))}),
+        ("read_view", {"state": "t=al&by=phases&m=cost.medain&c=modle:x&f=cours:1"}),
+        ("describe_data", {"part": "values"}),
+        ("describe_data", {"part": "values", "dimension": "modle"}),
+        ("describe_data", {"part": "time", "words": "opus"}),
+    ]
+
+    said: list[str] = []
+    async with mcp_session(projects_app, PROJECTS_HEADERS, PROJECTS_PATH) as (
+        session,
+        _,
+    ):
+        for tool, arguments in calls:
+            result = await session.call_tool(tool, arguments)
+            said += (
+                [error_text(result)]
+                if result.isError
+                else texts(result.structuredContent)
+            )
+
+    assert [text for text in said if INSIDE_WORDS.search(text)] == []
+    assert len(said) > 1000

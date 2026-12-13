@@ -1060,8 +1060,7 @@ class _Reader:
             self.fault(
                 part,
                 f'"{text}" is no event\'s key',
-                allowed="An event's key reads <kind>:<id>, the id of the row "
-                "that records it",
+                allowed="An event's key reads <kind>:<id>, its kind and the event's id",
             )
             return None
         kinds = [value.code for value in self.dimensions[EVENT_KIND].values or ()]

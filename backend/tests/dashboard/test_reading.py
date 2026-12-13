@@ -815,12 +815,12 @@ class TestDrawer:
             (
                 "it=event,a%2Cb",
                 "- it=event,a%2Cb: \"a,b\" is no event's key. An event's key reads "
-                "<kind>:<id>, the id of the row that records it.",
+                "<kind>:<id>, its kind and the event's id.",
             ),
             (
                 "it=event,cache_miss%3A0",
                 '- it=event,cache_miss%3A0: "cache_miss:0" is no event\'s key. An '
-                "event's key reads <kind>:<id>, the id of the row that records it.",
+                "event's key reads <kind>:<id>, its kind and the event's id.",
             ),
             (
                 "it=event,cache_mis%3A42",

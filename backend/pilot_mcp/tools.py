@@ -11,9 +11,10 @@ tool-use id Claude Code sends in the call's `_meta`, which the call's effect
 names, where it records one. A call to `pilot-projects` hands on its caller,
 never its bearer (`api.py`), and its words are the outside's (F150.3): Pilot,
 a project, its items and documents, a conversation with Pilot about one,
-whose tools are KubeCoder's session tools one for one (F150.10), the load
-of the workflow's views and ratios into the dashboard (F155.3), and the index
-of where each repository of the fleet sits (F173.4).
+whose tools are KubeCoder's session tools one for one (F150.10), what the
+projects' work cost and how it went, read by the four data tools (F150.16),
+the load of the workflow's views and ratios into the dashboard (F155.3), and
+the index of where each repository of the fleet sits (F173.4).
 """
 
 import functools
@@ -31,6 +32,7 @@ from pilot_mcp.api import (
     ENVIRONMENT_HEADER,
     FIND_LIMIT_DEFAULT,
     FIND_LIMIT_MAX,
+    GAP_MIN_DEFAULT,
     LIST_LIMIT_DEFAULT,
     LIST_LIMIT_MAX,
     MAX_DEBRIEF,
@@ -42,6 +44,7 @@ from pilot_mcp.api import (
     MAX_STEP_CODE,
     MAX_STEPS,
     MAX_TIMINGS,
+    ROWS_DEFAULT,
     SESSION_HEADER,
     SOURCE,
     WAIT_MS_DEFAULT,
@@ -54,13 +57,17 @@ from pilot_mcp.api import (
     Conversation,
     Conversations,
     DebriefEntry,
+    DigestSection,
     FileListing,
     FileText,
     FoundFiles,
+    FoundWork,
     ItemKind,
     Items,
     LoadedWorkflow,
     Mark,
+    MasterData,
+    MasterDataPart,
     NewItem,
     PilotProjectsApi,
     PilotStoreApi,
@@ -81,6 +88,8 @@ from pilot_mcp.api import (
     StepState,
     StepTiming,
     TurnResponse,
+    ViewInWords,
+    WorkDigest,
     WorkflowRatio,
     WorkflowView,
     Written,
@@ -1330,6 +1339,251 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         and nothing old is answered; a Pilot with no KubeCoder configured
         refuses the same way."""
         return await api.find_repositories(_caller(ctx), text)
+
+    @mcp.tool()
+    async def find_work(
+        ctx: Call,
+        words: Annotated[
+            str,
+            Field(
+                min_length=1,
+                description=(
+                    "A name, a key, a card or a number: every word, the case"
+                    " aside, held by a thing's name or key, or the words a card"
+                    " or a number whole"
+                ),
+            ),
+        ],
+        kind: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                description=(
+                    "The one kind of thing to find, a dimension a view opens on,"
+                    ' as `describe_data("dimensions")` marks with `focus`.'
+                    " Omit for every kind."
+                ),
+            ),
+        ] = None,
+        project: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                description=(
+                    "The one project whose things to find: its id, its folder or"
+                    " its token, `project:<id>`. Omit for every project's."
+                ),
+            ),
+        ] = None,
+    ) -> FoundWork:
+        """Find the things of the projects Pilot manages by their name, their
+        card or their number: a project, a session of Pilot's, a work item's
+        run by its title or its number among its project's items, and a part
+        of the work of any kind a view opens on, of one `kind` or one
+        `project` where asked. It reads every project's work, whichever
+        project your session works on. Returns `{words, as_of, things, total,
+        notes, cut}`: at most 10 things, those the words name whole first,
+        each with its `token`, `<dimension>:<key>`, which the other data
+        tools take, its `kind`, its name, its project, whether it runs or
+        ended, its first and last call with their offset, their cost in US
+        dollars, and `open`, its page in Pilot's app; `total` counts every
+        thing the words found, and `as_of` is when Pilot last gathered the
+        fleet's transcripts. Refused, with what is allowed: words with
+        nothing in them, a `kind` no thing is of, with the nearest, and a
+        `project` no id or folder names."""
+        return await api.find_work(_caller(ctx), words, kind, project)
+
+    @mcp.tool()
+    async def read_work(
+        ctx: Call,
+        thing: Annotated[
+            str,
+            Field(
+                min_length=1,
+                description=(
+                    "The thing as its token, `<dimension>:<key>`, as `find_work`"
+                    " hands it back and a view's focus writes it (e.g."
+                    " `psession:<id>`)"
+                ),
+            ),
+        ],
+        sections: Annotated[
+            tuple[DigestSection, ...],
+            Field(
+                description=(
+                    "The sections to answer, of `now`, `figures`, `timeline` and"
+                    " `problems`. Omit for all four."
+                )
+            ),
+        ] = (),
+        gap_min: Annotated[
+            int,
+            Field(
+                ge=1,
+                description=(
+                    "The shortest gap between two of its calls the timeline"
+                    f" names, in minutes. Default: {GAP_MIN_DEFAULT}."
+                ),
+            ),
+        ] = GAP_MIN_DEFAULT,
+    ) -> WorkDigest:
+        """Read how a thing of the projects Pilot manages goes, by its token,
+        as `find_work` hands it back: a project, a session of Pilot's, a work
+        item's run or a part of its work, of any project. It answers how the
+        work goes, why it is slow and whether there are problems, in four
+        sections, all of them unless `sections` names some. `now`: where it
+        stands, running, held by Pilot, waiting on a person's answer or
+        ended, since when and on what, each run that still goes with its
+        steps and the time it still takes as Pilot's app shows it, its last
+        call, and when and how it ended. `figures`: its cost, its calls, the
+        time from its first call to its last, held, waited on a person and
+        active, its parts and their cost, each against the peers of its
+        project and of every project, with their median, quartiles and count
+        and what they are in words, a running thing's partial. `timeline`:
+        its parts one level down in the order they began, and each gap
+        between its calls of `gap_min` minutes or more with its cause.
+        `problems`: each kind of trouble against its peers' median, and its
+        parts far above their role's usual cost; `none` where nothing is out
+        of the ordinary. Returns `{thing, kind, kind_name, name, project,
+        as_of, now, figures, timeline, problems, cut}`, a section not asked
+        for none, each section ending on its `address`, the view of it in
+        the dashboard, the link to give a person. Times have their offset and
+        a duration is seconds; the answer stays within 16 KB and `cut` says
+        what it left out. No tool estimates: where the app shows no time
+        left, neither does this. A thing of a kind no view opens on, or a key
+        no thing of its kind has, is refused with the nearest names and an
+        example of a thing."""
+        return await api.read_work(_caller(ctx), thing, sections, gap_min)
+
+    @mcp.tool()
+    async def read_view(
+        ctx: Call,
+        state: Annotated[
+            str,
+            Field(
+                min_length=1,
+                description=(
+                    "The view's state as the dashboard's address writes it after"
+                    " `#dash/` (e.g. `t=qw&by=project&m=cost.sum`): one an"
+                    " answer's `address` or a row's `drill` handed back, one of"
+                    " those changed, or one written anew"
+                ),
+            ),
+        ],
+        things: Annotated[
+            tuple[str, ...],
+            Field(
+                description=(
+                    "Rows to tell whatever their rank, each a thing's token,"
+                    " `<dimension>:<key>`. Omit for none."
+                )
+            ),
+        ] = (),
+        rows: Annotated[
+            int,
+            Field(
+                ge=0,
+                description=(
+                    f"The leading rows to tell. Default: {ROWS_DEFAULT}; 0 for none."
+                ),
+            ),
+        ] = ROWS_DEFAULT,
+    ) -> ViewInWords:
+        """Read what a view of the dashboard of the projects Pilot manages
+        shows, from its state, every project's work in it: rows or a table, a
+        series in order or over time, or lanes. Check a state you wrote with
+        it before you show it to a person, and give them the answer's
+        `address`, the same view in its normal form, its time range fixed.
+        Returns `{address, as_of, shown, presentation, scope, window, by,
+        order, measures, rows, total_rows, color, markers, notes, cut}`: the
+        view in one line of words, its scope, each measure with its
+        definition, its total, the median the dashboard draws with what it is
+        over and a series' band at its last point, the leading `rows` and the
+        `things` asked for, each with its values, their multiple of the
+        median, its rank, its `drill`, the view a click on it gives, and its
+        page in Pilot's app, the color's five largest values in lanes, a
+        series' markers in range, and `notes`, what is not wrong but probably
+        not meant. A row of calls names its conversation, and its `drill`
+        opens the dashboard's reader on it; no answer holds a transcript's
+        text. Times have their offset; the answer stays within 16 KB and
+        `cut` says what it left out. A state with faults is refused with
+        every fault at once, each with its part as written, what is wrong,
+        what is allowed there and what was probably meant, and an example of
+        each kind of part refused."""
+        return await api.read_view(_caller(ctx), state, things, rows)
+
+    @mcp.tool()
+    async def describe_data(
+        ctx: Call,
+        part: Annotated[
+            MasterDataPart,
+            Field(
+                description=(
+                    "`dimensions`, `measures`, `values`, `time` or `views`: the"
+                    " one part to answer"
+                )
+            ),
+        ],
+        keys: Annotated[
+            tuple[str, ...],
+            Field(
+                description=(
+                    "The entries to answer, each by its key, a saved view by its"
+                    " name too and a value as a view's state writes it. Omit for"
+                    " every entry."
+                )
+            ),
+        ] = (),
+        dimension: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                description="`values` alone: the dimension whose values to list",
+            ),
+        ] = None,
+        state: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                description=(
+                    "`values` alone: the view's state whose scope the values are"
+                    " in, as the dashboard's address writes it after `#dash/`."
+                    " Omit for all time."
+                ),
+            ),
+        ] = None,
+        words: Annotated[
+            str | None,
+            Field(
+                min_length=1,
+                description=(
+                    "`values` alone: words a value's label or key holds, the case aside"
+                ),
+            ),
+        ] = None,
+    ) -> MasterData:
+        """Describe the data of the projects Pilot manages that a view's state
+        is written from, one part at a call, so that you write a state from
+        what is there now. `dimensions`: what a view is By, filtered on and
+        colored by, each defined, `focus` where its values are things
+        `read_work` reads, and the kinds of marker a series draws. `measures`:
+        the figures with the aggregates and grains each takes, the
+        aggregates, the grains and the ratios, each defined. `values`: one
+        `dimension`'s values in the scope of a view's `state`, all time where
+        none is given, searched by `words`, each as a token with how many
+        rows hold it and their cost. `time`: the ranges a state names and the
+        quota weeks, each by its key. `views`: the saved views and the quick
+        filters, each with its address. `keys` narrows a part to the entries
+        named. Returns `{part, as_of, …, notes, cut}`, the fields of the part
+        asked for set and every other part's none: `notes` names a key that
+        names nothing, with the nearest that would, and `cut` what the answer
+        left out to stay within 16 KB. Refused, with what is allowed: the
+        values with no dimension or one there is not, a `dimension`, `state`
+        or `words` on another part, and a `state` with faults, every fault
+        named."""
+        return await api.describe_data(
+            _caller(ctx), part, keys, dimension, state, words
+        )
 
     @mcp.tool()
     @_taking_for

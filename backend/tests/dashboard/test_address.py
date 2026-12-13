@@ -239,8 +239,7 @@ class TestEntry:
             f"&dr=psession:{key}@psession&col=none&f=psession:{key}"
         )
         assert found.notes == (
-            "f=psession: the record holds nothing of it yet, so the view takes all "
-            "time.",
+            "f=psession: it has no calls yet, so the view takes all time.",
         )
 
     def test_a_focus_with_more_beside_it_is_no_entry(
