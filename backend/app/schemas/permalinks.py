@@ -68,7 +68,16 @@ class PermalinkItemSchema(BaseModel):
 
     id: uuid.UUID = Field(description="The item's id")
     seq: int = Field(description="Its number among its project's items", examples=[4])
-    kind: ItemKindCode = Field(description="Its kind, which its icon is drawn by")
+    kind: ItemKindCode = Field(description="Its kind")
+    icon_kind: ItemKindCode = Field(
+        description=(
+            "The kind its icon is drawn by, as the timeline draws it (F186.3, F12.1): "
+            "a document's most common ask's, decisions before questions before "
+            "actions and a confirmation counted as a decision, `document` where it "
+            "holds none; any other item's own kind"
+        ),
+        examples=["decision"],
+    )
 
 
 class PermalinkBlockSchema(BaseModel):

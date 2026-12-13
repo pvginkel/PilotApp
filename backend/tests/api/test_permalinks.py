@@ -140,6 +140,7 @@ class TestReadPermalinks:
                             "id": str(decision.id),
                             "seq": 1,
                             "kind": "decision",
+                            "icon_kind": "decision",
                         },
                         "block": {
                             "id": "D1",
@@ -219,6 +220,47 @@ class TestReadPermalinks:
 
         (read,) = body["links"]
         assert (read["thing"]["kind"], read["thing"]["role"]) == ("document", "draft")
+
+    def test_a_document_item_says_the_kind_its_icon_is_drawn_by(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        camp: Project,
+        project_session: models.Session,
+    ) -> None:
+        """F186.3: its most common ask's, as the timeline draws it."""
+        container.document_service().bear_item(
+            camp,
+            "document",
+            "Packing",
+            project_session,
+            "```action id=A1\n```\n\n```action id=A2\n```\n",
+        )
+
+        body = client.post(READ, json={"links": [f"{CAMP}/items/2"]}).get_json()
+
+        (read,) = body["links"]
+        assert read["thing"]["item"]["kind"] == "document"
+        assert read["thing"]["item"]["icon_kind"] == "action"
+
+    def test_a_documents_box_reads_as_its_document(
+        self, client: FlaskClient, session: DbSession, camp: Project
+    ) -> None:
+        decision = session.scalars(select(Item).where(Item.project_id == camp.id)).one()
+
+        body = client.post(
+            READ,
+            json={
+                "links": [
+                    f"{CAMP}/documents/{decision.id}/clarification",
+                    f"{CAMP}/items/1",
+                ]
+            },
+        ).get_json()
+
+        box, item = body["links"]
+        assert box["thing"] == item["thing"]
+        assert box["thing"]["link"] == f"{CAMP}/items/1-which-tent"
 
     @pytest.mark.parametrize(
         "body",

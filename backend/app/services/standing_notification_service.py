@@ -28,7 +28,7 @@ _MAX_TITLE = 250
 """The most of a title: a push's payload is cut in its body alone
 (`Push.payload`), which the title leaves room for."""
 _CUT = "…"
-NAME_LENGTH = 40
+NAME_LENGTH = 80
 """The most characters of a thing's name a link in a push is written as, as
 an item's title draws it (F186.3)."""
 

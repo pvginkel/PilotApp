@@ -106,7 +106,10 @@ def _thing(thing: Thing) -> PermalinkThingSchema:
             None
             if item is None
             else PermalinkItemSchema(
-                id=item.id, seq=item.seq, kind=cast(ItemKindCode, item.kind_code)
+                id=item.id,
+                seq=item.seq,
+                kind=cast(ItemKindCode, item.kind_code),
+                icon_kind=cast(ItemKindCode, thing.item_icon),
             )
         ),
         block=(

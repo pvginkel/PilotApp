@@ -16506,6 +16506,29 @@
       "PermalinksSchema.7c55d22.PermalinkItemSchema": {
         "description": "The item a link to an item, or to a block of its document, names.",
         "properties": {
+          "icon_kind": {
+            "description": "The kind its icon is drawn by, as the timeline draws it (F186.3, F12.1): a document's most common ask's, decisions before questions before actions and a confirmation counted as a decision, `document` where it holds none; any other item's own kind",
+            "enum": [
+              "opening",
+              "decision",
+              "confirmation",
+              "question",
+              "action",
+              "notice",
+              "document",
+              "review",
+              "archive_question",
+              "work",
+              "card_wait",
+              "timed_wait",
+              "debrief_notice"
+            ],
+            "examples": [
+              "decision"
+            ],
+            "title": "Icon Kind",
+            "type": "string"
+          },
           "id": {
             "description": "The item's id",
             "format": "uuid",
@@ -16513,7 +16536,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "Its kind, which its icon is drawn by",
+            "description": "Its kind",
             "enum": [
               "opening",
               "decision",
@@ -16544,7 +16567,8 @@
         "required": [
           "id",
           "seq",
-          "kind"
+          "kind",
+          "icon_kind"
         ],
         "title": "PermalinkItemSchema",
         "type": "object"

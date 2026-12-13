@@ -69,6 +69,16 @@ options:
 """
 
 
+# A document's asks, each `B` and its place among them.
+DECIDE = "```decision id=B{n}\noptions:\n  - Dome\n  - Tunnel\n```\n"
+CONFIRM = (
+    "```decision id=B{n}\ntype: confirmation\nbecause: irreversible\n"
+    "proposal: Book the lake site\n```\n"
+)
+ASK = "```question id=B{n}\ndefault: The lake\n```\n"
+ACT = "```action id=B{n}\n```\n"
+
+
 def _plan(tasks: list[dict[str, object]], notes: list[dict[str, object]]) -> bytes:
     return json.dumps(
         {"ticket": None, "repo": None, "tasks": tasks, "notes": notes}
@@ -162,6 +172,7 @@ class TestItems:
                     "We sleep four, and the forecast is wet. The tent's size It must "
                     "hold four and their bags.",
                     item=decision,
+                    item_icon="decision",
                     file="items/1-which-tent.md",
                 )
             ]
@@ -251,6 +262,59 @@ class TestItems:
         assert work.thing is not None and registered.thing is not None
         assert (work.thing.file, registered.thing.file) == (None, None)
 
+    @pytest.mark.parametrize(
+        ("asks", "icon"),
+        [
+            pytest.param([DECIDE, ACT], "decision", id="decisions-tie-actions"),
+            pytest.param([ACT, ASK, ASK, ACT], "question", id="questions-tie-actions"),
+            pytest.param([ASK, DECIDE], "decision", id="decisions-tie-questions"),
+            pytest.param([DECIDE, ACT, ACT], "action", id="actions-lead"),
+            pytest.param([CONFIRM, ASK], "decision", id="a-confirmation-decides"),
+            pytest.param([], "document", id="no-ask"),
+        ],
+    )
+    def test_a_documents_icon_is_its_most_common_asks_the_first_of_a_tie(
+        self,
+        container: ServiceContainer,
+        camp: Project,
+        project_session: models.Session,
+        asks: list[str],
+        icon: str,
+    ) -> None:
+        """F186.3 by F12.1's rule: decisions before questions before actions,
+        a confirmation counted as the decision it is, the page where it holds
+        no ask; a block of it carries its item's too."""
+        text = "We pack on Friday.\n\n" + "\n".join(
+            ask.format(n=number) for number, ask in enumerate(asks, 1)
+        )
+        container.document_service().bear_item(
+            camp, "document", "Packing", project_session, text
+        )
+        links = [_link("/items/2")]
+        if asks:
+            links.append(_link("/items/2/blocks/B1"))
+
+        icons = [_thing(container, link).item_icon for link in links]
+
+        assert icons == [icon] * len(links)
+
+    def test_any_other_items_icon_is_its_own_kinds(
+        self,
+        container: ServiceContainer,
+        camp: Project,
+        project_session: models.Session,
+    ) -> None:
+        container.record_service().place_work(
+            camp, project_session, "Run slice 033", brief="The brief.\n"
+        )
+        container.document_service().register(
+            camp, project_session, "/work/Camp/Close out.md"
+        )
+
+        assert [
+            _thing(container, _link(f"/items/{seq}")).item_icon for seq in (1, 2, 3)
+        ] == ["decision", "work", "review"]
+
     def test_an_unknown_number_names_nothing_in_its_project(
         self, container: ServiceContainer, camp: Project
     ) -> None:
@@ -287,6 +351,7 @@ class TestBlocks:
                     "The tent's size",
                     "It must hold four and their bags.",
                     item=decision,
+                    item_icon="decision",
                     block=LinkedBlock("tent-size", BlockKind.DECISION, False),
                     file="items/1-which-tent.md",
                 )
@@ -644,6 +709,16 @@ class TestAddresses:
             _link("/project"),
             _link(),
         ]
+
+    def test_a_documents_box_names_its_document(
+        self, container: ServiceContainer, session: DbSession, camp: Project
+    ) -> None:
+        decision = _item(session, camp, 1)
+        base = f"http://localhost:3500/projects/{camp.id}"
+
+        assert _thing(
+            container, f"{base}/documents/{decision.id}/clarification"
+        ) == _thing(container, _link("/items/1"))
 
     def test_an_id_whose_first_part_is_digits_names_its_item_not_a_number(
         self,

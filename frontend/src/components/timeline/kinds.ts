@@ -65,7 +65,7 @@ export function blockKindOf(block: Pick<Block, 'kind' | 'confirmation'>): Kind {
   return block.confirmation ? KINDS.confirmation : BLOCK_KINDS[block.kind];
 }
 
-/** An item's icon by its kind alone, as a link to it draws it: a document's is the document's (F186.3). */
+/** An item's icon by a kind alone, as a link to it draws it by the kind the read answers for it (F186.3). */
 export const kindIconOf = (kind: TimelineItem['kind']): LucideIcon => KINDS[kind].icon;
 
 export function kindOf(item: TimelineItem): Kind {

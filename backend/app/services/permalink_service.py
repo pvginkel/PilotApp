@@ -8,6 +8,7 @@ read from the rows (697), and no text a link stands in is rewritten."""
 
 import re
 import uuid
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -16,7 +17,7 @@ import pilot_dsl as dsl
 from sqlalchemy import LargeBinary, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.engine.documents import PROSE
+from app.engine.documents import DOCUMENT, PROSE
 from app.engine.paths import PLAN as PLAN_FILE
 from app.engine.paths import attachment_path
 from app.engine.permalinks import (
@@ -65,6 +66,9 @@ _ROLE_NAMES = {DocumentRole.HANDBOOK: "Handbook", DocumentRole.JOURNAL: "Journal
 """A Project Document's name where its text gives no title; the draft's is
 its project's (DB decision 98's table)."""
 _MARKDOWN = "text/markdown"
+_ASKS = (dsl.BlockKind.DECISION, dsl.BlockKind.QUESTION, dsl.BlockKind.ACTION)
+"""The asks a document's icon is drawn by, in the order a tie goes to
+(F12.1)."""
 
 _SEQ = re.compile(r"(?P<seq>[1-9][0-9]{0,8})(?:-.*)?", re.DOTALL)
 """An item's segment: its number, within a PostgreSQL `integer`'s range,
@@ -105,11 +109,12 @@ class Thing:
     removed task, a struck note or a block the draft dropped (F185.6).
     `link` is its full, current link. What else it carries is what its icon
     and its landing read: the item of an item and of a block of its
-    document; the block's facts; the task; the note; the role of a Project
-    Document and of the draft a block is of; the attachment. `file` is the
-    file of its project's folder that holds it, its path in the folder,
-    which a link to it names (F185.5): none for a project, an item with no
-    file, and what is gone.
+    document, and the kind that item's icon is drawn by (`item_icon`); the
+    block's facts; the task; the note; the role of a Project Document and of
+    the draft a block is of; the attachment. `file` is the file of its
+    project's folder that holds it, its path in the folder, which a link to
+    it names (F185.5): none for a project, an item with no file, and what
+    is gone.
     """
 
     kind: ThingKind
@@ -119,6 +124,7 @@ class Thing:
     excerpt: str | None
     gone: bool = False
     item: Item | None = None
+    item_icon: str | None = None
     block: LinkedBlock | None = None
     task: PlanTask | None = None
     note: PlanNote | None = None
@@ -306,7 +312,8 @@ def _asked(segments: tuple[str, ...]) -> _At | None:
             return _DocumentAt(_ROLES[role])
         case ("project-document",):
             return _DocumentAt(DocumentRole.DRAFT)
-        case ("documents", key):
+        case ("documents", key) | ("documents", key, "clarification"):
+            # A document's box names its document.
             item_id = as_id(key)
             return None if item_id is None else _ItemAt(item_id)
         case ("attachments", key):
@@ -620,8 +627,25 @@ def _item(base: str, row: _ItemRow) -> Thing:
         name,
         _item_words(row),
         item=item,
+        item_icon=_item_icon(row),
         file=_item_file(document),
     )
+
+
+def _item_icon(row: _ItemRow) -> str:
+    """The kind an item's icon is drawn by, as the timeline draws it (F186.3,
+    F12.1): a document's most common ask's, the first of a tie in `_ASKS`'s
+    order and a confirmation counted as the decision it is, else the page's,
+    `document`, where its published text holds none; any other item's own
+    kind."""
+    item, document = row.item, row.document
+    if item.kind_code != DOCUMENT:
+        return item.kind_code
+    text = None if document is None else document.published_text
+    blocks = [] if text is None else dsl.parse(text).blocks
+    counts = Counter(block.kind for block in blocks)
+    top = max(_ASKS, key=lambda kind: counts[kind])
+    return top.value if counts[top] else DOCUMENT
 
 
 def _item_file(document: Document | None) -> str | None:
@@ -672,6 +696,7 @@ def _item_block(base: str, row: _ItemRow, segment: str) -> Thing | None:
         _item_name(row),
         document.path,
         item=row.item,
+        item_icon=_item_icon(row),
     )
 
 
@@ -690,6 +715,7 @@ def _block(
     file: str,
     *,
     item: Item | None = None,
+    item_icon: str | None = None,
     role: DocumentRole | None = None,
 ) -> Thing:
     """A block: titled by its own section's heading, else its document's
@@ -718,6 +744,7 @@ def _block(
             block.local_id, BlockKind(block.kind.value), block.confirmation
         ),
         item=item,
+        item_icon=item_icon,
         role=role,
         file=file,
     )

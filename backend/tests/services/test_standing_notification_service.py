@@ -597,7 +597,8 @@ class TestNames:
             project,
             run,
             "question",
-            "Where do we camp, by the lake or by the river, or up on the hill?",
+            "Where do we camp, by the lake or by the river, or up on the hill above the"
+            " old mill, where the wind is calm?",
             QUESTION,
         )
         _bear(
@@ -610,8 +611,10 @@ class TestNames:
         )
 
         assert _bodies(container, session, project) == [
-            "Where do we camp, by the lake or by the river, or up on the hill?",
-            "After Where do we camp, by the lake or by the…",
+            "Where do we camp, by the lake or by the river, or up on the hill above the"
+            " old mill, where the wind is calm?",
+            "After Where do we camp, by the lake or by the river, or up on the hill above"
+            " the old m…",
         ]
 
     def test_a_link_to_what_is_gone_or_to_nothing_stays_as_written(

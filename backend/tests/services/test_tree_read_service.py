@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -928,6 +929,21 @@ class TestTreeReadServiceLinks:
         assert read.text(link, 1, 1, None) == read.text(
             f"badge-colours/{file}", 1, 1, None
         )
+
+    def test_a_documents_box_reads_its_documents_file(
+        self, container: ServiceContainer, session: DbSession, linked: Project
+    ) -> None:
+        shade = session.scalars(
+            select(Item).where(Item.project_id == linked.id, Item.seq == 3)
+        ).one()
+        read = container.tree_read_service()
+
+        assert read.text(
+            _linked(f"badge-colours/documents/{shade.id}/clarification"),
+            None,
+            None,
+            None,
+        ) == read.text("badge-colours/items/3-the-shade.md", None, None, None)
 
     @pytest.mark.parametrize(
         "link",

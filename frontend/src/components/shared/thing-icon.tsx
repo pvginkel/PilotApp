@@ -1,8 +1,9 @@
 /**
  * The icon of a thing a link of Pilot's names (F186.3): a task its step's mark, not started, in
- * progress or done; a note the sticky note; an item the icon the timeline draws for its kind
- * (F12.1); a block its kind's; one of the project's own documents the Documents tab's; an
- * attachment the attachments list's; the project its own.
+ * progress or done; a note the sticky note; an item the icon the timeline draws for it (F12.1), a
+ * document its most common ask's, by the kind the read answers; a block its kind's; one of the
+ * project's own documents the Documents tab's; an attachment the attachments list's; the project
+ * its own.
  */
 
 import { createElement } from 'react';
@@ -41,7 +42,7 @@ function iconOf(thing: Thing): LucideIcon {
     case 'project':
       return ProjectIcon;
     case 'item':
-      return kindIconOf(thing.item!.kind);
+      return kindIconOf(thing.item!.icon_kind);
     case 'block':
       // Only a block the draft dropped has no kind, and what is gone is drawn as written.
       return blockKindOf({ kind: thing.block!.kind!, confirmation: thing.block!.confirmation }).icon;

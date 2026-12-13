@@ -1,17 +1,18 @@
 /**
  * A link of Pilot's own drawn as the thing's name (F186): in an item's text and its title, in a
- * chat's reply, and inside a control. Its words are the thing's name where they are the link
- * itself or an id alone, any other words kept, cut by the app at 40 characters, at 80 in a chat
- * message with the thing's icon before them, never parted from their first word (F186.3). A link
- * to another project's thing is drawn the same way; one to what is gone or to nothing stays as
- * written. A block of the same document, `[D2](#D2)`, is drawn as the block's name (F186.6). A press
- * lands on the thing in the page (F185.6), and any other link opens in a new tab. Nothing from
- * outside Pilot becomes a link (F186.7). A done line's title holds it as a span that lands; the
- * steps button's name holds the name alone (→ D182). While a reply streams, the link it ends on is
- * its words until it is whole (F40.4). Off a phone, under the mouse or with the keyboard's focus, a
- * named link has its popover, under it and kept inside the window: the thing's icon and title, its
- * first 43 words, another project's name over them (F186.4); on a phone there is none, and a tap goes
- * straight to the thing (F98.8).
+ * chat's reply, and inside a control. Its words are the thing's name where they are the link itself
+ * or an id alone, any other words kept, cut by the app at 40 characters, at 80 in a chat message
+ * with the thing's icon before them, never parted from their first word, a document's the icon the
+ * timeline draws for it, its most common ask's (F186.3). A link to another project's thing is drawn
+ * the same way; one to what is gone or to nothing stays as written. A block of the same document,
+ * `[D2](#D2)`, is drawn as the block's name (F186.6). A press lands on the thing in the page
+ * (F185.6), and any other link opens in a new tab. Nothing from outside Pilot becomes a link
+ * (F186.7). A done line's title holds it as a span that lands; the steps button's name holds the
+ * name alone (→ D182). While a reply streams, the link it ends on is its words until it is whole
+ * (F40.4). Off a phone, under the mouse or with the keyboard's focus, a named link has its popover,
+ * under it and kept inside the window: the thing's icon and title, its first 43 words, another
+ * project's name over them (F186.4); on a phone there is none, and a tap goes straight to the thing
+ * (F98.8).
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -27,6 +28,9 @@ const FIREWOOD = 'Firewood for the whole week by the lake, split and stacked';
 const LONG = `${TENT}, which keeps us dry through the storms the forecast promises for the second week, and how we carry it down the trail`;
 const WORDS = Array.from({ length: 45 }, (_, index) => `word${index + 1}`);
 const PHONE = { width: 390, height: 844 };
+const DECIDE = (id: string) => `\`\`\`decision id=${id}\noptions:\n  - Dome\n  - Tunnel\n\`\`\`\n`;
+const ASK = (id: string) => `\`\`\`question id=${id}\n\`\`\`\n`;
+const ACT = (id: string) => `\`\`\`action id=${id}\n\`\`\`\n`;
 const FONT = 'We need a font.\n\n## Which font?\n\n```decision id=D2\noptions:\n  - Serif\n  - Sans\n```\n\nAs [D2](#D2) asks, and [the font question](#D2) too.\n';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
@@ -353,6 +357,41 @@ test.describe('A link of Pilot’s own', () => {
     const placed = await placeOf(drawn.first(), pop);
     expect(placed.link.left + placed.box.width).toBeGreaterThan(placed.link.width - 8);
     expect(placed.box.x + placed.box.width).toBeCloseTo(placed.link.width - 8, 0);
+  });
+
+  test('to a document in a chat’s reply has the icon the timeline draws for it, its most common ask’s, a tie going to a decision or a question before an action', async ({
+    people,
+    projects,
+    controller,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Asks'), members: [me.handle!] });
+    // Each document's first ask is another than its icon's, and a decision and a question share the bubble.
+    const documents = [
+      { title: 'Actions tie decisions', asks: [ACT('A1'), DECIDE('D1')], icon: 'message-circle-question' },
+      { title: 'Actions tie questions', asks: [ACT('A1'), ASK('Q1')], icon: 'message-circle-question' },
+      { title: 'Actions lead', asks: [DECIDE('D1'), ACT('A1'), ACT('A2')], icon: 'hand' },
+    ];
+    const placed: string[] = [];
+    for (const { title, asks } of documents) placed.push(await projects.place(id, { kind: 'document', title, text: asks.join('\n') }));
+    const links: string[] = [];
+    for (const item of placed) links.push(linkTo(id, `items/${(await projects.item(id, item)).seq}`));
+    await timeline.open(id);
+    const { session } = await chats.start(id, 'Which first?');
+
+    await controller.play(chats.store, session, [text('one', `See ${links.join(', ')}.`)]);
+    const drawn = references(chat.texts);
+    await expect(drawn).toHaveText(documents.map(({ title }) => title));
+    for (const [index, { icon }] of documents.entries()) {
+      const head = timeline.item(placed[index]!).kind.locator('svg.icon');
+      const linked = drawn.nth(index).locator('svg.ref-icon');
+      await expect(head).toHaveClass(new RegExp(`\\blucide-${icon}\\b`));
+      await expect(linked).toHaveClass(new RegExp(`\\blucide-${icon}\\b`));
+      expect(await linked.innerHTML()).toBe(await head.innerHTML());
+    }
   });
 
   test('off a phone has its popover under the mouse and with the keyboard’s focus: the thing’s icon and title, its first 43 words, another project’s name; none for what is gone or nothing', async ({
