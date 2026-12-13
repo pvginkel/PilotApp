@@ -1,7 +1,8 @@
 """The dashboard's catalogue (F154.4), what a view may name, read through
 one route, a part at a call, with what the dashboard stores (F155); a view's
 address (F159), its state checked and written back in its normal form; a
-view's rows (F154.1), answered from the record at the query; a view's series
+view's rows (F154.1), answered from the record at the query, and told in
+words for a data tool (F150.17, F150.20); a view's series
 and its events strip (F163.3, F164.6), its lanes (F164.6), its items and a
 conversation's calls (F165), and a conversation's reading in the reader
 under the size rule (F154.7), each a route of its own."""
@@ -53,6 +54,7 @@ from app.dashboard.tasks import (
     CountsStarter,
     QuickFilterCountsTask,
 )
+from app.dashboard.words import ColorWords, MeasureWords, RowsInWords, WordsService
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.dashboard import (
     AddressQuerySchema,
@@ -60,6 +62,7 @@ from app.schemas.dashboard import (
     AggregateSchema,
     AttributeValueSchema,
     BandSchema,
+    BaselineSchema,
     BucketSchema,
     ByRowSchema,
     CallEventSchema,
@@ -69,6 +72,8 @@ from app.schemas.dashboard import (
     CatalogueResponseSchema,
     ColorSchema,
     ColorValueSchema,
+    ColorWordsSchema,
+    ColorWordsValueSchema,
     ConfigurationSchema,
     CountsQuerySchema,
     CountsStartedSchema,
@@ -86,6 +91,7 @@ from app.schemas.dashboard import (
     LanesResponseSchema,
     LineSchema,
     MarkerSchema,
+    MeasureWordsSchema,
     OpenedSchema,
     PanelSchema,
     PlacedBlockSchema,
@@ -103,6 +109,9 @@ from app.schemas.dashboard import (
     RowsDimensionSchema,
     RowsMeasureSchema,
     RowsResponseSchema,
+    RowsWordsQuerySchema,
+    RowsWordsResponseSchema,
+    RowWordsSchema,
     RunColorSchema,
     RunColorValueSchema,
     RunSchema,
@@ -242,6 +251,46 @@ def get_rows(
             statements at once freed in time (`QUERY_BUSY`)
     """
     return _rows(rows_service.rows(query.state)).model_dump(mode="json")
+
+
+@dashboard_bp.route("/rows/words", methods=["GET"])
+@api.validate(
+    query=RowsWordsQuerySchema,
+    resp=SpectreeResponse(
+        HTTP_200=RowsWordsResponseSchema,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def get_rows_in_words(
+    query: RowsWordsQuerySchema,
+    words_service: WordsService = Provide[ServiceContainer.words_service],
+) -> Any:
+    """Tell a view's rows in words, as a data tool reads them: the view in
+    one line, its scope, each measure with its definition, its total and the
+    median the screen draws with what it is over, the leading rows and the
+    things asked for, each with its value, its multiple of the median and
+    its rank, and the color's largest values; its times in the view's zone
+    with their offset, as of the collector's last walk, and its address
+    with its time range fixed.
+
+    Returns:
+        200: The view's rows in words
+        400: The state has faults: the error names every one, and ends on a
+            correct example of each kind of part refused
+        401: No one is signed in
+        403: The caller lacks the editor role
+        409: The view passed the engine's bounds: a statement past its
+            timeout (`QUERY_TIMEOUT`), one past the database's limit on
+            temporary files (`QUERY_TEMP_FILE_LIMIT`), or no slot among its
+            statements at once freed in time (`QUERY_BUSY`)
+    """
+    return _rows_in_words(
+        words_service.rows(query.state, things=query.things, rows=query.rows)
+    ).model_dump(mode="json")
 
 
 @dashboard_bp.route("/series", methods=["GET"])
@@ -740,6 +789,76 @@ def _rows(found: Rows) -> RowsResponseSchema:
         rows=[ByRowSchema(**_by_row(row)) for row in found.rows],
         total_rows=found.total_rows,
         sort=SortSchema(direction=found.sort.direction, column=found.sort.column),
+    )
+
+
+def _rows_in_words(found: RowsInWords) -> RowsWordsResponseSchema:
+    return RowsWordsResponseSchema(
+        address=found.address,
+        as_of=found.as_of,
+        shown=found.shown,
+        scope=list(found.scope),
+        window=None
+        if found.window is None
+        else [SpanSchema(start=start, end=end) for start, end in found.window],
+        by=_dimension(found.by),
+        order=found.order,
+        measures=[_measure_words(measure) for measure in found.measures],
+        rows=[
+            RowWordsSchema(
+                token=row.token,
+                label=row.label,
+                at=row.at,
+                rank=row.rank,
+                focus=row.focus,
+                marked=row.marked,
+                values=list(row.values),
+                times=list(row.times),
+            )
+            for row in found.rows
+        ],
+        total_rows=found.total_rows,
+        color=_color_words(found.color),
+        notes=list(found.notes),
+    )
+
+
+def _measure_words(measure: MeasureWords) -> MeasureWordsSchema:
+    baseline = measure.baseline
+    return MeasureWordsSchema(
+        key=measure.key,
+        name=measure.name,
+        unit=measure.unit,
+        definition=measure.definition,
+        total=measure.total,
+        baseline=None
+        if baseline is None
+        else BaselineSchema(
+            median=baseline.median,
+            first=baseline.first,
+            third=baseline.third,
+            count=baseline.count,
+            over=baseline.over,
+        ),
+        refused=measure.refused,
+        stand_in=measure.stand_in,
+    )
+
+
+def _color_words(color: ColorWords | None) -> ColorWordsSchema | None:
+    return (
+        None
+        if color is None
+        else ColorWordsSchema(
+            key=color.key,
+            label=color.label,
+            measure=color.measure,
+            values=[
+                ColorWordsValueSchema(token=token, label=label, total=total)
+                for token, label, total in color.values
+            ],
+            more=color.more,
+        )
     )
 
 

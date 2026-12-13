@@ -24,6 +24,7 @@ from app.dashboard.tasks import (
     CountsStarter,
     QuickFilterCountsTask,
 )
+from app.dashboard.words import WordsService
 from app.engine.attachments import AttachmentStore, AttachService
 from app.engine.bus import EngineBus
 from app.engine.closed_chats import ClosedChats
@@ -800,6 +801,13 @@ class ServiceContainer(containers.DeclarativeContainer):
         db=db_session,
         address_service=address_service,
         bounds=dashboard_bounds,
+    )
+    # What a view shows, in words, for a data tool (F150.17, F150.20)
+    words_service = providers.Factory(
+        WordsService,
+        db=db_session,
+        address_service=address_service,
+        rows_service=rows_service,
     )
     # A view's series and its events strip (F163.3, F164.6)
     series_service = providers.Factory(

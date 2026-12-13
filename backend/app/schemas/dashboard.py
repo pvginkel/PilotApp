@@ -1,8 +1,9 @@
 """Schemas for GET /api/dashboard/catalogue, what a view of the dashboard may
 name, a part at a call (F154.4), with what the dashboard stores (F155); for
 GET /api/dashboard/address, a view's state checked and written back in its
-normal form (F159); for GET /api/dashboard/rows, a view's rows (F154.1); for
-GET /api/dashboard/series and its events strip, a view's series (F163.3,
+normal form (F159); for GET /api/dashboard/rows, a view's rows (F154.1), and
+GET /api/dashboard/rows/words, the same told in words for a data tool
+(F150.17, F150.20); for GET /api/dashboard/series and its events strip, a view's series (F163.3,
 F164.6); for GET /api/dashboard/lanes, a view's lanes (F164.6); for GET
 /api/dashboard/items and a conversation's calls, a view's items (F165); and
 for a conversation's reading in the reader, its blocks under the size rule
@@ -629,6 +630,171 @@ class RowsResponseSchema(BaseModel):
     )
     total_rows: int = Field(description="The By's rows, those answered and the rest")
     sort: SortSchema
+
+
+class RowsWordsQuerySchema(StateQuerySchema):
+    """A view's state, and the rows to tell in words."""
+
+    things: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Rows to tell whatever their rank, each a token, "
+            "`<dimension>:<key>`, as a state's focus writes a thing"
+        ),
+        examples=[["project:42"]],
+    )
+    rows: int = Field(
+        default=10, ge=0, description="The leading rows to tell; 0 for none"
+    )
+
+
+class BaselineSchema(BaseModel):
+    """What a figure is set against: the peers' median and quartiles, how
+    many the peers are and what they are."""
+
+    median: float = Field(description="The median the screen draws")
+    first: float = Field(description="The peers' first quartile")
+    third: float = Field(description="The peers' third quartile")
+    count: int = Field(description="How many the peers are")
+    over: str = Field(
+        description="What the peers are, in words", examples=["3 ended Pilot sessions"]
+    )
+
+
+class MeasureWordsSchema(BaseModel):
+    """A measure told in words, in the view's order."""
+
+    key: str = Field(
+        description="The measure as the view's normal form writes it",
+        examples=["cost.median.psession"],
+    )
+    name: str = Field(examples=["Cost (median per Pilot session)"])
+    unit: str = Field(
+        description="What its figures are counted in", examples=["US dollars"]
+    )
+    definition: str = Field(
+        description=(
+            "What it is: its figure, its aggregate over its items and the rows "
+            "its filters keep, or a ratio's numerator and denominator"
+        )
+    )
+    total: float | None = Field(
+        description="Its value on the All row; null where it has no item"
+    )
+    baseline: BaselineSchema | None = Field(
+        description=(
+            "The peers' median of its rows' values, the one the screen draws: "
+            "never a row holding the focus, a thing still running or the row "
+            "of none; null where no peer has a value"
+        )
+    )
+    refused: str | None = Field(
+        description="Why the By refuses it, where it does; its values are then its stand-in's"
+    )
+    stand_in: str | None = Field(
+        description="The measure answered in its place, as the normal form writes it"
+    )
+
+
+class RowWordsSchema(BaseModel):
+    """A row of the By told in words."""
+
+    token: str = Field(
+        description=(
+            "The row as `<dimension>:<key>`, as `things` takes it and a state's "
+            "focus writes a thing"
+        ),
+        examples=["project:42"],
+    )
+    label: str = Field(
+        description="Its label, a time in the view's zone with its offset"
+    )
+    at: datetime | None = Field(
+        description="The instant its value is at, with its offset, where the By's values have one"
+    )
+    rank: int = Field(description="Its place in the view's order, from 1")
+    focus: bool = Field(description="Whether it holds the view's focus")
+    marked: bool = Field(description="Whether every mark of the view holds on it")
+    values: list[float | None] = Field(
+        description="Each measure's value; null where it has no item here"
+    )
+    times: list[float | None] = Field(
+        description=(
+            "Each value's multiple of its measure's median; null where either "
+            "is null or the median is 0"
+        )
+    )
+
+
+class ColorWordsValueSchema(BaseModel):
+    """A value of the color, told in words."""
+
+    token: str = Field(examples=["model:claude-opus-5-5"])
+    label: str
+    total: float | None = Field(
+        description="The amount of the measure the color splits on the All row"
+    )
+
+
+class ColorWordsSchema(BaseModel):
+    """The color told in words: its largest values."""
+
+    key: str = Field(description="A dimension's key, or `token_kind`")
+    label: str
+    measure: str | None = Field(
+        description="The measure its amounts are of; null where no measure splits by it"
+    )
+    values: list[ColorWordsValueSchema] = Field(
+        description="Its five largest values, the largest first"
+    )
+    more: int = Field(description="How many values it has besides those")
+
+
+class RowsWordsResponseSchema(BaseModel):
+    """What a view's rows show, in words."""
+
+    address: str = Field(
+        description=(
+            "The view read, in its normal form after `#dash/`, its time range "
+            "fixed as it stood at the call: the link to give a person"
+        )
+    )
+    as_of: datetime | None = Field(
+        description=(
+            "When the collector last walked, with its offset: how fresh the "
+            "figures of the transcripts are; null before a first walk"
+        )
+    )
+    shown: str = Field(
+        description="The view in one line of words",
+        examples=["Cost (sum) by Project, in rows, this quota week"],
+    )
+    scope: list[str] = Field(
+        description="What the view keeps and marks, in words: its focus, its drill, its chips"
+    )
+    window: list[SpanSchema] | None = Field(
+        description=(
+            "The time it reads, with its offset; null for all time, empty for "
+            "none of it"
+        )
+    )
+    by: RowsDimensionSchema
+    order: str = Field(
+        description="The rows' order, in words",
+        examples=["By Cost (sum), the largest first"],
+    )
+    measures: list[MeasureWordsSchema]
+    rows: list[RowWordsSchema] = Field(
+        description="The rows asked for, in the view's order"
+    )
+    total_rows: int = Field(description="The By's rows, those told and the rest")
+    color: ColorWordsSchema | None
+    notes: list[str] = Field(
+        description=(
+            "What is not wrong but probably not meant: a part dropped, a thing "
+            "asked for that no row holds"
+        )
+    )
 
 
 class RollSchema(BaseModel):

@@ -50,7 +50,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.dashboard.address import Address, AddressService
+from app.dashboard.address import Address, AddressService, View
 from app.dashboard.assembly import ratio_format
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Format
@@ -219,13 +219,19 @@ class RowsService:
             StateRefusedException: the state has a fault
             QueryRefusedException: a statement passed the engine's bounds
         """
-        view = self.address_service.view(written)
-        found = plan(
-            view.address.state, view.catalogue, view.weeks, now or datetime.now(UTC)
-        )
+        return self.answer(self.address_service.view(written), now or datetime.now(UTC))
+
+    def answer(self, view: View, now: datetime, every: bool = False) -> Rows:
+        """The rows of `view`, its time as it stands at `now`: the first
+        `ROWS` of them, or with `every` all.
+
+        Raises:
+            QueryRefusedException: a statement passed the engine's bounds
+        """
+        found = plan(view.address.state, view.catalogue, view.weeks, now)
         with self.bounds.read(self.db, view.deadline) as db:
             shaper, _ = answered(db, found, view.catalogue, view.address)
-        return shaper.shaped()
+        return shaper.shaped(every=every)
 
 
 def answered(

@@ -22304,6 +22304,541 @@
         "title": "StandInSchema",
         "type": "object"
       },
+      "RowsWordsQuerySchema.b67cf98": {
+        "description": "A view's state, and the rows to tell in words.",
+        "properties": {
+          "rows": {
+            "default": 10,
+            "description": "The leading rows to tell; 0 for none",
+            "minimum": 0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "state": {
+            "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+            "examples": [
+              "t=qw&by=project&m=cost.sum&col=none"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "things": {
+            "description": "Rows to tell whatever their rank, each a token, `<dimension>:<key>`, as a state's focus writes a thing",
+            "examples": [
+              [
+                "project:42"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Things",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "RowsWordsQuerySchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98": {
+        "description": "What a view's rows show, in words.",
+        "properties": {
+          "address": {
+            "description": "The view read, in its normal form after `#dash/`, its time range fixed as it stood at the call: the link to give a person",
+            "title": "Address",
+            "type": "string"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the collector last walked, with its offset: how fresh the figures of the transcripts are; null before a first walk",
+            "title": "As Of"
+          },
+          "by": {
+            "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.RowsDimensionSchema"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.ColorWordsSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.MeasureWordsSchema"
+            },
+            "title": "Measures",
+            "type": "array"
+          },
+          "notes": {
+            "description": "What is not wrong but probably not meant: a part dropped, a thing asked for that no row holds",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "order": {
+            "description": "The rows' order, in words",
+            "examples": [
+              "By Cost (sum), the largest first"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "rows": {
+            "description": "The rows asked for, in the view's order",
+            "items": {
+              "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.RowWordsSchema"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "scope": {
+            "description": "What the view keeps and marks, in words: its focus, its drill, its chips",
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope",
+            "type": "array"
+          },
+          "shown": {
+            "description": "The view in one line of words",
+            "examples": [
+              "Cost (sum) by Project, in rows, this quota week"
+            ],
+            "title": "Shown",
+            "type": "string"
+          },
+          "total_rows": {
+            "description": "The By's rows, those told and the rest",
+            "title": "Total Rows",
+            "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.SpanSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The time it reads, with its offset; null for all time, empty for none of it",
+            "title": "Window"
+          }
+        },
+        "required": [
+          "address",
+          "as_of",
+          "shown",
+          "scope",
+          "window",
+          "by",
+          "order",
+          "measures",
+          "rows",
+          "total_rows",
+          "color",
+          "notes"
+        ],
+        "title": "RowsWordsResponseSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.BaselineSchema": {
+        "description": "What a figure is set against: the peers' median and quartiles, how\nmany the peers are and what they are.",
+        "properties": {
+          "count": {
+            "description": "How many the peers are",
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "description": "The peers' first quartile",
+            "title": "First",
+            "type": "number"
+          },
+          "median": {
+            "description": "The median the screen draws",
+            "title": "Median",
+            "type": "number"
+          },
+          "over": {
+            "description": "What the peers are, in words",
+            "examples": [
+              "3 ended Pilot sessions"
+            ],
+            "title": "Over",
+            "type": "string"
+          },
+          "third": {
+            "description": "The peers' third quartile",
+            "title": "Third",
+            "type": "number"
+          }
+        },
+        "required": [
+          "median",
+          "first",
+          "third",
+          "count",
+          "over"
+        ],
+        "title": "BaselineSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.ColorWordsSchema": {
+        "description": "The color told in words: its largest values.",
+        "properties": {
+          "key": {
+            "description": "A dimension's key, or `token_kind`",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The measure its amounts are of; null where no measure splits by it",
+            "title": "Measure"
+          },
+          "more": {
+            "description": "How many values it has besides those",
+            "title": "More",
+            "type": "integer"
+          },
+          "values": {
+            "description": "Its five largest values, the largest first",
+            "items": {
+              "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.ColorWordsValueSchema"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "measure",
+          "values",
+          "more"
+        ],
+        "title": "ColorWordsSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.ColorWordsValueSchema": {
+        "description": "A value of the color, told in words.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "token": {
+            "examples": [
+              "model:claude-opus-5-5"
+            ],
+            "title": "Token",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The amount of the measure the color splits on the All row",
+            "title": "Total"
+          }
+        },
+        "required": [
+          "token",
+          "label",
+          "total"
+        ],
+        "title": "ColorWordsValueSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.MeasureWordsSchema": {
+        "description": "A measure told in words, in the view's order.",
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.BaselineSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The peers' median of its rows' values, the one the screen draws: never a row holding the focus, a thing still running or the row of none; null where no peer has a value"
+          },
+          "definition": {
+            "description": "What it is: its figure, its aggregate over its items and the rows its filters keep, or a ratio's numerator and denominator",
+            "title": "Definition",
+            "type": "string"
+          },
+          "key": {
+            "description": "The measure as the view's normal form writes it",
+            "examples": [
+              "cost.median.psession"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "Cost (median per Pilot session)"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the By refuses it, where it does; its values are then its stand-in's",
+            "title": "Refused"
+          },
+          "stand_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The measure answered in its place, as the normal form writes it",
+            "title": "Stand In"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its value on the All row; null where it has no item",
+            "title": "Total"
+          },
+          "unit": {
+            "description": "What its figures are counted in",
+            "examples": [
+              "US dollars"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "definition",
+          "total",
+          "baseline",
+          "refused",
+          "stand_in"
+        ],
+        "title": "MeasureWordsSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.RowWordsSchema": {
+        "description": "A row of the By told in words.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The instant its value is at, with its offset, where the By's values have one",
+            "title": "At"
+          },
+          "focus": {
+            "description": "Whether it holds the view's focus",
+            "title": "Focus",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "Its label, a time in the view's zone with its offset",
+            "title": "Label",
+            "type": "string"
+          },
+          "marked": {
+            "description": "Whether every mark of the view holds on it",
+            "title": "Marked",
+            "type": "boolean"
+          },
+          "rank": {
+            "description": "Its place in the view's order, from 1",
+            "title": "Rank",
+            "type": "integer"
+          },
+          "times": {
+            "description": "Each value's multiple of its measure's median; null where either is null or the median is 0",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Times",
+            "type": "array"
+          },
+          "token": {
+            "description": "The row as `<dimension>:<key>`, as `things` takes it and a state's focus writes a thing",
+            "examples": [
+              "project:42"
+            ],
+            "title": "Token",
+            "type": "string"
+          },
+          "values": {
+            "description": "Each measure's value; null where it has no item here",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "token",
+          "label",
+          "at",
+          "rank",
+          "focus",
+          "marked",
+          "values",
+          "times"
+        ],
+        "title": "RowWordsSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.RowsDimensionSchema": {
+        "description": "The dimension the rows are By.",
+        "properties": {
+          "group": {
+            "enum": [
+              "part",
+              "attribute",
+              "time",
+              "order"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "project"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Project"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "group"
+        ],
+        "title": "RowsDimensionSchema",
+        "type": "object"
+      },
+      "RowsWordsResponseSchema.b67cf98.SpanSchema": {
+        "description": "A span of the time a view reads, its end the instant before which it\nends.",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its end, exclusive; null, open",
+            "title": "End"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its start; null, open",
+            "title": "Start"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SpanSchema",
+        "type": "object"
+      },
       "SSEOutageQuerySchema.6b6ce9f": {
         "description": "Query parameters for POST /api/testing/sse/outage.",
         "properties": {
@@ -35041,6 +35576,120 @@
           }
         ],
         "summary": "Answer a view's rows from the record at the query: each measure on every row of the By and on the All row, with the split by the color, in the view's sort; its time as instants, with the zone its days are in.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/dashboard/rows/words": {
+      "get": {
+        "description": "Returns:     200: The view's rows in words     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: The view passed the engine's bounds: a statement past its         timeout (`QUERY_TIMEOUT`), one past the database's limit on         temporary files (`QUERY_TEMP_FILE_LIMIT`), or no slot among its         statements at once freed in time (`QUERY_BUSY`)",
+        "operationId": "get__api_dashboard_rows_words",
+        "parameters": [
+          {
+            "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "description": "The view's state as the URL writes it after `#dash/`, `#dash/` before it or not; an entry, its focus alone, is filled in from the record",
+              "examples": [
+                "t=qw&by=project&m=cost.sum&col=none"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows to tell whatever their rank, each a token, `<dimension>:<key>`, as a state's focus writes a thing",
+            "in": "query",
+            "name": "things",
+            "required": false,
+            "schema": {
+              "description": "Rows to tell whatever their rank, each a token, `<dimension>:<key>`, as a state's focus writes a thing",
+              "examples": [
+                [
+                  "project:42"
+                ]
+              ],
+              "items": {
+                "type": "string"
+              },
+              "title": "Things",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The leading rows to tell; 0 for none",
+            "in": "query",
+            "name": "rows",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "The leading rows to tell; 0 for none",
+              "minimum": 0,
+              "title": "Rows",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Tell a view's rows in words, as a data tool reads them: the view in one line, its scope, each measure with its definition, its total and the median the screen draws with what it is over, the leading rows and the things asked for, each with its value, its multiple of the median and its rank, and the color's largest values; its times in the view's zone with their offset, as of the collector's last walk, and its address with its time range fixed.",
         "tags": [],
         "x-required-role": "editor"
       }

@@ -1,8 +1,9 @@
 """/api/dashboard/catalogue, what a view of the dashboard may name, a part
 at a call (F154.4), with what the dashboard stores (F155);
 /api/dashboard/address, a view's state checked and written back in its
-normal form (F159); /api/dashboard/rows, a view's rows (F154.1);
-/api/dashboard/series and /api/dashboard/series/events, a view's series and
+normal form (F159); /api/dashboard/rows, a view's rows (F154.1), and
+/api/dashboard/rows/words, the same told in words for a data tool (F150.17,
+F150.20); /api/dashboard/series and /api/dashboard/series/events, a view's series and
 its events strip (F163.3, F164.6); /api/dashboard/lanes, a view's lanes
 (F164.6); /api/dashboard/items and a conversation's calls, a view's items
 (F165); /api/dashboard/counts/attributes and
@@ -975,6 +976,163 @@ class TestGetRows:
                 bounds.read(db, time.monotonic() + 1) as read,
             ):
                 assert read.execute(text("SELECT 1")).scalar_one() == 1
+
+
+ROWS_IN_WORDS = "/api/dashboard/rows/words"
+
+
+class TestGetRowsInWords:
+    def test_it_tells_the_rows_in_words(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        worked.chat.ended_at = worked.work.ended_at = STARTED + DAY
+        session.add(models.Walk(ended_at=STARTED + HOUR))
+        session.flush()
+
+        response = client.get(
+            ROWS_IN_WORDS,
+            query_string={
+                "state": "t=c,2026-11-12,2026-11-13&by=psession&col=model",
+                "rows": "1",
+            },
+        )
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body == {
+            "address": "#dash/t=c,2026-11-12,2026-11-13&by=psession&m=cost.sum&col=model",
+            "as_of": "2026-11-12T11:30:00+01:00",
+            "shown": (
+                "Cost (sum) by Pilot session, in rows, from 2026-11-12 to "
+                "2026-11-13, colored by Model"
+            ),
+            "scope": [],
+            "window": [
+                {
+                    "start": "2026-11-12T00:00:00+01:00",
+                    "end": "2026-11-14T00:00:00+01:00",
+                }
+            ],
+            "by": {"key": "psession", "label": "Pilot session", "group": "part"},
+            "order": "By Cost (sum), the largest first",
+            "measures": [
+                {
+                    "key": "cost.sum",
+                    "name": "Cost (sum)",
+                    "unit": "US dollars",
+                    "definition": (
+                        "A Call's tokens of each kind at the Price in force when "
+                        "it ran, in US dollars; an estimate's is its Turn's own "
+                        "reported cost. Sum over the calls: the items' figures "
+                        "added up."
+                    ),
+                    "total": 2.65,
+                    "baseline": {
+                        "median": 1.3,
+                        "first": 1.025,
+                        "third": 1.575,
+                        "count": 2,
+                        "over": "2 ended Pilot sessions",
+                    },
+                    "refused": None,
+                    "stand_in": None,
+                }
+            ],
+            "rows": [
+                {
+                    "token": f"psession:{worked.work.id}",
+                    "label": "Work",
+                    "at": None,
+                    "rank": 1,
+                    "focus": False,
+                    "marked": False,
+                    "values": [1.85],
+                    "times": [1.42],
+                }
+            ],
+            "total_rows": 3,
+            "color": {
+                "key": "model",
+                "label": "Model",
+                "measure": "cost.sum",
+                "values": [
+                    {"token": f"model:{OPUS}", "label": OPUS, "total": 1.9},
+                    {
+                        "token": "model:~",
+                        "label": "(Estimate: no model)",
+                        "total": 0.75,
+                    },
+                ],
+                "more": 0,
+            },
+            "notes": [],
+        }
+
+    def test_the_things_asked_for_whatever_their_rank(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        body = client.get(
+            ROWS_IN_WORDS,
+            query_string=[
+                ("state", "t=all&by=psession"),
+                ("rows", "0"),
+                ("things", "psession:~"),
+                ("things", f"psession:{worked.chat.id}"),
+            ],
+        ).get_json()
+
+        assert [(row["token"], row["rank"]) for row in body["rows"]] == [
+            (f"psession:{worked.chat.id}", 2),
+            ("psession:~", 3),
+        ]
+
+    def test_one_thing_asked_for_is_a_list_of_one(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        body = client.get(
+            ROWS_IN_WORDS,
+            query_string={
+                "state": "t=all&by=psession",
+                "rows": "0",
+                "things": "psession:7",
+            },
+        ).get_json()
+
+        assert (body["rows"], body["notes"]) == (
+            [],
+            ["things=psession:7: no row of the view holds it."],
+        )
+
+    def test_a_state_with_faults_is_refused_with_its_text(
+        self, client: FlaskClient
+    ) -> None:
+        response = client.get(ROWS_IN_WORDS, query_string={"state": "by=phases"})
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "STATE_REFUSED"
+
+    def test_fewer_than_no_rows_is_refused(self, client: FlaskClient) -> None:
+        response = client.get(ROWS_IN_WORDS, query_string={"state": "", "rows": "-1"})
+
+        assert response.status_code == 400
+
+    def test_no_state_is_refused(self, client: FlaskClient) -> None:
+        assert client.get(ROWS_IN_WORDS).status_code == 400
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        client.post(
+            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+        )
+
+        assert client.get(ROWS_IN_WORDS, query_string={"state": ""}).status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert (
+            oidc_client.get(ROWS_IN_WORDS, query_string={"state": ""}).status_code
+            == 401
+        )
 
 
 @contextmanager
