@@ -291,7 +291,7 @@ test.describe('An open item’s fold', () => {
 
     await timeline.openAt(id, trip, 'Q1');
     await expect(item.root).toHaveAttribute('data-folded', 'true');
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect(item.root).toBeInViewport({ ratio: 1 });
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(item.blockAt('Q1').root).not.toHaveClass(/\bflash\b/);
@@ -361,7 +361,7 @@ test.describe('An open item’s fold on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(item.root).toHaveAttribute('data-folded', 'true');
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     expect((await projects.item(id, decision)).folded).toBe(true);
   });

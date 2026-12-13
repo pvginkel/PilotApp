@@ -90,7 +90,7 @@ test.describe('In the chat', () => {
     await expect(chat.quote).toHaveCount(0);
     await expect(chat.messageTexts).toHaveText(['Gas for the stove.', 'And the dome.']);
     await expect(chat.messageTexts.first()).toHaveClass(/\bflash\b/);
-    await expect(chat.messageTexts.first()).toHaveCSS('animation-name', 'fresh');
+    await expect(chat.messageTexts.first()).toHaveCSS('animation-name', 'jump');
     await expect(chat.messages.first()).toBeInViewport();
     await expect(chat.messages.last()).not.toBeInViewport();
     expect((await chats.list(project)).unread).toBe(true);

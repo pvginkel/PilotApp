@@ -94,7 +94,7 @@
      its block's id, the writer's words set in under it. Gone to, it stands clear of the body's top
      and every section flashes. */
   .clarifications { scroll-margin-top: 20px; }
-  .clarifications.flash .clarification { animation: fresh 1.6s ease-out; }
+  .clarifications.flash .clarification { animation: jump 2s linear; }
   .clarification { margin: 0 0 18px; padding: 10px 14px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius); font-size: var(--text-base); }
   .clarification > h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 8px; font-size: var(--text-base); font-weight: 400; }
   .clarification > h3 b { font-weight: 600; }

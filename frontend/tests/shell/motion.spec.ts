@@ -2,7 +2,7 @@
  * Motion under the reduced-motion setting, which Remote Desktop reports (D2): what moves goes
  * instant — the chat's fades, a streamed text's included, the toast's slide-in, the transitions
  * such as the switch's knob and a step line's chevron, the smooth scrolls — and an arriving item's
- * flash holds its ring for its time, with no fade, its end still clearing it; no reply is left
+ * flash, as a jump's, holds its ring for its time, with no fade, its end still clearing it; no reply is left
  * hidden. What says that something runs keeps moving: a work item's pulse, the chat's dancing dots,
  * a running call's spinner and the loading bar's stretch. Under no preference everything moves as
  * before. The suite's pages reduce motion (fixtures-infrastructure.ts), so each test here sets the
@@ -30,6 +30,7 @@ const toolResult = (id: string, content: string) =>
 
 const QUESTION = '```question id=Q1\n```\n';
 const NOTICE = 'A notice.\n';
+const URGENT = '---\nurgent: true\n---\n\nA storm comes.\n';
 
 const reduce = (page: Page, reduced: boolean) => page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
 
@@ -50,28 +51,32 @@ declare global {
 }
 
 /**
- * Reads the next flash that starts on the page: its ring at its start and halfway through, the
+ * Reads the next flash of the animation `name` that starts on the page, an arrival's or a jump's:
+ * its ring at each of the `times`, in milliseconds, by default its start and halfway through, the
  * flash held there to read it, then left to run to its end.
  */
-async function watchRing(page: Page): Promise<() => Promise<string[]>> {
-  await page.evaluate(() => {
-    window.nextRing = new Promise<string[]>((resolve) => {
-      document.addEventListener('animationstart', function read(event) {
-        if (event.animationName !== 'fresh') return;
-        document.removeEventListener('animationstart', read);
-        const target = event.target as HTMLElement;
-        const flash = target.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'fresh')!;
-        flash.pause();
-        const at = (time: number) => {
-          flash.currentTime = time;
-          return getComputedStyle(target).boxShadow;
-        };
-        const ring = [at(0), at(800)];
-        flash.play();
-        resolve(ring);
+async function watchRing(page: Page, name = 'fresh', times = [0, 800]): Promise<() => Promise<string[]>> {
+  await page.evaluate(
+    ({ name, times }) => {
+      window.nextRing = new Promise<string[]>((resolve) => {
+        document.addEventListener('animationstart', function read(event) {
+          if (event.animationName !== name) return;
+          document.removeEventListener('animationstart', read);
+          const target = event.target as HTMLElement;
+          const flash = target.getAnimations().find((animation) => (animation as CSSAnimation).animationName === name)!;
+          flash.pause();
+          const at = (time: number) => {
+            flash.currentTime = time;
+            return getComputedStyle(target).boxShadow;
+          };
+          const ring = times.map(at);
+          flash.play();
+          resolve(ring);
+        });
       });
-    });
-  });
+    },
+    { name, times },
+  );
   return () => page.evaluate(() => window.nextRing!);
 }
 
@@ -183,6 +188,50 @@ test.describe('Under reduced motion', () => {
       await expect(timeline.item(ask).root).toBeInViewport();
       await expect(knob).toHaveCSS('transition-duration', '0.15s');
     });
+  });
+
+  test('a jump’s flash holds its ring for its time; under no preference its 2px ring holds half a second, then fades over 1.5 s, starting a light blue nearly opaque on the dark theme', async ({
+    page,
+    people,
+    projects,
+    timeline,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Jump'), members: [me.handle!] });
+    const storm = await projects.place(id, { kind: 'notice', title: 'Storm', text: URGENT });
+    for (let index = 0; index < 8; index += 1) {
+      await projects.place(id, { kind: 'notice', title: `Notice ${index + 1}`, text: NOTICE });
+    }
+    await timeline.open(id);
+    const item = timeline.item(storm);
+    // The banner's Show jumps to the item, as every jump does: a ring read at its start, while it
+    // holds, and a third into its fade.
+    const jump = async () => {
+      const ring = await watchRing(page, 'jump', [0, 400, 1000]);
+      await timeline.banner(storm).click();
+      await expect(item.root).toHaveCSS('animation-duration', '2s');
+      return ring();
+    };
+
+    const [held, still, later] = await jump();
+    expect(held).toMatch(/ 0px 0px 0px 2px$/);
+    expect([still, later]).toEqual([held, held]);
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
+
+    await reduce(page, false);
+    for (const [scheme, alpha] of [
+      ['light', '0.35'],
+      ['dark', '0.9'],
+    ] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      const [start, holding, fading] = await jump();
+      expect(start).toMatch(new RegExp(`^rgba\\(\\d+, \\d+, \\d+, ${alpha}\\) 0px 0px 0px 2px$`));
+      expect(holding).toBe(start);
+      expect(fading).not.toBe(start);
+      expect(fading).toMatch(/ 0px 0px 0px 2px$/);
+      await expect(item.root).not.toHaveClass(/\bflash\b/);
+    }
   });
 
   test('a work item’s pulse keeps moving, as under no preference', async ({ page, people, projects, controller, timeline }) => {

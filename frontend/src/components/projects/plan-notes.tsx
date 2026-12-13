@@ -1,35 +1,81 @@
 /**
  * The plan's open notes (F57.2), the brain's working state, read only and never counted: the
  * plan's own behind a button in the head's icon group while it has any (F2.7), a step's beside it
- * in the plan popover (F3.6).
+ * in the plan popover (F3.6). A plan note's link lands on it (F185.6): the plan's own opens the
+ * head's notes at it, flashed (F185.7); a step's is the plan's (`plan-popover.tsx`).
  */
 
+import { useLayoutEffect, useRef, useState, type AnimationEvent } from 'react';
 import { StickyNote } from 'lucide-react';
+import { toMiddle } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Popover } from '@/components/shared/popover';
+import { useFlashes, type Flashing } from '@/components/timeline/flash';
+import { isOwnNote, noteKey, usePlanPlace, type PlanPlace } from '@/hooks/use-plan-place';
 import type { ProjectHead } from '@/hooks/use-projects';
+import { cn } from '@/lib/utils';
 
 type Note = ProjectHead['notes'][number];
 
+interface NoteListProps {
+  notes: Note[];
+  testId: string;
+  /** The notes flashing, each by `noteKey`. */
+  flashes?: Flashing;
+}
+
 /** Each note's summary, then its content. */
-export function NoteList({ notes, testId }: { notes: Note[]; testId: string }) {
+export function NoteList({ notes, testId, flashes }: NoteListProps) {
   return (
     <ul className="note-list" data-testid={testId}>
-      {notes.map((note) => (
-        <li key={note.id} data-testid={`${testId}.note`}>
-          <strong className="note-summary" data-testid={`${testId}.note.summary`}>
-            <LinkedText text={note.summary} />
-          </strong>
-          <p className="note-content" data-testid={`${testId}.note.content`}>
-            <LinkedText text={note.content} />
-          </p>
-        </li>
-      ))}
+      {notes.map((note) => {
+        const key = noteKey(note.id);
+        const flashing = flashes?.fresh.has(key) === true;
+        const onAnimationEnd = (event: AnimationEvent) => {
+          if (event.target === event.currentTarget) flashes!.flashed(key);
+        };
+        return (
+          <li
+            key={note.id}
+            className={cn(flashing && 'flash')}
+            onAnimationEnd={flashing ? onAnimationEnd : undefined}
+            data-testid={`${testId}.note`}
+            data-note-id={note.id}
+          >
+            <strong className="note-summary" data-testid={`${testId}.note.summary`}>
+              <LinkedText text={note.summary} />
+            </strong>
+            <p className="note-content" data-testid={`${testId}.note.content`}>
+              <LinkedText text={note.content} />
+            </p>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-export function NotesButton({ notes }: { notes: Note[] }) {
+export function NotesButton({ projectId, notes }: { projectId: string; notes: Note[] }) {
+  const { place, reached } = usePlanPlace(projectId);
+  const [open, setOpen] = useState(false);
+  const flashes = useFlashes();
+  const body = useRef<HTMLElement | null>(null);
+  const goal = place !== null && isOwnNote(place) ? place : null;
+  // The plan's own note a link lands on: the notes open, the note at their middle, flashed.
+  const [seen, setSeen] = useState<PlanPlace | null>(null);
+  if (goal !== seen) {
+    setSeen(goal);
+    if (goal !== null) setOpen(true);
+  }
+  useLayoutEffect(() => {
+    if (goal === null || !open || body.current === null) return;
+    const note = body.current.querySelector(`[data-note-id="${CSS.escape(goal.note!)}"]`);
+    if (note !== null) {
+      toMiddle(body.current, note);
+      flashes.flash(noteKey(goal.note!));
+    }
+    reached(goal);
+  });
   if (notes.length === 0) return null;
   return (
     <Popover
@@ -37,14 +83,19 @@ export function NotesButton({ notes }: { notes: Note[] }) {
       anchorClassName="head-icon"
       className="notes-pop"
       testId="project.notes"
-      trigger={({ open, toggle }) => (
+      open={open}
+      onOpenChange={setOpen}
+      onOpened={(popover) => {
+        body.current = popover;
+      }}
+      trigger={({ open: shown, toggle }) => (
         <button
           type="button"
           className="btn btn-ghost btn-sm btn-icon"
           title="The plan's notes"
           aria-label="The plan's notes"
           aria-haspopup="dialog"
-          aria-expanded={open}
+          aria-expanded={shown}
           onClick={toggle}
           data-testid="project.notes.button"
         >
@@ -53,7 +104,7 @@ export function NotesButton({ notes }: { notes: Note[] }) {
       )}
     >
       <h3>The plan&rsquo;s notes</h3>
-      <NoteList notes={notes} testId="project.notes.list" />
+      <NoteList notes={notes} testId="project.notes.list" flashes={flashes} />
     </Popover>
   );
 }

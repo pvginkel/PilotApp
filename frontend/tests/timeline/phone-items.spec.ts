@@ -93,7 +93,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL(link);
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(item.root).toHaveAttribute('data-state', 'open');
     await expect(item.block.options).toHaveCount(SHELTERS.length);
@@ -230,7 +230,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     const item = timeline.item(decision);
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await page.goBack();
     await expect(page).toHaveURL('/');
@@ -262,7 +262,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(timeline.item(decision).root).toHaveClass(/\bfresh\b/);
+    await expect(timeline.item(decision).root).toHaveClass(/\bflash\b/);
     await page.goBack();
     await expect(page).toHaveURL('/');
     await expect(shell.home).toBeVisible();
@@ -299,7 +299,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, rotating)));
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(timeline.item(rotating).root).toHaveClass(/\bfresh\b/);
+    await expect(timeline.item(rotating).root).toHaveClass(/\bflash\b/);
     await expect(timeline.item(rotating).root).toBeInViewport();
     await page.goBack();
     await expect(page).toHaveURL('/');

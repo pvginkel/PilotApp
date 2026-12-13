@@ -3,6 +3,7 @@
  * it, on Esc, on its button, and on an action in it that calls `close`; it scrolls inside what
  * holds it, the window or the pane that scrolls it, opening above its button where it does not fit
  * below and has more room there, and moves left where it would run past the window's right edge.
+ * Given `open`, it is its caller's to open, as a landing in the plan opens the plan's (F185.6).
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,6 +21,9 @@ interface PopoverProps {
   trigger: (state: { open: boolean; toggle: () => void }) => ReactNode;
   /** Called with the popover's scrolling body once it has opened and has its height. */
   onOpened?: (popover: HTMLElement) => void;
+  /** Whether it is open, where its caller keeps it, told of each open and close asked by `onOpenChange`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
@@ -28,9 +32,11 @@ const GAP = 6;
 const EDGE = 12;
 
 /** The head's popovers stand in Esc's order where the plan does. */
-export function Popover({ label, anchorClassName, className, testId, trigger, onOpened, children }: PopoverProps) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+export function Popover({ label, anchorClassName, className, testId, trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
+  const [own, setOwn] = useState(false);
+  const open = kept ?? own;
+  const setOpen = onOpenChange ?? setOwn;
+  const close = useCallback(() => setOpen(false), [setOpen]);
   const anchor = useDismiss('plan', open, close);
   const pop = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);

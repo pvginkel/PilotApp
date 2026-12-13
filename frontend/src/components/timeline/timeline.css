@@ -83,6 +83,18 @@
   @media (prefers-reduced-motion: reduce) {
     @keyframes fresh { from, to { box-shadow: 0 0 0 4px hsl(var(--primary) / 0.35); } }
   }
+  /* What a jump goes to flashes longer than what arrives (F185.7), its ring 2px: held half a second
+     while the scroll lands, then fading over 1.5 s, so that the eye finds its place; its ring is
+     the theme's `--jump-ring`. Every flash of something gone to is this one: an item's, a block's,
+     the opening's, a box's, a chat message's and the plan's rows' and notes'. */
+  .item.flash { animation: jump 2s linear; }
+  @keyframes jump {
+    0%, 25% { box-shadow: 0 0 0 2px hsl(var(--jump-ring)); }
+    100% { box-shadow: 0 0 0 2px hsl(var(--primary) / 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes jump { from, to { box-shadow: 0 0 0 2px hsl(var(--jump-ring)); } }
+  }
 
   .item-body { padding: 12px 16px 14px; }
   /* The head's text shares a baseline, its line as tall as a small button so it centres. Where its
@@ -189,7 +201,7 @@
     background: hsl(var(--muted) / 0.35);
     scroll-margin: 90px;
   }
-  .block.flash { animation: fresh 1.6s ease-out; }
+  .block.flash { animation: jump 2s linear; }
   /* A one-ask item's panel. */
   .block.solo { margin: 12px 0 0; }
   .block-head {
@@ -734,6 +746,7 @@
 
   .prompt { display: flex; gap: 10px; margin: 10px 0; scroll-margin: 80px; }
   .prompt.fresh .bubble { animation: fresh 1.6s ease-out; }
+  .prompt.flash .bubble { animation: jump 2s linear; }
   .prompt .bubble {
     max-width: 85%;
     padding: 10px 14px;

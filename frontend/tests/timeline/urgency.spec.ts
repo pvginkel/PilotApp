@@ -146,16 +146,16 @@ test.describe('An urgent item', () => {
 
     const item = timeline.item(storm);
     await expect(item.root).not.toBeInViewport();
-    await expect(item.root).not.toHaveClass(/\bfresh\b/);
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
     await timeline.banner(storm).click();
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     const banners = (await timeline.banners.boundingBox())!;
     expect((await item.root.boundingBox())!.y).toBeGreaterThan(banners.y + banners.height);
-    await expect(item.root).not.toHaveClass(/\bfresh\b/);
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
     await timeline.banner(storm).click();
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
 
     const arrived = await projects.place(id, { kind: 'notice', title: 'Arrived', text: NOTICE });
     await expect(timeline.item(arrived).root).toBeAttached();
@@ -182,7 +182,7 @@ test.describe('An urgent item', () => {
     expect(await timeline.root.evaluate((feed) => feed.scrollHeight - feed.clientHeight)).toBeLessThan(1);
 
     await timeline.banner(storm).click();
-    await expect(timeline.item(storm).root).toHaveClass(/\bfresh\b/);
+    await expect(timeline.item(storm).root).toHaveClass(/\bflash\b/);
 
     let last = '';
     for (let index = 0; index < 8; index += 1) {

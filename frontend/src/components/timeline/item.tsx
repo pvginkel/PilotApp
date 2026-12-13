@@ -94,10 +94,12 @@ interface ItemProps {
   item: TimelineItem;
   /** Newly arrived: it flashes once. */
   fresh: boolean;
+  /** Gone to: it flashes once, a jump's flash (F185.7). */
+  flash: boolean;
   onFlashed: () => void;
 }
 
-export function Item({ item, fresh, onFlashed }: ItemProps) {
+export function Item({ item, fresh, flash, onFlashed }: ItemProps) {
   const done = item.done !== null;
   const [asked] = blocksOf(item);
   useNoChoice(done && isOneAsk(item) && asked !== undefined ? blockKey(item.id, asked.id) : null);
@@ -130,6 +132,7 @@ export function Item({ item, fresh, onFlashed }: ItemProps) {
         open && item.concept && 'concept',
         open && item.urgent && 'urgent',
         fresh && 'fresh',
+        flash && 'flash',
       )}
       onAnimationEnd={flashed}
       data-testid="timeline.item"

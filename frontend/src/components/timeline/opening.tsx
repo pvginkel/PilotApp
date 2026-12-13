@@ -1,7 +1,8 @@
 /**
  * The opening (F18.1, F18.2): the words that started the project, verbatim, as a bubble beside its
  * author's avatar, "<who> started this project · <time>" over them, whole, and under them what it
- * carries attached. It has no head and never collapses. Arrived, or gone to at its address, its bubble flashes.
+ * carries attached. It has no head and never collapses. Arrived, or gone to at its address, its
+ * bubble flashes, a jump's flash where it was gone to (F185.7).
  */
 
 import type { AnimationEvent } from 'react';
@@ -16,16 +17,17 @@ import { cn } from '@/lib/utils';
 interface OpeningProps {
   item: TimelineItem;
   fresh: boolean;
+  flash: boolean;
   onFlashed: () => void;
 }
 
-export function Opening({ item, fresh, onFlashed }: OpeningProps) {
+export function Opening({ item, fresh, flash, onFlashed }: OpeningProps) {
   const me = usePerson();
   // The API names the opening's author and gives its words.
   const author = item.author!;
   const flashed = (event: AnimationEvent) => event.target === event.currentTarget && onFlashed();
   return (
-    <div className={cn('prompt', fresh && 'fresh')} data-testid="timeline.opening" data-item-id={item.id}>
+    <div className={cn('prompt', fresh && 'fresh', flash && 'flash')} data-testid="timeline.opening" data-item-id={item.id}>
       <UserAvatar user={author} size="sm" />
       <div className="bubble" onAnimationEnd={flashed}>
         <div className="who" data-testid="timeline.opening.who">

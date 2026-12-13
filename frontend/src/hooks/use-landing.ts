@@ -6,19 +6,25 @@
  * block's id the longest part before a hyphen that names one, an attachment its batch and its file.
  * What a link's path names, the server reads (POST /api/permalinks/read), once the address is gone
  * to: an address by id names its item, block and attachment as it stands and lands at once, its read
- * telling only the link. Once landed, the address bar holds the thing's full, current link, the
- * entry replaced with its state, and follows nothing done after (F185.6, F97); a link to what is
- * gone, or to nothing, is left as it stands. While an item's document shows, in its tab or on a
+ * telling only the link. A plan task's link lands in the plan at its step, a plan note's under its
+ * step or, the plan's own, in the head's notes (`use-plan-place.ts`). Once landed, the address bar
+ * holds the thing's full, current link, the entry replaced with its state, and follows nothing done
+ * after (F185.6, F97). A link to what is gone — a removed task, a struck note, an ask the draft
+ * dropped — opens the plan or the draft, and a toast in the destructive colour says it is gone; one
+ * that names nothing says so (F186.5), an address by id the timeline's (`timeline.tsx`); either is
+ * left in the bar as it stands. While an item's document shows, in its tab or on a
  * phone in its view, the bar holds the item's full link too (F185.4), its address by the item's
  * id, `documents/<id>`, giving way to the link once read. The entry says that the document shows
  * there, and Back and Forward find it so, but a reload of it, or the link opened anew, lands on the
  * timeline at the item, as the link does wherever it is followed.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useLocation, useRouter, type ParsedLocation } from '@tanstack/react-router';
+import type { PlanLanding, PlanPlace } from '@/hooks/use-plan-place';
 import { isId } from '@/hooks/use-project-address';
+import { useToast } from '@/hooks/use-toast';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import type { components } from '@/lib/api/generated/types';
@@ -48,9 +54,24 @@ const DOCUMENT = '/_shell/projects/$address/documents/$documentId';
 const ATTACHMENT = '/_shell/projects/$address/attachments/$';
 export const DRAFT_BLOCK = '/_shell/projects/$address/project/blocks/$blockId';
 const PROJECT_DOCUMENT = '/_shell/projects/$address/project-document';
+const TASK = '/_shell/projects/$address/plan/$taskId';
+const NOTE = '/_shell/projects/$address/plan/notes/$noteId';
 
 /** The routes whose address names a thing that a landing reads: the rest are a thing's link as they stand. */
-const THINGS = new Set([...ITEMS, ...BLOCKS, ITEM_ATTACHMENT, ATTACHMENT, DRAFT_BLOCK, PROJECT_DOCUMENT, DOCUMENT]);
+const THINGS = new Set([...ITEMS, ...BLOCKS, ITEM_ATTACHMENT, ATTACHMENT, DRAFT_BLOCK, PROJECT_DOCUMENT, DOCUMENT, TASK, NOTE]);
+
+/** What the toast says of what a link names, gone or never there (the mockup's `GONE`). */
+export const GONE = {
+  item: 'That item is not on the project’s timeline',
+  block: 'That block is no longer in its document',
+  task: 'That task is no longer in the plan',
+  note: 'That note is gone: it was struck from the plan',
+  attachment: 'That attachment is not in the project',
+  document: 'That document is not in the project',
+} as const;
+
+/** The plan alone, which a link to what is gone from it opens. */
+const PLAN: PlanPlace = { step: null, note: null };
 
 /** A path within the project as a link's path writes it, its escapes as a URL makes them: the key it is read under. */
 const asLinked = (path: string) => new URL(path, 'http://link/').pathname.slice(1);
@@ -81,6 +102,10 @@ interface Landing {
   draftBlock?: string;
   /** The item whose document shows, by its id: at the document's address, and at the item's link where the entry says so. */
   document?: string;
+  /** Where in the plan it lands: a task's row, a note, or the plan alone for what is gone from it. */
+  plan?: PlanPlace;
+  /** What the toast says where it names what is gone, or nothing. */
+  gone?: string;
   /** A link's read is under way, which says what it lands on. */
   pending: boolean;
   /** What the address names as read, once read; none for an address that names no thing. */
@@ -93,6 +118,17 @@ interface Params {
   blockId?: string;
   attachmentId?: string;
   _splat?: string;
+}
+
+/** What a link of the route `route` that names nothing lands on: the plan or the draft its path is in, and the toast. */
+function nothingAt(route: string, blockId: string | undefined): Omit<Landing, 'pending' | 'read'> {
+  if (route === TASK) return { plan: PLAN, gone: GONE.task };
+  if (route === NOTE) return { plan: PLAN, gone: GONE.note };
+  if (route === DRAFT_BLOCK) return { draftBlock: blockId, gone: GONE.block };
+  if (ITEMS.includes(route)) return { gone: GONE.item };
+  if (BLOCKS.includes(route)) return { gone: GONE.block };
+  if (route === ATTACHMENT || route === ITEM_ATTACHMENT) return { gone: GONE.attachment };
+  return { gone: GONE.document };
 }
 
 /**
@@ -113,21 +149,27 @@ export function useLanding(projectId: string, address: string, route: string, pa
   if (!named) return { itemId, blockId, attachmentId, pending: false, read };
   if (read === undefined) return { pending: !isError, read };
   const thing = read.thing;
-  if (thing === null || thing.gone) return { pending: false, read };
+  if (thing === null) return { ...nothingAt(route, blockId), pending: false, read };
   switch (thing.kind) {
     case 'item':
       return { itemId: thing.item!.id, pending: false, read };
     case 'block':
+      // Only an ask the draft dropped is gone: its draft opens, the ask in it gone to nowhere.
+      if (thing.gone) return { draftBlock: thing.block!.id, gone: GONE.block, pending: false, read };
       return thing.item === null
         ? { draftBlock: thing.block!.id, pending: false, read }
         : { itemId: thing.item.id, blockId: thing.block!.id, pending: false, read };
     case 'attachment':
       return { attachmentId: thing.attachment!.id, pending: false, read };
-    // Their routes open the project's own documents; none of the routes read names the project, a task or a note.
+    case 'task':
+      return thing.gone ? { plan: PLAN, gone: GONE.task, pending: false, read } : { plan: { step: thing.task!.id, note: null }, pending: false, read };
+    case 'note':
+      return thing.gone
+        ? { plan: PLAN, gone: GONE.note, pending: false, read }
+        : { plan: { step: thing.note!.step, note: thing.note!.id }, pending: false, read };
+    // Their routes open the project's own documents; none of the routes read names the project.
     case 'document':
     case 'project':
-    case 'task':
-    case 'note':
       return { pending: false, read };
     default: {
       const unhandled: never = thing.kind;
@@ -157,6 +199,43 @@ export function useLinkInBar(projectId: string, address: string, path: string, l
     queryClient.setQueryData(landingQuery(projectId, address, pathWithin(to)).queryKey, { ...read!, link: thing.link });
     router.history.replace(`${to}${search}${hash}`, { ...state, itemDocument: document });
   }, [ready, read, document, at, path, projectId, address, router]);
+}
+
+/**
+ * Where in the plan `landing`, at the project's address `path`, goes: a found task or note named
+ * by itself, which the bar's rewrite keeps, and the plan for what is gone by the address.
+ */
+export function planLandingOf(landing: Landing, path: string): PlanLanding | null {
+  const { plan, gone } = landing;
+  if (plan === undefined) return null;
+  return { place: plan, key: gone === undefined ? `${plan.step} ${plan.note}` : path };
+}
+
+/** The toast the last landing on what is gone showed: one at a time, a landing's taking the last's place. */
+let goneToast: string | null = null;
+
+/** Says in a toast, in the destructive colour, that what a landing's address names is gone, or nothing (F185.6, F186.5). */
+export function useSayGone(): (words: string) => void {
+  const { showError, removeToast } = useToast();
+  return (words) => {
+    if (goneToast !== null) removeToast(goneToast);
+    goneToast = showError(words);
+  };
+}
+
+/**
+ * The toast that what the project's address `path` names is gone, or nothing, `gone` its words:
+ * once, and again once the address has named another and come back.
+ */
+export function useGoneToast(gone: string | undefined, path: string): void {
+  const say = useSayGone();
+  const said = useRef<string | null>(null);
+  useEffect(() => {
+    const key = gone === undefined ? null : path;
+    if (key === said.current) return;
+    said.current = key;
+    if (gone !== undefined) say(gone);
+  });
 }
 
 /** The item whose document the entry `state` says shows, unless a reload loaded the page at it. */

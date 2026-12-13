@@ -61,10 +61,10 @@ test.describe('An item’s address', () => {
 
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
-    await expect(item.root).not.toHaveClass(/\bfresh\b/);
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.fromEnd()).toBeGreaterThan(100);
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
     await expect(projectList.tab(name)).toHaveAttribute('aria-current', 'page');
@@ -87,7 +87,7 @@ test.describe('An item’s address', () => {
 
     await timeline.openAt(id, tall);
     const item = timeline.item(tall);
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     const [feed, box] = await Promise.all([timeline.root.boundingBox(), item.root.boundingBox()]);
     expect(box!.height).toBeGreaterThan(feed!.height);
@@ -113,7 +113,7 @@ test.describe('An item’s address', () => {
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
     await expect(item.root).toBeInViewport();
-    await expect(item.root).not.toHaveClass(/\bfresh\b/);
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
     const { session } = await chats.start(id, 'Which one was it?');
     await expect(chat.messageTexts).toHaveText(['Which one was it?']);
     await controller.play(chats.store, session, [text('again', `See <quoted_item id="${decision}">Which tent?</quoted_item id="${decision}">.`)]);
@@ -131,7 +131,7 @@ test.describe('An item’s address', () => {
 
     await chip.click();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
 
@@ -150,10 +150,10 @@ test.describe('An item’s address', () => {
     const opening = (await projects.timeline(id)).items.find((item) => item.kind === 'opening')!;
 
     await timeline.openAt(id, opening.id);
-    await expect(timeline.opening).toHaveClass(/\bfresh\b/);
+    await expect(timeline.opening).toHaveClass(/\bflash\b/);
     await expect(timeline.opening).toBeInViewport();
     await expect.poll(() => timeline.topOf(timeline.opening)).toBe(ITEM_MARGIN);
-    await expect(timeline.opening).not.toHaveClass(/\bfresh\b/);
+    await expect(timeline.opening).not.toHaveClass(/\bflash\b/);
   });
 
   test('opened from a chat’s quote chip on a timeline read before the item came, waits for the read that draws it, then goes to it', async ({
@@ -221,7 +221,7 @@ test.describe('A block’s address', () => {
     await expect(item.block.root).toHaveClass(/\bflash\b/);
     await expect(item.block.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.block.root)).toBe(BLOCK_MARGIN);
-    await expect(item.root).not.toHaveClass(/\bfresh\b/);
+    await expect(item.root).not.toHaveClass(/\bflash\b/);
     await expect(item.block.root).not.toHaveClass(/\bflash\b/);
     await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision, 'D1')));
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
@@ -244,7 +244,7 @@ test.describe('A block’s address', () => {
       const block = item.blockAt('D1').root;
       await expect(block).toHaveClass(/\bflash\b/);
       await expect.poll(() => timeline.topOf(item.root.getByRole('heading', { name: 'Which tent?' }))).toBe(BLOCK_MARGIN);
-      await expect(item.root).not.toHaveClass(/\bfresh\b/);
+      await expect(item.root).not.toHaveClass(/\bflash\b/);
       await expect(block).not.toHaveClass(/\bflash\b/);
     }
   });
@@ -261,7 +261,7 @@ test.describe('A block’s address', () => {
     await expect(block.root).toHaveClass(/\bflash\b/);
     await expect(confirm.yes).toBeInViewport();
     await expect.poll(() => timeline.topOf(block.root)).toBe(BLOCK_MARGIN);
-    await expect(root).not.toHaveClass(/\bfresh\b/);
+    await expect(root).not.toHaveClass(/\bflash\b/);
     await expect(block.root).not.toHaveClass(/\bflash\b/);
   });
 
@@ -280,13 +280,13 @@ test.describe('A block’s address', () => {
     await timeline.openAt(id, question, 'Q1');
     const line = timeline.item(question);
     await expect(line.line).toBeVisible();
-    await expect(line.root).toHaveClass(/\bfresh\b/);
+    await expect(line.root).toHaveClass(/\bflash\b/);
     await expect(line.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(line.root)).toBe(ITEM_MARGIN);
 
     await timeline.openAt(id, decision, 'D9');
     const item = timeline.item(decision);
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect(item.root).toBeInViewport();
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(item.block.root).not.toHaveClass(/\bflash\b/);

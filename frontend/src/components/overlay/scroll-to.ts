@@ -11,3 +11,9 @@ export function scrollToIn(body: HTMLElement, element: HTMLElement, behavior: Sc
     parseFloat(getComputedStyle(element).scrollMarginTop);
   body.scrollTo({ top, behavior });
 }
+
+/** Scrolls `scroller` so that `element` drawn in it stands at its middle, as near as its ends let it. */
+export function toMiddle(scroller: HTMLElement, element: Element): void {
+  const [box, own] = [scroller.getBoundingClientRect(), element.getBoundingClientRect()];
+  scroller.scrollTop += own.top + own.height / 2 - (box.top + scroller.clientTop + scroller.clientHeight / 2);
+}

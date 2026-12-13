@@ -72,7 +72,7 @@
   .panel-body.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   /* *In the chat* flashes the message it goes to, in the Chat tab and in a draft's definition chat,
      as the timeline flashes what it goes to (F42.3). */
-  .project-chat .flash { animation: fresh 1.6s ease-out; }
+  .project-chat .flash { animation: jump 2s linear; }
 
   /* The composer (composer.tsx): what Discuss quoted, the field that grows as you type, Send. It
      lies over the chat's foot, across it, and the chat scrolls under it, seen through frosted

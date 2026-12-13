@@ -88,9 +88,9 @@ export function ProjectHead({ project, ref }: ProjectHeadProps) {
       </div>
       <div className="head-row">
         <Unattended project={project} />
-        {!draft && <StepButton tasks={project.tasks} />}
+        {!draft && <StepButton projectId={project.id} tasks={project.tasks} />}
         <Members members={project.members} />
-        {!draft && <NotesButton notes={project.notes} />}
+        {!draft && <NotesButton projectId={project.id} notes={project.notes} />}
         <ProjectMenu project={project} />
       </div>
     </header>

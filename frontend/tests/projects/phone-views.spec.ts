@@ -415,7 +415,7 @@ test.describe('Views on a phone', () => {
     await page.reload();
     await expect(page).toHaveURL(link);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
-    await expect(timeline.item(trip).root).toHaveClass(/\bfresh\b/);
+    await expect(timeline.item(trip).root).toHaveClass(/\bflash\b/);
     await expect(overlay.root).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL('/');

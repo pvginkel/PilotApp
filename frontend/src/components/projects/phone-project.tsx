@@ -11,7 +11,8 @@
  * What opens from a tab is a view pushed over the head and the tabs (F98.4), a view opened from a
  * view on top of it; an item's address, and a block's whose item is no card, is the Timeline gone to
  * the item or the block. Discuss and *In the chat* anywhere on it show the Chat tab, a draft's its
- * Chat, and an ask of the draft gone to the Draft tab at it, every view taken off first. The tab
+ * Chat, an ask of the draft gone to the Draft tab at it, and a place in the plan the Plan tab at
+ * it, the plan's own note the head's notes (`use-plan-place.ts`), every view taken off first. The tab
  * and the views are the entry's in the browser's history, and a view keeps its scroll while another
  * lies over it (`use-phone-tab.ts`).
  */
@@ -30,6 +31,7 @@ import { discussIn, DiscussContext } from '@/hooks/use-discuss';
 import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanelDocuments } from '@/hooks/use-panel';
+import { goToPlan, isOwnNote, usePlanLanding, type PlanLanding, type PlanPlace } from '@/hooks/use-plan-place';
 import { DRAFT_TABS, PhoneViewContext, PROJECT_TABS, usePhoneTab, type PhoneTab } from '@/hooks/use-phone-tab';
 import { useShownProject } from '@/hooks/use-project-address';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
@@ -46,11 +48,13 @@ interface PhoneProjectProps {
   goneTo: { item: string; block: string | null } | null;
   /** The ask of the draft the address goes to, by its local id. */
   draftBlock: string | null;
+  /** Where in the plan the address goes. */
+  plan: PlanLanding | null;
   /** The view the address opens. */
   children: ReactNode;
 }
 
-export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draftBlock, children }: PhoneProjectProps) {
+export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draftBlock, plan, children }: PhoneProjectProps) {
   const draft = project?.state === 'draft';
   const { tab, show, home, views, back, scroll, keep } = usePhoneTab(draft, opens);
   const overlaid = opens === true;
@@ -76,6 +80,11 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
     show('draft');
   };
   useDraftLanding(draftBlock, toDraftBlock);
+  const toPlan = (place: PlanPlace) => {
+    goToPlan(projectId, place);
+    if (!isOwnNote(place)) show('plan');
+  };
+  usePlanLanding(plan, toPlan);
   const away = tab !== 'timeline';
   return (
     <DiscussContext.Provider value={discuss}>
@@ -100,7 +109,7 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
                   {(tab === 'chat' || tab === 'documents' || tab === 'draft') && (
                     <PhonePanel projectId={projectId} draft={draft} members={project.members} tab={tab} documents={documents} covered={overlaid} />
                   )}
-                  {tab === 'plan' && <PlanPage tasks={project.tasks} />}
+                  {tab === 'plan' && <PlanPage projectId={projectId} tasks={project.tasks} />}
                 </div>
                 <PhoneTabs draft={draft} tab={tab} count={documents.count} unread={unread} onTab={show} />
               </div>

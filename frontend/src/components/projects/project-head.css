@@ -73,6 +73,8 @@
   .note-content { margin: 2px 0 0; color: hsl(var(--muted-foreground)); white-space: pre-wrap; }
   .notes-pop { width: 340px; }
   .notes-pop .note-list { padding: 0 14px; }
+  /* A plan task's link, or a plan note's, flashes its row or its note (F185.7, timeline.css). */
+  .plan-step.flash, .note-list > li.flash { animation: jump 2s linear; }
 
   /* The tab line under the head while a document is open (doc-tabs.tsx; the mockup's "The open
      documents"): the head's rule moves under the tabs, running from the sides of the tab showing to

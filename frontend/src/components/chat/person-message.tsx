@@ -52,7 +52,7 @@ export function PersonMessage({ record, fresh, people, flash = false, onFlashed,
   const { lead, rest } = leadOf(record.message);
   const author = record.author === null ? null : people.who(record.author);
   const flashed = (event: AnimationEvent) => {
-    if (event.animationName === 'fresh') onFlashed?.();
+    if (event.animationName === 'jump') onFlashed?.();
   };
   return (
     <section

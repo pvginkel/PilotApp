@@ -13,7 +13,10 @@
  * by its path or its id, wherever it hangs, a draft's material hung on nothing (F36.6). The
  * handbook's address, the journal's and the project document's, `project` or `project-document`,
  * open it (F129.4, F169.4, F37.4); an ask of the draft's, `project/blocks/<id>`, goes to it in the
- * Draft tab, and past Create opens the project document; a work item's session log's opens it (F69):
+ * Draft tab, and past Create opens the project document; a plan task's, `plan/<id>`, goes to it in
+ * the plan, and a plan note's, `plan/notes/<id>`, under its step there or in the head's notes
+ * (`use-plan-place.ts`), what is gone from the plan opening the plan with a toast that says so; a
+ * work item's session log's opens it (F69):
  * off a phone a popover over the tab showing, the one the line showed last, as its own address
  * draws it (F69.1); a done work item's debrief's, under it, opens the debrief there (F26.9), and
  * its full debrief's, under that, the full debrief in the debrief's place (F26.10). A
@@ -62,10 +65,11 @@ import { DocTabContext, tabLeftOn, TabMovesContext, useDocTabs } from '@/hooks/u
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
 import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
 import { useEstimates } from '@/hooks/use-estimates';
-import { DRAFT_BLOCK, useItemDocument, useLanding, useLinkInBar } from '@/hooks/use-landing';
+import { DRAFT_BLOCK, planLandingOf, useGoneToast, useItemDocument, useLanding, useLinkInBar } from '@/hooks/use-landing';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanel } from '@/hooks/use-panel';
 import { isPhone, usePhone } from '@/hooks/use-phone';
+import { goToPlan, usePlanLanding, type PlanLanding } from '@/hooks/use-plan-place';
 import { knowAt, ShownProjectContext, useProjectIdAt, useShownProject } from '@/hooks/use-project-address';
 import { useProjectHead, type ProjectHead as ProjectHeadOf } from '@/hooks/use-projects';
 import { useTimelineItem, type TimelineItem } from '@/hooks/use-timeline';
@@ -123,6 +127,8 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   const { route, documentId: documentAt, params } = shownAt(router, pathname);
   const landing = useLanding(projectId, address, route, pathWithin(pathname), params, useItemDocument(at));
   const { itemId, blockId, attachmentId, draftBlock } = landing;
+  useGoneToast(landing.gone, pathWithin(pathname));
+  const plan = planLandingOf(landing, pathWithin(pathname));
   const documentId = landing.document ?? documentAt;
   const draft = data?.state === 'draft';
   const addressed = useTimelineItem(projectId, blockId === undefined ? undefined : itemId);
@@ -172,7 +178,7 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
     return (
       <ShownProjectContext.Provider value={shown}>
         <Estimates projectId={projectId} />
-        <PhoneProject projectId={projectId} project={data} overlaid={overlaid} goneTo={goneTo} draftBlock={draftPlace}>
+        <PhoneProject projectId={projectId} project={data} overlaid={overlaid} goneTo={goneTo} draftBlock={draftPlace} plan={plan}>
           {documents}
           {log}
         </PhoneProject>
@@ -203,7 +209,7 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   return (
     <ShownProjectContext.Provider value={shown}>
       <Estimates projectId={projectId} />
-      <DeskProject projectId={projectId} project={data} tab={tab} goneTo={goneTo} draftBlock={draftPlace} log={log}>
+      <DeskProject projectId={projectId} project={data} tab={tab} goneTo={goneTo} draftBlock={draftPlace} plan={plan} log={log}>
         {documents}
       </DeskProject>
     </ShownProjectContext.Provider>
@@ -224,6 +230,8 @@ interface DeskProjectProps {
   goneTo: { item: string; block: string | null } | null;
   /** The ask of the draft the address goes to, by its local id. */
   draftBlock: string | null;
+  /** Where in the plan the address goes. */
+  plan: PlanLanding | null;
   /** The session log, a done work item's debrief or a conversation's transcript, the address opens in its popover, or none. */
   log: ReactNode | null;
   /** What the tab showing shows. */
@@ -234,7 +242,7 @@ interface DeskProjectProps {
  * Off a phone: the head over the tab line, and the timeline, or a draft's definition chat, or the
  * tab showing in its place, the session log's popover over it; the side panel beside them.
  */
-function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, log, children }: DeskProjectProps) {
+function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, plan, log, children }: DeskProjectProps) {
   const { address } = useShownProject();
   const draft = data?.state === 'draft';
   const panel = usePanel(projectId, draft);
@@ -264,6 +272,7 @@ function DeskProject({ projectId, project: data, tab, goneTo, draftBlock, log, c
     panel.show('draft');
   };
   useDraftLanding(draftBlock, toDraftBlock);
+  usePlanLanding(plan, (place) => goToPlan(projectId, place));
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [page, setPage] = useState<HTMLElement | null>(null);
   return (

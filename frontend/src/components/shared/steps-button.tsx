@@ -6,14 +6,18 @@
  * step in progress highlighted, side by side (F3.4), how many are done in its heading, and beside a
  * step with open notes the sticky-note icon, listing them on hover and on a tap (F3.6), and under
  * a step with a why its why, on a line of its own (F145.3). It opens with its first step in
- * progress, or with none its first not started, at its middle.
+ * progress, or with none its first not started, at its middle. The plan's is opened by a landing in
+ * it too, a step's row or a note under it flashing (`plan-popover.tsx`).
  */
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type AnimationEvent } from 'react';
 import { Check, StickyNote } from 'lucide-react';
+import { toMiddle } from '@/components/overlay/scroll-to';
 import { NoteList } from '@/components/projects/plan-notes';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Popover } from '@/components/shared/popover';
+import type { Flashing } from '@/components/timeline/flash';
+import type { PlanPlace } from '@/hooks/use-plan-place';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { cn } from '@/lib/utils';
 import { stepMarkLabel, stepReading, type StepMark } from '@/lib/utils/status-labels';
@@ -39,12 +43,21 @@ interface StepsButtonProps {
   testId: string;
   /** The popover's test id, its heading's and its steps' under it. */
   popoverTestId: string;
+  /** Whether the popover is open, where its caller keeps it, and the ask to open or close it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Called with the popover's scrolling body once it has opened, after it is at its step in progress. */
+  onOpened?: (popover: HTMLElement) => void;
+  /** The rows and notes flashing, a row by its step's id and a note by `noteKey`. */
+  flashes?: Flashing;
+  /** The place in the plan, a note, being gone to, its step's notes shown. */
+  noted?: PlanPlace | null;
 }
 
 // The least width the step's name gives way to in a tight space: about three letters and the ellipsis.
 const NAME_FLOOR = 28;
 
-export function StepsButton({ steps, name, anchorClassName, testId, popoverTestId }: StepsButtonProps) {
+export function StepsButton({ steps, name, anchorClassName, testId, popoverTestId, open, onOpenChange, onOpened, flashes, noted = null }: StepsButtonProps) {
   const done = steps.filter((step) => step.mark === 'done').length;
   const going = steps.filter((step) => step.mark === 'now').map((step) => step.title);
   const reading = stepReading({ done, total: steps.length, in_progress: going });
@@ -66,7 +79,12 @@ export function StepsButton({ steps, name, anchorClassName, testId, popoverTestI
       anchorClassName={cn('steps-anchor', anchorClassName)}
       className="plan-pop"
       testId={popoverTestId}
-      onOpened={showCurrentStep}
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpened={(body) => {
+        showCurrentStep(body);
+        onOpened?.(body);
+      }}
       trigger={({ open, toggle }) => (
         <button
           ref={button}
@@ -92,7 +110,7 @@ export function StepsButton({ steps, name, anchorClassName, testId, popoverTestI
       </h3>
       <ol>
         {steps.map((step) => (
-          <StepRow key={step.id} step={step} testId={`${popoverTestId}.step`} />
+          <StepRow key={step.id} step={step} testId={`${popoverTestId}.step`} flashes={flashes} noted={noted?.step === step.id ? noted : null} />
         ))}
       </ol>
     </Popover>
@@ -106,10 +124,9 @@ export function StepsButton({ steps, name, anchorClassName, testId, popoverTestI
  */
 export function showCurrentStep(scroller: HTMLElement): void {
   const step = scroller.querySelector('.plan-step.now') ?? scroller.querySelector('.plan-step.pending');
-  if (step === null) return;
-  const [box, own] = [scroller.getBoundingClientRect(), step.getBoundingClientRect()];
-  scroller.scrollTop += own.top + own.height / 2 - (box.top + scroller.clientTop + scroller.clientHeight / 2);
+  if (step !== null) toMiddle(scroller, step);
 }
+
 
 /** The button's title: how many steps are done and which are in progress. */
 export const stepsTooltip = (done: number, total: number, going: string[]) =>
@@ -152,15 +169,41 @@ export function StepRing({ done, now, total, testId }: { done: number; now: numb
   );
 }
 
-export function StepRow({ step, testId }: { step: Step; testId: string }) {
+interface StepRowProps {
+  step: Step;
+  testId: string;
+  /** The rows and notes flashing, a row by its step's id and a note by `noteKey`. */
+  flashes?: Flashing;
+  /** The place in the plan, a note under it, being gone to: its notes then shown as after a tap. */
+  noted?: PlanPlace | null;
+}
+
+export function StepRow({ step, testId, flashes, noted = null }: StepRowProps) {
   const { mark } = step;
-  // The notes list while the mouse is over the icon, or after a tap or a click on it until the next.
+  // The notes list while the mouse is over the icon, or after a tap or a click on it until the next,
+  // or a note under it gone to.
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [goneTo, setGoneTo] = useState<PlanPlace | null>(null);
+  if (noted !== goneTo) {
+    setGoneTo(noted);
+    if (noted !== null) setPinned(true);
+  }
   const notes = step.notes ?? [];
   const shown = notes.length > 0 && (hovered || pinned);
+  const flashing = flashes?.fresh.has(step.id) === true;
+  const onAnimationEnd = (event: AnimationEvent) => {
+    if (event.target === event.currentTarget) flashes!.flashed(step.id);
+  };
   return (
-    <li className={`plan-step ${mark}`} onPointerLeave={() => setHovered(false)} data-testid={testId} data-state={mark}>
+    <li
+      className={cn('plan-step', mark, flashing && 'flash')}
+      onPointerLeave={() => setHovered(false)}
+      onAnimationEnd={flashing ? onAnimationEnd : undefined}
+      data-testid={testId}
+      data-state={mark}
+      data-step-id={step.id}
+    >
       <span className="mark" role="img" aria-label={stepMarkLabel(mark)}>
         {mark === 'done' && <Check className="icon" aria-hidden="true" />}
       </span>
@@ -186,7 +229,7 @@ export function StepRow({ step, testId }: { step: Step; testId: string }) {
           <StickyNote className="icon" aria-hidden="true" />
         </button>
       )}
-      {shown && <NoteList notes={notes} testId={`${testId}.notes`} />}
+      {shown && <NoteList notes={notes} testId={`${testId}.notes`} flashes={flashes} />}
     </li>
   );
 }

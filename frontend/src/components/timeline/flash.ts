@@ -9,7 +9,8 @@
 
 import { createContext, useCallback, useContext, useState, type AnimationEvent } from 'react';
 
-interface Flashing {
+/** The keys flashing, each until `flashed` ends its flash. */
+export interface Flashing {
   fresh: ReadonlySet<string>;
   flashed: (key: string) => void;
 }

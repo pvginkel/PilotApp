@@ -541,7 +541,7 @@ test.describe('Each project’s line kept in the browser', () => {
     await page.reload();
     // The reload lands on the timeline at the item, the timeline put first in the order kept.
     await expect(page).toHaveURL(bravo);
-    await expect(timeline.item(b).root).toHaveClass(/\bfresh\b/);
+    await expect(timeline.item(b).root).toHaveClass(/\bflash\b/);
     await expect(overlay.root).toHaveCount(0);
     await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
     expect(await docTabs.keys()).toEqual([a, b, c].map((each) => `document ${each}`));

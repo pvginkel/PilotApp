@@ -296,7 +296,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     await definitionChat.quotes.click();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(sleep.root).toHaveClass(/\bflash\b/);
-    await expect(sleep.root).toHaveCSS('animation-name', 'fresh');
+    await expect(sleep.root).toHaveCSS('animation-name', 'jump');
     await expect.poll(() => panel.topOf(panel.draft.root.getByRole('heading', { name: 'Where do we sleep?' }))).toBe(BLOCK_MARGIN);
   });
 
@@ -333,14 +333,14 @@ test.describe('A draft’s ask and its definition chat', () => {
     await expect(sleep.option('Tent')).toHaveAttribute('data-chosen', 'true');
     await sleep.inChat.click();
     await expect(definitionChat.messageTexts.first()).toHaveClass(/\bflash\b/);
-    await expect(definitionChat.messageTexts.first()).toHaveCSS('animation-name', 'fresh');
+    await expect(definitionChat.messageTexts.first()).toHaveCSS('animation-name', 'jump');
     await expect(definitionChat.messages.first()).toBeInViewport();
 
     await panel.documentsTab.click();
     await definitionChat.replies.getByText(`Answered · D1 · ${title}`).click();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await expect(sleep.root).toHaveClass(/\bflash\b/);
-    await expect(sleep.root).toHaveCSS('animation-name', 'fresh');
+    await expect(sleep.root).toHaveCSS('animation-name', 'jump');
   });
 });
 

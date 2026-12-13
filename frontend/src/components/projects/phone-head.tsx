@@ -55,7 +55,7 @@ export function PhoneHead({ project, onHome, onPlan }: PhoneHeadProps) {
       <Unattended project={project} />
       {!draft && <PlanDonut tasks={project.tasks} onShow={onPlan} />}
       <Members members={project.members} />
-      {!draft && <NotesButton notes={project.notes} />}
+      {!draft && <NotesButton projectId={project.id} notes={project.notes} />}
       <ProjectMenu project={project} />
     </header>
   );

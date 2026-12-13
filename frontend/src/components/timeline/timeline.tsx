@@ -22,14 +22,15 @@
  *
  * Opened at an item's address, the timeline goes to the item and flashes it; at a block's, to the
  * block, its collapsed section opened (F31.5), or to its item where its line or its card stands for
- * it; an address it draws nothing for leaves it at its end (F97). An address whose item the
- * timeline as read lacks — read before the item came, as a chat's quote chip can open it — waits:
- * the timeline is read again, and the address goes to its item once that read draws it, or leaves
- * the timeline where it stands once that read has landed without it. A segment opens its block's
+ * it; an address it draws nothing for leaves it at its end, a toast saying the item is not on the
+ * timeline (F97, F185.6). An address whose item the timeline as read lacks — read before the item
+ * came, as a chat's quote chip can open it — waits: the timeline is read again, and the address
+ * goes to its item once that read draws it, or leaves the timeline where it stands, and says so,
+ * once that read has landed without it. A segment opens its block's
  * collapsed section too (F33). Under a tab or the overlay it takes no focus, and keeps its scroll.
  * Every jump lands where reading starts: an item's top at the top of the view, under the banner,
  * whatever its height; a block's own section's heading where it has one, else the block's top; the
- * flash on the block or the item.
+ * flash on the block or the item, a jump's, which an arrival's is not (F185.7).
  */
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -46,6 +47,7 @@ import { Opening } from '@/components/timeline/opening';
 import { ProjectReady } from '@/components/timeline/project-ready';
 import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
+import { GONE, useSayGone } from '@/hooks/use-landing';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
 import { smoothly } from '@/lib/motion';
@@ -83,7 +85,8 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   const question = items?.find((item) => item.id === data?.archive_question);
   const urgent =
     finishedAt === null ? (items ?? []).filter((item) => item.urgent && item.done === null && item.pilots_work === null) : [];
-  const { fresh, flashed, flash } = useFresh(drawn);
+  const { fresh, flashing, flashed, flash } = useFresh(drawn);
+  const sayGone = useSayGone();
   const folds = useTimelineFolds(projectId);
   const sections = useSections(address === null || address.block === null ? null : blockKey(address.item, address.block));
   const feed = useRef<HTMLDivElement>(null);
@@ -146,7 +149,10 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   // A block of a folded item is laid out under the fold's cut, out of sight: its box is gone to.
   const goTo = ({ item, block }: Address, behavior: ScrollBehavior = 'instant') => {
     const article = articleOf(item);
-    if (article === null) return;
+    if (article === null) {
+      sayGone(GONE.item);
+      return;
+    }
     const found =
       block === null || article.dataset.folded === 'true'
         ? null
@@ -245,11 +251,12 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
           )}
         </div>
         <div ref={inner} className="feed-inner">
-          <FlashContext.Provider value={{ fresh, flashed }}>
+          <FlashContext.Provider value={{ fresh: flashing, flashed }}>
             <GoToContext.Provider value={goToBlock}>
               <SectionsContext.Provider value={sections}>
                 <FoldsContext.Provider value={folds}>
-                  {placed && rowsOf(placed.rows).map((row) => <TimelineRow key={row.key} row={row} fresh={fresh} flashed={flashed} />)}
+                  {placed &&
+                    rowsOf(placed.rows).map((row) => <TimelineRow key={row.key} row={row} fresh={fresh} flashing={flashing} flashed={flashed} />)}
                   {ready && <ProjectReady projectId={projectId} />}
                   {finishedAt !== null && (
                     <div className="divider finished" data-testid="timeline.divider.finished">
@@ -259,7 +266,9 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
                       </span>
                     </div>
                   )}
-                  {question && <Item item={question} fresh={fresh.has(question.id)} onFlashed={() => flashed(question.id)} />}
+                  {question && (
+                    <Item item={question} fresh={fresh.has(question.id)} flash={flashing.has(question.id)} onFlashed={() => flashed(question.id)} />
+                  )}
                   {placed?.under.map((conversation) => (
                     <ConversationItem
                       key={conversation.id}
@@ -309,11 +318,13 @@ function UrgentBanner({ item, more, onShow }: UrgentBannerProps) {
 
 interface TimelineRowProps {
   row: Row;
+  /** The items that arrived, and those gone to, flashing. */
   fresh: ReadonlySet<string>;
+  flashing: ReadonlySet<string>;
   flashed: (id: string) => void;
 }
 
-function TimelineRow({ row, fresh, flashed }: TimelineRowProps) {
+function TimelineRow({ row, fresh, flashing, flashed }: TimelineRowProps) {
   if (row.type === 'day') {
     return (
       <div className="divider date" data-testid="timeline.divider.day">
@@ -335,41 +346,44 @@ function TimelineRow({ row, fresh, flashed }: TimelineRowProps) {
     return <ConversationItem conversation={conversation} fresh={fresh.has(conversation.id)} onFlashed={() => flashed(conversation.id)} />;
   }
   return row.item.kind === 'opening' ? (
-    <Opening item={row.item} fresh={fresh.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
+    <Opening item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
   ) : (
-    <Item item={row.item} fresh={fresh.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
+    <Item item={row.item} fresh={fresh.has(row.item.id)} flash={flashing.has(row.item.id)} onFlashed={() => flashed(row.item.id)} />
   );
 }
 
 interface Seen {
   drawn: string[] | undefined;
   fresh: ReadonlySet<string>;
+  flashing: ReadonlySet<string>;
 }
+
+const without = (keys: ReadonlySet<string>, key: string) => new Set([...keys].filter((other) => other !== key));
 
 /**
  * The items and conversations that arrived since the timeline was first read, among those it
- * draws, `drawn`, by id, and the items and blocks flashed on purpose, until each has flashed. The
- * first read flashes nothing.
+ * draws, `drawn`, by id, `fresh`, and the items and blocks gone to, `flashing`, until each has
+ * flashed. The first read flashes nothing.
  */
 function useFresh(drawn: string[] | undefined) {
-  const [seen, setSeen] = useState<Seen>({ drawn: undefined, fresh: new Set() });
+  const [seen, setSeen] = useState<Seen>({ drawn: undefined, fresh: new Set(), flashing: new Set() });
   if (drawn !== undefined && seen.drawn === undefined) {
-    setSeen({ drawn, fresh: seen.fresh });
+    setSeen({ ...seen, drawn });
   } else if (drawn !== undefined && seen.drawn !== undefined && !same(drawn, seen.drawn)) {
     const known = new Set(seen.drawn);
     const arrived = drawn.filter((id) => !known.has(id));
-    setSeen({ drawn, fresh: new Set([...seen.fresh, ...arrived]) });
+    setSeen({ ...seen, drawn, fresh: new Set([...seen.fresh, ...arrived]) });
   }
   const flashed = (key: string) =>
-    setSeen((current) => ({ ...current, fresh: new Set([...current.fresh].filter((other) => other !== key)) }));
+    setSeen((current) => ({ ...current, fresh: without(current.fresh, key), flashing: without(current.flashing, key) }));
   const flash = (key: string) => {
     flashed(key);
     // Back on two frames later, once a frame has been drawn without it, so its animation starts again.
     requestAnimationFrame(() =>
-      requestAnimationFrame(() => setSeen((current) => ({ ...current, fresh: new Set([...current.fresh, key]) }))),
+      requestAnimationFrame(() => setSeen((current) => ({ ...current, flashing: new Set([...current.flashing, key]) }))),
     );
   };
-  return { fresh: seen.fresh, flashed, flash };
+  return { fresh: seen.fresh, flashing: seen.flashing, flashed, flash };
 }
 
 function same(left: string[], right: string[]): boolean {

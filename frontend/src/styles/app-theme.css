@@ -163,6 +163,8 @@
   --avatar-6-text: 188 40% 35%;
   --avatar-pilot: 220 13% 88%;
   --avatar-pilot-text: var(--primary-strong);
+  /* A jump's flash starts at the blue at a third (timeline.css). */
+  --jump-ring: var(--primary) / 0.35;
   color-scheme: light;
 }
 
@@ -232,6 +234,8 @@
   --avatar-6-text: 188 50% 76%;
   --avatar-pilot: 215 25% 26%;
   --avatar-pilot-text: var(--primary);
+  /* A jump's flash starts brighter, a light blue nearly opaque (F185.7). */
+  --jump-ring: 213 80% 70% / 0.9;
   color-scheme: dark;
 }
 

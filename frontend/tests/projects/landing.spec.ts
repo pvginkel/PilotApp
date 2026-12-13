@@ -6,7 +6,12 @@
  * attachment by its path in its tab, its view on a phone. Today's addresses, by id and
  * `project-document`, land as they did. The address bar then holds the thing's full, current link,
  * the browser's entry replaced, so that Back leaves for where the address was reached from. A link
- * to another project lands in that project.
+ * to another project lands in that project. A plan task's link lands in the plan's popover at its
+ * step, the Plan tab on a phone; a plan note's under its step, its step's notes shown, or, the
+ * plan's own, in the head's notes; each flashed. A link to a removed task, a struck note or an ask
+ * the draft dropped opens the plan or the draft with a toast in the destructive colour that it is
+ * gone, one that names nothing, by its link or by an item's id, says so, and either stays in the
+ * bar as it stands.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -28,6 +33,16 @@ const NOTES: AttachedFile = {
   content: '# The tents we looked at\n\nThe dome is lighter.\n',
 };
 const PHONE = { width: 390, height: 844 };
+
+type Status = 'done' | 'in_progress' | 'pending';
+const note = (id: string, summary: string) => ({ id, summary, content: `Why ${summary.toLowerCase()}.` });
+/** Thirty steps, the first in progress, the 25th with a note: more than the plan's popover shows at once. */
+const STEPS = Array.from({ length: 30 }, (_, index) => ({
+  id: `t${index + 1}`,
+  title: `Step ${index + 1}`,
+  status: (index === 0 ? 'in_progress' : 'pending') as Status,
+  notes: index === 24 ? [note('n1', 'Pegs')] : [],
+}));
 
 /** Enough notices after what is placed that the timeline, at its end, shows none of it. */
 async function notices(projects: Projects, id: string): Promise<void> {
@@ -55,7 +70,7 @@ test.describe('A link of Pilot’s', () => {
     for (const path of [`items/${seq}`, `items/${seq}-a-wrong-slug`, `inbox/${seq}`, `items/${seq}-which-tent`]) {
       await timeline.openAtPath(`${projectAddress(id)}/${path}`);
       const item = timeline.item(decision);
-      await expect(item.root).toHaveClass(/\bfresh\b/);
+      await expect(item.root).toHaveClass(/\bflash\b/);
       await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
       await expect(page).toHaveURL(full);
     }
@@ -93,7 +108,7 @@ test.describe('A link of Pilot’s', () => {
 
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(page).toHaveURL(`${projectAddress(id)}/items/${seq}-which-tent`);
 
@@ -164,6 +179,92 @@ test.describe('A link of Pilot’s', () => {
   });
 });
 
+test.describe('A link of Pilot’s into the plan', () => {
+  test('to a plan task opens the plan’s popover at its step, flashed; to a step’s note, under its step, its notes shown; to the plan’s own note, the head’s notes at it; the bar then each’s full link', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Plan'), members: [me.handle!], tasks: STEPS, notes: [note('n2', 'Weather')] });
+    const step = projectHead.planStep('Step 25');
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/t25`);
+    await expect(projectHead.plan).toBeVisible();
+    await expect(step.root).toHaveClass(/\bflash\b/);
+    await expect(step.root).toBeInViewport({ ratio: 1 });
+    await expect(projectHead.planStep('Step 1').root).not.toBeInViewport();
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/t25-step-25`);
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/notes/n1-a-wrong-slug`);
+    const pegs = step.notes.getByTestId('project.plan.step.notes.note');
+    await expect(pegs).toHaveClass(/\bflash\b/);
+    await expect(pegs).toBeInViewport();
+    await expect(step.notes.getByTestId('project.plan.step.notes.note.summary')).toHaveText('Pegs');
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/notes/n1-pegs`);
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/notes/n2`);
+    await expect(projectHead.notes).toBeVisible();
+    await expect(projectHead.plan).toHaveCount(0);
+    await expect(projectHead.notes.getByTestId('project.notes.list.note')).toHaveClass(/\bflash\b/);
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/notes/n2-weather`);
+  });
+
+  test('to a removed task or a struck note opens the plan with a toast in the destructive colour that it is gone; one to an ask the draft dropped opens the draft; one naming nothing says so, by its link or by an item’s id; each left in the bar', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    projectHead,
+    panel,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.make({
+      name: makeUnique('Gone'),
+      members: [me.handle!],
+      tasks: [
+        { id: 't1', title: 'Pitch the tent', status: 'done', notes: [] },
+        { id: 't2', title: 'Cook', status: 'in_progress', notes: [note('n1', 'Pegs')] },
+      ],
+    });
+    await projects.savePlan(id, { tasks: [{ id: 't2', title: 'Cook', status: 'in_progress', notes: [] }], notes: [] });
+    const { id: draft, folder } = await projects.makeDraft({ members: [me.handle!] });
+    await projects.saveProjectDocument(draft, 'draft', SLEEP);
+    await projects.saveProjectDocument(draft, 'draft', '# Summer trip\n\nA week by the lake.\n');
+    const toast = page.getByTestId('app-shell.toast.item');
+    const says = async (words: string) => {
+      await expect(toast).toHaveText(new RegExp(words));
+      await expect(toast).toHaveAttribute('data-toast-type', 'error');
+    };
+
+    for (const [path, words] of [
+      ['plan/t1-pitch-the-tent', 'That task is no longer in the plan'],
+      ['plan/notes/n1', 'That note is gone: it was struck from the plan'],
+      ['plan/t9', 'That task is no longer in the plan'],
+    ]) {
+      await timeline.openAtPath(`${projectAddress(id)}/${path}`);
+      await expect(projectHead.plan).toBeVisible();
+      await says(words!);
+      await expect(projectHead.planSteps).toHaveText(['Cook']);
+      await expect(page).toHaveURL(`${projectAddress(id)}/${path}`);
+    }
+
+    for (const path of ['items/99', `items/${crypto.randomUUID()}`]) {
+      await timeline.openAtPath(`${projectAddress(id)}/${path}`);
+      await says('That item is not on the project’s timeline');
+      await expect(projectHead.plan).toHaveCount(0);
+      await expect(page).toHaveURL(`${projectAddress(id)}/${path}`);
+    }
+
+    await page.goto(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
+    await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
+    await says('That block is no longer in its document');
+    await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
+  });
+});
+
 test.describe('A link of Pilot’s on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
@@ -186,7 +287,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     const item = timeline.item(decision);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(overlay.root).toHaveCount(0);
-    await expect(item.root).toHaveClass(/\bfresh\b/);
+    await expect(item.root).toHaveClass(/\bflash\b/);
     await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
     await expect(page).toHaveURL(`${projectAddress(id)}/items/${seq}-which-tent`);
 
@@ -196,5 +297,34 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(overlay.attachment.prose).toContainText('The dome is lighter.');
     await expect(page).toHaveURL(link);
     expect(notes).toBe(attachments[0]!.id);
+  });
+
+  test('to a plan task opens the Plan tab at its step, flashed; to the plan’s own note, the head’s notes; to a removed task, the Plan tab with the toast', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    projectHead,
+    phoneTabs,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Phone plan'), members: [me.handle!], tasks: STEPS, notes: [note('n2', 'Weather')] });
+    await projects.savePlan(id, { tasks: STEPS.slice(1), notes: [note('n2', 'Weather')] });
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/t25`);
+    await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
+    const step = phoneTabs.planStep('Step 25');
+    await expect(step.root).toHaveClass(/\bflash\b/);
+    await expect(step.root).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/t25-step-25`);
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/notes/n2`);
+    await expect(projectHead.notes.getByTestId('project.notes.list.note')).toHaveClass(/\bflash\b/);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/t1`);
+    await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('app-shell.toast.item')).toHaveText(/That task is no longer in the plan/);
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1`);
   });
 });
