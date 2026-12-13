@@ -123,8 +123,8 @@ const DrawnContext = createContext<Drawn>({ chat: false, document: null, open: n
 
 /** The link of Pilot's own that `href` is in a text drawn as `drawn`: as written, or a block of its document's. */
 function ownOf(href: string, { document }: Drawn): string | null {
-  // A fragment naming a block is its id alone: `#dash/<state>` is the dashboard's.
-  if (/^#[^/#]+$/.test(href) && document !== null) return `${document}/blocks/${href.slice(1)}`;
+  // A fragment naming a block is its id alone, and names no screen: `#dash` and `#dash/<state>` are the dashboard's.
+  if (/^#[^/#]+$/.test(href) && screenOf(href) === 'projects' && document !== null) return `${document}/blocks/${href.slice(1)}`;
   return isOwn(href) ? href : null;
 }
 

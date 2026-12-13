@@ -227,6 +227,23 @@ test.describe('A link of Pilot’s own', () => {
     await expect(references(timeline.item(font).root)).toHaveText(['Which font?', 'the font question']);
   });
 
+  test('to the dashboard, `[the dashboard](#dash)`, in a document opens the dashboard, never read as a block', async ({
+    people,
+    projects,
+    timeline,
+    dashboard,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Dash'), members: [me.handle!] });
+    const font = await projects.place(id, { kind: 'decision', title: 'The font', text: `${FONT}\nSee [the dashboard](#dash).\n` });
+    await timeline.open(id);
+    const item = timeline.item(font);
+    await expect(references(item.root)).toHaveText(['Which font?', 'the font question']);
+
+    await item.root.getByRole('link', { name: 'the dashboard' }).click();
+    await expect(dashboard.screen).toBeVisible();
+  });
+
   test('to an item that comes later is as written until it comes, then its name, the timeline kept live', async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Later'), members: [me.handle!] });
