@@ -5922,7 +5922,7 @@ class TestTheProjectsSurface:
     def test_read_file_alone_of_the_file_tools_takes_a_link(self) -> None:
         """F185.5: `list_files` and `find_files` take none."""
         said = {
-            tool: " ".join(_texts(PROJECTS_SURFACE[tool][0]))
+            tool: " ".join(texts(PROJECTS_SURFACE[tool][0]))
             for tool in ("read_file", "list_files", "find_files")
         }
 
