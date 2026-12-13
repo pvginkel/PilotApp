@@ -444,7 +444,7 @@ project's chats and its conversations as the brain reads them, rendered from the
   conversation under `## Conversation with a session in <environment name> (<environment id>,
   session <name>) · opened <UTC stamp>`, its caller named as its brief's kind line names it,
   `, session <name>` left out where the call named none ([`conversations.md`](conversations.md));
-- a person's message as `**<handle>** · <stamp>`, then their words verbatim, quote tags as sent; a
+- a person's message as `**<handle>** · <stamp>`, then their words verbatim, links and quote tags as sent; a
   conversation's caller's under the service user's handle, so that the heading, not the handle,
   says whose they are;
 - Pilot's run as `**agent** · <stamp>`, then each main-thread text block of its `assistant`

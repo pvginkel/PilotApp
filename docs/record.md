@@ -253,7 +253,7 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   (`ck_clarification_runs_reply`) ([`round-trip.md`](round-trip.md)).
 - `turns`: a message sent to a session and the reply it produced, numbered by `seq` from 1 within
   the session: its `message`, what was sent; its `author_user_id` (none for the server's own, such
-  as a start's brief) and its `words`, the person's own, verbatim with their quote tags, which a
+  as a start's brief) and its `words`, the person's own, verbatim with their links or quote tags, which a
   Turn has exactly when it has an author, its `message` ending with them; the item or the block it
   quotes (one at most, only on a Turn with words; a quoted block's removal clears the key;
   `ck_turns_words`; a file quoted by its path stays in the words alone), `started_at`, `ended_at`,
