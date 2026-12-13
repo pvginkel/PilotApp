@@ -36,7 +36,8 @@ that number whichever folder its file is in. So a link stays good when the thing
 and the short form, the project's link and the path with its ids alone (`…/items/271`,
 `…/items/271/blocks/D2`, `…/plan/t5`, `…/plan/notes/n64`, `…/handbook`), names the same thing as
 the full one. The brain writes the short form, from the project's link its brief gives
-([`chats.md`](chats.md#the-brief)); the server and the app hand out the full one, current as the
+([`chats.md`](chats.md#the-brief)), and writes no name beside it, since the app draws the name
+(D338, PilotProjects' `CLAUDE.md`); the server and the app hand out the full one, current as the
 thing is read.
 
 **An id never names a second thing.** A note's id is never issued again once struck, and a save

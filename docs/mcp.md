@@ -660,7 +660,7 @@ slug once created, or a link of Pilot's on the stage's `BASEURL` to the project 
 it, whose folder names it and whose path after it is read for nothing
 ([`permalinks.md`](permalinks.md)): `get_project`, `list_items`, `start_conversation`,
 `list_conversations` and `find_work` take each, through `ProjectService.at_address`, and so do
-their routes. A link's `draft-<number>` folder goes on naming its project after Create project,
+their routes; a tool built later that takes a project takes a link the same way (D339). A link's `draft-<number>` folder goes on naming its project after Create project,
 which gives the project its slug; the file tools read a created project's folder by its slug
 alone, so a session holds a draft by its id or by a link. A link of another stage is read as a
 folder, and names no project. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
@@ -707,7 +707,7 @@ A link that names nothing is refused `not-found`; one that names what no file ho
 item with no file (a work item, whose brief is under `briefs/`, or a registered document before its
 read), a removed task, a struck note or an ask the draft dropped, is refused `not-a-file`, the
 error saying what it names. `list_files` and `find_files` take no link: a link names one thing,
-and their pattern seldom wants one.
+and their pattern seldom wants one (D339).
 
 A project's `state` is `draft` until Create project, then `open`, and `finished` once finished, or
 `adopted` for one that stands for a group of work run before Pilot, archived from its birth and

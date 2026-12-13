@@ -412,7 +412,7 @@ once landed. **An item's document** shows at its address by the item's id, and o
 the bar holds the item's full link, `items/<number>-<slug>` or `inbox/…`, the entry saying that the
 document shows there: Back and Forward find it so, but a reload of that entry, or the link opened
 later, lands on the timeline at the item, the document's tab staying in the tab line, one press
-away, in its place. The clarification's address and an attachment's under its document keep their
+away, in its place (D341). The clarification's address and an attachment's under its document keep their
 own. An attachment opened from its item stays the same overlay as the bar takes its link, its
 scroll and the focus in it kept (`AttachmentOverlay`).
 

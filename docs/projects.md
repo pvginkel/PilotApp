@@ -605,7 +605,7 @@ Timeline's entry and takes its place there, as a tab's change takes the views of
 from it shows the home and a second Back leaves the app. Reached cold, a notification's link or a
 reload of an item's document's view among them, it has the home's put under it, and so has one
 followed where the way back to the Timeline's entry would leave the page for an earlier one's,
-which loads afresh. Leaving the Timeline is an entry of its own, pushed over
+which loads afresh (D340). Leaving the Timeline is an entry of its own, pushed over
 the Timeline's; a change between the other tabs replaces it, so that Back from any of them shows the
 Timeline, and Back from the Timeline shows the home. An address gone to keeps no tab: a project
 opens on its Timeline, always, and a draft on its Chat. A tab the project does not have, a draft's Draft

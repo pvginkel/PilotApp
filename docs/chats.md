@@ -47,7 +47,7 @@ The message is a Turn of the project's chat: its author the person, its `words` 
 came, links and all, and its `message` what goes to the session, the words with what the server
 puts before them ([below](#before-the-words)). Its `send` record stands in its place among the
 chat's records. A quote travels in the words as the thing's link ([`permalinks.md`](permalinks.md)),
-which Discuss and a paste put in the field as a chip ([below](#discuss)), and which the person may
+which Discuss and a paste put in the field as a chip ([below](#the-chat-tab)), and which the person may
 also type.
 
 The Turn's quote is what the first link in the words to an Item or a Block of the chat's own
