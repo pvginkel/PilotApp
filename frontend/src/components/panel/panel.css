@@ -129,8 +129,8 @@
     color: hsl(var(--muted-foreground));
     pointer-events: none;
   }
-  /* A chip in it: the thing's icon and its name, and its cross, in the old quote chip's look, the
-     primary's tint and its edge, at the text's height (the permalinks mockup's choice 8). */
+  /* A chip in it: the thing's icon and its name, and its cross, in the primary's tint and its edge,
+     at the text's height (the permalinks mockup's choice 8). */
   .chip-ref {
     display: inline-flex;
     align-items: center;

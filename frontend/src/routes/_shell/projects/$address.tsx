@@ -3,7 +3,7 @@
  * its head over its timeline. At its id, or a created project's `draft-<number>`, it is the same
  * screen, and its own address takes the other's place. The browser remembers it as the current
  * project, which the bare address opens. An address under it that names a thing of the project, a
- * link of Pilot's or one of today's addresses by id, lands as `use-landing.ts` reads it, the bar
+ * link of Pilot's or an address by id, the link's alias, lands as `use-landing.ts` reads it, the bar
  * then holding the thing's full link (F185.6). Under it an item's address, under `items/` or
  * `inbox/`, and under that a block's, open the timeline at the item or the block, and a document's opens
  * the document (F97), as a block's does where its document is a card, at the block (F33), the

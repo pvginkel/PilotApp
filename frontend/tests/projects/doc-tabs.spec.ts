@@ -531,7 +531,7 @@ test.describe('Each project’s line kept in the browser', () => {
       await expect(docTabs.document(each).show).toHaveAttribute('aria-selected', 'true');
       await docTabs.first.click();
     }
-    // Shown in the order c, a, b: b's showing, and closing it goes back to a, not to its neighbours.
+    // Shown in the order c, a, b: b's showing.
     await docTabs.document(c).show.click();
     await docTabs.document(a).show.click();
     await docTabs.document(b).show.click();

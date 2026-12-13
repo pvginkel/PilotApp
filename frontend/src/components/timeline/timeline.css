@@ -806,8 +806,9 @@
      shows a pencil for its word. */
   @media (max-width: 600px) {
     .block-head { flex-wrap: wrap; }
-    /* An item head's parts 4px apart, and Urgent its triangle bare, so that a document's head with
-       Urgent, Edited and its asks' count holds one line at 390px in the scale's sm. The link icon
+    /* An item head's parts 4px apart, and Urgent its triangle bare, so that a crowded head keeps
+       to as few lines as it can at 390px in the scale's sm; a document's head with Urgent, Edited
+       and its asks' count, beside the link icon and Discuss, takes two there. The link icon
        and Discuss stand at the end of its first line however the rest wraps, in room kept for
        them, an action's copy beside them in room of its own; the icons it shows always touch them
        and each other, with no gap between them (F187.2). The "for" chip takes a line of its own under the rest, led by its icon.

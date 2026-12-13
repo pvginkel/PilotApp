@@ -1,6 +1,6 @@
 /**
  * One landing for every way in (F185.6): an address under a project's that names a thing of it — a
- * link of Pilot's, full or short, or one of today's addresses by id — lands where slice 073's
+ * link of Pilot's, full or short, or an address by id, the link's alias — lands where slice 073's
  * landing lands an item's address. A link's ids decide and its words are read for nothing
  * (F185.2): `items/<number>` and `inbox/<number>` name an item whichever folder its file is in, a
  * block's id the longest part before a hyphen that names one, an attachment its batch and its file.
@@ -81,7 +81,10 @@ export const LANDING = 'postPermalinksRead';
 
 /**
  * What the link of the project's address `path` names, read under the project's id, whichever
- * address names the project: read as the address is gone to, and never again under its landing.
+ * address names the project: read as the address is gone to. While its landing shows, no event,
+ * focus or reconnect reads it again, a project's change only marking it for the next time the
+ * address is gone to; the page's own writes read it again, as they read every query
+ * (`READ_AFTER_A_WRITE`).
  */
 function landingQuery(projectId: string, address: string, path: string) {
   return queryOptions({
@@ -154,7 +157,7 @@ export function useLanding(projectId: string, address: string, route: string, pa
   // An item's document shows at once, its read telling only the item's link.
   if (route === DOCUMENT) return { document: documentId, pending: false, read };
   if (shown !== undefined && ITEMS.includes(route)) return { document: shown, pending: false, read };
-  // Today's addresses, by id.
+  // An address by id, a link's alias (F97).
   if (itemId !== undefined && isId(itemId)) return { itemId, blockId, attachmentId, pending: false, read };
   if (route === ATTACHMENT && isId(splat!)) return { attachmentId: splat, pending: false, read };
   if (!named) return { itemId, blockId, attachmentId, pending: false, read };
