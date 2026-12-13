@@ -31,11 +31,13 @@ from app.dashboard.state import Focus, Value, write_value
 
 @dataclass(frozen=True)
 class Standing:
-    """What Pilot holds of one thing: whether it has ended, and its role
-    where its part's things have one."""
+    """What Pilot holds of one thing: whether it has ended, its role where
+    its part's things have one, and the path of its page in the app where it
+    has one."""
 
     ended: bool
     role: str | None = None
+    page: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,13 +68,14 @@ def standings(
     if thing is None or not known:
         return {}
     role = thing.role if thing.role is not None else literal(None)
+    page = thing.page if thing.page is not None else literal(None)
     found = db.execute(
-        select(thing.key, thing.ended, role).where(
+        select(thing.key, thing.ended, role, page).where(
             *([thing.kept] if thing.kept is not None else []),
             thing.key == any_(literal(known, ARRAY(thing.key.type))),
         )
     ).all()
-    return {row[0]: Standing(bool(row[1]), row[2]) for row in found}
+    return {row[0]: Standing(bool(row[1]), row[2], row[3]) for row in found}
 
 
 def unknown(db: Session, dimension: Dimension, focus: Focus) -> Fault | None:

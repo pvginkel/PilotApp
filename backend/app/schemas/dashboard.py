@@ -27,6 +27,7 @@ from pilot_collection.reading import (
 )
 from pydantic import BaseModel, Field
 
+from app.dashboard.cap import BUDGET
 from app.schemas.task_schema import TaskStatus
 
 CataloguePart = Literal["dimensions", "measures", "time", "stored"]
@@ -646,6 +647,15 @@ class RowsWordsQuerySchema(StateQuerySchema):
     rows: int = Field(
         default=10, ge=0, description="The leading rows to tell; 0 for none"
     )
+    budget: int = Field(
+        default=BUDGET,
+        ge=1,
+        le=BUDGET,
+        description=(
+            "The most bytes the answer takes as JSON, 16 KB at most: past it the "
+            "answer cuts rows and the color's values, and says so in `cut`"
+        ),
+    )
 
 
 class BaselineSchema(BaseModel):
@@ -696,6 +706,15 @@ class MeasureWordsSchema(BaseModel):
     )
 
 
+class NamedSchema(BaseModel):
+    """A value named: its token and its label."""
+
+    token: str = Field(
+        description="As `<dimension>:<key>`", examples=["conversation:0b6f…"]
+    )
+    label: str = Field(examples=["code-writer · Review phase 3"])
+
+
 class RowWordsSchema(BaseModel):
     """A row of the By told in words."""
 
@@ -723,6 +742,24 @@ class RowWordsSchema(BaseModel):
             "Each value's multiple of its measure's median; null where either "
             "is null or the median is 0"
         )
+    )
+    drill: str | None = Field(
+        description=(
+            "The view a click on the row gives, an address as `address` is, its "
+            "time range fixed as that one's; a Call's row opens the reader on "
+            "its conversation; null where the row drills into nothing"
+        )
+    )
+    open: str | None = Field(
+        description=(
+            "The path of the row's page in the app, where its value is a thing "
+            "that has one: a project's, a work item's session log"
+        ),
+        examples=["/projects/recipe-box"],
+    )
+    conversation: NamedSchema | None = Field(
+        description="A Call's row alone: the conversation it is of, by its token "
+        "and its name, with no text of it"
     )
 
 
@@ -793,6 +830,13 @@ class RowsWordsResponseSchema(BaseModel):
         description=(
             "What is not wrong but probably not meant: a part dropped, a thing "
             "asked for that no row holds"
+        )
+    )
+    cut: list[str] = Field(
+        description=(
+            "What the answer left out to keep within its budget, in the order "
+            "cut: the leading rows the things asked for did not name, then the "
+            "color's values, then the rows the things named"
         )
     )
 

@@ -16,7 +16,15 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.dashboard.rows import Color, ColorValue
 from app.dashboard.things import Baseline
-from app.dashboard.words import RowsInWords, WordsService, figure, in_words
+from app.dashboard.words import (
+    Named,
+    RowsInWords,
+    WordsService,
+    asked,
+    capped,
+    figure,
+    in_words,
+)
 from app.exceptions import StateRefusedException
 from app.models import Project, User, Walk
 from app.services.container import ServiceContainer
@@ -293,6 +301,138 @@ class TestRows:
         assert found.order == "By Calls (count), the smallest first"
 
 
+class TestWhereARowLeads:
+    def test_a_projects_row_drills_into_it_and_opens_its_timeline(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        (row,) = service.rows("t=d7&by=project", now=STARTED).rows
+
+        project = worked.project
+        assert (row.token, row.drill, row.open, row.conversation) == (
+            f"project:{project.id}",
+            "#dash/t=c,2026-11-06,2026-11-12&by=psession&m=cost.sum"
+            f"&dr=project:{project.id}@project&col=none",
+            f"/projects/draft-{project.number}",
+            None,
+        )
+
+    def test_a_work_items_session_opens_its_log_and_a_chats_nothing(
+        self, service: WordsService, session: DbSession, worked: Record
+    ) -> None:
+        session.add(
+            models.Item(
+                id=worked.work.id,
+                project_id=worked.project.id,
+                seq=1,
+                kind_code="work",
+                title="Scale the recipe",
+                created_by_session_id=worked.chat.id,
+            )
+        )
+        session.flush()
+
+        found = _words(service, "t=all&by=psession")
+
+        assert [(row.token, row.open) for row in found.rows] == [
+            (
+                f"psession:{worked.work.id}",
+                f"/projects/draft-{worked.project.number}/sessions/{worked.work.id}",
+            ),
+            (f"psession:{worked.chat.id}", None),
+            ("psession:~", None),
+        ]
+        assert found.rows[2].drill == (
+            "#dash/t=all&by=conversation&m=cost.sum&dr=psession:~@psession&col=none"
+        )
+
+    def test_a_calls_row_names_its_conversation_and_opens_it_in_the_reader(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        found = _words(service, "t=all&by=call&o=asc,label")
+
+        first = worked.calls[0]
+        row = next(row for row in found.rows if row.token == f"call:{first.id}")
+        assert (row.conversation, row.drill, row.open) == (
+            Named(f"conversation:{worked.thread.id}", "Main thread"),
+            "#dash/t=all&by=call&m=cost.sum&col=none&o=asc,label&d=items"
+            f"&sel={first.id}&it=conversation,{worked.thread.id}&call={first.id}",
+            None,
+        )
+        estimate = next(row for row in found.rows if row.token == "call:~")
+        assert (estimate.conversation, estimate.drill) == (
+            None,
+            "#dash/t=all&by=call&m=cost.sum&col=none&o=asc,label&d=items&sel=~&ig=call",
+        )
+
+
+class TestCapped:
+    """`capped` on a measure of an answer by its rows and the color's
+    values: a hundred bytes a row, ten a value."""
+
+    @staticmethod
+    def _size(found: RowsInWords) -> int:
+        colors = 0 if found.color is None else len(found.color.values)
+        return 100 * len(found.rows) + 10 * colors
+
+    @pytest.fixture
+    def found(self, service: WordsService, worked: Record) -> RowsInWords:
+        every = _words(service, "t=all&by=call&col=model").rows
+        found = _words(
+            service,
+            "t=all&by=call&col=model",
+            rows=3,
+            things=[every[5].token, every[3].token],
+        )
+        assert [(row.rank, row.named) for row in found.rows] == [
+            (1, False),
+            (2, False),
+            (3, False),
+            (4, True),
+            (6, True),
+        ]
+        assert found.color is not None and len(found.color.values) == 2
+        return found
+
+    def test_an_answer_within_its_budget_is_whole(self, found: RowsInWords) -> None:
+        assert capped(found, 520, self._size) == found
+
+    def test_the_leading_rows_not_named_go_first_from_the_last(
+        self, found: RowsInWords
+    ) -> None:
+        cut = capped(found, 320, self._size)
+
+        assert [row.rank for row in cut.rows] == [1, 4, 6]
+        assert cut.color == found.color
+        assert cut.cut == (
+            "rows: the leading rows from rank 2 on, 2 of them, past the answer's "
+            "320 bytes",
+        )
+
+    def test_then_the_colors_values_from_the_smallest(self, found: RowsInWords) -> None:
+        cut = capped(found, 210, self._size)
+
+        assert [row.rank for row in cut.rows] == [4, 6]
+        assert found.color is not None and cut.color is not None
+        assert cut.color.values == found.color.values[:1]
+        assert cut.color.more == found.color.more + 1
+        assert cut.cut == (
+            "rows: the leading rows from rank 1 on, 3 of them, past the answer's "
+            "210 bytes",
+            "color: 1 of its values told, the smallest, past the answer's 210 bytes",
+        )
+
+    def test_then_the_rows_named_from_the_last(self, found: RowsInWords) -> None:
+        cut = capped(found, 100, self._size)
+
+        assert [row.rank for row in cut.rows] == [4]
+        assert cut.color is not None and cut.color.values == ()
+        assert cut.cut[1:] == (
+            "color: 2 of its values told, the smallest, past the answer's 100 bytes",
+            "things: the rows the things asked for named from rank 6 on, 1 of "
+            "them, past the answer's 100 bytes",
+        )
+
+
 class TestColor:
     def test_its_values_the_largest_first_with_the_measure_they_split(
         self, service: WordsService, worked: Record
@@ -322,7 +462,10 @@ class TestColor:
             ),
         )
 
-        told = in_words(view, replace(found, color=color), (), 0, None, NOW).color
+        colored = replace(found, color=color)
+        told = in_words(
+            view, colored, asked(colored, view.catalogue, (), 0), None, NOW, {}
+        ).color
 
         assert told is not None
         assert [token for token, _, _ in told.values] == [

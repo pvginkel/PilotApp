@@ -155,13 +155,16 @@ class Line:
 @dataclass(frozen=True)
 class ByRow(Line):
     """A row of the By: `at` the instant its value is at, where the By's
-    values have one (`Dimension.at`), none on the row of none."""
+    values have one (`Dimension.at`), none on the row of none; `open` the
+    path of its thing's page in the app, where its value is a thing that has
+    one."""
 
     key: Value = None
     label: str | None = None
     at: datetime | None = None
     focus: bool = False
     marked: bool = False
+    open: str | None = None
 
 
 @dataclass(frozen=True)
@@ -402,6 +405,7 @@ class Shaper:
                     at=None if key is None else taken.at,
                     focus=taken.focus,
                     marked=marked,
+                    open=self.page(key),
                 )
             )
         sort = sort or state.sort or Sort("desc", measure_key(state.measures[0]))
@@ -445,6 +449,12 @@ class Shaper:
             total_rows=len(rows),
             sort=sort,
         )
+
+    def page(self, key: Value) -> str | None:
+        """The path of the page in the app of the thing `key` is, where it
+        is one that has one."""
+        standing = self.standings.get(key)
+        return None if standing is None else standing.page
 
     def marked(self, taken: _Taken) -> bool:
         """Whether every mark holds on the row."""

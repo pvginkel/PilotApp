@@ -144,12 +144,14 @@ class Thing:
     `<dimension>:<key>`: `key` a thing's key on their own table, `kept` the
     rows of that table that are the part's things; `ended` whether one has
     ended, and `role` its role where the part's things have one, which the
-    peers of a thing share (`peers`)."""
+    peers of a thing share (`peers`); `page` the path of its page in the
+    app, none where it has none."""
 
     key: ColumnElement[Any]
     ended: ColumnElement[bool]
     kept: ColumnElement[bool] | None = None
     role: ColumnElement[Any] | None = None
+    page: ColumnElement[Any] | None = None
 
 
 @dataclass(frozen=True)

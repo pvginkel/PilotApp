@@ -11,6 +11,7 @@ Call of 0.10, and a chat's Turn of 0.75 standing in, its conversation never
 collected; and on no project a thread of one Call of 0.05, a day later.
 """
 
+import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -1046,7 +1047,9 @@ class TestBounded:
         read = statements[at + 1 : ended]
         assert len(read) == 3
         assert all(one.startswith("SELECT") for one in read)
-        assert read[-1].endswith("WHERE projects.id = ANY (%(param_2)s::UUID[])")
+        assert re.search(
+            r"WHERE projects\.id = ANY \(%\(param_\d+\)s::UUID\[\]\)$", read[-1]
+        )
 
     @pytest.mark.usefixtures("many")
     def test_one_past_the_limit_on_temporary_files_is_refused(

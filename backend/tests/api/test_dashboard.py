@@ -1048,6 +1048,12 @@ class TestGetRowsInWords:
                     "marked": False,
                     "values": [1.85],
                     "times": [1.42],
+                    "drill": (
+                        "#dash/t=c,2026-11-12,2026-11-13&by=pturn&m=cost.sum"
+                        f"&dr=psession:{worked.work.id}@psession&col=model"
+                    ),
+                    "open": None,
+                    "conversation": None,
                 }
             ],
             "total_rows": 3,
@@ -1066,7 +1072,58 @@ class TestGetRowsInWords:
                 "more": 0,
             },
             "notes": [],
+            "cut": [],
         }
+
+    def test_a_calls_row_names_its_conversation_and_no_text_of_it(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        call = worked.calls[0]
+
+        body = client.get(
+            ROWS_IN_WORDS,
+            query_string=[
+                ("state", "t=all&by=call"),
+                ("rows", "0"),
+                ("things", f"call:{call.id}"),
+            ],
+        ).get_json()
+
+        (row,) = body["rows"]
+        assert (row["conversation"], row["drill"]) == (
+            {"token": f"conversation:{worked.thread.id}", "label": "Main thread"},
+            f"#dash/t=all&by=call&m=cost.sum&col=none&d=items&sel={call.id}"
+            f"&it=conversation,{worked.thread.id}&call={call.id}",
+        )
+
+    def test_past_its_budget_it_cuts_and_says_what_it_cut(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        whole = client.get(
+            ROWS_IN_WORDS, query_string={"state": "t=all&by=call", "rows": "6"}
+        ).get_json()
+        budget = len(json.dumps(whole, separators=(",", ":")).encode()) - 1
+
+        body = client.get(
+            ROWS_IN_WORDS,
+            query_string={"state": "t=all&by=call", "rows": "6", "budget": budget},
+        ).get_json()
+
+        assert len(json.dumps(body, separators=(",", ":")).encode()) <= budget
+        assert body["rows"] == whole["rows"][:5]
+        assert body["cut"] == [
+            f"rows: the leading rows from rank 6 on, 1 of them, past the answer's "
+            f"{budget} bytes"
+        ]
+
+    def test_a_budget_past_sixteen_kilobytes_is_refused(
+        self, client: FlaskClient
+    ) -> None:
+        response = client.get(
+            ROWS_IN_WORDS, query_string={"state": "", "budget": "16385"}
+        )
+
+        assert response.status_code == 400
 
     def test_the_things_asked_for_whatever_their_rank(
         self, client: FlaskClient, worked: Record

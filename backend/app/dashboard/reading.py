@@ -154,6 +154,21 @@ def read_simple(written: str, catalogue: Catalogue, weeks: Sequence[Period]) -> 
     return simple
 
 
+def under(levels: Sequence[Level], catalogue: Catalogue) -> str:
+    """The By of the parts' level under the drill stack: the next level down
+    from its last."""
+    if not levels:
+        return TOP
+    last = levels[-1]
+    dimension = catalogue.dimension(last.dimension)
+    below = (
+        dimension.next_null
+        if last.value is None and dimension.next_null
+        else dimension.next
+    )
+    return below or last.dimension
+
+
 def read_chip(written: str, catalogue: Catalogue, weeks: Sequence[Period]) -> Chip:
     """One chip as a state writes it, a quick filter's condition among them;
     `StateRefusedException` where it has a fault, a ratio by a key that is
@@ -486,7 +501,11 @@ class _Reader:
                     "list them",
                 )
             elif dimension.group == "time":
-                by, presentation, axis = self.under(levels), "time", dimension.key
+                by, presentation, axis = (
+                    under(levels, self.catalogue),
+                    "time",
+                    dimension.key,
+                )
             elif dimension.group == "order":
                 assert dimension.base is not None
                 by, presentation, axis = dimension.base, "order", dimension.key
@@ -501,20 +520,6 @@ class _Reader:
             cast(Literal["rows", "order", "time", "lanes", "table"], presentation),
             axis,
         )
-
-    def under(self, levels: tuple[Level, ...]) -> str:
-        """The By of the parts' level under the drill stack: the next level
-        down from its last."""
-        if not levels:
-            return TOP
-        last = levels[-1]
-        dimension = self.dimensions[last.dimension]
-        below = (
-            dimension.next_null
-            if last.value is None and dimension.next_null
-            else dimension.next
-        )
-        return below or last.dimension
 
     def orders(self, by: str) -> list[str]:
         return [

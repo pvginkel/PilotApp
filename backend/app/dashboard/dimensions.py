@@ -39,6 +39,7 @@ from typing import Any
 from sqlalchemy import (
     ColumnElement,
     Date,
+    FromClause,
     Integer,
     Text,
     any_,
@@ -146,11 +147,29 @@ _UNITS = WorkUnit.__table__
 _PROJECTS = Project.__table__
 _ITEMS = Item.__table__
 
+_PAGES = literal("/projects/", Text) + func.coalesce(
+    _PROJECTS.c.slug, literal("draft-", Text) + cast(_PROJECTS.c.number, Text)
+)
+"""A project's page in the app, at its folder as `app.engine.paths.folder`
+names it: its slug, else `draft-<number>`."""
+
 _PROJECT = Thing(
     key=_PROJECTS.c.id,
     ended=_PROJECTS.c.state_code == ProjectState.FINISHED.value,
+    page=_PAGES,
 )
-"""A project has ended once it is finished."""
+"""A project has ended once it is finished; its page is its timeline."""
+
+
+def _session_page(under: str) -> ColumnElement[Any]:
+    """A Session's page under its project's, `<project's page>/<under>/<id>`."""
+    project = select(_PAGES).where(_PROJECTS.c.id == _SESSIONS.c.project_id)
+    return (
+        project.scalar_subquery()
+        + literal(f"/{under}/", Text)
+        + cast(_SESSIONS.c.id, Text)
+    )
+
 
 _SESSION = Thing(
     key=_SESSIONS.c.id,
@@ -162,9 +181,17 @@ _SESSION = Thing(
             )
         ),
     ),
+    page=case(
+        (
+            exists(select(_ITEMS.c.id).where(_ITEMS.c.id == _SESSIONS.c.id)),
+            _session_page("sessions"),
+        ),
+        (_SESSIONS.c.kind_code == "conversation", _session_page("conversations")),
+    ),
 )
 """A Session of Pilot's has ended once it is closed, or once the work item
-it runs, which has its id, is done."""
+it runs, which has its id, is done. A work item's has its session log for
+its page, and a conversation's its transcript; a chat's has none."""
 
 _SESSION_START = Start(
     path=lambda row: row.to("session").c.created_at,
@@ -255,7 +282,11 @@ def _turn_name(row: Row) -> ColumnElement[Any]:
 
 
 def _conversation_name(row: Row) -> ColumnElement[Any]:
-    thread = row.to("thread")
+    return conversation_name(row.to("thread"))
+
+
+def conversation_name(thread: FromClause) -> ColumnElement[Any]:
+    """A thread's name: a sub-agent's type and its task, or "Main thread"."""
     given = func.concat_ws(" · ", thread.c.agent_type, thread.c.description)
     return case(
         (

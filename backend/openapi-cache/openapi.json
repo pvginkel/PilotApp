@@ -22307,6 +22307,14 @@
       "RowsWordsQuerySchema.b67cf98": {
         "description": "A view's state, and the rows to tell in words.",
         "properties": {
+          "budget": {
+            "default": 16384,
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts rows and the color's values, and says so in `cut`",
+            "maximum": 16384,
+            "minimum": 1,
+            "title": "Budget",
+            "type": "integer"
+          },
           "rows": {
             "default": 10,
             "description": "The leading rows to tell; 0 for none",
@@ -22375,6 +22383,14 @@
                 "type": "null"
               }
             ]
+          },
+          "cut": {
+            "description": "What the answer left out to keep within its budget, in the order cut: the leading rows the things asked for did not name, then the color's values, then the rows the things named",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut",
+            "type": "array"
           },
           "measures": {
             "items": {
@@ -22456,7 +22472,8 @@
           "rows",
           "total_rows",
           "color",
-          "notes"
+          "notes",
+          "cut"
         ],
         "title": "RowsWordsResponseSchema",
         "type": "object"
@@ -22678,6 +22695,32 @@
         "title": "MeasureWordsSchema",
         "type": "object"
       },
+      "RowsWordsResponseSchema.b67cf98.NamedSchema": {
+        "description": "A value named: its token and its label.",
+        "properties": {
+          "label": {
+            "examples": [
+              "code-writer · Review phase 3"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "token": {
+            "description": "As `<dimension>:<key>`",
+            "examples": [
+              "conversation:0b6f…"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label"
+        ],
+        "title": "NamedSchema",
+        "type": "object"
+      },
       "RowsWordsResponseSchema.b67cf98.RowWordsSchema": {
         "description": "A row of the By told in words.",
         "properties": {
@@ -22694,6 +22737,29 @@
             "description": "The instant its value is at, with its offset, where the By's values have one",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowsWordsResponseSchema.b67cf98.NamedSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row alone: the conversation it is of, by its token and its name, with no text of it"
+          },
+          "drill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The view a click on the row gives, an address as `address` is, its time range fixed as that one's; a Call's row opens the reader on its conversation; null where the row drills into nothing",
+            "title": "Drill"
+          },
           "focus": {
             "description": "Whether it holds the view's focus",
             "title": "Focus",
@@ -22708,6 +22774,21 @@
             "description": "Whether every mark of the view holds on it",
             "title": "Marked",
             "type": "boolean"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The path of the row's page in the app, where its value is a thing that has one: a project's, a work item's session log",
+            "examples": [
+              "/projects/recipe-box"
+            ],
+            "title": "Open"
           },
           "rank": {
             "description": "Its place in the view's order, from 1",
@@ -22761,7 +22842,10 @@
           "focus",
           "marked",
           "values",
-          "times"
+          "times",
+          "drill",
+          "open",
+          "conversation"
         ],
         "title": "RowWordsSchema",
         "type": "object"
@@ -35630,6 +35714,20 @@
               "title": "Rows",
               "type": "integer"
             }
+          },
+          {
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts rows and the color's values, and says so in `cut`",
+            "in": "query",
+            "name": "budget",
+            "required": false,
+            "schema": {
+              "default": 16384,
+              "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts rows and the color's values, and says so in `cut`",
+              "maximum": 16384,
+              "minimum": 1,
+              "title": "Budget",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -35689,7 +35787,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Tell a view's rows in words, as a data tool reads them: the view in one line, its scope, each measure with its definition, its total and the median the screen draws with what it is over, the leading rows and the things asked for, each with its value, its multiple of the median and its rank, and the color's largest values; its times in the view's zone with their offset, as of the collector's last walk, and its address with its time range fixed.",
+        "summary": "Tell a view's rows in words, as a data tool reads them: the view in one line, its scope, each measure with its definition, its total and the median the screen draws with what it is over, the leading rows and the things asked for, each with its value, its multiple of the median, its rank, the view a click on it gives and its page in the app, and the color's largest values; its times in the view's zone with their offset, as of the collector's last walk, and its address with its time range fixed. Past its budget, 16 KB at most, it cuts rows and the color's values in a fixed order and names each cut.",
         "tags": [],
         "x-required-role": "editor"
       }

@@ -13,6 +13,7 @@ from typing import Any
 
 from dependency_injector.wiring import Provide, inject
 from flask import Blueprint
+from pydantic import BaseModel
 from spectree import Response as SpectreeResponse
 from sqlalchemy.orm import Session
 
@@ -54,7 +55,13 @@ from app.dashboard.tasks import (
     CountsStarter,
     QuickFilterCountsTask,
 )
-from app.dashboard.words import ColorWords, MeasureWords, RowsInWords, WordsService
+from app.dashboard.words import (
+    ColorWords,
+    MeasureWords,
+    RowsInWords,
+    WordsService,
+    capped,
+)
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.dashboard import (
     AddressQuerySchema,
@@ -92,6 +99,7 @@ from app.schemas.dashboard import (
     LineSchema,
     MarkerSchema,
     MeasureWordsSchema,
+    NamedSchema,
     OpenedSchema,
     PanelSchema,
     PlacedBlockSchema,
@@ -272,10 +280,12 @@ def get_rows_in_words(
     """Tell a view's rows in words, as a data tool reads them: the view in
     one line, its scope, each measure with its definition, its total and the
     median the screen draws with what it is over, the leading rows and the
-    things asked for, each with its value, its multiple of the median and
-    its rank, and the color's largest values; its times in the view's zone
-    with their offset, as of the collector's last walk, and its address
-    with its time range fixed.
+    things asked for, each with its value, its multiple of the median, its
+    rank, the view a click on it gives and its page in the app, and the
+    color's largest values; its times in the view's zone with their offset,
+    as of the collector's last walk, and its address with its time range
+    fixed. Past its budget, 16 KB at most, it cuts rows and the color's
+    values in a fixed order and names each cut.
 
     Returns:
         200: The view's rows in words
@@ -288,8 +298,9 @@ def get_rows_in_words(
             temporary files (`QUERY_TEMP_FILE_LIMIT`), or no slot among its
             statements at once freed in time (`QUERY_BUSY`)
     """
+    found = words_service.rows(query.state, things=query.things, rows=query.rows)
     return _rows_in_words(
-        words_service.rows(query.state, things=query.things, rows=query.rows)
+        capped(found, query.budget, lambda one: _size(_rows_in_words(one)))
     ).model_dump(mode="json")
 
 
@@ -792,6 +803,11 @@ def _rows(found: Rows) -> RowsResponseSchema:
     )
 
 
+def _size(answer: BaseModel) -> int:
+    """An answer's bytes as JSON, as its cap counts them."""
+    return len(answer.model_dump_json().encode())
+
+
 def _rows_in_words(found: RowsInWords) -> RowsWordsResponseSchema:
     return RowsWordsResponseSchema(
         address=found.address,
@@ -814,12 +830,20 @@ def _rows_in_words(found: RowsInWords) -> RowsWordsResponseSchema:
                 marked=row.marked,
                 values=list(row.values),
                 times=list(row.times),
+                drill=row.drill,
+                open=row.open,
+                conversation=None
+                if row.conversation is None
+                else NamedSchema(
+                    token=row.conversation.token, label=row.conversation.label
+                ),
             )
             for row in found.rows
         ],
         total_rows=found.total_rows,
         color=_color_words(found.color),
         notes=list(found.notes),
+        cut=list(found.cut),
     )
 
 

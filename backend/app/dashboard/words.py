@@ -14,23 +14,37 @@ rules every data tool's answer holds to.
 - No row unless asked for: the leading rows up to the number asked, ten by
   default, and the things asked for whatever their rank, each with its
   value, its multiple of the median and its rank in the view's order.
+- A row says where it leads: its `drill`, the view a click on it gives, its
+  time fixed as the address's (`drill`), and `open`, its thing's page in the
+  app where it has one. A Call's row names its conversation, and its drill
+  opens the reader on it; no row carries a transcript's text.
+- An answer is 16 KB at most (`cap`): past its budget it cuts the leading
+  rows the things asked for did not name, from the last, then the color's
+  values, from the smallest, then the rows the things named, from the last,
+  and names each cut. The view's own parts are never cut.
 - A figure is rounded to four significant digits, a whole one written
   whole.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from math import floor, log10
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dashboard.address import AddressService, View, fixed
+from app.dashboard.cap import Cut, within
 from app.dashboard.catalogue import Catalogue, Dimension, Format
+from app.dashboard.dimensions import conversation_name
+from app.dashboard.drill import drilled, read_in
+from app.dashboard.facts import CALL
 from app.dashboard.planner import Window
+from app.dashboard.reading import READER
 from app.dashboard.refusal import listed, quoted
 from app.dashboard.rows import ByRow, Rows, RowsService
 from app.dashboard.rows import Measure as Answered
@@ -61,6 +75,7 @@ from app.dashboard.state import (
     write_value,
 )
 from app.dashboard.things import Baseline, part_of
+from app.models import Call, Transcript
 from app.services.walk_service import latest_walk_end
 
 ROWS = 10
@@ -112,11 +127,20 @@ class MeasureWords:
 
 
 @dataclass(frozen=True)
+class Named:
+    """A value named: its token, `<dimension>:<key>`, and its label."""
+
+    token: str
+    label: str
+
+
+@dataclass(frozen=True)
 class RowWords:
     """A row of the By told in words: its token, `<dimension>:<key>` as a
     state writes its value, its label, the instant its value is at, its
     rank in the view's order, each measure's value and its multiple of that
-    measure's median."""
+    measure's median; the view a click on it gives, its thing's page in the
+    app, a Call's conversation, and whether the things asked for named it."""
 
     token: str
     label: str
@@ -126,6 +150,10 @@ class RowWords:
     marked: bool
     values: tuple[float | None, ...]
     times: tuple[float | None, ...]
+    drill: str | None
+    open: str | None
+    conversation: Named | None
+    named: bool
 
 
 @dataclass(frozen=True)
@@ -157,6 +185,27 @@ class RowsInWords:
     total_rows: int
     color: ColorWords | None
     notes: tuple[str, ...]
+    cut: tuple[str, ...] = ()
+    """What the answer left out to keep within its budget, each part's cut
+    in words."""
+
+
+@dataclass(frozen=True)
+class Conversation:
+    """A Call's conversation: its key and its name."""
+
+    key: Value
+    name: str
+
+
+@dataclass(frozen=True)
+class Asked:
+    """The rows an answer tells: each by its rank, those the things asked
+    for named, and a note for each thing that names none."""
+
+    rows: tuple[tuple[int, ByRow], ...]
+    named: frozenset[int]
+    notes: tuple[str, ...]
 
 
 class WordsService:
@@ -187,37 +236,126 @@ class WordsService:
         now = now or datetime.now(UTC)
         view = self.address_service.view(written, now=now)
         found = self.rows_service.answer(view, now, every=True)
-        return in_words(view, found, things, rows, latest_walk_end(self.db), now)
+        told = asked(found, view.catalogue, things, rows)
+        conversations = (
+            self.conversations([row.key for _, row in told.rows])
+            if found.by.key == CALL.key
+            else {}
+        )
+        return in_words(view, found, told, latest_walk_end(self.db), now, conversations)
+
+    def conversations(self, calls: Collection[Value]) -> dict[Value, Conversation]:
+        """The conversation of each Call among `calls`, by the Call's key."""
+        found = self.db.execute(
+            select(Call.id, Transcript.id, conversation_name(Transcript.__table__))
+            .join(Transcript, Transcript.id == Call.transcript_id)
+            .where(Call.id.in_([call for call in calls if call is not None]))
+        ).all()
+        return {row[0]: Conversation(row[1], row[2]) for row in found}
+
+
+def capped(
+    found: RowsInWords, budget: int, size: Callable[[RowsInWords], int]
+) -> RowsInWords:
+    """`found` within `budget` bytes as `size` measures it: the leading rows
+    the things asked for did not name cut first, from the last, then the
+    color's values, from the smallest, then the rows the things named, from
+    the last, each cut named."""
+    return within(
+        found,
+        budget,
+        size,
+        (
+            Cut(
+                lambda one: sum(not row.named for row in one.rows),
+                lambda one, count: _rows_cut(one, False, count, budget),
+            ),
+            Cut(
+                lambda one: 0 if one.color is None else len(one.color.values),
+                lambda one, count: _color_cut(one, count, budget),
+            ),
+            Cut(
+                lambda one: sum(row.named for row in one.rows),
+                lambda one, count: _rows_cut(one, True, count, budget),
+            ),
+        ),
+    )
+
+
+def _rows_cut(found: RowsInWords, named: bool, count: int, budget: int) -> RowsInWords:
+    """`found` with the last `count` of its rows the things asked for named,
+    or of those they did not, cut, saying so."""
+    among = [row for row in found.rows if row.named == named]
+    cut = among[-count:]
+    gone = {row.rank for row in cut}
+    which = "rows the things asked for named" if named else "leading rows"
+    return replace(
+        found,
+        rows=tuple(row for row in found.rows if row.rank not in gone),
+        cut=(
+            *found.cut,
+            f"{'things' if named else 'rows'}: the {which} from rank {cut[0].rank} "
+            f"on, {count} of them, past the answer's {budget} bytes",
+        ),
+    )
+
+
+def _color_cut(found: RowsInWords, count: int, budget: int) -> RowsInWords:
+    """`found` with the `count` smallest of the color's values told cut,
+    counted among those it has besides them, saying so."""
+    color = found.color
+    assert color is not None
+    return replace(
+        found,
+        color=replace(color, values=color.values[:-count], more=color.more + count),
+        cut=(
+            *found.cut,
+            f"color: {count} of its values told, the smallest, past the answer's "
+            f"{budget} bytes",
+        ),
+    )
+
+
+def asked(found: Rows, catalogue: Catalogue, things: Sequence[str], rows: int) -> Asked:
+    """The rows of `found` an answer tells: the leading `rows` of them and
+    those `things` name, each `<dimension>:<key>`."""
+    named, notes = _named(found, part_of(catalogue, found.by), things)
+    return Asked(
+        rows=tuple(
+            (rank, row)
+            for rank, row in enumerate(found.rows, start=1)
+            if rank <= rows or rank in named
+        ),
+        named=frozenset(named),
+        notes=tuple(notes),
+    )
 
 
 def in_words(
     view: View,
     found: Rows,
-    things: Sequence[str],
-    rows: int,
+    told: Asked,
     as_of: datetime | None,
     now: datetime,
+    conversations: Mapping[Value, Conversation],
 ) -> RowsInWords:
-    """`found`, the rows of `view` read at `now`, told in words."""
+    """`found`, the rows of `view` read at `now`, told in words: the rows
+    `told`, a Call's with its conversation among `conversations`."""
     catalogue = view.catalogue
     state = view.address.state
     zone = ZoneInfo(catalogue.zone)
     part = part_of(catalogue, found.by)
+    reader = catalogue.dimension(READER)
     measures = tuple(
         _measure(catalogue, written, answered, total)
         for written, answered, total in zip(
             state.measures, found.measures, found.all.values, strict=True
         )
     )
-    asked, notes = _asked(found, part, things)
-    chosen = [
-        (rank, row)
-        for rank, row in enumerate(found.rows, start=1)
-        if rank <= rows or rank in asked
-    ]
     time = fixed(state.time, catalogue, view.weeks, now)
+    read = replace(state, time=time)
     return RowsInWords(
-        address=PREFIX + write(replace(state, time=time)),
+        address=PREFIX + write(read),
         as_of=None if as_of is None else as_of.astimezone(zone),
         shown=shown(catalogue, state, found.by, time),
         scope=scope(catalogue, state),
@@ -226,11 +364,43 @@ def in_words(
         order=_order(catalogue, state, found),
         measures=measures,
         rows=tuple(
-            _row(row, rank, part, found.by, measures, zone) for rank, row in chosen
+            _row(
+                row,
+                rank,
+                part,
+                found.by,
+                measures,
+                zone,
+                _drill(read, catalogue, row.key, conversations.get(row.key)),
+                _conversation(reader, conversations.get(row.key)),
+                rank in told.named,
+            )
+            for rank, row in told.rows
         ),
         total_rows=found.total_rows,
         color=_color(found, zone),
-        notes=(*view.address.notes, *notes),
+        notes=(*view.address.notes, *told.notes),
+    )
+
+
+def _drill(
+    state: State, catalogue: Catalogue, key: Value, conversation: Conversation | None
+) -> str | None:
+    """The address of the view a click on the row of `key` gives, a Call's
+    in `conversation`."""
+    opened: State | None
+    if state.by == CALL.key:
+        opened = read_in(state, key, None if conversation is None else conversation.key)
+    else:
+        opened = drilled(state, catalogue, key)
+    return None if opened is None else PREFIX + write(opened)
+
+
+def _conversation(reader: Dimension, conversation: Conversation | None) -> Named | None:
+    return (
+        None
+        if conversation is None
+        else Named(token(reader, conversation.key), conversation.name)
     )
 
 
@@ -360,7 +530,7 @@ def token(dimension: Dimension, value: Value) -> str:
     return f"{dimension.key}:{write_value(value)}"
 
 
-def _asked(
+def _named(
     found: Rows, part: Dimension, things: Sequence[str]
 ) -> tuple[set[int], list[str]]:
     """The ranks of the rows `things` name, a key written percent-encoded
@@ -427,6 +597,9 @@ def _row(
     by: Dimension,
     measures: Sequence[MeasureWords],
     zone: ZoneInfo,
+    drill: str | None,
+    conversation: Named | None,
+    named: bool,
 ) -> RowWords:
     return RowWords(
         token=token(part, row.key),
@@ -440,6 +613,10 @@ def _row(
             _times(value, measure.baseline)
             for value, measure in zip(row.values, measures, strict=True)
         ),
+        drill=drill,
+        open=row.open,
+        conversation=conversation,
+        named=named,
     )
 
 

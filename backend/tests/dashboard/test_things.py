@@ -1,6 +1,6 @@
 """A thing of any part and its peers (F150.17): the standing Pilot holds of
-each thing, a focus's key no thing has refused with the nearest keys, and the
-peers' rule with the baseline it gives.
+each thing, its page in the app among it, a focus's key no thing has refused
+with the nearest keys, and the peers' rule with the baseline it gives.
 
 The record is `tests.support.dashboard.record`'s, its work item's Session
 running and its chat's idle, with the kitchen's labels where a test asks for
@@ -26,7 +26,7 @@ from app.dashboard.things import (
     unknown,
 )
 from app.models import Project, User
-from app.models.reference import ProjectState
+from app.models.reference import ProjectState, SessionState
 from tests.support.dashboard import Record, catalogue, labelled, record
 
 ENDED = datetime(2026, 11, 6, tzinfo=UTC)
@@ -73,9 +73,30 @@ class TestStandings:
         )
         session.flush()
 
+        log = f"/projects/draft-{worked.project.number}/sessions/{worked.work.id}"
         assert standings(session, part, {worked.work.id, worked.chat.id}) == {
-            worked.work.id: Standing(True),
+            worked.work.id: Standing(True, page=log),
             worked.chat.id: Standing(True),
+        }
+
+    def test_a_conversations_page_is_its_transcript(
+        self, session: DbSession, held: Catalogue, worked: Record
+    ) -> None:
+        talk = models.Session(
+            project_id=worked.project.id,
+            kind_code="conversation",
+            cwd="/work/Store",
+            token_hash="3" * 64,
+            state_code=SessionState.IDLE,
+        )
+        session.add(talk)
+        session.flush()
+
+        assert standings(session, held.dimension("psession"), {talk.id}) == {
+            talk.id: Standing(
+                False,
+                page=f"/projects/draft-{worked.project.number}/conversations/{talk.id}",
+            )
         }
 
     def test_a_project_ends_once_finished(
@@ -83,7 +104,9 @@ class TestStandings:
     ) -> None:
         part = held.dimension("project")
         assert standings(session, part, {worked.project.id}) == {
-            worked.project.id: Standing(False)
+            worked.project.id: Standing(
+                False, page=f"/projects/draft-{worked.project.number}"
+            )
         }
 
         worked.project.slug = "recipe-box"
@@ -91,7 +114,7 @@ class TestStandings:
         session.flush()
 
         assert standings(session, part, {worked.project.id}) == {
-            worked.project.id: Standing(True)
+            worked.project.id: Standing(True, page="/projects/recipe-box")
         }
 
     def test_a_unit_ends_where_it_has_its_end_and_has_its_role(
