@@ -30,7 +30,14 @@ from app.dashboard.address import AddressService, View
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.catalogue import Catalogue, Dimension, Grain
 from app.dashboard.counts import CountsService
-from app.dashboard.digest import Against, Digest, DigestService, FigureWords
+from app.dashboard.digest import (
+    Against,
+    Digest,
+    DigestService,
+    FigureWords,
+    Problems,
+    Timeline,
+)
 from app.dashboard.digest import capped as capped_digest
 from app.dashboard.items import Calls, Column, Detail, Items, ItemsService, Listed
 from app.dashboard.lanes import Lanes, LanesService
@@ -118,6 +125,7 @@ from app.schemas.dashboard import (
     FindQuerySchema,
     FoundResponseSchema,
     FoundThingSchema,
+    GapSchema,
     GrainSchema,
     ItemColumnSchema,
     ItemSchema,
@@ -134,9 +142,12 @@ from app.schemas.dashboard import (
     NamedSchema,
     NowSchema,
     OpenedSchema,
+    OutlierSchema,
     PanelSchema,
+    PartSchema,
     PlacedBlockSchema,
     PointSchema,
+    ProblemsSchema,
     QuotaWeekSchema,
     RatioSchema,
     ReaderBlockSchema,
@@ -163,11 +174,14 @@ from app.schemas.dashboard import (
     SightingSchema,
     SortSchema,
     SpanSchema,
+    SplitSchema,
     StandInSchema,
     StateQuerySchema,
     StepsSchema,
     StripResponseSchema,
+    TimelineSchema,
     TimeRangeSchema,
+    TroubleSchema,
     ValueSchema,
     ValuesQuerySchema,
     ValuesResponseSchema,
@@ -347,10 +361,16 @@ def get_digest(
     calls, its time from first call to last, held, waited on a person and
     active, its parts, cost per part, the rework share, the misses' cost and
     peak context, each against the peers of its project and of every
-    project, a running thing's partial. Each section ends on its address,
-    its time fixed; times in the view's zone with their offset, as of the
-    collector's last walk. Past its budget, 16 KB at most, it cuts the asks,
-    the runs and the figures, each from its last, and names each cut.
+    project, a running thing's partial; its timeline, its parts one level
+    down in the order they began with their active time, cost, round and
+    outcome, and its gaps of `gap_min` minutes or more with their causes;
+    and its problems, each kind of trouble against the peers' median and its
+    parts far above their role's usual cost, `none` where nothing is out of
+    the ordinary. Each section ends on its address, its time fixed; times in
+    the view's zone with their offset, as of the collector's last walk. Past
+    its budget, 16 KB at most, it cuts the timeline's parts and gaps, the
+    parts far above, the asks, the runs and the figures, each from its last,
+    and names each cut.
 
     Returns:
         200: The sections asked for, every one where none is named
@@ -362,7 +382,9 @@ def get_digest(
         409: A read passed the engine's bounds (`QUERY_TIMEOUT`,
             `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
     """
-    found = digest_service.read(query.thing, sections=query.sections)
+    found = digest_service.read(
+        query.thing, sections=query.sections, gap_min=query.gap_min
+    )
     return _digest(
         capped_digest(found, query.budget, lambda one: _size(_digest(one)))
     ).model_dump(mode="json")
@@ -1185,7 +1207,77 @@ def _digest(found: Digest) -> DigestResponseSchema:
             figures=[_figure_words(one) for one in figures.figures],
             address=figures.address,
         ),
+        timeline=None if found.timeline is None else _timeline(found.timeline),
+        problems=None if found.problems is None else _problems(found.problems),
         cut=list(found.cut),
+    )
+
+
+def _timeline(found: Timeline) -> TimelineSchema:
+    return TimelineSchema(
+        parts=[
+            PartSchema(
+                token=one.token,
+                name=one.name,
+                start=one.start,
+                end=one.end,
+                active=one.active,
+                cost=one.cost,
+                round=one.round,
+                outcome=one.outcome,
+            )
+            for one in found.parts
+        ],
+        gap_min=found.gap_min,
+        gaps=[
+            GapSchema(
+                start=one.start,
+                end=one.end,
+                seconds=one.seconds,
+                cause=one.cause,
+                detail=one.detail,
+                before=one.before,
+            )
+            for one in found.gaps
+        ],
+        address=found.address,
+    )
+
+
+def _problems(found: Problems) -> ProblemsSchema:
+    return ProblemsSchema(
+        none=found.none,
+        over=found.over,
+        troubles=[
+            TroubleSchema(
+                key=one.key,
+                name=one.name,
+                definition=one.definition,
+                count=one.count,
+                median=one.median,
+                amount=one.amount,
+                amount_median=one.amount_median,
+                by=[
+                    SplitSchema(
+                        label=split.label, count=split.count, amount=split.amount
+                    )
+                    for split in one.by
+                ],
+            )
+            for one in found.troubles
+        ],
+        outliers=[
+            OutlierSchema(
+                token=one.token,
+                name=one.name,
+                role=one.role,
+                cost=one.cost,
+                against=_against_schema(one.against),
+            )
+            for one in found.outliers
+        ],
+        more=found.more,
+        address=found.address,
     )
 
 
@@ -1202,8 +1294,10 @@ def _figure_words(found: FigureWords) -> FigureWordsSchema:
 
 
 def _against(found: Against | None) -> AgainstSchema | None:
-    if found is None:
-        return None
+    return None if found is None else _against_schema(found)
+
+
+def _against_schema(found: Against) -> AgainstSchema:
     baseline = found.baseline
     return AgainstSchema(
         baseline=BaselineSchema(

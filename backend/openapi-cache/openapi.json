@@ -4332,10 +4332,17 @@
         "properties": {
           "budget": {
             "default": 16384,
-            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the asks, the runs and the figures, each from its last, and says so in `cut`",
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the timeline's parts and gaps, the parts far above their role's usual cost, the asks, the runs and the figures, each from its last, and says so in `cut`",
             "maximum": 16384,
             "minimum": 1,
             "title": "Budget",
+            "type": "integer"
+          },
+          "gap_min": {
+            "default": 30,
+            "description": "The shortest gap between two calls the timeline names, in minutes",
+            "minimum": 1,
+            "title": "Gap Min",
             "type": "integer"
           },
           "sections": {
@@ -4348,7 +4355,9 @@
             "items": {
               "enum": [
                 "now",
-                "figures"
+                "figures",
+                "timeline",
+                "problems"
               ],
               "type": "string"
             },
@@ -4447,6 +4456,17 @@
             ],
             "description": "Null where it was not asked for"
           },
+          "problems": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.ProblemsSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null where it was not asked for"
+          },
           "project": {
             "anyOf": [
               {
@@ -4465,6 +4485,17 @@
             ],
             "title": "Thing",
             "type": "string"
+          },
+          "timeline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.TimelineSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null where it was not asked for"
           }
         },
         "required": [
@@ -4476,6 +4507,8 @@
           "as_of",
           "now",
           "figures",
+          "timeline",
+          "problems",
           "cut"
         ],
         "title": "DigestResponseSchema",
@@ -4738,6 +4771,77 @@
         "title": "FiguresSchema",
         "type": "object"
       },
+      "DigestResponseSchema.b67cf98.GapSchema": {
+        "description": "A stretch between two of the thing's calls with none in it.",
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the part whose call ended it",
+            "title": "Before"
+          },
+          "cause": {
+            "description": "What covers the most of it: Pilot held one of the thing's sessions, an ask of it was a person's to answer, it waited on something outside, a call of it waited on a CI build; or unknown",
+            "enum": [
+              "hold",
+              "ask",
+              "wait",
+              "ci_build",
+              "unknown"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The hold's kind, the ask's document, the wait's title or the build's job and number; null for unknown",
+            "examples": [
+              "week_halt"
+            ],
+            "title": "Detail"
+          },
+          "end": {
+            "description": "The call that ended it, with its offset",
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "seconds": {
+            "description": "Its length",
+            "title": "Seconds",
+            "type": "number"
+          },
+          "start": {
+            "description": "The call before it, with its offset",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "seconds",
+          "cause",
+          "detail",
+          "before"
+        ],
+        "title": "GapSchema",
+        "type": "object"
+      },
       "DigestResponseSchema.b67cf98.NamedSchema": {
         "description": "A value named: its token and its label.",
         "properties": {
@@ -4883,6 +4987,218 @@
         "title": "NowSchema",
         "type": "object"
       },
+      "DigestResponseSchema.b67cf98.OutlierSchema": {
+        "description": "A part far above its role's usual cost.",
+        "properties": {
+          "against": {
+            "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AgainstSchema",
+            "description": "Against the ended parts of its role"
+          },
+          "cost": {
+            "description": "Its calls' cost in US dollars",
+            "title": "Cost",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its role; null where it has none",
+            "title": "Role"
+          },
+          "token": {
+            "examples": [
+              "psession:0b6f…"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "name",
+          "role",
+          "cost",
+          "against"
+        ],
+        "title": "OutlierSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.PartSchema": {
+        "description": "A part of the thing one level down.",
+        "properties": {
+          "active": {
+            "description": "The seconds from its first call to its last, less what the thing was held or waited on a person in them",
+            "title": "Active",
+            "type": "number"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its calls' cost in US dollars",
+            "title": "Cost"
+          },
+          "end": {
+            "description": "Its last call, with its offset",
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "#12 Scale the recipes"
+            ],
+            "title": "Name"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended, in words; null while it runs or where nothing says",
+            "examples": [
+              "Done"
+            ],
+            "title": "Outcome"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its round among the parts that repeat it; null where none says",
+            "title": "Round"
+          },
+          "start": {
+            "description": "Its first call, with its offset",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part as `<dimension>:<key>`; null for its calls in no part",
+            "examples": [
+              "psession:0b6f…"
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "token",
+          "name",
+          "start",
+          "end",
+          "active",
+          "cost",
+          "round",
+          "outcome"
+        ],
+        "title": "PartSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.ProblemsSchema": {
+        "description": "What is out of the ordinary in the thing.",
+        "properties": {
+          "address": {
+            "description": "The view of its events by kind, its time fixed",
+            "title": "Address",
+            "type": "string"
+          },
+          "more": {
+            "description": "How many more parts are far above",
+            "title": "More",
+            "type": "integer"
+          },
+          "none": {
+            "description": "Whether nothing is: no trouble above its peers' median, or above none where it has no peers, and no part far above",
+            "title": "None",
+            "type": "boolean"
+          },
+          "outliers": {
+            "description": "Its parts far above their role's usual cost, by the outlier rule the dashboard draws, the furthest first, five at most",
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.OutlierSchema"
+            },
+            "title": "Outliers",
+            "type": "array"
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the peers its troubles are set against are, in words",
+            "title": "Over"
+          },
+          "troubles": {
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.TroubleSchema"
+            },
+            "title": "Troubles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "none",
+          "over",
+          "troubles",
+          "outliers",
+          "more",
+          "address"
+        ],
+        "title": "ProblemsSchema",
+        "type": "object"
+      },
       "DigestResponseSchema.b67cf98.RunNowSchema": {
         "description": "A run of the thing still going.",
         "properties": {
@@ -4953,6 +5269,41 @@
         "title": "RunNowSchema",
         "type": "object"
       },
+      "DigestResponseSchema.b67cf98.SplitSchema": {
+        "description": "A trouble's share of one kind or cause.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its cost in US dollars, where it has one",
+            "title": "Amount"
+          },
+          "count": {
+            "title": "Count",
+            "type": "number"
+          },
+          "label": {
+            "examples": [
+              "API error"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "count",
+          "amount"
+        ],
+        "title": "SplitSchema",
+        "type": "object"
+      },
       "DigestResponseSchema.b67cf98.StepsSchema": {
         "description": "The steps a run published.",
         "properties": {
@@ -5000,6 +5351,129 @@
           "since"
         ],
         "title": "StepsSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.TimelineSchema": {
+        "description": "The thing's parts in time, and its gaps.",
+        "properties": {
+          "address": {
+            "description": "The view of its parts in lanes, its time fixed",
+            "title": "Address",
+            "type": "string"
+          },
+          "gap_min": {
+            "description": "The shortest gap named, in minutes",
+            "title": "Gap Min",
+            "type": "integer"
+          },
+          "gaps": {
+            "description": "Its gaps, the earliest first",
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.GapSchema"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "parts": {
+            "description": "Its parts, in the order they began",
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.PartSchema"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts",
+          "gap_min",
+          "gaps",
+          "address"
+        ],
+        "title": "TimelineSchema",
+        "type": "object"
+      },
+      "DigestResponseSchema.b67cf98.TroubleSchema": {
+        "description": "A kind of trouble, against the peers' median.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its cost in US dollars; null where the trouble has none",
+            "title": "Amount"
+          },
+          "amount_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The peers' median cost",
+            "title": "Amount Median"
+          },
+          "by": {
+            "description": "Its count by kind or cause, the most first, where it is split",
+            "items": {
+              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.SplitSchema"
+            },
+            "title": "By",
+            "type": "array"
+          },
+          "count": {
+            "description": "The thing's, 0 where it has none",
+            "title": "Count",
+            "type": "number"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "misses"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The peers' median count; null where it has no peers",
+            "title": "Median"
+          },
+          "name": {
+            "examples": [
+              "Cache misses"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "definition",
+          "count",
+          "median",
+          "amount",
+          "amount_median",
+          "by"
+        ],
+        "title": "TroubleSchema",
         "type": "object"
       },
       "DimensionFavouriteSchema.ddf95d6": {
@@ -37117,7 +37591,9 @@
               "items": {
                 "enum": [
                   "now",
-                  "figures"
+                  "figures",
+                  "timeline",
+                  "problems"
                 ],
                 "type": "string"
               },
@@ -37126,13 +37602,26 @@
             }
           },
           {
-            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the asks, the runs and the figures, each from its last, and says so in `cut`",
+            "description": "The shortest gap between two calls the timeline names, in minutes",
+            "in": "query",
+            "name": "gap_min",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "The shortest gap between two calls the timeline names, in minutes",
+              "minimum": 1,
+              "title": "Gap Min",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the timeline's parts and gaps, the parts far above their role's usual cost, the asks, the runs and the figures, each from its last, and says so in `cut`",
             "in": "query",
             "name": "budget",
             "required": false,
             "schema": {
               "default": 16384,
-              "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the asks, the runs and the figures, each from its last, and says so in `cut`",
+              "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the timeline's parts and gaps, the parts far above their role's usual cost, the asks, the runs and the figures, each from its last, and says so in `cut`",
               "maximum": 16384,
               "minimum": 1,
               "title": "Budget",
@@ -37197,7 +37686,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Read the digest of a thing of any kind, as a data tool reads it, a route no control of the screen calls: where it stands, running, held, waiting on a person or ended, since when and on what, each of its runs still going with its steps and the time it still takes as the app shows it, its last call, and when and how it ended; and its figures, cost, calls, its time from first call to last, held, waited on a person and active, its parts, cost per part, the rework share, the misses' cost and peak context, each against the peers of its project and of every project, a running thing's partial. Each section ends on its address, its time fixed; times in the view's zone with their offset, as of the collector's last walk. Past its budget, 16 KB at most, it cuts the asks, the runs and the figures, each from its last, and names each cut.",
+        "summary": "Read the digest of a thing of any kind, as a data tool reads it, a route no control of the screen calls: where it stands, running, held, waiting on a person or ended, since when and on what, each of its runs still going with its steps and the time it still takes as the app shows it, its last call, and when and how it ended; and its figures, cost, calls, its time from first call to last, held, waited on a person and active, its parts, cost per part, the rework share, the misses' cost and peak context, each against the peers of its project and of every project, a running thing's partial; its timeline, its parts one level down in the order they began with their active time, cost, round and outcome, and its gaps of `gap_min` minutes or more with their causes; and its problems, each kind of trouble against the peers' median and its parts far above their role's usual cost, `none` where nothing is out of the ordinary. Each section ends on its address, its time fixed; times in the view's zone with their offset, as of the collector's last walk. Past its budget, 16 KB at most, it cuts the timeline's parts and gaps, the parts far above, the asks, the runs and the figures, each from its last, and names each cut.",
         "tags": [],
         "x-required-role": "editor"
       }

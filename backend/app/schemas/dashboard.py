@@ -30,6 +30,7 @@ from pilot_collection.reading import (
 from pydantic import BaseModel, Field
 
 from app.dashboard.cap import BUDGET
+from app.dashboard.digest import GAP_MIN
 from app.schemas.projects import EtaSchema
 from app.schemas.task_schema import TaskStatus
 
@@ -2078,10 +2079,15 @@ class DigestQuerySchema(BaseModel):
         ),
         examples=["psession:0b6f…"],
     )
-    sections: list[Literal["now", "figures"]] = Field(
+    sections: list[Literal["now", "figures", "timeline", "problems"]] = Field(
         default_factory=list,
         description="The sections to answer; every one where none is named",
         examples=[["now"]],
+    )
+    gap_min: int = Field(
+        default=GAP_MIN,
+        ge=1,
+        description="The shortest gap between two calls the timeline names, in minutes",
     )
     budget: int = Field(
         default=BUDGET,
@@ -2089,8 +2095,9 @@ class DigestQuerySchema(BaseModel):
         le=BUDGET,
         description=(
             "The most bytes the answer takes as JSON, 16 KB at most: past it the "
-            "answer cuts the asks, the runs and the figures, each from its last, "
-            "and says so in `cut`"
+            "answer cuts the timeline's parts and gaps, the parts far above their "
+            "role's usual cost, the asks, the runs and the figures, each from its "
+            "last, and says so in `cut`"
         ),
     )
 
@@ -2220,6 +2227,124 @@ class FiguresSchema(BaseModel):
     )
 
 
+class PartSchema(BaseModel):
+    """A part of the thing one level down."""
+
+    token: str | None = Field(
+        description="The part as `<dimension>:<key>`; null for its calls in no part",
+        examples=["psession:0b6f…"],
+    )
+    name: str | None = Field(examples=["#12 Scale the recipes"])
+    start: datetime = Field(description="Its first call, with its offset")
+    end: datetime = Field(description="Its last call, with its offset")
+    active: float = Field(
+        description=(
+            "The seconds from its first call to its last, less what the thing "
+            "was held or waited on a person in them"
+        )
+    )
+    cost: float | None = Field(description="Its calls' cost in US dollars")
+    round: int | None = Field(
+        description="Its round among the parts that repeat it; null where none says"
+    )
+    outcome: str | None = Field(
+        description="How it ended, in words; null while it runs or where nothing says",
+        examples=["Done"],
+    )
+
+
+class GapSchema(BaseModel):
+    """A stretch between two of the thing's calls with none in it."""
+
+    start: datetime = Field(description="The call before it, with its offset")
+    end: datetime = Field(description="The call that ended it, with its offset")
+    seconds: float = Field(description="Its length")
+    cause: Literal["hold", "ask", "wait", "ci_build", "unknown"] = Field(
+        description=(
+            "What covers the most of it: Pilot held one of the thing's sessions, "
+            "an ask of it was a person's to answer, it waited on something "
+            "outside, a call of it waited on a CI build; or unknown"
+        )
+    )
+    detail: str | None = Field(
+        description=(
+            "The hold's kind, the ask's document, the wait's title or the build's "
+            "job and number; null for unknown"
+        ),
+        examples=["week_halt"],
+    )
+    before: str | None = Field(description="The name of the part whose call ended it")
+
+
+class TimelineSchema(BaseModel):
+    """The thing's parts in time, and its gaps."""
+
+    parts: list[PartSchema] = Field(description="Its parts, in the order they began")
+    gap_min: int = Field(description="The shortest gap named, in minutes")
+    gaps: list[GapSchema] = Field(description="Its gaps, the earliest first")
+    address: str = Field(description="The view of its parts in lanes, its time fixed")
+
+
+class SplitSchema(BaseModel):
+    """A trouble's share of one kind or cause."""
+
+    label: str = Field(examples=["API error"])
+    count: float
+    amount: float | None = Field(description="Its cost in US dollars, where it has one")
+
+
+class TroubleSchema(BaseModel):
+    """A kind of trouble, against the peers' median."""
+
+    key: str = Field(examples=["misses"])
+    name: str = Field(examples=["Cache misses"])
+    definition: str
+    count: float = Field(description="The thing's, 0 where it has none")
+    median: float | None = Field(
+        description="The peers' median count; null where it has no peers"
+    )
+    amount: float | None = Field(
+        description="Its cost in US dollars; null where the trouble has none"
+    )
+    amount_median: float | None = Field(description="The peers' median cost")
+    by: list[SplitSchema] = Field(
+        description="Its count by kind or cause, the most first, where it is split"
+    )
+
+
+class OutlierSchema(BaseModel):
+    """A part far above its role's usual cost."""
+
+    token: str = Field(examples=["psession:0b6f…"])
+    name: str | None
+    role: str | None = Field(description="Its role; null where it has none")
+    cost: float = Field(description="Its calls' cost in US dollars")
+    against: AgainstSchema = Field(description="Against the ended parts of its role")
+
+
+class ProblemsSchema(BaseModel):
+    """What is out of the ordinary in the thing."""
+
+    none: bool = Field(
+        description=(
+            "Whether nothing is: no trouble above its peers' median, or above "
+            "none where it has no peers, and no part far above"
+        )
+    )
+    over: str | None = Field(
+        description="What the peers its troubles are set against are, in words"
+    )
+    troubles: list[TroubleSchema]
+    outliers: list[OutlierSchema] = Field(
+        description=(
+            "Its parts far above their role's usual cost, by the outlier rule the "
+            "dashboard draws, the furthest first, five at most"
+        )
+    )
+    more: int = Field(description="How many more parts are far above")
+    address: str = Field(description="The view of its events by kind, its time fixed")
+
+
 class DigestResponseSchema(BaseModel):
     """The digest of a thing: how it goes, and its figures against its
     peers'."""
@@ -2245,6 +2370,12 @@ class DigestResponseSchema(BaseModel):
     )
     now: NowSchema | None = Field(description="Null where it was not asked for")
     figures: FiguresSchema | None = Field(description="Null where it was not asked for")
+    timeline: TimelineSchema | None = Field(
+        description="Null where it was not asked for"
+    )
+    problems: ProblemsSchema | None = Field(
+        description="Null where it was not asked for"
+    )
     cut: list[str] = Field(
         description="What the answer left out to keep within its budget"
     )

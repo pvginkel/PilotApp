@@ -154,7 +154,8 @@ class Thing:
 
     A thing that ended says when and how (`digest`): `ended_at` its end,
     `outcome` how it ended in words, none where its part says nothing of
-    either."""
+    either; `round` its round among the things that repeat it, where its
+    part counts them."""
 
     key: ColumnElement[Any]
     ended: ColumnElement[bool]
@@ -169,6 +170,7 @@ class Thing:
     project: ColumnElement[Any] | None = None
     ended_at: ColumnElement[Any] | None = None
     outcome: ColumnElement[Any] | None = None
+    round: ColumnElement[Any] | None = None
 
 
 @dataclass(frozen=True)

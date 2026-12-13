@@ -989,6 +989,7 @@ def kind_dimension(kind: WorkUnitKind, key: str, below: str, hops: int) -> Dimen
             outcome=select(UnitOutcome.name)
             .where(UnitOutcome.code == _UNITS.c.outcome_code)
             .scalar_subquery(),
+            round=_UNITS.c.round,
         ),
     )
 

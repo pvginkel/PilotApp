@@ -24,38 +24,67 @@ it, under the rules every data tool's answer holds to.
   thing's part opened on it, over all time, read twice: among every
   project's things and among those of its project. Its baseline is the
   peers' rule (`things`), its multiple of their median and its rank among
-  them and it; the time to its last Call is set against the peers' too. A
-  running thing's figures are partial.
+  them and it; its times, from its first Call to its last, held, waited on
+  a person and active, are set against the peers' own, each peer's read as
+  the thing's is. A running thing's figures are partial.
+- **`timeline`**: its parts one level down in the order they began, each
+  from its first Call to its last, with the active time in it, its cost,
+  and its round and how it ended where its part says; and every gap of
+  `gap_min` minutes or more between two of its Calls, with its cause: the
+  hold, the ask, the wait of Pilot's or the CI build that covers the most
+  of it, else unknown, and the part that ended it. Its address is its
+  parts in lanes.
+- **`problems`**: each kind of trouble the thing's part has measures for,
+  its count, and its cost where it has one, against the median of the
+  peers among every project's, the events and the misses split by their
+  kind or cause; the flaky test runs, counted alike; and its parts far
+  above their role's usual cost by the outlier rule the screen draws
+  (`outliers`), judged among the ended parts of their role, the furthest
+  first. `none` where no trouble is above its peers' median, or above none
+  where it has no peers, and no part is far above. Its address is its
+  events by kind.
 - Each section ends on its `address`, its time fixed (`address.fixed`).
   Times are in the catalogue's zone with their offset, a duration a number
   of seconds, a figure rounded to four significant digits. An answer is
   16 KB at most (`cap`), aimed at some 6 KB: past its budget it cuts the
-  asks, the runs and the figures, each from its last, and names each cut.
+  timeline's parts and gaps, the parts far above, the asks, the runs and
+  the figures, each from its last, and names each cut.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast, get_args
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ARRAY, func, literal, select
+from sqlalchemy import (
+    ARRAY,
+    ColumnElement,
+    and_,
+    any_,
+    exists,
+    func,
+    literal,
+    select,
+    union,
+)
 from sqlalchemy.orm import Session
 
 from app.dashboard.address import AddressService, View, fixed
 from app.dashboard.bounds import Bounds
 from app.dashboard.cap import Cut, within
-from app.dashboard.catalogue import Catalogue, Dimension
+from app.dashboard.catalogue import Catalogue, Dimension, Row
 from app.dashboard.counts import COST
 from app.dashboard.facts import WORK_UNIT
+from app.dashboard.outliers import outliers
 from app.dashboard.reading import TOP
 from app.dashboard.refusal import Fault, refused_thing
 from app.dashboard.rows import Rows, RowsService
-from app.dashboard.search import thing_calls
-from app.dashboard.state import PREFIX, Value, write
+from app.dashboard.search import ThingCalls, thing_calls
+from app.dashboard.state import PREFIX, Simple, State, Value, write, write_value
 from app.dashboard.statements import LENGTH
 from app.dashboard.things import Baseline, Peers, part_of, peers, standings
 from app.dashboard.words import (
@@ -67,16 +96,38 @@ from app.dashboard.words import (
     token,
 )
 from app.exceptions import StateRefusedException
-from app.models import Block, Hold, Item, ProgressStep, Work
+from app.models import (
+    Block,
+    CIBuild,
+    CIWait,
+    Hold,
+    Item,
+    ProgressStep,
+    TestFailure,
+    TestRun,
+    ToolCall,
+    Wait,
+    Work,
+)
 from app.models import Session as AgentSession
 from app.models.reference import ProgressState, SessionState
 from app.services.step_estimate import StepEstimates
 from app.services.walk_service import latest_walk_end
 from app.services.working_on import unanswered
 
-Section = Literal["now", "figures"]
+Section = Literal["now", "figures", "timeline", "problems"]
 SECTIONS: tuple[Section, ...] = get_args(Section)
 """The sections a digest holds, each by default."""
+
+GAP_MIN = 30
+"""The shortest gap between two Calls the timeline names, in minutes, where
+none is asked for."""
+
+OUTLYING = 5
+"""How many of the parts far above their role's usual cost the problems
+name, the furthest first."""
+
+Cause = Literal["hold", "ask", "wait", "ci_build", "unknown"]
 
 SESSION = "psession"
 """The part of Pilot's Sessions, of which a run is one."""
@@ -88,7 +139,59 @@ FIGURES = ("cost.sum", "calls.count", "miss_cost.sum", "r:rework_share", "ctx.ma
 """The measures every thing's figures read, in the order the answer gives
 them, its parts' after the Calls'."""
 
+TIMES = (
+    ("elapsed", "Elapsed", "From its first Call to its last."),
+    (
+        "held",
+        "Held",
+        "The time between its first Call and its last that Pilot held one of "
+        "its Sessions.",
+    ),
+    (
+        "waited_on_person",
+        "Waited on a person",
+        "The time between its first Call and its last that an ask of it was a "
+        "person's to answer.",
+    ),
+    (
+        "active",
+        "Active",
+        "The time from its first Call to its last, less what was held or "
+        "waited on a person.",
+    ),
+)
+"""The times of a thing's figures: each key, name and definition."""
+
 Interval = tuple[datetime, datetime]
+
+CAUSES: tuple[Cause, ...] = ("hold", "ask", "wait", "ci_build")
+"""A gap's causes, the first of two that cover as much of it named."""
+
+EVENT_KIND = "event_kind"
+"""The dimension the events are split by."""
+
+_Split = tuple[str, tuple[str, ...]]
+"""A trouble's split: the dimension, and its count's measure and its
+cost's, where it has one."""
+
+TROUBLES: tuple[tuple[str, str, str | None, _Split | None], ...] = (
+    ("error_events", "error_events.sum", None, (EVENT_KIND, ("error_events.sum",))),
+    ("failed_turns", "failed_turns.sum", None, None),
+    (
+        "misses",
+        "misses.sum",
+        "miss_cost.sum",
+        ("miss_cause", ("misses.sum", "miss_cost.sum")),
+    ),
+    ("past_ttl", "past_ttl.sum", None, None),
+    ("compactions", "compactions.sum", None, None),
+    ("rewinds", "rewinds.sum", None, None),
+)
+"""The troubles every thing's part with their facts has: each key, its
+count's measure, its cost's where it has one, and its split where it has
+one."""
+
+_Trouble = tuple[str, str, str, str, str | None, _Split | None]
 
 
 @dataclass(frozen=True)
@@ -188,6 +291,115 @@ class Figures:
 
 
 @dataclass(frozen=True)
+class Spell:
+    """A stretch in which a thing's work stood still for one cause: Pilot
+    held one of its Sessions, `detail` the hold's kind; an ask of it was a
+    person's to answer, its document's title; it waited on something
+    outside, its wait's title; or a Call of it waited on a CI build, its job
+    and number."""
+
+    start: datetime
+    end: datetime
+    cause: Cause
+    detail: str | None
+
+
+@dataclass(frozen=True)
+class Part:
+    """A part of the thing one level down: its token, none for its Calls in
+    no part, its name, its first and last Call, the active time between
+    them, its cost, and its round and how it ended where its part says."""
+
+    token: str | None
+    name: str | None
+    start: datetime
+    end: datetime
+    active: float
+    cost: float | None
+    round: int | None = None
+    outcome: str | None = None
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A stretch between two of the thing's Calls with none in it: its
+    length in seconds, its cause and what it is, and the name of the part
+    whose Call ended it."""
+
+    start: datetime
+    end: datetime
+    seconds: float
+    cause: Cause
+    detail: str | None
+    before: str | None
+
+
+@dataclass(frozen=True)
+class Timeline:
+    """The thing's parts in the order they began, its gaps of `gap_min`
+    minutes or more, and the address of its parts in lanes."""
+
+    parts: tuple[Part, ...]
+    gap_min: int
+    gaps: tuple[Gap, ...]
+    address: str
+
+
+@dataclass(frozen=True)
+class Split:
+    """A trouble's share of one kind or cause: its label, its count and its
+    cost where the trouble has one."""
+
+    label: str
+    count: float
+    amount: float | None = None
+
+
+@dataclass(frozen=True)
+class Trouble:
+    """A kind of trouble: its key, its name and its definition; the thing's
+    count and the peers' median count; its cost and the peers' median cost
+    where it has one; and its split by kind or cause where it has one."""
+
+    key: str
+    name: str
+    definition: str
+    count: float
+    median: float | None
+    amount: float | None = None
+    amount_median: float | None = None
+    by: tuple[Split, ...] = ()
+
+
+@dataclass(frozen=True)
+class Outlier:
+    """A part far above its role's usual cost: its token, name and role,
+    its cost, and it against the ended parts of its role."""
+
+    token: str
+    name: str | None
+    role: str | None
+    cost: float
+    against: Against
+
+
+@dataclass(frozen=True)
+class Problems:
+    """What is out of the ordinary in the thing: `none` where nothing is;
+    `over` what the peers its troubles are set against are, none where it
+    has none; its troubles; its parts far above their role's usual cost,
+    the first `OUTLYING`, and how many more there are; and the address of
+    its events by kind."""
+
+    none: bool
+    over: str | None
+    troubles: tuple[Trouble, ...]
+    outliers: tuple[Outlier, ...]
+    more: int
+    address: str
+
+
+@dataclass(frozen=True)
 class Digest:
     """The digest of a thing: its token, its part's key and noun, its name
     and its project, and the sections asked for, none for one not asked."""
@@ -200,6 +412,8 @@ class Digest:
     as_of: datetime | None
     now: Now | None
     figures: Figures | None
+    timeline: Timeline | None = None
+    problems: Problems | None = None
     cut: tuple[str, ...] = ()
 
 
@@ -236,9 +450,11 @@ class DigestService:
         thing: str,
         sections: Collection[Section] = SECTIONS,
         now: datetime | None = None,
+        gap_min: int = GAP_MIN,
     ) -> Digest:
         """The digest of `thing`, `<dimension>:<key>`, at `now`: the
-        `sections` asked for, all of them where none is.
+        `sections` asked for, all of them where none is, its timeline naming
+        the gaps of `gap_min` minutes or more.
 
         Raises:
             StateRefusedException: the thing is no thing: its part has no
@@ -282,8 +498,14 @@ class DigestService:
         project: uuid.UUID | None = (
             own[2] if own[2] is not None else (None if calls is None else calls.project)
         )
+        span = _span(calls)
         walked = latest_walk_end(self.db)
         sessions = self.sessions(catalogue, part, focus.key)
+        parts = (
+            self.parts(catalogue, part, focus.key)
+            if asked & {"timeline", "problems"}
+            else []
+        )
         return Digest(
             thing=token(part, focus.key),
             kind=part.key,
@@ -311,12 +533,18 @@ class DigestService:
                 sessions,
                 project=project,
                 partial=not own[1],
-                span=None
-                if calls is None or calls.first is None or calls.last is None
-                else (calls.first, calls.last),
+                span=span,
                 at=now,
             )
             if "figures" in asked
+            else None,
+            timeline=self.timeline(
+                entry, part, focus.key, sessions, parts, span, gap_min, now
+            )
+            if "timeline" in asked
+            else None,
+            problems=self.problems(entry, part, focus.key, parts, now)
+            if "problems" in asked
             else None,
         )
 
@@ -327,34 +555,38 @@ class DigestService:
     ) -> tuple[uuid.UUID, ...]:
         """The Sessions of the thing: its own where it is one, those a
         project works, else those its Calls ran in."""
+        return self.sessions_of(catalogue, part, [key]).get(key, ())
+
+    def sessions_of(
+        self, catalogue: Catalogue, part: Dimension, keys: Sequence[Value]
+    ) -> dict[Value, tuple[uuid.UUID, ...]]:
+        """The Sessions of each thing of `part` among `keys`, by its key, as
+        `sessions` reads one thing's."""
         if part.key == SESSION:
-            assert isinstance(key, uuid.UUID)
-            return (key,)
+            return {key: (cast(uuid.UUID, key),) for key in keys}
+        found: dict[Value, list[uuid.UUID]] = {key: [] for key in keys}
         if part.key == TOP:
-            return tuple(
-                self.db.scalars(
-                    select(AgentSession.id).where(AgentSession.project_id == key)
-                )
+            listed = select(AgentSession.project_id, AgentSession.id).where(
+                AgentSession.project_id == any_(_array(keys, AgentSession.project_id))
             )
+            for project, run in self.db.execute(listed):
+                found[project].append(run)
+            return {key: tuple(sessions) for key, sessions in found.items()}
         row = catalogue.row(catalogue.fact(catalogue.figure(COST).fact))
         path = part.path(row)
-        conditions = [path == key]
-        if part.narrows is not None:
-            assert part.thing is not None
-            conditions.append(
-                part.narrows(row, literal([key], ARRAY(part.thing.key.type)))
-            )
         session = row["session_id"]
+        conditions = _of(part, row, keys)
         with self.bounds.read(self.db) as db:
-            return tuple(
-                db.scalars(
-                    select(session)
-                    .select_from(row.source())
-                    .where(*conditions, session.is_not(None))
-                    .distinct()
-                    .execution_options(max_statement_length=LENGTH)
-                )
-            )
+            ran: Sequence[Any] = db.execute(
+                select(path, session)
+                .select_from(row.source())
+                .where(*conditions, session.is_not(None))
+                .distinct()
+                .execution_options(max_statement_length=LENGTH)
+            ).all()
+        for key, one in ran:
+            found[key].append(one)
+        return {key: tuple(sessions) for key, sessions in found.items()}
 
     def project(self, catalogue: Catalogue, project: uuid.UUID) -> Named:
         projects = catalogue.dimension(TOP)
@@ -590,7 +822,7 @@ class DigestService:
                 )
             )
         found[2:2] = self.times(
-            catalogue, part, sessions, span, among, every_read, project_read, at
+            catalogue, part, key, sessions, span, among, every_read, project_read, at
         )
         return Figures(
             partial=partial, figures=tuple(found), address=_address(every_view, at)
@@ -610,6 +842,7 @@ class DigestService:
         self,
         catalogue: Catalogue,
         part: Dimension,
+        thing: Value,
         sessions: Sequence[uuid.UUID],
         span: Interval | None,
         among: Peers,
@@ -617,121 +850,621 @@ class DigestService:
         project: _Read | None,
         at: datetime,
     ) -> list[FigureWords]:
-        """The time from the thing's first Call to its last against its
-        peers', and of it the time held, the time waited on a person and the
-        active time that leaves."""
-        elapsed = None if span is None else (span[1] - span[0]).total_seconds()
+        """The time from the thing's first Call to its last, and of it the
+        time held, the time waited on a person and the active time that
+        leaves, each against its peers' own."""
         with self.bounds.read(self.db) as db:
-            spans = thing_calls(db, catalogue, part, every.keys)
-        lengths = {
-            key: (one.last - one.first).total_seconds()
-            for key, one in spans.items()
-            if one.first is not None and one.last is not None
+            spans = {
+                key: interval
+                for key, one in thing_calls(db, catalogue, part, every.keys).items()
+                if (interval := _span(one)) is not None
+            }
+        held_by = self.sessions_of(catalogue, part, list(spans))
+        held_by[thing] = tuple(sessions)
+        if span is not None:
+            spans[thing] = span
+        spells = self.spells(part, held_by, spans, at)
+        figures: dict[str, dict[Value, float]] = {
+            "elapsed": {},
+            "held": {},
+            "waited_on_person": {},
+            "active": {},
         }
+        for key, (start, end) in spans.items():
+            each = spells.get(key, [])
+            elapsed = (end - start).total_seconds()
+            figures["elapsed"][key] = elapsed
+            figures["held"][key] = _length(
+                _merged((one.start, one.end) for one in each if one.cause == "hold")
+            )
+            figures["waited_on_person"][key] = _length(
+                _merged((one.start, one.end) for one in each if one.cause == "ask")
+            )
+            figures["active"][key] = elapsed - _length(
+                _merged((one.start, one.end) for one in each)
+            )
 
-        def against(read: _Read | None) -> Against | None:
+        def against(
+            read: _Read | None, values: Mapping[Value, float]
+        ) -> Against | None:
             if read is None:
                 return None
-            values = [lengths[key] for key in read.keys if key in lengths]
-            return _against(elapsed, among.baseline(values), values)
+            peers = [values[key] for key in read.keys if key in values]
+            return _against(values.get(thing), among.baseline(peers), peers)
 
-        held = self.held(sessions, span, at)
-        waited = self.waited(sessions, part, span, at)
-        busy = _length(_merged([*held, *waited]))
         return [
             FigureWords(
-                key="elapsed",
-                name="Elapsed",
+                key=key,
+                name=name,
                 unit=UNITS["seconds"],
-                definition="From its first Call to its last.",
-                value=_figure(elapsed),
-                project=against(project),
-                every=against(every),
-            ),
-            FigureWords(
-                key="held",
-                name="Held",
-                unit=UNITS["seconds"],
-                definition=(
-                    "The time between its first Call and its last that Pilot "
-                    "held one of its Sessions."
-                ),
-                value=_figure(_length(held)) if span else None,
-            ),
-            FigureWords(
-                key="waited_on_person",
-                name="Waited on a person",
-                unit=UNITS["seconds"],
-                definition=(
-                    "The time between its first Call and its last that an ask "
-                    "of it was a person's to answer."
-                ),
-                value=_figure(_length(waited)) if span else None,
-            ),
-            FigureWords(
-                key="active",
-                name="Active",
-                unit=UNITS["seconds"],
-                definition=(
-                    "The time from its first Call to its last, less what was "
-                    "held or waited on a person."
-                ),
-                value=None if elapsed is None else _figure(elapsed - busy),
-            ),
+                definition=line,
+                value=_figure(figures[key].get(thing)),
+                project=against(project, figures[key]),
+                every=against(every, figures[key]),
+            )
+            for key, name, line in TIMES
         ]
 
-    def held(
-        self, sessions: Sequence[uuid.UUID], span: Interval | None, at: datetime
-    ) -> list[Interval]:
-        """The time `sessions` were held within `span`, merged."""
-        if span is None:
-            return []
-        found = self.db.execute(
-            select(Hold.started_at, func.coalesce(Hold.ended_at, at)).where(
-                Hold.session_id.in_(sessions),
-                Hold.started_at < span[1],
-                func.coalesce(Hold.ended_at, at) > span[0],
-            )
-        ).all()
-        return _merged(_clipped(found, span))
-
-    def waited(
+    def spells(
         self,
-        sessions: Sequence[uuid.UUID],
         part: Dimension,
-        span: Interval | None,
+        sessions: Mapping[Value, Sequence[uuid.UUID]],
+        spans: Mapping[Value, Interval],
         at: datetime,
-    ) -> list[Interval]:
-        """The time an ask of the thing's was a person's to answer within
-        `span`, merged: from its handing to its answer or its close."""
-        if span is None:
-            return []
-        until = func.coalesce(Block.answered_at, Block.done_at, at)
-        of = (
-            Item.project_id.in_(
-                select(AgentSession.project_id).where(AgentSession.id.in_(sessions))
+    ) -> dict[Value, list[Spell]]:
+        """The stretches each thing among `spans` was held, or an ask of it
+        was a person's to answer, within its span, by its key: a Hold of
+        one of its `sessions`, and an ask of the items they put, a
+        project's of its items, from its handing to its answer or its
+        close."""
+        if not spans:
+            return {}
+        first = min(one[0] for one in spans.values())
+        last = max(one[1] for one in spans.values())
+        owners: dict[Any, list[Value]] = {}
+        for key, each in sessions.items():
+            if key in spans:
+                for one in each:
+                    owners.setdefault(one, []).append(key)
+        found: dict[Value, list[Spell]] = {}
+
+        def add(owner: Any, start: datetime, end: datetime, spell: Spell) -> None:
+            for key in [owner] if part.key == TOP else owners.get(owner, []):
+                if key not in spans:
+                    continue
+                clipped = _clipped([(start, end)], spans[key])
+                found.setdefault(key, []).extend(
+                    replace(spell, start=one[0], end=one[1]) for one in clipped
+                )
+
+        until = func.coalesce(Hold.ended_at, at)
+        for session, kind, start, end in self.db.execute(
+            select(Hold.session_id, Hold.kind_code, Hold.started_at, until).where(
+                Hold.session_id == any_(_array(list(owners), Hold.session_id)),
+                Hold.started_at < last,
+                until > first,
             )
-            if part.key == TOP
-            else Item.created_by_session_id.in_(sessions)
-        )
-        found = self.db.execute(
-            select(Block.handed_at, until)
+        ):
+            add(session, start, end, Spell(start, end, "hold", kind.value))
+        answered = func.coalesce(Block.answered_at, Block.done_at, at)
+        owner = Item.project_id if part.key == TOP else Item.created_by_session_id
+        among = list(spans) if part.key == TOP else list(owners)
+        asked: Sequence[Any] = self.db.execute(
+            select(owner, Item.title, Block.handed_at, answered)
             .select_from(Block)
             .join(Item, Item.id == Block.document_id)
-            .where(of, Block.handed_at < span[1], until > span[0])
+            .where(
+                owner == any_(_array(among, owner)),
+                Block.handed_at < last,
+                answered > first,
+            )
         ).all()
-        return _merged(_clipped(found, span))
+        for asker, title, handed, until_then in asked:
+            add(asker, handed, until_then, Spell(handed, until_then, "ask", title))
+        return found
+
+    # ------------------------------------------------------------ timeline
+
+    def parts(
+        self, catalogue: Catalogue, part: Dimension, key: Value
+    ) -> list[_PartCalls]:
+        """The thing's Calls by its parts one level down, in the order they
+        began, with the round and the outcome of each part that has them."""
+        if part.next is None:
+            return []
+        below = catalogue.dimension(part.next)
+        cost = catalogue.figure(COST)
+        row = catalogue.row(catalogue.fact(cost.fact))
+        conditions = _of(part, row, [key])
+        value = below.path(row)
+        name = below.name(row) if below.name is not None else literal(None)
+        amount = cost.path(row)
+        moment = row["at"]
+        with self.bounds.read(self.db) as db:
+            found = db.execute(
+                select(
+                    value,
+                    func.min(name),
+                    func.min(moment),
+                    func.max(moment),
+                    func.sum(amount),
+                )
+                .select_from(row.source())
+                .where(*conditions)
+                .group_by(value)
+                .order_by(func.min(moment), value)
+                .execution_options(max_statement_length=LENGTH)
+            ).all()
+        said: dict[Value, tuple[int | None, str | None]] = {}
+        held = below.thing
+        keys = [one[0] for one in found if one[0] is not None]
+        if held is not None and keys:
+            rounds: Sequence[Any] = self.db.execute(
+                select(
+                    held.key, held.ended, _or_none(held.round), _or_none(held.outcome)
+                ).where(held.key == any_(_array(keys, held.key)))
+            ).all()
+            for one, ended, round_, outcome in rounds:
+                said[one] = (round_, outcome if ended else None)
+        return [
+            _PartCalls(
+                key=one[0],
+                name=one[1] if one[0] is not None else below.null,
+                first=one[2],
+                last=one[3],
+                cost=None if one[4] is None else float(one[4]),
+                round=said.get(one[0], (None, None))[0],
+                outcome=said.get(one[0], (None, None))[1],
+            )
+            for one in found
+        ]
+
+    def timeline(
+        self,
+        entry: View,
+        part: Dimension,
+        key: Value,
+        sessions: Sequence[uuid.UUID],
+        parts: Sequence[_PartCalls],
+        span: Interval | None,
+        gap_min: int,
+        at: datetime,
+    ) -> Timeline:
+        """The thing's parts in the order they began, each with the active
+        time in it, and its gaps of `gap_min` minutes or more with their
+        causes."""
+        catalogue = entry.catalogue
+        zone = ZoneInfo(catalogue.zone)
+        spells = (
+            []
+            if span is None
+            else self.spells(part, {key: sessions}, {key: span}, at).get(key, [])
+        )
+        busy = _merged((one.start, one.end) for one in spells)
+        below = None if part.next is None else catalogue.dimension(part.next)
+        listed = tuple(
+            Part(
+                token=None
+                if below is None or one.key is None
+                else token(below, one.key),
+                name=one.name,
+                start=one.first.astimezone(zone),
+                end=one.last.astimezone(zone),
+                active=figure(
+                    (one.last - one.first).total_seconds()
+                    - _length(_clipped(busy, (one.first, one.last)))
+                ),
+                cost=_figure(one.cost),
+                round=one.round,
+                outcome=one.outcome,
+            )
+            for one in parts
+        )
+        names = {one.key: one.name for one in parts}
+        gaps = self.gaps(catalogue, part, key, sessions, spells, names, gap_min, at)
+        state = replace(entry.address.state, presentation="lanes")
+        return Timeline(
+            parts=listed,
+            gap_min=gap_min,
+            gaps=tuple(gaps),
+            address=_address(entry, at, state),
+        )
+
+    def gaps(
+        self,
+        catalogue: Catalogue,
+        part: Dimension,
+        key: Value,
+        sessions: Sequence[uuid.UUID],
+        spells: Sequence[Spell],
+        names: Mapping[Value, str | None],
+        gap_min: int,
+        at: datetime,
+    ) -> list[Gap]:
+        """The stretches of `gap_min` minutes or more between two of the
+        thing's Calls, the earliest first, each with the cause that covers
+        the most of it and the name of the part whose Call ended it, among
+        `names` by its key."""
+        cost = catalogue.figure(COST)
+        row = catalogue.row(catalogue.fact(cost.fact))
+        conditions = _of(part, row, [key])
+        moment = row["at"]
+        value = (
+            catalogue.dimension(part.next).path(row)
+            if part.next is not None
+            else literal(None)
+        )
+        ordered = (
+            select(
+                moment.label("at"),
+                value.label("part"),
+                func.lag(moment).over(order_by=moment).label("before"),
+            )
+            .select_from(row.source())
+            .where(*conditions)
+            .subquery("ordered")
+        )
+        with self.bounds.read(self.db) as db:
+            found: Sequence[Any] = db.execute(
+                select(ordered.c.before, ordered.c.at, ordered.c.part)
+                .where(ordered.c.at - ordered.c.before >= timedelta(minutes=gap_min))
+                .order_by(ordered.c.at)
+                .execution_options(max_statement_length=LENGTH)
+            ).all()
+        if not found:
+            return []
+        zone = ZoneInfo(catalogue.zone)
+        first = min(one[0] for one in found)
+        last = max(one[1] for one in found)
+        causes = [
+            *spells,
+            *self.waits(part, key, sessions, first, last, at),
+            *self.builds(catalogue, part, key, first, last, at),
+        ]
+        gaps: list[Gap] = []
+        for start, end, before in found:
+            covering = [
+                (covered, -CAUSES.index(one.cause), one)
+                for one in causes
+                if (covered := _length(_clipped([(one.start, one.end)], (start, end))))
+            ]
+            cause = max(covering, key=lambda one: one[:2])[2] if covering else None
+            gaps.append(
+                Gap(
+                    start=start.astimezone(zone),
+                    end=end.astimezone(zone),
+                    seconds=figure((end - start).total_seconds()),
+                    cause="unknown" if cause is None else cause.cause,
+                    detail=None if cause is None else cause.detail,
+                    before=names.get(before),
+                )
+            )
+        return gaps
+
+    def waits(
+        self,
+        part: Dimension,
+        key: Value,
+        sessions: Sequence[uuid.UUID],
+        first: datetime,
+        last: datetime,
+        at: datetime,
+    ) -> list[Spell]:
+        """The waits of Pilot's on something outside it that the thing's
+        Sessions put, a project's of its items, open between `first` and
+        `last`: from the wait's adding to its close."""
+        closed = func.coalesce(Item.done_at, at)
+        of = (
+            Item.project_id == key
+            if part.key == TOP
+            else Item.created_by_session_id
+            == any_(_array(sessions, Item.created_by_session_id))
+        )
+        return [
+            Spell(start, end, "wait", title)
+            for title, start, end in self.db.execute(
+                select(Item.title, Item.created_at, closed)
+                .join(Wait, Wait.id == Item.id)
+                .where(of, Item.created_at < last, closed > first)
+            )
+        ]
+
+    def builds(
+        self,
+        catalogue: Catalogue,
+        part: Dimension,
+        key: Value,
+        first: datetime,
+        last: datetime,
+        at: datetime,
+    ) -> list[Spell]:
+        """The CI builds a Call of the thing waited on between `first` and
+        `last`: from the tool call's request to its return."""
+        row = catalogue.row(catalogue.fact(catalogue.figure(COST).fact))
+        conditions = _of(part, row, [key])
+        calls = (
+            select(row["transcript_id"].label("thread"), row["call_id"].label("call"))
+            .select_from(row.source())
+            .where(*conditions)
+            .subquery("calls")
+        )
+        returned = func.coalesce(ToolCall.returned_at, at)
+        with self.bounds.read(self.db) as db:
+            return [
+                Spell(start, end, "ci_build", f"{job} #{number}")
+                for job, number, start, end in db.execute(
+                    select(CIBuild.job, CIBuild.number, ToolCall.requested_at, returned)
+                    .select_from(calls)
+                    .join(
+                        ToolCall,
+                        and_(
+                            ToolCall.transcript_id == calls.c.thread,
+                            ToolCall.call_id == calls.c.call,
+                        ),
+                    )
+                    .join(CIWait, CIWait.tool_call_id == ToolCall.id)
+                    .join(CIBuild, CIBuild.id == CIWait.ci_build_id)
+                    .where(ToolCall.requested_at < last, returned > first)
+                    .execution_options(max_statement_length=LENGTH)
+                )
+            ]
+
+    # ------------------------------------------------------------ problems
+
+    def problems(
+        self,
+        entry: View,
+        part: Dimension,
+        key: Value,
+        parts: Sequence[_PartCalls],
+        at: datetime,
+    ) -> Problems:
+        """What is out of the ordinary in the thing: each trouble against
+        the peers' median among every project's, and its parts far above
+        their role's usual cost."""
+        catalogue = entry.catalogue
+        asked = _troubles(catalogue, part)
+        measures = [one for trouble in asked for one in trouble[3:5] if one is not None]
+        found = self.rows_service.answer(
+            self.address_service.view(
+                f"t=all&by={part.key}&"
+                + "&".join(f"m={one}" for one in measures)
+                + f"&f={token(part, key)}",
+                now=at,
+            ),
+            at,
+            every=True,
+        )
+        among = self.peers(catalogue, found, part, key)
+        held = [row for row in found.rows if among.holds(row.key, row.focus)]
+        own = next((row.values for row in found.rows if row.focus), None)
+
+        def counted(measure: str) -> tuple[float, float | None]:
+            """The thing's figure of `measure`, none counted as 0, and the
+            peers' median, a peer with none counted as 0."""
+            at_ = measures.index(measure)
+            value = 0.0 if own is None else own[at_] or 0.0
+            peers = [row.values[at_] or 0.0 for row in held]
+            return figure(value), _median(among.baseline(peers))
+
+        troubles: list[Trouble] = []
+        for trouble_key, name, line, count, amount, split in asked:
+            value, median = counted(count)
+            costed = None if amount is None else counted(amount)
+            troubles.append(
+                Trouble(
+                    key=trouble_key,
+                    name=name,
+                    definition=line,
+                    count=value,
+                    median=median,
+                    amount=None if costed is None else costed[0],
+                    amount_median=None if costed is None else costed[1],
+                    by=self.split(entry, split, at) if split and value else (),
+                )
+            )
+        flaky = self.flaky(catalogue, part, [key, *(row.key for row in held)])
+        troubles.append(
+            Trouble(
+                key="flaky_test_runs",
+                name="Flaky test runs",
+                definition=(
+                    "Its test runs in which a test failed and then passed on a "
+                    "later attempt."
+                ),
+                count=flaky.get(key, 0),
+                median=_median(
+                    among.baseline([float(flaky.get(row.key, 0)) for row in held])
+                ),
+            )
+        )
+        far = self.outlying(catalogue, part, parts, at)
+        return Problems(
+            none=not far and not any(_above(one) for one in troubles),
+            over=among.words(len(held)) if held else None,
+            troubles=tuple(troubles),
+            outliers=tuple(far[:OUTLYING]),
+            more=max(0, len(far) - OUTLYING),
+            address=_address(
+                entry,
+                at,
+                replace(
+                    entry.address.state,
+                    by=EVENT_KIND,
+                    measures=(Simple("events", "count"), Simple("error_events", "sum")),
+                ),
+            ),
+        )
+
+    def split(self, entry: View, split: _Split, at: datetime) -> tuple[Split, ...]:
+        """A trouble of the thing split by `split`'s dimension, its rows
+        with any of it, the most first."""
+        dimension, measures = split
+        state = replace(
+            entry.address.state,
+            by=dimension,
+            measures=tuple(_simple(one) for one in measures),
+            sort=None,
+        )
+        found = self.rows_service.answer(
+            self.address_service.view(_address(entry, at, state), now=at),
+            at,
+            every=True,
+        )
+        by = found.by
+        return tuple(
+            Split(
+                label=row.label
+                if row.label is not None
+                else (by.null if row.key is None else write_value(row.key)),
+                count=figure(row.values[0]),
+                amount=None if len(row.values) < 2 else _figure(row.values[1]),
+            )
+            for row in sorted(found.rows, key=lambda one: -(one.values[0] or 0))
+            if row.values[0]
+        )
+
+    def flaky(
+        self, catalogue: Catalogue, part: Dimension, keys: Sequence[Value]
+    ) -> dict[Value, int]:
+        """How many flaky test runs each thing among `keys` has, by its key:
+        a run in which a test failed and then passed, run by a tool call of
+        one of its Calls, by a CI build one of them waited on, or by one of
+        its Work Units where its part has them."""
+        row = catalogue.row(catalogue.fact(catalogue.figure(COST).fact))
+        conditions = _of(part, row, keys)
+        path = part.path(row)
+        calls = (
+            select(
+                path.label("thing"),
+                row["transcript_id"].label("thread"),
+                row["call_id"].label("call"),
+            )
+            .select_from(row.source())
+            .where(*conditions)
+            .subquery("calls")
+        )
+        tool_call = and_(
+            ToolCall.transcript_id == calls.c.thread, ToolCall.call_id == calls.c.call
+        )
+        runs = [
+            select(calls.c.thing, TestRun.id)
+            .select_from(calls)
+            .join(ToolCall, tool_call)
+            .join(
+                TestRun,
+                and_(
+                    TestRun.transcript_id == ToolCall.transcript_id,
+                    TestRun.tool_call_id == ToolCall.id,
+                ),
+            ),
+            select(calls.c.thing, TestRun.id)
+            .select_from(calls)
+            .join(ToolCall, tool_call)
+            .join(CIWait, CIWait.tool_call_id == ToolCall.id)
+            .join(TestRun, TestRun.ci_build_id == CIWait.ci_build_id),
+        ]
+        if WORK_UNIT.key in catalogue.offered(part.key):
+            units = catalogue.row(catalogue.fact(WORK_UNIT.key))
+            unit_conditions = _of(part, units, keys)
+            unit = part.path(units)
+            runs.append(
+                select(unit, TestRun.id)
+                .select_from(units.source())
+                .join(TestRun, TestRun.work_unit_id == units["work_unit_id"])
+                .where(*unit_conditions)
+            )
+        every = union(*runs).subquery("runs")
+        thing, run = every.c
+        flaky = exists().where(TestFailure.test_run_id == run, TestFailure.flaky)
+        with self.bounds.read(self.db) as db:
+            found: Sequence[Any] = db.execute(
+                select(thing, func.count(run))
+                .where(flaky)
+                .group_by(thing)
+                .execution_options(max_statement_length=LENGTH)
+            ).all()
+        return dict(cast(Sequence[tuple[Value, int]], found))
+
+    def outlying(
+        self,
+        catalogue: Catalogue,
+        part: Dimension,
+        parts: Sequence[_PartCalls],
+        at: datetime,
+    ) -> list[Outlier]:
+        """The thing's parts whose cost is an outlier among the ended parts
+        of their role, every project's, by the rule the screen draws, the
+        furthest above their median first."""
+        costs = {
+            one.key: one.cost
+            for one in parts
+            if one.key is not None and one.cost is not None
+        }
+        if part.next is None or not costs:
+            return []
+        below = catalogue.dimension(part.next)
+        found = self.rows_service.answer(
+            self.address_service.view(f"t=all&by={below.key}&m={COST}.sum", now=at),
+            at,
+            every=True,
+        )
+        values = {
+            row.key: row.values[0]
+            for row in found.rows
+            if row.key is not None and row.values[0] is not None
+        }
+        held = standings(self.db, below, set(values) | set(costs))
+        kind = part_of(catalogue, below)
+        names = {one.key: one.name for one in parts}
+        far: list[Outlier] = []
+        for one, cost in costs.items():
+            standing = held.get(one)
+            role = None if standing is None else standing.role
+            among = Peers(kind, held, role)
+            peers = [
+                value
+                for other, value in values.items()
+                if among.holds(other, other == one)
+            ]
+            judged: dict[Value, float] = dict(enumerate(peers))
+            judged[None] = cost
+            against = _against(cost, among.baseline(peers), peers)
+            if None in outliers(judged) and against is not None:
+                far.append(
+                    Outlier(
+                        token=token(below, one),
+                        name=names[one],
+                        role=role,
+                        cost=figure(cost),
+                        against=against,
+                    )
+                )
+        return sorted(far, key=lambda one: -(one.against.times or 0))
 
 
 def capped(digest: Digest, budget: int, size: Callable[[Digest], int]) -> Digest:
-    """`digest` within `budget` bytes as `size` measures it: the asks cut
-    first, then the runs, then the figures, each from its last, each cut
+    """`digest` within `budget` bytes as `size` measures it: the timeline's
+    parts cut first, then its gaps, the parts far above their role's usual
+    cost, the asks, the runs and the figures, each from its last, each cut
     named."""
     return within(
         digest,
         budget,
         size,
         (
+            Cut(
+                lambda one: 0 if one.timeline is None else len(one.timeline.parts),
+                lambda one, count: _timeline_cut(one, "parts", count, budget),
+            ),
+            Cut(
+                lambda one: 0 if one.timeline is None else len(one.timeline.gaps),
+                lambda one, count: _timeline_cut(one, "gaps", count, budget),
+            ),
+            Cut(
+                lambda one: 0 if one.problems is None else len(one.problems.outliers),
+                lambda one, count: _outliers_cut(one, count, budget),
+            ),
             Cut(
                 lambda one: 0 if one.now is None else len(one.now.asks),
                 lambda one, count: _now_cut(one, "asks", count, budget),
@@ -744,6 +1477,40 @@ def capped(digest: Digest, budget: int, size: Callable[[Digest], int]) -> Digest
                 lambda one: 0 if one.figures is None else len(one.figures.figures),
                 lambda one, count: _figures_cut(one, count, budget),
             ),
+        ),
+    )
+
+
+def _timeline_cut(
+    digest: Digest, field: Literal["parts", "gaps"], count: int, budget: int
+) -> Digest:
+    timeline = digest.timeline
+    assert timeline is not None
+    listed: tuple[Any, ...] = getattr(timeline, field)
+    return replace(
+        digest,
+        timeline=replace(timeline, parts=timeline.parts[:-count])
+        if field == "parts"
+        else replace(timeline, gaps=timeline.gaps[:-count]),
+        cut=(
+            *digest.cut,
+            f"timeline.{field}: the last {count} of {len(listed)}, past the "
+            f"answer's {budget} bytes",
+        ),
+    )
+
+
+def _outliers_cut(digest: Digest, count: int, budget: int) -> Digest:
+    problems = digest.problems
+    assert problems is not None
+    listed = problems.outliers
+    return replace(
+        digest,
+        problems=replace(problems, outliers=listed[:-count]),
+        cut=(
+            *digest.cut,
+            f"problems.outliers: the last {count} of {len(listed)}, past the "
+            f"answer's {budget} bytes",
         ),
     )
 
@@ -846,9 +1613,10 @@ def _against(
     )
 
 
-def _address(view: View, at: datetime) -> str:
-    """The address of `view` with its time fixed as it stands at `at`."""
-    state = view.address.state
+def _address(view: View, at: datetime, state: State | None = None) -> str:
+    """The address of `view`, or of `state` read as it was, with its time
+    fixed as it stands at `at`."""
+    state = state or view.address.state
     time = fixed(state.time, view.catalogue, view.weeks, at)
     return PREFIX + write(replace(state, time=time))
 
@@ -888,3 +1656,86 @@ def _in(moment: datetime | None, zone: ZoneInfo) -> datetime | None:
 
 def _or_none(column: Any) -> Any:
     return literal(None) if column is None else column
+
+
+@dataclass(frozen=True)
+class _PartCalls:
+    """A part's Calls within the thing: its key and name, their first and
+    last moment and cost, and its round and outcome where it has them."""
+
+    key: Value
+    name: str | None
+    first: datetime
+    last: datetime
+    cost: float | None
+    round: int | None
+    outcome: str | None
+
+
+def _troubles(catalogue: Catalogue, part: Dimension) -> list[_Trouble]:
+    """The troubles a thing of `part` has measures for: those of `TROUBLES`
+    whose fact offers the part, and the parts done again where its parts
+    one level down are work units."""
+    offered = catalogue.offered(part.key)
+    found: list[_Trouble] = []
+    for key, count, amount, split in TROUBLES:
+        counted = catalogue.figure(count.split(".")[0])
+        if counted.fact in offered:
+            found.append((key, counted.label, f"{counted.line}.", count, amount, split))
+    below = part.next
+    if (
+        below is not None
+        and WORK_UNIT.key in offered
+        and WORK_UNIT.key in catalogue.offered(below)
+    ):
+        found.append(
+            (
+                "rework",
+                "Parts done again",
+                "Its parts one level down that are work done again, of any rework "
+                "kind, and the cost of the work done again in it.",
+                f"units.count.{below}(rework=1)",
+                f"{COST}.sum(rework=1)",
+                None,
+            )
+        )
+    return found
+
+
+def _simple(written: str) -> Simple:
+    figure_, aggregate = written.split(".")
+    return Simple(figure_, aggregate)
+
+
+def _median(baseline: Baseline | None) -> float | None:
+    return None if baseline is None else figure(baseline.median)
+
+
+def _above(trouble: Trouble) -> bool:
+    """Whether a trouble is out of the ordinary: above its peers' median,
+    or above none where it has no peers."""
+    return trouble.count > (trouble.median or 0)
+
+
+def _of(part: Dimension, row: Row, keys: Sequence[Value]) -> list[ColumnElement[bool]]:
+    """The conditions that keep the rows of the things of `part` among
+    `keys`, a part's `narrows` among them."""
+    thing = part.thing
+    assert thing is not None
+    held = _array(keys, thing.key)
+    conditions = [part.path(row) == any_(held)]
+    if part.narrows is not None:
+        conditions.append(part.narrows(row, held))
+    return conditions
+
+
+def _array(keys: Iterable[Any], column: Any) -> Any:
+    """`keys` as one array of `column`'s type."""
+    return literal(list(keys), ARRAY(column.type))
+
+
+def _span(calls: ThingCalls | None) -> Interval | None:
+    """A thing's first Call to its last, none where it has no Call."""
+    if calls is None or calls.first is None or calls.last is None:
+        return None
+    return (calls.first, calls.last)

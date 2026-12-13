@@ -1608,13 +1608,77 @@ class TestDigest:
             body["now"]["outcome"],
         ) == ("ended", "2026-11-12T10:38:00+01:00", "Served")
 
+    def test_it_answers_the_timeline_and_the_problems(
+        self, client: FlaskClient, session: DbSession, worked: Record
+    ) -> None:
+        course = labelled(session, worked).course
+
+        body = client.get(
+            DIGEST,
+            query_string={
+                "thing": f"course:{course.id}",
+                "sections": ["timeline", "problems"],
+                "gap_min": 1,
+            },
+        ).get_json()
+
+        assert (body["now"], body["figures"]) == (None, None)
+        timeline = body["timeline"]
+        assert timeline["parts"] == [
+            {
+                "token": None,
+                "name": "(No Dish)",
+                "start": "2026-11-12T10:31:00+01:00",
+                "end": "2026-11-12T10:33:00+01:00",
+                "active": 120,
+                "cost": 1.85,
+                "round": None,
+                "outcome": None,
+            }
+        ]
+        assert timeline["gap_min"] == 1
+        assert timeline["gaps"] == [
+            {
+                "start": "2026-11-12T10:31:00+01:00",
+                "end": "2026-11-12T10:32:00+01:00",
+                "seconds": 60,
+                "cause": "unknown",
+                "detail": None,
+                "before": "(No Dish)",
+            }
+        ]
+        assert "&p=lanes&" in timeline["address"]
+        problems = body["problems"]
+        assert (problems["none"], problems["over"], problems["more"]) == (
+            False,
+            None,
+            0,
+        )
+        assert problems["troubles"][1] == {
+            "key": "misses",
+            "name": "Cache misses",
+            "definition": "The Calls that wrote again what their predecessor left cached.",
+            "count": 1,
+            "median": None,
+            "amount": 1,
+            "amount_median": None,
+            "by": [{"label": "compaction", "count": 1, "amount": 1}],
+        }
+        assert problems["outliers"] == []
+        assert "&by=event_kind&" in problems["address"]
+
     def test_past_its_budget_it_cuts_and_says_so(
         self, client: FlaskClient, session: DbSession, worked: Record
     ) -> None:
         course = labelled(session, worked).course
 
         body = client.get(
-            DIGEST, query_string={"thing": f"course:{course.id}", "budget": 2000}
+            DIGEST,
+            query_string={
+                "thing": f"course:{course.id}",
+                "sections": ["now", "figures"],
+                "budget": 2000,
+            },
         ).get_json()
 
         assert body["cut"][0].startswith("figures: the last ")
@@ -1637,7 +1701,13 @@ class TestDigest:
         ]
 
     @pytest.mark.parametrize(
-        "query", [{}, {"thing": ""}, {"thing": "project:1", "sections": "timeline"}]
+        "query",
+        [
+            {},
+            {"thing": ""},
+            {"thing": "project:1", "sections": "trouble"},
+            {"thing": "project:1", "gap_min": 0},
+        ],
     )
     def test_no_thing_or_a_section_there_is_not_is_refused(
         self, client: FlaskClient, query: dict[str, str]
