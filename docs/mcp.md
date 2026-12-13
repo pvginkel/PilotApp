@@ -660,9 +660,9 @@ slug once created, or a link of Pilot's on the stage's `BASEURL` to the project 
 it, whose folder names it and whose path after it is read for nothing
 ([`permalinks.md`](permalinks.md)): `get_project`, `list_items`, `start_conversation`,
 `list_conversations` and `find_work` take each, through `ProjectService.at_address`, and so do
-their routes; a tool built later that takes a project takes a link the same way (D339). A link's `draft-<number>` folder goes on naming its project after Create project,
-which gives the project its slug; the file tools read a created project's folder by its slug
-alone, so a session holds a draft by its id or by a link. A link of another stage is read as a
+their routes; a tool built later that takes a project takes a link the same way (D339). A `draft-<number>` folder goes on naming its project after Create project,
+which gives the project its slug, given alone or in a link; the file tools read a created
+project's folder by its slug alone, so a file's path takes the slug from then. A link of another stage is read as a
 folder, and names no project. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 `PilotProjectsApi`):
 

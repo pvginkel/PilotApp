@@ -3103,8 +3103,8 @@ class TestGetProject:
         container: ServiceContainer,
         test_settings: Settings,
     ) -> None:
-        """F150.4: where a draft's folder given alone does not survive Create
-        project, a link's does."""
+        """F150.4: a link's draft folder goes on naming its project after
+        Create project."""
         recipes = _make(container, name="Recipe box")
         link = f"{test_settings.baseurl}/projects/draft-{recipes.number}/project"
 

@@ -145,9 +145,9 @@ ProjectRef = Annotated[
             " `draft-<number>` while it is a draft, its slug once it is created;"
             " a link of Pilot's, `https://<stage>/projects/<folder>/…`, to the"
             " project or to any thing of it, names it by its folder. A draft's"
-            " folder given alone does not survive Create project, which gives"
-            " the project its slug, where a link's goes on naming the project:"
-            " hold a draft by its id or a link across it"
+            " folder goes on naming the project after Create project, which"
+            " gives it its slug, given alone or in a link; a file's path takes"
+            " the slug from then"
         ),
     ),
 ]
