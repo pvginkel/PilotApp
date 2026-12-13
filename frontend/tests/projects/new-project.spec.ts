@@ -269,7 +269,7 @@ test.describe('The plus', () => {
       await expect(page).toHaveURL('/projects/draft-new');
 
       const opened = await chats.openingNew();
-      await definitionChat.field.fill('A week by the lake.');
+      await definitionChat.field.fill('A week by the **lake**.');
       const created = projectList.created();
       await definitionChat.send.tap();
       const id = (await created).fields!.project as string;
@@ -278,6 +278,8 @@ test.describe('The plus', () => {
       const session = await opened(address);
       await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
       await expect(definitionChat.messageTexts).toHaveText(['A week by the lake.']);
+      // Its words are Markdown, as a person's in every chat.
+      await expect(definitionChat.messageTexts.locator('strong')).toHaveText('lake');
       await controller.finish(chats.store, session, 'success', 'Noted.');
 
       // The draft took the new project's entry, over the home.

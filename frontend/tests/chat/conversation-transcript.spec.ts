@@ -6,7 +6,7 @@
  * tooltip, over the caller's environment in a work item's env chip, going nowhere, on a phone its
  * icon alone with its popover, the session where the call named one and "Open" or "Closed", and Stop while Pilot answers, taken at once with no question
  * first; never Discuss. Its body is the transcript as a chat's, streamed: the caller's messages on
- * the right under the environment's name, Pilot's replies with the cue, the phantom and each
+ * the right under the environment's name, their words Markdown (F186.2), Pilot's replies with the cue, the phantom and each
  * reply's end, ending on "Conversation closed · <time>", and stays at the end of a reply longer than
  * its view as it comes in. An address that names no conversation of the project reads "The
  * conversation did not load", and so does the transcript whose timeline read fails, until a later
@@ -125,8 +125,10 @@ test.describe('A conversation’s transcript', () => {
 
     // The caller's next message, and Pilot's answer to it, come in live.
     await conversations.idle(project, id);
-    await caller.send(id, 'And the lint?');
+    await caller.send(id, 'And the **lint**?');
     await expect(conversation.messageTexts).toHaveText(['How is the fix going?', 'And the lint?']);
+    // The caller's words are Markdown, as a person's in a chat.
+    await expect(conversation.messageTexts.last().locator('strong')).toHaveText('lint');
     await expect(conversation.names).toHaveText(['RecipeBox-2', 'RecipeBox-2']);
     await chats.working(session);
     await controller.play(chats.store, session, [text('two', 'Clean.')]);

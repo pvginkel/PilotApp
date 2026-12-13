@@ -22,6 +22,9 @@ export interface QuoteRef {
 const TAG =
   /<quoted_(item|block) id="([^"]+)">([\s\S]*?)<\/quoted_\1 id="\2">|<quoted_path path="(handbook\.md|project\.md|journal\.md|attachments\/[1-9][0-9]*(?:\/(?!\.{1,2}(?:\/|"))[^"/]+)+)">([\s\S]*?)<\/quoted_path path="\4">/g;
 
+/** A tag at the very start of a text. */
+const LEAD = new RegExp(TAG.source, 'y');
+
 const labelOf = (body: string) => body.trim().split('\n')[0]!.slice(0, 120);
 
 export const QUOTE_SCHEME = 'pilot-quote:';
@@ -99,25 +102,25 @@ export function quotesToLinks(text: string): Quoted {
   return { markdown, at };
 }
 
-export type QuotePart = { type: 'text'; text: string } | { type: 'quote'; quote: QuoteRef };
-
-/** A text that is not Markdown, a person's message, as its words and its quotes in their order. */
-export function splitQuotes(text: string): QuotePart[] {
-  const parts: QuotePart[] = [];
-  let last = 0;
-  TAG.lastIndex = 0;
-  for (let match = TAG.exec(text); match !== null; match = TAG.exec(text)) {
+/**
+ * The quotes a person's message opens with, which stand over it (F39.3), and the rest of its
+ * words, trimmed: a quote inside them is a chip where it stands, as Markdown draws one.
+ */
+export function leadQuotes(text: string): { lead: QuoteRef[]; rest: string } {
+  const lead: QuoteRef[] = [];
+  let rest = text.trim();
+  for (;;) {
+    LEAD.lastIndex = 0;
+    const match = LEAD.exec(rest);
+    if (match === null) return { lead, rest };
     const [all, kind, id, body, path, pathBody] = match;
-    if (match.index > last) parts.push({ type: 'text', text: text.slice(last, match.index) });
-    const quote: QuoteRef =
+    lead.push(
       path === undefined
         ? { kind: kind as 'item' | 'block', id: id!, label: labelOf(body!) }
-        : { kind: 'path', id: path, label: labelOf(pathBody!) };
-    parts.push({ type: 'quote', quote });
-    last = match.index + all.length;
+        : { kind: 'path', id: path, label: labelOf(pathBody!) },
+    );
+    rest = rest.slice(all.length).trimStart();
   }
-  if (last < text.length) parts.push({ type: 'text', text: text.slice(last) });
-  return parts;
 }
 
 /** The tag a person's message carries for a quote, its label between the tags. */

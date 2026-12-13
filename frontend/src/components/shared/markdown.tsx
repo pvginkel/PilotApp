@@ -6,7 +6,8 @@
  * text streams, the link it ends on is shown as its words until it is whole (F40.4). Every other
  * link opens in a new tab but a link to the dashboard, `#dash/<state>` as a
  * reply writes one, which opens on the page it is read on, and on a phone stands as its words
- * (F161.3, F160.9). A quote tag is a chip that goes to what it quotes (F39.3), except in code,
+ * (F161.3, F160.9). A person's chat message keeps a single line break a break and shows HTML as
+ * typed (F186.2). A quote tag is a chip that goes to what it quotes (F39.3), except in code,
  * where it shows as written, and a streamed text's new deltas fade in (the chat's decision 1;
  * delta-fade.ts). A heading's words stand alone, inline, as the heading shows them. A text that
  * links only to the documents it names by path, as a draft does (F47.3), draws each link through
@@ -39,6 +40,46 @@ import { cn } from '@/lib/utils';
 
 /** GFM, but only a double `~` strikes text out: a single one, as in `[!-~]+`, stays as written (P-139). */
 const remarkPlugins: Options['remarkPlugins'] = [[remarkGfm, { singleTilde: false }]];
+
+/** A node of the Markdown's syntax tree, as `remarkTyped` reads one. */
+interface SyntaxNode {
+  type: string;
+  value?: string;
+  children?: SyntaxNode[];
+}
+
+/** The nodes whose children are blocks, where HTML stands as a block of its own. */
+const FLOW = new Set(['root', 'blockquote', 'listItem', 'footnoteDefinition']);
+
+/** A text's lines, a break between each two. */
+function lines(value: string): SyntaxNode[] {
+  return value.split(/\r?\n|\r/).flatMap((line, index): SyntaxNode[] => {
+    const text: SyntaxNode[] = line === '' ? [] : [{ type: 'text', value: line }];
+    return index === 0 ? text : [{ type: 'break' }, ...text];
+  });
+}
+
+function typedIn(parent: SyntaxNode) {
+  parent.children = parent.children!.flatMap((child) => {
+    if (child.type === 'html') {
+      const text = lines(child.value!);
+      return FLOW.has(parent.type) ? [{ type: 'paragraph', children: text }] : text;
+    }
+    if (child.type === 'text') return lines(child.value!);
+    if (child.children !== undefined) typedIn(child);
+    return [child];
+  });
+}
+
+/**
+ * A person's words as they typed them (F186.2): a single line break stays a break, where Markdown
+ * would join the two lines, and HTML is its text, a block of it a paragraph.
+ */
+function remarkTyped() {
+  return (tree: SyntaxNode) => typedIn(tree);
+}
+
+const typedPlugins: Options['remarkPlugins'] = [...remarkPlugins, remarkTyped];
 
 const UNLINKED = new Set(['a', 'code', 'pre']);
 
@@ -225,6 +266,8 @@ interface MarkdownProps {
   section?: string;
   /** The text is a chat message's. */
   chat?: boolean;
+  /** The text is a person's own words: a single line break stays a break, and HTML shows as typed. */
+  typed?: boolean;
 }
 
 export const Markdown = memo(function Markdown({
@@ -235,6 +278,7 @@ export const Markdown = memo(function Markdown({
   materialLink: MaterialLink,
   section,
   chat = false,
+  typed = false,
 }: MarkdownProps) {
   const link = useLinker();
   const document = useContext(ProseOfContext);
@@ -283,7 +327,12 @@ export const Markdown = memo(function Markdown({
   return (
     <div className={cn('prose', className)} data-section={section}>
       <DrawnContext.Provider value={drawnBy}>
-        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={drawn} urlTransform={urlTransform}>
+        <ReactMarkdown
+          remarkPlugins={typed ? typedPlugins : remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          components={drawn}
+          urlTransform={urlTransform}
+        >
           {quoted.markdown}
         </ReactMarkdown>
       </DrawnContext.Provider>

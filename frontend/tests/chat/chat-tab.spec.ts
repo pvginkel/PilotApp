@@ -5,7 +5,9 @@
  * alone, never a conversation with Pilot about the project, which the timeline shows. It shows the project's
  * latest chat, streamed: each person's message on the right in the primary's tint, its time and
  * avatar under it and another person's name before the time (F38.2; the chat mockup's decision 13),
- * a quote it opens with over it and one inside it a chip, each going to what it quotes (F39.3);
+ * its words Markdown as a reply's, a single line break kept and words in angle brackets as typed
+ * (F186.2), an old message's quote it opens with over it and one inside it a chip, each going to
+ * what it quotes (F39.3);
  * Pilot's reply bare in the column, the server's lines while the session comes up in the cue alone
  * (F40.2), its dots dancing, its Thinking counted from the press of Send, by the page's clock where
  * the page sent the message and by the message's record where it did not (C2), the phantom while a block streams (F40.4), then its time and avatar, "· Stopped" by a
@@ -23,7 +25,7 @@
  * is the same column, the composer over its foot (F98.3; the composer's own specs: composer.spec.ts).
  */
 
-import type { Page, Request } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { test, expect } from '../support/fixtures';
 import { allowClipboard, copied } from '../support/clipboard';
@@ -84,6 +86,53 @@ const pageNow = (page: Page) => page.evaluate(() => Date.now());
 
 /** The page comes back into view: the cue counts again at once. */
 const cameIntoView = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+/** The link of the project `id`'s thing at `path`, on the page's origin, as text writes it. */
+const linkTo = (id: string, path: string) => `${new URL(process.env.FRONTEND_URL!).origin}${projectAddress(id)}/${path}`;
+
+/** A person's message in Markdown: emphasis, a line break, a list, code, words in angle brackets, a block of them, links. */
+const saidAsMarkdown = (link: string) =>
+  [
+    'The **dome** or the tunnel?',
+    'Which is lighter:',
+    '',
+    '- the dome, P-12',
+    '- the tunnel, from pvginkel/Example',
+    '',
+    `Run \`pilot.py plan task add\` with <task id>, as [the guide](https://example.com/guide) says, then ${link}.`,
+    '',
+    '<branch>',
+    'on a line of its own',
+  ].join('\n');
+
+/** `message` draws `saidAsMarkdown()`'s words as Markdown. */
+async function expectMarkdown(message: Locator, backendUrl: string) {
+  const paragraphs = message.locator('p');
+  await expect(message.locator('strong')).toHaveText('dome');
+  // A single line break stays a line break, where Markdown would join the two lines.
+  await expect(paragraphs.first().locator('br')).toHaveCount(1);
+  expect(await paragraphs.first().evaluate((each) => (each as HTMLElement).innerText)).toBe('The dome or the tunnel?\nWhich is lighter:');
+  await expect(message.locator('li')).toHaveText(['the dome, P-12', 'the tunnel, from pvginkel/Example']);
+  await expect(message.locator('code')).toHaveText('pilot.py plan task add');
+  // Words in angle brackets as typed, a line of them too, its line break kept.
+  await expect(paragraphs.nth(1)).toContainText('with <task id>, as the guide says, then Which tent we take.');
+  expect(await paragraphs.nth(2).evaluate((each) => (each as HTMLElement).innerText)).toBe('<branch>\non a line of its own');
+
+  // F93's links, and any other, underlined on the bubble; a ticket id and a repo open in a new tab.
+  const ticket = message.getByRole('link', { name: 'P-12' });
+  await expect(ticket).toHaveAttribute('href', `${backendUrl}/tickets/P-12`);
+  await expect(message.getByRole('link', { name: 'pvginkel/Example' })).toHaveAttribute('href', 'https://github.com/pvginkel/Example');
+  const guide = message.getByRole('link', { name: 'the guide' });
+  await expect(guide).toHaveAttribute('target', '_blank');
+  for (const each of [ticket, guide]) await expect(each).toHaveCSS('text-decoration-line', 'underline');
+
+  // A link of Pilot's own is the thing's name, its icon before it, in the link colour and not underlined.
+  const reference = message.getByTestId('reference');
+  await expect(reference).toHaveText('Which tent we take');
+  await expect(reference).toHaveClass(/\bref\b/);
+  await expect(reference.locator('.ref-lead svg.ref-icon')).toHaveCount(1);
+  await expect(reference).toHaveCSS('text-decoration-line', 'none');
+}
 
 const EMPTY = 'Ask Pilot about this project: how a session is going, what an item means, a change to the plan. Discuss on an item quotes it here.';
 
@@ -439,7 +488,7 @@ test.describe('The Chat tab', () => {
     await expect(chat.days).toHaveCount(1);
   });
 
-  test('shows a quote a message opens with over it and one inside it as a chip, each going to what it quotes; the words as written', async ({
+  test('shows an old message’s quote it opens with over it and one inside it as a chip, each going to what it quotes; the words as Markdown, a tag naming no quote as typed', async ({
     page,
     people,
     projects,
@@ -466,8 +515,9 @@ test.describe('The Chat tab', () => {
     await expect(chat.quotes).toHaveText(['Packing', 'Which tent?']);
     await expect(chat.quotes.first()).toHaveAttribute('data-quote', `item ${packing}`);
     await expect(chat.messageTexts).toHaveText(
-      'Is *this* still open, or settled in Which tent?? <quoted_path path="notes.md">Notes</quoted_path path="notes.md">',
+      'Is this still open, or settled in Which tent?? <quoted_path path="notes.md">Notes</quoted_path path="notes.md">',
     );
+    await expect(chat.messageTexts.locator('em')).toHaveText('this');
     const [line, text] = await Promise.all([chat.quotes.first().boundingBox(), chat.messageTexts.boundingBox()]);
     expect(line!.y + line!.height).toBeLessThanOrEqual(text!.y);
     await expect(chat.messageTexts.getByTestId('chat.quote')).toHaveText(['Which tent?']);
@@ -476,6 +526,26 @@ test.describe('The Chat tab', () => {
     await expect(page).toHaveURL(await projects.linkAt(addressOf(project, packing, 'D1')));
     await chat.quotes.first().click();
     await expect(page).toHaveURL(await projects.linkAt(addressOf(project, packing)));
+  });
+
+  test('draws a person’s words as Markdown, as a reply’s: a single line break kept, words in angle brackets as typed, ticket ids and repos linked and any other link underlined, a link of Pilot’s own the thing’s icon and name', async ({
+    backendUrl,
+    links,
+    people,
+    projects,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}` });
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Said'), members: [me.handle!] });
+    const tent = await projects.place(project, { kind: 'notice', title: 'Which tent we take', text: 'A notice.\n' });
+    const { seq } = await projects.item(project, tent);
+    await chats.start(project, saidAsMarkdown(linkTo(project, `items/${seq}`)));
+    await timeline.open(project);
+
+    await expectMarkdown(chat.messageTexts.first(), backendUrl);
   });
 
   test('shows a stopped turn as it streamed, its half-written block gone, with “· Stopped” by its time; a failed one its reason in red and “· Failed”', async ({
@@ -1078,6 +1148,33 @@ test.describe('The Chat tab on a phone', () => {
     expect(composer!.width).toBeCloseTo(await chat.body.evaluate((body) => body.clientWidth), 0);
     expect(composer!.y + composer!.height).toBeCloseTo(side.y + side.height, 0);
     expect(side.y + side.height).toBeCloseTo(tabs!.y, 0);
+  });
+
+  test('draws a person’s words as Markdown, as off a phone, a long word wrapping inside the bubble', async ({
+    backendUrl,
+    links,
+    people,
+    projects,
+    timeline,
+    chat,
+    chats,
+    phoneTabs,
+  }) => {
+    await links.set({ ticket_url_template: `${backendUrl}/tickets/{id}` });
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({ name: makeUnique('Said on a phone'), members: [me.handle!] });
+    const tent = await projects.place(project, { kind: 'notice', title: 'Which tent we take', text: 'A notice.\n' });
+    const { seq } = await projects.item(project, tent);
+    const long = `https://example.com/${'a'.repeat(120)}`;
+    await chats.start(project, `${saidAsMarkdown(linkTo(project, `items/${seq}`))}\n\nThe list: ${long}`);
+    await timeline.open(project);
+    await phoneTabs.tab('chat').click();
+
+    const message = chat.messageTexts.first();
+    await expectMarkdown(message, backendUrl);
+    const [bubble, link] = await Promise.all([message.boundingBox(), message.getByRole('link', { name: long }).boundingBox()]);
+    expect(bubble!.x + bubble!.width).toBeLessThanOrEqual(390);
+    expect(link!.x + link!.width).toBeLessThanOrEqual(bubble!.x + bubble!.width);
   });
 
   test('stays at its end when its view gets shorter, as under the keyboard, a reply read to its last line still in view; a reader who scrolled away keeps their place', async ({
