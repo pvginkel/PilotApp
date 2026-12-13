@@ -384,6 +384,31 @@ test.describe('Views on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('a card’s document opened at its block’s link, as a reference opens it, lies under its attachment too: the attachment’s document link is Back to it, adding no entry', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('At a link'), members: [me.handle!] });
+    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
+    const [notes] = await projects.attach(trip, [NOTES]);
+    await timeline.open(id);
+    const block = await projects.linkAt(addressOf(id, trip, 'A2'));
+
+    await page.goto(block);
+    await expect(overlay.summary).toHaveText(SUMMARY);
+    await overlay.attachmentChip(notes).tap();
+    await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
+    const entries = await page.evaluate(() => history.length);
+    await overlay.documentLink.tap();
+    await expect(page).toHaveURL(block);
+    await expect(overlay.summary).toHaveText(SUMMARY);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
   test('a document’s view stands at its item’s link, which Back and Forward find it at; a reload of it lands on the Timeline tab at the item, flashed, the home under it', async ({
     page,
     people,

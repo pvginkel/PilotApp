@@ -85,7 +85,7 @@ export function AttachmentTitles({ item, attachment, document }: AttachmentTitle
         ) : view !== null && document !== undefined ? (
           <span>
             Attachment of{' '}
-            <DocumentLink view={view} {...document} title={titleOf(item)} />
+            <DocumentLink view={view} {...document} link={item.link} title={titleOf(item)} />
           </span>
         ) : tab && (document !== undefined || item.kind === 'document' || item.kind === 'review') ? (
           <span>
@@ -104,23 +104,27 @@ export function AttachmentTitles({ item, attachment, document }: AttachmentTitle
 interface DocumentLinkProps {
   view: PhoneView;
   documentId: string;
+  /** The document's item's full link. */
+  link: string;
   /** The document's title. */
   title: string;
 }
 
 /**
  * On a phone, an attachment's way to its document: Back to it where its view lies under the
- * attachment's, at the document's address or at one of its blocks', where a card's document opens
- * too, else its view pushed.
+ * attachment's, at the document's address or at one of its blocks', by its address by id or its
+ * link, where a card's document opens too, else its view pushed.
  */
-function DocumentLink({ view, documentId, title }: DocumentLinkProps) {
+function DocumentLink({ view, documentId, link, title }: DocumentLinkProps) {
   const { address } = useShownProject();
   const router = useRouter();
   const to = '/projects/$address/documents/$documentId';
   const params = { address, documentId };
   const own = pathWithin(router.buildLocation({ to, params }).pathname);
   const item = pathWithin(router.buildLocation({ to: '/projects/$address/items/$itemId', params: { address, itemId: documentId } }).pathname);
-  const under = view.under !== null && (view.under === own || view.under.startsWith(`${item}/blocks/`));
+  const linked = pathWithin(new URL(link).pathname);
+  const below = view.under;
+  const under = below !== null && (below === own || [item, linked].some((path) => below.startsWith(`${path}/blocks/`)));
   return (
     <Link
       to={to}
