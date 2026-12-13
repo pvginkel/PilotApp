@@ -876,7 +876,10 @@ class ViewWordsResponseSchema(BaseModel):
     )
     total_rows: int = Field(description="The view's rows, those told and the rest")
     color: ColorWordsSchema | None = Field(
-        description="In lanes, the color their runs are drawn in"
+        description=(
+            "The view's color, by its largest values: in lanes, the one their "
+            "runs are drawn in; null where the view has none"
+        )
     )
     markers: list[MarkerWordsSchema] | None = Field(
         description=(

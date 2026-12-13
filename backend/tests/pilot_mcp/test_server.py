@@ -5014,7 +5014,11 @@ PROJECTS_SURFACE = {
                 },
                 "color": {
                     "anyOf": [{"$ref": "#/$defs/ViewColor"}, {"type": "null"}],
-                    "description": "In lanes, the color their runs are drawn in; none otherwise",
+                    "description": (
+                        "The view's color, by its largest values: in lanes, the"
+                        " one their runs are drawn in; none where the view has"
+                        " none"
+                    ),
                 },
                 "markers": {
                     "anyOf": [
@@ -5077,8 +5081,8 @@ PROJECTS_SURFACE = {
             " a series' band at its last point, the leading `rows` and the"
             " `things` asked for, each with its values, their multiple of the"
             " median, its rank, its `drill`, the view a click on it gives,"
-            " and its page in Pilot's app, the color's five largest values in"
-            " lanes, a series' markers in range, and `notes`, what is not"
+            " and its page in Pilot's app, the color's five largest values,"
+            " a series' markers in range, and `notes`, what is not"
             " wrong but probably not meant. A row of calls names its"
             " conversation, and its `drill` opens the dashboard's reader on"
             " it; no answer holds a transcript's text. Times have their"

@@ -1511,8 +1511,8 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         over and a series' band at its last point, the leading `rows` and the
         `things` asked for, each with its values, their multiple of the
         median, its rank, its `drill`, the view a click on it gives, and its
-        page in Pilot's app, the color's five largest values in lanes, a
-        series' markers in range, and `notes`, what is not wrong but probably
+        page in Pilot's app, the color's five largest values, a series'
+        markers in range, and `notes`, what is not wrong but probably
         not meant. A row of calls names its conversation, and its `drill`
         opens the dashboard's reader on it; no answer holds a transcript's
         text. Times have their offset; the answer stays within 16 KB and

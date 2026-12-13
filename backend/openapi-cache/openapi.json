@@ -32829,7 +32829,7 @@
                 "type": "null"
               }
             ],
-            "description": "In lanes, the color their runs are drawn in"
+            "description": "The view's color, by its largest values: in lanes, the one their runs are drawn in; null where the view has none"
           },
           "cut": {
             "description": "What the answer left out to keep within its budget, in the order cut: the leading rows the things asked for did not name, then the color's values, then the markers, then the rows the things named",

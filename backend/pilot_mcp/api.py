@@ -1695,7 +1695,10 @@ class ViewInWords(BaseModel):
     rows: list[ViewRow] = Field(description="The rows asked for, in the view's order")
     total_rows: int = Field(description="The view's rows, those told and the rest")
     color: ViewColor | None = Field(
-        description="In lanes, the color their runs are drawn in; none otherwise"
+        description=(
+            "The view's color, by its largest values: in lanes, the one their"
+            " runs are drawn in; none where the view has none"
+        )
     )
     markers: list[ViewMarker] | None = Field(
         description=(
