@@ -705,6 +705,28 @@ class TestCapped:
             "them, past the answer's 100 bytes",
         )
 
+    def test_a_leading_row_named_between_those_cut_is_named_as_kept(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        every = _words(service, "t=all&by=call&col=model").rows
+        found = _words(
+            service, "t=all&by=call&col=model", rows=4, things=[every[2].token]
+        )
+        assert [(row.rank, row.named) for row in found.rows] == [
+            (1, False),
+            (2, False),
+            (3, True),
+            (4, False),
+        ]
+
+        cut = capped(found, 220, self._size)
+
+        assert [row.rank for row in cut.rows] == [1, 3]
+        assert cut.cut == (
+            "rows: the leading rows from rank 2 on but rank 3, 2 of them, past "
+            "the answer's 220 bytes",
+        )
+
 
 class TestColor:
     def test_its_values_the_largest_first_with_the_measure_they_split(

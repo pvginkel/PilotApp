@@ -513,18 +513,25 @@ def capped(
 
 def _rows_cut(found: ViewInWords, named: bool, count: int, budget: int) -> ViewInWords:
     """`found` with the last `count` of its rows the things asked for named,
-    or of those they did not, cut, saying so."""
+    or of those they did not, cut, saying so, and naming the ranks of the
+    other kind that stay between them."""
     among = [row for row in found.rows if row.named == named]
     cut = among[-count:]
     gone = {row.rank for row in cut}
     which = "rows the things asked for named" if named else "leading rows"
+    kept = [
+        str(row.rank)
+        for row in found.rows
+        if row.rank not in gone and cut[0].rank < row.rank < cut[-1].rank
+    ]
+    but = f" but rank{'s' if len(kept) > 1 else ''} {listed(kept)}" if kept else ""
     return replace(
         found,
         rows=tuple(row for row in found.rows if row.rank not in gone),
         cut=(
             *found.cut,
             f"{'things' if named else 'rows'}: the {which} from rank {cut[0].rank} "
-            f"on, {count} of them, past the answer's {budget} bytes",
+            f"on{but}, {count} of them, past the answer's {budget} bytes",
         ),
     )
 
