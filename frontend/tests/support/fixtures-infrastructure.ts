@@ -322,49 +322,51 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
         }
 
         const backendPort = await getPort();
-        const frontendPort = await getPort({ exclude: [backendPort] });
+        const backendUrl = `http://127.0.0.1:${backendPort}`;
 
-        // 1. Start the backend. It serves the API and the SSE stream; the
-        //    frontend's port is allocated already, so its version URL is known.
-        const backendPromise = (async () => {
+        // 1. Start the frontend, whose proxy sends /api, the SSE stream
+        //    included, to the backend's port, allocated already. It may start
+        //    on another port than its first pick (servers.ts), and the backend
+        //    is told the one it serves on.
+        const frontendPromise = (async () => {
+          try {
+            const frontendHandle = await startFrontend({
+              workerIndex: workerInfo.workerIndex,
+              backendUrl,
+              logs: frontendLogs,
+              excludePorts: [backendPort],
+              streamLogs: frontendStreamLogs,
+            });
+            frontendLogs.log(`Frontend listening on ${frontendHandle.url}`);
+            return frontendHandle;
+          } catch (error) {
+            frontendLogs.log(
+              `Frontend failed to start: ${(error as Error)?.message ?? String(error)}`
+            );
+            throw error;
+          }
+        })();
+
+        // 2. Then the backend. It serves the API and the SSE stream, on the
+        //    frontend's origin, the stage's address its links are on.
+        const backendPromise = frontendPromise.then(async frontendHandle => {
+          backendLogs.log(`Starting backend for frontend ${frontendHandle.url}`);
+
           try {
             const backendHandle = await startBackend(workerInfo.workerIndex, {
               logs: backendLogs,
               ...(workerDatabase ? { databaseUrl: databaseUrl(workerDatabase) } : {}),
               streamLogs: backendStreamLogs,
               port: backendPort,
-              frontendVersionUrl: `http://127.0.0.1:${frontendPort}/version.json`,
+              frontendUrl: frontendHandle.url,
+              frontendVersionUrl: `${frontendHandle.url}/version.json`,
             });
             backendLogs.log(`Backend listening on ${backendHandle.url}`);
-            return backendHandle;
-          } catch (error) {
-            backendLogs.log(
-              `Backend failed to start: ${(error as Error)?.message ?? String(error)}`
-            );
-            throw error;
-          }
-        })();
-
-        // 2. Then the frontend, whose proxy sends /api, the SSE stream
-        //    included, to the backend.
-        const frontendPromise = backendPromise.then(async backendHandle => {
-          frontendLogs.log(`Starting frontend against backend ${backendHandle.url}`);
-
-          try {
-            const frontendHandle = await startFrontend({
-              workerIndex: workerInfo.workerIndex,
-              backendUrl: backendHandle.url,
-              logs: frontendLogs,
-              excludePorts: [backendHandle.port],
-              port: frontendPort,
-              streamLogs: frontendStreamLogs,
-            });
-            frontendLogs.log(`Frontend listening on ${frontendHandle.url}`);
             return { backendHandle, frontendHandle };
           } catch (error) {
-            await backendHandle.dispose();
-            frontendLogs.log(
-              `Frontend failed to start: ${(error as Error)?.message ?? String(error)}`
+            await frontendHandle.dispose();
+            backendLogs.log(
+              `Backend failed to start: ${(error as Error)?.message ?? String(error)}`
             );
             throw error;
           }
@@ -378,7 +380,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
           | undefined;
 
         try {
-          const result = await frontendPromise;
+          const result = await backendPromise;
           backend = result.backendHandle;
           frontend = result.frontendHandle;
         } catch (error) {

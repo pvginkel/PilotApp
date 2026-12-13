@@ -21,9 +21,12 @@ const UNBOUNDED_WORK = 10_000;
 // (tests/support/waits.ts).
 const NO_BATCH_SECONDS = 86_400;
 
-/** The settings of the backend serving at `backendUrl`. */
-export function loadAppBackendEnv(backendUrl: string): NodeJS.ProcessEnv {
+/** The settings of the backend serving at `backendUrl` the frontend at `frontendUrl`. */
+export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): NodeJS.ProcessEnv {
   return {
+    // The stage's address, the page's origin: every link of Pilot's the backend hands out is on it,
+    // and a link on it is Pilot's own, which a landing reads and the page draws as its thing.
+    BASEURL: frontendUrl,
     // A local stage, whatever the run's own (CI's validation Job sets STAGE=tst): in any other the
     // backend fetches the frontend's version.json on every stream connect and sends it as the
     // page's version (backend/app/services/frontend_version_service.py), and a build under vite

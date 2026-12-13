@@ -36,6 +36,8 @@ export async function startBackend(
     streamLogs?: boolean;
     port?: number;
     excludePorts?: number[];
+    /** The origin of the frontend it serves, the stage's address its links are on. */
+    frontendUrl: string;
     frontendVersionUrl?: string;
   }
 ): Promise<BackendServerHandle> {
@@ -77,7 +79,7 @@ export async function startBackend(
       ...(options.frontendVersionUrl
         ? { FRONTEND_VERSION_URL: options.frontendVersionUrl }
         : {}),
-      ...loadAppBackendEnv(`http://${HOSTNAME}:${port}`),
+      ...loadAppBackendEnv(`http://${HOSTNAME}:${port}`, options.frontendUrl),
     },
   });
 }
@@ -97,8 +99,8 @@ type FrontendOptions = {
  * A port is free when picked, and the dev server binds it only once it starts: in between another
  * process can take it, another worker's service or an outgoing connection, `get-port`'s lock
  * holding within one process. So a start refused its port, the given one or its own pick, picks
- * another and starts again, up to `FRONTEND_PORT_ATTEMPTS` ports. A backend told the frontend's
- * version URL keeps the first port's, which a local stage, the tests', never fetches.
+ * another and starts again, up to `FRONTEND_PORT_ATTEMPTS` ports. Its backend starts after it,
+ * told the port it serves on.
  */
 export async function startFrontend(options: FrontendOptions): Promise<FrontendServerHandle> {
   const exclude = [...(options.excludePorts ?? [])];
