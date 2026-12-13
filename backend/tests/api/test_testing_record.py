@@ -41,6 +41,8 @@ from app.models import (
     ItemAttachment,
     ItemSighting,
     PilotNote,
+    PlanNote,
+    PlanTask,
     ProgressStep,
     Project,
     ProjectMember,
@@ -673,6 +675,73 @@ class TestCreateProject:
         )
 
         assert response.status_code == 409
+
+
+@pytest.mark.usefixtures("person")
+class TestCreatePlanSave:
+    def test_a_step_left_out_is_removed_and_a_note_left_out_struck(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        note = {"id": "n1", "summary": "Pegs", "content": "Bring spares."}
+        project_id = _make(
+            client,
+            tasks=[
+                {"id": "t1", "title": "Pitch", "status": "done"},
+                {"id": "t2", "title": "Cook", "status": "pending", "notes": [note]},
+            ],
+        )
+
+        response = client.post(
+            f"{PROJECTS}/{project_id}/plan/saves",
+            json={"tasks": [{"id": "t2", "title": "Cook", "status": "in_progress"}]},
+        )
+
+        assert response.status_code == 204
+        tasks = {
+            task.task_id: task.removed_at is None
+            for task in session.scalars(
+                select(PlanTask).where(PlanTask.project_id == uuid.UUID(project_id))
+            )
+        }
+        assert tasks == {"t1": False, "t2": True}
+        struck = session.scalars(
+            select(PlanNote.deleted_at).where(
+                PlanNote.project_id == uuid.UUID(project_id)
+            )
+        ).all()
+        assert len(struck) == 1 and struck[0] is not None
+
+    def test_a_save_with_a_fault_is_refused_and_changes_nothing(
+        self, client: FlaskClient, session: Session
+    ) -> None:
+        project_id = _make(
+            client, tasks=[{"id": "t1", "title": "Pitch", "status": "done"}]
+        )
+        task = {"id": "t2", "title": "Cook", "status": "pending"}
+
+        response = client.post(
+            f"{PROJECTS}/{project_id}/plan/saves", json={"tasks": [task, task]}
+        )
+
+        assert response.status_code == 400
+        assert session.scalars(
+            select(PlanTask.task_id).where(PlanTask.project_id == uuid.UUID(project_id))
+        ).all() == ["t1"]
+
+    def test_no_project_with_the_id_is_not_found(self, client: FlaskClient) -> None:
+        response = client.post(f"{PROJECTS}/{uuid.uuid4()}/plan/saves", json={})
+
+        assert response.status_code == 404
+
+    def test_a_step_of_no_status_is_invalid(self, client: FlaskClient) -> None:
+        project_id = _make(client)
+
+        response = client.post(
+            f"{PROJECTS}/{project_id}/plan/saves",
+            json={"tasks": [{"id": "t1", "title": "Pitch"}]},
+        )
+
+        assert response.status_code == 400
 
 
 def _listed(client: FlaskClient) -> list[dict[str, Any]]:

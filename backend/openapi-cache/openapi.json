@@ -7357,6 +7357,139 @@
         "title": "InventedPersonSchema",
         "type": "object"
       },
+      "InventedPlanSaveSchema.6d6b324": {
+        "description": "An agent's save of a project's `plan.json`: a step or a note left out\nof it is removed, or struck.",
+        "properties": {
+          "notes": {
+            "description": "The plan's own open notes",
+            "items": {
+              "$ref": "#/components/schemas/InventedPlanSaveSchema.6d6b324.InventedNoteSchema"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The plan's repository",
+            "examples": [
+              "pvginkel/RecipeBox"
+            ],
+            "title": "Repo"
+          },
+          "tasks": {
+            "description": "The plan's steps, in order",
+            "items": {
+              "$ref": "#/components/schemas/InventedPlanSaveSchema.6d6b324.InventedTaskSchema"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "ticket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The plan's ticket id",
+            "examples": [
+              "RB-12"
+            ],
+            "title": "Ticket"
+          }
+        },
+        "title": "InventedPlanSaveSchema",
+        "type": "object"
+      },
+      "InventedPlanSaveSchema.6d6b324.InventedNoteSchema": {
+        "description": "An open note on a step or on the plan.",
+        "properties": {
+          "content": {
+            "examples": [
+              "Ben chose one column."
+            ],
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "examples": [
+              "card-layout"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "summary": {
+            "examples": [
+              "Cards are one column"
+            ],
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "summary",
+          "content"
+        ],
+        "title": "InventedNoteSchema",
+        "type": "object"
+      },
+      "InventedPlanSaveSchema.6d6b324.InventedTaskSchema": {
+        "description": "A step of the plan.",
+        "properties": {
+          "id": {
+            "examples": [
+              "build"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/InventedPlanSaveSchema.6d6b324.InventedNoteSchema"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InventedPlanSaveSchema.6d6b324.TaskStatus"
+          },
+          "title": {
+            "examples": [
+              "Build the recipe card page"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "InventedTaskSchema",
+        "type": "object"
+      },
+      "InventedPlanSaveSchema.6d6b324.TaskStatus": {
+        "enum": [
+          "pending",
+          "in_progress",
+          "done"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
+      },
       "InventedProjectCreateSchema.6d6b324": {
         "description": "A project in the standing given, its transitions written by its first\nmember when it was made.",
         "properties": {
@@ -49590,6 +49723,67 @@
           }
         ],
         "summary": "Ingest an agent's save of the project's journal, `journal.md`, by the project's session, as the store's sync does: held on a fault, else merged and published.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/testing/projects/{project_id}/plan/saves": {
+      "post": {
+        "description": "Returns:     204: The plan saved     400: The save has a fault, which changes nothing     404: No project has the id",
+        "operationId": "post__api_testing_projects_{project_id}_plan_saves",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventedPlanSaveSchema.6d6b324"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Take an agent's save of the project's `plan.json` as the store's sync does: a step left out of it is removed, a note left out struck.",
         "tags": [],
         "x-required-role": "editor"
       }

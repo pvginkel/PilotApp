@@ -2,7 +2,8 @@
 (TEST-6): people who never signed in, a service user's row as
 `create-service-user` makes it (DB 338), environments, the store the record
 names among them, projects in every
-standing, with members, a plan, their opening and open items, every project
+standing, with members, a plan, their opening and open items, an agent's
+later save of that plan, which removes a step and strikes a note, every project
 the list shows archived at once by its flag alone and brought back so, the items a
 project's session adds, an agent's saves of them and of the project's draft,
 handbook and journal, the files it attaches, a draft's on no item, Pilot's Done, and
@@ -80,6 +81,7 @@ from app.schemas.testing_record import (
     InventedNoteCreateSchema,
     InventedPersonCreateSchema,
     InventedPersonSchema,
+    InventedPlanSaveSchema,
     InventedProjectCreateSchema,
     InventedProjectSchema,
     InventedRegistrationCreateSchema,
@@ -254,6 +256,33 @@ def create_project(
     project = test_data_service.project(data)
     response = InventedProjectSchema(id=project.id, folder=folder(project))
     return response.model_dump(mode="json"), 201
+
+
+@testing_record_bp.route("/projects/<uuid:project_id>/plan/saves", methods=["POST"])
+@api.validate(
+    json=InventedPlanSaveSchema,
+    resp=SpectreeResponse(
+        HTTP_204=None,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_404=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def create_plan_save(
+    project_id: uuid.UUID,
+    test_data_service: TestDataService = Provide[ServiceContainer.test_data_service],
+) -> Any:
+    """Take an agent's save of the project's `plan.json` as the store's sync
+    does: a step left out of it is removed, a note left out struck.
+
+    Returns:
+        204: The plan saved
+        400: The save has a fault, which changes nothing
+        404: No project has the id
+    """
+    data = InventedPlanSaveSchema.model_validate(request.get_json())
+    test_data_service.save_plan(project_id, data)
+    return "", 204
 
 
 @testing_record_bp.route("/projects/archive", methods=["POST"])

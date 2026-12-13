@@ -81,7 +81,10 @@ from app.schemas.pilot_work import (
 from app.schemas.testing_record import (
     OPENING_WORDS,
     InventedFileSchema,
+    InventedNoteSchema,
+    InventedPlanSaveSchema,
     InventedProjectCreateSchema,
+    InventedTaskSchema,
     InventedWaitCreateSchema,
     InventedWriterQuestionSchema,
 )
@@ -793,20 +796,7 @@ class TestDataService:
         )
         faults = self.plan_service.save(
             project,
-            _plan_json(
-                spec.ticket,
-                spec.repo,
-                [
-                    {
-                        "id": task.id,
-                        "title": task.title,
-                        "status": task.status.value,
-                        "notes": [note.model_dump() for note in task.notes],
-                    }
-                    for task in spec.tasks
-                ],
-                [note.model_dump() for note in spec.notes],
-            ),
+            _invented_plan(spec.ticket, spec.repo, spec.tasks, spec.notes),
         )
         if faults:
             raise ValidationException(
@@ -830,6 +820,27 @@ class TestDataService:
                     project, "notice", title, session, NOTICE_TEXT.format(title=title)
                 )
         return project
+
+    def save_plan(self, project_id: uuid.UUID, spec: InventedPlanSaveSchema) -> None:
+        """An agent's save of the project's `plan.json`, taken as the store's
+        sync takes it: a step left out is removed and a note left out struck.
+
+        Raises:
+            RecordNotFoundException: no project has the id.
+            ValidationException: the save has a fault, which changes nothing.
+        """
+        project = self.db.get(Project, project_id)
+        if project is None:
+            raise RecordNotFoundException("Project", str(project_id))
+        faults = self.plan_service.save(
+            project,
+            _invented_plan(spec.ticket, spec.repo, spec.tasks, spec.notes),
+        )
+        if faults:
+            raise ValidationException(
+                f"Cannot save the plan of project {project_id} because it has a "
+                "fault: " + "; ".join(fault.message for fault in faults)
+            )
 
     def item(
         self,
@@ -2023,6 +2034,30 @@ def _plan_json(
     return json.dumps(
         {"ticket": ticket, "repo": repo, "tasks": tasks, "notes": notes}
     ).encode()
+
+
+def _invented_plan(
+    ticket: str | None,
+    repo: str | None,
+    tasks: list[InventedTaskSchema],
+    notes: list[InventedNoteSchema],
+) -> bytes:
+    """A save of `plan.json` of an invented plan's steps, with their notes,
+    and its own notes."""
+    return _plan_json(
+        ticket,
+        repo,
+        [
+            {
+                "id": task.id,
+                "title": task.title,
+                "status": task.status.value,
+                "notes": [note.model_dump() for note in task.notes],
+            }
+            for task in tasks
+        ],
+        [note.model_dump() for note in notes],
+    )
 
 
 def _note(

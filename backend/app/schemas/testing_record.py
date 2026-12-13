@@ -107,6 +107,26 @@ class InventedTaskSchema(BaseModel):
     notes: list[InventedNoteSchema] = Field(default_factory=list)
 
 
+class InventedPlanSaveSchema(BaseModel):
+    """An agent's save of a project's `plan.json`: a step or a note left out
+    of it is removed, or struck."""
+
+    ticket: str | None = Field(
+        default=None, description="The plan's ticket id", examples=["RB-12"]
+    )
+    repo: str | None = Field(
+        default=None,
+        description="The plan's repository",
+        examples=["pvginkel/RecipeBox"],
+    )
+    tasks: list[InventedTaskSchema] = Field(
+        default_factory=list, description="The plan's steps, in order"
+    )
+    notes: list[InventedNoteSchema] = Field(
+        default_factory=list, description="The plan's own open notes"
+    )
+
+
 class InventedProjectCreateSchema(BaseModel):
     """A project in the standing given, its transitions written by its first
     member when it was made."""
