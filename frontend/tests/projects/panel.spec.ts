@@ -193,10 +193,10 @@ test.describe('The side panel on a wide window', () => {
     await expect(panel.root).toBeVisible();
 
     await panel.document(p.tent).root.click();
-    await expect(page).toHaveURL(documentAddress(p.id, p.tent));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(p.id, p.tent)));
     await expect(overlay.title).toHaveText('The tent');
     await panel.document(p.survey).root.click();
-    await expect(page).toHaveURL(documentAddress(p.id, p.survey));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(p.id, p.survey)));
     await expect(overlay.title).toHaveText('Campsites');
     // The panel's tab chosen beside the tab: Esc closes neither.
     await panel.documentsTab.click();

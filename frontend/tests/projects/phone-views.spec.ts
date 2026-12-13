@@ -8,7 +8,8 @@
  * view closes it; Discuss in a view takes every view off and shows the Chat tab, the quote in its
  * composer, the session log's Discuss included. Back is the browser's: a view is an entry of its
  * own, and Back, the arrow or Esc takes it off and shows what lay under it, the tab it was opened
- * from; a reload keeps the tab and the views; a view's address reached cold lies over the
+ * from; a reload keeps the tab and the views, but for an item's document's view, which stands at
+ * the item's link and reloaded lands on the Timeline at the item (F185.4); a view's address reached cold lies over the
  * project's Timeline over the home (F98.6), so that Back lands there and then on the home, never on
  * the project before, at the project's id too, which gives way to its own
  * address, the views kept by their paths within the project, so that an attachment's link there is
@@ -85,7 +86,7 @@ test.describe('Views on a phone', () => {
     await panel.root.evaluate((element) => element.setAttribute('data-kept', ''));
     const drawn = viewAsDrawn(page);
     await panel.document(trip).root.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.title).toHaveText('The trip');
     expect(await drawn).toMatchObject({ x: 0, y: head.y, width: 390, opacity: '1', animation: 'none' });
     const view = (await overlay.root.boundingBox())!;
@@ -134,7 +135,7 @@ test.describe('Views on a phone', () => {
     await timeline.open(id);
 
     await timeline.item(trip).card.open.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await overlay.attachmentChip(notes).tap();
     await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
     await expect(overlay.title).toHaveText('Tent notes');
@@ -144,7 +145,7 @@ test.describe('Views on a phone', () => {
 
     // The document's link is Back to it: forward is the attachment again.
     await overlay.documentLink.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     await page.goForward();
     await expect(overlay.title).toHaveText('Tent notes');
@@ -157,7 +158,7 @@ test.describe('Views on a phone', () => {
     await page.goForward();
     await expect(overlay.title).toHaveText('Tent notes');
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await page.keyboard.press('Escape');
     await expect(overlay.root).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(id));
@@ -175,10 +176,10 @@ test.describe('Views on a phone', () => {
     await expect(page).toHaveURL(projectAddress(id));
     await expect(timeline.item(sent).root).toHaveAttribute('data-state', 'done');
     await page.goForward();
-    await expect(page).toHaveURL(documentAddress(id, sent));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, sent)));
   });
 
-  test('a view keeps its scroll while another lies over it: Back from an attachment shows its document where it was read; one opened afresh, or reloaded, starts at its top', async ({
+  test('a view keeps its scroll while another lies over it: Back from an attachment shows its document where it was read; one opened afresh, after a reload too, starts at its top', async ({
     page,
     people,
     projects,
@@ -207,7 +208,7 @@ test.describe('Views on a phone', () => {
     await expect(overlay.title).toHaveText('Tent notes');
     expect(await overlay.scrollTop()).toBe(0);
     await overlay.back.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     await expect.poll(() => overlay.scrollTop()).toBe(read);
     // Forward is the attachment again, and Back the document where it was read.
@@ -224,7 +225,10 @@ test.describe('Views on a phone', () => {
     expect(await overlay.scrollTop()).toBe(0);
 
     await scrolledDown();
+    // A document's view reloaded is the Timeline at its item (F185.4).
     await page.reload();
+    await expect(overlay.root).toHaveCount(0);
+    await timeline.item(trip).card.open.tap();
     await expect(overlay.document).toContainText('Paragraph 60 of the trip.');
     expect(await overlay.scrollTop()).toBe(0);
   });
@@ -247,7 +251,7 @@ test.describe('Views on a phone', () => {
     await page.goto(documentAttachmentAddress(id, trip, notes));
     await expect(overlay.title).toHaveText('Tent notes');
     await overlay.documentLink.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     await overlay.back.tap();
     await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
@@ -275,7 +279,7 @@ test.describe('Views on a phone', () => {
     await timeline.open(before);
 
     await page.goto(`/projects/${id}/documents/${trip}`);
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
@@ -300,14 +304,14 @@ test.describe('Views on a phone', () => {
     await timeline.open(id);
 
     await page.goto(`/projects/${id}/documents/${trip}`);
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     await overlay.attachmentChip(notes).tap();
     await expect(page).toHaveURL(documentAttachmentAddress(id, trip, notes));
     await expect(overlay.title).toHaveText('Tent notes');
     const entries = await page.evaluate(() => history.length);
     await overlay.documentLink.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     expect(await page.evaluate(() => history.length)).toBe(entries);
     await page.goForward();
@@ -342,7 +346,7 @@ test.describe('Views on a phone', () => {
 
     const entries = await page.evaluate(() => history.length);
     await overlay.documentLink.tap();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.summary).toHaveText(SUMMARY);
     expect(await page.evaluate(() => history.length)).toBe(entries);
     await page.goBack();
@@ -378,6 +382,44 @@ test.describe('Views on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(id));
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a document’s view stands at its item’s link, which Back and Forward find it at; a reload of it lands on the Timeline tab at the item, flashed, the home under it', async ({
+    page,
+    people,
+    projects,
+    projectHead,
+    timeline,
+    overlay,
+    panel,
+    phoneTabs,
+    shell,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Reloaded'), members: [me.handle!] });
+    const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
+    await projectHead.open(id);
+    const link = await projects.linkAt(documentAddress(id, trip));
+
+    await phoneTabs.tab('documents').tap();
+    await panel.document(trip).root.tap();
+    await expect(page).toHaveURL(link);
+    await expect(overlay.summary).toHaveText(SUMMARY);
+    await page.goBack();
+    await expect(overlay.root).toHaveCount(0);
+    await expect(phoneTabs.tab('documents')).toHaveAttribute('aria-selected', 'true');
+    await page.goForward();
+    await expect(page).toHaveURL(link);
+    await expect(overlay.summary).toHaveText(SUMMARY);
+
+    await page.reload();
+    await expect(page).toHaveURL(link);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect(timeline.item(trip).root).toHaveClass(/\bfresh\b/);
+    await expect(overlay.root).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL('/');
+    await expect(shell.home).toBeVisible();
   });
 
   test('a reload keeps the tab and the views, Back taking them off one by one down to the tab they were opened from', async ({

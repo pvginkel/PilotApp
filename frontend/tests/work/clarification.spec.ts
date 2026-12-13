@@ -179,7 +179,7 @@ test.describe('Pilot asking the writer', () => {
     expect(moved).toBeLessThan(0);
     await expect(overlay.clarificationBox).toBeInViewport();
     await expect(overlay.clarificationBox).toHaveClass(/\bflash\b/);
-    await expect(page).toHaveURL(documentAddress(project, route));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, route)));
   });
 
   test('a heading in the writer’s reply reads as one: a step of the type scale over the reply’s words, bold, its space above it', async ({

@@ -291,7 +291,7 @@ test.describe('A one-ask item’s Send', () => {
 
     await block.answerSend.click();
     await expect(overlay.done).toBeVisible();
-    await expect(page).toHaveURL(documentAddress(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     expect(await blockOf(projects, id, decision)).toMatchObject({ answer: 'Dome', by: { handle: me.handle } });
   });
 

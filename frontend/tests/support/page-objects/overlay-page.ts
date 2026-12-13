@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { askOf } from '../ask';
 import { waitTestEvent } from '../helpers';
@@ -188,11 +188,15 @@ export class OverlayPage {
     return this.body.locator(`[data-testid="timeline.attachment"][data-attachment-id="${attachmentId}"]`);
   }
 
-  /** Opens a document at its own address, once its project's timeline and the document are read. */
+  /**
+   * Opens a document at its own address, once its project's timeline and the document are read and
+   * the bar holds its item's link (F185.4).
+   */
   async open(projectId: string, documentId: string): Promise<void> {
     const reads = Promise.all([this.read('project.timeline'), this.read('overlay.document')]);
     await this.page.goto(documentAddress(projectId, documentId));
     await reads;
+    await expect(this.page).toHaveURL(ITEM_LINK);
   }
 
   /** The next read of the scope, done. */
@@ -277,7 +281,10 @@ export function documentAttachmentAddress(projectId: string, documentId: string,
   return `${documentAddress(projectId, documentId)}/attachments/${attachmentId}`;
 }
 
-/** A document's address under its project's (F97). */
+/** An item's link under its project's, `items/<number>-<slug>` or `inbox/<number>-<slug>` (F185.1). */
+const ITEM_LINK = /\/projects\/[^/]+\/(items|inbox)\/\d+(-[^/]*)?$/;
+
+/** A document's address under its project's (F97); once the document shows, the bar holds its item's link. */
 export function documentAddress(projectId: string, documentId: string): string {
   return `${projectAddress(projectId)}/documents/${documentId}`;
 }

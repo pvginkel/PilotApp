@@ -8,16 +8,19 @@
  * that showed before it; Done closes its tab; Esc closes none; a tab has no maximize, backdrop or
  * cross. An attachment is a tab of its own, its document a link in its head. Each tab keeps its
  * scroll while another shows, the timeline's included. The address follows the tab showing, a
- * tab's change replacing the browser's entry, and a document's address reached cold opens its
- * tab. A draft's first tab is its definition chat. Each project's line, its tab showing and the
- * order the tabs showed in are kept in the browser (F133): after a reload the line is as it was
- * left, the project's own address shows its timeline beside it, and its row in the list, the
+ * tab's change replacing the browser's entry, an item's document's tab at the item's link
+ * (F185.4), and a document's address reached cold opens its tab, the bar then holding that link.
+ * A draft's first tab is its definition chat. Each project's line, its tab showing and the order
+ * the tabs showed in are kept in the browser (F133): after a reload the line is as it was left, a
+ * document's reload landing on the timeline at its item, the document's tab one press away, the
+ * project's own address shows its timeline beside it, and its row in the list, the
  * narrow width's drawer's too, but not a phone's home's, brings back the tab it was left on, at the tab's address in the entry's place, but
  * the row of the project on screen, which goes to the project's own address (F1.6), in the entry's
  * place too, so that Back leaves the project (P-225). A tab is kept by its path within the project,
  * and one a browser kept by its address still opens, at the project's own (P-261).
  */
 
+import type { Page } from '@playwright/test';
 import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
@@ -33,6 +36,10 @@ const card = (title: string) => `---\ntitle: ${title}\n---\n\n${WORDS(160)}\n\n#
 const LONG_TEXT = (title: string) =>
   `---\ntitle: ${title}\n---\n\n${Array.from({ length: 40 }, (_, index) => `Paragraph ${index + 1} of ${title}.`).join('\n\n')}\n`;
 const NOTES: AttachedFile = { title: 'Tent notes', filename: 'tent-notes.md', content_type: 'text/markdown', content: '# The tents we looked at\n' };
+
+/** The order the project's tabs last showed in, as the browser keeps its line (F133). */
+const seenOf = (page: Page, projectId: string) =>
+  page.evaluate((id) => (JSON.parse(localStorage.getItem('pilot')!) as { lines: Record<string, { seen: string[] }> }).lines[id]?.seen, projectId);
 
 test.describe('Documents in tabs', () => {
   test('a document opens as a tab in the timeline’s place, the side panel beside it, under the tab line, the head’s last row: the timeline first, a tab per document in the order opened, one already open showing its tab', async ({
@@ -54,7 +61,7 @@ test.describe('Documents in tabs', () => {
     const feed = (await timeline.root.boundingBox())!;
 
     await timeline.item(trip).card.open.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(docTabs.first).toHaveText('Timeline');
     await expect(docTabs.first).toHaveAttribute('aria-selected', 'false');
     expect(await docTabs.keys()).toEqual([`document ${trip}`]);
@@ -98,7 +105,7 @@ test.describe('Documents in tabs', () => {
     await expect(overlay.title).toHaveText('The trip');
 
     await docTabs.document(route).show.click();
-    await expect(page).toHaveURL(documentAddress(id, route));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, route)));
     await expect(overlay.title).toHaveText('The route');
   });
 
@@ -128,7 +135,7 @@ test.describe('Documents in tabs', () => {
     await docTabs.document(d).show.click();
     await docTabs.document(b).show.click();
     await docTabs.document(b).close.click();
-    await expect(page).toHaveURL(documentAddress(id, d));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, d)));
     await expect(overlay.title).toHaveText('Delta');
     expect(await docTabs.keys()).toEqual([a, c, d, e].map((each) => `document ${each}`));
     // The cross took its tab away under the focus: the tab showing has it.
@@ -145,7 +152,7 @@ test.describe('Documents in tabs', () => {
     await docTabs.document(d).show.click();
     for (const each of [a, e]) await docTabs.document(each).root.click({ button: 'middle' });
     expect(await docTabs.keys()).toEqual([`document ${d}`]);
-    await expect(page).toHaveURL(documentAddress(id, d));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, d)));
     await expect(overlay.title).toHaveText('Delta');
 
     await docTabs.document(d).close.click();
@@ -184,7 +191,7 @@ test.describe('Documents in tabs', () => {
     await expect(overlay.backdrop).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(overlay.root).toBeVisible();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
 
     await overlay.blockAt('D1').option('Tunnel').click();
     // One press that writes at a time (F148): the next waits for this one's answer.
@@ -198,7 +205,7 @@ test.describe('Documents in tabs', () => {
     await expect(timeline.item(trip).root).toHaveAttribute('data-state', 'done');
   });
 
-  test('the address follows the tab showing, each change replacing the browser’s entry, so that Back leaves the project; a document’s address reached cold opens its tab', async ({
+  test('the address follows the tab showing, each change replacing the browser’s entry, so that Back leaves the project, an item’s document’s tab at the item’s link; a document’s address reached cold opens its tab, the bar then holding the link', async ({
     page,
     people,
     projects,
@@ -214,12 +221,12 @@ test.describe('Documents in tabs', () => {
     await timeline.open(id);
 
     await timeline.item(trip).card.open.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await docTabs.first.click();
     await expect(page).toHaveURL(projectAddress(id));
     await timeline.item(route).card.open.click();
     await docTabs.document(trip).show.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     // A segment of a card opens its document at the block's address, its tab showing.
     await docTabs.first.click();
     await timeline.item(route).segment('D1').click();
@@ -233,6 +240,7 @@ test.describe('Documents in tabs', () => {
     await page.goto(documentAddress(id, route));
     await expect(docTabs.document(route).show).toHaveAttribute('aria-selected', 'true');
     await expect(overlay.title).toHaveText('The route');
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, route)));
   });
 
   test('each tab keeps its scroll while another shows, the timeline’s included; one closed and opened again starts at its top', async ({
@@ -387,7 +395,7 @@ test.describe('Documents in tabs', () => {
     await expect(overlay.back).toHaveCount(0);
     await expect(overlay.documentLink).toHaveAttribute('title', 'Open the document');
     await overlay.documentLink.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(docTabs.document(trip).show).toHaveAttribute('aria-selected', 'true');
     expect(await docTabs.keys()).toEqual([`document ${trip}`, `attachment ${notes}`]);
 
@@ -504,7 +512,7 @@ test.describe('Documents in tabs', () => {
 });
 
 test.describe('Each project’s line kept in the browser', () => {
-  test('after a reload the line is as it was left, its tab showing and the order the tabs showed in with it; the project’s own address in a fresh page shows its timeline, the line beside it', async ({
+  test('after a reload the line is as it was left and the order the tabs showed in with it, a document’s reload landing on the timeline at its item, its tab one press away; the project’s own address in a fresh page shows its timeline, the line beside it', async ({
     page,
     people,
     projects,
@@ -528,14 +536,23 @@ test.describe('Each project’s line kept in the browser', () => {
     await docTabs.document(a).show.click();
     await docTabs.document(b).show.click();
 
+    const bravo = await projects.linkAt(documentAddress(id, b));
+    await expect(page).toHaveURL(bravo);
     await page.reload();
-    await expect(page).toHaveURL(documentAddress(id, b));
-    await expect(overlay.title).toHaveText('Bravo');
-    // The line is drawn once the project's head is read, which may land after the document.
-    await expect(docTabs.document(b).show).toHaveAttribute('aria-selected', 'true');
+    // The reload lands on the timeline at the item, the timeline put first in the order kept.
+    await expect(page).toHaveURL(bravo);
+    await expect(timeline.item(b).root).toHaveClass(/\bfresh\b/);
+    await expect(overlay.root).toHaveCount(0);
+    await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
     expect(await docTabs.keys()).toEqual([a, b, c].map((each) => `document ${each}`));
+    await expect.poll(() => seenOf(page, id)).toEqual(['timeline', ...[b, a, c].map((each) => `document ${each}`)]);
+    await docTabs.document(b).show.click();
+    await expect(overlay.title).toHaveText('Bravo');
+    await expect(page).toHaveURL(bravo);
     await docTabs.document(b).close.click();
-    await expect(page).toHaveURL(documentAddress(id, a));
+    await expect(page).toHaveURL(projectAddress(id));
+    await expect(overlay.root).toHaveCount(0);
+    await docTabs.document(a).show.click();
     await expect(overlay.title).toHaveText('Alpha');
 
     await page.goto(projectAddress(id));
@@ -544,7 +561,7 @@ test.describe('Each project’s line kept in the browser', () => {
     expect(await docTabs.keys()).toEqual([a, c].map((each) => `document ${each}`));
     // The timeline showed last: closing a goes back to it, then closing c too.
     await docTabs.document(a).show.click();
-    await page.reload();
+    await expect(overlay.title).toHaveText('Alpha');
     await docTabs.document(a).close.click();
     await expect(page).toHaveURL(projectAddress(id));
     await docTabs.document(c).close.click();
@@ -584,20 +601,20 @@ test.describe('Each project’s line kept in the browser', () => {
     await expect(docTabs.document(c).show).toHaveAttribute('aria-selected', 'true');
 
     await projectList.tab(first).click();
-    await expect(page).toHaveURL(documentAddress(one, a));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(one, a)));
     await expect(overlay.title).toHaveText('Alpha');
     expect(await docTabs.keys()).toEqual([a, b].map((each) => `document ${each}`));
     await expect(docTabs.document(a).show).toHaveAttribute('aria-selected', 'true');
     // The project's own address took no entry: Back is the other project, as it was left.
     await page.goBack();
-    await expect(page).toHaveURL(documentAddress(other, c));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(other, c)));
     await expect(overlay.title).toHaveText('Charlie');
     expect(await docTabs.keys()).toEqual([`document ${c}`]);
 
     // Left on its timeline, a project's row shows its timeline, its line beside it.
     await docTabs.first.click();
     await projectList.tab(first).click();
-    await expect(page).toHaveURL(documentAddress(one, a));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(one, a)));
     await expect(overlay.title).toHaveText('Alpha');
     await projectList.tab(second).click();
     await expect(page).toHaveURL(projectAddress(other));
@@ -607,7 +624,7 @@ test.describe('Each project’s line kept in the browser', () => {
     // In a fresh page too, from what the browser keeps.
     await page.reload();
     await projectList.tab(first).click();
-    await expect(page).toHaveURL(documentAddress(one, a));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(one, a)));
     await expect(overlay.title).toHaveText('Alpha');
   });
 
@@ -627,7 +644,7 @@ test.describe('Each project’s line kept in the browser', () => {
     await page.goto('/profile');
     await timeline.open(id);
     await timeline.item(a).card.open.click();
-    await expect(page).toHaveURL(documentAddress(id, a));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, a)));
     await expect(overlay.title).toHaveText('Alpha');
     const entries = await page.evaluate(() => history.length);
 
@@ -684,10 +701,10 @@ test.describe('Each project’s line kept in the browser', () => {
     });
 
     await docTabs.document(b).show.click();
-    await expect(page).toHaveURL(documentAddress(id, b));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, b)));
     await expect(overlay.title).toHaveText('Bravo');
     await docTabs.document(a).show.click();
-    await expect(page).toHaveURL(documentAddress(id, a));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, a)));
     await expect(overlay.title).toHaveText('Alpha');
     const went = await page.evaluate(() => (window as unknown as { went: string[] }).went);
     expect(went.filter((each) => each.includes(id))).toEqual([]);
@@ -757,7 +774,7 @@ test.describe('Each project’s line at the narrow width', () => {
     await expect(docTabs.root).toHaveCount(0);
     await shell.drawerToggle.click();
     await projectList.tab(first).click();
-    await expect(page).toHaveURL(documentAddress(one, a));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(one, a)));
     await expect(overlay.title).toHaveText('Alpha');
     await expect(docTabs.document(a).show).toHaveAttribute('aria-selected', 'true');
   });

@@ -253,7 +253,7 @@ test.describe('A registered document', () => {
       await expect(item.open).toHaveCount(0);
       await expect(item.lineDiscuss).toHaveCount(0);
       await item.lineKind.tap();
-      await expect(page).toHaveURL(documentAddress(project, survey));
+      await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, survey)));
       await expect(overlay.discuss).toBeVisible();
       await expect(item.lineMenu).toHaveCount(0);
     });
@@ -422,7 +422,7 @@ test.describe('A registered document', () => {
     await expect(item.card.readTime).toHaveCount(0);
     await expect(item.card.summary).toHaveCount(0);
     await item.card.open.click();
-    await expect(page).toHaveURL(documentAddress(project, survey));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, survey)));
     await expect(overlay.title).toHaveText('survey.md');
     await expect(overlay.failed).toHaveText('The document did not load.');
     await expect(overlay.strip.root).toHaveCount(0);

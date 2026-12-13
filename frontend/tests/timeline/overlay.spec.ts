@@ -100,7 +100,7 @@ test.describe('A document’s address', () => {
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text });
     await overlay.open(id, trip);
 
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.root).toBeVisible();
     await expect(timeline.item(trip).root).toBeAttached();
     await expect(projectList.tab(name)).toHaveAttribute('aria-current', 'page');
@@ -332,7 +332,7 @@ test.describe('A done line’s Open', () => {
     await expect(open).toHaveAttribute('href', documentAddress(id, notes));
     await line.hover();
     await open.click();
-    await expect(page).toHaveURL(documentAddress(id, notes));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, notes)));
     await expect(overlay.title).toHaveText('Packing notes');
     await expect(overlay.document).toHaveText('We leave on Friday.');
     await expect(overlay.doneChip).toHaveText('Done');
@@ -452,7 +452,7 @@ test.describe('Esc over a document’s tab', () => {
     await expect(overlay.root).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(overlay.root).toBeVisible();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
   });
 });
 

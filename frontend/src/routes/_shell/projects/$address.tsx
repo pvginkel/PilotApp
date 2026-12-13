@@ -6,8 +6,9 @@
  * link of Pilot's or one of today's addresses by id, lands as `use-landing.ts` reads it, the bar
  * then holding the thing's full link (F185.6). Under it an item's address, under `items/` or
  * `inbox/`, and under that a block's, open the timeline at the item or the block, and a document's opens
- * the document (F97), as a block's does where its document is a card, at the block (F33), and the
- * address under a document's of the box of Pilot's questions to its writer at the box (F52.2). An
+ * the document (F97), as a block's does where its document is a card, at the block (F33), the
+ * document's own address giving way in the bar to its item's link, at which its entry shows it but
+ * a reload lands on the timeline at the item (`use-landing.ts`), and the address under a document's of the box of Pilot's questions to its writer at the box (F52.2). An
  * attachment's address under an item's or a document's opens it (F28.5), and under the project's,
  * by its path or its id, wherever it hangs, a draft's material hung on nothing (F36.6). The
  * handbook's address, the journal's and the project document's, `project` or `project-document`,
@@ -61,7 +62,7 @@ import { DocTabContext, tabLeftOn, TabMovesContext, useDocTabs } from '@/hooks/u
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
 import { DraftBlockContext, goToDraftBlock, useDraftLanding } from '@/hooks/use-draft-place';
 import { useEstimates } from '@/hooks/use-estimates';
-import { DRAFT_BLOCK, useLanding, useLinkInBar } from '@/hooks/use-landing';
+import { DRAFT_BLOCK, useItemDocument, useLanding, useLinkInBar } from '@/hooks/use-landing';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { usePanel } from '@/hooks/use-panel';
 import { isPhone, usePhone } from '@/hooks/use-phone';
@@ -119,9 +120,10 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
   // Off a phone the session log's address, and a conversation's, names no tab: the one under it is the line's last.
   const under = phone || (sessionId === undefined && conversationId === undefined) ? null : tabLeftOn(projectId);
   const pathname = under === null ? at : addressUnder(address, under.path);
-  const { route, documentId, params } = shownAt(router, pathname);
-  const landing = useLanding(projectId, address, route, pathWithin(pathname), params);
+  const { route, documentId: documentAt, params } = shownAt(router, pathname);
+  const landing = useLanding(projectId, address, route, pathWithin(pathname), params, useItemDocument(at));
   const { itemId, blockId, attachmentId, draftBlock } = landing;
+  const documentId = landing.document ?? documentAt;
   const draft = data?.state === 'draft';
   const addressed = useTimelineItem(projectId, blockId === undefined ? undefined : itemId);
   const box = route === '/_shell/projects/$address/documents/$documentId/clarification';

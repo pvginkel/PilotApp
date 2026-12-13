@@ -221,7 +221,7 @@ test.describe('A done line’s title', () => {
     await expect(link).toHaveAttribute('data-testid', 'timeline.line.title');
     await expect(link).toHaveAttribute('title', 'Which tent?');
     await item.lineTitle.click();
-    await expect(page).toHaveURL(documentAddress(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     await expect(docTabs.document(decision).root).toBeVisible();
     await expect(page.locator('[data-testid="overlay"][role="tabpanel"]')).toBeVisible();
 
@@ -229,7 +229,7 @@ test.describe('A done line’s title', () => {
     await expect(page).toHaveURL(projectAddress(id));
     await item.lineTitle.focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(documentAddress(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     await expect(docTabs.document(decision).root).toBeVisible();
   });
 

@@ -156,7 +156,7 @@ test.describe('Attachments', () => {
     await overlay.documentLink.hover();
     expect(await overlay.documentLink.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe('underline');
     await overlay.documentLink.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.title).toHaveText('The trip');
     await expect(overlay.summary).toHaveText(SUMMARY);
     await expect(overlay.documentLink).toHaveCount(0);

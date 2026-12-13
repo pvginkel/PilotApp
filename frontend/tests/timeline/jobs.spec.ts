@@ -441,7 +441,7 @@ test.describe('Pilot’s job in what opens', () => {
     await sessionLog.close.click();
 
     await docTabs.document(document).show.click();
-    await expect(page).toHaveURL(documentAddress(project, document));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, document)));
     await expect(overlay.title).toHaveText('The route');
     const job = overlay.job;
     await expect(job.root).toHaveAttribute('data-form', 'running');
@@ -464,7 +464,7 @@ test.describe('Pilot’s job in what opens', () => {
     expect(await box(sessionLog.overlay)).toEqual(overTimeline);
     await sessionLog.close.click();
     await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(documentAddress(project, document));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, document)));
     await expect(overlay.title).toHaveText('The route');
 
     await overlay.undo.click();
@@ -596,7 +596,7 @@ test.describe('Pilot’s job in what opens on a phone', () => {
     await expect(page).toHaveURL(sessionLogAddress(project, jobId));
     await expect(sessionLog.item).toHaveText(NEXT);
     await overlay.back.tap();
-    await expect(page).toHaveURL(documentAddress(project, document));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, document)));
     await expect(overlay.title).toHaveText('The route');
     await expect(job.root).toHaveAttribute('data-form', 'running');
   });

@@ -173,7 +173,7 @@ test.describe('A larger document', () => {
     await timeline.open(id);
 
     await timeline.item(trip).card.open.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.title).toHaveText('The long trip');
     await expect(overlay.summary).toHaveText(SUMMARY);
     // Pilot's deferral is its section's line (F31.5).

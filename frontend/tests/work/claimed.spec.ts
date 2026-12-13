@@ -452,7 +452,7 @@ test.describe('A claimed action', () => {
     // Read-only in its tab; the strip's link opens the other document's beside it.
     await expect(docTabs.document(document).show).toHaveAttribute('aria-selected', 'true');
     await overlay.strip.link.click();
-    await expect(page).toHaveURL(documentAddress(project, asking));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, asking)));
     await expect(overlay.title).toHaveText(ASK_TITLE);
     await expect(overlay.strip.root).toHaveCount(0);
     expect(await docTabs.keys()).toEqual([`document ${document}`, `document ${asking}`]);
@@ -484,7 +484,7 @@ test.describe('A claimed action', () => {
     await overlay.cancel.links.click({ force: true });
     await expect(ask.root).toHaveCount(0);
     await expect(overlay.cancel.button).toBeFocused();
-    await expect(page).toHaveURL(documentAddress(project, asking));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, asking)));
     expect((await projects.item(project, asking)).done).toBeNull();
     expect((await projects.item(project, document)).pilots_work?.doing).toBe('waiting_on_answer');
 

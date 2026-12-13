@@ -2,8 +2,9 @@
  * An item on a phone (F94.2, F13.9). Its address opens the project's Timeline tab at the item, as
  * off a phone: its top at the top of the view and flashed, its option rows a thumb's height and
  * Other's console kept above the keyboard while it is typed in, answered in place; a notification's
- * link reached cold lies over the home, and so does an item's address gone to from the project's
- * screen, a quote's chip on the Chat tab and a claimed action's link among them. A block's address
+ * link reached cold lies over the home, and an item's address followed on the project's screen, a
+ * quote's chip on the Chat tab and a claimed action's link among them, goes back to the Timeline's
+ * entry and takes its place, so that Back past the home leaves the app (F98.5). A block's address
  * opens the Timeline tab at the block, its section's heading at the top of the view, or a card's
  * document at it; one naming no item leaves the Timeline at its end. A done line shows Undo alone
  * among its actions, and a tap on it opens its view, whose head carries Discuss, its title the way
@@ -52,6 +53,8 @@ const ROTATING = 'Rotating the CI token';
 const CUT_OVER_PATH = '/work/Example/cut-over.md';
 const CUT_OVER = '# The cut-over\n\n```action id=A1\nanswer: Pilot does it\nby: agent\nat: 2026-10-20T09:00:00Z\n```\n\n```decision id=D1\noptions:\n  - Friday\n  - Monday\n```\n';
 const PHONE = { width: 390, height: 844 };
+/** A page of the app's origin outside the app. */
+const OUTSIDE = '/manifest.json';
 const NOTICE = 'A notice that takes\n\na few lines\n\nof the timeline.\n';
 
 /** Enough notices after what is placed that a jump to it can put it at the top of the view. */
@@ -132,7 +135,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(item.said).toHaveText('Tunnel');
 
     await item.lineTitle.tap();
-    await expect(page).toHaveURL(documentAddress(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     await expect(overlay.discuss).toBeVisible();
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
@@ -233,7 +236,41 @@ test.describe('An item’s address on a phone', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('a claimed action’s link goes to the work item that does it on the Timeline, flashed', async ({
+  test('an item’s address followed from the Chat tab, a quote’s chip, takes the place of the Timeline’s entry: Back shows the home, and Back past the home leaves the app, never showing the project again', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    overlay,
+    chat,
+    chats,
+    phoneTabs,
+    shell,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Followed'), members: [me.handle!] });
+    const decision = await projects.place(id, { kind: 'decision', title: 'Which shelter?', text: DECISION });
+    await notices(projects, id);
+    await chats.start(id, `<quoted_item id="${decision}">Which shelter?</quoted_item id="${decision}"> Still open?`);
+    // A page outside the app, which Back past the home shows.
+    await page.goto(OUTSIDE);
+    await timeline.open(id);
+
+    await phoneTabs.tab('chat').tap();
+    await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
+    await chat.quotes.first().tap();
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, decision)));
+    await expect(overlay.root).toHaveCount(0);
+    await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
+    await expect(timeline.item(decision).root).toHaveClass(/\bfresh\b/);
+    await page.goBack();
+    await expect(page).toHaveURL('/');
+    await expect(shell.home).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(OUTSIDE);
+  });
+
+  test('a claimed action’s link goes to the work item that does it on the Timeline, flashed, in the Timeline’s entry’s place', async ({
     page,
     people,
     projects,
@@ -255,6 +292,7 @@ test.describe('An item’s address on a phone', () => {
     await expect.poll(async () => (await projects.item(id, document)).awaiting_read).toBe(false);
     await passed();
     const rotating = await projects.startWork(id, { title: ROTATING, brief: 'Rotate the CI token.', cwd: '/work/Example', claims: [`${document}/A1`] });
+    await page.goto(OUTSIDE);
     await timeline.open(id);
 
     await timeline.item(document).blockAt('A1').held.pilots.tap();
@@ -265,6 +303,8 @@ test.describe('An item’s address on a phone', () => {
     await expect(timeline.item(rotating).root).toBeInViewport();
     await page.goBack();
     await expect(page).toHaveURL('/');
+    await page.goBack();
+    await expect(page).toHaveURL(OUTSIDE);
   });
 });
 
@@ -443,7 +483,7 @@ test.describe('A done line on a phone', () => {
     await expect(item.lineDiscuss).toHaveCount(0);
 
     await item.said.tap();
-    await expect(page).toHaveURL(documentAddress(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     await expect(overlay.discuss).toBeVisible();
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);
@@ -480,7 +520,7 @@ test.describe('A done line on a phone', () => {
     await expect(link).toHaveAttribute('href', documentAddress(id, decision));
     await item.lineTitle.focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(documentAddress(id, decision));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, decision)));
     await expect(overlay.discuss).toBeVisible();
     await overlay.back.tap();
     await expect(overlay.root).toHaveCount(0);

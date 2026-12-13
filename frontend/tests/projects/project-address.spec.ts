@@ -37,7 +37,7 @@ test.describe("A project's address", () => {
     await expect(page).toHaveURL(projectAddress(id));
 
     await page.goto(`/projects/${id}/documents/${trip}`);
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     await expect(overlay.title).toHaveText('The trip');
     await expect(projectHead.name).toHaveText(name);
   });
@@ -93,7 +93,7 @@ test.describe("A project's address", () => {
     await timeline.open(id);
     await panel.documentsTab.click();
     await panel.document(trip).root.click();
-    await expect(page).toHaveURL(documentAddress(id, trip));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, trip)));
     // The address changes before the document's screen is drawn, and the line is kept as it draws.
     await expect(docTabs.document(trip).show).toHaveAttribute('aria-selected', 'true');
     await chat.tab.click();

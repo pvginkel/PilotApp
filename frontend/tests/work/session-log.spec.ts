@@ -1105,7 +1105,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     expect(below).not.toBeNull();
     await timeline.item(below!).card.open.click();
     await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(documentAddress(project, below!));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, below!)));
   });
 
   test('lies over the tab showing, which keeps its place in the line, in the same place as over the timeline; closing it shows the tab again at its address; another project closes it, and the row brings back the tab under it', async ({
@@ -1151,7 +1151,7 @@ test.describe('Off a phone, the session log’s popover', () => {
 
     await page.keyboard.press('Escape');
     await expect(sessionLog.overlay).toHaveCount(0);
-    await expect(page).toHaveURL(documentAddress(project, packing));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, packing)));
     await expect(tab.getByTestId('overlay.title')).toHaveText('Packing');
 
     await page.goto(sessionLogAddress(project, work));
@@ -1161,7 +1161,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     await expect(projectHead.name).toHaveText(otherName);
     await expect(sessionLog.overlay).toHaveCount(0);
     await projectList.tab(name).click();
-    await expect(page).toHaveURL(documentAddress(project, packing));
+    await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, packing)));
     await expect(tab.getByTestId('overlay.title')).toHaveText('Packing');
     await expect(sessionLog.overlay).toHaveCount(0);
   });

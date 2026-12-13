@@ -393,7 +393,7 @@ test.describe('A section Pilot settled in the overlay', () => {
     await timeline.open(id);
 
     await timeline.item(trip).lineTitle.click();
-    await expect(page).toHaveURL(`${projectAddress(id)}/documents/${trip}`);
+    await expect(page).toHaveURL(await projects.linkAt(addressOf(id, trip)));
     await expect(overlay.doneChip).toHaveText('Done');
     await expect(overlay.settled).toHaveCount(1);
     await expect(overlay.settledLines).toHaveCount(2);
