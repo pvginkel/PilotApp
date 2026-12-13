@@ -70,6 +70,10 @@ _SEQ = re.compile(r"(?P<seq>[1-9][0-9]{0,8})(?:-.*)?", re.DOTALL)
 """An item's segment: its number, within a PostgreSQL `integer`'s range,
 then any words."""
 _BATCH = re.compile(r"[1-9][0-9]{0,8}")
+_ID = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE
+)
+"""An id as an address by id writes it."""
 
 _FENCE_LINE = re.compile(r"^ {0,3}(?:`{3,}|~{3,}).*$", re.MULTILINE)
 _LINE_MARK = re.compile(
@@ -319,12 +323,13 @@ def _asked(segments: tuple[str, ...]) -> _At | None:
 
 
 def _item_at(key: str) -> _ItemAt | None:
-    """An item's segment read: its number, or its id."""
+    """An item's segment read: its id, as the API writes one, else its
+    number then any words. The id first: one whose first part is digits
+    reads as a number too."""
+    if _ID.fullmatch(key):
+        return _ItemAt(uuid.UUID(key))
     seq = _SEQ.fullmatch(key)
-    if seq is not None:
-        return _ItemAt(int(seq["seq"]))
-    item_id = as_id(key)
-    return None if item_id is None else _ItemAt(item_id)
+    return None if seq is None else _ItemAt(int(seq["seq"]))
 
 
 class _Found:

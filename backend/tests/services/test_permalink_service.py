@@ -3,6 +3,7 @@ stands, many links in one read (F185.1, F185.2, F186.3, F186.4; DB decision
 98, 691, 694 to 697)."""
 
 import json
+import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -643,6 +644,28 @@ class TestAddresses:
             _link("/project"),
             _link(),
         ]
+
+    def test_an_id_whose_first_part_is_digits_names_its_item_not_a_number(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        camp: Project,
+        project_session: models.Session,
+    ) -> None:
+        wait = Item(
+            id=uuid.UUID("74559527-303a-4b90-9dfc-3a2334de26c9"),
+            project_id=camp.id,
+            seq=2,
+            kind_code="timed_wait",
+            title="The site opens",
+            created_by_session_id=project_session.id,
+        )
+        session.add(wait)
+        session.flush()
+
+        thing = _thing(container, _link(f"/items/{wait.id}"))
+
+        assert thing.link == _link("/items/2-the-site-opens")
 
     def test_an_id_names_a_thing_of_the_links_own_project_alone(
         self, container: ServiceContainer, session: DbSession, camp: Project
