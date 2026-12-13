@@ -93,7 +93,8 @@ export function PilotReply({
   liveFrom: number | null;
   streamed?: ReadonlySet<number>;
 }) {
-  const said = useFullLinks(turn.steps.flatMap((step) => (step.kind === 'text' ? [step.text.trim()] : [])).join('\n\n'));
+  // Read for the copy once the turn has ended, which alone shows it: a link still streaming is no link yet.
+  const said = useFullLinks(turn.state === 'running' ? '' : turn.steps.flatMap((step) => (step.kind === 'text' ? [step.text.trim()] : [])).join('\n\n'));
   return (
     <div className="flex min-w-0 flex-col" data-testid="chat.pilot">
       <ReplyBody turn={turn} phantom={phantom} liveFrom={liveFrom} streamed={streamed} />
