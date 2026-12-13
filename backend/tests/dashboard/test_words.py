@@ -17,6 +17,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.dashboard import counts
 from app.dashboard.rows import Color, ColorValue
 from app.dashboard.series import Band
 from app.dashboard.state import RatioKey, Simple
@@ -547,6 +548,21 @@ class TestNotes:
             f'Model "{unused}". The nearest that would: model:{OPUS}.'
         )
 
+    def test_none_for_a_value_past_the_first_values_listed(
+        self,
+        service: WordsService,
+        worked: Record,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        every = _words(service, "t=all&by=psession").rows
+        least = next(row for row in reversed(every) if not row.token.endswith(":~"))
+        assert least is not every[0]
+        monkeypatch.setattr(counts, "VALUES", 1)
+
+        found = _words(service, f"t=all&by=psession&c={least.token}")
+
+        assert [one for one in found.notes if one.startswith("c=")] == []
+
     def test_a_measures_filter_too_and_none_where_none_is_near(
         self, service: WordsService, worked: Record
     ) -> None:
@@ -703,6 +719,28 @@ class TestCapped:
             "color: 2 of its values told, the smallest, past the answer's 100 bytes",
             "things: the rows the things asked for named from rank 6 on, 1 of "
             "them, past the answer's 100 bytes",
+        )
+
+    def test_then_the_markers_the_earliest_first(self, found: ViewInWords) -> None:
+        markers = tuple(
+            MarkerWords("claude-code version", NOW + timedelta(days=day), f"2.1.{day}")
+            for day in range(3)
+        )
+
+        cut = capped(
+            replace(found, markers=markers),
+            201,
+            lambda one: self._size(one) + len(one.markers or ()),
+        )
+
+        assert [row.rank for row in cut.rows] == [4, 6]
+        assert cut.color is not None and cut.color.values == ()
+        assert cut.markers == markers[2:]
+        assert cut.cut == (
+            "rows: the leading rows from rank 1 on, 3 of them, past the answer's "
+            "201 bytes",
+            "color: 2 of its values told, the smallest, past the answer's 201 bytes",
+            "markers: the 2 earliest, past the answer's 201 bytes",
         )
 
     def test_a_leading_row_named_between_those_cut_is_named_as_kept(

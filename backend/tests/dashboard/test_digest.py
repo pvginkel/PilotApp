@@ -303,6 +303,14 @@ class TestNow:
         run = now.runs[0]
         assert run.steps is not None
         assert run.steps.since == now.since
+        started = session.scalar(
+            select(models.ProgressStep.started_at).where(
+                models.ProgressStep.work_id == worked.work.id,
+                models.ProgressStep.code == "running",
+            )
+        )
+        assert started is not None
+        assert now.since == started.astimezone(ZONE)
         assert run == RunNow(
             token=f"psession:{worked.work.id}",
             name="#1 Scale the recipes",
@@ -644,6 +652,23 @@ class TestFigures:
         keys = [one.key for one in digest.figures.figures]
         assert keys[-2:] == ["calls.count.psession", "cost.mean.psession"]
         assert all(one.project is None for one in digest.figures.figures)
+
+    @pytest.mark.usefixtures("peers")
+    def test_an_ended_thing_is_never_among_its_own_peers(
+        self, session: DbSession, service: DigestService, kitchen: Labelled
+    ) -> None:
+        kitchen.course.ended_at = _at(8)
+        session.flush()
+
+        digest = service.read(
+            f"course:{kitchen.course.id}", sections=("figures", "problems")
+        )
+
+        cost = _figure(digest, "cost.sum")
+        assert cost.project is not None and cost.every is not None
+        assert (cost.project.baseline.count, cost.every.baseline.count) == (2, 3)
+        assert digest.problems is not None
+        assert digest.problems.over == "3 ended Course of the role cook"
 
     def test_the_labellers_own_measures_where_the_thing_has_them(
         self, service: DigestService, kitchen: Labelled

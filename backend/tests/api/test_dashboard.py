@@ -1695,6 +1695,22 @@ class TestDigest:
         assert body["cut"][0].endswith(", past the answer's 2000 bytes")
         assert len(json.dumps(body, separators=(",", ":")).encode()) <= 2000
 
+    @pytest.mark.parametrize("asked", [{"sections": "trouble"}, {"gap_min": 0}])
+    def test_a_section_there_is_not_or_no_gap_is_refused_for_a_thing_there_is(
+        self,
+        client: FlaskClient,
+        session: DbSession,
+        worked: Record,
+        asked: dict[str, object],
+    ) -> None:
+        course = labelled(session, worked).course
+
+        response = client.get(
+            DIGEST, query_string={"thing": f"course:{course.id}", **asked}
+        )
+
+        assert response.status_code == 400
+
     def test_a_gap_past_what_a_duration_holds_is_refused(
         self, client: FlaskClient, session: DbSession, worked: Record
     ) -> None:

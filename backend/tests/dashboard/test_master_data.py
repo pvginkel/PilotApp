@@ -338,6 +338,19 @@ class TestTime:
             '"d2", "d7" or "l8"?',
         )
 
+    @pytest.mark.usefixtures("weeks", "worked")
+    def test_a_values_key_decoded_finds_the_value_its_token_writes_encoded(
+        self, service: MasterDataService
+    ) -> None:
+        found = _part(
+            service, "values", dimension="qweek", keys=["2026-11-12T09:30:00Z"]
+        )
+
+        assert [one.token for one in found.values or ()] == [
+            "qweek:2026-11-12T09%3A30%3A00Z"
+        ]
+        assert found.notes == ()
+
     @pytest.mark.usefixtures("weeks")
     def test_a_weeks_key_as_a_state_writes_it_or_decoded(
         self, service: MasterDataService

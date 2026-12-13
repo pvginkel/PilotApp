@@ -198,6 +198,18 @@ class TestAWorkItemsRun:
         assert service.find("#12", project=folder).things == (expected,)
         assert service.find("13").things == ()
 
+    def test_the_one_its_number_names_whole_before_a_thing_that_holds_it(
+        self, session: DbSession, service: SearchService, worked: Record
+    ) -> None:
+        _work_item(session, worked)
+        worked.project.name = "Recipe box 12"
+        session.flush()
+
+        assert _tokens(service.find("12"))[:2] == [
+            f"psession:{worked.work.id}",
+            f"project:{worked.project.id}",
+        ]
+
     def test_a_chat_by_its_kind(self, service: SearchService, worked: Record) -> None:
         (found,) = service.find("project chat").things
 
@@ -317,6 +329,24 @@ class TestAtMostTen:
 
         assert _tokens(found)[0] == f"menu:{whole.id}"
         assert (len(found.things), found.total) == (10, 12)
+
+    def test_a_whole_match_before_another_kinds_that_hold_the_words(
+        self, session: DbSession, service: SearchService, kitchen: Labelled
+    ) -> None:
+        menu = work_unit(session, "kitchen|Soup night", MENU)
+        bread = work_unit(session, "kitchen|Bread", MENU)
+        rolls = work_unit(
+            session, "kitchen|Dinner|Bread rolls", COURSE, part_of=kitchen.menu
+        )
+
+        assert _tokens(service.find("soup"))[:2] == [
+            f"course:{kitchen.course.id}",
+            f"menu:{menu.id}",
+        ]
+        assert _tokens(service.find("bread"))[:2] == [
+            f"menu:{bread.id}",
+            f"course:{rolls.id}",
+        ]
 
     def test_nothing_found_says_how_words_are_found(
         self, service: SearchService, kitchen: Labelled
