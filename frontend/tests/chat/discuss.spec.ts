@@ -281,6 +281,57 @@ test.describe('Discuss', () => {
     await controller.finish(chats.store, session, 'success', 'It is.');
   });
 
+  test('sets a chip apart from the words as Send writes them, none after `(` nor before what ends its link, one before a word typed against it; a pasted link to what is gone stays words', async ({
+    page,
+    context,
+    people,
+    projects,
+    controller,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.makeWithSession({
+      name: makeUnique('Spaced'),
+      members: [me.handle!],
+      tasks: [
+        { id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] },
+        { id: 't2', title: 'Cook', status: 'pending', notes: [] },
+      ],
+    });
+    await projects.savePlan(project, { tasks: [{ id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] }], notes: [] });
+    const decision = await projects.place(project, { kind: 'decision', title: 'Which tent?', text: DECISION });
+    const { link } = await projects.item(project, decision);
+    const gone = link.replace(/\/(items|inbox)\/.*$/, '/plan/t2');
+    await allowClipboard(context);
+    await timeline.open(project);
+    const paste = async (text: string) => {
+      await page.evaluate((text) => navigator.clipboard.writeText(text), text);
+      await page.keyboard.press('ControlOrMeta+V');
+    };
+
+    await chat.field.pressSequentially('See (');
+    await paste(link);
+    await page.keyboard.type(') now and ');
+    await paste(link);
+    await page.keyboard.type('too, not ');
+    await paste(gone);
+    await expect(chat.chips).toHaveCount(2);
+    const words = `See (${link}) now and ${link} too, not ${gone}`;
+    await chat.expectWords(words);
+
+    const opened = await chats.opening(project);
+    const sent = chat.acted('send');
+    await chat.send.click();
+    await sent;
+    const session = await opened();
+    const [started] = (await chats.list(project)).chats;
+    const send = (await projects.records(started!.id)).records.find((record) => record.kind === 'send')!;
+    expect(send).toMatchObject({ message: words });
+    await controller.finish(chats.store, session, 'success', 'Noted.');
+  });
+
   test('on an overlay’s head puts in what it shows: a document’s item, the handbook, the journal, the project document and an attachment; the session log’s popover has none', async ({
     people,
     projects,

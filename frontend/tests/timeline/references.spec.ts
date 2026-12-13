@@ -227,6 +227,31 @@ test.describe('A link of Pilot’s own', () => {
     await expect(references(timeline.item(font).root)).toHaveText(['Which font?', 'the font question']);
   });
 
+  test('to a block of the same document, `[D2](#D2)`, is the block’s name in a document’s tab, the project document and the draft too', async ({
+    people,
+    projects,
+    overlay,
+    projectHead,
+    panel,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Fonts'), members: [me.handle!] });
+    const font = await projects.place(id, { kind: 'document', title: 'The font', text: FONT });
+    await overlay.open(id, font);
+    await expect(references(overlay.root)).toHaveText(['Which font?', 'the font question']);
+
+    await projects.saveProjectDocument(id, 'draft', `# The plan\n\n${FONT}`);
+    await overlay.openProjectDocument(id, 'draft');
+    await expect(references(overlay.root)).toHaveText(['Which font?', 'the font question']);
+
+    const { id: draft } = await projects.makeDraft({ members: [me.handle!] });
+    await projects.saveProjectDocument(draft, 'draft', `# The plan\n\n${FONT}`);
+    const read = panel.readDraft();
+    await projectHead.open(draft);
+    await read;
+    await expect(references(panel.draft.root)).toHaveText(['Which font?', 'the font question']);
+  });
+
   test('to the dashboard, `[the dashboard](#dash)`, in a document opens the dashboard, never read as a block', async ({
     people,
     projects,
@@ -420,6 +445,15 @@ test.describe('A link of Pilot’s own', () => {
     await expect(title).toHaveText(LONG);
     await page.keyboard.press('Tab');
     await expect(title).toHaveText(FIREWOOD);
+
+    // The focus leaving the link takes it away, and so does a scroll under it.
+    await drawn.nth(2).blur();
+    await expect(pop).toHaveCount(0);
+    await drawn.nth(1).focus();
+    await page.keyboard.press('Tab');
+    await expect(title).toHaveText(FIREWOOD);
+    await timeline.root.evaluate((root) => root.dispatchEvent(new Event('scroll')));
+    await expect(pop).toHaveCount(0);
 
     // One at a time: the link under the mouse takes it from the one with the focus.
     await drawn.nth(0).hover();

@@ -110,26 +110,43 @@ export class ChatPage {
   }
 
   /**
-   * The field's text as Send writes it: its words, a line break a newline, a chip its link, set
-   * apart from the words by a space.
+   * The field's text as Send writes it (chat-field.tsx's `textOf`): its words, a line break a
+   * newline, a chip its link, a space before it but after white space or `(`, and one after it
+   * unless what follows ends the link; one line break at its end dropped.
    */
   words(): Promise<string> {
     return this.field.evaluate((field) => {
-      let text = '';
+      const pieces: (string | { link: string })[] = [];
+      const endsLine = () => {
+        const last = pieces.at(-1);
+        return last === undefined || (typeof last === 'string' && last.endsWith('\n'));
+      };
       const walk = (parent: Node) => {
         for (const child of Array.from(parent.childNodes)) {
-          if (child instanceof Text) text += child.data;
-          else if (child instanceof HTMLElement && child.dataset.link !== undefined) {
-            if (text !== '' && !/\s$/.test(text)) text += ' ';
-            text += child.dataset.link;
-          } else if (child.nodeName === 'BR') text += '\n';
+          if (child instanceof Text) pieces.push(child.data.replace(/\u00a0/g, ' '));
+          else if (child instanceof HTMLElement && child.dataset.link !== undefined) pieces.push({ link: child.dataset.link });
+          else if (child.nodeName === 'BR') pieces.push('\n');
           else {
-            if (child.nodeName === 'DIV' && text !== '' && !text.endsWith('\n')) text += '\n';
+            if (/^(DIV|P)$/.test(child.nodeName) && !endsLine()) pieces.push('\n');
             walk(child);
           }
         }
       };
       walk(field);
+      let text = '';
+      pieces.forEach((piece, index) => {
+        if (typeof piece === 'string') {
+          text += piece;
+          return;
+        }
+        if (text !== '' && !/[\s(]$/.test(text)) text += ' ';
+        text += piece.link;
+        const after = pieces
+          .slice(index + 1)
+          .map((each) => (typeof each === 'string' ? each : ' '))
+          .join('');
+        if (!/^[.,;:!?)]*(?:\s|$)/.test(after)) text += ' ';
+      });
       return text.endsWith('\n') ? text.slice(0, -1) : text;
     });
   }
