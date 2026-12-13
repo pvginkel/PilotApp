@@ -1970,7 +1970,7 @@
       "refusal": [
         "Cannot read the view because its state has 4 faults.",
         "- x=1: \"x\" is no part of a state.",
-        "- by=phases: \"phases\" is no dimension. By takes a part or an attribute; the catalogue's dimensions list them.",
+        "- by=phases: \"phases\" is no dimension. By takes a part or an attribute; describe_data(\"dimensions\") lists them.",
         "- m=cost.medain: \"medain\" is no aggregate. Did you mean \"median\" or \"mean\"? cost takes sum, median, mean, max and p90, and calls.count counts its fact's items.",
         "- rel=2: \"2\" is no switch. rel takes 1.",
         "A state reads <part>=<value>&…, its parts t, by, p, m, dr, c, b, col, o, d, sel, ig, it, call, f, rel, mk, dw, roll, lit, ev and z, as in t=qw&by=project&m=cost.sum.",
@@ -2038,7 +2038,7 @@
       "state": "by=projekt",
       "refusal": [
         "Cannot read the view because its state has 1 fault.",
-        "- by=projekt: \"projekt\" is no dimension. Did you mean \"project\"? By takes a part or an attribute; the catalogue's dimensions list them.",
+        "- by=projekt: \"projekt\" is no dimension. Did you mean \"project\"? By takes a part or an attribute; describe_data(\"dimensions\") lists them.",
         "A By reads by=<dimension>, as in by=project."
       ]
     },
@@ -2109,7 +2109,7 @@
       "state": "m=coast.sum&m=cost.count&m=turns.sum.call&m=cost.sum.events",
       "refusal": [
         "Cannot read the view because its state has 4 faults.",
-        "- m=coast.sum: \"coast\" is no figure. Did you mean \"cost\"? The catalogue's measures list the figures.",
+        "- m=coast.sum: \"coast\" is no figure. Did you mean \"cost\"? describe_data(\"measures\") lists the figures.",
         "- m=cost.count: count counts a fact's items, on its counting figure alone. cost takes sum, median, mean, max and p90, and calls.count counts its fact's items.",
         "- m=turns.sum.call: turns is a figure of Pilot turns, which have no call. turns takes the grains project, psession, pturn, sitting and conversation.",
         "- m=cost.sum.events: \"events\" is no grain. Did you mean \"event\"? cost takes the grains project, psession, pturn, sitting, conversation, call and work_unit.",
@@ -2189,7 +2189,7 @@
         "- dw=dots:some: \"some\" is no setting of dots. dots takes all, out or none.",
         "- roll=0,5: \"0,5\" is no length of the band. It takes two whole numbers above 0, the items it reads and the items before it draws.",
         "- lit=work: lit lights the color's values, and the view has no color. It takes col=<dimension> or col=token_kind beside it.",
-        "- ev=hook_errors: \"hook_errors\" is no kind of event. Did you mean \"hook_error\"? The catalogue's dimensions list the values of event_kind.",
+        "- ev=hook_errors: \"hook_errors\" is no kind of event. Did you mean \"hook_error\"? describe_data(\"values\", dimension=\"event_kind\") lists the kinds.",
         "- z=2,1: \"2,1\" is no window. A window is two epoch seconds, the first the earlier.",
         "Relative reads rel=1, as in rel=1.",
         "A series' drawing reads dw=<part>:<value>,…, its parts dots:all|out|none, cols:off, med:off and band:off, as in dw=dots:out,band:off.",

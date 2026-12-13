@@ -94,6 +94,9 @@ TOP = "project"
 
 Kind = Literal["integer", "id", "date", "instant", "text"]
 
+_VALUES_CALL = 'describe_data("values", dimension="{}")'
+"""The data tool's call that lists a dimension's values."""
+
 _BOUND = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?")
 _WHOLE = re.compile(r"-?\d+")
 _LABEL = re.compile(r"(\d{4})-W(\d{2})")
@@ -497,8 +500,8 @@ class _Reader:
                     part,
                     f'"{part.value}" is no dimension',
                     nearest(part.value, self.dimensions),
-                    "By takes a part or an attribute; the catalogue's dimensions "
-                    "list them",
+                    "By takes a part or an attribute; "
+                    'describe_data("dimensions") lists them',
                 )
             elif dimension.group == "time":
                 by, presentation, axis = (
@@ -647,7 +650,7 @@ class _Reader:
                     part,
                     f'no ratio has the key "{rest}"',
                     near,
-                    "The catalogue's measures list the ratios",
+                    'describe_data("measures") lists the ratios',
                 )
                 return None
             gone.add(written)
@@ -696,7 +699,7 @@ class _Reader:
                 part,
                 f'"{pieces[0]}" is no figure',
                 nearest(pieces[0], self.figures),
-                "The catalogue's measures list the figures",
+                'describe_data("measures") lists the figures',
             )
             return None
         aggregate = self.aggregate(part, figure, pieces[1] if len(pieces) > 1 else None)
@@ -749,12 +752,7 @@ class _Reader:
         whether the figure reaches it."""
         fact = self.catalogue.fact(figure.fact)
         base = fact.part or fact.key
-        reached = [
-            grain
-            for grain in self.grains
-            if grain == fact.key
-            or (grain in self.dimensions and fact.key in self.catalogue.offered(grain))
-        ]
+        reached = self.catalogue.grains_of(figure)
         if written not in self.grains:
             self.fault(
                 part,
@@ -799,7 +797,7 @@ class _Reader:
                 part,
                 f'"{key}" is no dimension',
                 nearest(key, self.dimensions),
-                "The catalogue's dimensions list them",
+                'describe_data("dimensions") lists them',
             )
             return None
         if dimension.group == "order" and dimension.base is not None:
@@ -1072,7 +1070,7 @@ class _Reader:
                 part,
                 f'"{read[0]}" is no kind of event',
                 nearest(read[0], kinds),
-                "The catalogue's event_kind lists the kinds",
+                _VALUES_CALL.format(EVENT_KIND) + " lists the kinds",
             )
             return None
         return Item(grain, text)
@@ -1212,7 +1210,7 @@ class _Reader:
                     part,
                     f'"{kind}" is no kind of event',
                     _near_value(kind, dimension),
-                    "The catalogue's dimensions list the values of event_kind",
+                    _VALUES_CALL.format(EVENT_KIND) + " lists the kinds",
                 )
                 continue
             drawn[kind] = not off
@@ -1275,4 +1273,4 @@ def _near_value(text: str, dimension: Dimension) -> tuple[str, ...]:
 def _values_allowed(key: str, codes: Sequence[str]) -> str:
     if len(codes) <= 12:
         return f"The values of {key} are {listed(list(codes))}"
-    return f"The catalogue's dimensions list the values of {key}"
+    return _VALUES_CALL.format(key) + " lists them"

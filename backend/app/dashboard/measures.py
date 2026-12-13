@@ -180,7 +180,7 @@ FIGURES = (
         key="events",
         label="Events",
         fact="event",
-        line="The events: those stored, and the occurrences other facts record",
+        line="The events: those kept as events, and the occurrences other facts carry",
         format="count",
         path=lambda row: literal(1),
         aggregate=COUNT,
@@ -286,7 +286,7 @@ RANGES = (
         "quota_week",
         count=8,
     ),
-    TimeRange("all", "All time", "Everything the record holds"),
+    TimeRange("all", "All time", "Everything, with no bound in time"),
 )
 
 

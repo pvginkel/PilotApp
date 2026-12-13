@@ -428,6 +428,17 @@ class Catalogue:
             if counts or aggregate.key != COUNT
         )
 
+    def grains_of(self, figure: Figure) -> tuple[str, ...]:
+        """The grains a measure of the figure takes, in the grains' order:
+        its fact's own row, and every part its fact offers."""
+        fact = self.fact(figure.fact)
+        return tuple(
+            grain.key
+            for grain in self.grains
+            if grain.key == fact.key
+            or (grain.key in self._offered and fact.key in self._offered[grain.key])
+        )
+
     @property
     def grains(self) -> tuple[Grain, ...]:
         """Every part, and the own row of a fact whose row is no part."""

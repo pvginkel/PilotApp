@@ -609,6 +609,49 @@ class TestValues:
         ]
         assert found.total == 2
 
+    def test_every_value_of_a_closed_list_those_no_row_holds_after_in_its_order(
+        self, service: CountsService, container: ServiceContainer
+    ) -> None:
+        view = _view(container, "t=all")
+        held = service.values_of(view, "event_kind", None, NOW)
+        every = service.values_of(view, "event_kind", None, NOW, every=True)
+        codes = [
+            value.code for value in view.catalogue.dimension("event_kind").values or ()
+        ]
+        found = [str(value.key) for value in held.values]
+
+        assert every.values[: len(held.values)] == held.values
+        assert every.values[len(held.values) :] == tuple(
+            AttributeValue(code, name, 0, None)
+            for code, name in (
+                (value.code, value.name)
+                for value in view.catalogue.dimension("event_kind").values or ()
+            )
+            if code not in found
+        )
+        assert sorted(str(value.key) for value in every.values) == sorted(codes)
+        assert every.total == len(codes)
+
+    def test_every_value_of_a_closed_list_of_calls_costs_nothing_where_none_holds_it(
+        self, service: CountsService, container: ServiceContainer
+    ) -> None:
+        every = service.values_of(
+            _view(container, "t=all"), "model", "sonnet", NOW, every=True
+        )
+
+        assert every.values
+        assert all(value.count == 0 and value.cost == 0 for value in every.values)
+        assert all("sonnet" in str(value.key) for value in every.values)
+
+    def test_every_value_of_an_open_list_is_those_in_scope(
+        self, service: CountsService, container: ServiceContainer
+    ) -> None:
+        view = _view(container, "t=all")
+
+        assert service.values_of(
+            view, "project", None, NOW, every=True
+        ) == service.values_of(view, "project", None, NOW)
+
     def test_a_dimension_of_a_fact_with_no_cost_has_none(
         self, service: CountsService
     ) -> None:
@@ -686,8 +729,8 @@ class TestValues:
             service.values("t=all", "projct", now=NOW)
 
         assert str(refused.value) == (
-            'Cannot list the values of "projct" because it is no dimension of the '
-            'catalogue\'s. Did you mean "project"?'
+            'Cannot list the values of "projct" because it is no dimension. Did '
+            'you mean "project"? describe_data("dimensions") lists them.'
         )
 
     def test_a_state_with_faults_is_refused(self, service: CountsService) -> None:

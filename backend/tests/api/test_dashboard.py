@@ -3,7 +3,9 @@ at a call (F154.4), with what the dashboard stores (F155);
 /api/dashboard/address, a view's state checked and written back in its
 normal form (F159); /api/dashboard/rows, a view's rows (F154.1), and
 /api/dashboard/words, what a view shows told in words for a data tool
-(F150.17, F150.20); /api/dashboard/series and /api/dashboard/series/events, a view's series and
+(F150.17, F150.20); /api/dashboard/master-data, the master data a view's
+state is written from, a part at a call, for a data tool (F150.21);
+/api/dashboard/series and /api/dashboard/series/events, a view's series and
 its events strip (F163.3, F164.6); /api/dashboard/lanes, a view's lanes
 (F164.6); /api/dashboard/items and a conversation's calls, a view's items
 (F165); /api/dashboard/counts/attributes and
@@ -744,7 +746,7 @@ class TestGetAddress:
         assert body["error"].splitlines() == [
             "Cannot read the view because its state has 2 faults.",
             '- by=phases: "phases" is no dimension. By takes a part or an '
-            "attribute; the catalogue's dimensions list them.",
+            'attribute; describe_data("dimensions") lists them.',
             '- rel=2: "2" is no switch. rel takes 1.',
             "A By reads by=<dimension>, as in by=project.",
             "Relative reads rel=1, as in rel=1.",
@@ -1217,6 +1219,223 @@ class TestGetViewInWords:
         self, oidc_client: FlaskClient
     ) -> None:
         assert oidc_client.get(IN_WORDS, query_string={"state": ""}).status_code == 401
+
+
+MASTER_DATA = "/api/dashboard/master-data"
+
+
+class TestGetMasterData:
+    def test_a_part_carries_its_own_fields_and_the_others_null(
+        self, client: FlaskClient
+    ) -> None:
+        fields = {
+            "dimensions": {"dimensions", "markers"},
+            "measures": {"figures", "aggregates", "grains", "ratios"},
+            "time": {"ranges", "quota_weeks", "zone"},
+            "views": {"saved_views", "quick_filters"},
+        }
+        every = {"part", "as_of", "notes", "cut", "dimension", "address", "values"}
+
+        for part, own in fields.items():
+            response = client.get(MASTER_DATA, query_string={"part": part})
+
+            assert response.status_code == 200
+            body = response.get_json()
+            assert body["part"] == part
+            assert {key for key, value in body.items() if value is not None} == own | {
+                "part",
+                "notes",
+                "cut",
+            }
+            assert set(body) == every | {"total"}.union(*fields.values())
+
+    def test_the_dimensions_each_defined(self, client: FlaskClient) -> None:
+        body = client.get(
+            MASTER_DATA, query_string={"part": "dimensions", "keys": "project"}
+        ).get_json()
+
+        assert body["dimensions"] == [
+            {
+                "key": "project",
+                "label": "Project",
+                "group": "part",
+                "definition": (
+                    "The project a Session of Pilot's worked, or the adopted one a "
+                    "thread is of"
+                ),
+                "focus": True,
+                "closed": False,
+                "base": None,
+                "unit": None,
+            }
+        ]
+        assert body["markers"] == []
+
+    def test_the_measures_a_figure_with_what_it_takes(
+        self, client: FlaskClient
+    ) -> None:
+        body = client.get(
+            MASTER_DATA,
+            query_string=[("part", "measures"), ("keys", "cost"), ("keys", "cots")],
+        ).get_json()
+
+        (cost,) = body["figures"]
+        assert (cost["unit"], cost["of"], cost["aggregates"][:2]) == (
+            "US dollars",
+            "calls",
+            ["sum", "median"],
+        )
+        assert body["notes"] == [
+            "keys=cots: no figure, aggregate, grain or ratio has that key. Did you "
+            'mean "cost"?'
+        ]
+
+    def test_the_values_in_a_states_scope(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        response = client.get(
+            MASTER_DATA,
+            query_string={
+                "part": "values",
+                "dimension": "project",
+                "state": "t=c,2026-11-12,2026-11-13",
+                "words": "recipe",
+            },
+        )
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["address"] == (
+            "#dash/t=c,2026-11-12,2026-11-13&by=project&m=cost.sum&col=none"
+        )
+        assert body["dimension"] == {
+            "key": "project",
+            "label": "Project",
+            "group": "part",
+        }
+        assert body["values"] == [
+            {
+                "token": f"project:{worked.project.id}",
+                "label": "Recipe box",
+                "count": 5,
+                "cost": 2.6,
+                "definition": None,
+            }
+        ]
+        assert body["total"] == 1
+
+    def test_the_time_its_weeks_with_their_offset(self, client: FlaskClient) -> None:
+        body = client.get(MASTER_DATA, query_string={"part": "time"}).get_json()
+
+        assert body["zone"] == "Europe/Amsterdam"
+        assert body["ranges"][-1]["key"] == "all"
+        week = body["quota_weeks"][0]
+        assert week["running"]
+        assert week["key"].endswith("Z")
+        assert week["starts_at"][-6:] in ("+01:00", "+02:00")
+
+    def test_the_views_each_with_its_address(self, client: FlaskClient) -> None:
+        body = client.get(
+            MASTER_DATA, query_string={"part": "views", "keys": "outliers"}
+        ).get_json()
+
+        assert body["saved_views"] == []
+        assert body["quick_filters"] == [
+            {
+                "key": "outliers",
+                "label": "Outlier rows",
+                "note": "The By's rows whose first measure is an outlier among them",
+                "condition": "@outliers",
+                "marks": False,
+                "amount": None,
+                "address": "#dash/t=qw&by=project&m=cost.sum&b=outliers&col=none",
+            }
+        ]
+
+    def test_past_its_budget_it_cuts_and_says_what_it_cut(
+        self, client: FlaskClient
+    ) -> None:
+        whole = client.get(MASTER_DATA, query_string={"part": "dimensions"}).get_json()
+        budget = len(json.dumps(whole, separators=(",", ":")).encode()) - 1
+
+        body = client.get(
+            MASTER_DATA, query_string={"part": "dimensions", "budget": budget}
+        ).get_json()
+
+        assert len(json.dumps(body, separators=(",", ":")).encode()) <= budget
+        assert body["markers"] == []
+        assert body["dimensions"] == whole["dimensions"]
+        assert body["cut"] == [
+            f"markers: the last 1 of 1, past the answer's {budget} bytes"
+        ]
+
+    @pytest.mark.parametrize(
+        "query",
+        [{}, {"part": "stored"}, {"part": "time", "budget": "16385"}],
+    )
+    def test_no_part_one_there_is_not_or_a_budget_past_16_kb_is_refused(
+        self, client: FlaskClient, query: dict[str, str]
+    ) -> None:
+        assert client.get(MASTER_DATA, query_string=query).status_code == 400
+
+    @pytest.mark.parametrize(
+        "query",
+        [
+            {"part": "values"},
+            {"part": "values", "dimension": "projct"},
+            {"part": "time", "words": "week"},
+        ],
+    )
+    def test_the_values_with_no_dimension_or_another_part_narrowed_so_is_refused(
+        self, client: FlaskClient, query: dict[str, str]
+    ) -> None:
+        response = client.get(MASTER_DATA, query_string=query)
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_FAILED"
+
+    def test_a_state_with_faults_is_refused_with_its_text(
+        self, client: FlaskClient
+    ) -> None:
+        response = client.get(
+            MASTER_DATA,
+            query_string={"part": "values", "dimension": "model", "state": "by=phases"},
+        )
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "STATE_REFUSED"
+        assert 'describe_data("dimensions") lists them' in response.get_json()["error"]
+
+    def test_a_read_past_the_engines_bounds_is_refused_with_why(
+        self, client: FlaskClient, container: ServiceContainer, session: DbSession
+    ) -> None:
+        bounds = Bounds(timeout_seconds=SETUP_ROOM, at_once=2, pool=5)
+
+        with (
+            container.dashboard_bounds.override(providers.Object(bounds)),
+            held(bounds, session),
+        ):
+            response = client.get(
+                MASTER_DATA, query_string={"part": "values", "dimension": "project"}
+            )
+
+        assert response.status_code == 409
+        assert response.get_json()["code"] == "QUERY_BUSY"
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        client.post(
+            "/api/testing/auth/session", json={"subject": "someone", "roles": []}
+        )
+
+        assert client.get(MASTER_DATA, query_string={"part": "time"}).status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert (
+            oidc_client.get(MASTER_DATA, query_string={"part": "time"}).status_code
+            == 401
+        )
 
 
 @contextmanager

@@ -155,7 +155,7 @@ class TestSaveView:
         assert _error(response) == (
             "Cannot read the view because its state has 1 fault.\n"
             '- by=projet: "projet" is no dimension. Did you mean "project"? By '
-            "takes a part or an attribute; the catalogue's dimensions list them.\n"
+            'takes a part or an attribute; describe_data("dimensions") lists them.\n'
             "A By reads by=<dimension>, as in by=project."
         )
 

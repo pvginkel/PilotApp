@@ -2,12 +2,15 @@
 one route, a part at a call, with what the dashboard stores (F155); a view's
 address (F159), its state checked and written back in its normal form; a
 view's rows (F154.1), answered from the record at the query; what a view
-shows, told in words for a data tool (F150.17, F150.20); a view's series
+shows, told in words for a data tool (F150.17, F150.20); the master data
+a view's state is written from, a part at a call, for a data tool
+(F150.21); a view's series
 and its events strip (F163.3, F164.6), its lanes (F164.6), its items and a
 conversation's calls (F165), and a conversation's reading in the reader
 under the size rule (F154.7), each a route of its own."""
 
 import uuid
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -28,6 +31,8 @@ from app.dashboard.catalogue import Catalogue, Dimension, Grain
 from app.dashboard.counts import CountsService
 from app.dashboard.items import Calls, Column, Detail, Items, ItemsService, Listed
 from app.dashboard.lanes import Lanes, LanesService
+from app.dashboard.master_data import MasterData, MasterDataService
+from app.dashboard.master_data import capped as capped_data
 from app.dashboard.planner import Window
 from app.dashboard.reader import (
     Batch,
@@ -85,6 +90,15 @@ from app.schemas.dashboard import (
     ConfigurationSchema,
     CountsQuerySchema,
     CountsStartedSchema,
+    DataDimensionSchema,
+    DataFigureSchema,
+    DataGrainSchema,
+    DataQuickFilterSchema,
+    DataQuotaWeekSchema,
+    DataRatioSchema,
+    DataSavedViewSchema,
+    DataValueSchema,
+    DefinedSchema,
     DimensionSchema,
     DotSchema,
     EventDetailSchema,
@@ -100,6 +114,8 @@ from app.schemas.dashboard import (
     LineSchema,
     MarkerSchema,
     MarkerWordsSchema,
+    MasterDataQuerySchema,
+    MasterDataResponseSchema,
     MeasureWordsSchema,
     NamedSchema,
     OpenedSchema,
@@ -192,6 +208,58 @@ def get_catalogue(
         return _time(catalogue, quota_weeks(db)).model_dump(mode="json")
     part = {"dimensions": _dimensions, "measures": _measures}[query.part]
     return part(catalogue).model_dump()
+
+
+@dashboard_bp.route("/master-data", methods=["GET"])
+@api.validate(
+    query=MasterDataQuerySchema,
+    resp=SpectreeResponse(
+        HTTP_200=MasterDataResponseSchema,
+        HTTP_400=ApiErrorResponseSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+        HTTP_409=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def get_master_data(
+    query: MasterDataQuerySchema,
+    master_data_service: MasterDataService = Provide[
+        ServiceContainer.master_data_service
+    ],
+) -> Any:
+    """Read one part of the master data a view's state is written from, as
+    a data tool reads it: the dimensions, each defined, with the kinds of
+    marker; the measures, the figures with the aggregates and grains each
+    takes, the aggregates, the grains and the ratios; one dimension's values
+    in a view's scope, all time where no state is given, searched by words,
+    each as a token; the time ranges and the quota weeks, each by the key a
+    state names it by; or the saved views and the quick filters, each with
+    its address. The keys narrow a part to the entries they name, and a key
+    that names none is noted with the nearest; times are in the view's zone
+    with their offset, as of the collector's last walk. Past its budget, 16
+    KB at most, it cuts the part's lists in a fixed order and names each cut.
+
+    Returns:
+        200: The part asked for
+        400: No part, or one there is not; the values with no dimension, or
+            one there is not; another part narrowed as the values are; or the
+            values' state has faults, every one named
+        401: No one is signed in
+        403: The caller lacks the editor role
+        409: The values' read passed the engine's bounds (`QUERY_TIMEOUT`,
+            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
+    """
+    found = master_data_service.part(
+        query.part,
+        keys=query.keys,
+        dimension=query.dimension,
+        state=query.state,
+        words=query.words,
+    )
+    return _master_data(
+        capped_data(found, query.budget, lambda one: _size(_master_data(one)))
+    ).model_dump(mode="json")
 
 
 @dashboard_bp.route("/address", methods=["GET"])
@@ -905,6 +973,37 @@ def _color_words(color: ColorWords | None) -> ColorWordsSchema | None:
             more=color.more,
         )
     )
+
+
+def _master_data(found: MasterData) -> MasterDataResponseSchema:
+    return MasterDataResponseSchema(
+        part=found.part,
+        as_of=found.as_of,
+        dimensions=_entries(found.dimensions, DataDimensionSchema),
+        markers=_entries(found.markers, DefinedSchema),
+        figures=_entries(found.figures, DataFigureSchema),
+        aggregates=_entries(found.aggregates, DefinedSchema),
+        grains=_entries(found.grains, DataGrainSchema),
+        ratios=_entries(found.ratios, DataRatioSchema),
+        dimension=None if found.dimension is None else _dimension(found.dimension),
+        address=found.address,
+        values=_entries(found.values, DataValueSchema),
+        total=found.total,
+        ranges=_entries(found.ranges, DefinedSchema),
+        quota_weeks=_entries(found.quota_weeks, DataQuotaWeekSchema),
+        zone=found.zone,
+        saved_views=_entries(found.saved_views, DataSavedViewSchema),
+        quick_filters=_entries(found.quick_filters, DataQuickFilterSchema),
+        notes=list(found.notes),
+        cut=list(found.cut),
+    )
+
+
+def _entries[Schema: BaseModel](
+    entries: tuple[Any, ...] | None, schema: type[Schema]
+) -> list[Schema] | None:
+    """A list of the master data, each entry as its schema writes it."""
+    return None if entries is None else [schema(**asdict(one)) for one in entries]
 
 
 def _series(found: Series) -> SeriesResponseSchema:

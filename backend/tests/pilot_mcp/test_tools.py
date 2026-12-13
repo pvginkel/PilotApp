@@ -5574,7 +5574,7 @@ class TestLoadWorkflowViews:
             "Error executing tool load_workflow_views: Cannot load the views and"
             " ratios because their entries have 1 fault.\n"
             '- ratio "per_serving", m=cots.sum: "cots" is no figure. Did you mean'
-            ' "cost"? The catalogue\'s measures list the figures.\n'
+            ' "cost"? describe_data("measures") lists the figures.\n'
             "A measure reads m=<figure>.<aggregate>[.<grain>][(<filter>;…)],"
             " m=r:<ratio> or m=r:<name>:<measure>/<measure>, as in"
             " m=cost.median.conversation or m=cost.sum(miss=1)."

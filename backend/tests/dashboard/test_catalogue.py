@@ -224,6 +224,23 @@ class TestCatalogue:
         assert catalogue.aggregates_of(SALES) == ("sum", COUNT)
         assert catalogue.aggregates_of(TAKINGS) == ("sum",)
 
+    def test_a_figure_takes_its_facts_own_row_and_the_parts_its_fact_offers(
+        self,
+    ) -> None:
+        visitors = Figure(
+            key="visitors",
+            label="Visitors",
+            fact="visit",
+            line="Who came",
+            format="count",
+            path=lambda row: row["at"],
+        )
+        catalogue = _catalogue(figures=(SALES, TAKINGS, visitors))
+
+        assert catalogue.grains_of(SALES) == ("stall", "visit", "sale")
+        # A visit reaches no stall, and its own row is the part visit.
+        assert catalogue.grains_of(visitors) == ("visit",)
+
     def test_a_grain_is_any_part_and_the_own_row_of_a_fact_that_is_none(self) -> None:
         grains = _catalogue().grains
 

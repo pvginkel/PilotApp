@@ -13654,6 +13654,956 @@
         "title": "MarkRequestSchema",
         "type": "object"
       },
+      "MasterDataQuerySchema.b67cf98": {
+        "description": "The part of the master data asked for, narrowed to the entries named;\nfor the values, the dimension, the state whose scope they are in and the\nwords they are searched by.",
+        "properties": {
+          "budget": {
+            "default": 16384,
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the part's lists, and says so in `cut`",
+            "maximum": 16384,
+            "minimum": 1,
+            "title": "Budget",
+            "type": "integer"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`values` alone: the dimension whose values are listed",
+            "examples": [
+              "model"
+            ],
+            "title": "Dimension"
+          },
+          "keys": {
+            "description": "The entries to answer, each by its key, a saved view by its name too and a value as a state writes it; every entry where none is named",
+            "examples": [
+              [
+                "project",
+                "model"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Keys",
+            "type": "array"
+          },
+          "part": {
+            "description": "`dimensions`: what a view is By, filtered on and colored by, and the kinds of marker; `measures`: the figures, the aggregates, the grains and the ratios; `values`: one dimension's values in a view's scope; `time`: the time ranges and the quota weeks; `views`: the saved views and the quick filters",
+            "enum": [
+              "dimensions",
+              "measures",
+              "values",
+              "time",
+              "views"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`values` alone: the view's state whose scope the values are in, as the URL writes it after `#dash/`; all time where none is given",
+            "examples": [
+              "t=qw&c=project:42"
+            ],
+            "title": "State"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`values` alone: words a value's label or key holds, the case aside",
+            "examples": [
+              "opus"
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "part"
+        ],
+        "title": "MasterDataQuerySchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98": {
+        "description": "One part of the master data a view's state is written from: the\nfields of the part asked for are set, the others null.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`values`: the view whose scope was read, in its normal form after `#dash/`, its time range fixed as it stood at the call",
+            "title": "Address"
+          },
+          "aggregates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DefinedSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`measures`",
+            "title": "Aggregates"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the collector last walked, with its offset: how fresh the values are; null before a first walk",
+            "title": "As Of"
+          },
+          "cut": {
+            "description": "What the answer left out to keep within its budget, in the order cut, each list from its last entry",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut",
+            "type": "array"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.RowsDimensionSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`values`: the dimension listed"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataDimensionSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`dimensions`: in their groups, in the order a view lists them",
+            "title": "Dimensions"
+          },
+          "figures": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataFigureSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`measures`",
+            "title": "Figures"
+          },
+          "grains": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataGrainSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`measures`",
+            "title": "Grains"
+          },
+          "markers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DefinedSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`dimensions`: the kinds of marker a series draws, as `mk=` names them",
+            "title": "Markers"
+          },
+          "notes": {
+            "description": "A note for each key that names no entry, with the nearest that would, and for each part of the values' state dropped",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "part": {
+            "enum": [
+              "dimensions",
+              "measures",
+              "values",
+              "time",
+              "views"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "quick_filters": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataQuickFilterSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`views`: in the order they were made",
+            "title": "Quick Filters"
+          },
+          "quota_weeks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataQuotaWeekSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`time`: every quota week known, newest first",
+            "title": "Quota Weeks"
+          },
+          "ranges": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DefinedSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`time`: the ranges a state names, `t=<key>`",
+            "title": "Ranges"
+          },
+          "ratios": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataRatioSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`measures`: the built-in ratios, then those kept under a name",
+            "title": "Ratios"
+          },
+          "saved_views": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataSavedViewSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`views`: the system views, then those a person saved, each by name",
+            "title": "Saved Views"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`values`: the values the words keep, those answered and the rest",
+            "title": "Total"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataValueSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`values`: the largest cost first, else the most rows, a time's in their order, then a closed list's values none holds; at most 200",
+            "title": "Values"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`time`: the zone a range's dates, `t=c,<from>,<to>`, are read in",
+            "examples": [
+              "Europe/Amsterdam"
+            ],
+            "title": "Zone"
+          }
+        },
+        "required": [
+          "part",
+          "as_of",
+          "dimensions",
+          "markers",
+          "figures",
+          "aggregates",
+          "grains",
+          "ratios",
+          "dimension",
+          "address",
+          "values",
+          "total",
+          "ranges",
+          "quota_weeks",
+          "zone",
+          "saved_views",
+          "quick_filters",
+          "notes",
+          "cut"
+        ],
+        "title": "MasterDataResponseSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataDimensionSchema": {
+        "description": "What a view is By, filtered on and colored by.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An order dimension's alone: the part it puts in order",
+            "title": "Base"
+          },
+          "closed": {
+            "description": "Whether its values are a closed list, which a state names no other value of",
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "definition": {
+            "description": "What it is",
+            "title": "Definition",
+            "type": "string"
+          },
+          "focus": {
+            "description": "Whether a value of it is a thing, `<dimension>:<key>`, that a view opens on as `f=` and the data tools take",
+            "title": "Focus",
+            "type": "boolean"
+          },
+          "group": {
+            "description": "A part of the work, an attribute, a time, or a part along an order",
+            "enum": [
+              "part",
+              "attribute",
+              "time",
+              "order"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "description": "What a state names it by",
+            "examples": [
+              "project"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Project"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "day",
+                  "quota_week"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A time dimension's alone: the span of time one of its values is; null where its values come round again, as a weekday's and an hour's do",
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "group",
+          "definition",
+          "focus",
+          "closed",
+          "base",
+          "unit"
+        ],
+        "title": "DataDimensionSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataFigureSchema": {
+        "description": "A number of one row, which a measure takes under an aggregate at a\ngrain, `<figure>.<aggregate>[.<grain>]`.",
+        "properties": {
+          "aggregate": {
+            "description": "The aggregate a measure of it takes where it names none",
+            "examples": [
+              "sum"
+            ],
+            "title": "Aggregate",
+            "type": "string"
+          },
+          "aggregates": {
+            "description": "The aggregates a measure of it takes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Aggregates",
+            "type": "array"
+          },
+          "definition": {
+            "description": "What it is",
+            "title": "Definition",
+            "type": "string"
+          },
+          "grains": {
+            "description": "The grains a measure of it takes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Grains",
+            "type": "array"
+          },
+          "key": {
+            "description": "What a measure names it by",
+            "examples": [
+              "cost"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Cost"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "of": {
+            "description": "The rows it is a number of",
+            "examples": [
+              "calls"
+            ],
+            "title": "Of",
+            "type": "string"
+          },
+          "unit": {
+            "description": "What it is counted in",
+            "examples": [
+              "US dollars"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "definition",
+          "unit",
+          "of",
+          "aggregate",
+          "aggregates",
+          "grains"
+        ],
+        "title": "DataFigureSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataGrainSchema": {
+        "description": "What a measure's items are: a part, or a row of its own.",
+        "properties": {
+          "key": {
+            "examples": [
+              "conversation"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "many": {
+            "description": "The noun of several",
+            "examples": [
+              "conversations"
+            ],
+            "title": "Many",
+            "type": "string"
+          },
+          "one": {
+            "description": "The noun of one item",
+            "examples": [
+              "conversation"
+            ],
+            "title": "One",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "one",
+          "many"
+        ],
+        "title": "DataGrainSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataQuickFilterSchema": {
+        "description": "A filter kept under a key, which a view turns on in `b=`.",
+        "properties": {
+          "address": {
+            "description": "The view with it on, in its normal form after `#dash/`",
+            "examples": [
+              "#dash/t=qw&by=project&m=cost.sum&b=misses&col=none"
+            ],
+            "title": "Address",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The figure shown summed beside its count; null for none",
+            "examples": [
+              "miss_cost"
+            ],
+            "title": "Amount"
+          },
+          "condition": {
+            "description": "The chip it applies, as a state writes it after `c=`",
+            "examples": [
+              "miss:1"
+            ],
+            "title": "Condition",
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "misses"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Cache misses"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "marks": {
+            "description": "Whether it marks what the chip keeps rather than filters to it",
+            "title": "Marks",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A line of explanation shown with it",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "note",
+          "condition",
+          "marks",
+          "amount",
+          "address"
+        ],
+        "title": "DataQuickFilterSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataQuotaWeekSchema": {
+        "description": "A quota week, from one reset of the subscription's seven-day window\nto the next.",
+        "properties": {
+          "ends_at": {
+            "description": "When it ends, exclusive, with its offset",
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "key": {
+            "description": "What a state names it by, `t=wk,<key>`: the instant it starts",
+            "examples": [
+              "2026-11-12T10:00:00Z"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its ISO week, or the date it starts on where it was cut short with no Thursday in it; two weeks may share one",
+            "examples": [
+              "2026-W46"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "running": {
+            "description": "Whether it is the running week, the latest",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "description": "When it starts, with its offset",
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "starts_at",
+          "ends_at",
+          "running"
+        ],
+        "title": "DataQuotaWeekSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataRatioSchema": {
+        "description": "Two measures, the first over the second, which a measure names as\n`r:<key>`.",
+        "properties": {
+          "definition": {
+            "description": "What it is, and its two sides",
+            "title": "Definition",
+            "type": "string"
+          },
+          "denominator": {
+            "description": "A measure, as a state writes it",
+            "examples": [
+              "calls.count"
+            ],
+            "title": "Denominator",
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "overhead"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Overhead"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "numerator": {
+            "description": "A measure, as a state writes it",
+            "examples": [
+              "cost.sum"
+            ],
+            "title": "Numerator",
+            "type": "string"
+          },
+          "unit": {
+            "description": "What it is counted in",
+            "examples": [
+              "a share of 1"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "definition",
+          "unit",
+          "numerator",
+          "denominator"
+        ],
+        "title": "DataRatioSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataSavedViewSchema": {
+        "description": "A view kept under a name, for everyone.",
+        "properties": {
+          "address": {
+            "description": "Its state in its normal form after `#dash/`, as it was saved",
+            "examples": [
+              "#dash/t=all&by=project&m=cost.sum&col=work_type"
+            ],
+            "title": "Address",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A system view's key; null for one a person saved",
+            "title": "Key"
+          },
+          "name": {
+            "examples": [
+              "Projects"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A line of explanation shown with it",
+            "title": "Note"
+          },
+          "origin": {
+            "description": "Whose it is: Pilot's own, the workflow's or a person's",
+            "enum": [
+              "pilot",
+              "workflow",
+              "person"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "key",
+          "origin",
+          "note",
+          "address"
+        ],
+        "title": "DataSavedViewSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DataValueSchema": {
+        "description": "One value of a dimension in a view's scope.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their cost, in US dollars; null where its rows have no cost",
+            "title": "Cost"
+          },
+          "count": {
+            "description": "The rows that hold it in the scope; 0 for a value of a closed list that none holds",
+            "title": "Count",
+            "type": "integer"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, where its closed list says",
+            "title": "Definition"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its label; null where the key is its own, as a date's",
+            "title": "Label"
+          },
+          "token": {
+            "description": "The value as `<dimension>:<key>`, the key as a state writes it",
+            "examples": [
+              "model:claude-opus-4-5"
+            ],
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label",
+          "count",
+          "cost",
+          "definition"
+        ],
+        "title": "DataValueSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.DefinedSchema": {
+        "description": "An entry with its key, its label and what it is: a kind of marker, an\naggregate or a time range.",
+        "properties": {
+          "definition": {
+            "description": "What it is",
+            "title": "Definition",
+            "type": "string"
+          },
+          "key": {
+            "description": "What a state names it by",
+            "examples": [
+              "median"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Median"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "definition"
+        ],
+        "title": "DefinedSchema",
+        "type": "object"
+      },
+      "MasterDataResponseSchema.b67cf98.RowsDimensionSchema": {
+        "description": "The dimension the rows are By.",
+        "properties": {
+          "group": {
+            "enum": [
+              "part",
+              "attribute",
+              "time",
+              "order"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "project"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "examples": [
+              "Project"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "group"
+        ],
+        "title": "RowsDimensionSchema",
+        "type": "object"
+      },
       "NotableRequestSchema.4ff8b5e": {
         "additionalProperties": false,
         "description": "Pilot's lines on the debrief of the work item whose turn the calling\njob follows.",
@@ -35567,6 +36517,192 @@
           }
         ],
         "summary": "Answer a view's lanes from the record at the query: a lane per row of the By that holds Calls, the earliest first, with each measure on it, its runs of calls by the view's color or their Segment's kind, its waits and its events, each event with its detail, merged past a bound on how many the lanes carry; its time as instants, with the zone its days are in.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/dashboard/master-data": {
+      "get": {
+        "description": "Returns:     200: The part asked for     400: No part, or one there is not; the values with no dimension, or         one there is not; another part narrowed as the values are; or the         values' state has faults, every one named     401: No one is signed in     403: The caller lacks the editor role     409: The values' read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
+        "operationId": "get__api_dashboard_master-data",
+        "parameters": [
+          {
+            "description": "`dimensions`: what a view is By, filtered on and colored by, and the kinds of marker; `measures`: the figures, the aggregates, the grains and the ratios; `values`: one dimension's values in a view's scope; `time`: the time ranges and the quota weeks; `views`: the saved views and the quick filters",
+            "in": "query",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "description": "`dimensions`: what a view is By, filtered on and colored by, and the kinds of marker; `measures`: the figures, the aggregates, the grains and the ratios; `values`: one dimension's values in a view's scope; `time`: the time ranges and the quota weeks; `views`: the saved views and the quick filters",
+              "enum": [
+                "dimensions",
+                "measures",
+                "values",
+                "time",
+                "views"
+              ],
+              "title": "Part",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The entries to answer, each by its key, a saved view by its name too and a value as a state writes it; every entry where none is named",
+            "in": "query",
+            "name": "keys",
+            "required": false,
+            "schema": {
+              "description": "The entries to answer, each by its key, a saved view by its name too and a value as a state writes it; every entry where none is named",
+              "examples": [
+                [
+                  "project",
+                  "model"
+                ]
+              ],
+              "items": {
+                "type": "string"
+              },
+              "title": "Keys",
+              "type": "array"
+            }
+          },
+          {
+            "description": "`values` alone: the dimension whose values are listed",
+            "in": "query",
+            "name": "dimension",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "`values` alone: the dimension whose values are listed",
+              "examples": [
+                "model"
+              ],
+              "title": "Dimension"
+            }
+          },
+          {
+            "description": "`values` alone: the view's state whose scope the values are in, as the URL writes it after `#dash/`; all time where none is given",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "`values` alone: the view's state whose scope the values are in, as the URL writes it after `#dash/`; all time where none is given",
+              "examples": [
+                "t=qw&c=project:42"
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "description": "`values` alone: words a value's label or key holds, the case aside",
+            "in": "query",
+            "name": "words",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "`values` alone: words a value's label or key holds, the case aside",
+              "examples": [
+                "opus"
+              ],
+              "title": "Words"
+            }
+          },
+          {
+            "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the part's lists, and says so in `cut`",
+            "in": "query",
+            "name": "budget",
+            "required": false,
+            "schema": {
+              "default": 16384,
+              "description": "The most bytes the answer takes as JSON, 16 KB at most: past it the answer cuts the part's lists, and says so in `cut`",
+              "maximum": 16384,
+              "minimum": 1,
+              "title": "Budget",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read one part of the master data a view's state is written from, as a data tool reads it: the dimensions, each defined, with the kinds of marker; the measures, the figures with the aggregates and grains each takes, the aggregates, the grains and the ratios; one dimension's values in a view's scope, all time where no state is given, searched by words, each as a token; the time ranges and the quota weeks, each by the key a state names it by; or the saved views and the quick filters, each with its address. The keys narrow a part to the entries they name, and a key that names none is noted with the nearest; times are in the view's zone with their offset, as of the collector's last walk. Past its budget, 16 KB at most, it cuts the part's lists in a fixed order and names each cut.",
         "tags": [],
         "x-required-role": "editor"
       }

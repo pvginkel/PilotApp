@@ -244,10 +244,17 @@ class CountsService:
         )
 
     def values_of(
-        self, view: View, dimension: str, search: str | None, now: datetime
+        self,
+        view: View,
+        dimension: str,
+        search: str | None,
+        now: datetime,
+        every: bool = False,
     ) -> Values:
         """The values of the attribute `dimension` in the scope of `view`
-        without its own chips, as `values` gives them.
+        without its own chips, as `values` gives them; with `every`, a
+        closed list's values the scope holds no row of after them, in the
+        list's order, each with no rows.
 
         Raises:
             ValidationException: the catalogue has no dimension `dimension`
@@ -259,8 +266,9 @@ class CountsService:
             near = nearest(dimension, keys)
             raise ValidationException(
                 f'Cannot list the values of "{dimension}" because it is no '
-                "dimension of the catalogue's."
+                "dimension."
                 + (f" Did you mean {listed(quoted(near), 'or')}?" if near else "")
+                + ' describe_data("dimensions") lists them.'
             )
         chosen = catalogue.dimension(dimension)
         state = view.address.state
@@ -296,6 +304,19 @@ class CountsService:
             )
             for row in found_rows
         ]
+        if closed and every:
+            costed = catalogue.figure(COST).fact == catalogue.offered(chosen.key)[0]
+            held = {str(one.key) for one in listed_values}
+            listed_values += [
+                AttributeValue(
+                    key=value.code,
+                    label=value.name,
+                    count=0,
+                    cost=0.0 if costed else None,
+                )
+                for value in chosen.values or ()
+                if value.code not in held
+            ]
         if closed and words is not None:
             listed_values = [
                 one

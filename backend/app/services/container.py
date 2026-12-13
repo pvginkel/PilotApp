@@ -14,6 +14,7 @@ from app.dashboard.bounds import Bounds
 from app.dashboard.counts import CountsService
 from app.dashboard.items import ItemsService
 from app.dashboard.lanes import LanesService
+from app.dashboard.master_data import MasterDataService
 from app.dashboard.reader import ReaderService
 from app.dashboard.readings import ReadingsService
 from app.dashboard.rows import RowsService
@@ -879,6 +880,15 @@ class ServiceContainer(containers.DeclarativeContainer):
         db=db_session,
         catalogue_service=catalogue_service,
         address_service=address_service,
+    )
+    # The master data a view's state is written from, for a data tool (F150.21)
+    master_data_service = providers.Factory(
+        MasterDataService,
+        db=db_session,
+        catalogue_service=catalogue_service,
+        address_service=address_service,
+        counts_service=counts_service,
+        dashboard_store_service=dashboard_store_service,
     )
 
     # A collector's publication of a transcript (F152.3)

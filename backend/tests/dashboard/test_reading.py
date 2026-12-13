@@ -120,7 +120,7 @@ class TestState:
             "Cannot read the view because its state has 4 faults.",
             '- x=1: "x" is no part of a state.',
             '- by=phases: "phases" is no dimension. By takes a part or an '
-            "attribute; the catalogue's dimensions list them.",
+            'attribute; describe_data("dimensions") lists them.',
             '- m=cost.medain: "medain" is no aggregate. Did you mean "median" or '
             '"mean"? cost takes sum, median, mean, max and p90, and calls.count '
             "counts its fact's items.",
@@ -257,7 +257,7 @@ class TestBy:
     def test_one_it_has_not(self, refuses: Refuses) -> None:
         assert refuses("by=projekt")[1] == (
             '- by=projekt: "projekt" is no dimension. Did you mean "project"? By '
-            "takes a part or an attribute; the catalogue's dimensions list them."
+            'takes a part or an attribute; describe_data("dimensions") lists them.'
         )
 
 
@@ -396,8 +396,8 @@ class TestMeasures:
         [
             (
                 "m=coast.sum",
-                '- m=coast.sum: "coast" is no figure. Did you mean "cost"? The '
-                "catalogue's measures list the figures.",
+                '- m=coast.sum: "coast" is no figure. Did you mean "cost"? '
+                'describe_data("measures") lists the figures.',
             ),
             (
                 "m=cost.count",
@@ -594,8 +594,8 @@ class TestChips:
 
     def test_a_condition_on_each_item_takes_no_ratio(self, refuses: Refuses) -> None:
         assert refuses("c=@items,gt,1,r:per_call")[1] == (
-            '- c=@items,gt,1,r:per_call: "r:per_call" is no figure. The '
-            "catalogue's measures list the figures."
+            '- c=@items,gt,1,r:per_call: "r:per_call" is no figure. '
+            'describe_data("measures") lists the figures.'
         )
 
     @pytest.mark.parametrize(
@@ -825,7 +825,8 @@ class TestDrawer:
             (
                 "it=event,cache_mis%3A42",
                 '- it=event,cache_mis%3A42: "cache_mis" is no kind of event. Did you '
-                'mean "cache_miss"? The catalogue\'s event_kind lists the kinds.',
+                'mean "cache_miss"? describe_data("values", dimension="event_kind") '
+                "lists the kinds.",
             ),
             (
                 "it=pturn,3&call=7",
@@ -995,7 +996,8 @@ class TestLook:
             (
                 "ev=hook_errors",
                 '- ev=hook_errors: "hook_errors" is no kind of event. Did you mean '
-                '"hook_error"? The catalogue\'s dimensions list the values of event_kind.',
+                '"hook_error"? describe_data("values", dimension="event_kind") lists '
+                "the kinds.",
             ),
             (
                 "z=2,1",
@@ -1056,7 +1058,7 @@ class TestReadOne:
 
         assert refused.value.message.splitlines()[1] == (
             '- c=@rows,gt,1,r:per_cal: no ratio has the key "per_cal". Did you mean '
-            '"per_call"? The catalogue\'s measures list the ratios.'
+            '"per_call"? describe_data("measures") lists the ratios.'
         )
 
     def test_one_whose_threshold_is_no_finite_number_is_refused(

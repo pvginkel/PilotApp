@@ -449,13 +449,13 @@ class TestLoadWorkflow:
             '- view "rides", name "Errands": the view "errands" has the name too, '
             "and a name stands once among the loaded views.\n"
             '- view "errands", by=servings: "servings" is no dimension. By takes a '
-            "part or an attribute; the catalogue's dimensions list them.\n"
+            'part or an attribute; describe_data("dimensions") lists them.\n'
             '- view "legs", name "Projects": one of Pilot\'s own system views has '
             "the name, and a name stands once among the system views.\n"
             '- ratio "overhead", name "Cost per serving": the ratio "per_serving" '
             "has the name too, and a name stands once among the loaded ratios.\n"
             '- ratio "per_serving", m=cots.sum: "cots" is no figure. Did you mean '
-            '"cost"? The catalogue\'s measures list the figures.\n'
+            '"cost"? describe_data("measures") lists the figures.\n'
             '- ratio "person_rides", key: a key that begins "person_" is a ratio a '
             "person made, and a loaded ratio's key is outside that space.\n"
             '- ratio "overhead", key: a ratio built into the dashboard has the key, '
