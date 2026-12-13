@@ -13,8 +13,9 @@
  * middle button is the browser's own, the link the thing's full one. Inside a link or a button,
  * where a link cannot nest, it is a span that goes there on a click or on Enter; where a ticket id
  * is plain text there, a project's tab and a steps button's name, it is the name alone (→ D182).
- * Named, off a phone, under the mouse or with the keyboard's focus, it has its popover (F186.4); on
- * a phone a tap goes straight to the thing (F98.8).
+ * Named, off a phone, under the mouse or with the keyboard's focus, it has its popover (F186.4),
+ * which an Esc hides before what lies under it, the link keeping the focus, till the link is hovered
+ * or focused anew (F110); on a phone a tap goes straight to the thing (F98.8).
  */
 
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
@@ -27,6 +28,7 @@ import { usePermalink, type Thing } from '@/hooks/use-permalink';
 import { isPhone } from '@/hooks/use-phone';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { sizeOf } from '@/lib/file-size';
+import { useEscape } from '@/lib/keys';
 import { cutName, folderOf, NAME, pathOf, wordsAreLink } from '@/lib/permalinks';
 
 /** How the popover shown hides, one at a time: the link under the mouse takes it from the one with the focus. */
@@ -86,6 +88,7 @@ export function Reference({ href, words, children = words, as = 'link' }: Refere
   const named = thing !== null && !thing.gone ? thing : null;
   const broken = read !== undefined && (thing === null ? thingOrNothingAt(router, href) : thing.gone);
   const name = thing !== null && wordsAreLink(words, href, thing) ? cutName(thing.name, NAME) : null;
+  useEscape('reference', under !== null && named !== null, unpop);
   if (as === 'plain') return <>{name ?? children}</>;
   let drawn = children;
   if (named !== null || broken) {
@@ -189,10 +192,11 @@ interface ReferencePopProps {
 
 /**
  * A reference's popover (F186.4), in the page's body over every pane: under the link, its left edge
- * at the link's first line's, kept inside the window, over the link where the room under it is
- * short; the thing's icon, then its title, three lines at most, flowing under the icon; under them
- * its first words, an attachment with none its type and size; another project's thing that
- * project's name over them. The pointer passes through it, so that it never holds its link's hover.
+ * at the left of the link's longest line, its only one where it does not wrap, kept inside the
+ * window, over the link where the room under it is short; the thing's icon, then its title, three
+ * lines at most, flowing under the icon; under them its first words, an attachment with none its
+ * type and size; another project's thing that project's name over them. The pointer passes through
+ * it, so that it never holds its link's hover.
  */
 function ReferencePop({ id, under, thing, project, onGone }: ReferencePopProps) {
   const pop = useRef<HTMLDivElement>(null);
@@ -225,11 +229,34 @@ function ReferencePop({ id, under, thing, project, onGone }: ReferencePopProps) 
 }
 
 function place(pop: HTMLElement, under: HTMLElement): void {
-  const lines = under.getClientRects();
+  const lines = linesOf(under);
   const first = lines[0]!;
   const last = lines[lines.length - 1]!;
-  const left = Math.max(EDGE, Math.min(window.innerWidth - pop.offsetWidth - EDGE, first.left));
+  const longest = lines.reduce((widest, line) => (line.width > widest.width ? line : widest));
+  const left = Math.max(EDGE, Math.min(window.innerWidth - pop.offsetWidth - EDGE, longest.left));
   const below = last.bottom + GAP + pop.offsetHeight <= window.innerHeight - EDGE;
   pop.style.left = `${left}px`;
   pop.style.top = `${below ? last.bottom + GAP : first.top - GAP - pop.offsetHeight}px`;
+}
+
+/** The link's lines in the window, top to bottom: its rects joined where they share a line, which a browser may give several. */
+function linesOf(under: HTMLElement): DOMRect[] {
+  const lines: DOMRect[] = [];
+  for (const rect of under.getClientRects()) {
+    const middle = (rect.top + rect.bottom) / 2;
+    const line = lines.find((each) => each.top <= middle && middle <= each.bottom);
+    if (line === undefined) {
+      lines.push(DOMRect.fromRect(rect));
+      continue;
+    }
+    const left = Math.min(line.left, rect.left);
+    const right = Math.max(line.right, rect.right);
+    const top = Math.min(line.top, rect.top);
+    const bottom = Math.max(line.bottom, rect.bottom);
+    line.x = left;
+    line.y = top;
+    line.width = right - left;
+    line.height = bottom - top;
+  }
+  return lines;
 }

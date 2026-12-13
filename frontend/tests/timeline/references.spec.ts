@@ -13,9 +13,10 @@
  * opens in a new tab. Nothing from outside Pilot becomes a link (F186.7). A done line's title holds
  * it as a span that lands; the steps button's name holds the name alone (→ D182). While a reply
  * streams, the link it ends on is its words until it is whole (F40.4). Off a phone, under the mouse
- * or with the keyboard's focus, a named link has its popover, under it and kept inside the window:
- * the thing's icon and title, its first 43 words, another project's name over them (F186.4); on a
- * phone there is none, and a tap goes straight to the thing (F98.8).
+ * or with the keyboard's focus, a named link has its popover, under it at its longest line's left
+ * and kept inside the window: the thing's icon and title, its first 43 words, another project's
+ * name over them (F186.4); an Esc hides it before what lies under it, the link keeping the focus
+ * (F110). On a phone there is none, and a tap goes straight to the thing (F98.8).
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -130,17 +131,34 @@ async function expectNeverParted(reference: Locator) {
   expect(carried).toBe(true);
 }
 
-/** Where `pop` stands against `reference`, the link it shows for, and the window. */
-async function placeOf(reference: Locator, pop: Locator) {
-  const box = (await pop.boundingBox())!;
-  const link = await reference.evaluate((each) => {
-    const lines = each.getClientRects();
-    return { left: lines[0]!.left, top: lines[0]!.top, bottom: lines[lines.length - 1]!.bottom, width: innerWidth, height: innerHeight };
+/** `reference`'s lines in the window, top to bottom: its rects joined where they share a line, which the browser may give several. */
+function linesOf(reference: Locator) {
+  return reference.evaluate((each) => {
+    const lines: { left: number; right: number; top: number; bottom: number }[] = [];
+    for (const rect of Array.from(each.getClientRects())) {
+      const middle = (rect.top + rect.bottom) / 2;
+      const line = lines.find((one) => one.top <= middle && middle <= one.bottom);
+      if (line === undefined) lines.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+      else Object.assign(line, { left: Math.min(line.left, rect.left), right: Math.max(line.right, rect.right), top: Math.min(line.top, rect.top), bottom: Math.max(line.bottom, rect.bottom) });
+    }
+    return lines.map((line) => ({ ...line, width: line.right - line.left }));
   });
-  return { box, link };
 }
 
-/** `pop` stands under `reference`, its left edge at the link's, kept 8px inside the window, over the link where the room under it is short. */
+/** Where `pop` stands against `reference`, the link it shows for, its longest line's left, and the window. */
+async function placeOf(reference: Locator, pop: Locator) {
+  const box = (await pop.boundingBox())!;
+  const lines = await linesOf(reference);
+  const longest = lines.reduce((widest, line) => (line.width > widest.width ? line : widest));
+  const view = await reference.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const link = { left: longest.left, top: lines[0]!.top, bottom: lines[lines.length - 1]!.bottom, ...view };
+  return { box, link, lines };
+}
+
+/**
+ * `pop` stands under `reference`, its left edge at the left of the link's longest line, the link's
+ * own on one line, kept 8px inside the window, over the link where the room under it is short.
+ */
 async function expectUnder(reference: Locator, pop: Locator) {
   const { box, link } = await placeOf(reference, pop);
   expect(box.width).toBe(416);
@@ -757,6 +775,109 @@ test.describe('A link of Pilot’s own', () => {
     await drawn.nth(0).click();
     await expect(timeline.item(tent).root).toHaveClass(/\bflash\b/);
     await expect(pop).toHaveCount(0);
+  });
+
+  test('off a phone has its popover over a link that wraps at the left of its longest line, under its last line, never at its short first line’s start', async ({
+    page,
+    people,
+    projects,
+    timeline,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Wrap'), members: [me.handle!] });
+    const tent = await projects.place(id, { kind: 'notice', title: TENT, text: NOTICE });
+    const { seq } = await projects.item(id, tent);
+    const said = await projects.place(id, {
+      kind: 'notice',
+      title: 'Ahead',
+      text: `We talked it over by the fire until late, and the one thing left to settle is ${linkTo(id, `items/${seq}`)}.\n`,
+    });
+    await timeline.open(id);
+    const drawn = references(timeline.item(said).text);
+    await expect(drawn).toHaveText(TENT_CUT);
+    // Its block narrowed till the link's first line holds its lead alone, at that line's end.
+    await drawn.evaluate((each) => {
+      let block = each.parentElement!;
+      while (getComputedStyle(block).display.startsWith('inline')) block = block.parentElement!;
+      const lead = each.querySelector('.ref-lead')!;
+      const next = document.createRange();
+      next.setStart(lead.nextSibling!, 1);
+      next.setEnd(lead.nextSibling!, 2);
+      for (let width = Math.floor(block.getBoundingClientRect().width); width >= 300; width -= 1) {
+        block.style.width = `${width}px`;
+        const [at, word] = [lead.getBoundingClientRect(), next.getBoundingClientRect()];
+        if (word.top > at.top + at.height / 2) return;
+      }
+      throw new Error('No width leaves the link its lead alone on its first line');
+    });
+    const pop = page.getByTestId('reference.popover');
+
+    await drawn.hover();
+    await expect(pop).toBeVisible();
+    await expectUnder(drawn, pop);
+    const { box, link, lines } = await placeOf(drawn, pop);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines[0]!.left).toBeGreaterThan(link.left + 100);
+    expect(box.x).toBeCloseTo(link.left, 0);
+  });
+
+  test('off a phone has its popover hidden by an Esc before what lies under it, the link keeping the focus, till it is focused or hovered anew; the next Esc closes the debrief it stands in', async ({
+    page,
+    people,
+    projects,
+    controller,
+    timeline,
+    debrief,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Esc'), members: [me.handle!] });
+    const work = await projects.startWork(id, { title: 'Surveying the camp', brief: 'Survey the camp.', cwd: '/work/Example' });
+    await expect.poll(async () => (await projects.work(id, work)).state).toBe('running');
+    const { id: environment } = await projects.environment(id, work);
+    const { seq } = await projects.item(id, work);
+    await projects.debrief(work, `It went well; ${linkTo(id, `items/${seq}`)} is done.\n`);
+    await controller.finish(environment, 'claude-1');
+    await expect.poll(async () => (await projects.item(id, work)).done?.cause).toBe('turn_ended');
+    await timeline.open(id);
+    await timeline.item(work).debrief.click();
+    const drawn = references(debrief.text);
+    await expect(drawn).toHaveText('Surveying the camp');
+    const pop = page.getByTestId('reference.popover');
+
+    // With the keyboard's focus.
+    await drawn.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(drawn).toBeFocused();
+    await expect(pop).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+    await expect(drawn).not.toHaveAttribute('aria-describedby');
+    await expect(debrief.overlay).toBeVisible();
+    await expect(drawn).toBeFocused();
+    // Focused anew, it shows again.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(drawn).toBeFocused();
+    await expect(pop).toBeVisible();
+
+    // Under the mouse, a move over the link once it is hidden leaves it hidden; hovered anew, it shows.
+    await drawn.hover();
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+    const at = (await drawn.boundingBox())!;
+    await page.mouse.move(at.x + 2, at.y + at.height / 2);
+    await expect(pop).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await drawn.hover();
+    await expect(pop).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+    await expect(debrief.overlay).toBeVisible();
+
+    // The next Esc closes what lies under it.
+    await page.keyboard.press('Escape');
+    await expect(debrief.overlay).toHaveCount(0);
   });
 });
 
