@@ -173,6 +173,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/projects.md`](docs/projects.md): the projects, their list, head and screens.
 - [`docs/timeline.md`](docs/timeline.md): a project's timeline.
 - [`docs/documents.md`](docs/documents.md): a project's documents, its tabs and the side panel.
+- [`docs/permalinks.md`](docs/permalinks.md): a thing's link, its landing and the link drawn as the thing's name.
 - [`docs/record.md`](docs/record.md): the record's schema and the dev seed.
 - [`docs/block-dsl.md`](docs/block-dsl.md): the block DSL.
 - [`docs/projection.md`](docs/projection.md): the store's tree and its files.

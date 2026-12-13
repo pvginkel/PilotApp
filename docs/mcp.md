@@ -41,8 +41,10 @@ waiting for the answers (`server.py`'s `WORK_INSTRUCTIONS`); `pilot-store`'s say
 names, only while the session's turn runs, how an item and a block are named, and that a call the
 record refuses changes nothing (`STORE_INSTRUCTIONS`); `pilot-projects`' say what the surface is,
 Pilot and its projects, that its tools read a project, its documents and its items, what the
-projects' work cost and how it went, and the index of where each repository of the fleet sits, start a project, and talk to Pilot about one, and ask the
-session to load the skill `kubecoder:pilot-usage` before it uses them (`PROJECTS_INSTRUCTIONS`).
+projects' work cost and how it went, and the index of where each repository of the fleet sits, start a project, and talk to Pilot about one, ask the
+session to load the skill `kubecoder:pilot-usage` before it uses them, and end on a link of
+Pilot's: it names a project by its folder and a thing of it by its path, and goes to any tool that
+asks for a project, and to `read_file` for the file that holds the thing (`PROJECTS_INSTRUCTIONS`).
 
 - **The bearer gate** (`server.py`, `BearerRequired`): a request with no `Authorization: Bearer
   <token>` is a `401` (`AUTHENTICATION_REQUIRED`), but for `GET /health/healthz` and
@@ -385,8 +387,9 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   blank line, then the server's lines under `From Pilot:`: ``- This work item serves plan task <id>
   "<title>": write `step: <id>` into the front matter of every document you register.``, `- Auto
   pilot is on, and these grants hold for this session:` or `- Auto pilot is off, and these grants
-  hold for this session:` and the grants text the switch selects, then `- The project's handbook:`
-  and the handbook verbatim, each line that holds. The brain's `brief` is the work's own part
+  hold for this session:` and the grants text the switch selects, then `- The project's link:
+  https://<stage>/projects/<folder>/` ([`permalinks.md`](permalinks.md)), then `- The project's
+  handbook:` and the handbook verbatim, each line that holds. The brain's `brief` is the work's own part
   alone, kept as given, without those lines, and shown read-only in the project's folder as
   `briefs/<seq>-<slug>.md`, which the work item's row in `timeline.json` names
   ([`projection.md`](projection.md)): the server appends the grants text, the store's own, so that the brain copies none of it
@@ -652,9 +655,15 @@ effect.
   brief ([`projects.md`](projects.md)); a conversation is the environment's, and keeps the
   session's name ([`conversations.md`](conversations.md)).
 
-A tool's `project` is a project's id or its folder, `draft-<number>` while it is a draft and its
-slug once created; a draft's folder does not survive Create project, so a session holds a draft by
-its id. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
+A tool's `project` is a project's id, its folder, `draft-<number>` while it is a draft and its
+slug once created, or a link of Pilot's on the stage's `BASEURL` to the project or to any thing of
+it, whose folder names it and whose path after it is read for nothing
+([`permalinks.md`](permalinks.md)): `get_project`, `list_items`, `start_conversation`,
+`list_conversations` and `find_work` take each, through `ProjectService.at_address`, and so do
+their routes. A link's `draft-<number>` folder goes on naming its project after Create project,
+which gives the project its slug; the file tools read a created project's folder by its slug
+alone, so a session holds a draft by its id or by a link. A link of another stage is read as a
+folder, and names no project. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
 `PilotProjectsApi`):
 
 | Tool | Route | Answers |
@@ -689,6 +698,16 @@ in `find_files`' answer, which count the folders a walk of a disk did not enter.
 their refusals, are [`projection.md`](projection.md#read-by-path)'s; `list_items`' `path` runs from
 the same root, `<folder>/items/…`, so that `read_file` takes it as it is, and an item with no file,
 a work item, a wait or a debrief's notice, has none.
+
+`read_file` takes a link of Pilot's as its `path` too, and reads the file of the project's folder
+that holds what the link names (`TreeReadService`, `PermalinkService`'s `Thing.file`): the item's
+document, by the item's number whichever folder its file is in; a block's document; `plan.json`
+for a plan task or a plan note; `project.md`, `handbook.md` or `journal.md`; an attachment's file.
+A link that names nothing is refused `not-found`; one that names what no file holds, a project, an
+item with no file (a work item, whose brief is under `briefs/`, or a registered document before its
+read), a removed task, a struck note or an ask the draft dropped, is refused `not-a-file`, the
+error saying what it names. `list_files` and `find_files` take no link: a link names one thing,
+and their pattern seldom wants one.
 
 A project's `state` is `draft` until Create project, then `open`, and `finished` once finished, or
 `adopted` for one that stands for a group of work run before Pilot, archived from its birth and

@@ -45,14 +45,19 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
 
 **The plan**, which `plan.json` renders and is parsed back into
 
-- `plan_tasks`: keyed by project and the agent's `task_id`, with `position`, `title` and
-  `status_code` (`pending`, `in_progress`, `done`). A task is never deleted: a removed one keeps its row with
+- `plan_tasks`: keyed by project and the agent's `task_id`, with `position`, `title`,
+  `status_code` (`pending`, `in_progress`, `done`) and `task_number`, the number a `t<k>` id
+  carries in decimal, null for an id of any other form, written with the row and never changed;
+  `plan.json`'s `highest_task_number` is read from every task row of the project
+  ([`projection.md`](projection.md)). A task is never deleted: a removed one keeps its row with
   `removed_at`, and loses its position.
 - `plan_notes`: a note on a task, or on the plan itself with no task: the agent's `note_id`,
   `summary`, `content`, `created_at`, and `note_number`, the number an `n<k>` id carries in
   decimal, null for an id of any other form, written with the row and never changed; `plan.json`'s
   `highest_note_number` is the highest of a project's rows ([`projection.md`](projection.md)). A
   note is never deleted either: a struck one keeps its row with `deleted_at`. One open note per `note_id` and project; a note's task is of its own project.
+  An id names one thing for good: a save may not bring a new note under a struck note's id, so a
+  link to a note never comes to name another ([`permalinks.md`](permalinks.md)).
 - `plan_note_references`: the blocks a note's `refs` name.
 
 **The timeline and its documents**

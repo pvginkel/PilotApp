@@ -183,6 +183,7 @@ id and `, session <name>`, the latter left out where the call named none.
 /chat
 
 Pilot's brief · a conversation with a session in RecipeBox-2 (example-recipebox-1a2b3c, session ui-sweep-triage) · project "Soup club" · /work/Projects/soup-club · 2026-10-26T09:30:15Z
+The project's link: https://pilot.example/projects/soup-club/
 
 Auto pilot: off — the granted column asks for this session (rules/grants.md).
 

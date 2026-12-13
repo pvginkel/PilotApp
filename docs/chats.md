@@ -44,10 +44,23 @@ flight ("a turn is in flight", the controller's `409 session-busy`, or "a turn o
 flight"), and with no controller configured or no store.
 
 The message is a Turn of the project's chat: its author the person, its `words` the words as they
-came, quote tags and all, and its `message` what goes to the session, the words with what the
-server puts before them ([below](#before-the-words)). Its `send` record stands in its place among
-the chat's records. A quote travels in the words as a tag, the closing tag repeating the attribute
-and the quoted thing's title between the two:
+came, links and all, and its `message` what goes to the session, the words with what the server
+puts before them ([below](#before-the-words)). Its `send` record stands in its place among the
+chat's records. A quote travels in the words as the thing's link ([`permalinks.md`](permalinks.md)),
+which Discuss and a paste put in the field as a chip ([below](#discuss)), and which the person may
+also type.
+
+The Turn's quote is what the first link in the words to an Item or a Block of the chat's own
+project names, a block of its draft among them (`ChatService._linked`); a link to anything else (a
+plan task, a plan note, one of the project's own documents, an attachment, another project's thing,
+what is gone, nothing) quotes nothing, and the next link is read. A block whose document's blocks
+are not read yet quotes nothing either. A project's chat carries the item the Turn's quote names,
+as it stands, before the words, on the brief and on a later message alike
+([below](#before-the-words)); the brain resolves every further link itself, by `pilot.py` or from
+the project's folder (PilotProjects' `chat` skill).
+
+Words sent from a page loaded before links carry a quote tag instead, the closing tag repeating
+the attribute and the quoted thing's title between the two, and are read by their first tag alone:
 
 - `<quoted_item id="<item id>">…</quoted_item id="<item id>">`, an item;
 - `<quoted_block id="<item id>/<local id>">…</quoted_block id="…">`, a block, a draft's
@@ -58,13 +71,10 @@ and the quoted thing's title between the two:
   folder it came in, with no empty, `.` or `..` segment. To the server, as to the UI, a tag naming
   any other path is no quote.
 
-The Turn's quote is what the first quote tag in the words names: the Item or the Block of the
-project, a block of its draft among them, and none for a path's tag, nor for a tag that names
-neither, an unknown or malformed id or another project's. A path's quote lives in the `words` alone.
-A project's chat carries the item the Turn's quote names, as it stands, before the words, on the
-brief and on a later message alike ([below](#before-the-words)); the brain resolves the rest itself,
-from the tree: a path's quote from the project's folder, a draft's block, and the item of any
-further tag.
+Such a Turn's quote is the Item or the Block of the project the first tag names, a block of its
+draft among them, and none for a path's tag, nor for a tag that names neither, an unknown or
+malformed id or another project's. The words are stored as they came either way, so an old
+message keeps its tags, which the app still draws as chips.
 
 Which way a message goes is the project's open chat's to say, read with its Session:
 
@@ -139,7 +149,10 @@ a blank line apart; a line that does not hold is left out, never written as "non
 
 - `/chat`, the skill line alone, which loads PilotProjects' chat skill and hands it the rest;
 - `Pilot's brief · the project's chat · project "<name>" · /work/Projects/<folder> · <UTC stamp>`,
-  and `a finished project's chat` for a finished project's;
+  and `a finished project's chat` for a finished project's, and on the line under it `The
+  project's link: https://<stage>/projects/<folder>/`, its base the stage's `BASEURL`, from which
+  the brain writes a thing's link ([`permalinks.md`](permalinks.md)), as every brief's frame
+  carries it;
 - in an open project, `Auto pilot: on — the granted column holds for this session
   (rules/grants.md).` or `Auto pilot: off — the granted column asks for this session
   (rules/grants.md).`, the switch the session keeps, then, while the project is unattended
@@ -171,7 +184,8 @@ state and no handbook, none of which a draft has:
 
 - `/create`, which loads PilotProjects' create skill;
 - `Pilot's brief · the definition chat · /work/Projects/draft-<number> · <UTC stamp>`, with
-  `project "<name>"` before the folder once the draft has a title;
+  `project "<name>"` before the folder once the draft has a title, and under it the project's
+  link, its folder `draft-<number>`;
 - `The draft: project.md, empty. The person who started it: <handle> (member).`, `project.md.` once
   its published text is not blank and `(not a member)` for a starter who left, then `Attachments so
   far: none.`, `1 file (timeline.json lists it).` or `<N> files (timeline.json lists them).`, every
@@ -501,9 +515,15 @@ closed.
 - **A person's message** (`person-message.tsx`) stands on the right, a bubble with no frame, its
   radius `14px 14px 4px`, the tail at its foot, on `--bubble`, the primary's light blue, a step
   darker than the opening prompt's `--primary-muted` in the light theme and lighter in the dark, so
-  that a person's words stand on the same blue in the chat and on the timeline; its words as written, ticket ids, repos and environments linked (`LinkedText`, [`ui.md`](ui.md)), not
-  Markdown; a quote it opens with is a line over it, and one inside it a chip where it stands; under
-  it the time and the avatar, another person's name before the time.
+  that a person's words stand on the same blue in the chat and on the timeline; its words drawn as
+  Markdown, as Pilot's replies are (`<Markdown chat typed>`, [`ui.md`](ui.md)), but that a single
+  line break stays a break and HTML shows as typed; ticket ids, repos and environments linked, and
+  every link but a reference underlined; a link of Pilot's own the thing's icon and name at 80
+  characters, with its popover ([`permalinks.md`](permalinks.md#a-reference)); a long word wrapped
+  inside the bubble. An old message's quote tags still draw as chips: those it opens with as a line
+  over it (`leadQuotes`), the rest where they stand. Under it the time and the avatar, another
+  person's name before the time. The definition chat and a conversation's transcript draw a
+  person's message so too.
 - **Pilot's reply** (`PilotReply`, `pilot-reply.tsx`) is a reply's body as the session log draws
   it, bare in the column, the cue under it while its turn runs; an ended turn closes on Pilot's
   avatar and its time, " · Stopped" after an interrupted one or one stopped before it was sent, as
@@ -530,7 +550,7 @@ On a phone it is the Chat tab among the tabs at the bottom, the same column betw
 head and the tabs ([`projects.md`](projects.md)).
 
 **The composer** (`ProjectComposer`, `project-composer.tsx`) is the shared one (`Composer`,
-`composer.tsx`) with the project chat's own parts over it, Discuss's quote and the archived line:
+`composer.tsx`) with the project chat's own part over it, the archived line:
 the shared one has no project in it, and takes from its use the key its words and its stand-ins are
 kept by, the send, the stop and the party, who answers, whom its field and Stop name and whose
 avatar a reply ends on (`PILOT`, `party.ts`: "Message Pilot", "Stop Pilot’s answer" and "Waiting
@@ -538,13 +558,24 @@ for Pilot", the cue before a reply's first step). It lies over the transcript's 
 transcript's drawn scrollbar ([`ui.md`](ui.md)) ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a
 band, over a tint, the glass the composer's box, in a draft the column's width alone (`ChatColumn`,
 `.composer .glass` in `panel.css`). The transcript is padded at its foot by the composer's height
-as measured, `--composer-h`, which a scroll into view keeps clear of too. It holds the growing
-text field (`TextField`, [`ui.md`](ui.md)) to five lines, Enter breaking the line and Ctrl+Enter, Cmd+Enter on a Mac,
-sending, and Send beside it, disabled while the field is empty and while a message is on its way.
+as measured, `--composer-h`, which a scroll into view keeps clear of too. Its field (`ChatField`,
+`chat-field.tsx`), the same in every composer, the project chat's, the definition chat's and a new
+project's, is plain text and Markdown, a `contenteditable="plaintext-only"` box and no rich text
+editor, holding the words and, inline, a chip per thing of Pilot's it names: the thing's icon and
+its name cut at 40 characters, and its cross, *Leave it out*, which drops the chip and the space
+after it. The field's text is its words, a line break a newline and each chip its thing's full
+link, set apart from the words by white space, so the message Send writes carries the link. A
+paste brings plain text alone, each link of the stage's in it a chip at the caret; a text put in
+the field from outside, the words kept in the browser or a link Discuss puts, is drawn with each
+link of the stage's as a chip; a link typed by hand stays words until the field is drawn again from
+its kept text. A chip whose link names nothing or what is gone turns back into its words. A copy or
+a cut from the field gives its text, a chip its link. It grows to five lines, Enter breaking the
+line and Ctrl+Enter, Cmd+Enter on a Mac, sending, and Send beside it, disabled while the field is
+empty and while a message is on its way.
 A message with no chat open starts one, which the tab shows where it opens.
 
 **A sent message shows at once** (D200, `hooks/use-stand-ins.ts`). Send takes the words out of the field,
-and the quote off it, and the message stands at the chat's end as the person's own, a stand-in
+its chips with them, and the message stands at the chat's end as the person's own, a stand-in
 (`data-stand-in`, no `data-seq`): in the open chat it goes to, after Pilot's last reply, or, where it
 opens a chat, after the last one under its day's divider, the empty state gone. The chat goes to
 its end at the press. The message's record takes the stand-in's place where the chat's stream
@@ -552,7 +583,7 @@ brings it, ahead of the server's answer to the send or after it, with no fade an
 the earliest message of the person's with its words that the stream did not hold at the Send.
 Meanwhile the field takes the next words, and Send waits until the server has answered. A send the
 server refuses takes the stand-in away and puts the words back in the field, what was typed since
-under them on a new line, the quote back over it, the refusal the query client's toast in the API's
+under them on a new line, the chips with them, the refusal the query client's toast in the API's
 words. Stand-ins are kept in the page by their composer's key, the project's `chat/<project id>`, a new
 project's `new` until its draft is made and its draft's from then on ([`projects.md`](projects.md)),
 and only the project's latest chat draws them.
@@ -565,24 +596,21 @@ send is on its way finds them in the field (`useUnsentText`'s `leave()`). Each a
 whether Pilot answers into the list as read. In an archived project the field and Send are disabled
 under "The project is archived: bring it back to message Pilot."
 
-**Discuss** (`DiscussButton`, `discuss-button.tsx`) quotes what it stands on into the chat. It ends
-an open item's head, every kind's, a document's block's head, where a one-ask item's is its item's,
-and the head of an ask in a draft's Draft tab, quoting it as `project.md/<local id>`; stands last
-among a done line's actions, off a phone, shown with them ([`timeline.md`](timeline.md));
-and stands in the head of an opened document (the item), an attachment, the handbook, the journal,
-the project document (by path), and on a phone a session log's view (its work item), the popover having none. Its
-quote's label is an item's title; a block's "<ask> · <item's title>", a draft's ask's "<ask> ·
-<draft's title>", the ask its own section's heading, else its kind, numbered among its document's
-blocks of that kind where it holds more than one, "Decision 2 · Packing", a kind held once
-unnumbered; "New project" while the draft has none; a file's title as read, else "Handbook",
-"Journal" or "Project document"; an attachment's title, its path as the timeline gives it. A click puts the quote
-in the project's composer (`hooks/use-discuss.ts`) and shows the panel's Chat tab; in a draft it goes
-to the definition chat, the first tab of the tab line, showing it where a document's tab shows. On a phone it shows the Chat tab, a draft's Chat, every view taken off first. The quote
-stands over the field as a chip, with its remove, the field takes the focus once nothing covers it,
-and the transcript goes to its end. The message goes as the quote's tag, a space and the words, and
-the chip leaves the field at the Send. The quote is kept in the browser beside the words, by the
-project (`chat/<project id>/quote` in `pilot.unsent`, [`ui.md`](ui.md)), until the server took the
-message or it is dropped, so that a reload keeps both (D171).
+**Discuss** (`discuss-button.tsx`) quotes what it stands on into the chat, the link icon
+immediately left of it, the two a pair (`DiscussPair`, [`permalinks.md`](permalinks.md#the-link-icon-and-every-copy)).
+It ends an open item's head, every kind's, a document's block's head, where a one-ask item's is its
+item's, and the head of an ask in a draft's Draft tab; stands last among a done line's actions, off
+a phone, shown with them, and on a settled section's line ([`timeline.md`](timeline.md)); stands in
+the head of an opened document (the item), an attachment, the handbook, the journal, the project
+document, and on a phone a session log's view (its work item), the popover having none; and on a
+plan task's row and a plan note ([`projects.md`](projects.md)). A click puts the thing's full link
+at the start of the project's composer's field, drawn there as a chip, a second Discuss putting its
+own before the first (`hooks/use-discuss.ts`), and shows the panel's Chat tab; in a draft it goes
+to the definition chat, the first tab of the tab line, showing it where a document's tab shows. On
+a phone it shows the Chat tab, a draft's Chat, every view taken off first. The field takes the
+focus once nothing covers it, and the transcript goes to its end. The link is among the composer's
+unsent words, which the browser keeps by the project (`chat/<project id>` in `pilot.unsent`,
+[`ui.md`](ui.md)), so that a reload finds its chip where it stood (D171).
 
 **The unread dot** (`useChatDot`) stands on the Chat tab, on a phone the
 Chat tab at the bottom, while the list's `unread` says Pilot replied after the person last saw the
@@ -652,7 +680,9 @@ value, handle, {note, toolUseId})` records a person's answer as the chat's brain
 of the open chat is in flight, through the record's testing route ([`projects.md`](projects.md)),
 the place *In the chat* goes to, a draft's ask by `project.md/<local id>`. The `chat` page object
 (`tests/support/page-objects/chat-page.ts`) reads the tab, its dot, the transcript and the composer,
-the stand-ins (`standIns`, `standInTexts`) and, with `watchMessages()`, the messages and the
+the field's chips (`chips`, `chipLabels`, `chipRemoves`) and its text as Send writes it (`words()`,
+`expectWords()`; `fill()` replaces the chips too, so a spec types after a Discuss with
+`pressSequentially`), the stand-ins (`standIns`, `standInTexts`) and, with `watchMessages()`, the messages and the
 stand-ins among them at each change of the page, and `acted('send' | 'stop' | 'read')` waits for
 that write's success; the `definitionChat` fixture
 is the same page object on a draft's chat in the timeline's place, which reads Create project's box

@@ -180,19 +180,25 @@ Rendered from the plan's rows:
   note the plan has held, struck ones counted, its digits read in decimal (`n07` is 7), 0 while
   none has one. An id of any other form counts for nothing. `pilot.py`'s `plan note add` and `defer` number a new
   note one above the higher of it and the open notes' own, so that a struck note's id is never
-  issued again.
+  issued again;
+- `highest_task_number`, the same for the tasks: the highest number a task's id of the form `t<k>`
+  carries among every task the plan has held, removed ones counted, 0 while none has one, read
+  from each row's `task_number` or, where a row has none, its id. `pilot.py`'s `plan task add`
+  given no id numbers the new task one above the higher of it and the listed tasks' own, so that a
+  removed task's id is never issued to another.
 
 A note is `id`, `summary`, `content`, `refs` (the ids of the blocks it is about,
 `<item id>/<local id>`) and `created`; notes come in the order they were first saved. A removed
-task and a struck note are not in the file. A note's number is kept on its row
-(`plan_notes.note_number`, [`record.md`](record.md)), written when the save makes the row.
+task and a struck note are not in the file. A note's number and a task's are kept on their rows
+(`plan_notes.note_number`, `plan_tasks.task_number`, [`record.md`](record.md)), written when the
+save makes the row.
 
 A save of `plan.json` is the agent's way to change the plan, and the rows are the truth: its text
 is stored nowhere.
 
 - **Reading.** Strings are trimmed; a blank or null value is absent, and an absent list empty.
-  `created` is the record's, and a save's is ignored; so is `highest_note_number`, the save
-  carrying it or not, whatever its value. `ticket` must match the setting
+  `created` is the record's, and a save's is ignored; so are `highest_note_number` and
+  `highest_task_number`, the save carrying them or not, whatever their value. `ticket` must match the setting
   `TICKET_ID_PATTERN` whole (by default `[A-Z][A-Z0-9_]*-[1-9][0-9]*`). A task needs `id`, `title`
   and `status`, a note `id`, `summary` and `content`; no two tasks share an id, nor two notes. A
   task's title names the task alone, in at most 25 words as whitespace separates them; what it
@@ -204,15 +210,18 @@ is stored nowhere.
 - **Writing.** The tasks take the save's order. A task the save leaves out is removed: it keeps
   its row, title and status, and comes back when a later save holds it again. A note is matched to
   the open note of its id wherever the save puts it, so a note moved to another task stays the same
-  note; a note the save leaves out is struck, and an id the plan has no open note of is a new note.
+  note; a note the save leaves out is struck, and an id the plan has no open note of is a new note,
+  but never under a struck note's id: a note's id never names a second note, so the save is
+  refused. A task saved again under a removed task's id is that task back, its row and number as
+  they were.
 - **The removal guard.** A save may not remove a task that has open notes: they are struck or
   moved first, in a save of their own.
 - **Faults.** Any fault holds the save, and nothing changes. Besides the rules above: bytes that
   are not UTF-8, text that is not JSON (`NaN` and `Infinity` included), a key twice in one object,
   a string holding `\u0000` or an unpaired surrogate, a number too long to read, nesting too deep
   to read, a value that is not an object, a key the file does not have, a value of the wrong
-  type, and a note whose `n<k>` id carries a number over 9223372036854775807, the highest a note's
-  number can be.
+  type, a note brought under a struck note's id, and a note's `n<k>` or a task's `t<k>` id carrying
+  a number over 9223372036854775807, the highest a number can be.
 
 A clean save that differs from the rendering of the rows it wrote is answered with that rendering,
 so the agent's file comes back canonical.

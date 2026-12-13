@@ -126,7 +126,9 @@ so its `send` record, are the words alone.
 **A chat with Pilot's brief.** The first Turn of a chat with Pilot's run that starts its
 conversation afresh, its first run's or one after runs that never came up, carries the brief before
 the message (`BriefService`'s `pilot_chat`), its blocks a blank line apart: `/chat`, which loads
-PilotProjects' chat skill; `Pilot's brief · a chat with Pilot · <UTC stamp>`, naming no project;
+PilotProjects' chat skill; `Pilot's brief · a chat with Pilot · <UTC stamp>`, naming no project,
+and on the line under it `The stage's address: https://<stage>/projects/`, where a project's link
+would stand, before which a link puts its project's folder ([`permalinks.md`](permalinks.md));
 the line that it reads only, ``You read only — no `pilot-store`, nothing under `/work` you can
 write. Answer from the tree, the records and the fleet tools; what you would change, say so and
 name where it is done, the project's chat or the person.``; then the message, its sender's line

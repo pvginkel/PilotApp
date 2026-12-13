@@ -178,7 +178,8 @@ alone, so `P-23` does not find `P-230`. A project is named by its name, else its
 folder; a Pilot session by its work item's number and title, else its chat's kind, else its kind's
 name, as the rows name it.
 
-`kind` narrows the search to one part, by its key; `project`, by the project's id, its folder or
+`kind` narrows the search to one part, by its key; `project`, by the project's id, its folder, a
+link of Pilot's to the project or a thing of it ([`permalinks.md`](permalinks.md)) or
 `project:<id>`, to that project's things: a project and a Pilot session by their own table, a unit
 by its Calls, so that a unit with no Call there is left out. At most ten (`FOUND`): those the words
 are whole first, then by part in the catalogue's order, each part's latest begun first; `total`

@@ -130,8 +130,8 @@ follows from ([below](#pilots-own-work)):
   lived through a suspend keeps time. "Running for 1h 5m" is its tooltip and its accessible name
   (`role="timer"`). After it, while the work item shows one, the badge of the time it still takes,
   alone, on a line of its own under the head where its row would cut it
-  ([below](#the-time-it-still-takes)). Then, with Discuss at the head's end, Session log's icon, in every state, and
-  Stop's, its square red, while `running`, `starting` or `held`, or `idle` with its nudge owed
+  ([below](#the-time-it-still-takes)). Then, after the link icon and Discuss, the pair
+  ([`timeline.md`](timeline.md)), Session log's icon, in every state, and Stop's, its square red, while `running`, `starting` or `held`, or `idle` with its nudge owed
   (D169): icon buttons with no label, "Session log" and "Stop" their tooltips and their accessible
   names.
 - **Its title.**
@@ -234,7 +234,7 @@ on `useClose` (`frontend/src/hooks/use-work-acts.ts`).
 **A retried setup**, done `cancelled` at its Retry ([below](#pilots-own-work)), reads as its line
 (D190) (`DoneLine`, `item.tsx`), drawn from its retry and never as a cancelled line, quiet as a done
 work item's: an orange triangle in its kind's icon's place (`--warning-text`), "Retried as a new job" its
-tooltip; its title, the link to its session log; Open and Discuss under the mouse, and no Undo; and
+tooltip; its title, the link to its session log; Open, the link icon and Discuss under the mouse, and no Undo; and
 when it was retried as its time (`retriedOf()`, `hooks/use-timeline.ts`, which reads `work.retried`
 whether or not the item is done). On a phone a tap on it opens its log, as on a done work line. Its
 article reads `data-state` `retried`. Its session log's tail keeps how it stopped or failed and
@@ -465,7 +465,7 @@ does not expand (D218). It opens the debrief at `/projects/<project>/sessions/<s
 under the session log's address, which the project's route opens where the session log opens and
 as the log does ([below](#the-session-log)): off a phone in the log's popover over the tab showing,
 replacing the entry, the Debrief pressed again closing it; on a phone as a view pushed over the
-tabs. On a phone the session log's view carries the Debrief in its head too, before Discuss, and it
+tabs. On a phone the session log's view carries the Debrief in its head too, before the link icon and Discuss, and it
 pushes the debrief over the log.
 
 **The debrief** (`DebriefOverlay`, `components/overlay/debrief-overlay.tsx`): its head the notebook
@@ -671,7 +671,8 @@ Code's own, the hour on a subscription within its usage limits.
 **The briefs** (`BriefService.job`), each Markdown, its blocks a blank line apart, a line that does
 not hold left out, open with the skill line and the frame, `Pilot's brief · <kind> · project
 "<name>" · /work/Projects/<folder> · <UTC stamp>`, the stamp the brief's own and the name left out
-where the project has none, then the switch's line, as the chat's brief words
+where the project has none, the project's link on the line under it
+([`chats.md`](chats.md#the-brief)), then the switch's line, as the chat's brief words
 it, and its unattended line while the project is unattended, as the chat's brief words it too
 ([`chats.md`](chats.md#the-brief)); then, for a trigger that came while the project was paused, `Paused <stamp> to <stamp>: this
 job's trigger happened while the project was paused; the record moved on meanwhile.`, that pause
@@ -831,7 +832,7 @@ A done line draws the ended mark first among its actions, shown with them, and t
 its end before the time, shown always; on a phone it draws no mark, and the other forms take a row
 under its title. An open card's head draws the job after its time; an opened document's head and a
 worker's run's session log's draw it among their buttons ([`documents.md`](documents.md), below); a
-phone's menu of a wait's line offers it as a row before Discuss. The line of an item Pilot is
+phone's menu of a wait's line offers it as a row before *Copy link* and Discuss. The line of an item Pilot is
 working on draws none: its one button is the pass's ([`timeline.md`](timeline.md)).
 
 A job has neither the env chip, the store's once its start takes it, nor Stop or Resume. A pass's
@@ -867,9 +868,10 @@ phone** it is a view pushed over the tabs, or over the view it opened from.
   D147, D320). A
   worker's run's head carries the job after its turn, its `after_turn`, in whichever form it stands
   ([above](#pilots-own-work)), and that job's log then takes its place, on a phone pushed over it.
-  The popover has no Discuss; the view on a phone has, quoting the work item into the chat
-  ([`chats.md`](chats.md)), so that a finished work item is discussed from there (D127), and before
-  it the Debrief, where the item has one ([above](#its-debrief)).
+  The popover has no Discuss; the view on a phone has, with the link icon left of it, the pair,
+  quoting the work item into the chat ([`chats.md`](chats.md)), so that a finished work item is
+  discussed from there (D127), and before them the Debrief, where the item has one
+  ([above](#its-debrief)).
 - **What each turn was sent**: before a turn's reply stands what the server sent it, as Pilot's
   message, "Pilot" and its time under it (`SentMessage`, `.log-sent`), cut after 8 lines with Show
 more over the end of the last and, once opened, Show less after its last word, the one pressed

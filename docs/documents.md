@@ -83,8 +83,9 @@ The title and the stored type do not travel on the stream: the timeline's `attac
 `Overlay` (`components/overlay/overlay.tsx`) draws what a project opens: a document, an attachment,
 the handbook, the journal and the project document, a work item's session log, its debrief and its full
 debrief ([`work.md`](work.md)). Its head holds the titles and, once what it
-shows is read, its buttons: Pilot's job on it and its Undo where it has them, then Discuss, quoting
-it ([`chats.md`](chats.md)). The head stands at its top however tall it is, its buttons level with
+shows is read, its buttons: Pilot's job on it and its Undo where it has them, then the link icon
+and Discuss, the pair, always shown, copying its link and quoting it
+([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy), [`chats.md`](chats.md)). The head stands at its top however tall it is, its buttons level with
 the title's first line, the title at weight 600. Under it stand the strip where what it shows has
 one (below), the body and the foot. Its body keeps its scroll while what it shows is read again.
 Where a read fails, its body reads "The document did not load." A document's address, a card's
@@ -159,7 +160,7 @@ At a document's address (`DocumentOverlay`, read by `useItemDocument`):
   ([`timeline.md`](timeline.md)); then Pilot's job on the item, the read's `job`, in the form the
   timeline draws it ([`work.md`](work.md)), the item's Undo while `done.undo` holds, and a copy
   button, "Copy the document’s text", which copies the read's `text` and stands where it is not
-  null (`CopyButton`, [`ui.md`](ui.md)), before Discuss. On a phone a job queued, running, failed or stopped takes a row under the head's top line.
+  null (`CopyButton`, [`ui.md`](ui.md)), before the link icon and Discuss. On a phone a job queued, running, failed or stopped takes a row under the head's top line.
   Its last line, across its width under the segment bar, is Pilot's alert for what the document's
   Send starts, while the document is the person's, closed on a phone each time the document opens
   ([`timeline.md`](timeline.md#pilots-note-on-an-ask)); on a phone under the job's row.
@@ -272,8 +273,8 @@ the journal (below), each as a tab of its own, on a phone a view (`HandbookOverl
 `JournalOverlay`, `ProjectDocumentOverlay`, read by `useHandbook`, `useJournal` and
 `useProjectDraft`). Each is read only, with no foot. Its head is the icon, the journal's lucide's
 `BookText`, and the text's title, else "Handbook", "Journal" or "Project document", over
-"<project> · Handbook", "<project> · Journal" or "<project> · Project document", and Discuss,
-quoting it by its path ([`chats.md`](chats.md)); its body is its prose as Markdown and its asks, in their order, or
+"<project> · Handbook", "<project> · Journal" or "<project> · Project document", and the link
+icon and Discuss, putting its link, `…/handbook`, `…/journal` or `…/project` ([`chats.md`](chats.md)); its body is its prose as Markdown and its asks, in their order, or
 *Empty* while it has nothing past its title, then Pilot's dots while a turn saves it. A fenced ask
 in any of them has no item to answer it, so it reads only (D072), drawn as the timeline draws a settled
 ask (`DocumentBlock`, `components/timeline/block.tsx`). An answered ask is closed, with its answer,
@@ -351,7 +352,7 @@ With neither title nor body it reads "Empty. Pilot writes the project here as yo
 is set up until you press **Create project**.", and a failed read "The draft did not load."
 
 Each ask is answered in place, as an inline document's block is (`DraftBlock`, through the draft's
-routes above), its Discuss quoting it as `project.md/<local id>`, its unsent words kept as an item's
+routes above), its link icon and Discuss putting its link, `…/project/blocks/<local id>-<slug>`, its unsent words kept as an item's
 are ([`ui.md`](ui.md)). An ask gone to is scrolled to at once, the panel's body landing on its
 section's start where it has a section of its own, else on its top, and flashed (`hooks/use-draft-place.ts`,
 `components/panel/draft-tab.tsx`). A link to material Pilot attached,
@@ -399,11 +400,21 @@ too ([`projects.md`](projects.md)).
 | `/projects/<project>/documents/<item>` | the item's document |
 | `/projects/<project>/documents/<item>/clarification` | the item's document, at the box of Pilot's questions to its writer |
 | `/projects/<project>/documents/<item>/attachments/<attachment>` | the attachment, its document a link in its head; on a phone a view over the document's |
-| `/projects/<project>/items/<item>/attachments/<attachment>` | the attachment; on a phone a view over the timeline where it stands |
-| `/projects/<project>/attachments/<attachment>` | the attachment, wherever it hangs: a draft's, on nothing, and the same one once Create hangs it on the opening |
+| `/projects/<project>/attachments/<batch>/<filename>` | the attachment, its link, wherever it hangs: a draft's, on nothing, and the same one once Create hangs it on the opening |
+| `/projects/<project>/items/<item>/attachments/<attachment>`, `/projects/<project>/attachments/<attachment>` | the attachment by its id, which gives way to its link once read; on a phone a view over the timeline where it stands |
 | `/projects/<project>/handbook` | the handbook |
 | `/projects/<project>/journal` | the journal |
-| `/projects/<project>/project-document` | the project document |
+| `/projects/<project>/project` | the project document, `project-document` giving way to it |
+| `/projects/<project>/project/blocks/<local id>-<slug>` | an ask of the draft: the Draft tab at it, past Create the project document |
+
+Each but the first three is a thing's link ([`permalinks.md`](permalinks.md)), which the bar holds
+once landed. **An item's document** shows at its address by the item's id, and once that is read
+the bar holds the item's full link, `items/<number>-<slug>` or `inbox/…`, the entry saying that the
+document shows there: Back and Forward find it so, but a reload of that entry, or the link opened
+later, lands on the timeline at the item, the document's tab staying in the tab line, one press
+away, in its place. The clarification's address and an attachment's under its document keep their
+own. An attachment opened from its item stays the same overlay as the bar takes its link, its
+scroll and the focus in it kept (`AttachmentOverlay`).
 
 The routes draw nothing of their own: the project's route (`routes/_shell/projects/$address.tsx`)
 draws from them, off a phone, the tab showing, and on a phone the view, as it does from a card's

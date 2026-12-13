@@ -243,12 +243,17 @@ task.
   to 250 characters, ending in "…" (D091).
 - **The body** is the item's title, or its kind's name, such as "Decision", where it has none:
   every item stands alone.
-- **The `url`** is the item's permalink, absolute, on the stage's `BASEURL` (D091), under the
-  project's address, its slug or a draft's `draft-<number>` ([`projects.md`](projects.md)):
-  `<BASEURL>/projects/<address>/items/<item id>`. On a phone it opens the project's Timeline tab at
-  the item ([`timeline.md`](timeline.md#addresses)). The reconcile compares the items, not the
-  link, so that Create sends nothing again for the address it moves, and a notification shown
-  before it keeps the `draft-<number>`, which still opens the project.
+- **A link in either**, a link of the stage's that names a thing, is written as the thing's name
+  cut at 40 characters, as the app draws it (`PermalinkService.worded`,
+  [`permalinks.md`](permalinks.md)): a push is plain text. A link to what is gone or to nothing
+  stays as written. One read names the links of every push the project's members get.
+- **The `url`** is the item's full link, absolute, on the stage's `BASEURL` (D091), its folder the
+  project's slug or a draft's `draft-<number>` ([`permalinks.md`](permalinks.md)):
+  `<BASEURL>/projects/<folder>/items/<number>-<slug>`, or `inbox/…` for an item whose document is
+  filed there. It lands as every link does; on a phone it opens the project's Timeline tab at the
+  item ([`timeline.md`](timeline.md#addresses)). The reconcile compares the items, not the link,
+  so that Create sends nothing again for the folder it moves, and a notification shown before it
+  keeps the `draft-<number>`, which still names the project.
 
 ## The reconcile
 

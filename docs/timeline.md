@@ -304,17 +304,21 @@ timeline's place ([`chats.md`](chats.md)).
   notebook and "Notice"), the time, the full stamp as its
   tooltip, a confirmation's auto pilot mark (below), Pilot's job on it where one shows
   ([`work.md`](work.md)), a confirmation's reason line, the Urgent chip and "for
-  <full name>" while it is for someone, and at its end Discuss,
-  quoting the item into the chat ([`chats.md`](chats.md)). An action's head has before Discuss,
-  touching it, a copy button, "Copy the action’s text" (`CopyButton`, [`ui.md`](ui.md)): its prose
-  as Pilot wrote it, the parts a blank line apart, without its block; an action with no prose, and
-  every other kind, has none. The kind never wraps, and where the
+  <full name>" while it is for someone, and at its end the link icon and Discuss, the pair, which
+  copies the item's link and quotes it into the chat ([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy),
+  [`chats.md`](chats.md)), then the icons the head shows always: a work item's Session log and
+  Stop, a wait's request, and an action's copy button, "Copy the action’s text" (`CopyButton`,
+  [`ui.md`](ui.md)): its prose as Pilot wrote it, the parts a blank line apart, without its block;
+  an action with no prose, and every other kind, has none. Off a phone the pair shows on the item's
+  hover or keyboard focus, taking no room until then, and the icons beside it touch; on a phone it
+  shows always, and up to 600px wide stands at the end of the head's first line, those icons left
+  of it. The kind never wraps, and where the
   head's parts are wider than the card the head wraps, so that none leaves it or widens the page.
   Each dot and the part after it, the time, the auto pilot mark, Pilot's job and the reason line,
   are one group of the wrap (`Dotted`), so that no row ends on a dot (D197); a part wider than the row
   wraps, or a job's title is cut, behind its dot.
   At 600px and below the "for" chip stands on a line of its own under the rest of the head, led by
-  a person icon, and Discuss stays at the end of the head's first row however the rest wraps
+  a person icon, and the pair stays at the end of the head's first row however the rest wraps
   (D166). The text's prose is GFM
   (`Markdown`, [`ui.md`](ui.md)), shown whole, nothing in the timeline cutting it short, the ask in
   its block's place; a notice's Read stands alone under its text. A concept has a
@@ -341,8 +345,8 @@ timeline's place ([`chats.md`](chats.md)).
 - **An item Pilot is working on** (`PilotsLine`, `item.tsx`), its `pilots_work` set, is one line,
   as a done line is: a dashed circle in the time's grey in its kind's place, "Pilot is working on
   it" its tooltip; the title (`title`, else `file_name`), which opens the document once its text is read; Open once
-  its text is read; Discuss; what Pilot does; and the time it was placed. Its Open and Discuss show
-  under the mouse, as a done line's do (below); on a phone they leave the line, and a tap on it
+  its text is read; the link icon and Discuss; what Pilot does; and the time it was placed. Its
+  Open and the pair show under the mouse, as a done line's do (below); on a phone they leave the line, and a tap on it
   opens the document, or before the read the menu of its Discuss. What Pilot does (`PilotsButton`, `pilots.tsx`) is a ghost
   button: a pulsing dot while `pulse`, Pilot's mark, and the words `pilotsDoingLabel()` gives
   `doing` (`status-labels.ts`), "Awaiting the run", "Pre-ruling", "Asking the writer", "Doing it",
@@ -355,7 +359,7 @@ timeline's place ([`chats.md`](chats.md)).
   does: the pass's job shows in the opened document's head ([`documents.md`](documents.md)).
 - **An open wait** (`wait.tsx`) is its head, its title and what it waits on
   ([`waits.md`](waits.md)). Its head's kind is "Wait", with the ticket for a card wait and the
-  hourglass for a timed wait, and just before Discuss, touching it, stands the request's one button:
+  hourglass for a timed wait, and just after the pair, touching it, stands the request's one button:
   an icon alone, the operator's hourglass, two chevrons in place of its lower bulb's right half
   (`hourglass-skip.tsx`), its label its tooltip, *Check now* on a card wait and *Skip wait* on a
   timed wait. A press records
@@ -500,7 +504,8 @@ the label means changed since first shown, not since you read it.
 one line in its block's place, inline and opened alike: Pilot's mark, the heading's words,
 "·", the answer as the closed block shows it ("Deferred to <task>", a proposal agreed to as the
 proposal, an action's Done), a chevron, and the note as a second muted line, each clipped;
-consecutive lines are one list. A click on it, a segment of its document's bar or the block's
+off a phone, on its hover or keyboard focus, the link icon and Discuss for the block, taking no room
+until then, the chevron moving left as they show; consecutive lines are one list. A click on it, a segment of its document's bar or the block's
 address opens it, under a head of its own in its heading's place, Pilot's mark, the heading's words
 and a chevron up ("Show only the line"), whose click folds it back to its line (D165); the
 section's address opens it once, so that a section folded back there stays folded. A press on the
@@ -605,8 +610,9 @@ alone, and opens, on a click or the chevron, to the block's controls, live, so t
 replace it. A deferral reads "Deferred to <task>", or to *the project's end*, with its note; opened,
 the controls stand under that line with nothing chosen. A note stands under its answer with the note
 icon. In a document every block has that head, its kind named, once answered Answered, and at its
-end Discuss, quoting the block into the chat; a one-ask item's block has no Discuss of its own, its
-item's head quoting the item. In a done item, as Open shows it, every answered block reads closed, a
+end the link icon and Discuss, left of who answered and when, off a phone on the block's hover or
+keyboard focus; a one-ask item's block has no pair of its own, its item's head standing for the
+item. In a done item, as Open shows it, every answered block reads closed, a
 person's answer too, and a decision, an action and a confirmation open on their chevron to their
 controls, all disabled, a confirmation to its proposal, Yes and No. A done question has no chevron,
 since opening it would show no more than its answer.
@@ -689,7 +695,7 @@ grey with a small cross cut into its foot, "Cancelled" its title (`CancelledMark
 ask the chat called off for a person ([`mcp.md`](mcp.md)) and a work item closed for good
 ([`work.md`](work.md)); its title; its actions, the mark of Pilot's job on it once the job ended,
 Open, Undo while `done.undo`, a worker's run's Close while it waits on its documents (D314) and
-Discuss, quoting the item into the chat; a work item's Debrief,
+the link icon and Discuss; a work item's Debrief,
 where its stage session gave a debrief; its attachments' indicator; Pilot's job on it while not
 ended ([`work.md`](work.md)); and the time it was done. The
 title of every line but a wait's and a debrief's notice's is the link to what is behind it, the one Open goes to (`Behind`,
@@ -743,8 +749,9 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   title goes, the document's address or the session log's, which opens it as a view whose head
   carries Discuss ([`projects.md`](projects.md)); the title is the line's way in from the keyboard
   and a screen reader. A wait's line or a debrief's notice's, with nothing behind it, opens instead
-  the menu of its actions in a row under it, Pilot's job on it where one shows and then Discuss,
-  which a tap elsewhere, Esc or a tap on the line again closes.
+  the menu of its actions in a row under it (`MenuLine`), Pilot's job on it where one shows, then
+  *Copy link*, which keeps the menu open for its check, then Discuss, which a tap elsewhere, Esc or
+  a tap on the line again closes.
 
 **Finished.** Finish closes every open item but the opening, so a finished project's timeline is its
 opening and done lines, and ends in "Finished · <stamp>", "22 Oct 2026, 14:05". Under that divider
@@ -767,22 +774,28 @@ kind no button; Bring back gives every close, Undo and the fold back.
 
 ## Addresses
 
-An item's address is `/projects/<project>/items/<item>`, a block's
-`/projects/<project>/items/<item>/blocks/<block>`, under the project's address
-([`projects.md`](projects.md)), by their ids; the project's route
-(`routes/_shell/projects/$address.tsx`) draws the timeline at them, on a phone its Timeline tab, and
-the two child routes draw nothing of their own. Opened there, the timeline jumps to the item, the
-block or a confirmation card's row, and flashes it, landing where reading starts: an item's top at
+An item's address is its link, `/projects/<project>/items/<number>-<slug>`, or `inbox/…` for an
+item whose document is filed there, a block's `…/blocks/<local id>-<slug>` under its item's, under
+the project's address ([`projects.md`](projects.md)); the ids decide and the slug is read for
+nothing, and the addresses by the item's id, `items/<item id>` and its blocks, land too
+([`permalinks.md`](permalinks.md)). Once landed, the bar holds the item's or the block's full,
+current link. The project's route (`routes/_shell/projects/$address.tsx`) draws the timeline at
+them, on a phone its Timeline tab, and the child routes draw nothing of their own. Opened there,
+the timeline jumps to the item, the block or a confirmation card's row, and flashes it with the
+jump's flash ([`ui.md`](ui.md#motion)), landing where reading starts: an item's top at
 the top of the view, under the urgent banner, whatever its height, and a block's own section's start
 where the block has a section of its own — the prose its heading opens, or the settled line or the
 opened head that stands for the section — else the block's top. Each lands at its scroll margin,
-80px for an item and the opening, 90px for a block (`timeline.css`), and never centred; a quote
-chip and the banner's Show land an item the same way. A block the timeline does not draw, as in a done item's
-line or an id the item lacks, goes to its item; an item it does not draw leaves it at its end. Each
+80px for an item and the opening, 90px for a block (`timeline.css`), and never centred; a press
+on a reference ([`permalinks.md`](permalinks.md#a-reference)), an old message's quote chip and the
+banner's Show land an item the same way. A block the timeline does not draw, as in a done item's
+line, goes to its item; a link to an item or a block the project does not hold says so in a toast
+([`permalinks.md`](permalinks.md#the-landing)), and an address by id whose item the timeline does
+not draw leaves it at its end with that toast. Each
 address is gone to once, when the timeline is read or when Back reopens it, and the jump stops the
 timeline following its end. A block's address in a folded item goes to its box, which flashes:
 the block lies under the fold's cut. An address whose item the timeline as read lacks, read before the item
-came, as a chat's quote chip can open it, waits: the timeline is read again, a read under way
+came, as a link in the chat can open it, waits: the timeline is read again, a read under way
 cancelled for it, and the address goes to its item once a read draws it, or leaves the timeline
 where it stands once that read has landed without it. A block in a collapsed section opens its section first. A block's
 address whose document is a card, done or open, also opens the document at the block, off a
@@ -794,8 +807,10 @@ project document's are
 
 **On a phone** an item's address, a notification's link among them
 ([`notifications.md`](notifications.md)), opens the project's Timeline tab gone to the item, landing
-and flashing as off a phone, a folded item staying folded; its entry lies on the home's, so that
-Back shows the home ([`projects.md`](projects.md)). A block's address waits for the read of its
+and flashing as off a phone, a folded item staying folded. Followed inside the project, from any
+tab or view, it goes back to the Timeline's entry and takes its place; reached cold, a
+notification's tap among them, its entry lies on the home's, so that Back shows the home
+([`projects.md`](projects.md)). A block's address waits for the read of its
 item: where the block's document is a card it opens the document at the block, a view over the
 Timeline, as at every width, and otherwise the Timeline goes to the block. There an open item's
 option rows are at least 48px high, a thumb's height (`.feed .option`, at 900px and below), and
@@ -807,9 +822,10 @@ below, sets its parts 4px apart, a work item's running time 8px from what preced
 phone, Urgent shows its triangle alone, at the chip's size and centred on the capitals of the
 head's text as the kind's icon is, and *Edited* a pencil in place of
 its word, Pilot's mark and the time staying, in an opened document's head too, the words again left to a
-screen reader; a work item's env chip, and an open conversation's, is its icon ([`work.md`](work.md)). At 390px a document's head
-with Urgent, *Edited* and its count, and a work item's with its env chip, its running time and
-Session log's and Stop's icons, each hold one line.
+screen reader; a work item's env chip, and an open conversation's, is its icon ([`work.md`](work.md)). At 390px a work
+item's head with its env chip, its running time and Session log's and Stop's icons holds one line;
+a document's head with Urgent, *Edited* and its count keeps inside its card, its last parts
+wrapping, since the link icon and Discuss take the end of its first line.
 
 ## Testing it
 

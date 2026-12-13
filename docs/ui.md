@@ -266,8 +266,9 @@ unlayered block of `app-theme.css` takes every transition to its end at once, th
 and darkening among them, and stands the chat's fades, a streamed text's deltas
 (`.delta-fresh`) among them, and the toast's slide-in on their last frame from the start: their
 duration is 0 s and their forwards fill kept, so that no reply stays hidden, as `animation: none`
-would leave it. An arrival's flash holds its ring for its 1.6 s with no fade, its end still
-clearing it (`timeline.css` redefines `@keyframes fresh` under the setting). A smooth scroll a
+would leave it. An arrival's flash holds its ring for its 1.6 s with no fade, and a jump's for its 2 s, each
+end still clearing it (`timeline.css` redefines `@keyframes fresh` and `@keyframes jump` under the
+setting). A smooth scroll a
 script asks for jumps (`smoothly()`, `src/lib/motion.ts`): the timeline's, the overlay's and the
 clarification box's. The pulses, on a work item, Pilot's jobs and the project list's glyphs, the
 dancing dots, which run by script (`el.animate(…)`) and no style rule reaches, a running step's
@@ -351,12 +352,19 @@ In `src/components/shared/`:
   it drops from the badge's left, moved left as far as it must go to stay 8px inside what clips it,
   the timeline or the page, measured as the pointer enters and on the press. `title` is the work
   item the figures name, in a project's head; without it the sentence opens "It".
-- `CopyButton({text, title, className?, testId})` (`copy-button.tsx`, D199): a ghost icon button that
-  copies `text` to the clipboard as written, `title` its tooltip and its name, and shows a check
-  in its icon's place for a moment once it has copied, the toast's copy's mark
-  (`use-copy-to-clipboard.ts`); its state is in `data-copy-state`. An action's head, an opened
-  document's head, a reply in the chat and a code block in prose carry one
-  ([`timeline.md`](timeline.md), [`documents.md`](documents.md), [`chats.md`](chats.md)).
+- `CopyButton({content, title, noun, icon?, label?, role?, className?, testId})` (`copy-button.tsx`,
+  D199) on `useCopy` (`src/hooks/use-copy.ts`): every copy in the app, a ghost icon button that
+  copies `content`, text as written or a thing's link and name, `title` its tooltip and its name;
+  once the browser has it, the check in `--success` in its icon's place for 1.5 s and a toast,
+  "<Noun> copied", one copy toast at a time; refused, an error toast, "The browser refused to copy
+  the <noun>", and no check ([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy)). With
+  `label` it is a menu's row. Its state is in `data-copy-state`. An action's head, an opened
+  document's head, a reply in the chat, a code block in prose and the dashboard's card carry one
+  ([`timeline.md`](timeline.md), [`documents.md`](documents.md), [`chats.md`](chats.md)), and the
+  link icon is one (`LinkButton`, `link-button.tsx`), which copies a thing's full link.
+- `Reference` (`reference.tsx`), a link of Pilot's own drawn as the thing's name, with its popover
+  off a phone, and `ThingIcon` (`thing-icon.tsx`), a thing's icon by its kind: Markdown's links and
+  `LinkedText` draw every link of Pilot's own through it ([`permalinks.md`](permalinks.md#a-reference)).
 - `Dialog`, a modal dialog on Radix's (`@radix-ui/react-dialog`, not the template's wrapper) that a
   click beside it or Esc closes, Esc through `useEscape` (below) and never Radix's own. While it is
   open, Tab and Shift+Tab stay inside it and the page behind it is hidden from a screen reader. It
@@ -399,7 +407,7 @@ In `src/components/shared/`:
   it, as after the session log head's title (`shared.css`). Its popover and its icon
   take `testId` with `.popover` and `.icon`.
 - `LinkedText`: below.
-- `Markdown({text, className?, deltas?, documentLink?})`: GFM (react-markdown with remark-gfm)
+- `Markdown({text, className?, deltas?, documentLink?, chat?, typed?})`: GFM (react-markdown with remark-gfm)
   inside `.prose`, only a double `~` striking text out, a single one drawn as written
   (`singleTilde: false`, here, in `HeadingWords` and in `quotes.ts`'s parser alike), its text linked as the record's words are except in code and inside a link, every
   link opening in a new tab but a dashboard's, `#dash/<state>` as a reply writes one: off a phone a
@@ -408,7 +416,12 @@ In `src/components/shared/`:
   alone. Given `documentLink`, as the Draft tab gives it
   ([`documents.md`](documents.md)), it draws every link through that component and links nothing
   else; given `materialLink`, as the project document, the handbook and the journal give it, it draws a link to a
-  path in the project's `attachments/` through that component, and every other link as without it. A quote tag ([`chats.md`](chats.md) has its forms) is a chip (`QuoteChip`) that goes to what
+  path in the project's `attachments/` through that component, and every other link as without it.
+  A link of Pilot's own is a `Reference`, its words the thing's name, at 80 characters with its icon
+  where `chat` says the text is a chat message's, at 40 elsewhere; `[D2](#D2)` is the block of the
+  document the text is in (`ProseOfContext`, `prose-of.ts`). With `typed`, a person's chat message,
+  a single line break stays a break and HTML shows as typed, a block of it a paragraph
+  (`remarkTyped`). A quote tag ([`chats.md`](chats.md) has its forms) is a chip (`QuoteChip`) that goes to what
   it quotes, from any screen under a project's address (`useOpenQuote`): an item to its address, a
   block to its own, which opens its document where it is a card, a draft's ask,
   `project.md/<local id>`, to the ask in the Draft tab, past Create to the project document, the
@@ -642,7 +655,10 @@ The pattern is compiled as a JavaScript `RegExp` as well, so a pattern only Pyth
 text under the shell.
 
 **`<LinkedText text={…} />`** renders the record's words under the shell's `LinksProvider`, which
-reads `GET /api/links` once; until it answers, text shows unlinked. A link is an `<a
+reads `GET /api/links` once; until it answers, text shows unlinked. A link of Pilot's own in them,
+found as the server finds one, is drawn first, as a `Reference`, the thing's name
+([`permalinks.md`](permalinks.md#a-reference)); with `chat`, a chat message's, at 80 characters
+with the thing's icon. A link is an `<a
 class="mention">` that opens in a new tab, in the colour of the text around it and underlined under
 the mouse. With `nested`, for text inside a link or a button, where a link cannot nest, each link
 is a `span role="link"` that opens on a click or on Enter and keeps the link or button around it

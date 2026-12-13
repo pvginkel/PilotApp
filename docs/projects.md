@@ -371,9 +371,11 @@ page's life. The API and what the browser keeps name the project by that id, eve
 address (`useShownProject()`). The bare address is a phone's home (below); off a phone it opens the
 project the browser remembers while that project is in the list, else the list's first in the order
 shown; with no project the centre reads "No projects yet" and the address stays `/`. Under it are an item's
-address and a block's ([`timeline.md`](timeline.md)), and a document's, an attachment's, the
-handbook's, the journal's and the project document's ([`documents.md`](documents.md)), at which the project's tab
-is current too. Off a phone the project's row in the list brings back the document's tab the
+address and a block's ([`timeline.md`](timeline.md)), a plan task's and a plan note's (below), and
+a document's, an attachment's, the handbook's, the journal's and the project document's
+([`documents.md`](documents.md)), at which the project's tab is current too: each a thing's link,
+which lands through one landing, the bar then holding the thing's full link
+([`permalinks.md`](permalinks.md#the-landing)). Off a phone the project's row in the list brings back the document's tab the
 project was left on, but for the row of the project on screen, which shows its timeline in the
 browser's entry's place, as every move within a project does, from a document's tab and from
 an item's address alike, so that Back leaves the project (D217); any other arrival at the project's own
@@ -469,9 +471,15 @@ refusal toasts the server's words. Turned on while the head's
   standing at that end, and a list with every step done at its top; placed once, on opening, it
   stays where it is as the list changes. A step with open notes has a
   sticky-note icon; its notes list under the step while the mouse is on the icon, or after a tap
-  or a click on it until the next.
+  or a click on it until the next. Each step's row and each note carry the link icon and Discuss,
+  the pair, which copies the step's or the note's link and quotes it into the chat, off a phone at
+  opacity 0 until the row's or the note's hover or keyboard focus, their room kept
+  ([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy)). A step's link opens the popover
+  at its row, a step's note's under its step with that step's notes shown, each at the middle of
+  its list and flashed.
 - **The plan's notes button** shows while the plan has open notes of its own, and opens "The plan's
-  notes", each note its summary and then its content.
+  notes", each note its summary and then its content, with the pair; a link to one of them opens
+  it at the note.
 - **The members** are small avatars, overlapping by 2px, in the order they joined, in a group named
   "Members"; a tight head folds them (above).
 
@@ -582,16 +590,22 @@ showing in the primary's tint, its icon on a pill. Chat carries the unread dot, 
 - **Plan** is the plan popover's content as a page (`PlanPage`): "The plan · N of M done" ("The
   plan" alone with no steps), the steps in their rows at the base size, a step's notes listed on its
   icon as in the popover, or "No steps yet." while the plan has none. The head's donut shows it too.
-  It opens at its first step in progress, or its first not started, as the popover does (above).
+  It opens at its first step in progress, or its first not started, as the popover does (above); a
+  step's link or a step's note's opens it at that row instead, and the plan's own note's opens the
+  head's notes, the tab left as it is.
 - **The Timeline**, or a draft's Chat, stays mounted under the other tabs, hidden and inert, so that
   it keeps its scroll.
 
 **The tab is the history entry's** (`usePhoneTab`, `hooks/use-phone-tab.ts`, the entry's state), and
 nothing of it is in the browser's storage, so that Back and a reload find it. A project's Timeline's
 entry, at the project's own address or at an item's or a block's the Timeline goes to (below), lies
-on the home's, the home's put under it where it does not: so an item's link followed from inside the
-project, a chat's quote chip or a link in a view among them, shows the home on Back too. Leaving the
-Timeline is an entry of its own, pushed over
+on the home's. Such an address followed on the project's screen, from any tab or view (a reference
+in the chat or in a view, an old message's quote chip, a claimed action's link), goes back to the
+Timeline's entry and takes its place there, as a tab's change takes the views off, so that Back
+from it shows the home and a second Back leaves the app. Reached cold, a notification's link or a
+reload of an item's document's view among them, it has the home's put under it, and so has one
+followed where the way back to the Timeline's entry would leave the page for an earlier one's,
+which loads afresh. Leaving the Timeline is an entry of its own, pushed over
 the Timeline's; a change between the other tabs replaces it, so that Back from any of them shows the
 Timeline, and Back from the Timeline shows the home. An address gone to keeps no tab: a project
 opens on its Timeline, always, and a draft on its Chat. A tab the project does not have, a draft's Draft
@@ -713,6 +727,11 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   session, in a Turn of it in flight, opened when it has none, on the tree's current hash, as the
   store's sync does, and answers `200` `{held, faults: [{line, message}]}`. A held save leaves the
   item a concept until a clean one.
+- `POST /api/testing/projects/<id>/plan/saves` takes a save of the project's `plan.json` as the
+  store's sync does, a step left out removed and a note left out struck, and answers `204`, or
+  `400` for a save with a fault, which changes nothing ([`projection.md`](projection.md#planjson));
+  it tells no page of the change, so a spec that needs the page to hear it places an item after it
+  (`projects.savePlan`).
 - `POST /api/testing/projects/<id>/draft/saves`, `…/handbook/saves` and `…/journal/saves` `{text}`
   ingest a save of the project document, the handbook or the journal by the project's session, as
   an item's does, with the same answer. An unknown or archived project, and a draft's handbook or
