@@ -257,11 +257,12 @@ class Now:
 @dataclass(frozen=True)
 class Against:
     """A figure against one set of peers: their baseline, its multiple of
-    their median, and its rank among them and it, the largest first."""
+    their median, and its rank among them and it, the largest first, none
+    where it has no value."""
 
     baseline: Baseline
     times: float | None
-    rank: int
+    rank: int | None
     of: int
 
 
@@ -928,10 +929,10 @@ class DigestService:
                     owners.setdefault(one, []).append(key)
         found: dict[Value, list[Spell]] = {}
 
-        def add(owner: Any, start: datetime, end: datetime, spell: Spell) -> None:
-            for key in [owner] if part.key == TOP else owners.get(owner, []):
-                if key not in spans:
-                    continue
+        def add(
+            keys: Sequence[Value], start: datetime, end: datetime, spell: Spell
+        ) -> None:
+            for key in keys:
                 clipped = _clipped([(start, end)], spans[key])
                 found.setdefault(key, []).extend(
                     replace(spell, start=one[0], end=one[1]) for one in clipped
@@ -945,7 +946,7 @@ class DigestService:
                 until > first,
             )
         ):
-            add(session, start, end, Spell(start, end, "hold", kind.value))
+            add(owners[session], start, end, Spell(start, end, "hold", kind.value))
         answered = func.coalesce(Block.answered_at, Block.done_at, at)
         owner = Item.project_id if part.key == TOP else Item.created_by_session_id
         among = list(spans) if part.key == TOP else list(owners)
@@ -960,7 +961,12 @@ class DigestService:
             )
         ).all()
         for asker, title, handed, until_then in asked:
-            add(asker, handed, until_then, Spell(handed, until_then, "ask", title))
+            add(
+                [asker] if part.key == TOP else owners[asker],
+                handed,
+                until_then,
+                Spell(handed, until_then, "ask", title),
+            )
         return found
 
     # ------------------------------------------------------------ timeline
@@ -1597,7 +1603,6 @@ def _against(
     they have none."""
     if baseline is None:
         return None
-    larger = sum(1 for one in values if value is not None and one > value)
     return Against(
         baseline=replace(
             baseline,
@@ -1608,7 +1613,7 @@ def _against(
         times=None
         if value is None or not baseline.median
         else round(value / baseline.median, 2),
-        rank=larger + 1,
+        rank=None if value is None else sum(1 for one in values if one > value) + 1,
         of=baseline.count + 1,
     )
 

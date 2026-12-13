@@ -4526,9 +4526,16 @@
             "type": "integer"
           },
           "rank": {
-            "description": "Its rank among the peers and it, the largest first",
-            "title": "Rank",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its rank among the peers and it, the largest first; null where it has no value",
+            "title": "Rank"
           },
           "times": {
             "anyOf": [

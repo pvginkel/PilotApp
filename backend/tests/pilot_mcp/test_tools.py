@@ -27,6 +27,7 @@ from starlette.applications import Starlette
 
 from app import models
 from app.config import Settings
+from app.dashboard.cap import BUDGET
 from app.engine.views import utc_time
 from app.models import (
     Attachment,
@@ -6679,3 +6680,45 @@ async def test_the_data_tools_answers_and_refusals_keep_the_outsides_words(
 
     assert [text for text in said if INSIDE_WORDS.search(text)] == []
     assert len(said) > 1000
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("find_work", {"words": "Halve the stew"}),
+        ("read_work", {"thing": "project:{recipes}"}),
+        (
+            "read_view",
+            {
+                "state": "t=all&by=call&m=cost.sum&m=calls.count&m=misses.sum",
+                "rows": 500,
+            },
+        ),
+        ("describe_data", {"part": "measures"}),
+    ],
+    ids=["find_work", "read_work", "read_view", "describe_data"],
+)
+async def test_a_data_tools_answer_reaches_the_session_as_its_route_counted_it(
+    projects_app: Starlette,
+    gated_routes: ApiRoutes,
+    supper: Supper,
+    tool: str,
+    arguments: dict[str, Any],
+) -> None:
+    """F150.17: the text a session reads is as many bytes as the route sent,
+    which are those its cap counted, 16 KB at most."""
+    arguments = {
+        name: value.format(recipes=supper.recipes.id)
+        if isinstance(value, str)
+        else value
+        for name, value in arguments.items()
+    }
+
+    result = await _ask(projects_app, tool, arguments)
+
+    assert not result.isError, result
+    [(_, answer)] = gated_routes.calls
+    [text] = result.content
+    assert len(text.text.encode()) == len(answer.content) <= BUDGET
+    assert json.loads(text.text) == result.structuredContent

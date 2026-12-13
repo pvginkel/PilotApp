@@ -291,7 +291,7 @@ def get_master_data(
     )
     return _master_data(
         capped_data(found, query.budget, lambda one: _size(_master_data(one)))
-    ).model_dump(mode="json")
+    )
 
 
 @dashboard_bp.route("/things", methods=["GET"])
@@ -332,9 +332,7 @@ def find_things(
             `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
     """
     found = search_service.find(query.words, kind=query.kind, project=query.project)
-    return _found(
-        capped_found(found, query.budget, lambda one: _size(_found(one)))
-    ).model_dump(mode="json")
+    return _found(capped_found(found, query.budget, lambda one: _size(_found(one))))
 
 
 @dashboard_bp.route("/digest", methods=["GET"])
@@ -385,9 +383,7 @@ def get_digest(
     found = digest_service.read(
         query.thing, sections=query.sections, gap_min=query.gap_min
     )
-    return _digest(
-        capped_digest(found, query.budget, lambda one: _size(_digest(one)))
-    ).model_dump(mode="json")
+    return _digest(capped_digest(found, query.budget, lambda one: _size(_digest(one))))
 
 
 @dashboard_bp.route("/address", methods=["GET"])
@@ -502,7 +498,7 @@ def get_view_in_words(
     found = words_service.view(query.state, things=query.things, rows=query.rows)
     return _view_in_words(
         capped(found, query.budget, lambda one: _size(_view_in_words(one)))
-    ).model_dump(mode="json")
+    )
 
 
 @dashboard_bp.route("/series", methods=["GET"])
@@ -1005,7 +1001,8 @@ def _rows(found: Rows) -> RowsResponseSchema:
 
 
 def _size(answer: BaseModel) -> int:
-    """An answer's bytes as JSON, as its cap counts them."""
+    """An answer's bytes as JSON, as its cap counts them: its route returns
+    it whole, which spectree sends as these bytes."""
     return len(answer.model_dump_json().encode())
 
 

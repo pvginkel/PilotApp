@@ -3883,9 +3883,12 @@ PROJECTS_SURFACE = {
                             "title": "Times",
                         },
                         "rank": {
-                            "description": "Its rank among the peers and it, the largest first",
+                            "anyOf": [{"type": "integer"}, {"type": "null"}],
+                            "description": (
+                                "Its rank among the peers and it, the largest first;"
+                                " none where it has no value"
+                            ),
                             "title": "Rank",
-                            "type": "integer",
                         },
                         "of": {
                             "description": "How many the peers and it are",

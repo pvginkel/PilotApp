@@ -38,6 +38,7 @@ from sqlalchemy import (
     Text,
     and_,
     any_,
+    false,
     func,
     literal,
     or_,
@@ -297,7 +298,7 @@ def _candidates(
     number = _number(words)
     if thing.number is not None and number is not None:
         whole.append(things.c.number == number)
-    is_whole = or_(*whole)
+    is_whole = func.coalesce(or_(*whole), false())
     statement = (
         select(
             things.c.key,

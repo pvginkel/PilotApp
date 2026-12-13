@@ -30,11 +30,12 @@ function amsterdam(at: string): string {
   return `${Number(parts.day)} ${MONTHS[Number(parts.month) - 1]}${year} ${parts.hour}:${parts.minute}`;
 }
 
-/** The tally loaded on two projects of the person's: their ids, and the chip that keeps them. */
-async function tally(people: People, projects: Projects, collection: Collection) {
+/** The tally loaded on two projects of the person's, finished where asked: their ids, and the chip that keeps them. */
+async function tally(people: People, projects: Projects, collection: Collection, finished = false) {
   const me = await people.signIn();
-  const recipeBox = await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
-  const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
+  const state = finished ? 'finished' : 'open';
+  const recipeBox = await projects.make({ name: makeUnique('Recipes'), state, members: [me.handle!] });
+  const bikeLog = await projects.make({ name: makeUnique('Bikes'), state, members: [me.handle!] });
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
   return { recipeBox, bikeLog, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
@@ -65,6 +66,14 @@ test.describe('A view', () => {
 
     await expect(dashboard.tab).toHaveText('Project');
     await expect(dashboard.toolbar.getByRole('button', { name: /refresh/i })).toHaveCount(0);
+  });
+
+  test('draws each measure’s median of the ended peers in the measure’s format, its hover saying what the peers are', async ({ people, projects, collection, shell, dashboard }) => {
+    const { recipeBox, chip } = await tally(people, projects, collection, true);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&m=turns.count&${chip}`)}`);
+
+    await expect(dashboard.medians).toHaveText(['median $1.14', 'median 8', 'median 2.5']);
+    await expect(dashboard.medianTitles).toHaveText(Array(3).fill("the peers' median, over 2 ended projects"));
   });
 
   test('of one measure gives each row its share of All, and Relative reads each figure as a multiple of the peers’ median, asking nothing', async ({

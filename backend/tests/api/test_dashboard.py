@@ -1724,6 +1724,37 @@ class TestDigest:
         )
 
 
+@pytest.mark.parametrize(
+    ("path", "query"),
+    [
+        (THINGS, {"words": "Küche"}),
+        (DIGEST, {"thing": "project:{project}"}),
+        (IN_WORDS, {"state": "t=all&by=project"}),
+        (MASTER_DATA, {"part": "values", "dimension": "project"}),
+    ],
+    ids=["find_work", "read_work", "read_view", "describe_data"],
+)
+def test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted(
+    client: FlaskClient,
+    session: DbSession,
+    worked: Record,
+    path: str,
+    query: dict[str, str],
+) -> None:
+    worked.project.name = "Küche · Rezepte → 菜谱"
+    session.flush()
+    query = {
+        name: value.format(project=worked.project.id) for name, value in query.items()
+    }
+    whole = client.get(path, query_string=query).get_json()
+    budget = len(json.dumps(whole, ensure_ascii=False, separators=(",", ":")).encode())
+
+    response = client.get(path, query_string=query | {"budget": str(budget)})
+
+    assert response.get_json()["cut"] == []
+    assert len(response.get_data()) <= budget
+
+
 @contextmanager
 def _served(app: Flask) -> Iterator[int]:
     """`app` served by Waitress as production serves it (`backend/run.py`),

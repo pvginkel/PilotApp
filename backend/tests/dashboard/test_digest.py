@@ -51,7 +51,7 @@ from app.models import (
     TestRun,
     User,
 )
-from app.models.reference import HoldKind, ProgressState, SessionState
+from app.models.reference import HoldKind, ProgressState, ProjectState, SessionState
 from app.services.container import ServiceContainer
 from tests.support import transcripts
 from tests.support.dashboard import Labelled, Record, labelled, record
@@ -571,6 +571,69 @@ class TestFigures:
         )
         waited = _figure(digest, "waited_on_person")
         assert waited.every is not None and waited.every.baseline.median == 0
+
+    @pytest.mark.usefixtures("peers")
+    def test_a_project_is_held_where_its_sessions_are(
+        self, session: DbSession, service: DigestService, worked: Record
+    ) -> None:
+        bakery = session.scalars(select(Project).where(Project.name == "Bakery")).one()
+        bakery.state_code, bakery.slug = ProjectState.FINISHED, "bakery"
+        baking = session.scalars(
+            select(models.Session).where(models.Session.project_id == bakery.id)
+        ).one()
+        session.add_all(
+            [
+                Hold(
+                    session_id=worked.work.id,
+                    kind_code=HoldKind.WEEK_HALT,
+                    started_at=_at(10),
+                    ended_at=_at(50),
+                ),
+                Hold(
+                    session_id=baking.id,
+                    kind_code=HoldKind.SLOT,
+                    started_at=_at(90.25),
+                    ended_at=_at(90.75),
+                ),
+            ]
+        )
+        session.flush()
+
+        digest = service.read(
+            f"project:{worked.project.id}", sections=("figures", "timeline")
+        )
+
+        held = _figure(digest, "held")
+        assert held.value == 2400
+        assert held.every is not None and held.every.baseline.median == 30
+        assert _figure(digest, "active").value == 11940 - 2400
+        assert digest.timeline is not None
+        gap = digest.timeline.gaps[0]
+        assert (gap.start, gap.end, gap.cause, gap.detail) == (
+            _in_zone(3),
+            _in_zone(60),
+            "hold",
+            "week_halt",
+        )
+
+    @pytest.mark.usefixtures("peers")
+    def test_a_figure_it_has_none_of_has_no_rank_among_its_peers(
+        self, session: DbSession, service: DigestService, kitchen: Labelled
+    ) -> None:
+        souffle = work_unit(
+            session, "kitchen|Dinner|Souffle", COURSE, part_of=kitchen.menu, role="cook"
+        )
+
+        digest = service.read(f"course:{souffle.id}", sections=("figures",))
+
+        cost = _figure(digest, "cost.sum")
+        assert cost.value is None
+        assert cost.every == Against(
+            Baseline(3, 2, 4, 3, "3 ended Course of the role cook"),
+            times=None,
+            rank=None,
+            of=4,
+        )
 
     def test_a_projects_figures_have_no_projects_peers(
         self, service: DigestService, worked: Record

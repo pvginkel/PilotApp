@@ -2189,7 +2189,12 @@ class AgainstSchema(BaseModel):
     times: float | None = Field(
         description="The figure's multiple of the peers' median; null on a median of 0"
     )
-    rank: int = Field(description="Its rank among the peers and it, the largest first")
+    rank: int | None = Field(
+        description=(
+            "Its rank among the peers and it, the largest first; null where it"
+            " has no value"
+        )
+    )
     of: int = Field(description="The peers and it")
 
 

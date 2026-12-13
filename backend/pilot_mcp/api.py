@@ -1320,7 +1320,12 @@ class Against(BaseModel):
     times: float | None = Field(
         description="The figure's multiple of the peers' median; none on a median of 0"
     )
-    rank: int = Field(description="Its rank among the peers and it, the largest first")
+    rank: int | None = Field(
+        description=(
+            "Its rank among the peers and it, the largest first; none where it"
+            " has no value"
+        )
+    )
     of: int = Field(description="How many the peers and it are")
 
 

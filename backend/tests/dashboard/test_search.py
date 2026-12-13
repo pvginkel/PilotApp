@@ -301,6 +301,23 @@ class TestAtMostTen:
             "1 more thing holds the words: project narrows them.",
         )
 
+    def test_the_one_the_words_name_whole_before_the_newer_that_hold_them(
+        self, session: DbSession, service: SearchService, kitchen: Labelled
+    ) -> None:
+        whole = work_unit(session, "kitchen|Dish", MENU)
+        for number in range(1, 12):
+            work_unit(
+                session,
+                f"kitchen|Dish {number}",
+                MENU,
+                started_at=STARTED + timedelta(hours=number),
+            )
+
+        found = service.find("dish")
+
+        assert _tokens(found)[0] == f"menu:{whole.id}"
+        assert (len(found.things), found.total) == (10, 12)
+
     def test_nothing_found_says_how_words_are_found(
         self, service: SearchService, kitchen: Labelled
     ) -> None:

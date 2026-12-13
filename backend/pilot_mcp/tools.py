@@ -24,7 +24,8 @@ from typing import Annotated, Any
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.session import ServerSession
-from pydantic import AfterValidator, Field
+from mcp.types import CallToolResult, TextContent
+from pydantic import AfterValidator, BaseModel, Field
 from starlette.requests import Request
 
 from pilot_mcp.api import (
@@ -221,6 +222,15 @@ def _taking_for[**P, R](tool: Callable[P, Awaitable[R]]) -> Callable[P, Awaitabl
         return await tool(*args, **arguments)
 
     return call
+
+
+def _as_counted(answer: BaseModel) -> CallToolResult:
+    """A data tool's answer, its text the compact JSON its route sent, as
+    many bytes as the route's cap counted, where FastMCP would indent it."""
+    return CallToolResult(
+        content=[TextContent(type="text", text=answer.model_dump_json())],
+        structuredContent=answer.model_dump(mode="json"),
+    )
 
 
 def _says_something(debrief: str) -> str:
@@ -1375,7 +1385,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
                 ),
             ),
         ] = None,
-    ) -> FoundWork:
+    ) -> Annotated[CallToolResult, FoundWork]:
         """Find the things of the projects Pilot manages by their name, their
         card or their number: a project, a session of Pilot's, a work item's
         run by its title or its number among its project's items, and a part
@@ -1391,7 +1401,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         fleet's transcripts. Refused, with what is allowed: words with
         nothing in them, a `kind` no thing is of, with the nearest, and a
         `project` no id or folder names."""
-        return await api.find_work(_caller(ctx), words, kind, project)
+        return _as_counted(await api.find_work(_caller(ctx), words, kind, project))
 
     @mcp.tool()
     async def read_work(
@@ -1426,7 +1436,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
                 ),
             ),
         ] = GAP_MIN_DEFAULT,
-    ) -> WorkDigest:
+    ) -> Annotated[CallToolResult, WorkDigest]:
         """Read how a thing of the projects Pilot manages goes, by its token,
         as `find_work` hands it back: a project, a session of Pilot's, a work
         item's run or a part of its work, of any project. It answers how the
@@ -1453,7 +1463,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         left, neither does this. A thing of a kind no view opens on, or a key
         no thing of its kind has, is refused with the nearest names and an
         example of a thing."""
-        return await api.read_work(_caller(ctx), thing, sections, gap_min)
+        return _as_counted(await api.read_work(_caller(ctx), thing, sections, gap_min))
 
     @mcp.tool()
     async def read_view(
@@ -1488,7 +1498,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
                 ),
             ),
         ] = ROWS_DEFAULT,
-    ) -> ViewInWords:
+    ) -> Annotated[CallToolResult, ViewInWords]:
         """Read what a view of the dashboard of the projects Pilot manages
         shows, from its state, every project's work in it: rows or a table, a
         series in order or over time, or lanes. Check a state you wrote with
@@ -1510,7 +1520,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         every fault at once, each with its part as written, what is wrong,
         what is allowed there and what was probably meant, and an example of
         each kind of part refused."""
-        return await api.read_view(_caller(ctx), state, things, rows)
+        return _as_counted(await api.read_view(_caller(ctx), state, things, rows))
 
     @mcp.tool()
     async def describe_data(
@@ -1561,7 +1571,7 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
                 ),
             ),
         ] = None,
-    ) -> MasterData:
+    ) -> Annotated[CallToolResult, MasterData]:
         """Describe the data of the projects Pilot manages that a view's state
         is written from, one part at a call, so that you write a state from
         what is there now. `dimensions`: what a view is By, filtered on and
@@ -1581,8 +1591,8 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         values with no dimension or one there is not, a `dimension`, `state`
         or `words` on another part, and a `state` with faults, every fault
         named."""
-        return await api.describe_data(
-            _caller(ctx), part, keys, dimension, state, words
+        return _as_counted(
+            await api.describe_data(_caller(ctx), part, keys, dimension, state, words)
         )
 
     @mcp.tool()
