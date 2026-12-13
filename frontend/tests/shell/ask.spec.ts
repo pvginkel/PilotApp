@@ -241,7 +241,9 @@ test.describe('The one question', () => {
 });
 
 test.describe('The one question on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // Held sideways, where Stop is its head's last icon; upright, the link icon and Discuss stand
+  // right of it, and its question has room inside the window.
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 
   test('is kept 8px inside the window, its pointer at its button’s middle; a tap outside it only dismisses it', async ({
     people,
