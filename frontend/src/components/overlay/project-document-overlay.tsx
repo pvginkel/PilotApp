@@ -19,6 +19,7 @@ import { quoteOfFile, type ProjectFile } from '@/components/chat/discuss-quotes'
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown, type DocumentLinkProps } from '@/components/shared/markdown';
+import { ProseOfContext } from '@/components/shared/prose-of';
 import { DocumentBlock } from '@/components/timeline/block';
 import { PilotWriting } from '@/components/timeline/writing';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
@@ -114,7 +115,16 @@ function ReadOnlyOverlay({ projectId, project, read: { data, error }, showing, p
       foot={null}
       onClose={close}
     >
-      {failed ? <DidNotLoad /> : data && <Body document={data} documentKey={`${projectId}/${path}`} />}
+      {failed ? (
+        <DidNotLoad />
+      ) : (
+        data && (
+          // Only the project document's blocks have links of their own (F185.1).
+          <ProseOfContext.Provider value={path === 'project.md' ? data.link : null}>
+            <Body document={data} documentKey={`${projectId}/${path}`} />
+          </ProseOfContext.Provider>
+        )
+      )}
     </Overlay>
   );
 }

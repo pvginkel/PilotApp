@@ -172,6 +172,13 @@
   /* A ticket id, a repo or an environment, in the colour of the text around it. */
   .mention { color: inherit; text-decoration: none; cursor: pointer; }
   .mention:hover { text-decoration: underline; }
+  /* A link of Pilot's own drawn as the thing's name (reference.tsx), in the link colour. */
+  .ref { color: hsl(var(--link)); text-decoration: none; cursor: pointer; }
+  .ref:hover { text-decoration: underline; }
+  /* In a chat message the thing's icon before its name, never parted from the first word, 0.8em,
+     centred on the capitals. */
+  .ref-lead { white-space: nowrap; }
+  .ref .ref-icon { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; vertical-align: calc(0.5cap - 0.4em); }
 
   /* ---- Markdown (markdown.tsx) ---------------------------------------------------------- */
 

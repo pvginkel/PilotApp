@@ -41,6 +41,7 @@ import { BusyIcon } from '@/components/shared/busy-icon';
 import { CopyButton } from '@/components/shared/copy-button';
 import { RunCancel } from '@/components/overlay/run-cancel';
 import { LinkedText } from '@/components/shared/linked-text';
+import { ProseOfContext } from '@/components/shared/prose-of';
 import { Time } from '@/components/shared/time';
 import { ArchiveAnswers } from '@/components/timeline/archive-question';
 import { Attachments } from '@/components/timeline/attachments';
@@ -187,21 +188,23 @@ function Body({ item, box }: { item: ItemDocument; box: ReturnType<typeof useCla
   const locked = item.pilots_work !== null;
   return (
     <LockedContext.Provider value={locked}>
-      <ToClarificationContext.Provider value={box.goTo}>
-        {item.summary !== null && (
-          <div className="lead" data-testid="overlay.summary">
-            <LinkedText text={item.summary} />
+      <ProseOfContext.Provider value={item.link}>
+        <ToClarificationContext.Provider value={box.goTo}>
+          {item.summary !== null && (
+            <div className="lead" data-testid="overlay.summary">
+              <LinkedText text={item.summary} />
+            </div>
+          )}
+          {item.pilots_note !== null && <DocumentNote note={item.pilots_note} />}
+          <Attachments item={item} inDocument />
+          <Clarifications item={item} boxRef={box.box} flashing={box.flashing} onFlashed={box.onFlashed} />
+          <div className={cn('sheet-doc', locked && 'locked')} data-testid="overlay.document">
+            {/* An open archive question is answered Archive or Keep alone, as the timeline draws it (F5.6). */}
+            {item.kind === 'archive_question' && item.done === null ? <ArchiveAnswers item={item} /> : <DocumentParts item={item} />}
           </div>
-        )}
-        {item.pilots_note !== null && <DocumentNote note={item.pilots_note} />}
-        <Attachments item={item} inDocument />
-        <Clarifications item={item} boxRef={box.box} flashing={box.flashing} onFlashed={box.onFlashed} />
-        <div className={cn('sheet-doc', locked && 'locked')} data-testid="overlay.document">
-          {/* An open archive question is answered Archive or Keep alone, as the timeline draws it (F5.6). */}
-          {item.kind === 'archive_question' && item.done === null ? <ArchiveAnswers item={item} /> : <DocumentParts item={item} />}
-        </div>
-        {item.writing && !asDone(item) && <PilotWriting />}
-      </ToClarificationContext.Provider>
+          {item.writing && !asDone(item) && <PilotWriting />}
+        </ToClarificationContext.Provider>
+      </ProseOfContext.Provider>
     </LockedContext.Provider>
   );
 }

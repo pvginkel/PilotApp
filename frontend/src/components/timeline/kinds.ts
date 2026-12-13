@@ -61,9 +61,12 @@ const ONE_ASK = new Set<TimelineItem['kind']>(['decision', 'confirmation', 'ques
 export const isOneAsk = (item: TimelineItem) => ONE_ASK.has(item.kind);
 
 /** A block's icon and label, as its head shows them (F31.1): a confirmation's is its item's. */
-export function blockKindOf(block: Block): Kind {
+export function blockKindOf(block: Pick<Block, 'kind' | 'confirmation'>): Kind {
   return block.confirmation ? KINDS.confirmation : BLOCK_KINDS[block.kind];
 }
+
+/** An item's icon by its kind alone, as a link to it draws it: a document's is the document's (F186.3). */
+export const kindIconOf = (kind: TimelineItem['kind']): LucideIcon => KINDS[kind].icon;
 
 export function kindOf(item: TimelineItem): Kind {
   if (item.kind !== 'document') return KINDS[item.kind];

@@ -1,8 +1,8 @@
 /**
  * The screens kept live (F80.2). The server's `project_changed` names a project whose timeline,
  * head or tab moved, and what the screens show of it is read again: its timeline, its head, a
- * document of it in the overlay, its handbook, its journal and its project document, its chats, and
- * the project lists' tabs. A chat's open and close, and each move of its session's state, send one:
+ * document of it in the overlay, its handbook, its journal and its project document, its chats,
+ * what the links to its things name (F186), and the project lists' tabs. A chat's open and close, and each move of its session's state, send one:
  * the Chat tab shows a chat that opens, its close, and whether Pilot is answering (F40.3); a
  * conversation's do too, and the timeline shows them (F150.24). A save of any of
  * the project's documents, the handbook, the journal and the project document included, sends one where it
@@ -27,6 +27,7 @@ import { useEffect } from 'react';
 import { hashKey, useQueryClient, type Query, type QueryClient, type QueryFilters, type QueryKey } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import type { ItemDocument } from '@/hooks/use-document';
+import { PERMALINK, type Permalink } from '@/hooks/use-permalink';
 import { SENDER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
 import { patchQueryData } from '@/lib/patch-query';
@@ -119,6 +120,14 @@ function readAgain(read: (filters: QueryFilters) => void, projects: ReadonlySet<
       return shown !== undefined && projects.has(shown.project_id);
     },
   });
+  // A link's read is keyed by the link; what it read names its project.
+  read({
+    queryKey: [PERMALINK],
+    predicate: (query) => {
+      const named = (query.state.data as Permalink | undefined)?.project;
+      return named !== undefined && named !== null && projects.has(named.id);
+    },
+  });
 }
 
 const timelineOf = (project_id: string) => [TIMELINE, { path: { project_id } }];
@@ -208,6 +217,6 @@ export function useProjectEvents(): void {
     void queryClient.invalidateQueries({ queryKey: LISTS });
     void queryClient.invalidateQueries({ queryKey: [HEAD] });
     void queryClient.invalidateQueries({ queryKey: [TIMELINE] });
-    for (const key of [DOCUMENT, HANDBOOK, JOURNAL, DRAFT, CHATS]) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of [DOCUMENT, HANDBOOK, JOURNAL, DRAFT, CHATS, PERMALINK]) void queryClient.invalidateQueries({ queryKey: [key] });
   }, [isConnected, queryClient]);
 }

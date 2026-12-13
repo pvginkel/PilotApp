@@ -1,7 +1,10 @@
 /**
  * Markdown as every screen draws it (F29.1): GFM, inside `.prose`. Ticket ids, repos and
  * environments in its text link as they do in all of the record's words (F91, F93), except in code
- * and inside a link; every link opens in a new tab but a link to the dashboard, `#dash/<state>` as a
+ * and inside a link. A link of Pilot's own is drawn as the thing's name and goes to it in the page
+ * (F186, reference.tsx), and so is a block of the text's own document written `[D2](#D2)`; while a
+ * text streams, the link it ends on is shown as its words until it is whole (F40.4). Every other
+ * link opens in a new tab but a link to the dashboard, `#dash/<state>` as a
  * reply writes one, which opens on the page it is read on, and on a phone stands as its words
  * (F161.3, F160.9). A quote tag is a chip that goes to what it quotes (F39.3), except in code,
  * where it shows as written, and a streamed text's new deltas fade in (the chat's decision 1;
@@ -14,7 +17,7 @@
  * (copy-button.tsx).
  */
 
-import { memo, useMemo, type ComponentProps, type ComponentType, type MouseEvent, type ReactNode } from 'react';
+import { createContext, memo, useContext, useMemo, type ComponentProps, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useRouter } from '@tanstack/react-router';
@@ -24,10 +27,13 @@ import { QuoteChip } from '@/components/chat/quote-chip';
 import { CopyButton } from '@/components/shared/copy-button';
 import { NestedLink } from '@/components/shared/linked-text';
 import { useLinker } from '@/components/shared/links-context';
+import { ProseOfContext } from '@/components/shared/prose-of';
+import { Reference } from '@/components/shared/reference';
 import { usePhone } from '@/hooks/use-phone';
 import { linksMaterial } from '@/hooks/use-timeline';
 import { parseQuoteHref, QUOTE_SCHEME, quotesToLinks } from '@/lib/chat/quotes';
 import type { Linker } from '@/lib/links';
+import { isOwn, openLinkAtEnd, trimLink } from '@/lib/permalinks';
 import { hashOf, screenOf } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 
@@ -63,21 +69,52 @@ function rehypeLinks(link: Linker) {
   };
 }
 
+/** What a text's links are drawn by: whether it is a chat message's, its document's link, and the link its stream ends on. */
+interface Drawn {
+  chat: boolean;
+  /** The link of the document the text is the prose of, which `#<block id>` is a block of. */
+  document: string | null;
+  /** The link a streamed text ends on, still being written. */
+  open: string | null;
+}
+
+const DrawnContext = createContext<Drawn>({ chat: false, document: null, open: null });
+
+/** The link of Pilot's own that `href` is in a text drawn as `drawn`: as written, or a block of its document's. */
+function ownOf(href: string, { document }: Drawn): string | null {
+  // A fragment naming a block is its id alone: `#dash/<state>` is the dashboard's.
+  if (/^#[^/#]+$/.test(href) && document !== null) return `${document}/blocks/${href.slice(1)}`;
+  return isOwn(href) ? href : null;
+}
+
 interface LinkProps {
   href?: string;
   title?: string;
   className?: string;
   children?: ReactNode;
+  node?: ExtraProps['node'];
 }
 
 /**
- * A link of the record's words: a quote tag's chip; a dashboard's link on the page, on a phone its
- * words alone; any other link opening in a new tab.
+ * A link of the record's words: a quote tag's chip; a link of Pilot's own, a reference, or its
+ * words while it is still being written; a dashboard's link on the page, on a phone its words
+ * alone; any other link opening in a new tab.
  */
-function RecordLink({ href, title, className, children }: LinkProps) {
+function RecordLink({ href, title, className, children, node }: LinkProps) {
   const phone = usePhone();
+  const drawn = useContext(DrawnContext);
   const quote = href === undefined ? null : parseQuoteHref(href);
   if (quote) return <QuoteChip quote={{ ...quote, label: String(children) }} label={children} />;
+  if (href !== undefined && drawn.open !== null && trimLink(href) === drawn.open) return <>{children}</>;
+  const own = href === undefined ? null : ownOf(href, drawn);
+  if (own !== null) {
+    // The renderer hands every element it draws its node.
+    return (
+      <Reference href={own} words={textOf(node!)} chat={drawn.chat}>
+        {children}
+      </Reference>
+    );
+  }
   if (href !== undefined && screenOf(href) === 'dashboard') {
     if (phone) return <>{children}</>;
     return (
@@ -135,12 +172,17 @@ const components: Components = { a: RecordLink, pre: CodeBlock };
 const urlTransform = (url: string) => (url.startsWith(QUOTE_SCHEME) ? url : defaultUrlTransform(url));
 
 const nestedComponents: Components = {
-  a: ({ href, title, children }) => (
-    // A link's address is never unset: the Markdown that makes the link gives it one.
-    <NestedLink href={href!} title={title}>
-      {children}
-    </NestedLink>
-  ),
+  // A link's address is never unset: the Markdown that makes the link gives it one.
+  a: ({ href, title, children, node }) =>
+    isOwn(href!) ? (
+      <Reference href={href!} words={textOf(node!)} as="nested">
+        {children}
+      </Reference>
+    ) : (
+      <NestedLink href={href!} title={title}>
+        {children}
+      </NestedLink>
+    ),
 };
 
 /**
@@ -181,6 +223,8 @@ interface MarkdownProps {
   materialLink?: ComponentType<DocumentLinkProps>;
   /** The block whose own section the text opens, its heading the text's first line (sections.ts `landingOf`). */
   section?: string;
+  /** The text is a chat message's. */
+  chat?: boolean;
 }
 
 export const Markdown = memo(function Markdown({
@@ -190,9 +234,13 @@ export const Markdown = memo(function Markdown({
   documentLink: DocumentLink,
   materialLink: MaterialLink,
   section,
+  chat = false,
 }: MarkdownProps) {
   const link = useLinker();
+  const document = useContext(ProseOfContext);
   const quoted = useMemo(() => quotesToLinks(text), [text]);
+  const open = deltas === undefined ? null : openLinkAtEnd(text);
+  const drawnBy = useMemo((): Drawn => ({ chat, document, open }), [chat, document, open]);
   // The deltas split the text by its source positions, which the links' pieces do not keep.
   const rehypePlugins = useMemo((): Options['rehypePlugins'] => {
     const plugins: NonNullable<Options['rehypePlugins']> = [];
@@ -203,10 +251,15 @@ export const Markdown = memo(function Markdown({
   const drawn = useMemo((): Components => {
     if (DocumentLink !== undefined) {
       return {
-        a: ({ href, children }) => {
-          const quote = href === undefined ? null : parseQuoteHref(href);
-          if (quote) return <QuoteChip quote={{ ...quote, label: String(children) }} label={children} />;
+        a: ({ href, title, className, children, node }) => {
           // A link's address is never unset: the Markdown that makes the link gives it one.
+          if (parseQuoteHref(href!) !== null || ownOf(href!, drawnBy) !== null) {
+            return (
+              <RecordLink href={href} title={title} className={className} node={node}>
+                {children}
+              </RecordLink>
+            );
+          }
           return <DocumentLink href={href!}>{children}</DocumentLink>;
         },
         pre: CodeBlock,
@@ -214,11 +267,11 @@ export const Markdown = memo(function Markdown({
     }
     if (MaterialLink !== undefined) {
       return {
-        a: ({ href, title, className, children }) =>
+        a: ({ href, title, className, children, node }) =>
           href !== undefined && linksMaterial(href) ? (
             <MaterialLink href={href}>{children}</MaterialLink>
           ) : (
-            <RecordLink href={href} title={title} className={className}>
+            <RecordLink href={href} title={title} className={className} node={node}>
               {children}
             </RecordLink>
           ),
@@ -226,12 +279,14 @@ export const Markdown = memo(function Markdown({
       };
     }
     return components;
-  }, [DocumentLink, MaterialLink]);
+  }, [DocumentLink, MaterialLink, drawnBy]);
   return (
     <div className={cn('prose', className)} data-section={section}>
-      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={drawn} urlTransform={urlTransform}>
-        {quoted.markdown}
-      </ReactMarkdown>
+      <DrawnContext.Provider value={drawnBy}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={drawn} urlTransform={urlTransform}>
+          {quoted.markdown}
+        </ReactMarkdown>
+      </DrawnContext.Provider>
     </div>
   );
 });

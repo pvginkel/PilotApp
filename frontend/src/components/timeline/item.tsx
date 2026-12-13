@@ -43,6 +43,7 @@ import { InChatButton } from '@/components/chat/in-chat-button';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
+import { ProseOfContext } from '@/components/shared/prose-of';
 import { Time } from '@/components/shared/time';
 import { ArchiveQuestion } from '@/components/timeline/archive-question';
 import { Attachments, LineAttachments } from '@/components/timeline/attachments';
@@ -151,15 +152,17 @@ export function Item({ item, fresh, flash, onFlashed }: ItemProps) {
         onKeyDown: unfoldByKey,
       })}
     >
-      {done || retried ? (
-        <DoneLine item={item} lineFocus={lineFocus} />
-      ) : pilots !== null ? (
-        <PilotsItem item={item} pilots={pilots} />
-      ) : (
-        <div inert={folded} data-testid="timeline.item.fold">
-          <OpenItem item={item} lineFocus={lineFocus} />
-        </div>
-      )}
+      <ProseOfContext.Provider value={item.link}>
+        {done || retried ? (
+          <DoneLine item={item} lineFocus={lineFocus} />
+        ) : pilots !== null ? (
+          <PilotsItem item={item} pilots={pilots} />
+        ) : (
+          <div inert={folded} data-testid="timeline.item.fold">
+            <OpenItem item={item} lineFocus={lineFocus} />
+          </div>
+        )}
+      </ProseOfContext.Provider>
     </article>
   );
 }

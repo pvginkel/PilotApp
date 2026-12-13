@@ -17,7 +17,7 @@ export function PhantomReply({ phantom }: { phantom: Phantom }) {
   if (!text) return null;
   return (
     <div className="reply-text my-0.5" data-phantom data-testid="chat.phantom">
-      <Markdown text={text} deltas={deltaMarks(text, phantom.deltas)} />
+      <Markdown text={text} deltas={deltaMarks(text, phantom.deltas)} chat />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { useEffect, useRef, type AnimationEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { Markdown, type DocumentLinkProps } from '@/components/shared/markdown';
+import { ProseOfContext } from '@/components/shared/prose-of';
 import { DraftBlock } from '@/components/timeline/block';
 import { useFlashes } from '@/components/timeline/flash';
 import { landingOf, sectionOpenings } from '@/components/timeline/sections';
@@ -61,39 +62,41 @@ export function DraftTab({ projectId }: { projectId: string }) {
   const blocks = data.body.flatMap((part) => (part.type === 'block' ? [part.block] : []));
   const openings = sectionOpenings(data.body);
   return (
-    <div ref={sheet} className="draft" data-testid="panel.draft">
-      {data.title !== null && (
-        <div className="prose">
-          <h1 data-testid="panel.draft.title">{data.title}</h1>
-        </div>
-      )}
-      {data.body.map((part, index) =>
-        part.type === 'block' ? (
-          <DraftBlock
-            key={`block ${part.block.id}`}
-            projectId={projectId}
-            block={part.block}
-            blocks={blocks}
-            title={data.title}
-            flash={{
-              flashing: fresh.has(part.block.id),
-              onAnimationEnd: (event: AnimationEvent) => {
-                if (event.target === event.currentTarget) flashed(part.block.id);
-              },
-            }}
-          />
+    <ProseOfContext.Provider value={data.link}>
+      <div ref={sheet} className="draft" data-testid="panel.draft">
+        {data.title !== null && (
+          <div className="prose">
+            <h1 data-testid="panel.draft.title">{data.title}</h1>
+          </div>
+        )}
+        {data.body.map((part, index) =>
+          part.type === 'block' ? (
+            <DraftBlock
+              key={`block ${part.block.id}`}
+              projectId={projectId}
+              block={part.block}
+              blocks={blocks}
+              title={data.title}
+              flash={{
+                flashing: fresh.has(part.block.id),
+                onAnimationEnd: (event: AnimationEvent) => {
+                  if (event.target === event.currentTarget) flashed(part.block.id);
+                },
+              }}
+            />
+          ) : (
+            <Markdown key={`prose ${index}`} text={part.markdown} documentLink={DraftLink} section={openings.get(index)} />
+          ),
+        )}
+        {data.writing ? (
+          <PilotWriting />
         ) : (
-          <Markdown key={`prose ${index}`} text={part.markdown} documentLink={DraftLink} section={openings.get(index)} />
-        ),
-      )}
-      {data.writing ? (
-        <PilotWriting />
-      ) : (
-        <p className="draft-foot" data-testid="panel.draft.foot">
-          Change anything in the chat. <b>Create project</b> hands it to Pilot, which sets it up and starts the plan.
-        </p>
-      )}
-    </div>
+          <p className="draft-foot" data-testid="panel.draft.foot">
+            Change anything in the chat. <b>Create project</b> hands it to Pilot, which sets it up and starts the plan.
+          </p>
+        )}
+      </div>
+    </ProseOfContext.Provider>
   );
 }
 

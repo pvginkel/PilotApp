@@ -80,7 +80,7 @@ export function PersonMessage({ record, fresh, people, flash = false, onFlashed,
         >
           {rest.map((part, index) =>
             part.type === 'text' ? (
-              <LinkedText key={index} text={part.text} />
+              <LinkedText key={index} text={part.text} chat />
             ) : (
               <QuoteChip key={index} quote={part.quote} label={part.quote.label} />
             ),
