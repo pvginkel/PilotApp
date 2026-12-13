@@ -172,8 +172,9 @@ none: the project, the Pilot session and each Work Unit Kind's part (`SearchServ
 part's `Thing` declares what a thing of it is found by: its `name`, its `texts` (a project's folder,
 a unit's key), its `card` (a project's ticket, a unit's card) and its `number` (a work item's
 `seq`). A thing is found where every word of `words`, the case aside, is held by its name or a
-text, or where the words whole are its name, a text, its card or its number, `12` or `#12`; a card
-is matched whole alone, so `P-23` does not find `P-230`. A project is named by its name, else its
+text, or where the words whole are its name, a text, its card or its number, `12` or `#12`, one
+past 2147483647, which no item's number holds, found as words alone; a card is matched whole
+alone, so `P-23` does not find `P-230`. A project is named by its name, else its
 folder; a Pilot session by its work item's number and title, else its chat's kind, else its kind's
 name, as the rows name it.
 
@@ -206,7 +207,8 @@ Cannot find work of the kind "erand" because no thing is of that kind. Did you m
 `timeline` and `problems`, every one where none is named (`DigestService.read`). A part no view
 opens on, a key no thing of it has, or a token with `&` in it, is refused as a focus is, `400`
 `STATE_REFUSED`, the fault named as the thing was written, with the nearest names, and a section
-there is not or a `gap_min` under 1 is `400` `VALIDATION_FAILED`:
+there is not, or a `gap_min` under 1 or past the most a duration holds (`GAP_MIN_MOST`), is `400`
+`VALIDATION_FAILED`:
 
 ```text
 Cannot read the work because its thing has 1 fault.
