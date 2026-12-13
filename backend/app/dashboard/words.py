@@ -822,16 +822,24 @@ def definition(catalogue: Catalogue, measure: Measure) -> str:
             else catalogue.fact(figure_.fact).many
         )
         line = aggregate.line[0].lower() + aggregate.line[1:]
-        text = f"{figure_.line}. {aggregate.label} over the {items}: {line}."
+        text = (
+            f"{_unstopped(figure_.line)}. {aggregate.label} over the {items}: {line}."
+        )
         if measure.filters:
             kept = listed([_filtered(catalogue, one) for one in measure.filters])
             text += f" Only the rows where {kept}."
         return text
     if isinstance(measure, RatioKey):
         ratio = catalogue.ratio(measure.key)
-        line = f"{ratio.line}. " if ratio.line else ""
+        line = f"{_unstopped(ratio.line)}. " if ratio.line else ""
         return f"{line}{ratio.numerator} over {ratio.denominator}."
     return f"{simple_key(measure.numerator)} over {simple_key(measure.denominator)}."
+
+
+def _unstopped(line: str) -> str:
+    """A declared line without its own closing full stop, which a labeller
+    may write and the definition adds after it."""
+    return line.removesuffix(".")
 
 
 def scope(catalogue: Catalogue, state: State) -> tuple[str, ...]:

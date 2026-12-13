@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.dashboard.rows import Color, ColorValue
 from app.dashboard.series import Band
+from app.dashboard.state import RatioKey, Simple
 from app.dashboard.things import Baseline
 from app.dashboard.words import (
     MarkerWords,
@@ -27,6 +28,7 @@ from app.dashboard.words import (
     WordsService,
     asked,
     capped,
+    definition,
     drawn_rows,
     figure,
     in_words,
@@ -208,6 +210,31 @@ class TestMeasures:
         (turns,) = found.measures
         assert turns.refused == "turns is a figure of Pilot turns, which have no model"
         assert turns.stand_in is None
+
+    def test_a_line_written_as_a_sentence_ends_with_one_full_stop(
+        self, session: DbSession, container: ServiceContainer
+    ) -> None:
+        catalogue = container.catalogue_service().catalogue(session)
+        per_call = catalogue.ratio("per_call")
+        stopped = replace(
+            catalogue,
+            figures=tuple(
+                replace(one, line=f"{one.line}.") if one.key == "cost" else one
+                for one in catalogue.figures
+            ),
+            ratios=tuple(
+                replace(one, line=f"{one.line}.") if one is per_call else one
+                for one in catalogue.ratios
+            ),
+        )
+
+        assert definition(stopped, Simple("cost", "sum")).startswith(
+            "A Call's tokens of each kind at the Price in force when it ran, in US "
+            "dollars; an estimate's is its Turn's own reported cost. Sum over the "
+        )
+        assert definition(stopped, RatioKey("per_call")) == (
+            "The cost over the number of Calls. cost.sum over calls.count."
+        )
 
 
 class TestRows:
