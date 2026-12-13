@@ -76,10 +76,18 @@ const PLAN: PlanPlace = { step: null, note: null };
 /** A path within the project as a link's path writes it, its escapes as a URL makes them: the key it is read under. */
 const asLinked = (path: string) => new URL(path, 'http://link/').pathname.slice(1);
 
-/** What the link of the project's address `path` names, read under the project's id, whichever address names the project. */
+/** The key of a landing's read, before the project's id and the path. */
+export const LANDING = 'postPermalinksRead';
+
+/**
+ * What the link of the project's address `path` names, read under the project's id, whichever
+ * address names the project: read as the address is gone to, and never again under its landing.
+ */
 function landingQuery(projectId: string, address: string, path: string) {
   return queryOptions({
-    queryKey: ['postPermalinksRead', projectId, asLinked(path)],
+    queryKey: [LANDING, projectId, asLinked(path)],
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async (): Promise<Permalink> => {
       const link = new URL(addressUnder(address, path), window.location.origin).href;
       const { data, error, response } = await api.POST('/api/permalinks/read', { body: { links: [link] } });
@@ -89,9 +97,12 @@ function landingQuery(projectId: string, address: string, path: string) {
   });
 }
 
-/** The read of what the project's address `path` names, into the page's cache, for its route's loader. */
+/**
+ * The read of what the project's address `path` names, into the page's cache, for its route's
+ * loader: read again where the project changed since it was read (`use-project-events.ts`).
+ */
 export const readLanding = (projectId: string, address: string, path: string): Promise<Permalink> =>
-  queryClient.ensureQueryData(landingQuery(projectId, address, path));
+  queryClient.fetchQuery(landingQuery(projectId, address, path));
 
 /** What an address of the project lands on: its item and the item's block, its attachment, an ask of the draft, an item's document. */
 interface Landing {

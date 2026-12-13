@@ -326,6 +326,47 @@ test.describe('A link of Pilot’s into the plan', () => {
     await says('That block is no longer in its document');
     await expect(page).toHaveURL(`/projects/${folder}/project/blocks/D1-where-do-we-sleep`);
   });
+
+  test('followed again once the task it names is removed opens the plan with the toast that it is gone, as its reference is drawn as written', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    projectHead,
+    deploymentSse,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({
+      name: makeUnique('Again'),
+      members: [me.handle!],
+      tasks: [
+        { id: 't1', title: 'Pitch the tent', status: 'in_progress', notes: [] },
+        { id: 't2', title: 'Cook', status: 'pending', notes: [] },
+      ],
+    });
+    const said = await projects.place(id, { kind: 'notice', title: 'First', text: `Start with ${new URL(process.env.FRONTEND_URL!).origin}${projectAddress(id)}/plan/t1-pitch-the-tent.\n` });
+    await timeline.open(id);
+    await deploymentSse.ensureConnected();
+    const reference = timeline.item(said).text.getByTestId('reference');
+    await expect(reference).toHaveText('Pitch the tent');
+
+    await reference.click();
+    await expect(projectHead.planStep('Pitch the tent').root).toHaveClass(/\bflash\b/);
+    await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1-pitch-the-tent`);
+    await page.keyboard.press('Escape');
+    await expect(projectHead.plan).toHaveCount(0);
+
+    await projects.savePlan(id, { tasks: [{ id: 't2', title: 'Cook', status: 'in_progress', notes: [] }], notes: [] });
+    // Where the store's sync tells the pages of a plan's save, the testing save tells them nothing: an item's birth does.
+    await projects.place(id, { kind: 'notice', title: 'Later', text: NOTICE });
+    await expect(reference).toHaveAttribute('data-named', 'false');
+    await reference.click();
+    await expect(projectHead.plan).toBeVisible();
+    const toast = page.getByTestId('app-shell.toast.item');
+    await expect(toast).toHaveText(/That task is no longer in the plan/);
+    await expect(toast).toHaveAttribute('data-toast-type', 'error');
+    await expect(projectHead.planSteps).toHaveText(['Cook']);
+  });
 });
 
 test.describe('A link of Pilot’s on a phone', () => {

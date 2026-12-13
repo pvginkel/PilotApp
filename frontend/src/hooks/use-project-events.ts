@@ -27,6 +27,7 @@ import { useEffect } from 'react';
 import { hashKey, useQueryClient, type Query, type QueryClient, type QueryFilters, type QueryKey } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import type { ItemDocument } from '@/hooks/use-document';
+import { LANDING } from '@/hooks/use-landing';
 import { PERMALINK, type Permalink } from '@/hooks/use-permalink';
 import { SENDER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
@@ -173,6 +174,8 @@ export function useProjectEvents(): void {
       timer ??= setTimeout(() => {
         timer = undefined;
         readAgain(read, new Set(pending));
+        // A landing's read is read again once its address is gone to, and the landing shown stays.
+        for (const project_id of pending) void queryClient.invalidateQueries({ queryKey: [LANDING, project_id], refetchType: 'none' });
         pending.clear();
       });
     });
@@ -218,5 +221,6 @@ export function useProjectEvents(): void {
     void queryClient.invalidateQueries({ queryKey: [HEAD] });
     void queryClient.invalidateQueries({ queryKey: [TIMELINE] });
     for (const key of [DOCUMENT, HANDBOOK, JOURNAL, DRAFT, CHATS, PERMALINK]) void queryClient.invalidateQueries({ queryKey: [key] });
+    void queryClient.invalidateQueries({ queryKey: [LANDING], refetchType: 'none' });
   }, [isConnected, queryClient]);
 }
