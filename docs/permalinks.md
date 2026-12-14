@@ -148,15 +148,16 @@ phone a link followed inside the project goes back to the Timeline's entry and t
 and lands once it has, and only an address reached cold has the home put under it
 ([`projects.md`](projects.md)).
 
-**A press lands again.** A press on a reference or on a quote marks the history entry it goes to
-with its press, a mark later than every press before it, a reloaded page's included (`pressed()`,
-`frontend/src/hooks/use-reached.ts`). Each landing keeps what it last went to and the latest press
-it went at (`useReached`), and goes again where the address names another thing or at a later
-press: a second press on the same link lands again, the timeline at the item, the plan at its row,
-the toast that a thing is gone, an ask of the draft and a block of an open document alike. The
+**A press lands again.** A press on a reference, on a quote, or on a link to the work item that does
+something, a claimed action's, the Pilots button and the Pilot strip's, marks the history entry it
+goes to with its press, a mark later than every press before it, a reloaded page's included
+(`pressed()`, `frontend/src/hooks/use-reached.ts`). Each landing keeps what it last went to and the
+latest press it went at (`useReached`), and goes again where the address names another thing or at a
+later press: a second press on the same link lands again, the timeline at the item, the plan at its
+row, the toast that a thing is gone, an ask of the draft and a block of an open document alike. The
 bar's rewrite carries the entry's mark, and Back and Forward bring no later one, so neither lands
-again; nor does a way in that marks none, which lands again only once the address has named
-another thing.
+again; nor does a way in that marks none, which lands again only once the address has named another
+thing.
 
 What a landing goes to, an item, the opening, a block, the writer's box, a chat message, a plan
 row or a note, flashes with the jump's flash, a 2px ring in `--jump-ring` held for a quarter of

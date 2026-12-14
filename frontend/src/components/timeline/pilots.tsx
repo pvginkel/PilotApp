@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router';
 import { Avatar } from '@/components/shared/avatar';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
+import { pressed } from '@/hooks/use-reached';
 import type { PilotsWork } from '@/hooks/use-timeline';
 import { pilotsDoingLabel } from '@/lib/utils/status-labels';
 
@@ -65,6 +66,7 @@ export function PilotsButton({ pilots, mark = true, testId }: PilotsButtonProps)
       to="/projects/$address/items/$itemId"
       params={{ address, itemId: work.id }}
       replace={replace}
+      state={pressed}
       className="btn btn-ghost btn-sm pilots-btn"
       title={`Go to the work item: ${work.title}`}
       data-testid={testId}

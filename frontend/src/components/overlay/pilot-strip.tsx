@@ -19,6 +19,7 @@ import { useAsk } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { usePress } from '@/hooks/use-press';
 import { useShownProject } from '@/hooks/use-project-address';
+import { pressed } from '@/hooks/use-reached';
 import type { PilotsWork } from '@/hooks/use-timeline';
 import { usePostItemsTakeOverByItemId } from '@/lib/api/generated/hooks';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
@@ -74,6 +75,7 @@ function Linked({ pilots }: { pilots: PilotsWork }) {
         to="/projects/$address/items/$itemId"
         params={{ address, itemId: work.id }}
         replace={replace}
+        state={pressed}
         className="link"
         data-testid="overlay.pilot-strip.link"
       >

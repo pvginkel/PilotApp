@@ -29,6 +29,7 @@ import type { Answer, Saving, Sent } from '@/hooks/use-answer';
 import type { Choosing } from '@/hooks/use-choice';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
+import { pressed } from '@/hooks/use-reached';
 import type { Block } from '@/hooks/use-timeline';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,7 @@ function Claimed({ block, work }: { block: Block; work: ClaimedWork }) {
               to="/projects/$address/items/$itemId"
               params={{ address, itemId: work.id }}
               replace={replace}
+              state={pressed}
               className="claimed-work"
               title="Go to the work item that does it"
               data-testid="timeline.block.claim.work"

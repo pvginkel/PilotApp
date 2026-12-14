@@ -18,7 +18,10 @@ declare module '@tanstack/react-router' {
 /** The last press's mark. */
 let last = 0;
 
-/** The state of the entry a press goes to: its mark, the clock's time, later than the last press's. */
+/**
+ * The state of the entry a press goes to: its mark, the clock's time, later than the last press's.
+ * A `<Link>` takes the function itself as its `state`, so that the mark is taken at the press.
+ */
 export function pressed(): { press: number } {
   // eslint-disable-next-line no-restricted-properties -- a real timestamp: the press's time, later than a reloaded page's presses
   last = Math.max(Date.now(), last + 1);
