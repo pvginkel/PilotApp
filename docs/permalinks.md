@@ -50,9 +50,10 @@ dropped, so a block id its document does not hold names nothing.
 Read too, as aliases, are the addresses by id the app used before links: `items/<item id>`,
 `documents/<item id>`, `attachments/<attachment id>`, `items/<item id>/attachments/<attachment id>`
 and `documents/<item id>/attachments/<attachment id>`, `project-document` for `project`, and the
-project's id as its folder. In a document's text `[D2](#D2)` is the block `D2` of the document the
-text is in, which the app makes that document's link and `/blocks/D2`; the server reads no
-fragment.
+project's id as its folder. The address of a document's box of Pilot's questions to its writer,
+`documents/<item id>/clarification`, is read as its document's. In a document's text `[D2](#D2)`
+is the block `D2` of the document the text is in, which the app makes that document's link and
+`/blocks/D2`; the server reads no fragment.
 
 A link is Pilot's own where its scheme, host and path are the stage's (`on_stage`; in the app, the
 page's origin, `isOwn` in `frontend/src/lib/permalinks.ts`); any other, another site's or another
@@ -75,9 +76,14 @@ Each answer is `{link, own, project, thing}`:
   `block`, `task`, `note`, `document` or `attachment`), `link` (its full, current link), `name`
   (the words a link to it is drawn as, uncut), `title` and `excerpt` (its popover's: its first 43
   words of its own text as plain text, null where it has none), `gone`, and what its icon and its
-  landing read, `item` `{id, seq, kind}`, `block` `{id, kind, confirmation}`, `task` `{id,
-  status}`, `note` `{id, step}`, `role` (the project document's, or `draft` for an ask of the
+  landing read, `item` `{id, seq, kind, icon_kind}`, `block` `{id, kind, confirmation}`, `task`
+  `{id, status}`, `note` `{id, step}`, `role` (the project document's, or `draft` for an ask of the
   draft), `attachment` `{id, content_type, size}`.
+
+An item's `icon_kind` is the kind its icon is drawn by, as the timeline draws it: a document's is
+its most common ask's in its published text, `decision`, `question` or `action`, a tie going in
+that order and a confirmation counted as the decision it is, and `document` where the text holds
+none; any other item's is its own `kind`, a registered document's `review`.
 
 An item's name is its title, a registered document's file name before it has one, else its kind's
 name. A block's name is its section's heading, else `<document title> · <local id>`, and its words
@@ -133,12 +139,24 @@ shown, and the next move to the address reads it again; focus and reconnect read
 
 Once landed, the address bar holds the thing's full, current link (`useLinkInBar`), the entry
 replaced and its state kept, and follows nothing done after. While an item's document shows, in
-its tab or on a phone in its view, the bar holds the item's link, and the entry says the document
+its tab or on a phone in its view, the bar holds the item's link, at the document's address by id
+and at its box's once the document is read and the box gone to, and the entry says the document
 shows there: Back and Forward find it so, but a reload of that entry, or the link opened anew,
-lands on the timeline at the item, the document's tab kept in the tab line
-([`documents.md`](documents.md#addresses)). On a phone a link followed inside the project goes back
-to the Timeline's entry and takes its place, and only an address reached cold has the home put
-under it ([`projects.md`](projects.md)).
+lands on the timeline at the item, the document's tab kept in the tab line; an attachment opened
+from its document keeps its address by id (D344, [`documents.md`](documents.md#addresses)). On a
+phone a link followed inside the project goes back to the Timeline's entry and takes its place,
+and lands once it has, and only an address reached cold has the home put under it
+([`projects.md`](projects.md)).
+
+**A press lands again.** A press on a reference or on a quote marks the history entry it goes to
+with its press, a mark later than every press before it, a reloaded page's included (`pressed()`,
+`frontend/src/hooks/use-reached.ts`). Each landing keeps what it last went to and the latest press
+it went at (`useReached`), and goes again where the address names another thing or at a later
+press: a second press on the same link lands again, the timeline at the item, the plan at its row,
+the toast that a thing is gone, an ask of the draft and a block of an open document alike. The
+bar's rewrite carries the entry's mark, and Back and Forward bring no later one, so neither lands
+again; nor does a way in that marks none, which lands again only once the address has named
+another thing.
 
 What a landing goes to, an item, the opening, a block, the writer's box, a chat message, a plan
 row or a note, flashes with the jump's flash, a 2px ring in `--jump-ring` held for a quarter of
@@ -153,23 +171,38 @@ and the plain text of `LinkedText` ([`ui.md`](ui.md)). What it names comes from 
 (`frontend/src/hooks/use-permalink.ts`): every link asked in one moment is read in one read, each
 kept under its link, and a project's change reads again those whose project it names.
 
-- **Its words.** Named and not gone, where its words are the link itself or an id alone, it is the
-  thing's name cut at a count by the app, never by the browser: 80 characters in a chat message,
-  with the thing's icon (`ThingIcon`) kept with its first word, and 40 everywhere else; words of
-  its own are kept, in the link colour. Gone, naming nothing, or still being read, it stays as
-  written. In a streamed reply, a link the text still ends on shows as text until it is whole.
+- **Its words.** Where its words are the link itself, an id alone, or the thing's own path after
+  its project's folder in a form the table above gives, short or with slugs, the ids deciding
+  (`wordsAreLink`, `frontend/src/lib/permalinks.ts`), it is drawn as the thing's name, gone or not,
+  cut by the app at 80 characters, never by the browser, its trailing space and punctuation dropped
+  before the "…"; words of its own, another thing's path among them, are kept. A link to nothing
+  keeps its words. Still being read, it stays as written, and in a streamed reply a link the text
+  still ends on shows as text until it is whole.
+- **Its look.** A thing that is there is drawn in the link colour, underlined under the mouse, its
+  icon (`ThingIcon`) before the words, an item's by the read's `icon_kind`. A link to what is gone,
+  a removed task, a struck note or an ask the draft dropped, and one that names nothing at a
+  thing's address, by link or by id, or at no address of the app's, is a broken link: in
+  `--destructive-text`, the theme's destructive red, Lucide's `Link2Off` in the icon's place, a gone
+  thing by its name (D346), a link to nothing by its words. Any other address of the app's, a
+  session's log, its debrief or a conversation, stays as written. The icon, 0.8em, stands between
+  two word joiners (`.ref-lead`, `frontend/src/components/shared/shared.css`), so that it is never
+  parted from its words' start nor from a mark written against the link's start, a "(" among them,
+  while the words wrap as the text around them does.
 - **A press** goes to the thing in the page, through the landing: on the desktop in the entry's
   place where the tab line moves so and the link stays in the project shown, else in an entry of
-  its own. A press with a key held or the middle button is the browser's own, and any other link
-  opens in a new tab. Inside a link or a button it is a span that goes there on a click or on
-  Enter; where a ticket id is plain text, a project's tab and a steps button's name, it is the name
-  alone.
+  its own; a broken link's goes to its address as written. A press with a key held or the middle
+  button is the browser's own, and any other link opens in a new tab. Inside a link or a button it
+  is a span that goes there on a click or on Enter; where a ticket id is plain text, a project's
+  tab and a steps button's name, it is the name alone, a gone thing's too, with no icon and no red.
 - **Its popover**, off a phone, under the mouse or with the keyboard's focus, is 416px wide: the
   thing's icon, its title in three lines at most, and under them its excerpt, or for an attachment
   with none its content type and size; a thing of another project than the one shown has that
-  project's name over them. One shows at a time, and the pointer leaving, a blur, a press and a
-  scroll take it away. What is gone, names nothing or is still being read has none. On a phone a
-  tap goes straight to the thing.
+  project's name over them. It stands under the link's last line, or over its first where the room
+  under it is short, kept inside the window, its left edge at the left of the link's longest line,
+  its only one where it does not wrap (D345). One shows at a time, and the pointer leaving, a
+  blur, a press and a scroll take it away; Esc hides it before what lies under it, the link keeping
+  the focus, until the link is hovered or focused anew ([`ui.md`](ui.md#the-keys)). What is gone,
+  names nothing or is still being read has none. On a phone a tap goes straight to the thing.
 
 A link whose path holds an escape that does not decode is no link of Pilot's own, and opens in a
 new tab as any other.
@@ -206,9 +239,10 @@ briefs' line in `tests/services/test_brief_service.py`; a push's names in
 `tests/services/test_standing_notification_service.py`; a message's quote in
 `tests/services/test_chat_service.py`.
 
-The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's
-landings, what is gone), `tests/timeline/references.spec.ts` (the reference, its popover, a phone's
-tap), `tests/timeline/link-pair.spec.ts` and `copy.spec.ts` (the pair and the copies),
+The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's landings,
+what is gone, a press again), `tests/work/clarification.spec.ts` (the box's address in the bar),
+`tests/timeline/references.spec.ts` (the reference, its look, its wrap, its popover and its Esc, a
+phone's tap), `tests/timeline/link-pair.spec.ts` and `copy.spec.ts` (the pair and the copies),
 `tests/shell/motion.spec.ts` (the jump's flash) and `tests/chat/discuss.spec.ts` (the chips). Each
 Playwright backend's `BASEURL` is its frontend's origin, so that the links a spec reads are on the
 page's stage. `projects.linkAt(address)` (`tests/support/projects.ts`) reads the full link of what

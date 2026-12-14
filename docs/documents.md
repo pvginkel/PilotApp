@@ -412,9 +412,11 @@ once landed. **An item's document** shows at its address by the item's id, and o
 the bar holds the item's full link, `items/<number>-<slug>` or `inbox/…`, the entry saying that the
 document shows there: Back and Forward find it so, but a reload of that entry, or the link opened
 later, lands on the timeline at the item, the document's tab staying in the tab line, one press
-away, in its place (D341). The clarification's address and an attachment's under its document keep their
-own. An attachment opened from its item stays the same overlay as the bar takes its link, its
-scroll and the focus in it kept (`AttachmentOverlay`).
+away, in its place (D341). At the clarification's address the bar gives way so too, once the
+document is read and the box gone to. An attachment's address under its document stays in the bar
+(D344): it opens the attachment, its document a link in its head, and a reference to it is drawn
+as the attachment's name. An attachment opened from its item stays the same overlay as the bar
+takes its link, its scroll and the focus in it kept (`AttachmentOverlay`).
 
 The routes draw nothing of their own: the project's route (`routes/_shell/projects/$address.tsx`)
 draws from them, off a phone, the tab showing, and on a phone the view, as it does from a card's

@@ -792,8 +792,9 @@ banner's Show land an item the same way. A block the timeline does not draw, as 
 line, goes to its item; a link to an item or a block the project does not hold says so in a toast
 ([`permalinks.md`](permalinks.md#the-landing)), and an address by id whose item the timeline does
 not draw leaves it at its end with that toast. Each
-address is gone to once, when the timeline is read or when Back reopens it, and the jump stops the
-timeline following its end. A block's address in a folded item goes to its box, which flashes:
+address is gone to once, when the timeline is read or when Back reopens it, and again at each later
+press on a reference or a quote to it ([`permalinks.md`](permalinks.md#the-landing)), and the jump
+stops the timeline following its end. A block's address in a folded item goes to its box, which flashes:
 the block lies under the fold's cut. An address whose item the timeline as read lacks, read before the item
 came, as a link in the chat can open it, waits: the timeline is read again, a read under way
 cancelled for it, and the address goes to its item once a read draws it, or leaves the timeline

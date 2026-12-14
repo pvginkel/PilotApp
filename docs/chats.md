@@ -516,7 +516,7 @@ closed.
   radius `14px 14px 4px`, the tail at its foot, on `--bubble`, the primary's light blue, a step
   darker than the opening prompt's `--primary-muted` in the light theme and lighter in the dark, so
   that a person's words stand on the same blue in the chat and on the timeline; its words drawn as
-  Markdown, as Pilot's replies are (`<Markdown chat typed>`, [`ui.md`](ui.md)), but that a single
+  Markdown, as Pilot's replies are (`<Markdown typed>`, [`ui.md`](ui.md)), but that a single
   line break stays a break and HTML shows as typed; ticket ids, repos and environments linked, and
   every link but a reference underlined; a link of Pilot's own the thing's icon and name at 80
   characters, with its popover ([`permalinks.md`](permalinks.md#a-reference)); a long word wrapped
@@ -563,8 +563,9 @@ as measured, `--composer-h`, which a scroll into view keeps clear of too. Its fi
 project's, is plain text and Markdown, a `contenteditable="plaintext-only"` box and no rich text
 editor, holding the words and, inline, a chip per thing of Pilot's it names: the thing's icon and
 its name cut at 40 characters, and its cross, *Leave it out*, which drops the chip and the space
-after it. The field's text is its words, a line break a newline and each chip its thing's full
-link, set apart from the words by white space, so the message Send writes carries the link. A
+after it, the chip held inside the field's width, its label's end cut short where a long name
+would pass it. The field's text is its words, a line break a newline and each chip its thing's
+full link, set apart from the words by white space, so the message Send writes carries the link. A
 paste brings plain text alone, each link of the stage's in it a chip at the caret; a text put in
 the field from outside, the words kept in the browser or a link Discuss puts, is drawn with each
 link of the stage's as a chip; a link typed by hand stays words until the field is drawn again from

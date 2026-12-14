@@ -571,8 +571,10 @@ pins the question on the desktop and the phone.
 
 `src/lib/keys.ts`. Esc closes the top-most open thing, one per press. The layers' ranks, bottom to
 top, are `console`; `overlay`, the session log's popover off a phone and a view on one, the
-environment picker's modal and the Environments popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`; `menu`;
-`dialog`; and `keys`; the one question shares the menu's rank. Within a rank, the thing opened
+environment picker's modal and the Environments popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`;
+`reference`, a reference's popover, which an Esc hides while its link keeps the focus
+([`permalinks.md`](permalinks.md#a-reference)); `menu`; `dialog`; and `keys`; the one question
+shares the menu's rank. Within a rank, the thing opened
 last is on top. An open thing registers with
 `useEscape(layer, open, close)`, stamped when `open` turns true; one in the screen out of sight
 stays registered and is passed over until its screen shows, but for a dialog and the keys list,
@@ -656,9 +658,8 @@ text under the shell.
 
 **`<LinkedText text={…} />`** renders the record's words under the shell's `LinksProvider`, which
 reads `GET /api/links` once; until it answers, text shows unlinked. A link of Pilot's own in them,
-found as the server finds one, is drawn first, as a `Reference`, the thing's name
-([`permalinks.md`](permalinks.md#a-reference)); with `chat`, a chat message's, at 80 characters
-with the thing's icon. A link is an `<a
+found as the server finds one, is drawn first, as a `Reference`, the thing's icon and name
+([`permalinks.md`](permalinks.md#a-reference)). A link is an `<a
 class="mention">` that opens in a new tab, in the colour of the text around it and underlined under
 the mouse. With `nested`, for text inside a link or a button, where a link cannot nest, each link
 is a `span role="link"` that opens on a click or on Enter and keeps the link or button around it

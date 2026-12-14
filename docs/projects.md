@@ -602,7 +602,9 @@ entry, at the project's own address or at an item's or a block's the Timeline go
 on the home's. Such an address followed on the project's screen, from any tab or view (a reference
 in the chat or in a view, an old message's quote chip, a claimed action's link), goes back to the
 Timeline's entry and takes its place there, as a tab's change takes the views off, so that Back
-from it shows the home and a second Back leaves the app. Reached cold, a notification's link or a
+from it shows the home and a second Back leaves the app; what it lands on, the Timeline at its
+item, the plan's place or the draft's ask, it lands on once it has taken that place. Reached cold,
+a notification's link or a
 reload of an item's document's view among them, it has the home's put under it, and so has one
 followed where the way back to the Timeline's entry would leave the page for an earlier one's,
 which loads afresh (D340). Leaving the Timeline is an entry of its own, pushed over

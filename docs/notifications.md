@@ -244,7 +244,7 @@ task.
 - **The body** is the item's title, or its kind's name, such as "Decision", where it has none:
   every item stands alone.
 - **A link in either**, a link of the stage's that names a thing, is written as the thing's name
-  cut at 40 characters, as the app draws it (`PermalinkService.worded`,
+  cut at 80 characters, as the app draws it (`PermalinkService.worded`,
   [`permalinks.md`](permalinks.md)): a push is plain text. A link to what is gone or to nothing
   stays as written. One read names the links of every push the project's members get.
 - **The `url`** is the item's full link, absolute, on the stage's `BASEURL` (D091), its folder the
