@@ -34,6 +34,8 @@ const TENT = 'Which tent we take to the lake this summer, the light dome or the 
 const FIREWOOD = 'Firewood for the whole week by the lake, split and stacked';
 /** TENT as a link to it is drawn, cut at 80. */
 const TENT_CUT = 'Which tent we take to the lake this summer, the light dome or the roomy tunnel w…';
+/** A name of one word, wider than a phone's column and the side panel's least width. */
+const ONE_WORD = 'firewood_for_the_whole_week_by_the_lake_split_and_stacked_under_the_tarp.md';
 const LONG = `${TENT}, which keeps us dry through the storms the forecast promises for the second week, and how we carry it down the trail`;
 const WORDS = Array.from({ length: 45 }, (_, index) => `word${index + 1}`);
 const PHONE = { width: 390, height: 844 };
@@ -72,13 +74,12 @@ async function colourOf(page: Page, token: string): Promise<string> {
 
 const references = (root: Locator) => root.getByTestId('reference');
 
-/** That each of `drawn` is the thing's icon, then `words`, the icon held to their first word. */
+/** That each of `drawn` is the thing's icon, then `words`. */
 async function expectIconed(drawn: Locator, words: string) {
   for (const each of await drawn.all()) {
     await expect(each).toHaveText(words);
     await expect(each).toHaveClass(/\bref\b/);
     const lead = each.locator('.ref-lead');
-    await expect(lead).toHaveText(words.split(' ')[0]!);
     await expect(lead).toHaveCSS('white-space', 'nowrap');
     await expect(lead.locator('svg.ref-icon')).toHaveCount(1);
   }
@@ -97,31 +98,35 @@ async function expectBroken(page: Page, drawn: Locator, words: string) {
 }
 
 /**
- * That `reference`, written against a "(" before it, stands on the "("'s line at every width of the
- * block it is in, from its own down to the least that still holds the "(" and the link's lead, and
- * that at one of them the line breaks right before the "(" (F186.3).
+ * That `reference`, written against a "(" before it, keeps its icon and its words' first word on the
+ * "("'s line at every width of the block it is in, from its own down to the least that still holds
+ * the "(", the icon and that word, and that at one of them the line breaks right before the "("
+ * (F186.3).
  */
 async function expectNeverParted(reference: Locator) {
   const { parted, carried } = await reference.evaluate((each) => {
     const before = each.previousSibling as Text;
     if (!before.data.endsWith('(')) throw new Error(`No "(" before the link: ${before.data}`);
+    const words = each.querySelector('.ref-lead')!.nextSibling as Text;
     let block = each.parentElement!;
     while (getComputedStyle(block).display.startsWith('inline')) block = block.parentElement!;
-    const rectOf = (at: number) => {
+    const rectOf = (text: Text, at: number) => {
       const range = document.createRange();
-      range.setStart(before, at);
-      range.setEnd(before, at + 1);
+      range.setStart(text, at);
+      range.setEnd(text, at + 1);
       return range.getBoundingClientRect();
     };
     const icon = each.querySelector('.ref-icon')!;
-    const least = Math.ceil(each.querySelector('.ref-lead')!.getBoundingClientRect().width + rectOf(before.length - 1).width) + 2;
+    const end = words.data.search(/\s|$/) - 1;
+    const least = Math.ceil(rectOf(words, end).right - rectOf(before, before.length - 1).left) + 2;
     const parted: number[] = [];
     let carried = false;
     for (let width = Math.floor(block.getBoundingClientRect().width); width >= least; width -= 1) {
       block.style.width = `${width}px`;
-      const mark = rectOf(before.length - 1);
-      const word = rectOf(before.length - 3);
-      if (icon.getBoundingClientRect().top > mark.top + mark.height / 2) parted.push(width);
+      const mark = rectOf(before, before.length - 1);
+      const word = rectOf(before, before.length - 3);
+      const held = [icon.getBoundingClientRect(), rectOf(words, 0)];
+      if (held.some((rect) => rect.top > mark.top + mark.height / 2)) parted.push(width);
       if (mark.top > word.top + word.height / 2) carried = true;
     }
     block.style.width = '';
@@ -143,6 +148,17 @@ function linesOf(reference: Locator) {
     }
     return lines.map((line) => ({ ...line, width: line.right - line.left }));
   });
+}
+
+/** That `reference` wraps inside `within`, each of its lines within its left and right edges. */
+async function expectHeldIn(reference: Locator, within: Locator) {
+  const box = (await within.boundingBox())!;
+  const lines = await linesOf(reference);
+  expect(lines.length).toBeGreaterThan(1);
+  for (const line of lines) {
+    expect(line.left).toBeGreaterThanOrEqual(box.x - 0.5);
+    expect(line.right).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  }
 }
 
 /** Where `pop` stands against `reference`, the link it shows for, its longest line's left, and the window. */
@@ -463,6 +479,33 @@ test.describe('A link of Pilot’s own', () => {
     await expectNeverParted(references(chat.messageTexts));
   });
 
+  test('wraps inside a person’s message at the side panel’s least width, however long its first word: a link to nothing by its bare link, a thing by a name of one word', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    panel,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Narrow'), members: [me.handle!] });
+    const firewood = await projects.place(id, { kind: 'notice', title: ONE_WORD, text: NOTICE });
+    const { seq } = await projects.item(id, firewood);
+    const nothing = linkTo(id, 'items/999-the-slug-of-an-item-that-was-never-placed-in-this-project');
+    await chats.start(id, `See ${nothing} and ${linkTo(id, `items/${seq}`)} today.`);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await timeline.open(id);
+    await panel.drag(300);
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '320');
+
+    const drawn = references(chat.messageTexts);
+    await expect(drawn).toHaveText([nothing, ONE_WORD]);
+    await expectBroken(page, drawn.first(), nothing);
+    await expect(drawn.nth(1)).toHaveAttribute('data-named', 'true');
+    for (const each of await drawn.all()) await expectHeldIn(each, panel.root);
+  });
+
   test('whose address holds an escape that does not decode is any other link, in an item, its title and a person’s message, and such a quote no quote', async ({
     people,
     projects,
@@ -607,12 +650,8 @@ test.describe('A link of Pilot’s own', () => {
     await expect(chat.phantom).toHaveCount(0);
     const drawn = references(chat.texts);
     await expect(drawn).toHaveText(['Which tent we take to the lake this summer, the light dome or the roomy tunnel w…', 'Pitch the tent']);
-    for (const [each, first] of [
-      [drawn.first(), 'Which'],
-      [drawn.nth(1), 'Pitch'],
-    ] as const) {
+    for (const each of await drawn.all()) {
       const lead = each.locator('.ref-lead');
-      await expect(lead).toHaveText(first);
       await expect(lead).toHaveCSS('white-space', 'nowrap');
       await expect(lead.locator('svg.ref-icon')).toHaveCount(1);
     }
@@ -795,20 +834,21 @@ test.describe('A link of Pilot’s own', () => {
     await timeline.open(id);
     const drawn = references(timeline.item(said).text);
     await expect(drawn).toHaveText(TENT_CUT);
-    // Its block narrowed till the link's first line holds its lead alone, at that line's end.
+    // Its block narrowed till the link's first line holds its icon and first word alone, at that line's end.
     await drawn.evaluate((each) => {
       let block = each.parentElement!;
       while (getComputedStyle(block).display.startsWith('inline')) block = block.parentElement!;
       const lead = each.querySelector('.ref-lead')!;
+      const words = lead.nextSibling as Text;
       const next = document.createRange();
-      next.setStart(lead.nextSibling!, 1);
-      next.setEnd(lead.nextSibling!, 2);
+      next.setStart(words, words.data.indexOf(' ') + 1);
+      next.setEnd(words, words.data.indexOf(' ') + 2);
       for (let width = Math.floor(block.getBoundingClientRect().width); width >= 300; width -= 1) {
         block.style.width = `${width}px`;
         const [at, word] = [lead.getBoundingClientRect(), next.getBoundingClientRect()];
         if (word.top > at.top + at.height / 2) return;
       }
-      throw new Error('No width leaves the link its lead alone on its first line');
+      throw new Error('No width leaves the link its icon and first word alone on its first line');
     });
     const pop = page.getByTestId('reference.popover');
 
@@ -902,5 +942,22 @@ test.describe('A link of Pilot’s own on a phone', () => {
     await expect(timeline.item(tent).root).toHaveClass(/\bflash\b/);
     await expect(page).toHaveURL(await projects.linkAt(`${projectAddress(id)}/items/${seq}`));
     await expect(pop).toHaveCount(0);
+  });
+
+  test('wraps inside an item’s text, however long its first word: a link to nothing by its bare link, a thing by a name of one word', async ({ page, people, projects, timeline }) => {
+    const me = await people.signIn();
+    const id = await projects.makeWithSession({ name: makeUnique('Narrow'), members: [me.handle!] });
+    const firewood = await projects.place(id, { kind: 'notice', title: ONE_WORD, text: NOTICE });
+    const { seq } = await projects.item(id, firewood);
+    const nothing = linkTo(id, 'items/999-the-slug-of-an-item-that-was-never-placed-in-this-project');
+    const said = await projects.place(id, { kind: 'notice', title: 'Ahead', text: `See ${nothing} and ${linkTo(id, `items/${seq}`)} today.\n` });
+    await timeline.open(id);
+
+    const text = timeline.item(said).text;
+    const drawn = references(text);
+    await expect(drawn).toHaveText([nothing, ONE_WORD]);
+    await expectBroken(page, drawn.first(), nothing);
+    await expect(drawn.nth(1)).toHaveAttribute('data-named', 'true');
+    for (const each of await drawn.all()) await expectHeldIn(each, text);
   });
 });

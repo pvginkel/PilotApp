@@ -181,9 +181,10 @@
   .ref:hover { text-decoration: underline; }
   /* The thing's icon before its name, never parted from the first word, 0.8em, centred on the
      capitals; nor from a mark written against the link's start, such as "(": an atomic inline has a
-     soft wrap opportunity on either side, but none beside a word joiner (CSS Text 3 §5.5). */
+     soft wrap opportunity on either side, but none beside a word joiner (CSS Text 3 §5.5). The words
+     stand outside it, so that they wrap as the text around them does. */
   .ref-lead { white-space: nowrap; }
-  .ref-lead::before { content: "\2060"; }
+  .ref-lead::before, .ref-lead::after { content: "\2060"; }
   .ref .ref-icon { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; vertical-align: calc(0.5cap - 0.4em); }
   /* A link to what is gone or to nothing, a broken link: in the destructive red, `Link2Off` its icon. */
   .ref.broken { color: hsl(var(--destructive-text)); }

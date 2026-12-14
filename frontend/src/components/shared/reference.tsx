@@ -94,14 +94,12 @@ export function Reference({ href, words, children = words, as = 'link' }: Refere
   if (as === 'plain') return <>{name ?? children}</>;
   let drawn = children;
   if (named !== null || broken) {
-    const [, first, rest] = /^(\S*)([\s\S]*)$/.exec(name ?? words)!;
     drawn = (
       <>
         <span className="ref-lead">
           {named !== null ? <ThingIcon thing={named} className="ref-icon" /> : <Link2Off className="ref-icon" aria-hidden="true" />}
-          {first}
         </span>
-        {rest}
+        {name ?? words}
       </>
     );
   }
