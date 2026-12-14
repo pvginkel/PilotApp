@@ -601,9 +601,11 @@ test.describe('A link of Pilot’s own', () => {
     const drawn = references(timeline.item(said).text);
     await expect(drawn).toHaveText(['The stove', long]);
     await expect(drawn.nth(1)).toHaveAttribute('data-named', 'false');
+    // Never read, it names nothing, so it is no broken link either.
+    await expect(drawn.nth(1)).toHaveAttribute('data-broken', 'false');
   });
 
-  test('to an item that comes later is as written until it comes, then its name, the timeline kept live', async ({ people, projects, timeline }) => {
+  test('to an item that comes later is a broken link by its words until it comes, then its name, the timeline kept live', async ({ people, projects, timeline }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Later'), members: [me.handle!] });
     const said = await projects.place(id, { kind: 'notice', title: 'Ahead', text: NOTICE });
@@ -613,9 +615,12 @@ test.describe('A link of Pilot’s own', () => {
     const drawn = references(timeline.item(ahead).text);
     await expect(drawn).toHaveText([linkTo(id, `items/${seq + 2}`)]);
     await expect(drawn).toHaveAttribute('data-named', 'false');
+    // Read, it names nothing yet at an item's address.
+    await expect(drawn).toHaveAttribute('data-broken', 'true');
 
     await projects.place(id, { kind: 'notice', title: 'The stove', text: NOTICE });
     await expect(drawn).toHaveText(['The stove']);
+    await expect(drawn).toHaveAttribute('data-broken', 'false');
   });
 
   test('in a chat’s reply is the thing’s icon and name, cut at 80; while the reply streams, the link it ends on is its words until whole; its popover keeps inside the window', async ({
