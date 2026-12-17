@@ -210,6 +210,124 @@ def _build_cache(action, frontend, store_path):
 
 
 # ---------------------------------------------------------------------------
+# Backend
+# ---------------------------------------------------------------------------
+
+def _install_backend(backend, results):
+    """Install the backend's uv venv and record it. Returns success."""
+    col = progress_start("Installing backend dependencies")
+    if backend.is_dir():
+        cmds = [["uv", "sync", "--locked"] + (["--python", "python3.13"] if HAS_PYTHON313 else [])]
+        ok, detail = True, ""
+        for cmd in cmds:
+            ok, detail = _install_cmd(cmd, cwd=backend, timeout=600)
+            if not ok:
+                break
+        progress_end(ok, col)
+        results.append(StepResult("backend install", ok, detail, None))
+        return ok
+    progress_end(False, col)
+    results.append(StepResult("backend install", False, f"Directory not found: {backend}", None))
+    return False
+
+
+def _run_pytest(args, report_dir, backend, extra, results):
+    """Run the backend's pytest and record it.
+
+    Returns success.
+    """
+    col = progress_start("Running backend tests")
+    report = report_dir / "backend.xml"
+    report.unlink(missing_ok=True)
+    pytest_cmd = ["uv", "run", "pytest", "-v", "--tb=short", f"--junitxml={report}"]
+    if args.max_failures is not None:
+        pytest_cmd.append(f"--maxfail={args.max_failures}")
+    pytest_cmd.extend(extra)
+    ok, detail, peak_mb = _run_cmd(pytest_cmd, cwd=backend, timeout=1800)
+    progress_end(ok, col)
+    results.append(StepResult("backend pytest", ok, detail, peak_mb, suite=True,
+                              counts=report_counts(report)))
+    return ok
+
+
+# ---------------------------------------------------------------------------
+# Frontend
+# ---------------------------------------------------------------------------
+
+def _install_frontend(args, frontend, results):
+    """Install the frontend's npm deps, through the build cache when it is on, and record it.
+
+    Returns success.
+    """
+    cache_store = None
+    cache_hit = False
+    if args.build_cache and frontend.is_dir():
+        col = progress_start("Restoring pnpm store from build cache")
+        cache_store = _pnpm_store_path(frontend)
+        cache_hit = bool(cache_store) and _build_cache("get", frontend, cache_store)
+        if cache_hit:
+            progress_end(True, col)
+        else:
+            progress_skip(col)
+
+    # The frontend is a standalone pnpm project (its own lockfile), not a
+    # workspace member — install it in its own directory.
+    col = progress_start("Installing npm dependencies")
+    pnpm_install = ["pnpm", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"]
+    ok, detail = _install_cmd(pnpm_install, cwd=frontend, timeout=600)
+    frozen_ok = ok
+    if not ok:
+        ok, detail = _install_cmd(
+            ["pnpm", "install", "--config.confirmModulesPurge=false"],
+            cwd=frontend, timeout=600,
+        )
+    progress_end(ok, col)
+    results.append(StepResult("frontend install", ok, detail, None))
+
+    # Only a frozen install's store is the one the lockfile's hash names.
+    if cache_store and frozen_ok and not cache_hit:
+        col = progress_start("Uploading pnpm store to build cache")
+        progress_end(_build_cache("put", frontend, cache_store), col)
+
+    return ok
+
+
+def _build_and_test_frontend(args, report_dir, frontend, extra, results):
+    """Build the frontend in test mode, install the Playwright browser and run Playwright
+    on the build, recording each step.
+
+    Returns success.
+    """
+    # Build (generates the API client + routes, runs check, vite build)
+    # in test mode, for the preview.
+    col = progress_start("Building frontend (test mode)")
+    ok, detail = _install_cmd(
+        ["pnpm", "build"], cwd=frontend, timeout=900,
+        env={**os.environ, "VITE_TEST_MODE": "true"},
+    )
+    progress_end(ok, col)
+    results.append(StepResult("frontend build", ok, detail, None))
+
+    if not ok:
+        col = progress_start("Running frontend playwright tests")
+        progress_skip(col)
+        results.append(StepResult("frontend playwright", False, "Skipped (build failed)", None))
+        return False
+
+    # Download the Chromium build the installed Playwright pins; a no-op
+    # when it is already in the browser cache. The CI validation image
+    # carries no browser, so every CI run downloads it.
+    col = progress_start("Installing Playwright browser")
+    ok_pw, detail_pw = _install_cmd(
+        ["pnpm", "playwright", "install", "chromium"], cwd=frontend, timeout=900
+    )
+    progress_end(ok_pw, col)
+    results.append(StepResult("playwright install", ok_pw, detail_pw, None))
+
+    return _run_playwright(args, report_dir, frontend, extra, results)
+
+
+# ---------------------------------------------------------------------------
 # Playwright
 # ---------------------------------------------------------------------------
 
@@ -264,21 +382,7 @@ def run_tests(args, report_dir):
 
     # --- Backend install (always — the frontend's Playwright harness boots the
     #     backend per worker, so the backend venv is needed even for frontend-only runs) ---
-    backend_installed = False
-    col = progress_start("Installing backend dependencies")
-    if backend.is_dir():
-        cmds = [["uv", "sync", "--locked"] + (["--python", "python3.13"] if HAS_PYTHON313 else [])]
-        ok, detail = True, ""
-        for cmd in cmds:
-            ok, detail = _install_cmd(cmd, cwd=backend, timeout=600)
-            if not ok:
-                break
-        progress_end(ok, col)
-        results.append(StepResult("backend install", ok, detail, None))
-        backend_installed = ok
-    else:
-        progress_end(False, col)
-        results.append(StepResult("backend install", False, f"Directory not found: {backend}", None))
+    backend_installed = _install_backend(backend, results)
 
     # --- Service readiness (app hook) ---
     wait_script = backend / "scripts" / "wait-for-services.py"
@@ -294,56 +398,16 @@ def run_tests(args, report_dir):
 
     # --- Backend tests ---
     if "backend" in args.suites:
-        col = progress_start("Running backend tests")
         if not backend_installed:
+            col = progress_start("Running backend tests")
             progress_skip(col)
             results.append(StepResult("backend pytest", False, "Skipped (install failed)", None))
-        else:
-            report = report_dir / "backend.xml"
-            report.unlink(missing_ok=True)
-            pytest_cmd = ["uv", "run", "pytest", "-v", "--tb=short", f"--junitxml={report}"]
-            if args.max_failures is not None:
-                pytest_cmd.append(f"--maxfail={args.max_failures}")
-            pytest_cmd.extend(extra_args["backend"])
-            ok, detail, peak_mb = _run_cmd(pytest_cmd, cwd=backend, timeout=1800)
-            progress_end(ok, col)
-            results.append(StepResult("backend pytest", ok, detail, peak_mb, suite=True,
-                                      counts=report_counts(report)))
-            if not ok:
-                exit_code = 1
+        elif not _run_pytest(args, report_dir, backend, extra_args["backend"], results):
+            exit_code = 1
 
     # --- Frontend ---
     if "frontend" in args.suites:
-        cache_store = None
-        cache_hit = False
-        if args.build_cache and frontend.is_dir():
-            col = progress_start("Restoring pnpm store from build cache")
-            cache_store = _pnpm_store_path(frontend)
-            cache_hit = bool(cache_store) and _build_cache("get", frontend, cache_store)
-            if cache_hit:
-                progress_end(True, col)
-            else:
-                progress_skip(col)
-
-        # The frontend is a standalone pnpm project (its own lockfile), not a
-        # workspace member — install it in its own directory.
-        col = progress_start("Installing npm dependencies")
-        pnpm_install = ["pnpm", "install", "--frozen-lockfile", "--config.confirmModulesPurge=false"]
-        ok, detail = _install_cmd(pnpm_install, cwd=frontend, timeout=600)
-        frozen_ok = ok
-        if not ok:
-            ok, detail = _install_cmd(
-                ["pnpm", "install", "--config.confirmModulesPurge=false"],
-                cwd=frontend, timeout=600,
-            )
-        progress_end(ok, col)
-        results.append(StepResult("frontend install", ok, detail, None))
-        pnpm_installed = ok
-
-        # Only a frozen install's store is the one the lockfile's hash names.
-        if cache_store and frozen_ok and not cache_hit:
-            col = progress_start("Uploading pnpm store to build cache")
-            progress_end(_build_cache("put", frontend, cache_store), col)
+        pnpm_installed = _install_frontend(args, frontend, results)
 
         if not frontend.is_dir():
             col = progress_start("Building frontend")
@@ -354,36 +418,9 @@ def run_tests(args, report_dir):
                 col = progress_start(f"Running frontend {step}" if step != "build" else "Building frontend")
                 progress_skip(col)
                 results.append(StepResult(f"frontend {step}", False, "Skipped (install failed)", None))
-        else:
-            # Build (generates the API client + routes, runs check, vite build)
-            # in test mode, for the preview.
-            col = progress_start("Building frontend (test mode)")
-            ok, detail = _install_cmd(
-                ["pnpm", "build"], cwd=frontend, timeout=900,
-                env={**os.environ, "VITE_TEST_MODE": "true"},
-            )
-            progress_end(ok, col)
-            results.append(StepResult("frontend build", ok, detail, None))
-
-            if not ok:
-                exit_code = 1
-                col = progress_start("Running frontend playwright tests")
-                progress_skip(col)
-                results.append(StepResult("frontend playwright", False, "Skipped (build failed)", None))
-            else:
-                # Download the Chromium build the installed Playwright pins; a no-op
-                # when it is already in the browser cache. The CI validation image
-                # carries no browser, so every CI run downloads it.
-                col = progress_start("Installing Playwright browser")
-                ok_pw, detail_pw = _install_cmd(
-                    ["pnpm", "playwright", "install", "chromium"], cwd=frontend, timeout=900
-                )
-                progress_end(ok_pw, col)
-                results.append(StepResult("playwright install", ok_pw, detail_pw, None))
-
-                if not _run_playwright(args, report_dir, frontend, extra_args["frontend"],
-                                       results):
-                    exit_code = 1
+        elif not _build_and_test_frontend(args, report_dir, frontend, extra_args["frontend"],
+                                          results):
+            exit_code = 1
 
     return exit_code, results
 
@@ -436,6 +473,34 @@ def _format_suite_counts(steps):
     return [f"  {s.step}: {format_counts(s.counts)}" for s in steps if s.suite]
 
 
+def _format_failure(s):
+    """A failed step's lines in the summary: the failed tests its output names, when it
+    names any."""
+    lines = []
+    mem = _format_mem(s.peak_mb)
+    if "Skipped" in s.detail:
+        lines.append(f"  {s.step}: {s.detail}")
+    elif s.step == "backend pytest":
+        extracted = _extract_pytest_failures(s.detail)
+        for line in extracted:
+            lines.append(f"  {line}")
+        if not extracted:
+            lines.append(f"  {s.step}: failed{mem} (see test_results.md)")
+        elif mem:
+            lines.append(f"  {mem.strip()}")
+    elif "playwright" in s.step:
+        extracted = _extract_playwright_failures(s.detail)
+        for line in extracted:
+            lines.append(f"  {line}")
+        if not extracted:
+            lines.append(f"  {s.step}: failed{mem} (see test_results.md)")
+        elif mem:
+            lines.append(f"  {mem.strip()}")
+    else:
+        lines.append(f"  {s.step}: FAILED (see test_results.md)")
+    return lines
+
+
 def format_summary(all_results):
     lines = []
     any_failure = False
@@ -446,27 +511,7 @@ def format_summary(all_results):
             any_failure = True
             lines.append(f"\n{app_name}: FAILURES")
             for s in failures:
-                mem = _format_mem(s.peak_mb)
-                if "Skipped" in s.detail:
-                    lines.append(f"  {s.step}: {s.detail}")
-                elif s.step == "backend pytest":
-                    extracted = _extract_pytest_failures(s.detail)
-                    for line in extracted:
-                        lines.append(f"  {line}")
-                    if not extracted:
-                        lines.append(f"  {s.step}: failed{mem} (see test_results.md)")
-                    elif mem:
-                        lines.append(f"  {mem.strip()}")
-                elif "playwright" in s.step:
-                    extracted = _extract_playwright_failures(s.detail)
-                    for line in extracted:
-                        lines.append(f"  {line}")
-                    if not extracted:
-                        lines.append(f"  {s.step}: failed{mem} (see test_results.md)")
-                    elif mem:
-                        lines.append(f"  {mem.strip()}")
-                else:
-                    lines.append(f"  {s.step}: FAILED (see test_results.md)")
+                lines.extend(_format_failure(s))
         else:
             mem_parts = [f"{s.step}{_format_mem(s.peak_mb)}" for s in steps]
             lines.append(f"\n{app_name}: all passed ({', '.join(mem_parts)})")
