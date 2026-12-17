@@ -117,7 +117,7 @@ CLAUDE_CODE = {"component": "claude-code", "version": "2.1.317"}
 DEEPER = "c81d5e02f7a9b3d64"
 """Claude Code's id of a second invented sub-agent."""
 RECIPES = "Find where the recipes are scaled"
-LOGGER = "app.services.publication_service"
+LOGGER = "app.services.publication_facts"
 PANTRY = "claude-pantry-2"
 """An invented model, of a family the price file knows nothing of."""
 PANTRY_INPUT = FilePrice(

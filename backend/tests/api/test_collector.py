@@ -83,7 +83,7 @@ LABELS = "/api/collector/labels"
 INVENTORY = "/api/collector/inventory"
 WALKS = "/api/collector/walks"
 VOCABULARIES = "/api/collector/vocabularies"
-LOGGER = "app.services.publication_service"
+LOGGER = "app.services.publication_facts"
 CLOCK = "app.services.publication_clock"
 
 

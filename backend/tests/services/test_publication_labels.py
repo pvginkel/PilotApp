@@ -81,7 +81,7 @@ from tests.support.vocabularies import (
     vocabularies,
 )
 
-LOGGER = "app.services.publication_service"
+LOGGER = "app.services.publication_facts"
 
 OPENING = (
     "Cook the spring menu's soup, and taste it before it goes out.\n\n"

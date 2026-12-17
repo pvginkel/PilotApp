@@ -600,7 +600,7 @@ class TestReplayedAtRest:
             )
         )
 
-        with caplog.at_level(logging.WARNING, "app.services.publication_service"):
+        with caplog.at_level(logging.WARNING, "app.services.publication_facts"):
             publications.publish(
                 _camp(
                     file_size=61_000,
@@ -615,7 +615,7 @@ class TestReplayedAtRest:
         assert [
             record.getMessage()
             for record in caplog.records
-            if record.name == "app.services.publication_service"
+            if record.name == "app.services.publication_facts"
         ] == [
             f"The replay at rest of transcript {CAMP}, 12888 of its 61000 bytes"
             " taken in parts, wrote rows that differ from what Pilot held:"
@@ -639,7 +639,7 @@ class TestReplayedAtRest:
             )
         )
 
-        with caplog.at_level(logging.WARNING, "app.services.publication_service"):
+        with caplog.at_level(logging.WARNING, "app.services.publication_facts"):
             publications.publish(
                 _camp(
                     file_size=61_000,
@@ -654,7 +654,7 @@ class TestReplayedAtRest:
         assert [
             record.getMessage()
             for record in caplog.records
-            if record.name == "app.services.publication_service"
+            if record.name == "app.services.publication_facts"
         ] == [
             f"The replay at rest of transcript {CAMP}, 12888 of its 61000 bytes"
             " taken in parts, wrote rows that differ from what Pilot held:"
@@ -681,7 +681,7 @@ class TestReplayedAtRest:
             )
         )
 
-        with caplog.at_level(logging.WARNING, "app.services.publication_service"):
+        with caplog.at_level(logging.WARNING, "app.services.publication_facts"):
             publications.publish(
                 _camp(
                     file_size=61_000,
@@ -696,7 +696,7 @@ class TestReplayedAtRest:
         assert [
             record.getMessage()
             for record in caplog.records
-            if record.name == "app.services.publication_service"
+            if record.name == "app.services.publication_facts"
         ] == [
             f"The replay at rest of transcript {CAMP}, 12888 of its 61000 bytes"
             " taken in parts, wrote rows that differ from what Pilot held:"

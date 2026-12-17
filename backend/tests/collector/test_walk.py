@@ -96,7 +96,7 @@ OLDER = "0.9.0"
 """A version of the collector's before this one."""
 
 LOGGER = "pilot_collector.walk"
-PUBLICATIONS = "app.services.publication_service"
+PUBLICATIONS = "app.services.publication_facts"
 """The logger of Pilot's side of a publication."""
 CLOCK = "app.services.publication_clock"
 """The logger of Pilot's line for each publication it takes."""
