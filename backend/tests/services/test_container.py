@@ -53,8 +53,8 @@ from app.models.reference import (
 from app.services.alarm_service import ALARM_DUE_TIMER, AlarmService
 from app.services.app_page_service import EXPIRY_SECONDS, AppPageService
 from app.services.chat_close_service import ChatCloseService
-from app.services.container import (
-    ServiceContainer,
+from app.services.container import ServiceContainer
+from app.services.container_process import (
     install_pool_guard,
     install_statement_cap,
     require_pilot_server,

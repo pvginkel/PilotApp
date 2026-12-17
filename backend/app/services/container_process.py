@@ -1,0 +1,596 @@
+"""The service container's first layer: the process's settings and its own
+services, the systems it reaches, and the supervisor with the jobs it runs for
+the fleet, the usage, the environments and the sessions; and the registry of
+what starts with the app."""
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from dependency_injector import containers, providers
+from sqlalchemy.orm import sessionmaker
+
+from app.app_config import AppSettings
+from app.config import Settings
+from app.engine.closed_chats import ClosedChats
+from app.engine.references import References
+from app.exceptions import ConfigurationError
+from app.services.auth_service import AuthService
+from app.services.chat_close_service import ChatCloseService
+from app.services.controller_client import ControllerClient
+from app.services.controller_outage import ControllerOutage
+from app.services.conversation_use import ConversationUse
+from app.services.environment_acts import EnvironmentActs
+from app.services.environment_claim_stop import ClaimStop
+from app.services.environment_folders import EnvironmentFolders
+from app.services.environment_idle_stop import IdleStop
+from app.services.environment_person_start import PersonStart
+from app.services.environment_pool import EnvironmentPool
+from app.services.environment_room import EnvironmentRoom
+from app.services.environment_service import EnvironmentService
+from app.services.environment_stops import EnvironmentStops
+from app.services.environment_store import EnvironmentStore
+from app.services.environment_store_refresh import StoreRefresh
+from app.services.environment_upkeep import EnvironmentUpkeep
+from app.services.environment_warnings import EnvironmentWarnings
+from app.services.fake_collector import FakeCollector
+from app.services.fake_controller import FakeController
+from app.services.fake_push_service import FakePushService
+from app.services.fleet_consumer import FleetConsumer
+from app.services.fleet_view import FleetView
+from app.services.frontend_version_service import FrontendVersionService
+from app.services.halt_file_service import HaltFileService
+from app.services.health_service import HealthService
+from app.services.job_use import JobUse
+from app.services.metrics_service import MetricsService
+from app.services.oidc_client_service import OidcClientService
+from app.services.pilot_server import PilotServer
+from app.services.project_chat_use import ProjectChatUse
+from app.services.quota_week_service import QuotaWeekService
+from app.services.relay_service import RelayService
+from app.services.relay_watchdog import RelayWatchdog
+from app.services.session_start_service import SessionStartService
+from app.services.session_stream_service import SessionStreamService
+from app.services.session_use import SessionUses
+from app.services.sse_connection_manager import SSEConnectionManager
+from app.services.standalone_chat_stream import StandaloneChatStreams
+from app.services.standalone_chat_title import StandaloneChatTitles
+from app.services.standalone_chat_use import StandaloneChatUse
+from app.services.start_gate import WorkSlots
+from app.services.step_estimate import StepEstimates
+from app.services.store_updater import StoreUpdater
+from app.services.supervisor import Supervisor
+from app.services.task_service import TaskService
+from app.services.testing_service import TestingService
+from app.services.turn_end_read_service import TurnEndReadService
+from app.services.usage_halts import UsageHalts, UsageWatcher
+from app.services.usage_service import UsageService
+from app.services.web_push import WebPushService
+from app.services.work_item_use import WorkItemUse
+from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from app.utils.pool_guard import PoolGuard
+from app.utils.statement_cap import StatementCap
+from app.utils.temp_file_manager import TempFileManager
+
+if TYPE_CHECKING:
+    from app.services.container import ServiceContainer
+
+# Background service startup registry. Services register lambdas here
+# (co-located with their provider definitions) that are invoked by
+# start_background_services() during app startup.
+_background_starters: list[Callable[[Any], None]] = []
+
+
+def register_for_background_startup(fn: Callable[[Any], None]) -> None:
+    """Register a callable to be invoked during background service startup."""
+    _background_starters.append(fn)
+
+
+def install_pool_guard(container: "ServiceContainer") -> None:
+    """Install the pool guard under POOL_GUARD, which testing mode alone
+    takes, on a stage other than prd, as the testing endpoints do. Its
+    starter is the first, so that the guard holds every checkout of the
+    services' threads."""
+    if not container.app_config().pool_guard:
+        return
+    config = container.config()
+    if not config.is_testing or config.stage == "prd":
+        raise ConfigurationError(
+            "POOL_GUARD requires FLASK_ENV=testing and a STAGE other than prd"
+        )
+    container.pool_guard().install()
+
+
+def install_statement_cap(container: "ServiceContainer") -> None:
+    """Install the statement cap under STATEMENT_CAP, which testing mode
+    alone takes, on a stage other than prd, as POOL_GUARD does. Its starter
+    is the second, after the pool guard's, so that the cap sees every
+    statement of the services' threads."""
+    if not container.app_config().statement_cap:
+        return
+    config = container.config()
+    if not config.is_testing or config.stage == "prd":
+        raise ConfigurationError(
+            "STATEMENT_CAP requires FLASK_ENV=testing and a STAGE other than prd"
+        )
+    container.statement_cap().install()
+
+
+def start_controller_client(container: "ServiceContainer") -> None:
+    """Build the controller's client, which registers its readiness check, when
+    a controller is configured.
+
+    Production refuses to start without one. The CLI builds the app without
+    its background services and never gets here, so a migration needs no
+    controller's settings.
+    """
+    app_config = container.app_config()
+    if container.config().is_production and (
+        app_config.controller_url is None or not app_config.controller_token
+    ):
+        raise ConfigurationError(
+            "CONTROLLER_URL and CONTROLLER_TOKEN must be set in production"
+        )
+    if app_config.controller_url is not None:
+        container.controller_client()
+
+
+def require_vapid_key(container: "ServiceContainer") -> None:
+    """Production refuses to start without the stage's VAPID key, which signs
+    every push (F94, F142). The CLI never gets here, as
+    `start_controller_client` says."""
+    if (
+        container.config().is_production
+        and container.app_config().vapid_private_key is None
+    ):
+        raise ConfigurationError("VAPID_PRIVATE_KEY must be set in production")
+
+
+def require_pilot_server(container: "ServiceContainer") -> None:
+    """Production refuses to start without Pilot's MCP server's endpoint,
+    which every session it creates is handed (TD §4.5). The CLI never gets
+    here, as `start_controller_client` says."""
+    if (
+        container.config().is_production
+        and container.app_config().mcp_server_url is None
+    ):
+        raise ConfigurationError("MCP_SERVER_URL must be set in production")
+
+
+class ProcessLayer(containers.DeclarativeContainer):
+    """The process's settings, the systems it reaches and the supervisor's jobs.
+
+    `ServiceContainer` takes its providers at their attribute paths and binds
+    `__self__` to this layer's, so that a provider here that passes the
+    container is handed the container itself."""
+
+    # The container itself, for a service that opens sessions of its own. An
+    # inline providers.Self() argument resolves to None.
+    __self__ = providers.Self()
+
+    # Configuration providers
+    config = providers.Dependency(instance_of=Settings)
+    app_config = providers.Dependency(instance_of=AppSettings)
+    session_maker = providers.Dependency(instance_of=sessionmaker)
+    db_session = providers.ContextLocalSingleton(session_maker.provided.call())
+
+    # The pool guard on every nesting of the process (app/utils/pool_guard.py),
+    # its nestings taken under /api/testing/pool-guard in testing mode
+    pool_guard = providers.Singleton(PoolGuard, watched=None)
+    register_for_background_startup(lambda c: install_pool_guard(c))
+
+    # The statement cap on every statement of the process
+    # (app/utils/statement_cap.py), the statements over it taken under
+    # /api/testing/statement-cap in testing mode
+    statement_cap = providers.Singleton(StatementCap, watched=None)
+    register_for_background_startup(lambda c: install_statement_cap(c))
+
+    # Testing service - test sessions and content generation
+    testing_service = providers.Factory(TestingService)
+
+    # Lifecycle coordinator - manages startup and graceful shutdown
+    lifecycle_coordinator = providers.Singleton(
+        LifecycleCoordinator,
+        graceful_shutdown_timeout=config.provided.graceful_shutdown_timeout,
+    )
+
+    # Health service - callback registry for health checks
+    health_service = providers.Singleton(
+        HealthService,
+        lifecycle_coordinator=lifecycle_coordinator,
+        settings=config,
+    )
+
+    # The controller unreachable, as this process last met it (design 2
+    # §13.4): every call of the client's, and the fleet stream, turn it.
+    controller_outage = providers.Singleton(ControllerOutage)
+
+    # The reference rows the reads look up, kept for the process's life, as
+    # app/engine/references.py keeps them
+    references = providers.Singleton(References)
+
+    # A closed chat's paragraphs in chat.md, kept for the process's life, as
+    # app/engine/closed_chats.py keeps them
+    closed_chats = providers.Singleton(ClosedChats)
+
+    # Every Session's use, by its Session Kind (design 7 decision 5): the
+    # shared steps ask it what is its own. A later use is one more here.
+    session_uses = providers.Singleton(
+        SessionUses,
+        uses=providers.List(
+            providers.Singleton(
+                ProjectChatUse,
+                container=__self__,
+                create_refusals_max=app_config.provided.create_refusals_max,
+            ),
+            providers.Singleton(ConversationUse, container=__self__),
+            providers.Singleton(JobUse, container=__self__),
+            providers.Singleton(WorkItemUse, container=__self__),
+            providers.Singleton(StandaloneChatUse, container=__self__),
+        ),
+    )
+
+    # The slot, the gate's fourth condition (design 2 §13.5): the start raises
+    # its event at a work item's start, the relay and the start at its end.
+    work_slots = providers.Singleton(
+        WorkSlots,
+        work_max=app_config.provided.work_parallelism_max,
+        project_max=app_config.provided.project_parallelism_max,
+    )
+
+    # The time a running work item still takes, under its settings (F156.10)
+    step_estimates = providers.Singleton(
+        StepEstimates,
+        window=app_config.provided.estimate_window_steps,
+        running=app_config.provided.estimate_running_steps,
+        slow_factor=app_config.provided.estimate_run_slow_factor,
+    )
+
+    # The KubeCoder controller's client (design 2 §14). Its starter is
+    # registered before any that starts a thread, so a refusal starts none.
+    controller_client = providers.Singleton(
+        ControllerClient,
+        base_url=app_config.provided.controller_url,
+        token=app_config.provided.controller_token,
+        health_service=health_service,
+        outage=controller_outage,
+        ca_file=app_config.provided.controller_ca_file,
+    )
+    register_for_background_startup(lambda c: start_controller_client(c))
+
+    # Pilot's MCP server, handed to every headless session the start and the
+    # relay create (TD §4.5); its check, too, starts no thread.
+    pilot_server = providers.Singleton(
+        PilotServer, url=app_config.provided.mcp_server_url
+    )
+    register_for_background_startup(lambda c: require_pilot_server(c))
+
+    # Web push to a person's browsers, under the stage's key (F94, F142); its
+    # check, too, starts no thread.
+    web_push_service = providers.Singleton(
+        WebPushService,
+        private_key=app_config.provided.vapid_private_key,
+        contact=config.provided.baseurl,
+    )
+    register_for_background_startup(lambda c: require_vapid_key(c))
+
+    # The controller's fake, served under /api/testing/controller in testing mode
+    fake_controller = providers.Singleton(
+        FakeController, token=app_config.provided.controller_token
+    )
+
+    # The fake push service, served under /api/testing/push-service in testing
+    # mode
+    fake_push_service = providers.Singleton(FakePushService)
+
+    # The collector's fake, served under /api/testing/collector in testing mode
+    fake_collector = providers.Singleton(
+        FakeCollector, token=app_config.provided.collector_token
+    )
+
+    # The supervisor: the long-lived jobs' threads (design 2 §7). Built by its
+    # starter so that it hears STARTUP; jobs register on it before then.
+    supervisor = providers.Singleton(
+        Supervisor,
+        container=__self__,
+        lifecycle_coordinator=lifecycle_coordinator,
+        controller_configured=providers.Callable(
+            lambda url: url is not None, app_config.provided.controller_url
+        ),
+        scheduler_tick_seconds=app_config.provided.scheduler_tick_seconds,
+    )
+    register_for_background_startup(lambda c: c.supervisor())
+
+    # The fleet consumer keeps the Environment rows current; the environment
+    # service starts environments and runs the shutdown and delete timers
+    # (design 2 §13).
+    # Each registers its job on the supervisor when built, before STARTUP.
+    fleet_consumer = providers.Singleton(
+        FleetConsumer,
+        container=__self__,
+        supervisor=supervisor,
+        controller_outage=controller_outage,
+    )
+    register_for_background_startup(lambda c: c.fleet_consumer())
+    # The subscription's usage, which the fleet consumer hands it (design 4
+    # §6); built at startup so that its age gauge reads it from the first.
+    usage_service = providers.Singleton(UsageService, container=__self__)
+    register_for_background_startup(lambda c: c.usage_service())
+    # The usage halts, the gate's first condition (design 4 §6), and their
+    # watcher, which tells of their turns at each reading and on its timer,
+    # registered on the supervisor when built, before STARTUP.
+    usage_halts = providers.Singleton(
+        UsageHalts,
+        week_limit=app_config.provided.week_first_limit,
+        week_allowance=app_config.provided.week_allowance,
+        week_second_limit=app_config.provided.week_second_limit,
+        five_hour_limit=app_config.provided.five_hour_limit,
+        week_halt=app_config.provided.week_halt,
+        five_hour_halt=app_config.provided.five_hour_halt,
+    )
+    usage_watcher = providers.Singleton(
+        UsageWatcher,
+        container=__self__,
+        supervisor=supervisor,
+        usage_service=usage_service,
+        usage_halts=usage_halts,
+    )
+    register_for_background_startup(lambda c: c.usage_watcher())
+    # The Quota Weeks, brought to the reset each reading recorded names (DB
+    # Usage); built at startup so that it hears the first.
+    quota_week_service = providers.Singleton(
+        QuotaWeekService, container=__self__, usage_service=usage_service
+    )
+    register_for_background_startup(lambda c: c.quota_week_service())
+    # The halt file where a work item runs under a cooperative halt or its
+    # project's pause (design 2 §13.4); its job and timer register on the
+    # supervisor when built, before STARTUP.
+    halt_file_service = providers.Singleton(
+        HaltFileService,
+        container=__self__,
+        supervisor=supervisor,
+        usage_halts=usage_halts,
+        work_slots=work_slots,
+        week_halt=app_config.provided.week_halt,
+        five_hour_halt=app_config.provided.five_hour_halt,
+    )
+    register_for_background_startup(lambda c: c.halt_file_service())
+    environment_service = providers.Singleton(
+        EnvironmentService,
+        container=__self__,
+        stop_after_seconds=app_config.provided.environment_stop_after_seconds,
+    )
+    # The upkeep sweep (design 6 decision 5); its timer registers on the
+    # supervisor, and each rule on the sweep, when built, before STARTUP.
+    environment_upkeep = providers.Singleton(EnvironmentUpkeep, supervisor=supervisor)
+    environment_claim_stop = providers.Singleton(
+        ClaimStop,
+        container=__self__,
+        upkeep=environment_upkeep,
+        environment_service=environment_service,
+    )
+    register_for_background_startup(lambda c: c.environment_claim_stop())
+    environment_pool = providers.Singleton(
+        EnvironmentPool,
+        container=__self__,
+        supervisor=supervisor,
+        environment_service=environment_service,
+        delete_after_seconds=app_config.provided.environment_delete_after_seconds,
+    )
+    register_for_background_startup(lambda c: c.environment_pool())
+    # The store, the record's or, while it names none, the setting's (F170.2).
+    environment_store = providers.Singleton(
+        EnvironmentStore,
+        store_environment_id=app_config.provided.store_environment_id,
+    )
+    environment_idle_stop = providers.Singleton(
+        IdleStop,
+        container=__self__,
+        upkeep=environment_upkeep,
+        environment_store=environment_store,
+        idle_after_seconds=app_config.provided.environment_idle_stop_after_seconds,
+    )
+    register_for_background_startup(lambda c: c.environment_idle_stop())
+    # The room made at the node's cap (F171.5), which the core's create, start
+    # and reset ask for at its refusal.
+    environment_room = providers.Singleton(
+        EnvironmentRoom,
+        container=__self__,
+        environment_service=environment_service,
+        environment_store=environment_store,
+    )
+
+    # Temp file manager
+    temp_file_manager = providers.Singleton(
+        TempFileManager,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+    register_for_background_startup(
+        lambda c: c.temp_file_manager().start_cleanup_thread()
+    )
+
+    # Metrics service - background thread for Prometheus metrics
+    metrics_service = providers.Singleton(
+        MetricsService,
+        container=providers.Self(),
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
+
+    # Auth services - OIDC authentication
+    auth_service = providers.Singleton(
+        AuthService, config=config, read_role="editor", write_role="editor"
+    )
+    oidc_client_service = providers.Singleton(OidcClientService, config=config)
+
+    # SSE connection manager (always included - TaskService depends on it)
+    sse_connection_manager = providers.Singleton(
+        SSEConnectionManager,
+        lifecycle_coordinator=lifecycle_coordinator,
+        queue_max_frames=config.provided.sse_queue_max_frames,
+    )
+
+    # Pilot's start of any environment for a person (F183.1), one under way
+    # per environment, which an ask meanwhile joins; each start's end told to
+    # every person's connections.
+    environment_person_start = providers.Singleton(
+        PersonStart,
+        container=__self__,
+        environment_service=environment_service,
+        outage=controller_outage,
+        sse_connection_manager=sse_connection_manager,
+    )
+    # The fleet as the browser reads it, live (F176.3, F177.12); built at
+    # startup so that it hears the fleet consumer's first list.
+    fleet_view = providers.Singleton(
+        FleetView,
+        container=__self__,
+        fleet_consumer=fleet_consumer,
+        sse_connection_manager=sse_connection_manager,
+    )
+    register_for_background_startup(lambda c: c.fleet_view())
+    # An environment's folders, read for the picker's folder screen (F176.6)
+    environment_folders = providers.Factory(
+        EnvironmentFolders, controller_client=controller_client
+    )
+    # The Environments popup's acts and Create's repositories (F177.6, F177.7,
+    # F177.10, F177.11), passed to the controller at a person's press
+    environment_acts = providers.Factory(
+        EnvironmentActs, controller_client=controller_client
+    )
+    # The facts of Pilot's warnings on the popup's acts (F177.9, F177.13)
+    environment_warnings = providers.Factory(
+        EnvironmentWarnings, db=db_session, environment_store=environment_store
+    )
+
+    # A Session's hubs, the live frames on the browsers' connections (design 2
+    # §11)
+    session_stream_service = providers.Singleton(
+        SessionStreamService,
+        container=__self__,
+        sse_connection_manager=sse_connection_manager,
+    )
+
+    # The turn-end read of the documents a work item's run registered (TD
+    # §4.4); its job registers on the supervisor when built, before STARTUP.
+    turn_end_read_service = providers.Singleton(
+        TurnEndReadService,
+        container=__self__,
+        supervisor=supervisor,
+        session_streams=session_stream_service,
+    )
+    register_for_background_startup(lambda c: c.turn_end_read_service())
+
+    # The project chats' close at Finish and Reopen and on the timer (F130);
+    # its timer registers on the supervisor when built, before STARTUP.
+    chat_close_service = providers.Singleton(
+        ChatCloseService,
+        container=__self__,
+        supervisor=supervisor,
+        session_streams=session_stream_service,
+        close_after_seconds=app_config.provided.chat_close_timeout_seconds,
+    )
+    register_for_background_startup(lambda c: c.chat_close_service())
+
+    # A chat's live frames on the browsers' connections, across its runs
+    # (F182.10)
+    standalone_chat_streams = providers.Singleton(
+        StandaloneChatStreams,
+        session_stream_service=session_stream_service,
+        sse_connection_manager=sse_connection_manager,
+    )
+    # A chat's title read from KubeCoder at its turns' ends (DB 681); its job
+    # registers on the supervisor when built, before STARTUP.
+    standalone_chat_titles = providers.Singleton(
+        StandaloneChatTitles, container=__self__, supervisor=supervisor
+    )
+    register_for_background_startup(lambda c: c.standalone_chat_titles())
+    # The send and the relay (design 2 §9); the relay's job registers on the
+    # supervisor when built, before STARTUP.
+    relay_service = providers.Singleton(
+        RelayService,
+        container=__self__,
+        supervisor=supervisor,
+        session_streams=session_stream_service,
+        environment_service=environment_service,
+        work_slots=work_slots,
+        pilot_server=pilot_server,
+        chat_closes=chat_close_service,
+    )
+    register_for_background_startup(lambda c: c.relay_service())
+    # The relays' watchdog, on the fleet stream (design 2 §9.3); its timer
+    # registers on the supervisor when built, before STARTUP.
+    relay_watchdog = providers.Singleton(
+        RelayWatchdog, supervisor=supervisor, fleet_consumer=fleet_consumer
+    )
+    register_for_background_startup(lambda c: c.relay_watchdog())
+    # An environment stopped or gone under a Session between its turns, on the
+    # fleet stream (design 7 decision 2); its job registers on the supervisor
+    # when built, before STARTUP.
+    environment_stops = providers.Singleton(
+        EnvironmentStops,
+        container=__self__,
+        supervisor=supervisor,
+        fleet_consumer=fleet_consumer,
+    )
+    register_for_background_startup(lambda c: c.environment_stops())
+
+    # The session start (design 2 §13.2); its job registers on the supervisor
+    # when built, before STARTUP.
+    session_start_service = providers.Singleton(
+        SessionStartService,
+        container=__self__,
+        supervisor=supervisor,
+        session_streams=session_stream_service,
+        environment_service=environment_service,
+        environment_pool=environment_pool,
+        relay_service=relay_service,
+        controller_outage=controller_outage,
+        work_slots=work_slots,
+        usage_halts=usage_halts,
+        pilot_server=pilot_server,
+        controller_configured=providers.Callable(
+            lambda url: url is not None, app_config.provided.controller_url
+        ),
+        environment_store=environment_store,
+    )
+    register_for_background_startup(lambda c: c.session_start_service())
+
+    # The store's update (F144.3; design 5 D2): its job and its timer register
+    # on the supervisor when built, before STARTUP.
+    store_updater = providers.Singleton(
+        StoreUpdater,
+        container=__self__,
+        supervisor=supervisor,
+        environment_service=environment_service,
+        session_start_service=session_start_service,
+        environment_store=environment_store,
+    )
+    register_for_background_startup(lambda c: c.store_updater())
+    # The store's refresh (F172), the upkeep sweep's rule for the store.
+    environment_store_refresh = providers.Singleton(
+        StoreRefresh,
+        container=__self__,
+        upkeep=environment_upkeep,
+        environment_store=environment_store,
+        store_updater=store_updater,
+    )
+    register_for_background_startup(lambda c: c.environment_store_refresh())
+
+    # Task service - in-memory task management
+    task_service = providers.Singleton(
+        TaskService,
+        lifecycle_coordinator=lifecycle_coordinator,
+        sse_connection_manager=sse_connection_manager,
+        max_workers=config.provided.task_max_workers,
+        task_timeout=config.provided.task_timeout_seconds,
+        cleanup_interval=config.provided.task_cleanup_interval_seconds,
+    )
+    register_for_background_startup(lambda c: c.task_service().startup())
+
+    # Frontend version service - SSE version notifications
+    frontend_version_service = providers.Singleton(
+        FrontendVersionService,
+        settings=config,
+        lifecycle_coordinator=lifecycle_coordinator,
+        sse_connection_manager=sse_connection_manager,
+    )
+    register_for_background_startup(lambda c: c.frontend_version_service())
