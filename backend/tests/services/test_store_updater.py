@@ -86,12 +86,9 @@ from app.services.job_service import retry_refusal
 from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records
-from app.services.session_start_service import (
-    NUDGE_KEY,
-    RELEASE_KEY,
-    START_JOB,
-    SessionStartService,
-)
+from app.services.session_start_held import RELEASE_KEY, START_JOB
+from app.services.session_start_resume import NUDGE_KEY
+from app.services.session_start_service import SessionStartService
 from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import StandaloneChatService
 from app.services.standalone_chat_use import EVENT_NAME as CHAT_EVENT
@@ -131,7 +128,7 @@ CAMP_FOLDER = "/work/Projects/camp"
 TALKED = "conversation-1"
 """An environment of the fleet that is not the store."""
 UPDATER_LOGGER = "app.services.store_updater"
-START_LOGGER = "app.services.session_start_service"
+START_LOGGER = "app.services.session_start_stops"
 MISSPELT_PLAN = b'{"tickets": "MD-9"}\n'
 """A plan the store's sidecar puts, its Save Error held."""
 

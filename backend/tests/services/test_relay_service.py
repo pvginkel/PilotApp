@@ -84,18 +84,20 @@ from app.services.pilot_store_service import Brain
 from app.services.pilot_work_service import Worker
 from app.services.project_chat_use import ProjectChatUse
 from app.services.project_uses import project_folder
+from app.services.relay_send import (
+    SEND_FAILED,
+    SESSION_GONE,
+    STARTING,
+    STORE_REPLACED,
+    Words,
+)
 from app.services.relay_service import (
     CONTINUE,
     ENVIRONMENT_STOPPED,
     PARTIALS_FORWARDED_TOTAL,
     RELAYS_RUNNING,
     RESTARTING,
-    SEND_FAILED,
-    SESSION_GONE,
-    STARTING,
-    STORE_REPLACED,
     RelayService,
-    Words,
     _opening,
 )
 from app.services.session_record_service import (
@@ -103,11 +105,9 @@ from app.services.session_record_service import (
     StoredRecord,
     read_records,
 )
-from app.services.session_start_service import (
-    PASS_STOPPED_KEY,
-    START_JOB,
-    SessionStartService,
-)
+from app.services.session_start_held import START_JOB
+from app.services.session_start_service import SessionStartService
+from app.services.session_start_stops import PASS_STOPPED_KEY
 from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnection
 from app.services.start_gate import WorkSlots
@@ -5774,6 +5774,7 @@ class TestRelayLoop:
 
 
 RELAY_LOGGER = "app.services.relay_service"
+SEND_LOGGER = "app.services.relay_send"
 
 
 def _running_committed(
@@ -6029,7 +6030,7 @@ class TestEnvironmentRestartUnderARun:
 
     @pytest.fixture
     def relay_log(self) -> Iterator[LogWaiter]:
-        with listening(SUPERVISOR_LOGGER, RELAY_LOGGER) as waiter:
+        with listening(SUPERVISOR_LOGGER, RELAY_LOGGER, SEND_LOGGER) as waiter:
             yield waiter
 
     @pytest.fixture
@@ -6331,7 +6332,7 @@ class TestEnvironmentRestartUnderAWorkItem:
 
     @pytest.fixture
     def relay_log(self) -> Iterator[LogWaiter]:
-        with listening(SUPERVISOR_LOGGER, RELAY_LOGGER) as waiter:
+        with listening(SUPERVISOR_LOGGER, RELAY_LOGGER, SEND_LOGGER) as waiter:
             yield waiter
 
     def _cut(
@@ -6557,7 +6558,7 @@ class TestTwoProcesses:
         other.fire_startup()
         wait_until(lambda: metric_value(RELAYS_RUNNING) == 2, "both relaying")
 
-        with listening(RELAY_LOGGER) as log:
+        with listening(SEND_LOGGER) as log:
             ended = len(fake_controller.calls)
             committed_controller_client.end_session(ENV, name)
             # A relay opens the stream only once its send was made or refused,

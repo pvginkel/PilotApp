@@ -15,7 +15,7 @@ from app.models.reference import SessionState, TurnCause, WorkTrigger
 from app.services.brief_service import FOLLOW_UP_END, RESTARTED
 from app.services.container import ServiceContainer
 from app.services.relay_service import CONTINUE
-from app.services.session_start_service import (
+from app.services.session_start_resume import (
     NUDGE,
     NUDGE_AFTER_A_PAUSE,
     NUDGE_AFTER_A_STOP,

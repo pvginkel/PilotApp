@@ -106,7 +106,8 @@ from app.services.pilot_work_service import ATTACHED, attached_label, material
 from app.services.project_service import ProjectService, project_name
 from app.services.project_uses import project_folder, project_id_of
 from app.services.session_scope import GRANTS_FILE
-from app.services.session_start_service import PILOTS_OWN, SessionStartService
+from app.services.session_start_service import SessionStartService
+from app.services.session_start_stops import PILOTS_OWN
 from app.services.session_use import SessionUses
 from app.services.start_gate import Held
 from app.services.timeline_service import writer_asked

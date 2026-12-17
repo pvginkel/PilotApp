@@ -75,10 +75,12 @@ from app.services.chat_service import (
 )
 from app.services.pilot_server import unheld_token_hash
 from app.services.project_service import project_name
-from app.services.relay_service import RelayService, Words
+from app.services.relay_send import Words
+from app.services.relay_service import RelayService
 from app.services.session_record_service import SessionRecordService
 from app.services.session_scope import STORE_REPO
-from app.services.session_start_service import STOPPABLE, SessionStartService
+from app.services.session_start_service import SessionStartService
+from app.services.session_start_stops import STOPPABLE
 from app.services.start_gate import CONVERSATION_KIND
 from app.services.store_update_service import unlifted
 

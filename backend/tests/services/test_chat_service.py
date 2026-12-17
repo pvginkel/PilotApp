@@ -65,7 +65,8 @@ from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import PilotServer
 from app.services.pilot_store_service import Brain
-from app.services.relay_service import STOPPED_UNSENT, RelayService, Words
+from app.services.relay_send import Words
+from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_record_service import (
     SessionRecordService,
     StoredRecord,

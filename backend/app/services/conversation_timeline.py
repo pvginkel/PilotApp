@@ -27,7 +27,7 @@ from app.models import Conversation, Environment, Item, Turn
 from app.models import Session as AgentSession
 from app.schemas.links import EnvironmentNameSchema
 from app.schemas.timeline import TimelineConversationSchema
-from app.services.session_start_service import STOPPABLE
+from app.services.session_start_stops import STOPPABLE
 
 TITLE_MAX = 200
 """The longest a title runs, in UTF-16 code units, before it is cut."""

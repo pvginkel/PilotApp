@@ -28,8 +28,9 @@ from app.services.conversation_read_service import (
     ProjectConversation,
     Reply,
 )
-from app.services.relay_service import SEND_FAILED, STOPPED_UNSENT
-from app.services.session_start_service import START_FAILED
+from app.services.relay_send import SEND_FAILED
+from app.services.relay_service import STOPPED_UNSENT
+from app.services.session_start_held import START_FAILED
 from tests.support.chats import (
     ChatWriter,
     close_conversation,

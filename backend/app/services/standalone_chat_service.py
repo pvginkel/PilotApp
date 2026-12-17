@@ -100,7 +100,8 @@ from app.services.controller_client import ControllerProblem, ControllerProblemT
 from app.services.environment_service import GONE, LEAVING, EnvironmentService
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash
-from app.services.relay_service import RelayService, Words
+from app.services.relay_send import Words
+from app.services.relay_service import RelayService
 from app.services.session_record_service import SessionRecordService
 from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService

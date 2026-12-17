@@ -36,7 +36,8 @@ from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
 from app.services.conversation_service import in_flight
 from app.services.session_record_service import each_record, read_records
-from app.services.session_start_service import START_FAILED, STOPPABLE
+from app.services.session_start_held import START_FAILED
+from app.services.session_start_stops import STOPPABLE
 
 MESSAGE_SEPARATOR = "\n\n---\n\n"
 """What stands between the sections of a reply's text, as between a turn's

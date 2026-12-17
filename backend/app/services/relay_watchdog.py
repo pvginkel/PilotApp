@@ -23,7 +23,7 @@ from app.models import Environment, Turn
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
 from app.services.fleet_consumer import FleetConsumer
-from app.services.relay_service import RELAY_JOB
+from app.services.relay_send import RELAY_JOB
 from app.services.supervisor import Supervisor
 
 logger = logging.getLogger(__name__)

@@ -63,7 +63,8 @@ from app.services.halt_file_service import HaltFileService
 from app.services.handing import hand_over, sides
 from app.services.job_service import JobService
 from app.services.people_service import PeopleService
-from app.services.session_start_service import STOPPABLE, SessionStartService
+from app.services.session_start_service import SessionStartService
+from app.services.session_start_stops import STOPPABLE
 from app.services.session_use import SessionUses
 from app.services.step_estimate import (
     StepEstimates,

@@ -32,7 +32,8 @@ from app.services.controller_client import (
 from app.services.environment_service import EnvironmentService
 from app.services.fake_controller import FakeSession
 from app.services.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
-from app.services.relay_service import RELAY_JOB, RELAYS_RUNNING, RelayService
+from app.services.relay_send import RELAY_JOB
+from app.services.relay_service import RELAYS_RUNNING, RelayService
 from app.services.relay_watchdog import WATCHDOG_TIMER, RelayWatchdog
 from app.services.session_record_service import read_records
 from app.services.start_gate import WorkSlots
@@ -52,6 +53,7 @@ from tests.support.supervisor import (
 ENV = "env-a"
 WATCHDOG_LOGGER = "app.services.relay_watchdog"
 RELAY_LOGGER = "app.services.relay_service"
+SEND_LOGGER = "app.services.relay_send"
 
 
 class _Wedged(ServedFakeController):
@@ -96,7 +98,7 @@ def wedged(committed_app: Flask) -> Iterator[_Wedged]:
 
 @pytest.fixture
 def watch_log() -> Iterator[LogWaiter]:
-    with listening(WATCHDOG_LOGGER, RELAY_LOGGER) as waiter:
+    with listening(WATCHDOG_LOGGER, RELAY_LOGGER, SEND_LOGGER) as waiter:
         yield waiter
 
 

@@ -1640,6 +1640,6 @@ class TestResetCallers:
         environment (F143.1 as changed, F177.7)."""
         assert _callers("reset") == {
             ("api/environments.py", "reset_environment"),
-            ("services/session_start_service.py", "_bring_up"),
+            ("services/session_start_loop.py", "_bring_up"),
             ("services/store_updater.py", "_reset"),
         }

@@ -22,7 +22,7 @@ from app.exceptions import RecordNotFoundException
 from app.models import ChatRead, Project, User
 from app.models.reference import RecordKind
 from app.services.session_record_service import read_records
-from app.services.session_start_service import STOPPABLE
+from app.services.session_start_stops import STOPPABLE
 
 _RECORD_PAGE = 32
 """The `assistant` records one read of a chat's takes, newest first."""

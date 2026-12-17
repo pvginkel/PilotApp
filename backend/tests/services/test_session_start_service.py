@@ -106,30 +106,24 @@ from app.services.fake_controller import (
 )
 from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import PilotServer, token_hash
-from app.services.relay_service import (
-    CONTINUE,
-    SEND_FAILED,
-    SESSION_GONE,
-    STOPPED_UNSENT,
-    RelayService,
-)
+from app.services.relay_send import SEND_FAILED, SESSION_GONE, STARTING
+from app.services.relay_service import CONTINUE, STOPPED_UNSENT, RelayService
 from app.services.session_record_service import StoredRecord, read_records
 from app.services.session_scope import GRANTS_FILE
-from app.services.session_start_service import (
-    HARD_STOP_KEY,
-    NUDGE,
-    NUDGE_AFTER_A_PAUSE,
-    NUDGE_AFTER_A_STOP,
-    NUDGE_KEY,
-    PASS_STOPPED_KEY,
+from app.services.session_start_held import (
     RELEASE_KEY,
     START_FAILED,
     START_FAILED_KEY,
     START_JOB,
-    STARTING,
-    THE_STORE,
-    SessionStartService,
 )
+from app.services.session_start_resume import (
+    NUDGE,
+    NUDGE_AFTER_A_PAUSE,
+    NUDGE_AFTER_A_STOP,
+    NUDGE_KEY,
+)
+from app.services.session_start_service import THE_STORE, SessionStartService
+from app.services.session_start_stops import HARD_STOP_KEY, PASS_STOPPED_KEY
 from app.services.start_gate import Held, WorkSlots, queued
 from app.services.store_update_service import stopped_by
 from app.services.supervisor import LoopHandle, LoopRun
@@ -188,7 +182,8 @@ CREATING = {"type": STARTING, "text": "Creating the session…"}
 CREATE_ENVIRONMENT = "POST /environments"
 MCP_URL = "https://pilot-mcp.example.com/mcp"
 SUPERVISOR_LOGGER = "app.services.supervisor"
-START_LOGGER = "app.services.session_start_service"
+START_LOGGER = "app.services.session_start_held"
+LOOP_LOGGER = "app.services.session_start_loop"
 
 
 class _Recording(ServedFakeController):
@@ -9742,7 +9737,7 @@ class TestRunBrain:
         fake.during_create = refused_once
         run = _brain(boxing, session, project)
 
-        with listening(START_LOGGER) as log:
+        with listening(LOOP_LOGGER) as log:
             _run(boxing, run)
 
         assert len(fake.create_bodies) == 2

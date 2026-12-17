@@ -78,7 +78,8 @@ from app.services.push_subscription_service import PushSubscriptionService
 from app.services.quota_week_service import QuotaWeekService
 from app.services.relay_service import RelayService
 from app.services.relay_watchdog import WATCHDOG_TIMER, RelayWatchdog
-from app.services.session_start_service import NUDGE, SessionStartService
+from app.services.session_start_resume import NUDGE
+from app.services.session_start_service import SessionStartService
 from app.services.store_updater import StoreUpdater
 from app.services.supervisor import TIMER_RUNS_TOTAL, Supervisor
 from app.services.turn_end_read_service import TurnEndReadService
