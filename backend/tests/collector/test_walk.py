@@ -41,7 +41,8 @@ from pilot_collector import reader, walk
 from pilot_collector.home import transcript
 from pilot_collector.pilot import NotAdmitted, NotAlone, NotAppendable, Pilot, Refused
 from pilot_collector.settings import Settings
-from pilot_collector.walk import Walked, Walker
+from pilot_collector.walk import Walker
+from pilot_collector.walk_calls import Walked
 from pilot_scenario import SCENARIO, Builder, Scenario, labeller, script
 from pilot_scenario.transcript import stamp
 from sqlalchemy import delete, func, literal_column, select, update
@@ -95,7 +96,7 @@ TOURS = "5e1f7a3c-9b24-4d68-8c05-b3a6d9e2f417"
 OLDER = "0.9.0"
 """A version of the collector's before this one."""
 
-LOGGER = "pilot_collector.walk"
+LOGGER = "pilot_collector.walk_calls"
 PUBLICATIONS = "app.services.publication_facts"
 """The logger of Pilot's side of a publication."""
 CLOCK = "app.services.publication_clock"

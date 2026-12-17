@@ -308,7 +308,7 @@ class TestAWalkWithNoPilot:
                 walker = Walker(
                     pilot, settings(COLLECTOR_HOME=tmp_path), threading.Event()
                 )
-                with caplog.at_level(logging.WARNING, "pilot_collector.walk"):
+                with caplog.at_level(logging.WARNING, "pilot_collector.walk_calls"):
                     walks = [walker.walk(), walker.walk()]
 
         assert [(walk.published, walk.ended) for walk in walks] == [(0, False)] * 2

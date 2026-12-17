@@ -32,7 +32,8 @@ from pilot_collector.carry import (
     digest,
 )
 from pilot_collector.home import Transcript, transcript
-from pilot_collector.reader import NotContinuedError, Read, UnreadableError, read
+from pilot_collector.reader import Read, UnreadableError, read
+from pilot_collector.reader_thread import NotContinuedError
 from tests import support
 from tests.support import (
     AGENT,

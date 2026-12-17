@@ -54,13 +54,8 @@ from typing import Any
 from pilot_collection.reading import ReadingSchema
 
 from pilot_collector.home import Transcript, modified_at
-from pilot_collector.reader import (
-    SYNTHETIC,
-    UnreadableError,
-    source_of,
-    text_of,
-    written_at,
-)
+from pilot_collector.reader import UnreadableError
+from pilot_collector.reader_lines import SYNTHETIC, source_of, text_of, written_at
 
 _WRITERS = {
     "typed": "person",

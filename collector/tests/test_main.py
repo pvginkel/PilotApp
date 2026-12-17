@@ -64,8 +64,9 @@ class TestTheProcess:
                 process.kill()
                 process.wait()
 
-        assert "WARNING pilot_collector.walk: The walk ended early: Pilot did not" in (
-            logged
+        assert (
+            "WARNING pilot_collector.walk_calls: The walk ended early: Pilot did not"
+            in (logged)
         )
         assert answer.status_code == 200
         (said,) = ReadingSchema.model_validate_json(answer.content).after
