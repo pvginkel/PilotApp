@@ -1,5 +1,6 @@
 """Revision 0038: Token Kind from an enum type to a table and back, a Turn's
-Token Counts keeping their rows (DB decision 79.5, §7.2)."""
+Token Counts keeping their rows (DB decision 79.5;
+`design/database/physical-appendix.md`, Enum or table)."""
 
 from datetime import UTC, datetime
 from pathlib import Path

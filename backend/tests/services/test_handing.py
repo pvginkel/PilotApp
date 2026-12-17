@@ -1,6 +1,6 @@
-"""When a Block became a person's to answer (DB §2.2, Block's `handed_at`;
-decision 79): the Blocks that are Pilot's before a move and after it, and
-the `handed_at` their comparison writes."""
+"""When a Block became a person's to answer (DB Blocks, Block's `handed_at`;
+decision 79): the Blocks that are Pilot's before a move and after it, and the
+`handed_at` their comparison writes."""
 
 from datetime import UTC, datetime, timedelta
 

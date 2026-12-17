@@ -9,12 +9,12 @@ Every green build of `main` deploys itself to the dev stage at `https://pilot-de
 production at `https://pilot.ginbov.nl` runs what the operator promotes from there
 ([`docs/deployment.md`](docs/deployment.md)). Version 1 is built from the design record in
 `../PilotAppSpecs/design/` (start at its README), along the steps of its `implementation-plan.md`.
-Its `features.md` is the version-1 scope, and
+Its `features.md` is the version-1 scope, on the pages of `features/` that it indexes, and
 [`docs/change-discipline.md`](docs/change-discipline.md) says how the record binds a change. A
 decision it leaves open is the operator's to rule, not something to settle in code. Delivery is
 tracked per feature in the record's `feature-ledger.md`, and that is not optional: every slice's doc
 phase ticks it ([`docs/slice-doc-plan.md`](docs/slice-doc-plan.md) §6), and an edit to it, to
-`features.md` or to the plan's §3 ends with `design/tools/check_ledger.py` green.
+`features.md` or its pages, or to the plan's §3 ends with `design/tools/check_ledger.py` green.
 
 ## Repo structure
 

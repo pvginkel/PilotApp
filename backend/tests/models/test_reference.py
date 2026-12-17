@@ -41,11 +41,13 @@ class TestEnumTypes:
         assert dict(rows) == {enum.name: list(enum.enums) for enum in ENUM_TYPES}
 
     def test_the_enums_are_thirty(self) -> None:
-        """Twenty-one of DB §2.4, with the five tables its 26 reference
-        entities, and Turn Cause, Hold Kind, Favourite Menu, Origin and
-        Number Format, Pilot's own of DB §2.11; Store Update Act, the store
-        update's act (decision 89, point 3); and Standalone Chat Kind, Model
-        Family and Reasoning Effort, Chat's (decision 93)."""
+        """Twenty-one of the reference entities outside the analysis
+        dashboard's, five more being tables, and Turn Cause, Hold Kind,
+        Favourite Menu, Origin and Number Format, Pilot's own of the analysis
+        dashboard's (`design/database/physical-appendix.md`, Enum or table);
+        Store Update Act, the store update's act (decision 89, point 3); and
+        Standalone Chat Kind, Model Family and Reasoning Effort, Chat's
+        (decision 93)."""
         assert {enum.name for enum in ENUM_TYPES} == {
             "user_kind",
             "overrule_kind",
@@ -80,7 +82,7 @@ class TestEnumTypes:
         }
 
     def test_a_chats_model_and_effort_are_the_records(self) -> None:
-        """DB §2.4: the families by the alias `claude --model` takes, the
+        """DB Turns: the families by the alias `claude --model` takes, the
         efforts in Claude Code's own order."""
         assert (list(ModelFamily), list(ReasoningEffort)) == (
             ["sonnet", "opus", "fable"],

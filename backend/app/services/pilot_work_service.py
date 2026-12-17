@@ -534,8 +534,9 @@ class PilotWorkService:
 
     def _meet_kinds(self, kinds: set[str]) -> None:
         """A Step Kind for each of `kinds` no publication named before, its
-        name the kind as given (DB §7.2). In the kinds' order, so that two
-        calls meeting the same kinds wait on each other one way."""
+        name the kind as given (`design/database/physical-appendix.md`, Enum or
+        table). In the kinds' order, so that two calls meeting the same kinds
+        wait on each other one way."""
         if kinds:
             self.db.execute(
                 pg_insert(StepKind).on_conflict_do_nothing(),

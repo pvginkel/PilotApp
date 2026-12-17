@@ -1,9 +1,9 @@
 """Chats, their reads, the effects, the writer's questions and a Turn's words.
 
-Slice 022, P2: DB §2.3's Chat, Effect and Writer Question and §2.1's Chat
-Read; Close Cause's `finished` and `reopened` (DB decision 57); Turn's
-`words` beside its `message` (DB decision 59), a person's Turn written before
-it given its message as its words, since nothing was sent before them
+Slice 022, P2: Chat and Chat Read (DB Chats), Effect (DB Sessions) and Writer
+Question (DB Turns); Close Cause's `finished` and `reopened` (DB decision 57);
+Turn's `words` beside its `message` (DB decision 59), a person's Turn written
+before it given its message as its words, since nothing was sent before them
 (assertion 251).
 
 Revision ID: 0009

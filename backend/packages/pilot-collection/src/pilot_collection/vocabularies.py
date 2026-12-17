@@ -2,11 +2,12 @@
 call's shape (F152.6; DB decisions 79.12 and 79.40, assertion 585).
 
 Every list a label takes its value from, each named after the record's
-reference entity it fills (DB §2.11, "the labeller's"), with the Work Unit
+reference entity it fills (the labeller's reference entities of DB Work units
+and value, Calls, Tests, builds and commits, and Documents), with the Work Unit
 Kinds' nestings and the labeller's version that declared them. A list the
 record has no place for is no part of the call. Each value carries its code,
-its name, the line that says what it is and its place in its list, and the
-fact about its category where its entity has one.
+its name, the line that says what it is and its place in its list, and the fact
+about its category where its entity has one.
 """
 
 from pydantic import BaseModel, ConfigDict, Field

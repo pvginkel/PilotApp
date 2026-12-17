@@ -1,5 +1,6 @@
 """Documents: born in the record, published with their derived caches, and
-versioned at a turn's end (TD §7.1.3, §7.1.8, DB §7.4, design 1 §7).
+versioned at a turn's end (TD §7.1.3, §7.1.8;
+`design/database/physical-appendix.md`, Derived caches; design 1 §7).
 
 `publish()` is the one way a published text changes in the record (DB 172):
 an agent's merged save and the record's own writes go through it.

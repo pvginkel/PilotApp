@@ -1,6 +1,7 @@
-"""Item (DB §2.2), the supertype of the timeline's entries.
+"""Item (DB Items), the supertype of the timeline's entries.
 
-A Prose Item's own columns are on `documents` (DB §7.3).
+A Prose Item's own columns are on `documents`
+(`design/database/physical-appendix.md`, Subtypes).
 """
 
 import uuid
@@ -32,9 +33,10 @@ class Item(db.Model):  # type: ignore[name-defined]
 
     A Prose Item's Document has the Item's id. For a Prose Item, `kind_code`,
     `title`, `plan_task_id`, `urgent` and `for_user_id` are caches of its
-    Document's published text, rebuilt on every publish (DB §7.4); the
-    opening's are set at its birth, and an archive question's `kind_code` (DB
-    264). A Prose Item's `title` is none while its text gives none (DB 223).
+    Document's published text, rebuilt on every publish
+    (`design/database/physical-appendix.md`, Derived caches); the opening's are
+    set at its birth, and an archive question's `kind_code` (DB 264). A Prose
+    Item's `title` is none while its text gives none (DB 223).
 
     `folded` is an open Item's alone (DB 318): every write of `done_at` that
     closes the Item clears it in the same UPDATE, whatever the row held when

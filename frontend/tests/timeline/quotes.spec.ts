@@ -1,5 +1,5 @@
 /**
- * Quote tags (F38.3, F39.3; `database.md` decision 62) as chips on every screen that renders
+ * Quote tags (F38.3, F39.3; DB decision 62) as chips on every screen that renders
  * Markdown — an item on the timeline, a confirmation's details, a document's overlay, the handbook,
  * the project document, a Markdown attachment — each going to what it quotes: an item to its
  * address, a block to its own, opening the overlay where its document is a card, and a path to its

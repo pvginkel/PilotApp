@@ -1,5 +1,6 @@
-"""Commit, File, File Change and File Edit: what a row of the work a Tool
-Call did in a Repository must hold (DB §2.9; assertions 557, 577 to 581)."""
+"""Commit, File, File Change and File Edit: what a row of the work a Tool Call
+did in a Repository must hold (DB Tests, builds and commits; assertions 557,
+577 to 581)."""
 
 from datetime import timedelta
 

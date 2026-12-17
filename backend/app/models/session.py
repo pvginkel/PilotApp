@@ -1,5 +1,5 @@
-"""Session, Turn and Session Record (DB §2.3), and a Session's Hold (DB §2.5),
-with the columns the record gives them."""
+"""Session and Session Record (DB Sessions), Turn (DB Turns), and a Session's
+Hold (DB Usage), with the columns the record gives them."""
 
 import uuid
 from datetime import datetime
@@ -45,7 +45,8 @@ class Session(db.Model):  # type: ignore[name-defined]
     `turns`, `turn_started_at` and `turn_ended_at` are caches of its Turns,
     refreshed by the server on every Turn; `current_line` one of its Session
     Records, rebuilt by the relay on each it writes and null while no Turn is
-    in flight (DB §7.4, assertion 221).
+    in flight (DB assertion 221; `design/database/physical-appendix.md`,
+    Derived caches).
     """
 
     __tablename__ = "sessions"
@@ -57,7 +58,7 @@ class Session(db.Model):  # type: ignore[name-defined]
         # its Session Kind is one the Work's checks read.
         UniqueConstraint("project_id", "id", "kind_code"),
         # What a Standalone Chat Run's key references, its Session having no
-        # Project (DB §7.3).
+        # Project (`design/database/physical-appendix.md`, Subtypes).
         UniqueConstraint("id", "kind_code"),
         # A Standalone Chat Run works no Project, and every other Session one
         # (DB 105, 593).
@@ -121,9 +122,10 @@ class Turn(db.Model):  # type: ignore[name-defined]
 
     `message` is what was sent; `words` a person's own, verbatim with their
     quote tags, which `message` ends with (DB assertion 251).
-    `quote_item_id` and `quote_block_id` are read from the quote tag in
-    `words` at the send (DB §7.4); the tag stays when the agent removes a
-    quoted draft Block, and `quote_block_id` is then cleared.
+    `quote_item_id` and `quote_block_id` are read from the quote tag in `words`
+    at the send (`design/database/physical-appendix.md`, Derived caches); the
+    tag stays when the agent removes a quoted draft Block, and `quote_block_id`
+    is then cleared.
     """
 
     __tablename__ = "turns"
@@ -148,7 +150,7 @@ class Turn(db.Model):  # type: ignore[name-defined]
             name="ck_turns_words",
         ),
         # A Turn with an author is a person's, and the server's own has none
-        # (DB §2.3, Turn; §2.11, Turn Cause).
+        # (DB Turns, Turn and Turn Cause).
         CheckConstraint(
             "(cause_code = 'person') = (author_user_id IS NOT NULL)",
             name="ck_turns_cause",
@@ -178,7 +180,7 @@ class Turn(db.Model):  # type: ignore[name-defined]
 
 class Hold(db.Model):  # type: ignore[name-defined]
     """One period in which Pilot kept a Session from running for one reason
-    outside it (DB §2.5, Hold; 360, 362), ended once: a Session has one open
+    outside it (DB Usage, Hold; 360, 362), ended once: a Session has one open
     at a time, and a reason that changes ends it and starts the next. A start
     the gate keeps `held` has one from the gate's first keeping it until the
     gate lets it go, a Stop stops it or its job is withdrawn. A Session at rest

@@ -1,4 +1,4 @@
-"""App Page (DB §2.1; DB decision 74)."""
+"""App Page (DB People; DB decision 74)."""
 
 import uuid
 from datetime import datetime

@@ -6,7 +6,7 @@ Transition and never opened (DB decision 79; assertions 170 and 584).
 `projects.adopted_group` is the key of its group, an adopted Project's alone
 and unique (582), and an adopted Project, never opened, has no slug (177).
 `transcripts.adopted_project_id` is the adopted Project of the group a main
-thread's labels name (DB §2.6; 539).
+thread's labels name (DB Transcripts; 539).
 
 Revision ID: 0042
 Revises: 0041

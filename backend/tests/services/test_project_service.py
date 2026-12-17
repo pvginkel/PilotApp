@@ -4019,7 +4019,7 @@ class TestTransition:
         self, container: ServiceContainer
     ) -> None:
         """A Session of its that is owed its nudge is held again by what
-        withholds it, its pause here (DB §2.5, Hold)."""
+        withholds it, its pause here (DB Usage, Hold)."""
         made = _make(container, name="Camp", state="open", paused=True, archived=True)
         starts = container.session_start_service()
         after_commit_module.clear_after_commit_callbacks()

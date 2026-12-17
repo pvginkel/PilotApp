@@ -1,8 +1,8 @@
-"""Block and Block Option (DB §2.2).
+"""Block and Block Option (DB Blocks).
 
 Every attribute but the keys, `updated_at` and `handed_at` is a cache of the
-Document's published text, rewritten in place on every change to it (DB
-§7.4).
+Document's published text, rewritten in place on every change to it
+(`design/database/physical-appendix.md`, Derived caches).
 """
 
 import uuid
@@ -98,7 +98,8 @@ class Block(db.Model):  # type: ignore[name-defined]
 
 
 class BlockOption(db.Model):  # type: ignore[name-defined]
-    """A choice a Block offers; deleted with its Block (DB §7.1).
+    """A choice a Block offers; deleted with its Block
+    (`design/database/physical-appendix.md`, Conventions).
 
     `text` is NULL for an option written as a bare label (design 1 §6.1).
     """

@@ -1,6 +1,6 @@
 /**
- * A Session's records as the server writes and streams them (features.md F40; database.md
- * decision 49; docs/sessions.md, "The stream").
+ * A Session's records as the server writes and streams them (features.md F40; DB decision 49;
+ * docs/sessions.md, "The stream").
  *
  * A Session is a flat list of records in the order they came in, numbered gaplessly from 1: a
  * person's message (`send`, its words the Turn's), every line of the session's raw stream but the

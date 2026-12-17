@@ -1,5 +1,6 @@
 """Call, Price, Tool Call, Event and Context Part, and a Model priced as
-another: what a row must hold (DB §2.7, §2.11; the assertions of §4.31)."""
+another: what a row must hold (DB Calls, with its reference entities and its
+assertions)."""
 
 import uuid
 from datetime import timedelta
@@ -146,8 +147,9 @@ class TestCall:
     def test_its_tokens_are_a_column_per_token_kind_nothing_is_within(
         self, session: DbSession, request_: Call
     ) -> None:
-        """Call Token Count has no table (DB §7.7); its kinds are 547's, and
-        a Price is of one of them."""
+        """Call Token Count has no table
+        (`design/database/physical-appendix.md`, The analysis dashboard's
+        tables); its kinds are 547's, and a Price is of one of them."""
         kinds = set(session.scalars(select(TokenKind.code)))
         coarser = set(
             session.scalars(

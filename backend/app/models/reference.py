@@ -1,10 +1,11 @@
-"""The reference entities (DB §2.4).
+"""The reference entities (DB, each in its area).
 
 A reference entity with a fact about the category is a table: Item Kind, Done
-Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty-five are
-PostgreSQL enums (DB §7.2), as are Turn Cause, Hold Kind, Favourite Menu and
-Origin, Pilot's own of the analysis dashboard's (DB §2.11). The revisions are the one place a value is added, a
-table's rows included.
+Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty-five
+are PostgreSQL enums (`design/database/physical-appendix.md`, Enum or table),
+as are Turn Cause, Hold Kind, Favourite Menu and Origin, Pilot's own of the
+analysis dashboard's (DB Turns, Usage and The stored configuration). The
+revisions are the one place a value is added, a table's rows included.
 """
 
 from enum import StrEnum
@@ -26,7 +27,7 @@ class UserKind(StrEnum):
 
 
 class OverruleKind(StrEnum):
-    """A kind of way a person lifts the week's usage halt (DB §2.4; decision
+    """A kind of way a person lifts the week's usage halt (DB Usage; decision
     66): the allowance, a target under the second limit; run-out, at it, the
     target the wall."""
 
@@ -220,7 +221,7 @@ class StandaloneChatKind(StrEnum):
 
 class ModelFamily(StrEnum):
     """A kind of Claude model a person may pick for a chat, by the alias
-    `claude --model` takes (DB §2.4). The menu's order is the list's own."""
+    `claude --model` takes (DB Turns). The menu's order is the list's own."""
 
     SONNET = "sonnet"
     OPUS = "opus"
@@ -229,7 +230,7 @@ class ModelFamily(StrEnum):
 
 class ReasoningEffort(StrEnum):
     """A kind of effort level `claude --effort` takes, in Claude Code's own
-    order (DB §2.4)."""
+    order (DB Turns)."""
 
     LOW = "low"
     MEDIUM = "medium"
@@ -239,9 +240,9 @@ class ReasoningEffort(StrEnum):
 
 
 class TurnCause(StrEnum):
-    """A kind of reason Pilot sends a Turn (DB §2.11), given at the write and
-    never changed (DB 352). It says why the Turn was sent, not what it
-    carries: a Resume that sends a start's brief again is `resume`."""
+    """A kind of reason Pilot sends a Turn (DB Turns), given at the write and
+    never changed (DB 352). It says why the Turn was sent, not what it carries:
+    a Resume that sends a start's brief again is `resume`."""
 
     BRIEF = "brief"
     """The first Turn of a work item's run placed fresh, or of a job's run."""
@@ -273,7 +274,7 @@ class TurnCause(StrEnum):
 
 
 class HoldKind(StrEnum):
-    """A kind of reason Pilot keeps a Session waiting (DB §2.11): the gate's
+    """A kind of reason Pilot keeps a Session waiting (DB Usage): the gate's
     reasons, one to one (`start_gate.held_reason`), in the gate's order."""
 
     WEEK_HALT = "week_halt"
@@ -297,17 +298,18 @@ class HoldKind(StrEnum):
 
 
 class FavouriteMenu(StrEnum):
-    """A kind of list a dimension is a favourite in (DB §2.11): the
-    dashboard's By or its Color."""
+    """A kind of list a dimension is a favourite in (DB The stored
+    configuration): the dashboard's By or its Color."""
 
     BY = "by"
     COLOR = "color"
 
 
 class Origin(StrEnum):
-    """A kind of place a stored view or ratio of the dashboard comes from
-    (DB §2.11; decision 80). Pilot's own and the workflow's are managed: no
-    User changes a row of them (DB 601), which a row's `system` carries."""
+    """A kind of place a stored view or ratio of the dashboard comes from (DB
+    The stored configuration; decision 80). Pilot's own and the workflow's are
+    managed: no User changes a row of them (DB 601), which a row's `system`
+    carries."""
 
     PILOT = "pilot"
     """Shipped with Pilot and changed by its release."""
@@ -318,10 +320,10 @@ class Origin(StrEnum):
 
 
 class NumberFormat(StrEnum):
-    """A kind of way a measure's numbers are written (DB §2.11; decision
-    86): the catalogue gives each of its figures and ratios one, and a
-    person picks one for a Custom Ratio they make. How each is written is
-    the screen's."""
+    """A kind of way a measure's numbers are written (DB The stored
+    configuration; decision 86): the catalogue gives each of its figures and
+    ratios one, and a person picks one for a Custom Ratio they make. How each
+    is written is the screen's."""
 
     USD = "usd"
     """A dollar amount."""

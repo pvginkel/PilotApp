@@ -1,5 +1,5 @@
 /**
- * Quote tags (F38.3; `database.md` decision 62): `<quoted_item id="…">…</quoted_item id="…">`,
+ * Quote tags (F38.3; DB decision 62): `<quoted_item id="…">…</quoted_item id="…">`,
  * `<quoted_block id="…/…">…</quoted_block id="…">` and `<quoted_path path="…">…</quoted_path
  * path="…">`, the closing tag repeating the attribute. A path is the handbook's, `handbook.md`, the
  * project document's, `project.md`, the journal's, `journal.md`, or an attachment's, `attachments/<batch>/<filename>`, whose

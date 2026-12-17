@@ -1,11 +1,13 @@
 """What the dashboard stores.
 
-Slice 053 (DB §2.10 and §2.11; decisions 79.9, 79.10 and 80; assertions 597
-to 604): Origin and Favourite Menu, Pilot's own closed lists, enums (DB
-§7.2); `saved_views` with its `view_stars`, `dimension_favourites`,
-`quick_filters` and `custom_ratios`. A Saved View and a Custom Ratio carry
-`system` from their Origin, so that a name is unique among the system's rows
-and among a person's (DB 602, §7.7).
+Slice 053 (DB The stored configuration; decisions 79.9, 79.10 and 80;
+assertions 597 to 604): Origin and Favourite Menu, Pilot's own closed lists,
+enums (`design/database/physical-appendix.md`, Enum or table); `saved_views`
+with its `view_stars`, `dimension_favourites`, `quick_filters` and
+`custom_ratios`. A Saved View and a Custom Ratio carry `system` from their
+Origin, so that a name is unique among the system's rows and among a person's
+(DB 602; `design/database/physical-appendix.md`, The analysis dashboard's
+tables).
 
 The five quick filters the dashboard ships with are written here, once: a
 removed one stays removed. Pilot's own system views are written at each

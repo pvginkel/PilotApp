@@ -1,6 +1,6 @@
-"""Commit, File, File Change and File Edit (DB §2.9): the work a Tool Call did
-in a Repository, as its call showed it and as the Repository's history gives
-it (F152.11, F158.4, F158.5).
+"""Commit, File, File Change and File Edit (DB Tests, builds and commits): the
+work a Tool Call did in a Repository, as its call showed it and as the
+Repository's history gives it (F152.11, F158.4, F158.5).
 
 A Commit has two sources, which meet in one row: the Tool Call that made it,
 whose publication holds it at once with its Repository, its subject and its

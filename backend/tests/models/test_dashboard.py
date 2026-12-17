@@ -1,6 +1,6 @@
 """Saved View, View Star, Dimension Favourite, Quick Filter and Custom Ratio:
-what a row of what the dashboard stores must hold (DB §2.10; 600 to 603,
-640)."""
+what a row of what the dashboard stores must hold (DB The stored configuration;
+600 to 603, 640)."""
 
 from datetime import UTC, datetime
 

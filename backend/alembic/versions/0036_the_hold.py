@@ -1,11 +1,11 @@
 """The Hold.
 
 Slice 048, P2 (DB decision 79, assertions 360 to 362 and 559): Hold Kind,
-Pilot's own closed list, an enum (DB §7.2), the gate's eight reasons; and
-`holds`, one row for each period in which the gate kept one Session waiting
-for one reason, at most one of a Session open at a time. No Hold is
-back-filled: a Session held as this revision runs gets its Hold when the
-gate is next read for it.
+Pilot's own closed list, an enum (`design/database/physical-appendix.md`, Enum
+or table), the gate's eight reasons; and `holds`, one row for each period in
+which the gate kept one Session waiting for one reason, at most one of a
+Session open at a time. No Hold is back-filled: a Session held as this revision
+runs gets its Hold when the gate is next read for it.
 
 Revision ID: 0036
 Revises: 0035

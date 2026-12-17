@@ -1,13 +1,13 @@
 """A collector's publication of one transcript: the call's shape (DB decisions
 79 and 81; F152.3).
 
-One call is one Transcript, a main thread's or one sub-agent's, with every
-fact of DB §2.6 and §2.7 the collector read off its file, and under each Tool
-Call the commits it made and the file it edited (§2.9). A reference value is
-named by its code, a row Pilot holds by what the file names it by: a Call by
-its `message_id`, a Tool Call by its `tool_use_id`, a Prompt and a Compaction
-by their place in the file. It carries nothing of the transcript's text (DB
-decision 79.41).
+One call is one Transcript, a main thread's or one sub-agent's, with every fact
+of DB Transcripts, Launches and Calls the collector read off its file, and
+under each Tool Call the commits it made and the file it edited (DB Tests,
+builds and commits). A reference value is named by its code, a row Pilot holds
+by what the file names it by: a Call by its `message_id`, a Tool Call by its
+`tool_use_id`, a Prompt and a Compaction by their place in the file. It carries
+nothing of the transcript's text (DB decision 79.41).
 
 A call is whole, the file as it stands, or appended, for a file that grew
 (F152.15): one with `appended`, which names what the call builds on and the

@@ -1,9 +1,9 @@
 """Commits and file edits.
 
-Slice 052 (DB §2.9; assertions 557 and 577 to 581): `commits`, a Commit held
-from the Tool Call that made it or given by its Repository's history;
-`files`, with the class the labeller gives each; `file_changes`, a Commit's
-lines per File; and `file_edits`, a Tool Call's.
+Slice 052 (DB Tests, builds and commits; assertions 557 and 577 to 581):
+`commits`, a Commit held from the Tool Call that made it or given by its
+Repository's history; `files`, with the class the labeller gives each;
+`file_changes`, a Commit's lines per File; and `file_edits`, a Tool Call's.
 
 Revision ID: 0059
 Revises: 0058

@@ -1,5 +1,5 @@
 """The Prices, loaded from the price file, a Model priced as another, and a
-Call's cost (DB §2.7, Price and Call; §2.11, Model; decision 79.22; F152.12).
+Call's cost (DB Calls, Price, Call and Model; decision 79.22; F152.12).
 
 The price file, `app/prices.csv`, is the list of the models' public prices.
 A load adds each row of it the Prices do not hold and changes and removes

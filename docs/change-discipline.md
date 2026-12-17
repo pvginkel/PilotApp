@@ -10,10 +10,10 @@ topic docs beside this one.
 
 ## The design record is binding
 
-- **`features.md` is the version-1 scope.** Once the operator signs it off, version 1 is built from
-  that list without coming back for scope. A feature that is not on it, or one it lists under
-  *Decided out*, is not built, and neither is the groundwork for one because it looked cheap while
-  passing: it is a question for the operator.
+- **`features.md` is the version-1 scope**, on the pages of `features/` that it indexes. Once the
+  operator signs it off, version 1 is built from that list without coming back for scope. A feature
+  that is not on it, or one it lists under *Decided out*, is not built, and neither is the
+  groundwork for one because it looked cheap while passing: it is a question for the operator.
 - **A planning ruling that splits a feature names each part where it went.** A ruling that gives
   part of a feature, `F<n>'s <aspect>`, to another slice adds that part to the other row's Features
   cell in `implementation-plan.md` §3 in the same commit as the ruling, the feature ledger's rows
@@ -21,9 +21,9 @@ topic docs beside this one.
   each cell: a part missing from the other row's cell leaves the feature under this slice alone,
   where the ledger and its check read it as built whole.
 - **The rulings are decisions, not suggestions**: `understanding.md` §2, `feed-model.md`,
-  `tech-design-options.md` §7 and `ui-conventions.md`; the rows of the spec repo's `decisions.md`,
-  which win where they disagree with those. A plan or an implementation that disagrees with one is wrong, however
-  convenient.
+  `tech-design-options.md` §7 and `ui-conventions.md` with the pages of `ui-conventions/` that it
+  indexes; the rows of the spec repo's `decisions.md`, which win where they disagree with those. A
+  plan or an implementation that disagrees with one is wrong, however convenient.
 - **Its technical choices are suggestions, not rulings** (D018). How the design record and the
   mockup build a feature, a transport, a library, a component's shape or a split between
   processes, is weighed on its merits at planning and implementation, and changed where another
@@ -35,11 +35,12 @@ topic docs beside this one.
 ## The mockup is the screens
 
 The React app is the mockup in `../PilotAppSpecs/design/mockup/`, converted: its layout, its
-controls and its styling carry over as they are, and `ui-conventions.md` holds the rulings on what
-shows and what a control does. No styling rule is written down anywhere else; where the mockup and
-a habit of this template disagree, the mockup wins. Where the mockup and the design record
-disagree, the record wins: the mockup is the older of the two. How the mockup's code builds a
-screen is a technical choice, a suggestion like the design's (D018).
+controls and its styling carry over as they are, and the pages of `ui-conventions/`, which
+`ui-conventions.md` indexes, hold the rulings on what shows and what a control does. No styling rule
+is written down anywhere else; where the mockup and a habit of this template disagree, the mockup
+wins. Where the mockup and the design record disagree, the record wins: the mockup is the older of
+the two. How the mockup's code builds a screen is a technical choice, a suggestion like the design's
+(D018).
 
 ## The server decides when; the brain decides what
 

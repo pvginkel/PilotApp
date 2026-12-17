@@ -308,12 +308,12 @@ class TestLoad:
     def test_its_calls_hold_their_caches(
         self, session: DbSession, loaded: list[Transcript]
     ) -> None:
-        """DB §7.4: Ada's fourth Call went back to her second, and her fifth
-        waited past the cache's lifetime and missed it; each Call is in the
-        Launch it was made in, a sub-agent's in its main thread's. A miss is
-        read from the tokens (DB 546): the Call after the compaction and,
-        in the scenario, Ada's rewind and the Call after her lapse each
-        write what they might have read."""
+        """`design/database/physical-appendix.md`, Derived caches: Ada's fourth
+        Call went back to her second, and her fifth waited past the cache's
+        lifetime and missed it; each Call is in the Launch it was made in, a
+        sub-agent's in its main thread's. A miss is read from the tokens (DB
+        546): the Call after the compaction and, in the scenario, Ada's rewind
+        and the Call after her lapse each write what they might have read."""
         halving, counting, gears = loaded
         pilots = _calls(session, halving)
         adas = _calls(session, gears)

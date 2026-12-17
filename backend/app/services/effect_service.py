@@ -1,4 +1,4 @@
-"""A tool call's Effects (F41; DB §2.3 Effect, assertions 133 to 142, 160,
+"""A tool call's Effects (F41; DB Sessions, Effect, assertions 133 to 142, 160,
 215, 216): each change a session's call made to the record, placed in its
 Session's list by one `server` record of the Turn the call ran in, written
 under the Session's lock (design 2 §10).

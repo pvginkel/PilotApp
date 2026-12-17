@@ -1,6 +1,6 @@
 """The Prices, loaded from the price file, a Model priced as another, and a
-Call's cost (DB §2.7, §2.11, 548; F152.12). The suite's database holds the
-price file's rows, loaded as a deploy loads them."""
+Call's cost (DB Calls, 548; F152.12). The suite's database holds the price
+file's rows, loaded as a deploy loads them."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal

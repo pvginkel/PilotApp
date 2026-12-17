@@ -1,8 +1,9 @@
 """The Repositories as a collector reads them from its clones of the mirror,
-and the Files' classes (F152.11, F158.4, F158.5; DB §2.9, assertions 577,
-578 and 581): Pilot's cursor, a read's commits tied to the Commits held from
-their calls, the same tie from a publication that comes after the read, the
-Commit a CI Build built, and the classes the labeller gives the Files.
+and the Files' classes (F152.11, F158.4, F158.5; DB Tests, builds and commits,
+assertions 577, 578 and 581): Pilot's cursor, a read's commits tied to the
+Commits held from their calls, the same tie from a publication that comes after
+the read, the Commit a CI Build built, and the classes the labeller gives the
+Files.
 
 The rules that protect the most: a commit read completes the Commit its call
 made, by its hash or within the hour by its subject, once, whichever of the
@@ -455,7 +456,8 @@ class TestPublishedAfter:
 
 class TestBuilt:
     """A CI Build reaches the Commit it built by the hash its wait named,
-    whichever of the two arrived first (DB §2.9, CI Build's `commit?`)."""
+    whichever of the two arrived first (DB Tests, builds and commits, CI
+    Build's `commit?`)."""
 
     def _built(self, db: DbSession) -> int | None:
         return db.scalar(select(built_commit()).select_from(CIBuild))

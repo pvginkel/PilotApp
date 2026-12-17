@@ -1,4 +1,4 @@
-"""When a Block became a person's to answer (DB §2.2, Block's `handed_at`;
+"""When a Block became a person's to answer (DB Blocks, Block's `handed_at`;
 decision 79): the record of a Block's last move from Pilot's side to the
 person's.
 

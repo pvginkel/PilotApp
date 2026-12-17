@@ -1,9 +1,10 @@
 """Timeline and documents.
 
-DB §2.2's Item, Document (with Prose Item's and Project Document's columns,
-DB §7.3), Document Version, Save Error, Block, Block Option, Item Attachment
-and Plan Note Reference, and DB §2.1's Attachment. A document's texts are
-compressed with lz4 (DB §7.1).
+Item and Item Attachment (DB Items); Document (with Prose Item's and Project
+Document's columns, `design/database/physical-appendix.md`, Subtypes), Document
+Version and Save Error (DB Documents); Block and Block Option (DB Blocks); Plan
+Note Reference (DB The plan); and Attachment (DB Projects). A document's texts
+are compressed with lz4 (`design/database/physical-appendix.md`, Conventions).
 
 Revision ID: 0002
 Revises: 0001

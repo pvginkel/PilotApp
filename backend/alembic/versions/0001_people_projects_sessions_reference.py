@@ -1,7 +1,8 @@
 """People, projects, sessions and the reference entities.
 
-DB §2.1's User, Project, Project Member, Project Transition, Plan Task and
-Plan Note; DB §2.3's Environment and Session; DB §2.4's 23 reference entities,
+User and Project Member (DB People), Project and Project Transition (DB
+Projects), Plan Task and Plan Note (DB The plan), Environment (DB Environments
+and the store) and Session (DB Sessions); 23 of DB's reference entities,
 nineteen enums and four tables with their rows; and Pilot's `agent` User.
 
 Revision ID: 0001

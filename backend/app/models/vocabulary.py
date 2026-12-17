@@ -1,5 +1,6 @@
-"""The labeller's reference entities (DB §2.11) and Work Unit Kind Nesting
-(§2.8): the lists a label takes its value from, stored as the labeller
+"""The labeller's reference entities (DB Work units and value, Calls, Tests,
+builds and commits, and Documents) and Work Unit Kind Nesting (DB Work units
+and value): the lists a label takes its value from, stored as the labeller
 declares them, so that Pilot's code names none of their values (DB decisions
 79.12, 79.23 and 79.40).
 

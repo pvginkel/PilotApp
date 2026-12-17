@@ -1,6 +1,7 @@
-"""Revision 0070: one notification per item (DB decision 88, point 7), over a
-record as revision 0069 leaves it: every Item Sighting deleted and every
-`alarm_seen_at` set to none, no column added or dropped."""
+"""Revision 0070: one notification per item (decision 88, point 7, of
+`design/database.md` at `2684507a`), over a record as revision 0069 leaves it:
+every Item Sighting deleted and every `alarm_seen_at` set to none, no column
+added or dropped."""
 
 from datetime import UTC, datetime
 

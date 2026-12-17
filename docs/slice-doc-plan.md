@@ -35,12 +35,12 @@ self-correcting. A doc here cites a decision by its bare id, with no link, and s
 in its own words.
 
 Beyond those markers and a correction, the design record changes through a proposal, not here. What
-this pass owes it besides is the settled item off §5, and `features.md` brought in line where the
-slice delivers something it names differently. Only what the operator ruled goes in; a divergence
-nobody ruled on is named in the close-out report instead. A correction (D015, `CLAUDE.md`) this pass
-makes itself only where it is a plain error — a wrong citation, a stale cross-reference, a typo; a
-passage the build departed from is such a divergence, and the operator's word on it in the close-out
-corrects it.
+this pass owes it besides is the settled item off §5, and the pages of `features/` that
+`features.md` indexes brought in line where the slice delivers something it names differently. Only
+what the operator ruled goes in; a divergence nobody ruled on is named in the close-out report
+instead. A correction (D015, `CLAUDE.md`) this pass makes itself only where it is a plain error — a
+wrong citation, a stale cross-reference, a typo; a passage the build departed from is such a
+divergence, and the operator's word on it in the close-out corrects it.
 
 ### 3. `README.md`
 
@@ -90,7 +90,7 @@ time range, which `describe_data` hands back at the call.
 
 ### 6. The feature ledger
 
-`../PilotAppSpecs/design/feature-ledger.md` is where the delivery of every feature in `features.md`
+`../PilotAppSpecs/design/feature-ledger.md` is where the delivery of every feature in `features/`
 stands: a row per feature and sub-feature, the slices of `implementation-plan.md` §3 that build it,
 its status. **Every slice owes this surface**, whatever else it changed. From the diff and the
 slice's acceptance criteria, for each row that names the slice: shipped in full and this was its
@@ -112,6 +112,11 @@ implementation diverged from the plan or from the design record, the doc describ
 and the close-out report names the divergence. No changelog entries, no "as of slice NNN", no
 tombstones for superseded conventions: rewrite the doc instead, per
 [`change-discipline.md`](change-discipline.md).
+
+**A page taken past 1,000 lines is split.** That is the limit for source, tests and Markdown alike,
+and a page this phase takes past it, in any repo, is split in the same pass along its sections, into
+pages of about two thirds of the limit; what pointed at the page then points at the page that holds
+what it named.
 
 **Ground every claim in the shipped source.** A doc sentence that cannot be checked against the
 merged tree does not go in.

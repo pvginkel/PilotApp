@@ -1,6 +1,6 @@
 """The Quota Weeks: the subscription's seven-day windows, reset to reset.
 
-Slice 053 (DB §2.5, Quota Week; decision 79.26; assertion 550):
+Slice 053 (DB Usage, Quota Week; decision 79.26; assertion 550):
 `quota_weeks`, a row per window, the end exclusive, none overlapping.
 
 The weeks are written here for the record as it stands. By the fixed rule,

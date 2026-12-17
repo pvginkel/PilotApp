@@ -79,5 +79,6 @@ def brief_path(item: Item) -> str:
 
 
 def sha256_hex(text: str) -> str:
-    """The sha256 of a text's UTF-8 bytes, hex (DB §7.1)."""
+    """The sha256 of a text's UTF-8 bytes, hex
+    (`design/database/physical-appendix.md`, Conventions)."""
     return hashlib.sha256(text.encode()).hexdigest()

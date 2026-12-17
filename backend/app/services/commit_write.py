@@ -1,6 +1,6 @@
-"""The commits and the file edits a publication's Tool Calls made, written
-with its facts in one transaction (F152.11, F158.4; DB §2.9, assertions 557
-and 577 to 580).
+"""The commits and the file edits a publication's Tool Calls made, written with
+its facts in one transaction (F152.11, F158.4; DB Tests, builds and commits,
+assertions 557 and 577 to 580).
 
 A Commit held from its Tool Call and a File Edit are facts of the Tool Call:
 the publication writes those of each Tool Call it names, only the rows that

@@ -1485,8 +1485,9 @@ class TestPilotWorkServiceSetProgressKindMarkAndConversations:
         project: Project,
         environment: Environment,
     ) -> None:
-        """F156.1: opaque, stored as given, its name the kind itself (DB
-        §7.2); a step with none has none, whatever its code says."""
+        """F156.1: opaque, stored as given, its name the kind itself
+        (`design/database/physical-appendix.md`, Enum or table); a step with
+        none has none, whatever its code says."""
         run = _session(session, container, project, environment)
         other = _session(session, container, project, environment, token="other")
         pilot_work = container.pilot_work_service()

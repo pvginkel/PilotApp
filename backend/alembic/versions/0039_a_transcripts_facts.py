@@ -2,9 +2,11 @@
 
 The tables a collector's publication of a transcript fills, with the
 collector's reference entities, whose rows a publication writes and no
-revision (DB decisions 79 and 81; §2.6, §2.7, §2.9 Repository, §2.11 and §7.7;
-the assertions of §4.31 and §4.33). A Call's tokens are a column per Token
-Kind on its own row.
+revision (DB decisions 79 and 81; DB Transcripts, Launches and Calls, with
+their reference entities and their assertions, and Repository of DB Tests,
+builds and commits; `design/database/physical-appendix.md`, The analysis
+dashboard's tables). A Call's tokens are a column per Token Kind on its own
+row.
 
 Revision ID: 0039
 Revises: 0038

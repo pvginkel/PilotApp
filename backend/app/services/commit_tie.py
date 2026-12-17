@@ -1,6 +1,6 @@
 """The tie of a commit held from its call to the commit its Repository's
 history gives (F152.11, F158.4; DB assertion 577, decision 79.39), and the
-Commit a CI Build built (DB §2.9, CI Build's `commit?`).
+Commit a CI Build built (DB Tests, builds and commits, CI Build's `commit?`).
 
 A commit read from the history completes the held one whose hash it starts
 with; else the one whose subject it has and whose call its author's time lies

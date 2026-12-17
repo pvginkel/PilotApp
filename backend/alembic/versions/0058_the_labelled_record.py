@@ -1,11 +1,12 @@
 """The labelled record.
 
-Slice 052 (DB §2.6 to §2.9; decisions 79 and 81, assertions 533, 551 to 556
-and 561): a Transcript's `labelled_under`, the labeller's own version, and
-its `records_stamp`; a Launch's Work Unit; a Call's Wait Cause, Segment, Call
-Class and Avoidable Kind; a Tool Call's Command Class and Tool Effect Kind
-with its subject; a Document's Ask Category; an Event and a Context Part
-marked `labelled` where the labeller gave them; and `work_units`,
+Slice 052 (DB Transcripts, Launches, Calls, Work units and value, and Tests,
+builds and commits; decisions 79 and 81, assertions 533, 551 to 556 and 561): a
+Transcript's `labelled_under`, the labeller's own version, and its
+`records_stamp`; a Launch's Work Unit; a Call's Wait Cause, Segment, Call Class
+and Avoidable Kind; a Tool Call's Command Class and Tool Effect Kind with its
+subject; a Document's Ask Category; an Event and a Context Part marked
+`labelled` where the labeller gave them; and `work_units`,
 `work_unit_measures`, `segments`, `rule_breaches`, `test_suites`, `tests`,
 `test_runs`, `test_failures`, `ci_builds` and `ci_waits`. Nothing writes a
 label here: every Event and Context Part held is the collector's.

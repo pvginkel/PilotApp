@@ -1,12 +1,12 @@
 """An Environment's use, the pool or the store.
 
 Slice 074, P1 (DB decision 89; assertions 643 and 644): Environment Use, an
-enum (DB §7.2), and `environments.use_code`. Every Environment the server
-created is the pool's, the only use it has created until now; any other has
-none, the hand-made store's included. The use is set with the server's create
-and the repository, all three or none (DB 644); only the pool's is ever
-deleted (DB 242); the take's index covers the pool's; and at most one store is
-not gone (DB 645).
+enum (`design/database/physical-appendix.md`, Enum or table), and
+`environments.use_code`. Every Environment the server created is the pool's,
+the only use it has created until now; any other has none, the hand-made
+store's included. The use is set with the server's create and the repository,
+all three or none (DB 644); only the pool's is ever deleted (DB 242); the
+take's index covers the pool's; and at most one store is not gone (DB 645).
 
 Revision ID: 0071
 Revises: 0070

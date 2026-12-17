@@ -1,5 +1,6 @@
-"""What the dashboard stores (F155; DB §2.10): the saved views, the quick
-filters and the custom ratios everyone shares, and a person's favourites.
+"""What the dashboard stores (F155; DB The stored configuration): the saved
+views, the quick filters and the custom ratios everyone shares, and a person's
+favourites.
 
 The system views are the system's: no User changes one but by its star (DB
 601). Pilot's own name nothing of a workflow and are what this release's code

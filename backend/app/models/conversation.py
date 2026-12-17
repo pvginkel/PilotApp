@@ -1,6 +1,8 @@
-"""Conversation (DB §2.3), the subtype of Session beside Chat (DB decision 77).
+"""Conversation (DB Chats), the subtype of Session beside Chat (DB decision
+77).
 
-`conversations` is the extension table keyed by its Session's id (DB §7.3).
+`conversations` is the extension table keyed by its Session's id
+(`design/database/physical-appendix.md`, Subtypes).
 """
 
 import uuid

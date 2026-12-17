@@ -4,12 +4,13 @@ Slice 079, P1 (DB decisions 93 to 95; assertions 644 and 662 to 683): a
 Standalone Chat, Chat's chat on no project, runs as one or more Standalone
 Chat Runs, each a Session of Session Kind `standalone` keyed by its Session's
 id; a Standalone Chat Read is one person's read mark in one. Standalone Chat
-Kind, Model Family and Reasoning Effort are enums (DB §7.2). Session Kind
-gains `standalone`, with no surface and off the timeline; a Session works no
-Project exactly when it is `standalone`, and `(id, kind_code)` is unique for
-a run's key. An Environment that is not Pilot's own may now hold the
-repository the controller reports for it. Every row of Chat's is new, and
-every Session of the record works a Project: nothing is backfilled.
+Kind, Model Family and Reasoning Effort are enums
+(`design/database/physical-appendix.md`, Enum or table). Session Kind gains
+`standalone`, with no surface and off the timeline; a Session works no Project
+exactly when it is `standalone`, and `(id, kind_code)` is unique for a run's
+key. An Environment that is not Pilot's own may now hold the repository the
+controller reports for it. Every row of Chat's is new, and every Session of the
+record works a Project: nothing is backfilled.
 
 Revision ID: 0074
 Revises: 0073

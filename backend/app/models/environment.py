@@ -1,4 +1,5 @@
-"""Environment (DB §2.3), with the columns the record gives it."""
+"""Environment (DB Environments and the store), with the columns the record
+gives it."""
 
 from datetime import datetime
 

@@ -1,4 +1,4 @@
-"""Attachment (DB §2.1) and Item Attachment (DB §2.2)."""
+"""Attachment (DB Projects) and Item Attachment (DB Items)."""
 
 import uuid
 from datetime import datetime
@@ -21,9 +21,9 @@ from app.models.reference import ATTACHMENT_SOURCE, AttachmentSource
 class Attachment(db.Model):  # type: ignore[name-defined]
     """A copy of a file kept for the reader, never edited.
 
-    In the tree at `attachments/<batch>/<filename>` of its Project's folder
-    (DB decision 39). `title`, `size` and `sha256` are stored once, at the
-    copy (DB §7.4).
+    In the tree at `attachments/<batch>/<filename>` of its Project's folder (DB
+    decision 39). `title`, `size` and `sha256` are stored once, at the copy
+    (`design/database/physical-appendix.md`, Derived caches).
     """
 
     __tablename__ = "attachments"

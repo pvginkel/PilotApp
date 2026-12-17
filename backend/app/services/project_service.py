@@ -683,7 +683,8 @@ class ProjectService:
         autopilot_yes: bool = False,
     ) -> None:
         """The caller's transition of `kind`, now, the project's caches
-        refreshed with it (DB §7.4). `opened` is Create project (`_create`).
+        refreshed with it (`design/database/physical-appendix.md`, Derived
+        caches). `opened` is Create project (`_create`).
         `autopilot_on` with `autopilot_yes`, the switch's dialog's Yes, then
         answers the open confirmations the switch would have taken, as the
         caller's Yes through `autopilot` (F4.2; DB decisions 7, 58).

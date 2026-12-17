@@ -1,9 +1,9 @@
-"""A Tool Call's commits and file edits, written with a publication's facts:
-a commit held at once from its call, with its Repository, its subject and its
+"""A Tool Call's commits and file edits, written with a publication's facts: a
+commit held at once from its call, with its Repository, its subject and its
 hash and no lines, and a File Edit for each successful Edit or Write, both
-facts of the Tool Call, written where they differ and gone with it; what a
-read of its Repository gave a Commit stays (F152.11, F158.4; DB §2.9,
-assertions 557 and 577 to 580).
+facts of the Tool Call, written where they differ and gone with it; what a read
+of its Repository gave a Commit stays (F152.11, F158.4; DB Tests, builds and
+commits, assertions 557 and 577 to 580).
 
 The rules that protect the most: a Commit read from its Repository is never
 removed or rewritten by a publication (`TestRead`), and a hash Pilot holds as

@@ -1,5 +1,6 @@
-"""Store Update (DB §2.3; decisions 68, 89): an act of Pilot's on its store
-environment while it runs, the hold on the store's work while unlifted."""
+"""Store Update (DB Environments and the store; decisions 68, 89): an act of
+Pilot's on its store environment while it runs, the hold on the store's work
+while unlifted."""
 
 from datetime import datetime
 

@@ -1,7 +1,8 @@
 """A custom ratio's format, the person's pick.
 
-Slice 054 (DB §2.10 and §2.11; decision 86; assertions 638 to 640): Number
-Format, Pilot's own closed list, an enum (DB §7.2), and
+Slice 054 (DB The stored configuration; decision 86; assertions 638 to 640):
+Number Format, Pilot's own closed list, an enum
+(`design/database/physical-appendix.md`, Enum or table), and
 `custom_ratios.format_code`, which a person's ratio has and a loaded one has
 not.
 

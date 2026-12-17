@@ -1,8 +1,9 @@
 """A Turn's cause.
 
-Slice 048, P1 (DB decision 79, assertions 351 and 352): Turn Cause, Pilot's
-own closed list, an enum (DB §7.2), and `turns.cause_code`, required. Every
-Turn there is takes the cause its writer gives one today, read from its rows:
+Slice 048, P1 (DB decision 79, assertions 351 and 352): Turn Cause, Pilot's own
+closed list, an enum (`design/database/physical-appendix.md`, Enum or table),
+and `turns.cause_code`, required. Every Turn there is takes the cause its
+writer gives one today, read from its rows:
 
 - with an author, `person`;
 - the first of its Session: `clarification` where the Session is a

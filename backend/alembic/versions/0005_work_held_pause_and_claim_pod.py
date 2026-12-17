@@ -1,9 +1,9 @@
 """Work, the held start, the pause and the claim's pod.
 
-DB §2.2's Work, the extension table of Item and Session on their shared id
-(DB §7.3); Session State's `held`, Transition Kind's `paused` and `resumed`,
-and Project's `paused` (DB decision 53); Environment's `started_pod_at` (DB
-decision 54).
+Work (DB Work), the extension table of Item and Session on their shared id
+(`design/database/physical-appendix.md`, Subtypes); Session State's `held`,
+Transition Kind's `paused` and `resumed`, and Project's `paused` (DB decision
+53); Environment's `started_pod_at` (DB decision 54).
 
 Revision ID: 0005
 Revises: 0004

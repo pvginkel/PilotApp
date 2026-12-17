@@ -1,5 +1,6 @@
 """A Call's derived caches beside its cost and a Transcript's first and last
-Call's time (DB §2.7, Call; §7.4; decision 79.14; assertions 543 and 546).
+Call's time (DB Calls, Call; decision 79.14; assertions 543 and 546;
+`design/database/physical-appendix.md`, Derived caches).
 
 The rule that protects the most: one statement says what a Call's caches
 are, so the step after a deploy's revisions gives a stored Call what its

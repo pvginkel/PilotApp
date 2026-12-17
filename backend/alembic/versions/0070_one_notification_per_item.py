@@ -1,10 +1,11 @@
 """One notification per item: every Item Sighting deleted and every
 `alarm_seen_at` set to none.
 
-Slice 073, P1 (DB decision 88, point 7): a sighting was "shown", and is now
-"alerted", a push naming the item under its own `tag`. So every item waiting
-at the release alerts once under its own `tag`, and every condition holding
-then once under its own. No column is added or dropped.
+Slice 073, P1 (decision 88, point 7, of `design/database.md` at `2684507a`): a
+sighting was "shown", and is now "alerted", a push naming the item under its
+own `tag`. So every item waiting at the release alerts once under its own
+`tag`, and every condition holding then once under its own. No column is added
+or dropped.
 
 Revision ID: 0070
 Revises: 0069

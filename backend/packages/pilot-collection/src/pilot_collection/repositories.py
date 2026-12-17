@@ -1,6 +1,6 @@
 """The Repositories Pilot holds, as a collector reads them from its clones of
-the mirror: the calls' shapes (F152.11, F158.4; DB §2.9, assertions 577 and
-578).
+the mirror: the calls' shapes (F152.11, F158.4; DB Tests, builds and commits,
+assertions 577 and 578).
 
 Pilot is the cursor (F152.1): it hands a collector every Repository it holds,
 each with the hash of every Commit a read of it gave, so that the collector

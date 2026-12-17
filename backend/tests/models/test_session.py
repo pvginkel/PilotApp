@@ -448,7 +448,7 @@ class TestTurn:
 
 
 class TestHold:
-    """DB §2.5, Hold; assertions 360 to 362 and 559."""
+    """DB Usage, Hold; assertions 360 to 362 and 559."""
 
     def test_a_hold_keeps_its_session_its_kind_and_its_period(
         self, session: DbSession, project_session: Session

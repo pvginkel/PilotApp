@@ -44,10 +44,11 @@ as. A publication writes under the Prices' turn, so that a load of the price
 file prices every Call written before it.
 
 A Call is written with its other caches too, its wait, whether it is a
-rewind, a cache miss or past the cache's lifetime, and the Launch it was
-made in, and its Transcript with its first and its last Call's time
-(`call_caches`; DB §7.4). A main thread's publication leaves each Call of
-its sub-agents' threads in the Launch that holds it.
+rewind, a cache miss or past the cache's lifetime, and the Launch it was made
+in, and its Transcript with its first and its last Call's time (`call_caches`;
+`design/database/physical-appendix.md`, Derived caches). A main thread's
+publication leaves each Call of its sub-agents' threads in the Launch that
+holds it.
 
 A call's labelling replaces every label Pilot holds of the Transcript, in the
 same transaction as its facts (`label_write`; DB decision 81, assertion 561),
@@ -66,8 +67,9 @@ it (F152.2, F152.6).
 
 A Tool Call is written with the commits it made, each held at once with its
 Repository, its subject and its hash as the call showed it and no lines, and
-with its file edits (`commit_write`; DB §2.9): facts of the Tool Call, which
-go with it, but for what a read of its Repository gave a Commit, which stays.
+with its file edits (`commit_write`; DB Tests, builds and commits): facts of
+the Tool Call, which go with it, but for what a read of its Repository gave a
+Commit, which stays.
 
 A main thread whose labelling names a group is adopted by the group's adopted
 Project, which the call makes where Pilot has none (`adoption_service`;

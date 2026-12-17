@@ -17,7 +17,7 @@ the grants (F21.6): the action stays open and Pilot's until its `done`."""
 
 
 class BlockKind(StrEnum):
-    """The grammar's block kinds; their values are Block Kind's (DB §2.4)."""
+    """The grammar's block kinds; their values are Block Kind's (DB Blocks)."""
 
     DECISION = "decision"
     QUESTION = "question"

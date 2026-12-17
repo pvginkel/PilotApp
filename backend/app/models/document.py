@@ -1,7 +1,8 @@
-"""Document and Document Version (DB §2.2).
+"""Document and Document Version (DB Documents).
 
 A document's texts are `text` with `lz4` compression, which the revision sets
-and these models cannot carry (DB §7.1).
+and these models cannot carry (`design/database/physical-appendix.md`,
+Conventions).
 """
 
 import uuid
@@ -35,10 +36,11 @@ class Document(db.Model):  # type: ignore[name-defined]
     """A Markdown file of a Project's tree whose content the record holds.
 
     Every Document is a Prose Item or a Project Document (DB assertion 148),
-    both kept here (DB §7.3): a Prose Item's `id` is its Item's, and its
-    `summary` a cache of the published text (DB §7.4); a Project Document has
-    `project_id` and `role_code` and none of the Prose Item's columns.
-    `ask_category_code` is a label: the category of the asks it puts.
+    both kept here (`design/database/physical-appendix.md`, Subtypes): a Prose
+    Item's `id` is its Item's, and its `summary` a cache of the published text
+    (`design/database/physical-appendix.md`, Derived caches); a Project
+    Document has `project_id` and `role_code` and none of the Prose Item's
+    columns. `ask_category_code` is a label: the category of the asks it puts.
     """
 
     __tablename__ = "documents"

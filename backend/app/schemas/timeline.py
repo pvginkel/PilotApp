@@ -36,7 +36,7 @@ ItemKindCode = Literal[
     "timed_wait",
     "debrief_notice",
 ]
-"""Item Kind's codes (DB §2.4)."""
+"""Item Kind's codes (DB Items)."""
 
 
 class HeldReason(StrEnum):
@@ -134,7 +134,7 @@ ItemForm = Literal["prose", "work", "wait", "debrief_notice"]
 DoneCauseCode = Literal[
     "answered", "marked", "settled", "turn_ended", "finished", "cancelled", "withdrawn"
 ]
-"""Done Cause's codes (DB §2.4)."""
+"""Done Cause's codes (DB Items)."""
 
 
 class UserSchema(BaseModel):

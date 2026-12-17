@@ -1,8 +1,8 @@
 """The Files with no class.
 
-Slice 052 (DB §2.9, File's `class?`): `ix_files_unclassed`, the Files the
-labeller has not classed, which a collector asks for at every walk, so that a
-walk where none waits reads no File (F158.5).
+Slice 052 (DB Tests, builds and commits, File's `class?`):
+`ix_files_unclassed`, the Files the labeller has not classed, which a collector
+asks for at every walk, so that a walk where none waits reads no File (F158.5).
 
 Revision ID: 0060
 Revises: 0059

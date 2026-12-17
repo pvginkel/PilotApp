@@ -1,10 +1,12 @@
-"""Transcript, Launch, Prompt, Hook Run, Compaction and Walk (DB §2.6), with
-Repository (§2.9) and the reference entities that classify them (§2.11): a
-conversation's facts as a collector's publication gives them (DB decisions 79
-and 81), and the end of the collector's pass that published them.
+"""Transcript, Launch, Prompt, Hook Run, Compaction and Walk, with the
+reference entities that classify them (DB Transcripts and Launches), and
+Repository (DB Tests, builds and commits): a conversation's facts as a
+collector's publication gives them (DB decisions 79 and 81), and the end of the
+collector's pass that published them.
 
 The reference entities here are the collector's: a row is written when a
-publication first names its code, and no revision writes one (DB §7.2).
+publication first names its code, and no revision writes one
+(`design/database/physical-appendix.md`, Enum or table).
 """
 
 import uuid
@@ -80,14 +82,15 @@ class Transcript(db.Model):  # type: ignore[name-defined]
     its labels, held whole, and `records_stamp` the stamp the labeller handed
     back with them, of all it read for them besides the file (DB decision
     81.3); a stamp is handed back with labels alone. `first_call_at` and
-    `last_call_at` are the `completed_at` of its first and of its last Call
-    by `position`, none while it has no Call (DB §7.4). That a thread's main
-    has no `agent_id` (DB 534), that its spawning call lies under that main
-    (DB 535), that an adopted Transcript's Project is `adopted` and no
+    `last_call_at` are the `completed_at` of its first and of its last Call by
+    `position`, none while it has no Call
+    (`design/database/physical-appendix.md`, Derived caches). That a thread's
+    main has no `agent_id` (DB 534), that its spawning call lies under that
+    main (DB 535), that an adopted Transcript's Project is `adopted` and no
     Launch of it is run by a Session (DB 539), and that `read_under_id` and
-    `labelled_under_id` are versions of the collector's and of the
-    labeller's Component are the publication's and the placement's to keep:
-    no key reaches them.
+    `labelled_under_id` are versions of the collector's and of the labeller's
+    Component are the publication's and the placement's to keep: no key reaches
+    them.
     """
 
     __tablename__ = "transcripts"
@@ -123,7 +126,7 @@ class Transcript(db.Model):  # type: ignore[name-defined]
             "replayed_size >= 0 AND replayed_size <= file_size",
             name="ck_transcripts_replayed_size",
         ),
-        # The group is named on a main thread (DB §2.6).
+        # The group is named on a main thread (DB Transcripts).
         CheckConstraint(
             "agent_id IS NULL OR adopted_project_id IS NULL",
             name="ck_transcripts_adopted_project",

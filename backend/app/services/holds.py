@@ -1,4 +1,4 @@
-"""A Session's Holds (DB §2.5, Hold; assertions 360 to 362 and 559): the
+"""A Session's Holds (DB Usage, Hold; assertions 360 to 362 and 559): the
 record of what Pilot kept one Session from.
 
 A Hold is one period in which Pilot kept a Session from running for one

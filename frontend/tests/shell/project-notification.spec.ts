@@ -1,5 +1,5 @@
 /**
- * A member's notifications (F94, F147; `database.md` assertions 226, 313 and 314): each item that
+ * A member's notifications (F94, F147; DB 226, 313 and 314): each item that
  * waits on the person is pushed to their browser as a notification of its own, under the item's
  * id and at its full link (F94.2), alerting, whether or not a page of theirs is open, the project's page
  * included. A push their browser took writes the item's sighting, and a page writes none. The

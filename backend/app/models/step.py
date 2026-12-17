@@ -1,8 +1,9 @@
-"""Step Transcript and Step Timing (DB §2.5), with Step Kind (§2.11): what a
-run's published steps leave beside its list (DB decision 79).
+"""Step Transcript and Step Timing, with Step Kind (DB Progress and the
+debrief): what a run's published steps leave beside its list (DB decision 79).
 
 Step Kind is the workflow's: a row is written when a publication first names
-its code, and no revision writes one (DB §7.2).
+its code, and no revision writes one (`design/database/physical-appendix.md`,
+Enum or table).
 """
 
 import uuid

@@ -413,7 +413,7 @@ class ServiceContainer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.usage_watcher())
     # The Quota Weeks, brought to the reset each reading recorded names (DB
-    # §2.5); built at startup so that it hears the first.
+    # Usage); built at startup so that it hears the first.
     quota_week_service = providers.Singleton(
         QuotaWeekService, container=__self__, usage_service=usage_service
     )

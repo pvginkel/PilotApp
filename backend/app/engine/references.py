@@ -1,5 +1,6 @@
-"""The rows of the reference tables the reads look up (DB §2.4), kept for
-the process's life, each read on its code's first lookup.
+"""The rows of the reference tables the reads look up (DB's reference entities,
+each in its area), kept for the process's life, each read on its code's first
+lookup.
 
 A revision is the one place a reference row is added or changed
 (`app/models/reference.py`), and the backend starts once its revision is

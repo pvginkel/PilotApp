@@ -1552,7 +1552,8 @@ class BriefService:
             .where(PlanNoteReference.plan_note_id.in_([note.id for note in notes]))
             .order_by(Block.id)
         ):
-            # A Block is of its Document's published text (DB §7.4).
+            # A Block is of its Document's published text
+            # (`design/database/physical-appendix.md`, Derived caches).
             assert text is not None
             if item_id not in parsed:
                 parsed[item_id] = dsl.parse(text)

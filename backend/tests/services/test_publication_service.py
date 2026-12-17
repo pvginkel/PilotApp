@@ -1,8 +1,8 @@
-"""A publication of a transcript, whole or appended, written into the
-record: its Launches with their versions, its Prompts with their Hook Runs,
-its Compactions and its Calls with their tokens, Tool Calls, Events and
-Context Parts (F152.3, F152.4, F152.15; DB decisions 79 and 81, the
-assertions of §4.31 and §4.33).
+"""A publication of a transcript, whole or appended, written into the record:
+its Launches with their versions, its Prompts with their Hook Runs, its
+Compactions and its Calls with their tokens, Tool Calls, Events and Context
+Parts (F152.3, F152.4, F152.15; DB decisions 79 and 81, the assertions of DB
+Transcripts, Launches and Calls).
 
 The rule that protects the most: a publication writes only the rows that
 differ, and a row keeps its identity wherever the call names the same fact
@@ -11,10 +11,11 @@ that (`TestRewritten`; F152.17, decision 81 point 4). An appended call
 writes from its boundary on alone (`TestAppended`), and one that does not
 continue what Pilot holds is refused whole (`TestNotAppendable`). The rows a
 replay at rest writes are logged (`TestReplayedAtRest`; F152.16, decision 81
-point 2). A Launch a Turn of Pilot's started stands under its Session and
-Turn (`TestRan`). A Call is written with its caches, its Transcript with its
-first and its last Call's time (`TestCaches`; DB §7.4). What Pilot holds is
-handed to a walk as its inventory (`TestInventory`; F152.2)."""
+point 2). A Launch a Turn of Pilot's started stands under its Session and Turn
+(`TestRan`). A Call is written with its caches, its Transcript with its first
+and its last Call's time (`TestCaches`; `design/database/physical-appendix.md`,
+Derived caches). What Pilot holds is handed to a walk as its inventory
+(`TestInventory`; F152.2)."""
 
 import logging
 from datetime import UTC, datetime, timedelta, timezone
@@ -3471,7 +3472,8 @@ class TestRan:
 
 class TestCaches:
     """A Call is written with its derived caches and its Transcript with its
-    first and its last Call's time (DB §7.4; decision 79.14)."""
+    first and its last Call's time (DB decision 79.14;
+    `design/database/physical-appendix.md`, Derived caches)."""
 
     def test_each_call_is_written_with_its_caches(
         self, session: DbSession, publications: PublicationService

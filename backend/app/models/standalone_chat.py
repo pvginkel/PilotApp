@@ -1,8 +1,8 @@
-"""Standalone Chat and Standalone Chat Run (DB §2.3), and Standalone Chat Read
-(DB §2.1): Chat's chats, on no project (DB decisions 93 and 94).
+"""Standalone Chat, Standalone Chat Run and Standalone Chat Read (DB Standalone
+chats): Chat's chats, on no project (DB decisions 93 and 94).
 
-`standalone_chat_runs` is the extension table keyed by its Session's id (DB
-§7.3).
+`standalone_chat_runs` is the extension table keyed by its Session's id
+(`design/database/physical-appendix.md`, Subtypes).
 """
 
 import uuid
@@ -80,8 +80,8 @@ class StandaloneChatRun(db.Model):  # type: ignore[name-defined]
     started it until it closes, once (DB 667, 675).
 
     `session_kind_code` is its Session's, carried so that the key reaches a
-    `standalone` Session, which has no Project for the key the other
-    extension tables use (DB §7.3).
+    `standalone` Session, which has no Project for the key the other extension
+    tables use (`design/database/physical-appendix.md`, Subtypes).
     """
 
     __tablename__ = "standalone_chat_runs"

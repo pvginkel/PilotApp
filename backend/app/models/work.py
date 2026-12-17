@@ -1,9 +1,10 @@
-"""Work (DB §2.2), the subtype of Item and of Session, Claim Assignment,
+"""Work (DB Work), the subtype of Item and of Session; Claim Assignment,
 Progress Step and Debrief Entry, characteristics of Work, Research Assignment,
-and Clarification Run, a role of a Work (DB §2.3).
+and Clarification Run, a role of a Work (DB Claims, research and clarification,
+and DB Progress and the debrief).
 
 `work` is the extension table keyed by the id a Work's Item and Session share
-(DB §7.3).
+(`design/database/physical-appendix.md`, Subtypes).
 """
 
 import uuid
@@ -107,7 +108,7 @@ class Work(db.Model):  # type: ignore[name-defined]
             " AND (trigger_note_id IS NULL OR trigger_item_id IS NULL)",
             name="ck_work_trigger_note",
         ),
-        # A job runs in the store, placed in no repository (DB §2.2).
+        # A job runs in the store, placed in no repository (DB Work).
         CheckConstraint(
             "session_kind_code = 'work' OR repo IS NULL", name="ck_work_repo"
         ),
@@ -157,8 +158,8 @@ class Work(db.Model):  # type: ignore[name-defined]
             " AND debrief_completes IS NOT NULL))",
             name="ck_work_debrief_notice",
         ),
-        # A completing Work's done reads its subject's uncarried debriefs (DB
-        # §7.6).
+        # A completing Work's done reads its subject's uncarried debriefs
+        # (`design/database/physical-appendix.md`, Indexes worth naming).
         Index(
             "ix_work_debrief_uncarried",
             "project_id",

@@ -1,4 +1,4 @@
-"""Push Subscription (DB §2.1; DB decision 74)."""
+"""Push Subscription (DB People; DB decision 74)."""
 
 import uuid
 from datetime import datetime

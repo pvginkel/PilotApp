@@ -1,5 +1,5 @@
 /**
- * A device's notifications (F94.1 to F94.3, F142; `database.md` assertion 642): the service worker
+ * A device's notifications (F94.1 to F94.3, F142; DB 642): the service worker
  * shows each push under its `tag`, alerting, with Pilot's logo, and before it shows closes every
  * notification on the device that is not on the push's list of what may stand and was pushed before
  * that list was read. A page of Pilot closes the same by what may stand as it reads it: when it

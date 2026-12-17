@@ -1,10 +1,11 @@
-"""Wait (DB §2.2), the subtype of Item, with its two kinds, Card Wait and
+"""Wait (DB Waits), the subtype of Item, with its two kinds, Card Wait and
 Timed Wait; Wait Firing, a characteristic of Wait; and Card Transition, a
 kernel (DB decision 46).
 
-`waits` is the extension table keyed by its Item's id, both kinds in one
-table: a Timed Wait's `due_at`, and a Card Wait's Watched Cards and Watched
-States folded into `cards` and `states` (DB §7.3).
+`waits` is the extension table keyed by its Item's id, both kinds in one table:
+a Timed Wait's `due_at`, and a Card Wait's Watched Cards and Watched States
+folded into `cards` and `states` (`design/database/physical-appendix.md`,
+Subtypes).
 """
 
 import uuid
@@ -63,9 +64,11 @@ class Wait(db.Model):  # type: ignore[name-defined]
         ),
         # The waits' timer reads the timed waits; a partial index reads no
         # other table, so the item's openness and its `due` firing are the
-        # query's (DB §7.6).
+        # query's (`design/database/physical-appendix.md`, Indexes worth
+        # naming).
         Index("ix_waits_due_at", "due_at", postgresql_where=text("due_at IS NOT NULL")),
-        # The match reads the card waits by card (DB §7.6).
+        # The match reads the card waits by card
+        # (`design/database/physical-appendix.md`, Indexes worth naming).
         Index(
             "ix_waits_cards",
             "cards",
@@ -137,7 +140,8 @@ class WaitFiring(db.Model):  # type: ignore[name-defined]
             unique=True,
             postgresql_where=text("transition_id IS NOT NULL"),
         ),
-        # The batcher reads the pending firings (DB §7.6).
+        # The batcher reads the pending firings
+        # (`design/database/physical-appendix.md`, Indexes worth naming).
         Index(
             "ix_wait_firings_pending",
             "wait_id",

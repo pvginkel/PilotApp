@@ -1,11 +1,13 @@
 """Saved View, View Star, Dimension Favourite, Quick Filter and Custom Ratio
-(DB §2.10): what the analysis dashboard stores, the views, quick filters and
-ratios everyone shares and a person's favourites (DB decisions 79 and 80).
+(DB The stored configuration): what the analysis dashboard stores, the views,
+quick filters and ratios everyone shares and a person's favourites (DB
+decisions 79 and 80).
 
-A stored expression is one value, kept as the query engine writes it and
-read whole (DB §7.7): a Saved View's `state`, a Quick Filter's `condition`
-and a Custom Ratio's two measures. A key one names that is gone is dropped
-where it is read, never here.
+A stored expression is one value, kept as the query engine writes it and read
+whole (`design/database/physical-appendix.md`, The analysis dashboard's
+tables): a Saved View's `state`, a Quick Filter's `condition` and a Custom
+Ratio's two measures. A key one names that is gone is dropped where it is read,
+never here.
 """
 
 import uuid

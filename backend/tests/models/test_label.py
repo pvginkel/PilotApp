@@ -1,6 +1,6 @@
 """Work Unit, Work Unit Measure, Segment, Rule Breach, Test Suite, Test, Test
-Run, Test Failure, CI Build and CI Wait: what a row of the labels must hold
-(DB §2.8, §2.9; the assertions of §4.31)."""
+Run, Test Failure, CI Build and CI Wait: what a row of the labels must hold (DB
+Work units and value, and Tests, builds and commits, with their assertions)."""
 
 import uuid
 from datetime import timedelta

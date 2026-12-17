@@ -21,7 +21,7 @@ items, a conversation's calls").
   with the call's columns, its events with their details and whether the
   view's window and scope hold it. *Took* runs from a Call's sending to its
   completion, none where it has no sending time; *Waited* is the record's
-  (DB §2.7, Call, `waited_seconds`).
+  (DB Calls, Call, `waited_seconds`).
 - Times are instants, which the page writes.
 """
 

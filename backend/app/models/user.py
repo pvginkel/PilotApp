@@ -1,4 +1,4 @@
-"""User (DB §2.1)."""
+"""User (DB People)."""
 
 import uuid
 from datetime import datetime

@@ -1,4 +1,4 @@
-"""Quota Overrule (DB §2.1; decision 66): a person's lift of the week's usage
+"""Quota Overrule (DB Usage; decision 66): a person's lift of the week's usage
 halt to a new target."""
 
 import uuid

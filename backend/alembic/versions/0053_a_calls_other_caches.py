@@ -1,11 +1,12 @@
 """A Call's other caches, a Transcript's first and last Call's time, and the
 Step Transcripts by the conversation they name.
 
-Slice 053 (DB §2.7, Call; §7.4; decisions 79.7 and 79.14; assertions 538,
-543 and 546): on `calls` the derived caches `waited_seconds`, `rewind`,
-`cache_miss`, `past_ttl` and `launch_id`, the Launch it was made in; on
-`transcripts` `first_call_at` and `last_call_at`; and the index a placement
-reads the Step Transcripts of one conversation through.
+Slice 053 (DB Calls, Call; decisions 79.7 and 79.14; assertions 538, 543 and
+546; `design/database/physical-appendix.md`, Derived caches): on `calls` the
+derived caches `waited_seconds`, `rewind`, `cache_miss`, `past_ttl` and
+`launch_id`, the Launch it was made in; on `transcripts` `first_call_at` and
+`last_call_at`; and the index a placement reads the Step Transcripts of one
+conversation through.
 
 No cache is derived here: the step that follows the revisions derives them
 for every Call stored with none, and gives those Calls' Transcripts their

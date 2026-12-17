@@ -1,9 +1,9 @@
 """A Store Update's act, and `reset_at` renamed `acted_at`.
 
 Slice 074, P3 (DB decision 89; assertions 646 and 647): Store Update Act, an
-enum (DB §7.2), and `store_updates.act_code`. Every update made until now was
-a reset, the only act there was. `reset_at` is the act's return, whichever
-the act.
+enum (`design/database/physical-appendix.md`, Enum or table), and
+`store_updates.act_code`. Every update made until now was a reset, the only act
+there was. `reset_at` is the act's return, whichever the act.
 
 Revision ID: 0072
 Revises: 0071

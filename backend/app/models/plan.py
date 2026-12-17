@@ -1,4 +1,4 @@
-"""Plan Task, Plan Note (DB §2.1) and Plan Note Reference (DB §2.2).
+"""Plan Task, Plan Note and Plan Note Reference (DB The plan).
 
 The plan's rows; `plan.json` is their file.
 """

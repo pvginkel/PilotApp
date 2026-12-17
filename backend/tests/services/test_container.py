@@ -731,7 +731,7 @@ class TestHardStopWiring:
     ) -> None:
         """The fleet stream's reading, the watcher's decision, the start
         service's loop: the work item stopped, its nudge owed (F135.6), and
-        held by the week's halt from its stop (DB §2.5, Hold)."""
+        held by the week's halt from its stop (DB Usage, Hold)."""
         container = committed_app.container
         container.app_config.override(
             AppSettings(

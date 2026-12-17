@@ -1,4 +1,4 @@
-"""Pilot Note and Send Alert (DB §2.2; DB decision 84)."""
+"""Pilot Note and Send Alert (DB Blocks; DB decision 84)."""
 
 import uuid
 from datetime import datetime

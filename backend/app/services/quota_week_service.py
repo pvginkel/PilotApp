@@ -1,4 +1,4 @@
-"""The Quota Weeks, written from the usage readings (DB §2.5, Quota Week;
+"""The Quota Weeks, written from the usage readings (DB Usage, Quota Week;
 decision 79.26; assertion 550).
 
 A Quota Week runs from one reset of the subscription's seven-day window to

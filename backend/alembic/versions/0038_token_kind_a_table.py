@@ -2,8 +2,9 @@
 
 Token Kind gains a fact about the category, the coarser kind a finer one is
 part of, and so becomes a table; `cache_write_5m` and `cache_write_1h` are
-within `cache_write` (DB decision 79.5, §7.2, assertions 425, 426 and 547). A
-Turn's Token Counts keep their rows and their four kinds.
+within `cache_write` (DB decision 79.5, assertions 425, 426 and 547;
+`design/database/physical-appendix.md`, Enum or table). A Turn's Token Counts
+keep their rows and their four kinds.
 
 Revision ID: 0038
 Revises: 0037

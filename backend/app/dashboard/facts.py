@@ -399,7 +399,7 @@ assert tuple(kind.code for kind in OCCURRENCES) == RECORDED_ELSEWHERE
 # A main thread on no project (DB 540), a Session's on no project among
 # them, with the start of its sitting: the first Call of the earliest such
 # thread a chain of gaps under `:gap` seconds links it to, each gap from the
-# last Call of the threads before to the next one's first (DB §2.6,
+# last Call of the threads before to the next one's first (DB Transcripts,
 # Transcript, `sitting_started_at`).
 _SITTING = """
 SELECT loose.id, max(loose.first_call_at) FILTER (WHERE loose.opens) OVER (

@@ -1,8 +1,8 @@
 """Turns and Session Records.
 
-DB §2.3's Turn and Session Record, and Session's `current_line`; DB §2.4's
-Record Kind in place of the first revision's `line_kind`, which decision 49
-replaced before anything used it.
+Turn (DB Turns), Session Record and Session's `current_line` (DB Sessions);
+Record Kind (DB Sessions) in place of the first revision's `line_kind`, which
+decision 49 replaced before anything used it.
 
 Revision ID: 0003
 Revises: 0002

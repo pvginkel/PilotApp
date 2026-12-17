@@ -1,11 +1,13 @@
 """The labeller's vocabularies.
 
-Slice 052 (DB §2.11, "the labeller's"; decisions 79.12 and 79.40, assertion
+Slice 052 (the labeller's reference entities of DB Work units and value, Calls,
+Tests, builds and commits, and Documents; decisions 79.12 and 79.40, assertion
 585): a table per reference entity of the labeller's, its code, its name, its
 line and its place in its list, with the fact about its category where it has
-one; Work Unit Kind Nesting (§2.8); and Event Kind and Context Part Kind
-taking the labeller's values beside the collector's, with their line and
-their place. No revision writes a row: a collector's declaration does.
+one; Work Unit Kind Nesting (DB Work units and value); and Event Kind and
+Context Part Kind taking the labeller's values beside the collector's, with
+their line and their place. No revision writes a row: a collector's declaration
+does.
 
 Revision ID: 0057
 Revises: 0056

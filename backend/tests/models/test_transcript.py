@@ -1,6 +1,6 @@
-"""Transcript, Launch, Launch Component, Prompt, Hook Run, Compaction and
-Walk, with Repository and Component Version: what a row must hold (DB §2.6;
-the assertions of §4.31 and §4.33)."""
+"""Transcript, Launch, Launch Component, Prompt, Hook Run, Compaction and Walk,
+with Repository and Component Version: what a row must hold (DB Transcripts and
+Launches, with their assertions)."""
 
 import uuid
 from datetime import timedelta
@@ -307,7 +307,7 @@ class TestTranscript:
     def test_only_a_main_thread_is_adopted(
         self, session: DbSession, collector: ComponentVersion, service_user: User
     ) -> None:
-        """DB §2.6: the group is a main thread's label."""
+        """DB Transcripts: the group is a main thread's label."""
         project = adopted_project(session, service_user)
         session.add(
             _thread(collector, agent_id=SUB_AGENT, adopted_project_id=project.id)
@@ -357,7 +357,7 @@ class TestTranscript:
     def test_it_holds_the_labellers_version_and_the_stamp_its_labels_came_with(
         self, session: DbSession, thread: Transcript
     ) -> None:
-        """DB §2.6: the labeller's own version, held whole (P-455)."""
+        """DB Transcripts: the labeller's own version, held whole (P-455)."""
         labeller = transcripts.component_version(session, "labeller", "1.2.0")
         thread.labelled_under_id = labeller.id
         thread.records_stamp = "1:9f2c41d07a"

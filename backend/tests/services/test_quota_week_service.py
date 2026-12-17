@@ -1,4 +1,4 @@
-"""The Quota Weeks as the usage readings write them (DB §2.5, Quota Week;
+"""The Quota Weeks as the usage readings write them (DB Usage, Quota Week;
 decision 79.26; assertion 550): the rule a reset is followed by, a week's
 label, the weeks the record holds, and the weeks stored after each reading
 recorded."""
@@ -87,8 +87,8 @@ class TestFollow:
     def test_a_reset_off_schedule_cuts_the_running_week_short_where_its_window_opened(
         self,
     ) -> None:
-        """DB §3's sample: week 45 cut short on Tuesday the 10th at 08:30,
-        week 46 running from there."""
+        """DB Usage, Sample instances: week 45 cut short on Tuesday the 10th at
+        08:30, week 46 running from there."""
         assert follow(RUNNING, _at(17, 8, 30)) == [
             Period(STARTS_AT, _at(10, 8, 30)),
             Period(_at(10, 8, 30), _at(17, 8, 30)),

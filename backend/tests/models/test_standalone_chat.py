@@ -1,5 +1,6 @@
 """Standalone Chat, Standalone Chat Run and Standalone Chat Read: what a row
-must hold (DB decisions 93 and 94; assertions 662 to 682; §7.3, §7.6)."""
+must hold (DB decisions 93 and 94; assertions 662 to 682;
+`design/database/physical-appendix.md`, Subtypes and Indexes worth naming)."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -193,7 +194,8 @@ class TestStandaloneChat:
     def test_its_kind_model_and_effort_are_on_their_lists(
         self, session: DbSession, column: str, value: str, enum: str
     ) -> None:
-        """DB 662, 664, 665: the lists are the record's (§2.4)."""
+        """DB 662, 664, 665: the lists are the record's (DB Standalone chats
+        and Turns)."""
         values = {
             "kind_code": "pilot",
             "model_code": "opus",
@@ -241,7 +243,8 @@ class TestStandaloneChatRun:
         project: Project,
     ) -> None:
         """The key reaches `sessions (id, kind_code)`, so a run is never
-        another subtype's Session (DB §7.3)."""
+        another subtype's Session (`design/database/physical-appendix.md`,
+        Subtypes)."""
         other = Session(
             project_id=project.id,
             environment_id=environment.id,

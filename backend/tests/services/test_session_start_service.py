@@ -5,9 +5,9 @@ is (DB Work, decision 3); the gate every start passes, the held start and its
 release (§13.4, §8.2; F141.5; DB 229, 230; V16, V24); the conversation of a run
 whose documents are all closed continued as a new work item (decision 44;
 F26.7, F65; DB 241); a usage halt's hard stop (F135.6; DB 269); the nudge
-owed to a work item the hard stop stopped or whose turn ended under a halt or
-a pause (F135.3, F141.3; DB 232); the Hold of each period a start is held
-(DB §2.5, Hold; 360 to 362, 559).
+owed to a work item the hard stop stopped or whose turn ended under a halt or a
+pause (F135.3, F141.3; DB 232); the Hold of each period a start is held (DB
+Usage, Hold; 360 to 362, 559).
 
 The start's write and its loop's run are on the test's session: the run is
 called as its loop calls it. `TestStartLoop` and `TestHeldLoop` run the loops
@@ -12141,9 +12141,8 @@ def _hard_stopped(
 
 
 class TestRestHoldOpens:
-    """A Session at rest that is owed its nudge is held while a usage halt,
-    its project's pause or a Store Update withholds the nudge (DB §2.5,
-    Hold)."""
+    """A Session at rest that is owed its nudge is held while a usage halt, its
+    project's pause or a Store Update withholds the nudge (DB Usage, Hold)."""
 
     def test_a_turn_ended_under_the_pause_is_held_by_it_from_its_end(
         self,

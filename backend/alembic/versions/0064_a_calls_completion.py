@@ -1,8 +1,9 @@
 """A Call's completion time, indexed.
 
-DB §7.6: `ix_calls_completed_at`, a plain B-tree on `calls (completed_at)`,
-for the dashboard's reads of the Call fact bounded in time, a quota week's
-among them, which otherwise read every Call.
+`design/database/physical-appendix.md`, Indexes worth naming:
+`ix_calls_completed_at`, a plain B-tree on `calls (completed_at)`, for the
+dashboard's reads of the Call fact bounded in time, a quota week's among them,
+which otherwise read every Call.
 
 Revision ID: 0064
 Revises: 0063

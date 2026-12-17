@@ -2,9 +2,10 @@
 
 Slice 029, P1: Project Member's notification columns, classified by
 Notification Priority (DB decision 51); User's `alarms` switch and Alarm, one
-per User and Condition (DB decision 55, Condition's values decision 66); the
-owed columns' indexes for the retries (DB §7.6). Pilot holds no Alarm (DB
-assertion 238): an Alarm's key carries its User's kind.
+per User and Condition (DB decision 70, Condition's values decision 66); the
+owed columns' indexes for the retries (`design/database/physical-appendix.md`,
+Indexes worth naming). Pilot holds no Alarm (DB assertion 238): an Alarm's key
+carries its User's kind.
 
 Revision ID: 0017
 Revises: 0016

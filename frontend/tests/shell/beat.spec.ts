@@ -1,5 +1,5 @@
 /**
- * A page's beat (F147; `database.md` assertion 312): while the page is visible and has had a key,
+ * A page's beat (F147; DB 312): while the page is visible and has had a key,
  * a pointer, a touch or a scroll in the last two minutes, it beats every thirty seconds and at once
  * when the project it shows changes, the project whose route it is on, by its id at each of its
  * addresses, none elsewhere and none while the dashboard shows (F160.5); hidden, or two minutes

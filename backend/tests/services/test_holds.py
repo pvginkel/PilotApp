@@ -1,4 +1,4 @@
-"""A Session's Holds as the gate's reads turn them (DB §2.5, Hold; assertions
+"""A Session's Holds as the gate's reads turn them (DB Usage, Hold; assertions
 360 to 362 and 559): one open at a time, of the kind of the gate's reason."""
 
 from datetime import UTC, datetime, timedelta

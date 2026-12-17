@@ -89,7 +89,8 @@ class AttachmentStore:
 
     def put(self, attachment: Attachment, content: bytes) -> None:
         """Keep `attachment`, a row not yet on the record, with `content` as
-        its bytes, and their size and sha256 (DB §7.4)."""
+        its bytes, and their size and sha256
+        (`design/database/physical-appendix.md`, Derived caches)."""
         attachment.content = content
         attachment.size = len(content)
         attachment.sha256 = hashlib.sha256(content).hexdigest()
@@ -110,7 +111,8 @@ class AttachmentStore:
 
 
 class AttachService:
-    """Files copied into the record, hung on an item (F36, DB §7.4)."""
+    """Files copied into the record, hung on an item (F36;
+    `design/database/physical-appendix.md`, Derived caches)."""
 
     def __init__(
         self,

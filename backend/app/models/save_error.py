@@ -1,4 +1,4 @@
-"""Save Error (DB §2.2): the faults held against an Environment's tree."""
+"""Save Error (DB Documents): the faults held against an Environment's tree."""
 
 from datetime import datetime
 

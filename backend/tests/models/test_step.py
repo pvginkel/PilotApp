@@ -1,5 +1,5 @@
-"""Step Kind, Step Transcript and Step Timing: what a row must hold (DB §2.5
-and §2.11; assertions 355 to 358, 562 to 565 and 572 to 574)."""
+"""Step Kind, Step Transcript and Step Timing: what a row must hold (DB
+Progress and the debrief; assertions 355 to 358, 562 to 565 and 572 to 574)."""
 
 import uuid
 from datetime import UTC, datetime

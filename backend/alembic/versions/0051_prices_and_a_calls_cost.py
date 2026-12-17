@@ -1,11 +1,11 @@
 """The Prices, a Model priced as another, and a Call's cost.
 
-Slice 053 (DB §2.7, Price and Call; §2.11, Model; decisions 79.14 and 79.22;
-assertions 547 to 549): `prices`, a rate per Model, Token Kind and context
-size from a moment on; `models.priced_as_code`, the Model whose Prices a
-Model takes where it has none of its own; and on `calls` the two derived
-caches `context_tokens`, which PostgreSQL derives for the Calls stored and
-every Call after them, and `cost`.
+Slice 053 (DB Calls, Price, Call and Model; decisions 79.14 and 79.22;
+assertions 547 to 549): `prices`, a rate per Model, Token Kind and context size
+from a moment on; `models.priced_as_code`, the Model whose Prices a Model takes
+where it has none of its own; and on `calls` the two derived caches
+`context_tokens`, which PostgreSQL derives for the Calls stored and every Call
+after them, and `cost`.
 
 No Price is written here and no Call is priced: the load of the price file
 that follows the revisions writes the Prices, gives each Model stored its

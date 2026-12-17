@@ -1,5 +1,6 @@
-"""A Call's derived caches beside its cost, and a Transcript's (DB §2.7,
-Call; §7.4; decision 79.14; assertions 543 and 546).
+"""A Call's derived caches beside its cost, and a Transcript's (DB Calls, Call;
+decision 79.14; assertions 543 and 546; `design/database/physical-appendix.md`,
+Derived caches).
 
 One statement says what a Call's are (`_DERIVED`), with *predecessor* the
 Call its `predecessor_id` names:

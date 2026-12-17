@@ -117,7 +117,7 @@ class TestRecord:
         project_session: models.Session,
         draft_document: Document,
     ) -> None:
-        """A draft's Block has no Item (DB §2.3, Effect)."""
+        """A draft's Block has no Item (DB Sessions, Effect)."""
         turn = _turn(session, project_session, 1)
         block = Block(
             document_id=draft_document.id,

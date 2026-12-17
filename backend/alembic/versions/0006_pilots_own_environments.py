@@ -1,8 +1,9 @@
 """Pilot's own environments.
 
 DB decision 56: Environment's `server_created_at`, `repo` and `delete_due_at`
-with the delete timer's and the take's indexes (DB §7.6); Work's `repo`; a
-Session's Environment none while its start is held (DB 107); Sync Outcome
+with the delete timer's and the take's indexes
+(`design/database/physical-appendix.md`, Indexes worth naming); Work's `repo`;
+a Session's Environment none while its start is held (DB 107); Sync Outcome
 struck with Repository Sync.
 
 Revision ID: 0006

@@ -1,5 +1,5 @@
-"""The Files Pilot holds, and the classes the labeller gives them: the
-calls' shapes (F158.5; DB §2.9, assertion 581).
+"""The Files Pilot holds, and the classes the labeller gives them: the calls'
+shapes (F158.5; DB Tests, builds and commits, assertion 581).
 
 A File is a Repository's and a path. Its class is the labeller's, from the
 Repository's name and the path alone, none until it is classed; a collector

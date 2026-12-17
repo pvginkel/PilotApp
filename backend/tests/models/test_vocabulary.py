@@ -1,5 +1,6 @@
 """The labeller's reference entities and Work Unit Kind Nesting: what a row
-must hold (DB §2.8, §2.11; decision 79.40, assertion 585)."""
+must hold (the labeller's reference entities of DB Work units and value, Calls,
+Tests, builds and commits, and Documents; decision 79.40, assertion 585)."""
 
 from typing import Any
 

@@ -1,6 +1,7 @@
-"""Chat (DB §2.3), the subtype of Session, and Chat Read (DB §2.1).
+"""Chat, the subtype of Session, and Chat Read (DB Chats).
 
-`chats` is the extension table keyed by its Session's id (DB §7.3).
+`chats` is the extension table keyed by its Session's id
+(`design/database/physical-appendix.md`, Subtypes).
 """
 
 import uuid

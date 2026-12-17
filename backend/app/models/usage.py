@@ -1,6 +1,6 @@
-"""Usage Reading and Window Share (DB §2.1; decision 67): the subscription's
-usage as KubeCoder's controller served it and Pilot received it. And Quota
-Week (DB §2.5; decision 79.26): the seven-day windows those readings name."""
+"""Usage Reading and Window Share (DB Usage; decision 67): the subscription's
+usage as KubeCoder's controller served it and Pilot received it. And Quota Week
+(DB Usage; decision 79.26): the seven-day windows those readings name."""
 
 from datetime import datetime
 

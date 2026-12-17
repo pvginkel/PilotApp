@@ -1,12 +1,12 @@
-"""Call, Tool Call, Event and Context Part (DB §2.7), with the reference
-entities that classify them (§2.11): what a Transcript asked of the model and
-what each request did, as a collector's publication gives it (DB decisions 79
-and 81).
+"""Call, Tool Call, Event and Context Part, with the reference entities that
+classify them (DB Calls): what a Transcript asked of the model and what each
+request did, as a collector's publication gives it (DB decisions 79 and 81).
 
 The reference entities here are the collector's: a row is written when a
-publication first names its code, and no revision writes one (DB §7.2). Event
-Kind and Context Part Kind hold the labeller's values beside them, and an
-Event and a Context Part the labeller gave stand beside the collector's.
+publication first names its code, and no revision writes one
+(`design/database/physical-appendix.md`, Enum or table). Event Kind and Context
+Part Kind hold the labeller's values beside them, and an Event and a Context
+Part the labeller gave stand beside the collector's.
 """
 
 import uuid
@@ -82,12 +82,13 @@ class Call(db.Model):  # type: ignore[name-defined]
     """A request a Transcript made to the model, with its response.
 
     Its Call Token Counts are the five `_tokens` columns named for a Token
-    Kind, one for each kind nothing is within (DB §7.7, 547);
+    Kind, one for each kind nothing is within (DB 547;
+    `design/database/physical-appendix.md`, The analysis dashboard's tables);
     `thinking_tokens` is a part of `output_tokens` and no kind. `position` is
     its place among its Transcript's Calls in the file's order, from 1. Its
     Prompt, its predecessor and its Compaction are its own Transcript's (DB
-    542, 545); that its predecessor has a lower `position` is the
-    publication's to keep.
+    542, 545); that its predecessor has a lower `position` is the publication's
+    to keep.
 
     `context_tokens` is the sum of its tokens of the input and cache kinds,
     which PostgreSQL derives. `cost` is its tokens of each kind at the Price
@@ -164,8 +165,10 @@ class Call(db.Model):  # type: ignore[name-defined]
         Index("ix_calls_underived", "id", postgresql_where=text("rewind IS NULL")),
         # Read when a Launch goes, to clear the Calls made in it.
         Index("ix_calls_launch_id", "launch_id"),
-        # Read by the dashboard's reads bounded in time (DB §7.6). A B-tree:
-        # the rows lie in no time order on disk, which a BRIN index needs.
+        # Read by the dashboard's reads bounded in time
+        # (`design/database/physical-appendix.md`, Indexes worth naming). A
+        # B-tree: the rows lie in no time order on disk, which a BRIN index
+        # needs.
         Index("ix_calls_completed_at", "completed_at"),
     )
 

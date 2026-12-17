@@ -1,7 +1,8 @@
-"""Work Unit, Work Unit Measure and Segment (DB §2.8), and Rule Breach, Test
-Suite, Test, Test Run, Test Failure, CI Build and CI Wait (§2.9): what the
-labeller recognised in a Transcript and in the run records, which Pilot holds
-as labels (DB decisions 79.23 and 81, assertion 561).
+"""Work Unit, Work Unit Measure and Segment (DB Work units and value), and Rule
+Breach, Test Suite, Test, Test Run, Test Failure, CI Build and CI Wait (DB
+Tests, builds and commits): what the labeller recognised in a Transcript and in
+the run records, which Pilot holds as labels (DB decisions 79.23 and 81,
+assertion 561).
 
 A Work Unit, a Test Suite, a Test and a CI Build are written by their keys
 and stay at a relabel: no one Transcript's labels own them. A Work Unit

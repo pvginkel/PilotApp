@@ -1,6 +1,6 @@
 """The Repositories as a collector reads them from its clones of the mirror,
-and the Files' classes as the labeller gives them (F152.11, F158.4, F158.5;
-DB §2.9, assertions 577, 578 and 581).
+and the Files' classes as the labeller gives them (F152.11, F158.4, F158.5; DB
+Tests, builds and commits, assertions 577, 578 and 581).
 
 Pilot is the cursor (F152.1): what a collector reads of a Repository's
 history next is decided by the Commits a read of it gave, which Pilot hands

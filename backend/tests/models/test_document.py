@@ -280,7 +280,8 @@ class TestDocumentVersion:
 
 class TestDocumentTextCompression:
     def test_a_documents_texts_are_lz4(self, session: DbSession) -> None:
-        """Set by the revision; the models cannot carry it (DB §7.1)."""
+        """Set by the revision; the models cannot carry it
+        (`design/database/physical-appendix.md`, Conventions)."""
         rows = session.execute(
             text(
                 "SELECT c.relname, a.attname, a.attcompression"

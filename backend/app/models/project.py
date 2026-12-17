@@ -1,4 +1,5 @@
-"""Project, Project Member and Project Transition (DB §2.1)."""
+"""Project and Project Transition (DB Projects), and Project Member (DB
+People)."""
 
 import uuid
 from datetime import datetime
@@ -33,7 +34,8 @@ class Project(db.Model):  # type: ignore[name-defined]
 
     `name` is a cache of the draft's title, rebuilt on every publish of the
     draft. `state_code`, `archived`, `autopilot`, `paused` and `unattended` are
-    caches of the Project Transitions, rebuilt with each (DB §7.4).
+    caches of the Project Transitions, rebuilt with each
+    (`design/database/physical-appendix.md`, Derived caches).
 
     An adopted Project stands for a group of slices run before Pilot, whose
     key is its `adopted_group`: born archived by its one `adopted` Project

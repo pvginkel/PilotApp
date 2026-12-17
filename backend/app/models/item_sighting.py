@@ -1,4 +1,4 @@
-"""Item Sighting (DB §2.1; DB decision 74)."""
+"""Item Sighting (DB People; DB decision 74)."""
 
 import uuid
 

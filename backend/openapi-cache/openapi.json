@@ -3414,7 +3414,7 @@
         "type": "string"
       },
       "ConditionsSchema.6c014b4.OverruleKind": {
-        "description": "A kind of way a person lifts the week's usage halt (DB §2.4; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
         "enum": [
           "allowance",
           "run_out"
@@ -21741,7 +21741,7 @@
         "type": "object"
       },
       "QuotaOverruleRequestSchema.72d99af.OverruleKind": {
-        "description": "A kind of way a person lifts the week's usage halt (DB §2.4; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
         "enum": [
           "allowance",
           "run_out"
@@ -21793,7 +21793,7 @@
         "type": "object"
       },
       "QuotaOverruleSchema.72d99af.OverruleKind": {
-        "description": "A kind of way a person lifts the week's usage halt (DB §2.4; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
         "enum": [
           "allowance",
           "run_out"
@@ -27877,7 +27877,7 @@
         "type": "object"
       },
       "StandaloneChatListSchema.10cbd67.ModelFamily": {
-        "description": "A kind of Claude model a person may pick for a chat, by the alias\n`claude --model` takes (DB §2.4). The menu's order is the list's own.",
+        "description": "A kind of Claude model a person may pick for a chat, by the alias\n`claude --model` takes (DB Turns). The menu's order is the list's own.",
         "enum": [
           "sonnet",
           "opus",
@@ -27887,7 +27887,7 @@
         "type": "string"
       },
       "StandaloneChatListSchema.10cbd67.ReasoningEffort": {
-        "description": "A kind of effort level `claude --effort` takes, in Claude Code's own\norder (DB §2.4).",
+        "description": "A kind of effort level `claude --effort` takes, in Claude Code's own\norder (DB Turns).",
         "enum": [
           "low",
           "medium",
@@ -28120,7 +28120,7 @@
         "type": "object"
       },
       "StandaloneChatOfferSchema.10cbd67.ModelFamily": {
-        "description": "A kind of Claude model a person may pick for a chat, by the alias\n`claude --model` takes (DB §2.4). The menu's order is the list's own.",
+        "description": "A kind of Claude model a person may pick for a chat, by the alias\n`claude --model` takes (DB Turns). The menu's order is the list's own.",
         "enum": [
           "sonnet",
           "opus",
@@ -28130,7 +28130,7 @@
         "type": "string"
       },
       "StandaloneChatOfferSchema.10cbd67.ReasoningEffort": {
-        "description": "A kind of effort level `claude --effort` takes, in Claude Code's own\norder (DB §2.4).",
+        "description": "A kind of effort level `claude --effort` takes, in Claude Code's own\norder (DB Turns).",
         "enum": [
           "low",
           "medium",
@@ -28669,7 +28669,7 @@
         "type": "object"
       },
       "StandaloneChatSchema.10cbd67.ModelFamily": {
-        "description": "A kind of Claude model a person may pick for a chat, by the alias\n`claude --model` takes (DB §2.4). The menu's order is the list's own.",
+        "description": "A kind of Claude model a person may pick for a chat, by the alias\n`claude --model` takes (DB Turns). The menu's order is the list's own.",
         "enum": [
           "sonnet",
           "opus",
@@ -28679,7 +28679,7 @@
         "type": "string"
       },
       "StandaloneChatSchema.10cbd67.ReasoningEffort": {
-        "description": "A kind of effort level `claude --effort` takes, in Claude Code's own\norder (DB §2.4).",
+        "description": "A kind of effort level `claude --effort` takes, in Claude Code's own\norder (DB Turns).",
         "enum": [
           "low",
           "medium",
