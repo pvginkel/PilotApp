@@ -23,7 +23,7 @@ from app.models.reference import (
     TurnCause,
     WorkTrigger,
 )
-from app.services.brief_service import PLAN_SKILL
+from app.services.brief_frame import PLAN_SKILL
 from app.services.container import ServiceContainer
 from app.services.handing import Sides
 from app.services.job_use import JobUse

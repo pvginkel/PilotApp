@@ -95,7 +95,8 @@ from app.services.environment_store import STORE_REPOSITORY, recorded_store
 from app.services.job_service import JobService
 from app.services.people_service import PeopleService
 from app.services.pilot_server import turn_running
-from app.services.pilot_store_service import JOB, Brain, PilotStoreService
+from app.services.pilot_store_brain import JOB, Brain
+from app.services.pilot_store_service import PilotStoreService
 from app.services.pilot_work_service import PilotWorkService, Worker
 from app.services.project_uses import project_id_of
 from app.services.scenario_service import HISTORY, ScenarioService

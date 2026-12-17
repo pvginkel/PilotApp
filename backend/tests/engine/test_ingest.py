@@ -61,7 +61,7 @@ from app.models.reference import (
 )
 from app.services.container import ServiceContainer
 from app.services.effect_service import EffectService
-from app.services.pilot_store_service import Brain
+from app.services.pilot_store_brain import Brain
 from tests.support.fake_sidecar import FakeSidecar, Put
 from tests.support.locks import in_thread
 from tests.support.starts import configured_starts

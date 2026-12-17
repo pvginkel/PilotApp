@@ -75,11 +75,9 @@ from app.services.controller_shapes import (
     ControllerUnreachable,
 )
 from app.services.pilot_server import token_hash
-from app.services.pilot_store_service import (
-    PASS_QUESTIONS_TOTAL,
-    Brain,
-    PilotStoreService,
-)
+from app.services.pilot_store_brain import Brain
+from app.services.pilot_store_notes import PASS_QUESTIONS_TOTAL
+from app.services.pilot_store_service import PilotStoreService
 from app.services.session_record_service import read_records
 from app.services.session_scope import GRANTS_FILE
 from app.services.session_start_service import SessionStartService

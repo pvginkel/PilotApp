@@ -81,7 +81,7 @@ from app.services.fake_controller_state import FinishOutcome
 from app.services.halt_file_service import HaltFileService
 from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import PilotServer, token_hash
-from app.services.pilot_store_service import Brain
+from app.services.pilot_store_brain import Brain
 from app.services.pilot_work_service import Worker
 from app.services.project_chat_use import ProjectChatUse
 from app.services.project_uses import project_folder
