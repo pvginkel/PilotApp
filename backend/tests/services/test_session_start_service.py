@@ -83,7 +83,7 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.schemas.pilot_work import ProgressStepSchema
-from app.schemas.timeline import HeldReason, StopCause
+from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.auth_service import AuthContext
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
@@ -124,7 +124,7 @@ from app.services.session_start_stops import HARD_STOP_KEY, PASS_STOPPED_KEY
 from app.services.start_gate import Held, WorkSlots, queued
 from app.services.store_update_service import stopped_by
 from app.services.supervisor import LoopHandle, LoopRun
-from app.services.timeline_service import work_status
+from app.services.timeline_status import work_status
 from app.services.turn_end_read_service import READ_JOB, TurnEndReadService
 from app.services.usage_halts import UsageHalts
 from app.services.write_back_service import WRITE_BACK_REFUSED, WriteBackService

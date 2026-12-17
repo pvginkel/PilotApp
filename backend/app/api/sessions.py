@@ -26,7 +26,7 @@ from app.schemas.session_schema import (
     SessionTurnSchema,
     SessionTurnsSchema,
 )
-from app.schemas.timeline import WorkSchema
+from app.schemas.timeline_work import WorkSchema
 from app.services.container import ServiceContainer
 from app.services.job_service import JobService
 from app.services.people_service import PeopleService

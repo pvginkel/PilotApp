@@ -46,13 +46,13 @@ from app.schemas.projects import (
     WorkItemEstimateSchema,
 )
 from app.schemas.timeline import (
-    EstimateSchema,
     IndexedItemSchema,
     ItemIndexQuerySchema,
     ItemIndexSchema,
     ProjectDocumentSchema,
     TimelineSchema,
 )
+from app.schemas.timeline_work import EstimateSchema
 from app.services.brief_service import Call
 from app.services.caller_environment_service import (
     CALLER_ENVIRONMENT_HEADER,

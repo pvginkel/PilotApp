@@ -50,7 +50,7 @@ from app.models.reference import (
     UsageWindow,
     UserKind,
 )
-from app.schemas.timeline import StopCause
+from app.schemas.timeline_work import StopCause
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerUnreachable, EnvironmentStatus

@@ -65,7 +65,7 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.schemas.pilot_store import AddItemRequestSchema
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
 from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
 from app.services.controller_outage import ControllerOutage

@@ -27,7 +27,7 @@ from app.models.reference import (
     RecordKind,
     SessionState,
 )
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_shapes import ControllerProblem, ControllerUnreachable

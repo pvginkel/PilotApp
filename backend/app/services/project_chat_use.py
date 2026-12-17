@@ -42,7 +42,7 @@ from app.models.reference import (
     RecordKind,
     TurnCause,
 )
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.brief_service import create_refused
 from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (

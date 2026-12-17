@@ -19,7 +19,7 @@ from app.engine.permalinks import UNTITLED, item_path, project_link
 from app.models import Document, Item, ItemKind, Project, ProjectMember, User
 from app.schemas.conditions import ConditionCode
 from app.services.permalink_service import PermalinkService
-from app.services.timeline_service import waiting, waiting_on
+from app.services.timeline_status import waiting, waiting_on
 from app.services.usage_halts import UsageHalts
 from app.services.web_push import Push, Standing
 from app.services.working_on_reading import Reading

@@ -21,7 +21,7 @@ from app.engine.paths import tree_path
 from app.engine.record import RecordService
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Block, Document, Item, Project
-from app.schemas.timeline import Doing
+from app.schemas.timeline_parts import Doing
 from app.services.auth_service import AuthContext
 from app.services.handing import hand_over, sides
 from app.services.people_service import PeopleService

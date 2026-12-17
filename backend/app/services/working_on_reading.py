@@ -39,7 +39,7 @@ from app.models import (
 )
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, WorkTrigger
-from app.schemas.timeline import Doing
+from app.schemas.timeline_parts import Doing
 from app.services.start_gate import WORK_KIND
 from app.services.store_update_service import stopped_for_unlifted
 

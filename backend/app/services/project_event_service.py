@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.engine.bus import EngineBus, EngineEvent, ProjectChanged, WorkMoved
 from app.services.every_person import tell_every_person
 from app.services.sse_connection_manager import SSEConnectionManager
-from app.services.timeline_service import work_status
+from app.services.timeline_status import work_status
 from app.utils.sender import current_sender
 
 if TYPE_CHECKING:

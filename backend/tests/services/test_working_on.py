@@ -27,7 +27,7 @@ from app.models.reference import SessionState, StoreUpdateAct, WorkTrigger
 from app.schemas.projects import ProjectStatus
 from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
-from app.services.timeline_service import Badge
+from app.services.timeline_status import Badge
 from app.services.working_on import (
     Cancel,
     Doing,

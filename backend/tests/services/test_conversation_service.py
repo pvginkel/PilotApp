@@ -43,7 +43,7 @@ from app.models.reference import (
     TurnCause,
     UserKind,
 )
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.caller_environment_service import CallerEnvironmentService
 from app.services.chat_close_service import ChatCloseService
 from app.services.chat_service import HANDBOOK_CHANGED_TOTAL, STORE_NOTIFICATION

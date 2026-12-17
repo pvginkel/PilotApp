@@ -66,20 +66,24 @@ from app.models.reference import (
 from app.schemas.pilot_work import ProgressStepRequestSchema, ProgressStepSchema
 from app.schemas.testing_record import InventedFileSchema, InventedProjectCreateSchema
 from app.schemas.timeline import (
-    AttachmentSchema,
-    AwaitedAskSchema,
-    BlockPartSchema,
     DebriefEntrySchema,
     DebriefSchema,
     DebriefSectionSchema,
+    ItemKindCode,
+)
+from app.schemas.timeline_parts import (
+    AttachmentSchema,
+    AwaitedAskSchema,
+    BlockPartSchema,
     DoneCauseCode,
+    PilotNoteSchema,
+    SendAlertSchema,
+)
+from app.schemas.timeline_work import (
     EstimateSchema,
     HeldReason,
-    ItemKindCode,
     LongerThanUsual,
-    PilotNoteSchema,
     RetriedSchema,
-    SendAlertSchema,
     StopCause,
 )
 from app.services.auth_service import AuthContext
@@ -91,7 +95,7 @@ from app.services.relay_service import ENVIRONMENT_STOPPED
 from app.services.session_record_service import SessionRecordService
 from app.services.start_gate import WorkSlots
 from app.services.step_estimate import StepEstimates, WorkEstimate
-from app.services.timeline_service import Badge, waiting_on_a_member, work_status
+from app.services.timeline_status import Badge, waiting_on_a_member, work_status
 from app.services.usage_halts import UsageHalts
 from app.services.wait_service import ReportedTransition
 from app.services.working_on_reading import Reading

@@ -60,7 +60,7 @@ from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
 from app.services.job_service import NEXT_TITLE
 from app.services.session_scope import STORE_REPO
-from app.services.timeline_service import waiting_on
+from app.services.timeline_status import waiting_on
 from app.services.working_on_reading import Reading
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.debriefs import give_debrief, pass_after, placed_notice

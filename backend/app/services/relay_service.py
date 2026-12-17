@@ -87,7 +87,7 @@ from app.models.reference import (
     SessionState,
     TurnCause,
 )
-from app.schemas.timeline import StopCause
+from app.schemas.timeline_work import StopCause
 from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,

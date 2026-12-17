@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from app.database import scoped_session
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
-from app.schemas.timeline import StopCause
+from app.schemas.timeline_work import StopCause
 from app.services.controller_shapes import ControllerEnvironment
 from app.services.environment_service import GONE
 from app.services.fleet_consumer import FleetConsumer

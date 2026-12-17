@@ -79,7 +79,7 @@ from app.schemas.standalone_chats import (
     StandaloneChatChange,
     StandaloneChatChangedSchema,
 )
-from app.schemas.timeline import HeldReason, StopCause
+from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.environment_person_start import DELETED

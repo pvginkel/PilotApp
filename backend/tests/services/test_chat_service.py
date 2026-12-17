@@ -49,7 +49,7 @@ from app.models.reference import (
     UserKind,
     VersionCause,
 )
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.auth_service import AuthContext
 from app.services.brief_service import QUOTED_HEADING, Call
 from app.services.chat_close_service import CLOSED, ChatCloseService

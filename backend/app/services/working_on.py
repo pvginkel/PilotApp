@@ -59,7 +59,7 @@ from app.engine.record_close import WITHDRAWN
 from app.models import Block, Document, Item, PilotNote, Work
 from app.models import Session as AgentSession
 from app.models.reference import WorkTrigger
-from app.schemas.timeline import Doing
+from app.schemas.timeline_parts import Doing
 from app.services.start_gate import WORK_KIND
 from app.services.working_on_reading import (
     PilotsWork,

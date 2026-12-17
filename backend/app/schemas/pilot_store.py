@@ -14,7 +14,7 @@ from pydantic import (
 )
 
 from app.engine.paths import DRAFT
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 
 Mark = Literal["done", "read", "reviewed"]
 """A mark `mark` makes (F86.3)."""

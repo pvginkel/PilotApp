@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import Session as AgentSession
 from app.models import Turn
 from app.models.reference import SessionState, TurnCause
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
 from app.services.session_use import Scope, SessionUse, SessionUses, TurnEnd
 

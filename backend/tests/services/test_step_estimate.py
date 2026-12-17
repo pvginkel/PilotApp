@@ -28,7 +28,7 @@ from app.models import (
     Work,
 )
 from app.models.reference import EnvironmentUse, ProgressState, SessionState, TurnCause
-from app.schemas.timeline import LongerThanUsual
+from app.schemas.timeline_work import LongerThanUsual
 from app.services.container import ServiceContainer
 from app.services.step_estimate import (
     RunFigures,

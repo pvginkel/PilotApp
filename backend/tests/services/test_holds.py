@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.models import Hold
 from app.models.reference import HoldKind
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.holds import KINDS, turn_hold
 from app.services.start_gate import Held
 

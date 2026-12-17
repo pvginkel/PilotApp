@@ -69,7 +69,7 @@ from app.models.reference import (
 )
 from app.schemas.projects import ProjectStatus
 from app.schemas.testing_record import InventedProjectCreateSchema
-from app.schemas.timeline import HeldReason, LongerThanUsual
+from app.schemas.timeline_work import HeldReason, LongerThanUsual
 from app.services.auth_service import AuthContext
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
@@ -95,7 +95,7 @@ from app.services.session_record_service import read_records
 from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
 from app.services.supervisor import LoopHandle
-from app.services.timeline_service import Badge
+from app.services.timeline_status import Badge
 from app.services.working_on_reading import Reading
 from app.utils import after_commit as after_commit_module
 from tests.support.adoption import FIRST_MENUS

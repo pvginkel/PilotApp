@@ -46,7 +46,7 @@ from statistics import fmean, median, quantiles
 from sqlalchemy.orm import Session
 
 from app.models.reference import ProgressState
-from app.schemas.timeline import LongerThanUsual
+from app.schemas.timeline_work import LongerThanUsual
 from app.services.step_estimate_read import _Read, _read, _Run, _Step, _Timing, _Timings
 
 FEW = 5

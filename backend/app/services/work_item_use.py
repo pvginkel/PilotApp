@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Project, Work
 from app.models import Session as AgentSession
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.handing import Sides
 from app.services.holds import turn_rest
 from app.services.project_turn_ends import came_back_empty, ended_at_wall, let_go

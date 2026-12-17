@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.models import Hold, Item, Project
 from app.models import Session as AgentSession
 from app.models.reference import HoldKind, ProjectState
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.session_use import SessionUse
 from app.services.start_gate import HALTS, Held, held_reason
 from app.services.store_update_service import unlifted

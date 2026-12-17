@@ -69,7 +69,7 @@ from sqlalchemy.orm import Session
 from app.models import Session as AgentSession
 from app.models import SessionKind, Turn
 from app.models.reference import CloseCause, RecordKind, Surface, TurnCause
-from app.schemas.timeline import HeldReason, StopCause
+from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.controller_shapes import ControllerProblem
 
 if TYPE_CHECKING:

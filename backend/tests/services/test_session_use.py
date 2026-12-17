@@ -13,7 +13,7 @@ from app.database import scoped_session
 from app.engine.bus import EngineEvent
 from app.models import Project, SessionKind, Turn
 from app.models.reference import RecordKind, SessionState, Surface
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
 from app.services.conversation_use import ConversationUse
 from app.services.job_use import JobUse

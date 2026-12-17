@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session, aliased
 from app.models import Item, Work
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, UsageWindow, WorkTrigger
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.utils.after_commit import after_commit
 
 CHAT_KIND = "chat"

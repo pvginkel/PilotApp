@@ -45,7 +45,7 @@ from app.models.reference import (
     UserKind,
     WorkTrigger,
 )
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
 from app.services.job_service import NEXT_TITLE, SETUP_TITLE, JobService
@@ -54,7 +54,7 @@ from app.services.session_scope import STORE_REPO, scoped_create
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import Held
 from app.services.supervisor import LoopHandle
-from app.services.timeline_service import work_status
+from app.services.timeline_status import work_status
 from app.services.wait_service import ReportedTransition
 from app.services.working_on import jobs_on
 from tests.support.environments import store_environment

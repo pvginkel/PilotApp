@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.models import Conversation
 from app.models import Session as AgentSession
 from app.models.reference import CloseCause, RecordKind
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.project_turn_ends import follow_up, let_go
 from app.services.project_uses import (
     BRAIN_GATE,

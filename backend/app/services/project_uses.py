@@ -26,7 +26,7 @@ from app.exceptions import RecordNotFoundException
 from app.models import Chat, Conversation, Project
 from app.models import Session as AgentSession
 from app.models.reference import CloseCause, ProjectState, RecordKind
-from app.schemas.timeline import HeldReason
+from app.schemas.timeline_work import HeldReason
 from app.services.handing import Sides, sides
 from app.services.session_scope import SESSION_VARIABLE
 from app.services.session_use import Box, Scope, kind_surface

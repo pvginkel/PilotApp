@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.reference import ProjectState, TaskStatus
 from app.schemas.chats import ChatMessageRequestSchema
-from app.schemas.timeline import EstimateSchema
+from app.schemas.timeline_work import EstimateSchema
 
 
 class ProjectStatus(StrEnum):

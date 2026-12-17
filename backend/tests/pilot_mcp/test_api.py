@@ -23,7 +23,8 @@ from app.schemas.repository_index import (
     RepositoryHolderSchema,
     RepositoryIndexSchema,
 )
-from app.schemas.timeline import HeldReason, ItemKindCode
+from app.schemas.timeline import ItemKindCode
+from app.schemas.timeline_work import HeldReason
 from pilot_mcp import api_projects, api_work_store
 from pilot_mcp.api import Caller, PilotProjectsApi, PilotStoreApi, PilotWorkApi
 from pilot_mcp.api_projects import (
