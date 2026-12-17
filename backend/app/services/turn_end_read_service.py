@@ -49,7 +49,8 @@ from sqlalchemy.orm import Session, aliased
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.documents import awaiting_read, awaits_read, listed
-from app.engine.record import CANCELLED, TURN_ENDED, ended_its_turn
+from app.engine.record_close import CANCELLED, TURN_ENDED
+from app.engine.record_work_items import ended_its_turn
 from app.models import Document, Item, Project
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind

@@ -21,7 +21,7 @@ from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.engine.paths import TIMELINE, tree_path
-from app.engine.record import ARCHIVED
+from app.engine.record_close import ARCHIVED
 from app.exceptions import InvalidOperationException
 from app.models import (
     CardTransition,

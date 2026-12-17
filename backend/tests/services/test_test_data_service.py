@@ -81,7 +81,7 @@ from app.services import test_data_service
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.environment_store import STORE_REPOSITORY, recorded_store
-from app.services.project_service import project_name
+from app.services.project_draft import project_name
 from app.services.scenario_service import HISTORY, HISTORY_DAYS
 from app.services.session_record_service import read_records
 from app.services.wait_service import ReportedTransition

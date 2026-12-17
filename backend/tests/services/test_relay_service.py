@@ -30,7 +30,7 @@ from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WorkMoved
 from app.engine.documents import DocumentService
 from app.engine.paths import TIMELINE, tree_path
-from app.engine.record import MARKED, TURN_ENDED
+from app.engine.record_close import MARKED, TURN_ENDED
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import (
     Block,

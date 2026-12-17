@@ -29,7 +29,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
-from app.engine.record import RecordService, closed_for_good
+from app.engine.record import RecordService
+from app.engine.record_close import closed_for_good
 from app.engine.views import ViewService
 from app.models import (
     Block,

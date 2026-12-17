@@ -24,9 +24,8 @@ from app import models
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved, WriteBackOwed
 from app.engine.paths import sha256_hex, tree_path
-from app.engine.record import (
-    RecordService,
-    autopilot_may_take,
+from app.engine.record import RecordService, autopilot_may_take
+from app.engine.record_close import (
     close_starts_work,
     owes_write_back,
     resume_message,

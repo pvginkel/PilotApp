@@ -74,7 +74,7 @@ from app.services.chat_service import (
     unbriefed,
 )
 from app.services.pilot_server import unheld_token_hash
-from app.services.project_service import project_name
+from app.services.project_draft import project_name
 from app.services.relay_send import Words
 from app.services.relay_service import RelayService
 from app.services.session_record_service import SessionRecordService

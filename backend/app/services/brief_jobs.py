@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.engine.documents import OPENING, REVIEW
 from app.engine.paths import draft_folder
-from app.engine.record import ANSWERED
+from app.engine.record_close import ANSWERED
 from app.engine.views import utc_time
 from app.models import (
     Block,

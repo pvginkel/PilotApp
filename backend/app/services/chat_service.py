@@ -81,7 +81,7 @@ from app.schemas.permalinks import ThingKind
 from app.services.brief_service import BriefService, Call
 from app.services.permalink_service import PermalinkService, Thing
 from app.services.pilot_server import unheld_token_hash
-from app.services.project_service import project_name
+from app.services.project_draft import project_name
 from app.services.relay_send import SEND_FAILED, Words
 from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_record_service import SessionRecordService, read_records

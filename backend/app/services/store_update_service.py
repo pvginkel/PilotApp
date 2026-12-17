@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from sqlalchemy import ColumnElement, Exists, and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session, aliased
 
-from app.engine.record import FINISHED
+from app.engine.record_close import FINISHED
 from app.exceptions import InvalidOperationException
 from app.models import Item, StoreUpdate, User
 from app.models import Session as AgentSession

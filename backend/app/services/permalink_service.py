@@ -36,7 +36,7 @@ from app.engine.permalinks import (
     read,
     task_path,
 )
-from app.engine.record import WORK
+from app.engine.record_work_items import WORK
 from app.models import (
     Attachment,
     Document,

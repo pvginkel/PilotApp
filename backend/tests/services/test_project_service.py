@@ -76,12 +76,14 @@ from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
 from app.services.handing import sides
 from app.services.job_service import SETUP_TITLE
-from app.services.project_service import (
+from app.services.project_draft import (
     ADOPTED_REFUSAL,
     ARCHIVED_REFUSAL,
     NO_SLUG_REFUSAL,
     NOTHING_DRAFTED_REFUSAL,
     WRITING_REFUSAL,
+)
+from app.services.project_service import (
     Activity,
     FinishedWith,
     PlanProgress,

@@ -30,7 +30,8 @@ from app.engine.documents import DocumentService, Registration
 from app.engine.ingest import Ingested, IngestService
 from app.engine.paths import tree_path
 from app.engine.plan import PlanService
-from app.engine.record import WORK, RecordService
+from app.engine.record import RecordService
+from app.engine.record_work_items import WORK
 from app.engine.tree import TreeService
 from app.engine.views import ViewService, utc_time
 from app.exceptions import (

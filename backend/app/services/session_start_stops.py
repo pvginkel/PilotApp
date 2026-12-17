@@ -14,7 +14,8 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
-from app.engine.record import ARCHIVED, close_refusal
+from app.engine.record_close import ARCHIVED
+from app.engine.record_work_items import close_refusal
 from app.exceptions import InvalidOperationException
 from app.models import (
     Chat,

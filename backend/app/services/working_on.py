@@ -61,7 +61,7 @@ from sqlalchemy.orm import QueryableAttribute, Session, aliased
 from app.engine import claims, researches
 from app.engine.claims import claimed
 from app.engine.documents import awaiting_read
-from app.engine.record import CANCELLED, TURN_ENDED, WITHDRAWN
+from app.engine.record_close import CANCELLED, TURN_ENDED, WITHDRAWN
 from app.models import (
     Block,
     ClarificationRun,

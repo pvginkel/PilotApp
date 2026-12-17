@@ -107,7 +107,7 @@ from app.schemas.testing_record import (
 from app.schemas.tracker_events import TrackerEventReplySchema
 from app.services.container import ServiceContainer
 from app.services.people_service import PeopleService
-from app.services.project_service import project_name
+from app.services.project_draft import project_name
 from app.services.scenario_service import SCENARIOS, ScenarioService
 from app.services.standalone_chat_service import StandaloneChatService
 from app.services.store_update_service import StoreUpdateService

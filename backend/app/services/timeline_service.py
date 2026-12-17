@@ -38,16 +38,15 @@ from app.engine.pilot_notes import (
     standing_alerts,
     standing_notes,
 )
-from app.engine.record import (
-    DEBRIEF_NOTICE,
+from app.engine.record import RecordService
+from app.engine.record_close import (
     MARKED,
     NOTICE,
     SETTLED,
     TURN_ENDED,
-    RecordService,
     close_starts_work,
-    waiting_on_documents,
 )
+from app.engine.record_work_items import DEBRIEF_NOTICE, waiting_on_documents
 from app.engine.references import Reason, References
 from app.exceptions import RecordNotFoundException
 from app.models import (

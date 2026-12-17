@@ -28,7 +28,7 @@ from app.models import Session as AgentSession
 from app.models.reference import StoreUpdateAct
 from app.services.environment_store import EnvironmentStore, recorded_store
 from app.services.job_service import retry_refusal
-from app.services.project_service import project_name
+from app.services.project_draft import project_name
 from app.services.store_update_service import stopped_by, utc_time
 
 POLL_SECONDS = 2.0

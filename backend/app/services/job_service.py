@@ -40,7 +40,8 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.engine.bus import EngineBus
-from app.engine.record import CANCELLED, WITHDRAWN, RecordService
+from app.engine.record import RecordService
+from app.engine.record_close import CANCELLED, WITHDRAWN
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Block, Document, Item, PilotNote, Project, User, Work
 from app.models import Session as AgentSession

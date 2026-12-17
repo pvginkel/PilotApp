@@ -26,7 +26,7 @@ from app.schemas.pilot_store import Mark
 from app.services.effect_service import Change, EffectLine
 from app.services.handing import hand_over, sides
 from app.services.pilot_store_brain import JOB, Brain, BrainLayer
-from app.services.project_service import project_name
+from app.services.project_draft import project_name
 from app.services.session_start_stops import PILOTS_OWN
 from app.services.working_on import in_flight
 

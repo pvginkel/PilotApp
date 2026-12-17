@@ -44,7 +44,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from app.engine.documents import DocumentService
-from app.engine.record import ARCHIVED, MARKED
+from app.engine.record_close import ARCHIVED, MARKED
 from app.engine.views import ViewService
 from app.exceptions import InvalidOperationException
 from app.models import CardTransition, Item, Project, User, Wait, WaitFiring, Work

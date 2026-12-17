@@ -10,7 +10,7 @@ from sqlalchemy import Select, literal, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
-from app.engine.record import done_refusal
+from app.engine.record_work_items import done_refusal
 from app.exceptions import InvalidOperationException
 from app.models import (
     Item,
