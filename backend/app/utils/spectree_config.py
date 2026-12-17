@@ -4,13 +4,16 @@ Spectree configuration with Pydantic v2 compatibility.
 
 import logging
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from flask import Flask
 from spectree import SecurityScheme, SecuritySchemeData, SpecTree
 from spectree.models import SecureType
 
 from app.consts import API_DESCRIPTION, API_TITLE
+
+if TYPE_CHECKING:
+    from app.services.auth_service import AuthService
 
 logger = logging.getLogger(__name__)
 
@@ -89,8 +92,6 @@ def annotate_openapi_security(app: Any) -> None:
     Args:
         app: The Flask application instance (App with container attribute)
     """
-    from app.services.auth_service import AuthService
-
     try:
         with app.app_context():
             auth_service: AuthService = app.container.auth_service()
@@ -98,36 +99,7 @@ def annotate_openapi_security(app: Any) -> None:
             # Build a role map: {openapi_path: {method: role_label}}
             # This is independent of Spectree's spec and works regardless
             # of global SpecTree instance state.
-            role_map: dict[str, dict[str, str]] = {}
-
-            for rule in app.url_map.iter_rules():
-                if not rule.rule.startswith("/api/"):
-                    continue
-
-                view_func = app.view_functions.get(rule.endpoint)
-                if view_func is None:
-                    continue
-
-                if getattr(view_func, "is_public", False):
-                    continue
-
-                openapi_path = _FLASK_PARAM_RE.sub(r"{\1}", rule.rule)
-
-                for method in rule.methods:
-                    method_lower = method.lower()
-                    if method_lower in ("options", "head"):
-                        continue
-
-                    required = auth_service.resolve_required_role(method, view_func)
-                    if required is None:
-                        continue
-
-                    if isinstance(required, set):
-                        role_label = ", ".join(sorted(required))
-                    else:
-                        role_label = required
-
-                    role_map.setdefault(openapi_path, {})[method_lower] = role_label
+            role_map = _role_map(app, auth_service)
 
             # Store the role map on the app for tests and frontend consumption
             app.openapi_role_map = role_map
@@ -145,19 +117,7 @@ def annotate_openapi_security(app: Any) -> None:
             # spec may not be fully populated when multiple create_app()
             # calls occur (test fixtures), so this is best-effort.
             try:
-                spec = api.spec
-                spec["x-auth-roles"] = auth_roles
-
-                for path, methods in role_map.items():
-                    path_item = spec.get("paths", {}).get(path)
-                    if path_item is None:
-                        continue
-                    for method_lower, role_label in methods.items():
-                        operation = path_item.get(method_lower)
-                        if operation is None:
-                            continue
-                        operation["security"] = [{BEARER_AUTH_SCHEME_NAME: []}]
-                        operation["x-required-role"] = role_label
+                _annotate_spec(api.spec, role_map, auth_roles)
             except Exception:
                 logger.debug(
                     "Could not annotate Spectree spec (may be stale in test)",
@@ -171,3 +131,61 @@ def annotate_openapi_security(app: Any) -> None:
             "Failed to annotate OpenAPI spec with security information",
             exc_info=True,
         )
+
+
+def _role_map(app: Any, auth_service: "AuthService") -> dict[str, dict[str, str]]:
+    """The effective required role of each operation under /api/ that is not
+    public: ``{openapi_path: {method: role_label}}``."""
+    role_map: dict[str, dict[str, str]] = {}
+
+    for rule in app.url_map.iter_rules():
+        if not rule.rule.startswith("/api/"):
+            continue
+
+        view_func = app.view_functions.get(rule.endpoint)
+        if view_func is None:
+            continue
+
+        if getattr(view_func, "is_public", False):
+            continue
+
+        openapi_path = _FLASK_PARAM_RE.sub(r"{\1}", rule.rule)
+
+        for method in rule.methods:
+            method_lower = method.lower()
+            if method_lower in ("options", "head"):
+                continue
+
+            required = auth_service.resolve_required_role(method, view_func)
+            if required is None:
+                continue
+
+            if isinstance(required, set):
+                role_label = ", ".join(sorted(required))
+            else:
+                role_label = required
+
+            role_map.setdefault(openapi_path, {})[method_lower] = role_label
+
+    return role_map
+
+
+def _annotate_spec(
+    spec: dict[str, Any],
+    role_map: dict[str, dict[str, str]],
+    auth_roles: dict[str, Any],
+) -> None:
+    """Inject the role configuration at the spec's root, and ``security`` and
+    ``x-required-role`` into each operation of the role map the spec holds."""
+    spec["x-auth-roles"] = auth_roles
+
+    for path, methods in role_map.items():
+        path_item = spec.get("paths", {}).get(path)
+        if path_item is None:
+            continue
+        for method_lower, role_label in methods.items():
+            operation = path_item.get(method_lower)
+            if operation is None:
+                continue
+            operation["security"] = [{BEARER_AUTH_SCHEME_NAME: []}]
+            operation["x-required-role"] = role_label
