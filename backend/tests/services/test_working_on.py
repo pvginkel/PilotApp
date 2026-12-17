@@ -32,8 +32,6 @@ from app.services.working_on import (
     Cancel,
     Doing,
     JobsOn,
-    PilotsWork,
-    Reading,
     TakenBack,
     cancels,
     flying,
@@ -42,6 +40,7 @@ from app.services.working_on import (
     holds,
     run_documents,
 )
+from app.services.working_on_reading import PilotsWork, Reading
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.working_on import AT, Camp
 

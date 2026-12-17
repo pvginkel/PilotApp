@@ -167,7 +167,8 @@ from app.services.session_start_stops import _work_named
 from app.services.start_gate import (
     WORK_KIND,
 )
-from app.services.working_on import Reading, handed_back_in
+from app.services.working_on import handed_back_in
+from app.services.working_on_reading import Reading
 from app.utils.after_commit import after_commit
 
 logger = logging.getLogger(__name__)

@@ -33,7 +33,8 @@ from app.schemas.pilot_store import NotableOutcome, StandingOutcome
 from app.services.pilot_store_asks import AsksLayer, _parts
 from app.services.pilot_store_brain import JOB, Brain
 from app.services.timeline_service import writer_asked
-from app.services.working_on import Reading, run_of
+from app.services.working_on import run_of
+from app.services.working_on_reading import Reading
 
 PASS_QUESTIONS_TOTAL = Counter(
     "pilot_pass_questions_total",

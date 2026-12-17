@@ -22,7 +22,7 @@ from app.services.permalink_service import PermalinkService
 from app.services.timeline_service import waiting, waiting_on
 from app.services.usage_halts import UsageHalts
 from app.services.web_push import Push, Standing
-from app.services.working_on import Reading
+from app.services.working_on_reading import Reading
 
 _MAX_TITLE = 250
 """The most of a title: a push's payload is cut in its body alone

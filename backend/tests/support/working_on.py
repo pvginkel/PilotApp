@@ -28,7 +28,8 @@ from app.models import (
 from app.models.reference import SessionState, TurnCause, UserKind, WorkTrigger
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
-from app.services.working_on import JobsOn, PilotsWork, Reading, jobs_on, pilots_work
+from app.services.working_on import JobsOn, jobs_on, pilots_work
+from app.services.working_on_reading import PilotsWork, Reading
 
 AT = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 

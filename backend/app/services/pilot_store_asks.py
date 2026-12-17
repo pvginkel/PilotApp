@@ -28,7 +28,7 @@ from app.services.handing import hand_over, sides
 from app.services.pilot_store_brain import JOB, Brain, BrainLayer
 from app.services.project_draft import project_name
 from app.services.session_start_stops import PILOTS_OWN
-from app.services.working_on import in_flight
+from app.services.working_on_reading import in_flight
 
 DRAFT_BLOCK = f"{DRAFT}/"
 """How a block of the draft's id starts, `project.md/<local id>`, the name

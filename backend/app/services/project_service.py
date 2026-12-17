@@ -43,7 +43,7 @@ from app.services.project_standing import StandingLayer
 from app.services.session_start_stops import STOPPABLE
 from app.services.step_estimate import WorkEstimate, project_estimate
 from app.services.timeline_service import WAIT, Badge, waiting_on_a_member
-from app.services.working_on import Reading
+from app.services.working_on_reading import Reading
 
 
 @dataclass(frozen=True)

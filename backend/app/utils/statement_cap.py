@@ -15,7 +15,7 @@ lengthen the text sent by their count; a statement sent as text, through
 `exec_driver_sql`, is measured as sent. A statement kept whole over `CAP`
 carries its own bound beside it in the code, as the execution option
 `max_statement_length`, and fails above that bound: `_holding()` in
-app/services/working_on.py does.
+app/services/working_on_reading.py does.
 
 In the backend suite, a statement is the app's where the innermost frame of
 the backend's own code that sends it is in `app/` or `pilot_mcp/`. One a

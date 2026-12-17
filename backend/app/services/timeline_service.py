@@ -163,7 +163,6 @@ from app.services.store_update_service import stopped_for_update, unlifted
 from app.services.usage_halts import UsageHalts
 from app.services.wait_service import REQUESTS, ShownFiring, WaitService
 from app.services.working_on import (
-    Reading,
     TakenBack,
     cancels,
     holds,
@@ -171,6 +170,7 @@ from app.services.working_on import (
     pilots_work,
     runs_documents,
 )
+from app.services.working_on_reading import Reading
 
 WORK = "work"
 WAIT = "wait"

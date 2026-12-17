@@ -94,7 +94,7 @@ from app.services.step_estimate import StepEstimates, WorkEstimate
 from app.services.timeline_service import Badge, waiting_on_a_member, work_status
 from app.services.usage_halts import UsageHalts
 from app.services.wait_service import ReportedTransition
-from app.services.working_on import Reading
+from app.services.working_on_reading import Reading
 from tests.support.chats import ChatWriter, open_chat, open_conversation
 from tests.support.debriefs import pass_ended
 from tests.support.estimates import ESTIMATES, listed, timed

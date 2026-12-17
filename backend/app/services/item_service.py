@@ -28,13 +28,8 @@ from app.services.people_service import PeopleService
 from app.services.project_service import ProjectService
 from app.services.session_start_service import SessionStartService
 from app.services.wait_service import WaitService
-from app.services.working_on import (
-    Reading,
-    cancels,
-    holding_work,
-    pilots_work,
-    run_documents,
-)
+from app.services.working_on import cancels, holding_work, pilots_work, run_documents
+from app.services.working_on_reading import Reading
 
 PILOTS_ITEM = "Pilot is working on the item"
 """Why a document that is Pilot's takes no answer, Done or paste-back from

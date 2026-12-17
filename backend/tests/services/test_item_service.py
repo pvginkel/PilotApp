@@ -48,7 +48,8 @@ from app.services.item_service import (
     WAITS_ON,
 )
 from app.services.timeline_service import waiting
-from app.services.working_on import Reading, holds
+from app.services.working_on import holds
+from app.services.working_on_reading import Reading
 from tests.support.pilot_notes import a_turn, noted
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise

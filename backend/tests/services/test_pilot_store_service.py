@@ -82,7 +82,8 @@ from app.services.session_record_service import read_records
 from app.services.session_scope import GRANTS_FILE
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import Held
-from app.services.working_on import Reading, holds
+from app.services.working_on import holds
+from app.services.working_on_reading import Reading
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.debriefs import give_debrief, placed_notice
 from tests.support.fake_controller import ServedFakeController

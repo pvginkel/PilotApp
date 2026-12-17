@@ -38,7 +38,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Block, Item
-from app.services.working_on import Reading, unanswered
+from app.services.working_on_reading import Reading, unanswered
 
 
 @dataclass(frozen=True)

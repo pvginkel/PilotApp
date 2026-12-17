@@ -41,7 +41,8 @@ from app.services.brief_frame import (
 from app.services.clarification_service import Clarification, of_pass
 from app.services.session_record_service import read_records
 from app.services.turn_end_read_service import READ_FAILED
-from app.services.working_on import Reading, holds
+from app.services.working_on import holds
+from app.services.working_on_reading import Reading
 
 DEBRIEF_HEADING = "The stage session's debrief, as given:"
 ENTRIES_HEADING = (

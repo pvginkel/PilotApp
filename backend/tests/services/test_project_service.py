@@ -96,7 +96,7 @@ from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
 from app.services.supervisor import LoopHandle
 from app.services.timeline_service import Badge
-from app.services.working_on import Reading
+from app.services.working_on_reading import Reading
 from app.utils import after_commit as after_commit_module
 from tests.support.adoption import FIRST_MENUS
 from tests.support.chats import open_conversation
