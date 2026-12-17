@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.models import Environment
-from app.services.controller_client import ControllerClient, ControllerEnvironment
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerEnvironment
 from app.services.environment_service import reported_columns
 
 CALLER_ENVIRONMENT_HEADER = "X-Pilot-Environment"

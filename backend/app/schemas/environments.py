@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.services.controller_client import EnvironmentStatus
+from app.services.controller_shapes import EnvironmentStatus
 
 EnvironmentMode = Literal["normal", "recovery"]
 IssueSeverity = Literal["error", "warning"]

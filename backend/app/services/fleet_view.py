@@ -24,7 +24,7 @@ from app.schemas.environments import (
     FleetChangedSchema,
     FleetSchema,
 )
-from app.services.controller_client import ControllerEnvironment
+from app.services.controller_shapes import ControllerEnvironment
 from app.services.every_person import tell_every_person
 from app.services.fleet_consumer import FleetConsumer
 from app.services.sse_connection_manager import SSEConnectionManager

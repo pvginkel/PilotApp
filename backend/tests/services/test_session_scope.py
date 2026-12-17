@@ -11,7 +11,7 @@ from app import models
 from app.models import Project
 from app.models.reference import ProjectState, SessionState, Surface, WorkTrigger
 from app.services.container import ServiceContainer
-from app.services.controller_client import HeadlessCreateRequest
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.session_scope import ScopedCreate, scoped_create
 from app.services.session_use import SessionUse
 from tests.support.uses import ProbeUse, probe_session

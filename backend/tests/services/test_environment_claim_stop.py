@@ -21,11 +21,8 @@ from app.database import scoped_session
 from app.models import Environment, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.environment_claim_stop import CLAIM_RULE, ClaimStop
 from app.services.environment_service import (
     ClaimedStart,

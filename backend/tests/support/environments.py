@@ -30,7 +30,7 @@ from app.models.reference import (
     UserKind,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ReportedEnvironment,
@@ -39,7 +39,8 @@ from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_service import GONE, EnvironmentService, StartUse
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
 from app.services.environment_upkeep import EnvironmentUpkeep
-from app.services.fake_controller import CLIENT_NAME, FakeController
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
 

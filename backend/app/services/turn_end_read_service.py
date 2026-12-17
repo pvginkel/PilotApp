@@ -53,8 +53,8 @@ from app.engine.record import CANCELLED, TURN_ENDED, ended_its_turn
 from app.models import Document, Item, Project
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,

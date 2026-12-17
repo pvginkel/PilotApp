@@ -46,13 +46,10 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    FILE_SIZE_CAP,
-    ControllerClient,
-    ControllerUnreachable,
-)
+from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.fake_controller import FakeControllerProblem
+from app.services.controller_shapes import ControllerUnreachable
+from app.services.fake_controller_records import FakeControllerProblem
 from app.services.job_service import NEXT_TITLE
 from app.services.session_record_service import SessionRecordService, read_records
 from app.services.supervisor import LoopHandle

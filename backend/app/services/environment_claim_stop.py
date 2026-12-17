@@ -26,8 +26,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Environment
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,

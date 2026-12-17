@@ -26,8 +26,8 @@ from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState
 from app.services import environment_service
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     EnvironmentStatus,
@@ -39,7 +39,8 @@ from app.services.environment_service import (
     EnvironmentStartFailed,
     in_use_now,
 )
-from app.services.fake_controller import CLIENT_NAME, FakeController
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.environments import (
     ENV,
     NO_CLAIM,

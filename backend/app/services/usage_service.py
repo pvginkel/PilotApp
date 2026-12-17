@@ -32,10 +32,7 @@ from sqlalchemy.orm import Session
 from app.database import scoped_session
 from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
-from app.services.controller_client import (
-    ControllerUsageReading,
-    ControllerUsageWindow,
-)
+from app.services.controller_shapes import ControllerUsageReading, ControllerUsageWindow
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer

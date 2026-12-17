@@ -16,11 +16,8 @@ from sqlalchemy.orm import Session
 from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerEnvironment,
-    EnvironmentStatus,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerEnvironment, EnvironmentStatus
 from app.services.environment_person_start import UNANSWERED
 from app.services.fleet_view import FleetView
 from tests.support.environments import (

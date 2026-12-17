@@ -25,13 +25,10 @@ from app.engine.bus import EngineBus
 from app.models import Document, Environment, Item, Project, User
 from app.models.reference import RecordKind, SessionState, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerUnreachable,
-    EnvironmentStatus,
-)
+from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.fake_controller import FakeControllerProblem
+from app.services.controller_shapes import ControllerUnreachable, EnvironmentStatus
+from app.services.fake_controller_records import FakeControllerProblem
 from app.services.session_record_service import read_records
 from app.services.supervisor import LoopHandle
 from app.services.write_back_service import (

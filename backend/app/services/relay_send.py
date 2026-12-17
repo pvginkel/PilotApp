@@ -24,8 +24,8 @@ from app.models.reference import (
     TurnCause,
 )
 from app.services.chat_close_service import ChatCloseService
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,

@@ -113,8 +113,8 @@ from app.models.reference import (
     UserKind,
 )
 from app.services.advisory_turn import advisory_turn
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,

@@ -30,7 +30,7 @@ from app.models import Session as AgentSession
 from app.models.reference import OverruleKind, ProjectState, SessionState, UsageWindow
 from app.services import usage_halts as usage_halts_module
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerUsageReading
+from app.services.controller_shapes import ControllerUsageReading
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.supervisor import Supervisor
 from app.services.usage_halts import TIMER, Halt, Offer, UsageHalts, UsageWatcher

@@ -48,8 +48,8 @@ from app.services.caller_environment_service import CallerEnvironmentService
 from app.services.chat_close_service import ChatCloseService
 from app.services.chat_service import HANDBOOK_CHANGED_TOTAL, STORE_NOTIFICATION
 from app.services.container import ServiceContainer
-from app.services.controller_client import HeadlessCreateRequest
 from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.conversation_service import ConversationService
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService

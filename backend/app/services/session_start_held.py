@@ -28,12 +28,9 @@ from app.models.reference import (
     SessionState,
 )
 from app.schemas.timeline import HeldReason
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerUnreachable,
-)
+from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import ControllerProblem, ControllerUnreachable
 from app.services.current_line import while_starting
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import ClaimedStart, EnvironmentService

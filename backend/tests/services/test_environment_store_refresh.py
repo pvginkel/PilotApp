@@ -20,7 +20,7 @@ from app.services.environment_store_refresh import (
     StoreRefresh,
 )
 from app.services.environment_upkeep import EnvironmentUpkeep
-from app.services.fake_controller import ComposedImage
+from app.services.fake_controller_records import ComposedImage
 from app.services.store_update_service import unlifted
 from tests.support.environments import names_the_store
 from tests.support.fake_controller import ServedFakeController

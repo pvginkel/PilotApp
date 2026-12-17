@@ -55,8 +55,9 @@ from sqlalchemy.orm import Session
 from app.core_exceptions import ExternalServiceException
 from app.models import Environment
 from app.schemas.environments import PersonStartSchema, PersonStartState
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,
@@ -64,7 +65,6 @@ from app.services.controller_client import (
     EnvironmentStatus,
     ReportedEnvironment,
 )
-from app.services.controller_outage import ControllerOutage
 from app.services.environment_service import (
     EnvironmentService,
     StartUse,

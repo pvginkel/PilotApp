@@ -32,7 +32,8 @@ from app.database import scoped_session
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient, EnvironmentStatus
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import EnvironmentStatus
 from app.services.environment_person_start import (
     DELETED,
     EVENT_NAME,
@@ -44,11 +45,8 @@ from app.services.environment_person_start import (
     StartUnderWay,
 )
 from app.services.environment_service import EnvironmentService
-from app.services.fake_controller import (
-    FakeController,
-    FakeControllerProblem,
-    Issue,
-)
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.sse_connection_manager import SSEConnection
 from tests.support.environments import (
     ENV,

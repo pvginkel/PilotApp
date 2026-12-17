@@ -48,8 +48,8 @@ from app.engine.bus import EngineBus, EngineEvent, WriteBackOwed
 from app.engine.record import owes_write_back, write_back_owed
 from app.models import Document, Environment, Item, Project
 from app.models.reference import RecordKind
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,

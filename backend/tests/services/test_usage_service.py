@@ -17,7 +17,7 @@ from app.database import scoped_session
 from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerUsageReading
+from app.services.controller_shapes import ControllerUsageReading
 from app.services.usage_service import (
     READING_AGE,
     Usage,

@@ -54,11 +54,8 @@ from app.schemas.pilot_work import (
     ProgressStepRequestSchema,
     StepTimingRequestSchema,
 )
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.effect_service import Change, EffectLine, EffectService
 from app.services.launch_placement import conversation_named
 from app.services.pilot_server import bearer_session, no_turn, turn_running

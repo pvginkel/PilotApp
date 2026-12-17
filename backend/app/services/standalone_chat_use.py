@@ -81,7 +81,7 @@ from app.schemas.standalone_chats import (
 )
 from app.schemas.timeline import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
-from app.services.controller_client import ControllerProblem, ControllerProblemType
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.environment_person_start import DELETED
 from app.services.every_person import tell_every_person
 from app.services.session_scope import reading_scope

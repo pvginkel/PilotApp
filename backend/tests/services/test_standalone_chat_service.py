@@ -53,12 +53,12 @@ from app.models.reference import (
 from app.schemas.timeline import StopCause
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerUnreachable, EnvironmentStatus
+from app.services.controller_shapes import ControllerUnreachable, EnvironmentStatus
 from app.services.environment_person_start import DELETED, PersonStart
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store import STORE_REPOSITORY
-from app.services.fake_controller import FakeControllerProblem, Issue
+from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.pilot_server import PilotServer, unheld_token_hash
 from app.services.relay_service import (
     RESTARTING,

@@ -23,11 +23,8 @@ from app.schemas.environments import (
     EnvironmentCreatedSchema,
     RepositoriesSchema,
 )
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerUnreachable,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerProblem, ControllerUnreachable
 from app.services.environment_person_start import UNANSWERED
 
 logger = logging.getLogger(__name__)

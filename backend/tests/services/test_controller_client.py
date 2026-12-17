@@ -22,8 +22,11 @@ from app.services.controller_client import (
     FILE_SIZE_CAP,
     LISTING_PAGE_CAP,
     WAIT_HEADER,
-    ApplicationPort,
     ControllerClient,
+)
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import (
+    ApplicationPort,
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,
@@ -35,24 +38,26 @@ from app.services.controller_client import (
     EnvironmentStatus,
     ExposedPort,
     FileContent,
-    GoneFrame,
     HeadlessCreateRequest,
-    IncompleteFrame,
     LaunchFolders,
-    RawFrame,
     ReportedEnvironment,
     ReportedUsageWindow,
-    ResultFrame,
     ServicePorts,
-    SessionsFrame,
     SessionView,
     SetupStatus,
     SetupStep,
+)
+from app.services.controller_stream import (
+    GoneFrame,
+    IncompleteFrame,
+    RawFrame,
+    ResultFrame,
+    SessionsFrame,
     StateFrame,
     UsageFrame,
 )
-from app.services.controller_outage import ControllerOutage
-from app.services.fake_controller import CLIENT_NAME, CLONE_HOST, FinishOutcome, Issue
+from app.services.fake_controller_records import CLIENT_NAME, CLONE_HOST, Issue
+from app.services.fake_controller_state import FinishOutcome
 from app.services.health_service import CheckStatus, HealthService
 from tests.support.fake_controller import (
     FAKE_CONTROLLER_TOKEN,

@@ -22,8 +22,8 @@ from werkzeug.wrappers import Request, Response
 from app.database import scoped_session
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,

@@ -23,14 +23,14 @@ from app.models import Environment, Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, UserKind
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerEnvironment,
     HeadlessCreateRequest,
     SessionView,
 )
 from app.services.environment_service import EnvironmentService
-from app.services.fake_controller import FakeSession
+from app.services.fake_controller_records import FakeSession
 from app.services.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.services.relay_send import RELAY_JOB
 from app.services.relay_service import RELAYS_RUNNING, RelayService

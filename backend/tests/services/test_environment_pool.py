@@ -22,8 +22,8 @@ from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState
 from app.services import environment_pool
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -31,7 +31,8 @@ from app.services.controller_client import (
 from app.services.environment_pool import DELETE_TIMER, EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store import STORE_NAME, STORE_REPOSITORY
-from app.services.fake_controller import CLIENT_NAME, FakeController
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.environments import (
     DELETE_AFTER,
     ENV,

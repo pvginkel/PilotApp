@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Session as AgentSession
 from app.models.reference import Surface
-from app.services.controller_client import HeadlessCreateRequest
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.session_use import Box, Scope, SessionUse
 
 STORE_REPO = "/work/PilotProjects"

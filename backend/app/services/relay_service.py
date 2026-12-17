@@ -88,13 +88,12 @@ from app.models.reference import (
     TurnCause,
 )
 from app.schemas.timeline import StopCause
-from app.services.controller_client import (
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     EnvironmentWait,
-    RawFrame,
-    ResultFrame,
 )
+from app.services.controller_stream import RawFrame, ResultFrame
 from app.services.current_line import (
     CurrentLine,
     after_line,

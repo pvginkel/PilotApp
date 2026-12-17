@@ -62,7 +62,7 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -80,7 +80,7 @@ from app.services.environment_store import (
     STORE_REPOSITORY,
     recorded_store,
 )
-from app.services.fake_controller import CLIENT_NAME
+from app.services.fake_controller_records import CLIENT_NAME
 from app.services.handing import sides
 from app.services.job_service import retry_refusal
 from app.services.pilot_server import PilotServer

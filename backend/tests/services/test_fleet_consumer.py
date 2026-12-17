@@ -17,8 +17,8 @@ from app.database import scoped_session
 from app.models import Environment, UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerEnvironment,
     HeadlessCreateRequest,
     ReportedSession,

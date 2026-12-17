@@ -59,8 +59,8 @@ from app.services.chat_service import (
     ChatService,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_client import HeadlessCreateRequest
 from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import PilotServer

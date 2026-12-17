@@ -87,23 +87,20 @@ from app.schemas.timeline import HeldReason, StopCause
 from app.services.auth_service import AuthContext
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     EnvironmentStatus,
     HeadlessCreateRequest,
 )
-from app.services.controller_outage import ControllerOutage
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import GONE, EnvironmentService
 from app.services.environment_store import NO_STORE
 from app.services.environment_upkeep import EnvironmentUpkeep
-from app.services.fake_controller import (
-    CLIENT_NAME,
-    FakeControllerProblem,
-    FinishOutcome,
-)
+from app.services.fake_controller_records import CLIENT_NAME, FakeControllerProblem
+from app.services.fake_controller_state import FinishOutcome
 from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import PilotServer, token_hash
 from app.services.relay_send import SEND_FAILED, SESSION_GONE, STARTING

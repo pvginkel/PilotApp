@@ -70,7 +70,7 @@ from app.models import (
 )
 from app.models.reference import ProjectState, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerEnvironment
+from app.services.controller_shapes import ControllerEnvironment
 from app.services.price_service import FilePrice, PriceLoad
 from app.services.publication_service import (
     COLLECTOR_PROTOCOL_MAX,

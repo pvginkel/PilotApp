@@ -61,7 +61,7 @@ from app.services.container_process import (
     require_vapid_key,
     start_controller_client,
 )
-from app.services.controller_client import HeadlessCreateRequest
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.environment_claim_stop import ClaimStop
 from app.services.environment_idle_stop import IdleStop
 from app.services.environment_pool import EnvironmentPool

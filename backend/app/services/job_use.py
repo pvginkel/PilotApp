@@ -44,7 +44,7 @@ from app.models import Item, Project, Turn, Work
 from app.models import Session as AgentSession
 from app.models.reference import TurnCause, WorkTrigger
 from app.schemas.timeline import HeldReason
-from app.services.controller_client import ControllerProblem
+from app.services.controller_shapes import ControllerProblem
 from app.services.handing import Sides, hand_over, sides
 from app.services.project_turn_ends import (
     came_back_empty,

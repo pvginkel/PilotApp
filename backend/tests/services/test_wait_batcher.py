@@ -25,7 +25,7 @@ from app.models import Item, Project, Turn, User, WaitFiring, Work
 from app.models.reference import ProjectState, SessionState, UserKind, WorkTrigger
 from app.services import job_service
 from app.services.container import ServiceContainer
-from app.services.fake_controller import FakeControllerProblem
+from app.services.fake_controller_records import FakeControllerProblem
 from app.services.job_service import JobService
 from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService

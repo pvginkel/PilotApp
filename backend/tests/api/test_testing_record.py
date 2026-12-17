@@ -78,7 +78,7 @@ from app.services.controller_outage import ControllerOutage
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
 from app.services.environment_store import recorded_store
-from app.services.fake_controller import CLIENT_NAME
+from app.services.fake_controller_records import CLIENT_NAME
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records
 from app.services.session_start_service import SessionStartService

@@ -28,11 +28,8 @@ from app.exceptions import (
 from app.models import Environment, Project, SaveError, User
 from app.models.reference import ErrorKind, ProjectState, StoreUpdateAct
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.environment_service import GONE, ClaimedStart
 from app.services.environment_store import store_turn
 from app.services.sync_service import (

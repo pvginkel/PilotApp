@@ -16,7 +16,8 @@ from app.models import Environment, StandaloneChat, StandaloneChatRun
 from app.models.reference import RecordKind, SessionState
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient, EnvironmentStatus
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import EnvironmentStatus
 from app.services.environment_service import GONE
 from app.services.environment_stops import STOPS_JOB, EnvironmentStops
 from app.services.fleet_consumer import FleetConsumer

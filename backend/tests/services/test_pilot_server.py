@@ -20,7 +20,7 @@ from app.models import Project, User
 from app.models.reference import SessionState, Surface, UserKind
 from app.services.advisory_turn import turn_key
 from app.services.container import ServiceContainer
-from app.services.controller_client import HeadlessCreateRequest
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.pilot_server import (
     SEND_LOCK,
     PilotServer,

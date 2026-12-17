@@ -31,8 +31,8 @@ from app.database import scoped_session
 from app.models import Document, Environment, Item
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,

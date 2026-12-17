@@ -64,9 +64,8 @@ from app.schemas.pilot_work import (
     StepTimingRequestSchema,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    FILE_SIZE_CAP,
-    ControllerClient,
+from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,

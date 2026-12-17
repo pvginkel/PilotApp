@@ -9,7 +9,8 @@ from werkzeug.serving import make_server
 from werkzeug.wrappers import Request, Response
 
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient, EnvironmentStatus
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller import FakeController
 from app.services.health_service import HealthService
 from tests.support.tls import InventedCa

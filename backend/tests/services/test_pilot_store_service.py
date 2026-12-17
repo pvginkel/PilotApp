@@ -67,14 +67,13 @@ from app.models.reference import (
 from app.schemas.pilot_store import AddItemRequestSchema
 from app.schemas.timeline import HeldReason
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    FILE_SIZE_CAP,
-    ControllerClient,
+from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
 )
-from app.services.controller_outage import ControllerOutage
 from app.services.pilot_server import token_hash
 from app.services.pilot_store_service import (
     PASS_QUESTIONS_TOTAL,

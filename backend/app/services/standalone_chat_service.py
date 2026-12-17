@@ -96,7 +96,7 @@ from app.models.reference import (
     StandaloneChatKind,
     TurnCause,
 )
-from app.services.controller_client import ControllerProblem, ControllerProblemType
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.environment_service import GONE, LEAVING, EnvironmentService
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash

@@ -69,14 +69,15 @@ from app.schemas.timeline import StopCause
 from app.services.brief_service import RESTARTED, create_refused, is_restarted
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     EnvironmentStatus,
     HeadlessCreateRequest,
 )
 from app.services.environment_service import EnvironmentService
-from app.services.fake_controller import FakeControllerProblem, FinishOutcome
+from app.services.fake_controller_records import FakeControllerProblem
+from app.services.fake_controller_state import FinishOutcome
 from app.services.halt_file_service import HaltFileService
 from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import PilotServer, token_hash

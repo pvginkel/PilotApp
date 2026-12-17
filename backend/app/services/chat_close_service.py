@@ -44,11 +44,8 @@ from sqlalchemy.orm import Session
 from app.models import Chat, Conversation, Project, Turn
 from app.models import Session as AgentSession
 from app.models.reference import CloseCause, RecordKind, SessionState
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.session_record_service import SessionRecordService, read_records
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import ClosedWith, SessionUses

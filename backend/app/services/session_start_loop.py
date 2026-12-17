@@ -25,7 +25,7 @@ from app.models.reference import (
     RecordKind,
     SessionState,
 )
-from app.services.controller_client import (
+from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,

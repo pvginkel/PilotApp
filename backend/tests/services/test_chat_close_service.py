@@ -31,11 +31,8 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerUnreachable,
-    HeadlessCreateRequest,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerUnreachable, HeadlessCreateRequest
 from app.services.session_record_service import SessionRecordService, read_records
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.fake_controller import ServedFakeController

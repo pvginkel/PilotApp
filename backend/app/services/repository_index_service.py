@@ -12,11 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.exceptions import InvalidOperationException
-from app.services.controller_client import (
-    ControllerClient,
-    DeclaredRepo,
-    ReportedEnvironment,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import DeclaredRepo, ReportedEnvironment
 
 _GITHUB_URL = re.compile(
     r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"

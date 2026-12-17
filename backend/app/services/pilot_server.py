@@ -31,7 +31,7 @@ from app.models import Session as AgentSession
 from app.models import SessionKind
 from app.models.reference import SessionState, Surface
 from app.services.advisory_turn import let_go, turn_key
-from app.services.controller_client import HeadlessCreateRequest
+from app.services.controller_shapes import HeadlessCreateRequest
 from app.services.session_scope import ScopedCreate
 from app.services.session_use import SessionUse
 

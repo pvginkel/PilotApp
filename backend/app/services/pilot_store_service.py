@@ -93,11 +93,8 @@ from app.services.brief_service import (
     switch_grants,
     topic_branch,
 )
-from app.services.controller_client import (
-    ControllerClient,
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.effect_service import Change, EffectLine, EffectService
 from app.services.environment_service import EnvironmentService
 from app.services.handing import hand_over, sides

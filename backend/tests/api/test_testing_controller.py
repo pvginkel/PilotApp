@@ -10,16 +10,17 @@ from werkzeug.serving import make_server
 
 from app.app_config import AppSettings
 from app.config import Settings, Stage
-from app.services.controller_client import (
-    ControllerClient,
-    HeadlessCreateRequest,
+from app.services.controller_client import ControllerClient
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_stream import (
     RawFrame,
     ResultFrame,
     SessionsFrame,
     UsageFrame,
 )
-from app.services.controller_outage import ControllerOutage
-from app.services.fake_controller import FakeController, FakeControllerProblem
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import FakeControllerProblem
 from app.services.health_service import HealthService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
 

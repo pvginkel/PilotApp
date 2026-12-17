@@ -32,8 +32,8 @@ from prometheus_client import Counter
 from sqlalchemy.orm import Session
 
 from app.models import Environment
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ReportedEnvironment,

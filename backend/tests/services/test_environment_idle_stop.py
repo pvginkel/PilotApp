@@ -21,8 +21,8 @@ from app.database import scoped_session
 from app.models import Environment, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import (
-    ControllerClient,
+from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -32,7 +32,8 @@ from app.services.controller_client import (
 from app.services.environment_idle_stop import IDLE_STOPS_TOTAL, IdleStop
 from app.services.environment_service import lock_environment
 from app.services.environment_upkeep import EnvironmentUpkeep
-from app.services.fake_controller import CLIENT_NAME, FakeController
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.environments import (
     ENV,
     agent_session,

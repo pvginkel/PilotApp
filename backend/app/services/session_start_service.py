@@ -155,10 +155,7 @@ from app.models.reference import (
     SessionState,
     TurnCause,
 )
-from app.services.controller_client import (
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_shapes import ControllerProblem, ControllerProblemType
 from app.services.environment_store import NO_STORE
 from app.services.holds import turn_hold
 from app.services.pilot_server import unheld_token_hash

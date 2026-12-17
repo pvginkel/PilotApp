@@ -12,13 +12,14 @@ import pytest
 from pydantic import ValidationError
 from werkzeug.test import Client, TestResponse
 
-from app.services.controller_client import WAIT_HEADER, EnvironmentStatus
-from app.services.fake_controller import (
+from app.services.controller_client import WAIT_HEADER
+from app.services.controller_shapes import EnvironmentStatus
+from app.services.fake_controller import FakeController
+from app.services.fake_controller_records import (
     CLIENT_NAME,
     CLONE_HOST,
     ComposedImage,
     ExtraRepo,
-    FakeController,
     FakeControllerProblem,
 )
 
