@@ -24,22 +24,18 @@ from app.schemas.repository_index import (
     RepositoryIndexSchema,
 )
 from app.schemas.timeline import HeldReason, ItemKindCode
-from pilot_mcp import api as pilot_mcp_api
-from pilot_mcp.api import (
-    Added,
-    Caller,
+from pilot_mcp import api_projects, api_work_store
+from pilot_mcp.api import Caller, PilotProjectsApi, PilotStoreApi, PilotWorkApi
+from pilot_mcp.api_projects import (
     HolderGroup,
     IndexedRepository,
     ItemKind,
-    PilotProjectsApi,
-    PilotStoreApi,
-    PilotWorkApi,
     ProjectState,
     ProjectStatus,
     RepositoryHolder,
     RepositoryIndex,
-    StepState,
 )
+from pilot_mcp.api_work_store import Added, StepState
 from pilot_mcp.config import McpSettings
 from tests.support.pilot_mcp import (
     API_URL,
@@ -103,10 +99,10 @@ def test_the_index_has_every_field_the_api_answers(
 def test_the_pages_are_the_fleets_file_tools() -> None:
     """KubeCoder's `mcp-server/src/kubecoder_mcp/tools/file.py` (F150.5)."""
     assert (
-        pilot_mcp_api.LIST_LIMIT_DEFAULT,
-        pilot_mcp_api.LIST_LIMIT_MAX,
-        pilot_mcp_api.FIND_LIMIT_DEFAULT,
-        pilot_mcp_api.FIND_LIMIT_MAX,
+        api_projects.LIST_LIMIT_DEFAULT,
+        api_projects.LIST_LIMIT_MAX,
+        api_projects.FIND_LIMIT_DEFAULT,
+        api_projects.FIND_LIMIT_MAX,
     ) == (100, 1000, 50, 200)
 
 
@@ -126,22 +122,22 @@ def test_the_pages_are_the_fleets_file_tools() -> None:
     ],
 )
 def test_a_steps_limits_are_its_routes(limit: str) -> None:
-    assert getattr(pilot_mcp_api, limit) == getattr(pilot_work, limit)
+    assert getattr(api_work_store, limit) == getattr(pilot_work, limit)
 
 
 def test_the_figures_and_the_liness_limits_are_their_routes() -> None:
-    assert pilot_mcp_api.MAX_DEBRIEF_FIGURES == pilot_work.MAX_DEBRIEF_FIGURES
-    assert pilot_mcp_api.MAX_NOTABLE == pilot_store.MAX_NOTABLE
+    assert api_work_store.MAX_DEBRIEF_FIGURES == pilot_work.MAX_DEBRIEF_FIGURES
+    assert api_work_store.MAX_NOTABLE == pilot_store.MAX_NOTABLE
 
 
 def test_a_loads_limits_are_its_routes() -> None:
     assert (
-        pilot_mcp_api.MAX_LOADED,
-        pilot_mcp_api.MAX_LOADED_KEY,
-        pilot_mcp_api.MAX_LOADED_VIEW_NAME,
-        pilot_mcp_api.MAX_LOADED_RATIO_NAME,
-        pilot_mcp_api.MAX_LOADED_NOTE,
-        pilot_mcp_api.LOADED_KEY,
+        api_projects.MAX_LOADED,
+        api_projects.MAX_LOADED_KEY,
+        api_projects.MAX_LOADED_VIEW_NAME,
+        api_projects.MAX_LOADED_RATIO_NAME,
+        api_projects.MAX_LOADED_NOTE,
+        api_projects.LOADED_KEY,
     ) == (
         dashboard_store.MAX_LOADED,
         dashboard_store.KEY,

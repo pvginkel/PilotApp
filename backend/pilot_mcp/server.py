@@ -35,11 +35,9 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pilot_mcp.api import PilotProjectsApi, PilotStoreApi, PilotWorkApi
-from pilot_mcp.tools import (
-    register_projects_tools,
-    register_store_tools,
-    register_work_tools,
-)
+from pilot_mcp.tools import register_work_tools
+from pilot_mcp.tools_projects import register_projects_tools
+from pilot_mcp.tools_store import register_store_tools
 
 SERVER_NAME = "pilot"
 
