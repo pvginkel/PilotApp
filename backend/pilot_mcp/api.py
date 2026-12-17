@@ -16,7 +16,7 @@
   (`app/api/dashboard_store.py`), which takes the service user alone. The
   four data tools each call a route of the dashboard's query engine,
   `/api/dashboard/things`, `…/digest`, `…/words` and `…/master-data`
-  (`app/api/dashboard.py`), and pass its answer on as it words it, its cap
+  (`app/api/dashboard_data.py`), and pass its answer on as it words it, its cap
   the route's own. `get_response` alone holds its call (F150.10): it asks
   the API where the conversation stands every `POLL_SECONDS`, each ask
   answered at once, until no turn is in flight or its wait is over, then

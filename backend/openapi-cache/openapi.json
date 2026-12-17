@@ -1020,7 +1020,7 @@
         "title": "AttachedSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98": {
+      "CallsResponseSchema.ac264a0": {
         "description": "A conversation's calls over all time, with no chips.",
         "properties": {
           "address": {
@@ -1031,7 +1031,7 @@
           "calls": {
             "description": "In their file's order",
             "items": {
-              "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.CallSchema"
+              "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.CallSchema"
             },
             "title": "Calls",
             "type": "array"
@@ -1044,7 +1044,7 @@
           "figures": {
             "description": "What each call carries",
             "items": {
-              "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.ItemColumnSchema"
+              "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.ItemColumnSchema"
             },
             "title": "Figures",
             "type": "array"
@@ -1068,7 +1068,7 @@
           "shows": {
             "description": "The dimensions shown with each call",
             "items": {
-              "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.RowsDimensionSchema"
+              "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.RowsDimensionSchema"
             },
             "title": "Shows",
             "type": "array"
@@ -1082,7 +1082,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.SpanSchema"
+                  "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.SpanSchema"
                 },
                 "type": "array"
               },
@@ -1116,7 +1116,7 @@
         "title": "CallsResponseSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.CallEventSchema": {
+      "CallsResponseSchema.ac264a0.CallEventSchema": {
         "description": "An event of a call.",
         "properties": {
           "at": {
@@ -1125,7 +1125,7 @@
             "type": "string"
           },
           "detail": {
-            "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.EventDetailSchema"
+            "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.EventDetailSchema"
           },
           "is_error": {
             "title": "Is Error",
@@ -1164,7 +1164,7 @@
         "title": "CallEventSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.CallSchema": {
+      "CallsResponseSchema.ac264a0.CallSchema": {
         "description": "A call of a conversation.",
         "properties": {
           "call": {
@@ -1195,7 +1195,7 @@
           "detail": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.EventDetailSchema"
+                "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.EventDetailSchema"
               },
               {
                 "type": "null"
@@ -1206,7 +1206,7 @@
           "events": {
             "description": "In time order",
             "items": {
-              "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.CallEventSchema"
+              "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.CallEventSchema"
             },
             "title": "Events",
             "type": "array"
@@ -1332,7 +1332,7 @@
           "shown": {
             "description": "Each dimension the grain shows, on an item that is one row",
             "items": {
-              "$ref": "#/components/schemas/CallsResponseSchema.b67cf98.ShownSchema"
+              "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.ShownSchema"
             },
             "title": "Shown",
             "type": "array"
@@ -1386,7 +1386,7 @@
         "title": "CallSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.EventDetailSchema": {
+      "CallsResponseSchema.ac264a0.EventDetailSchema": {
         "description": "An event's one short detail, from the fact behind it; each part null\nwhere its fact has none, as one not read yet.",
         "properties": {
           "characters": {
@@ -1501,7 +1501,7 @@
         "title": "EventDetailSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.ItemColumnSchema": {
+      "CallsResponseSchema.ac264a0.ItemColumnSchema": {
         "description": "A figure an item carries.",
         "properties": {
           "format": {
@@ -1554,7 +1554,7 @@
         "title": "ItemColumnSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.RowsDimensionSchema": {
+      "CallsResponseSchema.ac264a0.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -1590,7 +1590,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.ShownSchema": {
+      "CallsResponseSchema.ac264a0.ShownSchema": {
         "description": "The value of a dimension shown with an item.",
         "properties": {
           "key": {
@@ -1640,7 +1640,7 @@
         "title": "ShownSchema",
         "type": "object"
       },
-      "CallsResponseSchema.b67cf98.SpanSchema": {
+      "CallsResponseSchema.ac264a0.SpanSchema": {
         "description": "A span of the time a view reads, its end the instant before which it\nends.",
         "properties": {
           "end": {
@@ -4327,7 +4327,7 @@
         "title": "DeploymentTriggerResponseSchema",
         "type": "object"
       },
-      "DigestQuerySchema.b67cf98": {
+      "DigestQuerySchema.b969563": {
         "description": "The thing a digest is of, and its sections.",
         "properties": {
           "budget": {
@@ -4381,7 +4381,7 @@
         "title": "DigestQuerySchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98": {
+      "DigestResponseSchema.b969563": {
         "description": "The digest of a thing: how it goes, and its figures against its\npeers'.",
         "properties": {
           "as_of": {
@@ -4408,7 +4408,7 @@
           "figures": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.FiguresSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.FiguresSchema"
               },
               {
                 "type": "null"
@@ -4449,7 +4449,7 @@
           "now": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.NowSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.NowSchema"
               },
               {
                 "type": "null"
@@ -4460,7 +4460,7 @@
           "problems": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.ProblemsSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.ProblemsSchema"
               },
               {
                 "type": "null"
@@ -4471,7 +4471,7 @@
           "project": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.NamedSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.NamedSchema"
               },
               {
                 "type": "null"
@@ -4490,7 +4490,7 @@
           "timeline": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.TimelineSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.TimelineSchema"
               },
               {
                 "type": "null"
@@ -4515,11 +4515,11 @@
         "title": "DigestResponseSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.AgainstSchema": {
+      "DigestResponseSchema.b969563.AgainstSchema": {
         "description": "A figure against one set of peers.",
         "properties": {
           "baseline": {
-            "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.BaselineSchema"
+            "$ref": "#/components/schemas/DigestResponseSchema.b969563.BaselineSchema"
           },
           "of": {
             "description": "The peers and it",
@@ -4560,7 +4560,7 @@
         "title": "AgainstSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.AskedSchema": {
+      "DigestResponseSchema.b969563.AskedSchema": {
         "description": "A document whose asks are a person's to answer.",
         "properties": {
           "asks": {
@@ -4597,7 +4597,7 @@
         "title": "AskedSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.BaselineSchema": {
+      "DigestResponseSchema.b969563.BaselineSchema": {
         "description": "What a figure is set against: the peers' median and quartiles, how\nmany the peers are and what they are.",
         "properties": {
           "count": {
@@ -4639,7 +4639,7 @@
         "title": "BaselineSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.EtaSchema": {
+      "DigestResponseSchema.b969563.EtaSchema": {
         "description": "The badge of the time a running work item still takes, as the app\nwords it, which the projects surface hands back (F150.23): none of its\nfigures.",
         "properties": {
           "kind": {
@@ -4673,7 +4673,7 @@
         "title": "EtaSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.FigureWordsSchema": {
+      "DigestResponseSchema.b969563.FigureWordsSchema": {
         "description": "A figure of the thing.",
         "properties": {
           "definition": {
@@ -4683,7 +4683,7 @@
           "every": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AgainstSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.AgainstSchema"
               },
               {
                 "type": "null"
@@ -4709,7 +4709,7 @@
           "project": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AgainstSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.AgainstSchema"
               },
               {
                 "type": "null"
@@ -4750,7 +4750,7 @@
         "title": "FigureWordsSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.FiguresSchema": {
+      "DigestResponseSchema.b969563.FiguresSchema": {
         "description": "The thing's figures.",
         "properties": {
           "address": {
@@ -4760,7 +4760,7 @@
           },
           "figures": {
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.FigureWordsSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.FigureWordsSchema"
             },
             "title": "Figures",
             "type": "array"
@@ -4779,7 +4779,7 @@
         "title": "FiguresSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.GapSchema": {
+      "DigestResponseSchema.b969563.GapSchema": {
         "description": "A stretch between two of the thing's calls with none in it.",
         "properties": {
           "before": {
@@ -4850,7 +4850,7 @@
         "title": "GapSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.NamedSchema": {
+      "DigestResponseSchema.b969563.NamedSchema": {
         "description": "A value named: its token and its label.",
         "properties": {
           "label": {
@@ -4876,7 +4876,7 @@
         "title": "NamedSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.NowSchema": {
+      "DigestResponseSchema.b969563.NowSchema": {
         "description": "Where the thing stands.",
         "properties": {
           "address": {
@@ -4887,7 +4887,7 @@
           "asks": {
             "description": "The asks a person was handed and has not answered, by document",
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AskedSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.AskedSchema"
             },
             "title": "Asks",
             "type": "array"
@@ -4951,7 +4951,7 @@
           "runs": {
             "description": "Its runs still going, the earliest begun first",
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.RunNowSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.RunNowSchema"
             },
             "title": "Runs",
             "type": "array"
@@ -4995,11 +4995,11 @@
         "title": "NowSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.OutlierSchema": {
+      "DigestResponseSchema.b969563.OutlierSchema": {
         "description": "A part far above its role's usual cost.",
         "properties": {
           "against": {
-            "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.AgainstSchema",
+            "$ref": "#/components/schemas/DigestResponseSchema.b969563.AgainstSchema",
             "description": "Against the ended parts of its role"
           },
           "cost": {
@@ -5048,7 +5048,7 @@
         "title": "OutlierSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.PartSchema": {
+      "DigestResponseSchema.b969563.PartSchema": {
         "description": "A part of the thing one level down.",
         "properties": {
           "active": {
@@ -5150,7 +5150,7 @@
         "title": "PartSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.ProblemsSchema": {
+      "DigestResponseSchema.b969563.ProblemsSchema": {
         "description": "What is out of the ordinary in the thing.",
         "properties": {
           "address": {
@@ -5171,7 +5171,7 @@
           "outliers": {
             "description": "Its parts far above their role's usual cost, by the outlier rule the dashboard draws, the furthest first, five at most",
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.OutlierSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.OutlierSchema"
             },
             "title": "Outliers",
             "type": "array"
@@ -5190,7 +5190,7 @@
           },
           "troubles": {
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.TroubleSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.TroubleSchema"
             },
             "title": "Troubles",
             "type": "array"
@@ -5207,13 +5207,13 @@
         "title": "ProblemsSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.RunNowSchema": {
+      "DigestResponseSchema.b969563.RunNowSchema": {
         "description": "A run of the thing still going.",
         "properties": {
           "eta": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.EtaSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.EtaSchema"
               },
               {
                 "type": "null"
@@ -5250,7 +5250,7 @@
           "steps": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.StepsSchema"
+                "$ref": "#/components/schemas/DigestResponseSchema.b969563.StepsSchema"
               },
               {
                 "type": "null"
@@ -5277,7 +5277,7 @@
         "title": "RunNowSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.SplitSchema": {
+      "DigestResponseSchema.b969563.SplitSchema": {
         "description": "A trouble's share of one kind or cause.",
         "properties": {
           "amount": {
@@ -5312,7 +5312,7 @@
         "title": "SplitSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.StepsSchema": {
+      "DigestResponseSchema.b969563.StepsSchema": {
         "description": "The steps a run published.",
         "properties": {
           "done": {
@@ -5361,7 +5361,7 @@
         "title": "StepsSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.TimelineSchema": {
+      "DigestResponseSchema.b969563.TimelineSchema": {
         "description": "The thing's parts in time, and its gaps.",
         "properties": {
           "address": {
@@ -5377,7 +5377,7 @@
           "gaps": {
             "description": "Its gaps, the earliest first",
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.GapSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.GapSchema"
             },
             "title": "Gaps",
             "type": "array"
@@ -5385,7 +5385,7 @@
           "parts": {
             "description": "Its parts, in the order they began",
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.PartSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.PartSchema"
             },
             "title": "Parts",
             "type": "array"
@@ -5400,7 +5400,7 @@
         "title": "TimelineSchema",
         "type": "object"
       },
-      "DigestResponseSchema.b67cf98.TroubleSchema": {
+      "DigestResponseSchema.b969563.TroubleSchema": {
         "description": "A kind of trouble, against the peers' median.",
         "properties": {
           "amount": {
@@ -5430,7 +5430,7 @@
           "by": {
             "description": "Its count by kind or cause, the most first, where it is split",
             "items": {
-              "$ref": "#/components/schemas/DigestResponseSchema.b67cf98.SplitSchema"
+              "$ref": "#/components/schemas/DigestResponseSchema.b969563.SplitSchema"
             },
             "title": "By",
             "type": "array"
@@ -5846,7 +5846,7 @@
         "title": "HeldFileSchema",
         "type": "object"
       },
-      "FindQuerySchema.b67cf98": {
+      "FindQuerySchema.278b495": {
         "description": "The words a thing is found by, and what narrows the search.",
         "properties": {
           "budget": {
@@ -6358,7 +6358,7 @@
         "title": "ForceSSECallbackErrorQuerySchema",
         "type": "object"
       },
-      "FoundResponseSchema.b67cf98": {
+      "FoundResponseSchema.278b495": {
         "description": "The things the words found.",
         "properties": {
           "as_of": {
@@ -6393,7 +6393,7 @@
           "things": {
             "description": "At most 10: those the words are whole first, then by kind in the order the dimensions list them, each kind's latest begun first",
             "items": {
-              "$ref": "#/components/schemas/FoundResponseSchema.b67cf98.FoundThingSchema"
+              "$ref": "#/components/schemas/FoundResponseSchema.278b495.FoundThingSchema"
             },
             "title": "Things",
             "type": "array"
@@ -6420,7 +6420,7 @@
         "title": "FoundResponseSchema",
         "type": "object"
       },
-      "FoundResponseSchema.b67cf98.FoundThingSchema": {
+      "FoundResponseSchema.278b495.FoundThingSchema": {
         "description": "A thing found.",
         "properties": {
           "cost": {
@@ -6509,7 +6509,7 @@
           "project": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FoundResponseSchema.b67cf98.NamedSchema"
+                "$ref": "#/components/schemas/FoundResponseSchema.278b495.NamedSchema"
               },
               {
                 "type": "null"
@@ -6549,7 +6549,7 @@
         "title": "FoundThingSchema",
         "type": "object"
       },
-      "FoundResponseSchema.b67cf98.NamedSchema": {
+      "FoundResponseSchema.278b495.NamedSchema": {
         "description": "A value named: its token and its label.",
         "properties": {
           "label": {
@@ -11913,7 +11913,7 @@
         "title": "IndexedItemSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98": {
+      "ItemsResponseSchema.ac264a0": {
         "description": "A view's items.",
         "properties": {
           "address": {
@@ -11922,24 +11922,24 @@
             "type": "string"
           },
           "by": {
-            "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.RowsDimensionSchema",
+            "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.RowsDimensionSchema",
             "description": "The dimension the view asks its rows by"
           },
           "figures": {
             "description": "What each item carries",
             "items": {
-              "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.ItemColumnSchema"
+              "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.ItemColumnSchema"
             },
             "title": "Figures",
             "type": "array"
           },
           "grain": {
-            "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.GrainSchema"
+            "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.GrainSchema"
           },
           "items": {
             "description": "The earliest first",
             "items": {
-              "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.ItemSchema"
+              "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.ItemSchema"
             },
             "title": "Items",
             "type": "array"
@@ -11963,7 +11963,7 @@
           "opened": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.OpenedSchema"
+                "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.OpenedSchema"
               },
               {
                 "type": "null"
@@ -11974,7 +11974,7 @@
           "selected": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.SelectedSchema"
+                "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.SelectedSchema"
               },
               {
                 "type": "null"
@@ -11985,7 +11985,7 @@
           "shows": {
             "description": "The dimensions shown with an item that is one row",
             "items": {
-              "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.RowsDimensionSchema"
+              "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.RowsDimensionSchema"
             },
             "title": "Shows",
             "type": "array"
@@ -11999,7 +11999,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.SpanSchema"
+                  "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.SpanSchema"
                 },
                 "type": "array"
               },
@@ -12036,7 +12036,7 @@
         "title": "ItemsResponseSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.EventDetailSchema": {
+      "ItemsResponseSchema.ac264a0.EventDetailSchema": {
         "description": "An event's one short detail, from the fact behind it; each part null\nwhere its fact has none, as one not read yet.",
         "properties": {
           "characters": {
@@ -12151,7 +12151,7 @@
         "title": "EventDetailSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.GrainSchema": {
+      "ItemsResponseSchema.ac264a0.GrainSchema": {
         "description": "What a measure's items are: a part, or a fact's own row.",
         "properties": {
           "figures": {
@@ -12204,7 +12204,7 @@
         "title": "GrainSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.ItemColumnSchema": {
+      "ItemsResponseSchema.ac264a0.ItemColumnSchema": {
         "description": "A figure an item carries.",
         "properties": {
           "format": {
@@ -12257,7 +12257,7 @@
         "title": "ItemColumnSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.ItemSchema": {
+      "ItemsResponseSchema.ac264a0.ItemSchema": {
         "description": "An item.",
         "properties": {
           "call": {
@@ -12288,7 +12288,7 @@
           "detail": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.EventDetailSchema"
+                "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.EventDetailSchema"
               },
               {
                 "type": "null"
@@ -12400,7 +12400,7 @@
           "shown": {
             "description": "Each dimension the grain shows, on an item that is one row",
             "items": {
-              "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98.ShownSchema"
+              "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.ShownSchema"
             },
             "title": "Shown",
             "type": "array"
@@ -12451,7 +12451,7 @@
         "title": "ItemSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.OpenedSchema": {
+      "ItemsResponseSchema.ac264a0.OpenedSchema": {
         "description": "The item whose calls the items are.",
         "properties": {
           "grain": {
@@ -12495,7 +12495,7 @@
         "title": "OpenedSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.RowsDimensionSchema": {
+      "ItemsResponseSchema.ac264a0.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -12531,7 +12531,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.SelectedSchema": {
+      "ItemsResponseSchema.ac264a0.SelectedSchema": {
         "description": "The row of the view the items are of.",
         "properties": {
           "key": {
@@ -12568,7 +12568,7 @@
         "title": "SelectedSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.ShownSchema": {
+      "ItemsResponseSchema.ac264a0.ShownSchema": {
         "description": "The value of a dimension shown with an item.",
         "properties": {
           "key": {
@@ -12618,7 +12618,7 @@
         "title": "ShownSchema",
         "type": "object"
       },
-      "ItemsResponseSchema.b67cf98.SpanSchema": {
+      "ItemsResponseSchema.ac264a0.SpanSchema": {
         "description": "A span of the time a view reads, its end the instant before which it\nends.",
         "properties": {
           "end": {
@@ -13759,7 +13759,7 @@
         "title": "PublishedWorkUnitSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98": {
+      "LanesResponseSchema.7edbcdf": {
         "description": "A view's lanes.",
         "properties": {
           "address": {
@@ -13768,15 +13768,15 @@
             "type": "string"
           },
           "all": {
-            "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.LineSchema"
+            "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.LineSchema"
           },
           "by": {
-            "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.RowsDimensionSchema"
+            "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.RowsDimensionSchema"
           },
           "color": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.ColorSchema"
+                "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.ColorSchema"
               },
               {
                 "type": "null"
@@ -13799,7 +13799,7 @@
           "kinds": {
             "description": "The kinds of event the lanes hold, the errors first",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.SeenKindSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.SeenKindSchema"
             },
             "title": "Kinds",
             "type": "array"
@@ -13807,7 +13807,7 @@
           "lanes": {
             "description": "The By's rows that hold Calls, the earliest first, those a threshold or the outlier rows' chip keeps",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.LaneSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.LaneSchema"
             },
             "title": "Lanes",
             "type": "array"
@@ -13822,7 +13822,7 @@
           },
           "measures": {
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.RowsMeasureSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.RowsMeasureSchema"
             },
             "title": "Measures",
             "type": "array"
@@ -13848,7 +13848,7 @@
             "title": "Resolution"
           },
           "run_color": {
-            "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.RunColorSchema"
+            "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.RunColorSchema"
           },
           "starts_at": {
             "anyOf": [
@@ -13886,7 +13886,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.SpanSchema"
+                  "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.SpanSchema"
                 },
                 "type": "array"
               },
@@ -13928,7 +13928,7 @@
         "title": "LanesResponseSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.ColorSchema": {
+      "LanesResponseSchema.7edbcdf.ColorSchema": {
         "description": "The color the stacked measures split by.",
         "properties": {
           "key": {
@@ -13943,7 +13943,7 @@
           "values": {
             "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.ColorValueSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.ColorValueSchema"
             },
             "title": "Values",
             "type": "array"
@@ -13957,7 +13957,7 @@
         "title": "ColorSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.ColorValueSchema": {
+      "LanesResponseSchema.7edbcdf.ColorValueSchema": {
         "description": "A value of the color.",
         "properties": {
           "key": {
@@ -14026,7 +14026,7 @@
         "title": "ColorValueSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.EventDetailSchema": {
+      "LanesResponseSchema.7edbcdf.EventDetailSchema": {
         "description": "An event's one short detail, from the fact behind it; each part null\nwhere its fact has none, as one not read yet.",
         "properties": {
           "characters": {
@@ -14141,7 +14141,7 @@
         "title": "EventDetailSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.LaneEventSchema": {
+      "LanesResponseSchema.7edbcdf.LaneEventSchema": {
         "description": "An event on a lane.",
         "properties": {
           "at": {
@@ -14182,7 +14182,7 @@
           "detail": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.EventDetailSchema"
+                "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.EventDetailSchema"
               },
               {
                 "type": "null"
@@ -14230,7 +14230,7 @@
         "title": "LaneEventSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.LaneSchema": {
+      "LanesResponseSchema.7edbcdf.LaneSchema": {
         "description": "A lane: a row of the By that holds Calls in the window and the scope.",
         "properties": {
           "at": {
@@ -14262,7 +14262,7 @@
           "events": {
             "description": "In time order",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.LaneEventSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.LaneEventSchema"
             },
             "title": "Events",
             "type": "array"
@@ -14349,7 +14349,7 @@
           "runs": {
             "description": "In time order",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.RunSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.RunSchema"
             },
             "title": "Runs",
             "type": "array"
@@ -14410,7 +14410,7 @@
           "waits": {
             "description": "In time order",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.WaitSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.WaitSchema"
             },
             "title": "Waits",
             "type": "array"
@@ -14435,7 +14435,7 @@
         "title": "LaneSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.LineSchema": {
+      "LanesResponseSchema.7edbcdf.LineSchema": {
         "description": "The All row: each measure's value, in the view's order.",
         "properties": {
           "marks": {
@@ -14518,7 +14518,7 @@
         "title": "LineSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.RowsDimensionSchema": {
+      "LanesResponseSchema.7edbcdf.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -14554,7 +14554,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.RowsMeasureSchema": {
+      "LanesResponseSchema.7edbcdf.RowsMeasureSchema": {
         "description": "A measure as the rows answer it, in the view's order.",
         "properties": {
           "aggregate": {
@@ -14653,7 +14653,7 @@
           "stand_in": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.StandInSchema"
+                "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.StandInSchema"
               },
               {
                 "type": "null"
@@ -14677,7 +14677,7 @@
         "title": "RowsMeasureSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.RunColorSchema": {
+      "LanesResponseSchema.7edbcdf.RunColorSchema": {
         "description": "What the lanes' runs are colored by: the view's color where it names\none the Calls carry, else the Segment's kind.",
         "properties": {
           "key": {
@@ -14695,7 +14695,7 @@
           "values": {
             "description": "The values the runs hold: a color's by their runs' cost, the largest first, past twelve folded into one; the Segment kinds in their list's order, none last",
             "items": {
-              "$ref": "#/components/schemas/LanesResponseSchema.b67cf98.RunColorValueSchema"
+              "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.RunColorValueSchema"
             },
             "title": "Values",
             "type": "array"
@@ -14709,7 +14709,7 @@
         "title": "RunColorSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.RunColorValueSchema": {
+      "LanesResponseSchema.7edbcdf.RunColorValueSchema": {
         "description": "A value the lanes' runs are colored by.",
         "properties": {
           "key": {
@@ -14778,7 +14778,7 @@
         "title": "RunColorValueSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.RunSchema": {
+      "LanesResponseSchema.7edbcdf.RunSchema": {
         "description": "A run of a lane's rows: consecutive rows of one value of the runs'\ncolor and one thread, with no wait in it.",
         "properties": {
           "color": {
@@ -14840,7 +14840,7 @@
         "title": "RunSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.SeenKindSchema": {
+      "LanesResponseSchema.7edbcdf.SeenKindSchema": {
         "description": "A kind of event the strip holds.",
         "properties": {
           "is_error": {
@@ -14877,7 +14877,7 @@
         "title": "SeenKindSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.SpanSchema": {
+      "LanesResponseSchema.7edbcdf.SpanSchema": {
         "description": "A span of the time a view reads, its end the instant before which it\nends.",
         "properties": {
           "end": {
@@ -14914,7 +14914,7 @@
         "title": "SpanSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.StandInSchema": {
+      "LanesResponseSchema.7edbcdf.StandInSchema": {
         "description": "The measure answered in a refused one's place.",
         "properties": {
           "key": {
@@ -14938,7 +14938,7 @@
         "title": "StandInSchema",
         "type": "object"
       },
-      "LanesResponseSchema.b67cf98.WaitSchema": {
+      "LanesResponseSchema.7edbcdf.WaitSchema": {
         "description": "A gap between a lane's rows.",
         "properties": {
           "call": {
@@ -15254,7 +15254,7 @@
         "title": "MarkRequestSchema",
         "type": "object"
       },
-      "MasterDataQuerySchema.b67cf98": {
+      "MasterDataQuerySchema.278b495": {
         "description": "The part of the master data asked for, narrowed to the entries named;\nfor the values, the dimension, the state whose scope they are in and the\nwords they are searched by.",
         "properties": {
           "budget": {
@@ -15346,7 +15346,7 @@
         "title": "MasterDataQuerySchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98": {
+      "MasterDataResponseSchema.278b495": {
         "description": "One part of the master data a view's state is written from: the\nfields of the part asked for are set, the others null.",
         "properties": {
           "address": {
@@ -15365,7 +15365,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DefinedSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DefinedSchema"
                 },
                 "type": "array"
               },
@@ -15400,7 +15400,7 @@
           "dimension": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.RowsDimensionSchema"
+                "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.RowsDimensionSchema"
               },
               {
                 "type": "null"
@@ -15412,7 +15412,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataDimensionSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataDimensionSchema"
                 },
                 "type": "array"
               },
@@ -15427,7 +15427,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataFigureSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataFigureSchema"
                 },
                 "type": "array"
               },
@@ -15442,7 +15442,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataGrainSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataGrainSchema"
                 },
                 "type": "array"
               },
@@ -15457,7 +15457,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DefinedSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DefinedSchema"
                 },
                 "type": "array"
               },
@@ -15491,7 +15491,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataQuickFilterSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataQuickFilterSchema"
                 },
                 "type": "array"
               },
@@ -15506,7 +15506,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataQuotaWeekSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataQuotaWeekSchema"
                 },
                 "type": "array"
               },
@@ -15521,7 +15521,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DefinedSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DefinedSchema"
                 },
                 "type": "array"
               },
@@ -15536,7 +15536,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataRatioSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataRatioSchema"
                 },
                 "type": "array"
               },
@@ -15551,7 +15551,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataSavedViewSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataSavedViewSchema"
                 },
                 "type": "array"
               },
@@ -15578,7 +15578,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98.DataValueSchema"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495.DataValueSchema"
                 },
                 "type": "array"
               },
@@ -15629,7 +15629,7 @@
         "title": "MasterDataResponseSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataDimensionSchema": {
+      "MasterDataResponseSchema.278b495.DataDimensionSchema": {
         "description": "What a view is By, filtered on and colored by.",
         "properties": {
           "base": {
@@ -15715,7 +15715,7 @@
         "title": "DataDimensionSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataFigureSchema": {
+      "MasterDataResponseSchema.278b495.DataFigureSchema": {
         "description": "A number of one row, which a measure takes under an aggregate at a\ngrain, `<figure>.<aggregate>[.<grain>]`.",
         "properties": {
           "aggregate": {
@@ -15792,7 +15792,7 @@
         "title": "DataFigureSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataGrainSchema": {
+      "MasterDataResponseSchema.278b495.DataGrainSchema": {
         "description": "What a measure's items are: a part, or a row of its own.",
         "properties": {
           "key": {
@@ -15827,7 +15827,7 @@
         "title": "DataGrainSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataQuickFilterSchema": {
+      "MasterDataResponseSchema.278b495.DataQuickFilterSchema": {
         "description": "A filter kept under a key, which a view turns on in `b=`.",
         "properties": {
           "address": {
@@ -15905,7 +15905,7 @@
         "title": "DataQuickFilterSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataQuotaWeekSchema": {
+      "MasterDataResponseSchema.278b495.DataQuotaWeekSchema": {
         "description": "A quota week, from one reset of the subscription's seven-day window\nto the next.",
         "properties": {
           "ends_at": {
@@ -15952,7 +15952,7 @@
         "title": "DataQuotaWeekSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataRatioSchema": {
+      "MasterDataResponseSchema.278b495.DataRatioSchema": {
         "description": "Two measures, the first over the second, which a measure names as\n`r:<key>`.",
         "properties": {
           "definition": {
@@ -16010,7 +16010,7 @@
         "title": "DataRatioSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataSavedViewSchema": {
+      "MasterDataResponseSchema.278b495.DataSavedViewSchema": {
         "description": "A view kept under a name, for everyone.",
         "properties": {
           "address": {
@@ -16073,7 +16073,7 @@
         "title": "DataSavedViewSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DataValueSchema": {
+      "MasterDataResponseSchema.278b495.DataValueSchema": {
         "description": "One value of a dimension in a view's scope.",
         "properties": {
           "cost": {
@@ -16136,7 +16136,7 @@
         "title": "DataValueSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.DefinedSchema": {
+      "MasterDataResponseSchema.278b495.DefinedSchema": {
         "description": "An entry with its key, its label and what it is: a kind of marker, an\naggregate or a time range.",
         "properties": {
           "definition": {
@@ -16168,7 +16168,7 @@
         "title": "DefinedSchema",
         "type": "object"
       },
-      "MasterDataResponseSchema.b67cf98.RowsDimensionSchema": {
+      "MasterDataResponseSchema.278b495.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -21801,7 +21801,7 @@
         "title": "OverruleKind",
         "type": "string"
       },
-      "ReadingBlockQuerySchema.b67cf98": {
+      "ReadingBlockQuerySchema.ac264a0": {
         "description": "A view's state, and the place of one block of a conversation.",
         "properties": {
           "call": {
@@ -21843,7 +21843,7 @@
         "title": "ReadingBlockQuerySchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98": {
+      "ReadingBlockResponseSchema.ac264a0": {
         "description": "One block of a conversation, whole.",
         "properties": {
           "address": {
@@ -21862,7 +21862,7 @@
           "block": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.PlacedBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.PlacedBlockSchema"
               },
               {
                 "type": "null"
@@ -21971,7 +21971,7 @@
         "title": "ReadingBlockResponseSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.AttachmentBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.AttachmentBlockSchema": {
         "additionalProperties": false,
         "description": "What Claude Code added to the request beside the conversation's own\nlines: a reminder, the instruction files it loaded, a listing.",
         "properties": {
@@ -22011,7 +22011,7 @@
         "title": "AttachmentBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.ImageBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.ImageBlockSchema": {
         "additionalProperties": false,
         "description": "An image that stood in the line of the `user` block before it.",
         "properties": {
@@ -22051,51 +22051,51 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.PlacedBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.PlacedBlockSchema": {
         "description": "A block whole, at its place.",
         "properties": {
           "block": {
             "discriminator": {
               "mapping": {
-                "attachment": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.AttachmentBlockSchema",
-                "image": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ImageBlockSchema",
-                "synthetic": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.SyntheticBlockSchema",
-                "system": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.SystemBlockSchema",
-                "text": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.TextBlockSchema",
-                "thinking": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ToolCallBlockSchema",
-                "tool_result": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.UserBlockSchema"
+                "attachment": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.AttachmentBlockSchema",
+                "image": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ImageBlockSchema",
+                "synthetic": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.SyntheticBlockSchema",
+                "system": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.SystemBlockSchema",
+                "text": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.TextBlockSchema",
+                "thinking": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema",
+                "tool_call": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_result": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema",
+                "user": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.UserBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.UserBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ImageBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ImageBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.SyntheticBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.SyntheticBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.AttachmentBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.AttachmentBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.SystemBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.SystemBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ToolResultBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.TextBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.TextBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ThinkingBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -22129,7 +22129,7 @@
         "title": "PlacedBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.ReadImageSchema": {
+      "ReadingBlockResponseSchema.ac264a0.ReadImageSchema": {
         "additionalProperties": false,
         "description": "An image that stood in a result: what it was, never its bytes.",
         "properties": {
@@ -22156,7 +22156,7 @@
         "title": "ReadImageSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.ReadResultSchema": {
+      "ReadingBlockResponseSchema.ac264a0.ReadResultSchema": {
         "additionalProperties": false,
         "description": "A tool's result.",
         "properties": {
@@ -22174,7 +22174,7 @@
           "images": {
             "description": "The images it held, in its order",
             "items": {
-              "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ReadImageSchema"
+              "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadImageSchema"
             },
             "title": "Images",
             "type": "array"
@@ -22194,7 +22194,7 @@
         "title": "ReadResultSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.SyntheticBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.SyntheticBlockSchema": {
         "additionalProperties": false,
         "description": "Words Claude Code wrote itself where a response would stand: no\nCall.",
         "properties": {
@@ -22223,7 +22223,7 @@
         "title": "SyntheticBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.SystemBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.SystemBlockSchema": {
         "additionalProperties": false,
         "description": "A line Claude Code wrote into the conversation as itself: a local\ncommand's output, a compaction's boundary, a turn's end.",
         "properties": {
@@ -22276,7 +22276,7 @@
         "title": "SystemBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.TextBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.TextBlockSchema": {
         "additionalProperties": false,
         "description": "Words the model put out.",
         "properties": {
@@ -22305,7 +22305,7 @@
         "title": "TextBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.ThinkingBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema": {
         "additionalProperties": false,
         "description": "The model's thinking.",
         "properties": {
@@ -22334,7 +22334,7 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.ToolCallBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema": {
         "additionalProperties": false,
         "description": "A tool the Call requested, with the result that answered it.",
         "properties": {
@@ -22358,7 +22358,7 @@
           "result": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ReadResultSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadResultSchema"
               },
               {
                 "type": "null"
@@ -22404,7 +22404,7 @@
         "title": "ToolCallBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.ToolResultBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
         "properties": {
@@ -22422,7 +22422,7 @@
           "images": {
             "description": "The images it held, in its order",
             "items": {
-              "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98.ReadImageSchema"
+              "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadImageSchema"
             },
             "title": "Images",
             "type": "array"
@@ -22455,7 +22455,7 @@
         "title": "ToolResultBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.b67cf98.UserBlockSchema": {
+      "ReadingBlockResponseSchema.ac264a0.UserBlockSchema": {
         "additionalProperties": false,
         "description": "A line that arrived as the person's and is no tool's result.",
         "properties": {
@@ -22503,7 +22503,7 @@
         "title": "UserBlockSchema",
         "type": "object"
       },
-      "ReadingQuerySchema.b67cf98": {
+      "ReadingQuerySchema.ac264a0": {
         "description": "A view's state, and the batch of a conversation's calls asked.",
         "properties": {
           "batch": {
@@ -22535,7 +22535,7 @@
         "title": "ReadingQuerySchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98": {
+      "ReadingResponseSchema.ac264a0": {
         "description": "A batch of a conversation's calls, each with its blocks cut.",
         "properties": {
           "address": {
@@ -22566,7 +22566,7 @@
           "calls": {
             "description": "The batch's calls, in order",
             "items": {
-              "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReaderCallSchema"
+              "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderCallSchema"
             },
             "title": "Calls",
             "type": "array"
@@ -22673,7 +22673,7 @@
         "title": "ReadingResponseSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.AttachmentBlockSchema": {
+      "ReadingResponseSchema.ac264a0.AttachmentBlockSchema": {
         "additionalProperties": false,
         "description": "What Claude Code added to the request beside the conversation's own\nlines: a reminder, the instruction files it loaded, a listing.",
         "properties": {
@@ -22713,7 +22713,7 @@
         "title": "AttachmentBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ImageBlockSchema": {
+      "ReadingResponseSchema.ac264a0.ImageBlockSchema": {
         "additionalProperties": false,
         "description": "An image that stood in the line of the `user` block before it.",
         "properties": {
@@ -22753,7 +22753,7 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ReadImageSchema": {
+      "ReadingResponseSchema.ac264a0.ReadImageSchema": {
         "additionalProperties": false,
         "description": "An image that stood in a result: what it was, never its bytes.",
         "properties": {
@@ -22780,7 +22780,7 @@
         "title": "ReadImageSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ReadResultSchema": {
+      "ReadingResponseSchema.ac264a0.ReadResultSchema": {
         "additionalProperties": false,
         "description": "A tool's result.",
         "properties": {
@@ -22798,7 +22798,7 @@
           "images": {
             "description": "The images it held, in its order",
             "items": {
-              "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReadImageSchema"
+              "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadImageSchema"
             },
             "title": "Images",
             "type": "array"
@@ -22818,52 +22818,52 @@
         "title": "ReadResultSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ReaderBlockSchema": {
+      "ReadingResponseSchema.ac264a0.ReaderBlockSchema": {
         "description": "A block of a conversation, cut where it is long.",
         "properties": {
           "block": {
             "description": "The block, each of its texts cut to its first 1,500 characters, the strings its tool call was given together",
             "discriminator": {
               "mapping": {
-                "attachment": "#/components/schemas/ReadingResponseSchema.b67cf98.AttachmentBlockSchema",
-                "image": "#/components/schemas/ReadingResponseSchema.b67cf98.ImageBlockSchema",
-                "synthetic": "#/components/schemas/ReadingResponseSchema.b67cf98.SyntheticBlockSchema",
-                "system": "#/components/schemas/ReadingResponseSchema.b67cf98.SystemBlockSchema",
-                "text": "#/components/schemas/ReadingResponseSchema.b67cf98.TextBlockSchema",
-                "thinking": "#/components/schemas/ReadingResponseSchema.b67cf98.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingResponseSchema.b67cf98.ToolCallBlockSchema",
-                "tool_result": "#/components/schemas/ReadingResponseSchema.b67cf98.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingResponseSchema.b67cf98.UserBlockSchema"
+                "attachment": "#/components/schemas/ReadingResponseSchema.ac264a0.AttachmentBlockSchema",
+                "image": "#/components/schemas/ReadingResponseSchema.ac264a0.ImageBlockSchema",
+                "synthetic": "#/components/schemas/ReadingResponseSchema.ac264a0.SyntheticBlockSchema",
+                "system": "#/components/schemas/ReadingResponseSchema.ac264a0.SystemBlockSchema",
+                "text": "#/components/schemas/ReadingResponseSchema.ac264a0.TextBlockSchema",
+                "thinking": "#/components/schemas/ReadingResponseSchema.ac264a0.ThinkingBlockSchema",
+                "tool_call": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_result": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolResultBlockSchema",
+                "user": "#/components/schemas/ReadingResponseSchema.ac264a0.UserBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.UserBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ImageBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ImageBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.SyntheticBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.SyntheticBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.AttachmentBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.AttachmentBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.SystemBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.SystemBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ToolResultBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolResultBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.TextBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.TextBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ThinkingBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -22888,13 +22888,13 @@
         "title": "ReaderBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ReaderCallSchema": {
+      "ReadingResponseSchema.ac264a0.ReaderCallSchema": {
         "description": "A call of a conversation with its blocks.",
         "properties": {
           "after": {
             "description": "What follows the conversation's last call, on that call alone",
             "items": {
-              "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReaderBlockSchema"
+              "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderBlockSchema"
             },
             "title": "After",
             "type": "array"
@@ -22912,7 +22912,7 @@
           "received": {
             "description": "What came in before it, since the call before, in order",
             "items": {
-              "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReaderBlockSchema"
+              "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderBlockSchema"
             },
             "title": "Received",
             "type": "array"
@@ -22920,7 +22920,7 @@
           "sent": {
             "description": "What it put out, in order",
             "items": {
-              "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReaderBlockSchema"
+              "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderBlockSchema"
             },
             "title": "Sent",
             "type": "array"
@@ -22936,7 +22936,7 @@
         "title": "ReaderCallSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.SyntheticBlockSchema": {
+      "ReadingResponseSchema.ac264a0.SyntheticBlockSchema": {
         "additionalProperties": false,
         "description": "Words Claude Code wrote itself where a response would stand: no\nCall.",
         "properties": {
@@ -22965,7 +22965,7 @@
         "title": "SyntheticBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.SystemBlockSchema": {
+      "ReadingResponseSchema.ac264a0.SystemBlockSchema": {
         "additionalProperties": false,
         "description": "A line Claude Code wrote into the conversation as itself: a local\ncommand's output, a compaction's boundary, a turn's end.",
         "properties": {
@@ -23018,7 +23018,7 @@
         "title": "SystemBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.TextBlockSchema": {
+      "ReadingResponseSchema.ac264a0.TextBlockSchema": {
         "additionalProperties": false,
         "description": "Words the model put out.",
         "properties": {
@@ -23047,7 +23047,7 @@
         "title": "TextBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ThinkingBlockSchema": {
+      "ReadingResponseSchema.ac264a0.ThinkingBlockSchema": {
         "additionalProperties": false,
         "description": "The model's thinking.",
         "properties": {
@@ -23076,7 +23076,7 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ToolCallBlockSchema": {
+      "ReadingResponseSchema.ac264a0.ToolCallBlockSchema": {
         "additionalProperties": false,
         "description": "A tool the Call requested, with the result that answered it.",
         "properties": {
@@ -23100,7 +23100,7 @@
           "result": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReadResultSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadResultSchema"
               },
               {
                 "type": "null"
@@ -23146,7 +23146,7 @@
         "title": "ToolCallBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.ToolResultBlockSchema": {
+      "ReadingResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
         "properties": {
@@ -23164,7 +23164,7 @@
           "images": {
             "description": "The images it held, in its order",
             "items": {
-              "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98.ReadImageSchema"
+              "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadImageSchema"
             },
             "title": "Images",
             "type": "array"
@@ -23197,7 +23197,7 @@
         "title": "ToolResultBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.b67cf98.UserBlockSchema": {
+      "ReadingResponseSchema.ac264a0.UserBlockSchema": {
         "additionalProperties": false,
         "description": "A line that arrived as the person's and is no tool's result.",
         "properties": {
@@ -23245,7 +23245,7 @@
         "title": "UserBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98": {
+      "ReadingTextsResponseSchema.ac264a0": {
         "description": "Every block a batch cuts, whole, where the full texts come in one\nanswer.",
         "properties": {
           "address": {
@@ -23317,7 +23317,7 @@
           "texts": {
             "description": "Empty where they do not come in one answer",
             "items": {
-              "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.PlacedBlockSchema"
+              "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.PlacedBlockSchema"
             },
             "title": "Texts",
             "type": "array"
@@ -23370,7 +23370,7 @@
         "title": "ReadingTextsResponseSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.AttachmentBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.AttachmentBlockSchema": {
         "additionalProperties": false,
         "description": "What Claude Code added to the request beside the conversation's own\nlines: a reminder, the instruction files it loaded, a listing.",
         "properties": {
@@ -23410,7 +23410,7 @@
         "title": "AttachmentBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.ImageBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.ImageBlockSchema": {
         "additionalProperties": false,
         "description": "An image that stood in the line of the `user` block before it.",
         "properties": {
@@ -23450,51 +23450,51 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.PlacedBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.PlacedBlockSchema": {
         "description": "A block whole, at its place.",
         "properties": {
           "block": {
             "discriminator": {
               "mapping": {
-                "attachment": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.AttachmentBlockSchema",
-                "image": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ImageBlockSchema",
-                "synthetic": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.SyntheticBlockSchema",
-                "system": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.SystemBlockSchema",
-                "text": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.TextBlockSchema",
-                "thinking": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ToolCallBlockSchema",
-                "tool_result": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.UserBlockSchema"
+                "attachment": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.AttachmentBlockSchema",
+                "image": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ImageBlockSchema",
+                "synthetic": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.SyntheticBlockSchema",
+                "system": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.SystemBlockSchema",
+                "text": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.TextBlockSchema",
+                "thinking": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema",
+                "tool_call": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_result": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema",
+                "user": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.UserBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.UserBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ImageBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ImageBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.SyntheticBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.SyntheticBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.AttachmentBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.AttachmentBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.SystemBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.SystemBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ToolResultBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.TextBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.TextBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ThinkingBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -23528,7 +23528,7 @@
         "title": "PlacedBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.ReadImageSchema": {
+      "ReadingTextsResponseSchema.ac264a0.ReadImageSchema": {
         "additionalProperties": false,
         "description": "An image that stood in a result: what it was, never its bytes.",
         "properties": {
@@ -23555,7 +23555,7 @@
         "title": "ReadImageSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.ReadResultSchema": {
+      "ReadingTextsResponseSchema.ac264a0.ReadResultSchema": {
         "additionalProperties": false,
         "description": "A tool's result.",
         "properties": {
@@ -23573,7 +23573,7 @@
           "images": {
             "description": "The images it held, in its order",
             "items": {
-              "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ReadImageSchema"
+              "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadImageSchema"
             },
             "title": "Images",
             "type": "array"
@@ -23593,7 +23593,7 @@
         "title": "ReadResultSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.SyntheticBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.SyntheticBlockSchema": {
         "additionalProperties": false,
         "description": "Words Claude Code wrote itself where a response would stand: no\nCall.",
         "properties": {
@@ -23622,7 +23622,7 @@
         "title": "SyntheticBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.SystemBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.SystemBlockSchema": {
         "additionalProperties": false,
         "description": "A line Claude Code wrote into the conversation as itself: a local\ncommand's output, a compaction's boundary, a turn's end.",
         "properties": {
@@ -23675,7 +23675,7 @@
         "title": "SystemBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.TextBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.TextBlockSchema": {
         "additionalProperties": false,
         "description": "Words the model put out.",
         "properties": {
@@ -23704,7 +23704,7 @@
         "title": "TextBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.ThinkingBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema": {
         "additionalProperties": false,
         "description": "The model's thinking.",
         "properties": {
@@ -23733,7 +23733,7 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.ToolCallBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema": {
         "additionalProperties": false,
         "description": "A tool the Call requested, with the result that answered it.",
         "properties": {
@@ -23757,7 +23757,7 @@
           "result": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ReadResultSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadResultSchema"
               },
               {
                 "type": "null"
@@ -23803,7 +23803,7 @@
         "title": "ToolCallBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.ToolResultBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
         "properties": {
@@ -23821,7 +23821,7 @@
           "images": {
             "description": "The images it held, in its order",
             "items": {
-              "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98.ReadImageSchema"
+              "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadImageSchema"
             },
             "title": "Images",
             "type": "array"
@@ -23854,7 +23854,7 @@
         "title": "ToolResultBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.b67cf98.UserBlockSchema": {
+      "ReadingTextsResponseSchema.ac264a0.UserBlockSchema": {
         "additionalProperties": false,
         "description": "A line that arrived as the person's and is no tool's result.",
         "properties": {
@@ -25904,7 +25904,7 @@
         "title": "SelfResponseSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98": {
+      "SeriesResponseSchema.7edbcdf": {
         "description": "A view's series.",
         "properties": {
           "address": {
@@ -25913,16 +25913,16 @@
             "type": "string"
           },
           "all": {
-            "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.LineSchema"
+            "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.LineSchema"
           },
           "by": {
-            "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.RowsDimensionSchema",
+            "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.RowsDimensionSchema",
             "description": "The dimension it asks: in order its order dimension, over time its grain"
           },
           "color": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.ColorSchema"
+                "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ColorSchema"
               },
               {
                 "type": "null"
@@ -25942,10 +25942,10 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.SightingSchema"
+                  "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.SightingSchema"
                 },
                 {
-                  "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.ShiftSchema"
+                  "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ShiftSchema"
                 }
               ]
             },
@@ -25954,7 +25954,7 @@
           },
           "measures": {
             "items": {
-              "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.PanelSchema"
+              "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.PanelSchema"
             },
             "title": "Measures",
             "type": "array"
@@ -25970,7 +25970,7 @@
           "off_axis": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.ByRowSchema"
+                "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ByRowSchema"
               },
               {
                 "type": "null"
@@ -25981,7 +25981,7 @@
           "points": {
             "description": "The dimension's values in the order of the axis, the earliest first, those a threshold or the outlier rows' chip keeps",
             "items": {
-              "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.PointSchema"
+              "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.PointSchema"
             },
             "title": "Points",
             "type": "array"
@@ -25995,7 +25995,7 @@
             "type": "string"
           },
           "roll": {
-            "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.RollSchema"
+            "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.RollSchema"
           },
           "total_points": {
             "description": "The points, those answered and the rest",
@@ -26006,7 +26006,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.SpanSchema"
+                  "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.SpanSchema"
                 },
                 "type": "array"
               },
@@ -26046,7 +26046,7 @@
         "title": "SeriesResponseSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.BandSchema": {
+      "SeriesResponseSchema.7edbcdf.BandSchema": {
         "description": "The rolling quartiles at a point or a dot.",
         "properties": {
           "first": {
@@ -26070,7 +26070,7 @@
         "title": "BandSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.ByRowSchema": {
+      "SeriesResponseSchema.7edbcdf.ByRowSchema": {
         "description": "A row of the By.",
         "properties": {
           "at": {
@@ -26220,7 +26220,7 @@
         "title": "ByRowSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.ColorSchema": {
+      "SeriesResponseSchema.7edbcdf.ColorSchema": {
         "description": "The color the stacked measures split by.",
         "properties": {
           "key": {
@@ -26235,7 +26235,7 @@
           "values": {
             "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
             "items": {
-              "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.ColorValueSchema"
+              "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ColorValueSchema"
             },
             "title": "Values",
             "type": "array"
@@ -26249,7 +26249,7 @@
         "title": "ColorSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.ColorValueSchema": {
+      "SeriesResponseSchema.7edbcdf.ColorValueSchema": {
         "description": "A value of the color.",
         "properties": {
           "key": {
@@ -26318,7 +26318,7 @@
         "title": "ColorValueSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.ConfigurationSchema": {
+      "SeriesResponseSchema.7edbcdf.ConfigurationSchema": {
         "description": "The model and the effort a role ran with.",
         "properties": {
           "effort": {
@@ -26351,7 +26351,7 @@
         "title": "ConfigurationSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.DotSchema": {
+      "SeriesResponseSchema.7edbcdf.DotSchema": {
         "description": "An item of a panel's grain in a point.",
         "properties": {
           "at": {
@@ -26426,7 +26426,7 @@
         "title": "DotSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.LineSchema": {
+      "SeriesResponseSchema.7edbcdf.LineSchema": {
         "description": "The All row: each measure's value, in the view's order.",
         "properties": {
           "marks": {
@@ -26509,7 +26509,7 @@
         "title": "LineSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.PanelSchema": {
+      "SeriesResponseSchema.7edbcdf.PanelSchema": {
         "description": "A measure as a series draws it, in the view's order; its `median` the\npoints', or the dots', those holding the focus left out.",
         "properties": {
           "aggregate": {
@@ -26530,7 +26530,7 @@
                 "items": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.BandSchema"
+                      "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.BandSchema"
                     },
                     {
                       "type": "null"
@@ -26560,7 +26560,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.DotSchema"
+                  "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.DotSchema"
                 },
                 "type": "array"
               },
@@ -26673,7 +26673,7 @@
           "stand_in": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.StandInSchema"
+                "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.StandInSchema"
               },
               {
                 "type": "null"
@@ -26703,7 +26703,7 @@
         "title": "PanelSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.PointSchema": {
+      "SeriesResponseSchema.7edbcdf.PointSchema": {
         "description": "A point of a series, a row of the dimension it asks.",
         "properties": {
           "at": {
@@ -26895,7 +26895,7 @@
         "title": "PointSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.RollSchema": {
+      "SeriesResponseSchema.7edbcdf.RollSchema": {
         "description": "The rolling median's and its band's length.",
         "properties": {
           "before": {
@@ -26922,7 +26922,7 @@
         "title": "RollSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.RowsDimensionSchema": {
+      "SeriesResponseSchema.7edbcdf.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -26958,7 +26958,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.ShiftSchema": {
+      "SeriesResponseSchema.7edbcdf.ShiftSchema": {
         "description": "A marker of a role's configuration: where a Work Unit of the role ran\non another model or effort than the unit of the role before it, each\nunit's those of its first Call on a main thread.",
         "properties": {
           "at": {
@@ -26968,7 +26968,7 @@
             "type": "string"
           },
           "before": {
-            "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.ConfigurationSchema",
+            "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ConfigurationSchema",
             "description": "The one the role's unit before it ran on"
           },
           "kind": {
@@ -26985,7 +26985,7 @@
             "type": "string"
           },
           "value": {
-            "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98.ConfigurationSchema",
+            "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ConfigurationSchema",
             "description": "The configuration it ran on"
           }
         },
@@ -26999,7 +26999,7 @@
         "title": "ShiftSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.SightingSchema": {
+      "SeriesResponseSchema.7edbcdf.SightingSchema": {
         "description": "A marker: where a value of its kind's dimension was first seen.",
         "properties": {
           "at": {
@@ -27086,7 +27086,7 @@
         "title": "SightingSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.SpanSchema": {
+      "SeriesResponseSchema.7edbcdf.SpanSchema": {
         "description": "A span of the time a view reads, its end the instant before which it\nends.",
         "properties": {
           "end": {
@@ -27123,7 +27123,7 @@
         "title": "SpanSchema",
         "type": "object"
       },
-      "SeriesResponseSchema.b67cf98.StandInSchema": {
+      "SeriesResponseSchema.7edbcdf.StandInSchema": {
         "description": "The measure answered in a refused one's place.",
         "properties": {
           "key": {
@@ -28996,7 +28996,7 @@
         "title": "StopRequestSchema",
         "type": "object"
       },
-      "StripResponseSchema.b67cf98": {
+      "StripResponseSchema.7edbcdf": {
         "description": "A series' events strip.",
         "properties": {
           "address": {
@@ -29007,19 +29007,19 @@
           "buckets": {
             "description": "The points that hold an event",
             "items": {
-              "$ref": "#/components/schemas/StripResponseSchema.b67cf98.BucketSchema"
+              "$ref": "#/components/schemas/StripResponseSchema.7edbcdf.BucketSchema"
             },
             "title": "Buckets",
             "type": "array"
           },
           "by": {
-            "$ref": "#/components/schemas/StripResponseSchema.b67cf98.RowsDimensionSchema",
+            "$ref": "#/components/schemas/StripResponseSchema.7edbcdf.RowsDimensionSchema",
             "description": "The dimension the series asks"
           },
           "kinds": {
             "description": "The kinds it holds, the errors first, each group by its count",
             "items": {
-              "$ref": "#/components/schemas/StripResponseSchema.b67cf98.SeenKindSchema"
+              "$ref": "#/components/schemas/StripResponseSchema.7edbcdf.SeenKindSchema"
             },
             "title": "Kinds",
             "type": "array"
@@ -29056,7 +29056,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/StripResponseSchema.b67cf98.SpanSchema"
+                  "$ref": "#/components/schemas/StripResponseSchema.7edbcdf.SpanSchema"
                 },
                 "type": "array"
               },
@@ -29089,7 +29089,7 @@
         "title": "StripResponseSchema",
         "type": "object"
       },
-      "StripResponseSchema.b67cf98.BucketSchema": {
+      "StripResponseSchema.7edbcdf.BucketSchema": {
         "description": "A point's events.",
         "properties": {
           "counts": {
@@ -29141,7 +29141,7 @@
         "title": "BucketSchema",
         "type": "object"
       },
-      "StripResponseSchema.b67cf98.RowsDimensionSchema": {
+      "StripResponseSchema.7edbcdf.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -29177,7 +29177,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "StripResponseSchema.b67cf98.SeenKindSchema": {
+      "StripResponseSchema.7edbcdf.SeenKindSchema": {
         "description": "A kind of event the strip holds.",
         "properties": {
           "is_error": {
@@ -29214,7 +29214,7 @@
         "title": "SeenKindSchema",
         "type": "object"
       },
-      "StripResponseSchema.b67cf98.SpanSchema": {
+      "StripResponseSchema.7edbcdf.SpanSchema": {
         "description": "A span of the time a view reads, its end the instant before which it\nends.",
         "properties": {
           "end": {
@@ -33570,7 +33570,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98": {
+      "ViewWordsResponseSchema.b969563": {
         "description": "What a view shows, in words: its rows, a series' points or its lanes.",
         "properties": {
           "address": {
@@ -33592,12 +33592,12 @@
             "title": "As Of"
           },
           "by": {
-            "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.RowsDimensionSchema"
+            "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.RowsDimensionSchema"
           },
           "color": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.ColorWordsSchema"
+                "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.ColorWordsSchema"
               },
               {
                 "type": "null"
@@ -33617,7 +33617,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.MarkerWordsSchema"
+                  "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.MarkerWordsSchema"
                 },
                 "type": "array"
               },
@@ -33630,7 +33630,7 @@
           },
           "measures": {
             "items": {
-              "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.MeasureWordsSchema"
+              "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.MeasureWordsSchema"
             },
             "title": "Measures",
             "type": "array"
@@ -33666,7 +33666,7 @@
           "rows": {
             "description": "The rows asked for, in the view's order",
             "items": {
-              "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.RowWordsSchema"
+              "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.RowWordsSchema"
             },
             "title": "Rows",
             "type": "array"
@@ -33696,7 +33696,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.SpanSchema"
+                  "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.SpanSchema"
                 },
                 "type": "array"
               },
@@ -33728,7 +33728,7 @@
         "title": "ViewWordsResponseSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.BandWordsSchema": {
+      "ViewWordsResponseSchema.b969563.BandWordsSchema": {
         "description": "The band's latest value: the rolling quartiles at the last point, or\ndot, a series draws them at.",
         "properties": {
           "first": {
@@ -33752,7 +33752,7 @@
         "title": "BandWordsSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.BaselineSchema": {
+      "ViewWordsResponseSchema.b969563.BaselineSchema": {
         "description": "What a figure is set against: the peers' median and quartiles, how\nmany the peers are and what they are.",
         "properties": {
           "count": {
@@ -33794,7 +33794,7 @@
         "title": "BaselineSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.ColorWordsSchema": {
+      "ViewWordsResponseSchema.b969563.ColorWordsSchema": {
         "description": "The color told in words: its largest values.",
         "properties": {
           "key": {
@@ -33826,7 +33826,7 @@
           "values": {
             "description": "Its five largest values, the largest first",
             "items": {
-              "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.ColorWordsValueSchema"
+              "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.ColorWordsValueSchema"
             },
             "title": "Values",
             "type": "array"
@@ -33842,7 +33842,7 @@
         "title": "ColorWordsSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.ColorWordsValueSchema": {
+      "ViewWordsResponseSchema.b969563.ColorWordsValueSchema": {
         "description": "A value of the color, told in words.",
         "properties": {
           "label": {
@@ -33877,7 +33877,7 @@
         "title": "ColorWordsValueSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.MarkerWordsSchema": {
+      "ViewWordsResponseSchema.b969563.MarkerWordsSchema": {
         "description": "A marker in range: where a value was first seen, or where a role's\nmodel or effort changed.",
         "properties": {
           "at": {
@@ -33910,13 +33910,13 @@
         "title": "MarkerWordsSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.MeasureWordsSchema": {
+      "ViewWordsResponseSchema.b969563.MeasureWordsSchema": {
         "description": "A measure told in words, in the view's order.",
         "properties": {
           "band": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.BandWordsSchema"
+                "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.BandWordsSchema"
               },
               {
                 "type": "null"
@@ -33927,7 +33927,7 @@
           "baseline": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.BaselineSchema"
+                "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.BaselineSchema"
               },
               {
                 "type": "null"
@@ -34014,7 +34014,7 @@
         "title": "MeasureWordsSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.NamedSchema": {
+      "ViewWordsResponseSchema.b969563.NamedSchema": {
         "description": "A value named: its token and its label.",
         "properties": {
           "label": {
@@ -34040,7 +34040,7 @@
         "title": "NamedSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.RowWordsSchema": {
+      "ViewWordsResponseSchema.b969563.RowWordsSchema": {
         "description": "A row of the By told in words.",
         "properties": {
           "at": {
@@ -34059,7 +34059,7 @@
           "conversation": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98.NamedSchema"
+                "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563.NamedSchema"
               },
               {
                 "type": "null"
@@ -34197,7 +34197,7 @@
         "title": "RowWordsSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.RowsDimensionSchema": {
+      "ViewWordsResponseSchema.b969563.RowsDimensionSchema": {
         "description": "The dimension the rows are By.",
         "properties": {
           "group": {
@@ -34233,7 +34233,7 @@
         "title": "RowsDimensionSchema",
         "type": "object"
       },
-      "ViewWordsResponseSchema.b67cf98.SpanSchema": {
+      "ViewWordsResponseSchema.b969563.SpanSchema": {
         "description": "A span of the time a view reads, its end the instant before which it\nends.",
         "properties": {
           "end": {
@@ -34728,7 +34728,7 @@
         "title": "WebPushSetupSchema",
         "type": "object"
       },
-      "WordsQuerySchema.b67cf98": {
+      "WordsQuerySchema.b969563": {
         "description": "A view's state, and the rows to tell in words: a view's rows, a\nseries' points or its lanes.",
         "properties": {
           "budget": {
@@ -37449,7 +37449,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CallsResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/CallsResponseSchema.ac264a0"
                 }
               }
             },
@@ -37571,7 +37571,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReadingResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0"
                 }
               }
             },
@@ -37712,7 +37712,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReadingBlockResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0"
                 }
               }
             },
@@ -37814,7 +37814,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReadingTextsResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0"
                 }
               }
             },
@@ -38416,7 +38416,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DigestResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/DigestResponseSchema.b969563"
                 }
               }
             },
@@ -38724,7 +38724,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ItemsResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0"
                 }
               }
             },
@@ -38806,7 +38806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LanesResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf"
                 }
               }
             },
@@ -38992,7 +38992,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MasterDataResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/MasterDataResponseSchema.278b495"
                 }
               }
             },
@@ -39708,7 +39708,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SeriesResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf"
                 }
               }
             },
@@ -39790,7 +39790,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StripResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/StripResponseSchema.7edbcdf"
                 }
               }
             },
@@ -39931,7 +39931,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FoundResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/FoundResponseSchema.278b495"
                 }
               }
             },
@@ -40187,7 +40187,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ViewWordsResponseSchema.b67cf98"
+                  "$ref": "#/components/schemas/ViewWordsResponseSchema.b969563"
                 }
               }
             },
