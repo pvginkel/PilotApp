@@ -55,7 +55,7 @@ from app.dashboard.reading_measures import TOP
 from app.dashboard.refusal import listed, nearest, quoted
 from app.dashboard.state import Value
 from app.dashboard.statements_rows import LENGTH
-from app.dashboard.words import Named, figure, token
+from app.dashboard.words_state import Named, figure, token
 from app.exceptions import ValidationException
 from app.services.project_service import ProjectService
 from app.services.walk_service import latest_walk_end

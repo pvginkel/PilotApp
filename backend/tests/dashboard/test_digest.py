@@ -20,22 +20,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.dashboard.digest import (
-    Against,
-    Asked,
-    Digest,
-    DigestService,
-    Eta,
-    FigureWords,
-    Gap,
-    Outlier,
-    Part,
-    RunNow,
-    Split,
-    Steps,
-    Trouble,
-    capped,
-)
+from app.dashboard.digest import Digest, DigestService, capped
+from app.dashboard.digest_figures import Against, FigureWords
+from app.dashboard.digest_now import Asked, Eta, RunNow, Steps
+from app.dashboard.digest_problems import Outlier, Split, Trouble
+from app.dashboard.digest_timeline import Gap, Part
 from app.dashboard.things import Baseline
 from app.exceptions import StateRefusedException
 from app.models import (

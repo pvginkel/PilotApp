@@ -39,7 +39,7 @@ from app.dashboard.catalogue import Catalogue, Dimension, Group
 from app.dashboard.counts import CountsService
 from app.dashboard.refusal import listed, nearest, quoted
 from app.dashboard.state import PREFIX, RatioKey, State, dec, enc, instant, write
-from app.dashboard.words import UNITS, definition, figure, token
+from app.dashboard.words_state import UNITS, definition, figure, token
 from app.exceptions import ValidationException
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.quota_week_service import label, quota_weeks

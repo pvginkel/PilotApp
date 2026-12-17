@@ -22,16 +22,13 @@ from app.dashboard.rows import Color, ColorValue
 from app.dashboard.series import Band
 from app.dashboard.state import RatioKey, Simple
 from app.dashboard.things import Baseline
-from app.dashboard.words import (
+from app.dashboard.words import WordsService, capped
+from app.dashboard.words_state import Named, definition, figure
+from app.dashboard.words_view import (
     MarkerWords,
-    Named,
     ViewInWords,
-    WordsService,
     asked,
-    capped,
-    definition,
     drawn_rows,
-    figure,
     in_words,
 )
 from app.exceptions import StateRefusedException

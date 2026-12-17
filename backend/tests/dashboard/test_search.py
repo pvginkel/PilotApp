@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard.search import Found, FoundThing, SearchService, capped
-from app.dashboard.words import Named
+from app.dashboard.words_state import Named
 from app.exceptions import RecordNotFoundException, ValidationException
 from app.models import Project, User
 from app.models.reference import ProjectState, SessionState

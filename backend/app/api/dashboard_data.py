@@ -12,26 +12,17 @@ from pydantic import BaseModel
 from spectree import Response as SpectreeResponse
 
 from app.api.dashboard import _dimension
-from app.dashboard.digest import (
-    Against,
-    Digest,
-    DigestService,
-    FigureWords,
-    Problems,
-    Timeline,
-)
+from app.dashboard.digest import Digest, DigestService
 from app.dashboard.digest import capped as capped_digest
+from app.dashboard.digest_figures import Against, FigureWords
+from app.dashboard.digest_problems import Problems
+from app.dashboard.digest_timeline import Timeline
 from app.dashboard.master_data import MasterData, MasterDataService
 from app.dashboard.master_data import capped as capped_data
 from app.dashboard.search import Found, SearchService
 from app.dashboard.search import capped as capped_found
-from app.dashboard.words import (
-    ColorWords,
-    MeasureWords,
-    ViewInWords,
-    WordsService,
-    capped,
-)
+from app.dashboard.words import WordsService, capped
+from app.dashboard.words_view import ColorWords, MeasureWords, ViewInWords
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.dashboard import SpanSchema
 from app.schemas.dashboard_data import (
