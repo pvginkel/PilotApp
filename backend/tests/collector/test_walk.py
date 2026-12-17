@@ -43,7 +43,14 @@ from pilot_collector.pilot import NotAdmitted, NotAlone, NotAppendable, Pilot, R
 from pilot_collector.settings import Settings
 from pilot_collector.walk import Walker
 from pilot_collector.walk_calls import Walked
-from pilot_scenario import SCENARIO, Builder, Scenario, labeller, script
+from pilot_scenario import (
+    SCENARIO,
+    Builder,
+    Scenario,
+    labeller,
+    labeller_records,
+    script,
+)
 from pilot_scenario.transcript import stamp
 from sqlalchemy import delete, func, literal_column, select, update
 from sqlalchemy.orm import Session as DbSession
@@ -995,7 +1002,7 @@ def _scenarios_kinds(
 
 def _records(home: Path) -> Path:
     """The stub labeller's run records on the home."""
-    return home / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+    return home / "plugins" / "data" / labeller_records.DATA / labeller_records.RECORDS
 
 
 def _with_kinds(home: Path, *kinds: str) -> None:
@@ -1042,7 +1049,7 @@ class TestTheLabeller:
 
         assert verbs == ["stamps", "vocabularies", "label", "classes"]
         assert walked.stamps is not None
-        assert walked.stamps.version == labeller.VERSION
+        assert walked.stamps.version == labeller_records.VERSION
         assert {
             session_id if agent_id is None else f"{session_id}/{agent_id}"
             for session_id, agent_id in walked.stamps.stamps
@@ -1050,10 +1057,10 @@ class TestTheLabeller:
         assert _kinds(committed_app) == _scenarios_kinds()
         assert (walked.published, walked.labelled, walked.ended) == (3, 3, True)
         assert (
-            f"The vocabularies of the labeller {labeller.VERSION} are declared to Pilot"
+            f"The vocabularies of the labeller {labeller_records.VERSION} are declared to Pilot"
         ) in caplog.messages
         assert _walks_lines(caplog)[0].endswith(
-            f"s; the labeller {labeller.VERSION}'s stamps took"
+            f"s; the labeller {labeller_records.VERSION}'s stamps took"
             f" {walked.stamps.seconds:.2f} s"
         )
 
@@ -1084,7 +1091,7 @@ class TestTheLabeller:
             True,
         )
         (line,) = _walks_lines(caplog)
-        assert f"; the labeller {labeller.VERSION}'s stamps took " in line
+        assert f"; the labeller {labeller_records.VERSION}'s stamps took " in line
 
     def test_it_declares_again_once_its_declarations_change(
         self,
@@ -1218,7 +1225,9 @@ class TestNoLabellerToRun:
             "the labeller did not answer: its `stamps` call exited 1:"
             " json.decoder.JSONDecodeError: "
         )
-        assert f"The labeller {labeller.VERSION} answers again" in caplog.messages
+        assert (
+            f"The labeller {labeller_records.VERSION} answers again" in caplog.messages
+        )
         assert _kinds(committed_app) == _scenarios_kinds()
 
     def test_vocabularies_pilot_refuses_leave_the_walk_with_no_stamps(
@@ -1442,7 +1451,7 @@ class TestTheLabels:
         assert any(publication.group is not None for publication in sent)
         assert _labelled_under(committed_app) == {
             (session_id if agent_id is None else f"{session_id}/{agent_id}"): (
-                labeller.VERSION,
+                labeller_records.VERSION,
                 stamp,
             )
             for (session_id, agent_id), stamp in walked.stamps.stamps.items()
@@ -1524,7 +1533,10 @@ class TestTheLabels:
 
         assert (first.published, first.labelled) == (3, 3)
         assert (again.published, verbs) == (0, ["stamps"])
-        assert again.stamps is not None and again.stamps.version == labeller.VERSION
+        assert (
+            again.stamps is not None
+            and again.stamps.version == labeller_records.VERSION
+        )
 
     def test_a_stamp_that_differs_relabels_its_transcript_alone(
         self,
@@ -1580,7 +1592,7 @@ class TestTheLabels:
             " short: its `label` gave no answer within 1 s"
         ) in caplog.messages
         assert {held for held, _ in _labelled_under(committed_app).values()} == {
-            labeller.VERSION
+            labeller_records.VERSION
         }
 
     def test_one_it_answers_an_error_for_is_published_with_its_facts_alone(
@@ -1628,7 +1640,7 @@ class TestTheLabels:
             assert message.startswith(f"The labeller gave the transcript {RIDES}, ")
             assert "no labels: it answered an error, calls_mismatch: Call " in message
             assert ": handed None, the file has " in message
-        assert _labelled_under(committed_app)[RIDES][0] == labeller.VERSION
+        assert _labelled_under(committed_app)[RIDES][0] == labeller_records.VERSION
 
     def test_a_labeller_that_does_not_answer_removes_no_label(
         self,
@@ -1658,7 +1670,7 @@ class TestTheLabels:
             (RIDES, None, None)
         ]
         assert _labels(committed_app) == before
-        assert _labelled_under(committed_app)[RIDES] == (labeller.VERSION, None)
+        assert _labelled_under(committed_app)[RIDES] == (labeller_records.VERSION, None)
 
         _stub(walker, monkeypatch)
         answered = walker.walk()
@@ -1900,7 +1912,7 @@ class TestTheLabels:
         rides = [each for each in sent if _named(each) == RIDES]
         assert [each.group is None for each in rides] == [False, True]
         assert _labels(committed_app)[RIDES][0] is None
-        assert _labelled_under(committed_app)[RIDES][0] == labeller.VERSION
+        assert _labelled_under(committed_app)[RIDES][0] == labeller_records.VERSION
         assert any(
             message.startswith(f"The main thread {RIDES} is published with no group: ")
             for message in caplog.messages
@@ -2058,7 +2070,7 @@ class TestTheLabelsAlone:
         assert {name: _facts(committed_app, name) for name in threads} == facts
         under = _labelled_under(committed_app)
         assert {name: under[name] for name in threads} == {
-            name: (labeller.VERSION, walked.stamps.stamps[(name, None)])
+            name: (labeller_records.VERSION, walked.stamps.stamps[(name, None)])
             for name in threads
         }
         assert adopted is not None
@@ -2123,7 +2135,7 @@ class TestTheLabelsAlone:
         assert f"call `{message_id}`: no call Pilot holds" in reason
         assert _facts(committed_app, RECIPES) == facts
         assert _labelled_under(committed_app)[RECIPES] == (
-            labeller.VERSION,
+            labeller_records.VERSION,
             walked.stamps.stamps[(RECIPES, None)],
         )
 
@@ -2463,7 +2475,7 @@ class TestTheFilesClasses:
             ("RecipeBox", "recipes/shopping.md"): "note",
         }
         assert (
-            f"2 Files are classed under the labeller {labeller.VERSION}'s file rules"
+            f"2 Files are classed under the labeller {labeller_records.VERSION}'s file rules"
             in caplog.messages
         )
 
@@ -3286,7 +3298,7 @@ class TestASubAgentsSpawningCall:
         calls = _calls_of(committed_app, f"{main['session_id']}/{FORK}")
         assert calls == (3 if copied else 1)
         assert _labelled_under(committed_app)[f"{main['session_id']}/{FORK}"][0] == (
-            labeller.VERSION
+            labeller_records.VERSION
         )
 
 

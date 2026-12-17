@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import replace
 from datetime import date, timedelta
 
-from pilot_scenario import labeller
+from pilot_scenario import labeller_records
 from pilot_scenario.history import WEEKEND, billed, models
 from pilot_scenario.script import Call, Session, Unit
 from sqlalchemy import func, select
@@ -189,7 +189,7 @@ class TestTheUnits:
                 seen[(top.name, unit.role)] += 1
                 assert unit.round == seen[(top.name, unit.role)]
                 if unit.rework_kind is not None:
-                    assert unit.rework_kind == labeller.RECOOKED
+                    assert unit.rework_kind == labeller_records.RECOOKED
                     assert unit.round > 1
                     redone += 1
 

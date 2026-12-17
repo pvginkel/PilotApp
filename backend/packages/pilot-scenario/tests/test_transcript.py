@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pilot_scenario import SCENARIO, Builder, HomeFile, Scenario, labeller
+from pilot_scenario import SCENARIO, Builder, HomeFile, Scenario, labeller_records
 from pilot_scenario.script import (
     Call,
     Carried,
@@ -29,14 +29,8 @@ from pilot_scenario.script import (
     Tokens,
     ToolUse,
 )
-from pilot_scenario.transcript import (
-    INTERRUPTION,
-    MANAGED,
-    SYNTHETIC,
-    folder,
-    stamp,
-    text,
-)
+from pilot_scenario.transcript import INTERRUPTION, MANAGED, SYNTHETIC, folder, stamp
+from pilot_scenario.transcript_tool_calls import text
 
 UNTIL = datetime(2026, 11, 12, 9, 30, 0, 250_000, tzinfo=UTC)
 
@@ -741,7 +735,7 @@ class TestTheHome:
         assert written == sorted(
             [
                 *(file.path for file in builder.files()),
-                f"plugins/data/{labeller.DATA}/{labeller.RECORDS}",
+                f"plugins/data/{labeller_records.DATA}/{labeller_records.RECORDS}",
             ]
         )
         for file in builder.files():

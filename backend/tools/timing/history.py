@@ -50,7 +50,7 @@ from typing import Any
 
 from pilot_collection.publication import PublicationSchema
 from pilot_collection.vocabularies import VocabulariesSchema
-from pilot_scenario import Builder, labeller
+from pilot_scenario import Builder, labeller_records
 from pilot_scenario.history import PEOPLE, Day, History, Place, models
 from pilot_scenario.script import Call, Group, Launch, Session, Tokens, Unit
 from psycopg.errors import DeadlockDetected, UniqueViolation
@@ -240,7 +240,7 @@ def draw(day: date, calls: int | None = None) -> Day:
                 within=(trip if role == PORTER else stop)(place, day, len(done)),
                 role=role,
                 round=round_,
-                rework_kind=labeller.RECOOKED
+                rework_kind=labeller_records.RECOOKED
                 if round_ > 1 and rng.random() < REWORK
                 else None,
             )

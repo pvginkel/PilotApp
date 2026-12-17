@@ -20,7 +20,7 @@ from pilot_collection.files import FileClassesSchema, FileClassSchema, HeldFileS
 from pilot_collection.inventory import InventorySchema
 from pilot_collection.publication import PublicationSchema, PublishedGroupSchema
 from pilot_collection.vocabularies import VocabulariesSchema
-from pilot_scenario import SCENARIO, Builder, labeller
+from pilot_scenario import SCENARIO, Builder, labeller, labeller_records
 
 from pilot_collector import labeller as running
 from pilot_collector.carry import Checkpoint
@@ -120,7 +120,7 @@ def _held(session_id: str, agent_id: str | None = None, **facts: Any) -> dict[st
         "file_modified_at": UNTIL.isoformat(),
         "replayed_size": 61_000,
         "collector": "1.0.0",
-        "labeller": labeller.VERSION,
+        "labeller": labeller_records.VERSION,
         "stamp": STAMP,
     }
     return held | facts
@@ -214,7 +214,7 @@ class TestTheStamps:
         stamps = _stub(home).stamps(transcripts(home / "projects"), _inventory())
 
         assert [verb for verb, _ in calls] == ["stamps"]
-        assert stamps.version == labeller.VERSION
+        assert stamps.version == labeller_records.VERSION
         assert set(stamps.stamps) == {
             (RECIPES, None),
             (RECIPES, COUNTING),
@@ -338,7 +338,7 @@ class TestTheVocabularies:
 
         builder = Builder(SCENARIO, UNTIL)
         assert declared == VocabulariesSchema.model_validate(builder.vocabularies())
-        assert declared.version == labeller.VERSION
+        assert declared.version == labeller_records.VERSION
 
     def test_its_groups_are_kept_as_a_publication_names_one(self, home: Path) -> None:
         groups = _stub(home).vocabularies().groups
@@ -353,7 +353,7 @@ class TestTheVocabularies:
     def test_a_group_it_gives_no_summary_of_has_an_empty_one(self, home: Path) -> None:
         """A group of its own the installed labeller declares with a null
         summary; Pilot's adopted project then holds its name alone."""
-        answer = labeller.vocabularies(Builder(SCENARIO, UNTIL).records())
+        answer = labeller_records.vocabularies(Builder(SCENARIO, UNTIL).records())
         (group,) = answer["groups"]
         group["summary"] = None
 
@@ -362,7 +362,7 @@ class TestTheVocabularies:
         assert groups[group["key"]].summary == ""
 
     def test_one_that_lacks_a_list_pilot_keeps_is_none(self, home: Path) -> None:
-        answer = labeller.vocabularies(Builder(SCENARIO, UNTIL).records())
+        answer = labeller_records.vocabularies(Builder(SCENARIO, UNTIL).records())
         del answer["lists"]["rule"]
 
         with pytest.raises(
@@ -408,7 +408,7 @@ class TestTheLabels:
         labels = stub.label(batch, _inventory())
 
         assert [verb for verb, _ in calls] == ["label"]
-        assert (labels.version, labels.cut) == (labeller.VERSION, None)
+        assert (labels.version, labels.cut) == (labeller_records.VERSION, None)
         built = _built()
         for listed, taken in batch:
             ids = _ids(listed)
@@ -1067,7 +1067,9 @@ class TestTheClasses:
     def test_each_is_classed_in_one_call_in_their_order(
         self, home: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        records = home / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+        records = (
+            home / "plugins" / "data" / labeller_records.DATA / labeller_records.RECORDS
+        )
         kept = json.loads(records.read_text())
         rules = {"RecipeBox": [{"class": "menu", "paths": ["menus/**"]}]}
         records.write_text(json.dumps(kept | {"file_rules": rules}))
@@ -1079,7 +1081,7 @@ class TestTheClasses:
         assert calls == [
             ("classes", calls[0][1] | {"files": [list(file) for file in self.FILES]})
         ]
-        assert classed.version == labeller.VERSION
+        assert classed.version == labeller_records.VERSION
         assert (
             classed.file_rules
             == stub.stamps(transcripts(home / "projects"), _inventory()).file_rules
@@ -1098,7 +1100,9 @@ class TestTheClasses:
     def test_its_rules_digest_moves_with_a_projects_rules(self, home: Path) -> None:
         stub = _stub(home)
         before = stub.classes(_files(*self.FILES)).file_rules
-        records = home / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+        records = (
+            home / "plugins" / "data" / labeller_records.DATA / labeller_records.RECORDS
+        )
         kept = json.loads(records.read_text())
         rules = {"BikeLog": [{"class": "logbook", "paths": ["**"]}]}
         records.write_text(json.dumps(kept | {"file_rules": rules}))
@@ -1156,13 +1160,13 @@ class TestTheCommand:
         )
 
         assert commands == [["python3", "-B", f"{folder}/tools/labeller.py", "stamps"]]
-        assert stamps.version == labeller.VERSION
+        assert stamps.version == labeller_records.VERSION
 
     def test_one_that_names_no_installed_copy_needs_none(self, home: Path) -> None:
         stamps = _stub(home).stamps(transcripts(home / "projects"), _inventory())
 
         assert not (home / "plugins" / "installed_plugins.json").exists()
-        assert stamps.version == labeller.VERSION
+        assert stamps.version == labeller_records.VERSION
 
 
 class TestNoAnswer:
@@ -1241,7 +1245,9 @@ class TestNoAnswer:
 
     def test_one_that_crashes_fails_it(self, home: Path) -> None:
         """Run records that do not parse crash the stub."""
-        records = home / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+        records = (
+            home / "plugins" / "data" / labeller_records.DATA / labeller_records.RECORDS
+        )
         records.write_text("{")
 
         with pytest.raises(
@@ -1347,7 +1353,9 @@ class TestNoAnswer:
     ) -> None:
         stub, listed = _stub(home), transcripts(home / "projects")
         stub.stamps(listed, _inventory())
-        records = home / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+        records = (
+            home / "plugins" / "data" / labeller_records.DATA / labeller_records.RECORDS
+        )
         kept = records.read_text()
         records.write_text("{")
         with pytest.raises(Unanswered):

@@ -14,7 +14,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pilot_scenario import SCENARIO, Builder, labeller
+from pilot_scenario import (
+    SCENARIO,
+    Builder,
+    labeller,
+    labeller_labels,
+    labeller_records,
+)
 
 UNTIL = datetime(2026, 11, 12, 9, 30, tzinfo=UTC)
 RECIPES = "8766dbc8-267a-5322-9a1d-cc49ad56eedd"
@@ -66,7 +72,7 @@ def _home(root: Path, **given: str) -> dict[str, str]:
 
 
 def _records(root: Path) -> Path:
-    return root / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+    return root / "plugins" / "data" / labeller_records.DATA / labeller_records.RECORDS
 
 
 @pytest.fixture
@@ -165,7 +171,7 @@ class TestTheCommand:
             [
                 {
                     "contract": 1,
-                    "version": labeller.VERSION,
+                    "version": labeller_records.VERSION,
                     "verbs": ["info", "vocabularies", "stamps", "label", "classes"],
                 }
             ],
@@ -316,7 +322,7 @@ class TestItsVocabularies:
         exit_code, (answer,) = _run("vocabularies", _request(home))
 
         assert exit_code == 0
-        assert (answer["contract"], answer["version"]) == (1, labeller.VERSION)
+        assert (answer["contract"], answer["version"]) == (1, labeller_records.VERSION)
         assert set(answer["lists"]) == LISTS
         for values in answer["lists"].values():
             assert [value["position"] for value in values] == list(
@@ -381,7 +387,9 @@ class TestItsVocabularies:
     ) -> None:
         elsewhere = tmp_path / "elsewhere"
         elsewhere.mkdir()
-        (elsewhere / labeller.RECORDS).write_text(json.dumps({"kinds": ["chore"]}))
+        (elsewhere / labeller_records.RECORDS).write_text(
+            json.dumps({"kinds": ["chore"]})
+        )
 
         (answer,) = _run(
             "vocabularies", {"contract": 1, "home": _home(home, data=str(elsewhere))}
@@ -616,7 +624,7 @@ class TestALabelAnswer:
 
         assert exit_code == 0
         head, *transcripts, done = lines
-        assert head == {"contract": 1, "version": labeller.VERSION}
+        assert head == {"contract": 1, "version": labeller_records.VERSION}
         assert [(line["session_id"], line["agent_id"]) for line in transcripts] == [
             (RECIPES, None),
             (RECIPES, COUNTING),
@@ -643,7 +651,7 @@ class TestALabelAnswer:
             strict=True,
         ):
             content = (home / "projects" / transcript["path"]).read_bytes()
-            assert line == labeller.label(
+            assert line == labeller_labels.label(
                 content, transcript, conversation, frozenset(), records
             )
 
@@ -753,7 +761,7 @@ class TestALabelAnswer:
         assert recipes["answer"] == "error"
         assert recipes["error"]["code"] == "internal"
         assert recipes["error"]["detail"].startswith(
-            "KeyError: 'nowhere' at labeller.py:"
+            "KeyError: 'nowhere' at labeller_records.py:"
         )
         assert (counting["answer"], rides["answer"]) == ("labels", "labels")
 
@@ -819,7 +827,7 @@ def _whole(
     records: dict[str, Any] | None = None,
     launches: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    return labeller.label(
+    return labeller_labels.label(
         content,
         _item("t.jsonl", content, launches=launches),
         {"session_id": RIDES},
@@ -832,7 +840,7 @@ def _appended(
     content: bytes,
     held: dict[str, Any],
     records: dict[str, Any] | None = None,
-    version: str = labeller.VERSION,
+    version: str = labeller_records.VERSION,
     launches: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """The labels of `content` from the boundary and checkpoint of the
@@ -846,7 +854,7 @@ def _appended(
         "checkpoint": held["checkpoint"],
         "calls": handed["calls"][start:],
     }
-    return labeller.label(
+    return labeller_labels.label(
         content, item, {"session_id": RIDES}, frozenset(), records or {}, version
     )
 
@@ -1108,7 +1116,7 @@ class TestAppendedLabelling:
         }
 
         for calls in (handed["calls"][2:], handed["calls"][1:2]):
-            after = labeller.label(
+            after = labeller_labels.label(
                 grown,
                 appended | {"calls": calls},
                 {"session_id": RIDES},
@@ -1247,7 +1255,7 @@ class TestTheClasses:
             "note",
             "recipe",
         ]
-        assert (answer["contract"], answer["version"]) == (1, labeller.VERSION)
+        assert (answer["contract"], answer["version"]) == (1, labeller_records.VERSION)
 
     def test_a_repositorys_own_rules_come_first_and_one_it_cannot_use_is_skipped(
         self, home: Path

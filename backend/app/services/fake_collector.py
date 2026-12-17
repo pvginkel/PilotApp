@@ -48,7 +48,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pilot_collection.reading import ReadingSchema, UserBlockSchema
 from pilot_scenario import Builder
-from pilot_scenario.transcript import text
+from pilot_scenario.transcript_tool_calls import text
 from pydantic import ValidationError, validate_call
 from pydantic_core import to_jsonable_python
 from werkzeug.exceptions import HTTPException

@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from pilot_scenario import SCENARIO, Builder, Scenario, labeller
+from pilot_scenario import SCENARIO, Builder, Scenario, labeller_records
 from pilot_scenario.script import Call, Group, Session, Unit
 
 WORKFLOW = {"slice", "stage", "phase"}
@@ -119,7 +119,7 @@ class TestItsVocabulary:
         builder = Builder(SCENARIO, datetime(2026, 11, 12, 9, 30, tzinfo=UTC))
         records = builder.records()
         said = [
-            labeller.vocabularies(records),
+            labeller_records.vocabularies(records),
             records,
             *(publication["labelling"] for publication in builder.publications()),
         ]
@@ -127,7 +127,9 @@ class TestItsVocabulary:
         assert {w for w in _words(said) if w.removesuffix("s") in WORKFLOW} == set()
         assert {
             w
-            for w in _words(labeller.vocabularies({"kinds": ["errand", "phase"]}))
+            for w in _words(
+                labeller_records.vocabularies({"kinds": ["errand", "phase"]})
+            )
             if w.removesuffix("s") in WORKFLOW
         } == {"phase"}
 

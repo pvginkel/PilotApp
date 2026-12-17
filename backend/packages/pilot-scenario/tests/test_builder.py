@@ -21,7 +21,8 @@ from pilot_scenario import (
     Scenario,
     SentRun,
     SentTurn,
-    labeller,
+    labeller_labels,
+    labeller_records,
 )
 from pilot_scenario.script import (
     Call,
@@ -995,7 +996,7 @@ class TestItsLabels:
             }
             if not main:
                 handed["agent_type"] = publication["agent_type"]
-            answer = labeller.label(
+            answer = labeller_labels.label(
                 content,
                 handed,
                 {"session_id": publication["session_id"]},
@@ -1003,7 +1004,7 @@ class TestItsLabels:
                 builder.records(),
             )
             labelling = publication["labelling"]
-            assert labelling["version"] == labeller.VERSION
+            assert labelling["version"] == labeller_records.VERSION
             assert labelling["stamp"] == answer["stamp"]
             assert set(labelling["labels"]) == set(answer["labels"]) - {"transcript"}
             assert labelling["labels"]["calls"] == [
@@ -1104,7 +1105,7 @@ class TestItsLabels:
                     "part_of": "recipe-box|Scale the recipes",
                     "started_at": _at(0),
                     "ended_at": _at(224),
-                    "outcome": labeller.SERVED,
+                    "outcome": labeller_records.SERVED,
                 },
                 {
                     "key": "recipe-box|Scale the recipes|Halve the dumplings",
@@ -1130,7 +1131,10 @@ class TestItsLabels:
 
     def test_a_units_role_round_and_rework_kind_are_its_rows(self) -> None:
         dumplings = replace(
-            SCENARIO.units[2], role="taster", round=2, rework_kind=labeller.RECOOKED
+            SCENARIO.units[2],
+            role="taster",
+            round=2,
+            rework_kind=labeller_records.RECOOKED,
         )
         scenario = replace(SCENARIO, units=(*SCENARIO.units[:2], dumplings))
 
@@ -1156,7 +1160,13 @@ class TestItsLabels:
 
         builder.write(tmp_path)
 
-        held = tmp_path / "plugins" / "data" / labeller.DATA / labeller.RECORDS
+        held = (
+            tmp_path
+            / "plugins"
+            / "data"
+            / labeller_records.DATA
+            / labeller_records.RECORDS
+        )
         assert json.loads(held.read_text()) == builder.records()
 
     def test_its_vocabularies_are_the_stubs_as_a_collector_declares_them(
@@ -1166,12 +1176,12 @@ class TestItsLabels:
         and the nestings; the groups and the batchable condition left
         out."""
         builder = Builder(SCENARIO, UNTIL)
-        declared = labeller.vocabularies(builder.records())
+        declared = labeller_records.vocabularies(builder.records())
 
         vocabularies = builder.vocabularies()
 
         assert set(vocabularies) == {"version", "lists", "nesting"}
-        assert vocabularies["version"] == labeller.VERSION
+        assert vocabularies["version"] == labeller_records.VERSION
         assert set(vocabularies["lists"]) == set(declared["lists"]) - {
             "batchable_condition"
         }
@@ -1198,7 +1208,7 @@ class TestItsLabels:
             {"inner": "check", "outer": "leg"},
         ]
         assert "nesting" not in Builder(SCENARIO, UNTIL).records()
-        assert labeller.vocabularies(records)["nesting"] == records["nesting"]
+        assert labeller_records.vocabularies(records)["nesting"] == records["nesting"]
 
 
 class TestTheRunsOfPilots:

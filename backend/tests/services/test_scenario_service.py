@@ -8,7 +8,7 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
-from pilot_scenario import SCENARIO, TALLY, labeller
+from pilot_scenario import SCENARIO, TALLY, labeller_records
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -206,7 +206,7 @@ class TestLoad:
         }
         assert {
             (version.component_code, version.version) for version in versions.values()
-        } == {("labeller", labeller.VERSION)}
+        } == {("labeller", labeller_records.VERSION)}
         assert all(
             transcript.records_stamp and transcript.records_stamp.startswith("1:")
             for transcript in loaded
