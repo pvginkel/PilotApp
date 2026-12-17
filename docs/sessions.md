@@ -315,7 +315,7 @@ the Session the same way, with its Turn's `send-failed` record (below) instead o
 one. Nothing is retried but by a Resume. A job's failed start, its first turn's or a
 continuation's, ends its run once that commits, on the loop `start:start-failed:<session id>`:
 a pre-ruling pass's end, which places the debrief's notice of the run it followed and puts the
-questions it asked to the writer ([`work.md`](work.md#its-debriefs-notice),
+questions it asked to the writer ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice),
 [`round-trip.md`](round-trip.md)). A chat on no project's failed start closes its run in the
 failure's own transaction, and a controller session's create refused `422 validation-error` binds
 its chat back to the environment it ran in before ([`standalone-chats.md`](standalone-chats.md)).
@@ -457,7 +457,7 @@ The Session's state at its turn's end: `stopped` when the turn was interrupted, 
 (`stopped_at` the end, `stopped_by_user_id` none), even when the frame also says `isError`, a
 pre-ruling pass's interrupted so, by no stop of Pilot's or a person's, which write the Session
 `stopped` first, placing the debrief's notice of the run it followed, since nothing retries it
-([`work.md`](work.md#its-debriefs-notice)); a work
+([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)); a work
 item's Session `failed` when its turn ended in error, the error its Turn's (D036), its nudge owed
 from the turn's end when its stream shows the quota wall (D098), and a pass then asking the writer
 nothing yet (D099); a work item's Session `failed` too when the turn its environment's restart left
@@ -546,7 +546,7 @@ once, then waits for it to settle, `GET ?wait=settled` 10 s at a time, and acts 
   given back. The log says `Session <id> stopped under its turn: <reason>`. A pre-ruling pass
   stopped so, which nothing retries, has the debrief's notice of the run it followed placed once
   that commits, on the loop `start:pass-stopped:<session id>`, one stopped already keeping what
-  its stop owes ([`work.md`](work.md#its-debriefs-notice)).
+  its stop owes ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)).
 
 A stop made elsewhere also tells the Session's use, at that turn's end, what its environment
 stopped under it owes (`SessionUse.environment_stopped`), whatever the Session's state, after the

@@ -36,7 +36,7 @@ projects too.
   whose session stopped or
   failed, a job of Pilot's own only until it is retried, and neither while its nudge is owed
   ([`usage.md`](usage.md)); never a wait nor a debrief's notice
-  ([`work.md`](work.md#its-debriefs-notice)), and never an item for another person (before the caller has a handle, every item for someone is another's); `urgent` whether one
+  ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)), and never an item for another person (before the caller has a handle, every item for someone is another's); `urgent` whether one
   of them is urgent.
 - **`GET /api/projects/lookup?address=<address>`** answers `{id, address}`, the project an address
   names and the address its pages take now (`ProjectService.at_address`). An address that reads as
@@ -331,7 +331,7 @@ focused and taking words.
   plan's order, " · " between them, or with none in progress the step reading's "Not started", "N of
   M done" or "All steps done" (`projectStatusLine()`, D181). The step reading, `stepReading()` in
   `frontend/src/lib/utils/status-labels.ts`, is the head's step button's and a work item's progress
-  button's ([`work.md`](work.md)): the first step in progress, ", …" after it while more are. The
+  button's ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)): the first step in progress, ", …" after it while more are. The
   tab's text links repos and environments ([`ui.md`](ui.md)) but no ticket id, its ticket, name and
   status line alike, as a step button's name links none, so that a tap meant for the tab never opens
   the tracker (D182); the plan popover's steps link theirs. While `badge.count` is above 0, the
@@ -511,14 +511,14 @@ those longer than usual, the first `outrun`, else the marked one with
 the most time left; with none, the one with the most time left; of two alike, the first in the
 head's order. So the head reads the alert's "—" where the badge of any of its work does, else
 the time left of the marked one with the most, else the most time left
-([`work.md`](work.md#the-time-it-still-takes)). Its figures
-([`work.md`](work.md#its-figures)) open with the work item's title, or on the alert with its
+([`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)). Its figures
+([`progress-and-debrief.md`](progress-and-debrief.md#its-figures)) open with the work item's title, or on the alert with its
 sentence, which names the work item, "<title> has run 12 min, longer than such work usually takes:
 it may be stuck."; on a phone they hang from the head, 8px in from each side and at most 420px
 wide. The Plan tab shows none.
 
 The head carries it as `estimate`, as it read when the head was built: a work item's `estimate`
-([`work.md`](work.md#the-time-it-still-takes)) with `item_id`, the one of `running_work` it is of
+([`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)) with `item_id`, the one of `running_work` it is of
 (`ProjectEstimateSchema`, `backend/app/schemas/projects.py`), null while none of `running_work`
 shows a badge. It rides no `work_moved`: the head is read again on `project_changed`, and by the
 minute's read.
@@ -788,7 +788,7 @@ answers only in testing mode ([`sign-in.md`](sign-in.md)).
   the work item `<id>`'s debrief as its worker's `register_debrief` does ([`mcp.md`](mcp.md)),
   while its session's turn is in flight; its done line carries the Debrief once the turn ends, and
   the end of the pass after that turn places the debrief's notice where the debrief completes
-  ([`work.md`](work.md#its-debriefs-notice)). It answers
+  ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)). It answers
   `201` `{entries}`, the number stored; a session with no turn running is a `403`, an unknown work
   item a `404`, a session with no environment yet or a debrief given already a `409`, and a body
   outside the limits a `400`.

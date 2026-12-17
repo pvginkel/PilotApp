@@ -287,7 +287,7 @@ at Create project beside the handbook, and a project created before the journal 
 one then, nothing backfilled ([`record.md`](record.md)). The pre-ruling pass keeps it after every
 stage that gives a debrief, its brief carrying the journal whole beside the stage's full debrief,
 and writes what it finds notable against it into the debrief's notice as Pilot's lines
-([`work.md`](work.md#its-debriefs-notice)); the project's chat reads it from the tree when a member
+([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)); the project's chat reads it from the tree when a member
 asks how the runs have gone or quotes it, and no other brief carries it (PilotProjects' `pre-rule`
 and `chat` skills). The engine checks no writer: any session's save of `journal.md` is ingested
 under the handbook's rules ([`engine.md`](engine.md)).

@@ -213,7 +213,7 @@ answers `[]`. A call that attached is the effect "Attached · <title>" for one f
 
 ### `set_progress(steps)` and `set_progress_step(code, state)`
 
-The session's own work item's list of steps ([`work.md`](work.md)), each `{code, label, state, why,
+The session's own work item's list of steps ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each `{code, label, state, why,
 kind, marked, conversations}`: `code` the run's name for the step, unique in the list, `label` its
 words on the tile, `state` `pending`, `active` or `done`, and `why`, a short line shown under the
 label in the popover, which a run gives the step that opens a repeat round to say why the round
@@ -222,7 +222,7 @@ it is, `code-writer` rather than `code`, which Pilot stores and shows as given a
 out of, as it reads no kind out of a code; `marked` is the run's word, by its own measure, that it
 holds the step to be in trouble; and `conversations` are the Claude Code session ids of the
 conversations that did the step's work (D251). The time a running work item still takes is
-estimated from the kinds ([`work.md`](work.md#the-time-it-still-takes)).
+estimated from the kinds ([`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)).
 
 - **`PUT /tools/pilot-work/progress`** `{steps: [{code, label, state?, why?, kind?, marked?,
   conversations?, duration?}]}` replaces the list, in the call's order: a code already on it keeps
@@ -302,7 +302,7 @@ nothing, and another work item's estimate takes its timings at its next read.
 
 ### `register_debrief(debrief, entries, subject?, completes?, figures?)`
 
-The session's own work item's debrief ([`work.md`](work.md#its-debrief)), handed over once, before
+The session's own work item's debrief ([`progress-and-debrief.md`](progress-and-debrief.md#its-debrief)), handed over once, before
 its turn ends: `debrief`, the stage session's own account of how the run went, and `entries`, every
 account of the run in order, each `{section, round, role, duration, words?, passed?, why?}`: the
 name of the part of the run it ran in, its round of that part, whose account it is, its turn's time
@@ -314,7 +314,7 @@ characters, compared whole within the project, shown in the debrief's notice's t
 nothing else, and `completes`, true where left out, false where a later debrief of the same subject
 completes it: one subject's debriefs come together in one notice, placed once the pre-ruling pass
 after the turn of the work item whose debrief completes it has ended
-([`work.md`](work.md#its-debriefs-notice)). `figures` is the loop's figures as the workflow gives
+([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)). `figures` is the loop's figures as the workflow gives
 them, at most 8,000 characters, opaque text kept for that pass, whose brief carries it whole
 ([`work.md`](work.md#pilots-own-work)), and shown nowhere.
 
@@ -554,7 +554,7 @@ record unchanged, and a controller that does not answer or refuses for a reason 
 - **`write_notable(text)`**, `POST …/notable`, answers `200` `{outcome}`, `written` or `replaced`:
   Pilot's lines on the debrief of the work item whose turn the calling job follows, `text`,
   Markdown, what the pass finds notable about the stage, which the debrief's notice shows above
-  the debriefs it carries ([`work.md`](work.md#its-debriefs-notice)). The call names no work item:
+  the debriefs it carries ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)). The call names no work item:
   the job's trigger item is it. A later call replaces the lines standing, a Retry's of the pass
   included, which is a job for the same trigger item. A call from any session but a job's is a
   `403`; a job of another trigger ("this job follows no work item's turn") and a work item that

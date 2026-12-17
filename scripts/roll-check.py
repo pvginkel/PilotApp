@@ -8,7 +8,7 @@ For example, in the background:
     timeout 5100 scripts/roll-check.py -- git push origin main
 
 pilot-dev rolls by starting the new pod beside the old one and retiring the old
-one once the new one is ready (docs/slice-test-plan.md § The roll check). The
+one once the new one is ready (docs/slice-test-deployed.md § The roll check). The
 check rides the roll a push causes, and holds the push until it is measuring:
 
 1. It lists pilot-dev's pods, up to three tries of 10 s each, and stops unless
@@ -68,7 +68,7 @@ WINDOW = 4800
 """How long after the push the old pod may stand: the build's whole wait, the
 120 s it may take to appear, the build at the Jenkinsfile's 60-minute cap, the
 120 s Argo CD may take to see the pin commit and its ten-minute roll deadline,
-with the old pod's 70 s termination after it (docs/slice-test-plan.md)."""
+with the old pod's 70 s termination after it (docs/slice-test-deployed.md)."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):

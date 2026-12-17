@@ -4,7 +4,7 @@
 Usage:
     scripts/dev-sign-in.py [base URL]      # https://pilot-dev.home by default
 
-The deployed checks of docs/slice-test-plan.md §4 sign in to pilot-dev as the
+The deployed checks of docs/slice-test-deployed.md §4 sign in to pilot-dev as the
 test account, a user of production's realm holding the dev client's `editor`
 role alone. Its username and password come from PILOT_DEV_TEST_USERNAME and
 PILOT_DEV_TEST_PASSWORD, which this environment projects from its secret

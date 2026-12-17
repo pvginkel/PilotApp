@@ -66,7 +66,7 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   item kind. The opening is a person's (`created_by_user_id`), and an archive question and a
   debrief's notice Pilot's, by no session; every other item was added by a Session
   (`created_by_session_id`; `ck_items_created_by`). A debrief's notice has no row beyond its Item's
-  ([`work.md`](work.md#its-debriefs-notice)). Its done is `done_at` with `done_cause_code`, and
+  ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)). Its done is `done_at` with `done_cause_code`, and
   `done_by_user_id` when a user did it; `consumed_at` with `consumed_session_id` is a session
   taking its answers: a registered document's, the continuation of the run that registered it, from
   its placement ([`round-trip.md`](round-trip.md)); a wait's, the session whose `mark` closed
@@ -181,18 +181,18 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   conversation, being the server's ([`projection.md`](projection.md)); and `debrief`, the stage session's own
   account of how its run went, set once with its `debrief_entries` and never changed, which only a
   worker's run has (`ck_work_debrief`), that a Work has entries exactly when it has a debrief being
-  the server's ([`work.md`](work.md#its-debrief)); `debrief_subject` and `debrief_completes`, the
+  the server's ([`progress-and-debrief.md`](progress-and-debrief.md#its-debrief)); `debrief_subject` and `debrief_completes`, the
   subject the debrief names and whether it completes it, given with it and never changed, none on a
   debrief given before they were taken; `debrief_figures`, the loop's figures as the workflow gave
   them with the debrief, never changed; and `debrief_notable`, Pilot's lines on the debrief, which
-  the pass after its turn writes and a later write replaces ([`work.md`](work.md#its-debriefs-notice));
+  the pass after its turn writes and a later write replaces ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice));
   none of the four without a debrief, and a debrief that does not complete naming its subject
   (`ck_work_debrief_fields`); and `debrief_notice_id`, the debrief's notice that
   carries the debrief, set once at the notice's placing, beside `debrief_notice_kind_code`, that
   Item's kind, so that the key to `items (id, kind_code)` reaches a debrief's notice alone, and only
   on a debrief with its `debrief_completes` (`ck_work_debrief_notice`); that the notice is of the
   Work's project and carries one subject is the server's
-  ([`work.md`](work.md#its-debriefs-notice)). `ix_work_debrief_uncarried`, on `(project_id,
+  ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)). `ix_work_debrief_uncarried`, on `(project_id,
   debrief_subject)` where a subject is named and no notice carries it, serves a completing done's
   read of its subject's debriefs. Its keys
   reach its Item and its Session through the one project. A `work`-kind Session may stand with no
@@ -207,7 +207,7 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   `add_item`'s its work item's Item's `created_at`; never changed, and of a block's rows the one
   with the latest `named_at` stands, of namings at one instant the one whose work item has the
   highest `seq` ([`engine.md`](engine.md)).
-- `progress_steps`: a step of a work item's list, as its run publishes it ([`work.md`](work.md)),
+- `progress_steps`: a step of a work item's list, as its run publishes it ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)),
   the `work` and the step's `code` the key: `label`; `position`, its place in the list, from 1
   (`ck_progress_steps_position`), unique in the work item's list (`uq_progress_steps_work_id_position`),
   which is checked at the commit, so that a replace reorders a whole list in its transaction;

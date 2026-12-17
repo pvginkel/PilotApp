@@ -166,6 +166,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys.
 - [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified.
+- [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): its push, the rollout on `pilot-dev` and the checks there.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`docs/sign-in.md`](docs/sign-in.md): who can use Pilot and how they sign in.
@@ -186,6 +187,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/environments.md`](docs/environments.md): the environment picker and the Environments popup.
 - [`docs/sessions.md`](docs/sessions.md): the sessions Pilot runs and the gate they pass.
 - [`docs/work.md`](docs/work.md): the work items and Pilot's own work.
+- [`docs/progress-and-debrief.md`](docs/progress-and-debrief.md): a work item's progress, the time it still takes, its debrief
+  and the debrief's notice.
 - [`docs/mcp.md`](docs/mcp.md): Pilot's MCP server and its projects surface.
 - [`docs/round-trip.md`](docs/round-trip.md): a registered document's round trip.
 - [`docs/chats.md`](docs/chats.md): a project's chat and a draft's definition chat.

@@ -433,7 +433,7 @@ exists, by the backend's command, `kubectl --context prd -n pilot-prd exec deplo
 subject is the `sub` the backend logs at the client's first call, which until then reads and is
 refused every write ([`sign-in.md`](sign-in.md#the-service-user)). The test phase signs in on dev as a
 test account that holds dev's `editor` role alone; its credentials are catalog secrets, in no
-commit ([`slice-test-plan.md`](slice-test-plan.md)).
+commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
 
 ## The architecture model
 
@@ -467,6 +467,6 @@ beside it.
 
 ## Checking it
 
-[`slice-test-plan.md`](slice-test-plan.md): the order of the pushes, following a build into
+[`slice-test-deployed.md`](slice-test-deployed.md): the order of the pushes, following a build into
 `pilot-dev`, and the checks against the running app there. Nothing checks production after a
 promotion.

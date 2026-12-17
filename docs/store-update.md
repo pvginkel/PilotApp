@@ -182,7 +182,7 @@ while the column is unwritten and no lift is asked:
    The transaction that writes `lifted_at` takes, after the row, the Project's row of each job left
    to a person's Retry `FOR UPDATE`, in id order, before any Session's: a pre-ruling pass so left is
    at its end, and the debrief's notice of the run it followed is placed in that transaction
-   ([`work.md`](work.md#its-debriefs-notice)); a pass the lift retried places it at the retry's end.
+   ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)); a pass the lift retried places it at the retry's end.
    Once `lifted_at` commits (`lifted`), the held starts are released, the nudges sent and the
    conditions told. Under the hold, a retry is held as any job's start is.
 
@@ -270,7 +270,7 @@ command does, `201`. With `{"lift": true}` it asks the unlifted update's lift, `
 `prd`. Each answer is the row as it stood at the request: `id`, `act`, `made_at`, `stopped_at`,
 `acted_at`, `reconciled_at`, `lift_requested_at`, `lifted_at` and `error`. The route wakes nothing:
 the server takes the row up at its timer's next tick, `SCHEDULER_TICK_SECONDS` after the last. On
-`pilot-dev` it is how a check updates the dev store ([`slice-test-plan.md`](slice-test-plan.md)
+`pilot-dev` it is how a check updates the dev store ([`slice-test-deployed.md`](slice-test-deployed.md)
 §4 step 7).
 
 In the browser suite the worker's backend runs the update on its fake controller, whose record

@@ -163,7 +163,7 @@ The values the agent writes from a closed list:
   - a debrief's notice these fields, its `path` null, and `notable`, Pilot's lines on the debriefs it
     carries, one text per work item that has them, in the work items' timeline order, `[]` where
     none has: no debrief is in the tree, neither a work item's nor what a notice carries
-    ([`work.md`](work.md#its-debriefs-notice)).
+    ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)).
 - `attachments`, every attachment of the project by batch and file name, a draft's hung on no item
   among them: `id`, `path` (`attachments/<batch>/<filename>`), `title`, and `source` (`<environment
   id>:<path>`, null for the draft's copy).

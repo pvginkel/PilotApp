@@ -315,7 +315,7 @@ In `src/components/shared/`:
   height.
 - `StepsButton({steps, name, anchorClassName, testId, popoverTestId})` (`steps-button.tsx`): a list
   of steps behind a button, the plan's step button and a work item's progress button alike
-  ([`projects.md`](projects.md), [`work.md`](work.md)), each step `{id, title, mark, notes?, why?}`, its
+  ([`projects.md`](projects.md), [`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each step `{id, title, mark, notes?, why?}`, its
   mark `done`, `now` or `pending` (`planStepMark()` and `progressStepMark()`,
   `src/lib/utils/status-labels.ts`). The button is the donut of the steps done, in progress and the
   rest, counts and not places, and the step reading (`stepReading()`), its name giving way down to
@@ -331,7 +331,7 @@ In `src/components/shared/`:
   phone's Plan tab places its list the same way.
 - `EtaBadge({estimate, title?, testId})` (`eta-badge.tsx`): the badge of the time a running work
   item still takes, after a project's name and after a running work item's time (D248;
-  [`projects.md`](projects.md), [`work.md`](work.md#the-time-it-still-takes)), from the estimate
+  [`projects.md`](projects.md), [`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)), from the estimate
   as the server gives it, the page computing none of it: Lucide's clock and the time left, "25 min",
   "1 h", "3 h", with no tilde (D249), on `--primary-muted` in `--primary-muted-foreground`, 22px high, its
   corners 6px, its text semibold in the size of what it stands in (`estimateBadge()`,
@@ -339,7 +339,7 @@ In `src/components/shared/`:
   `--destructive` at 12% (24% in the dark) in `--destructive-text`, with Lucide's clock-alert and
   an em dash, "—", where the time stood, or the time left on a step the workflow marked, or the
   icon alone. A badge with a row of the figures to show, and every alert, is a button that opens
-  its figures ([`work.md`](work.md#its-figures)) under it on hover off a phone and on a press,
+  its figures ([`progress-and-debrief.md`](progress-and-debrief.md#its-figures)) under it on hover off a phone and on a press,
   closed by a press elsewhere, which does nothing else, Esc or the badge; it is named by the time
   left where it shows one, "10 min left", then on the alert by its sentence
   (`estimateAlertSentence()`), an outrun badge by its sentence alone. A badge at rest with no row

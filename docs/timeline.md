@@ -98,7 +98,7 @@ each with:
   request now, and `refusal` why not, null while it does; and `note`, the brain's words at its close
   through `mark`, null while open and after Finish's close. A wait waits since its `created_at`;
 - `debriefs`, a debrief's notice's own, null for every other kind
-  ([`work.md`](work.md#its-debriefs-notice)): the work items whose debriefs it carries, in timeline
+  ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)): the work items whose debriefs it carries, in timeline
   order, each `{id, title, ended_at, debrief, stage_time, notable}` as the work item stands at the
   read, `ended_at` the time it was done, `debrief` its stage session's own words, whole,
   `stage_time` the time its stage took, in whole seconds, and `notable` Pilot's lines on it,
@@ -190,7 +190,7 @@ the app, answering `204` with no body:
 | `POST blocks/<block_id>/done` | `{note?}` | Done on an action without options, the note what was pasted back |
 | `POST blocks/<block_id>/offer` | `{note_id}` | the offer of Pilot's note on an action taken, once: who took it and when, and Pilot's job that starts the offered work placed ([`work.md`](work.md)); the action stays the caller's, with its Done |
 | `POST done` | | Done on a document, with its recommendations |
-| `POST read` | | Read on a notice, and a member's on a debrief's notice ([`work.md`](work.md#its-debriefs-notice)) |
+| `POST read` | | Read on a notice, and a member's on a debrief's notice ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)) |
 | `POST reviewed` | | Reviewed on a review |
 | `POST undo` | | Undo of a done item's answer or mark, whoever gave it |
 | `POST request` | | a wait's firing requested by the caller, *Check now* on a card wait, *Skip wait* on a timed wait, which the wait's next run is briefed with ([`waits.md`](waits.md)) |
@@ -328,7 +328,7 @@ timeline's place ([`chats.md`](chats.md)).
   ([`work.md`](work.md)). A debrief's notice open is its box (`debrief-notice.tsx`): its head and
   title, then each work item it carries with its stage's time, Pilot's lines where the pass wrote
   any, and *Details*, closed, holding per work item its head, its debrief whole, *Full debrief* and
-  *Session log*; its Read under the whole ([`work.md`](work.md#its-debriefs-notice)).
+  *Session log*; its Read under the whole ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)).
 - **A folded item** (`fold.ts`, `item.tsx`). The kind in an open box's head is a button, "Fold, for
   everyone" its tooltip, that folds the item in its place for every member (`POST fold`): folded, the
   box is its head, its title and about one line more, the last fading out (`.item.folded`,
@@ -736,13 +736,13 @@ an idle project, and an Undo before then withdraws that job ([`work.md`](work.md
   good leads with the cancelled mark, and where Pilot closed it, its reason stands under its title
   (`work.note`). A work item whose stage session gave
   a debrief carries the Debrief, the notebook, "Debrief" its tooltip, which opens the debrief where
-  the session log opens ([`work.md`](work.md#its-debrief)): one control more on the line, which
+  the session log opens ([`progress-and-debrief.md`](progress-and-debrief.md#its-debrief)): one control more on the line, which
   still does not expand (D218).
 - **A wait's line** has nothing behind it: no Open, and never Undo, Pilot's close being consumed on
   the spot ([`waits.md`](waits.md)). Under its title stands the note Pilot closed it with, as linked
   text; a wait Finish closed has none.
 - **A debrief's notice's line** has nothing behind it either: its title, plain, and the time it was
-  read, with no Open, its Undo kept while `done.undo` ([`work.md`](work.md#its-debriefs-notice)).
+  read, with no Open, its Undo kept while `done.undo` ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)).
 - **On a phone** a done line has Undo and a waiting run's Close alone among its actions: no Open,
   no Discuss and no mark of an ended job, the Debrief and its attachments' indicator staying, and a job not ended takes a row
   under its title. A tap on the line, anywhere but on a link, a button or a menu of its own, goes where its
