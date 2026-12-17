@@ -29,7 +29,8 @@ from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue, Dimension
 from app.dashboard.planner import Plan, Window, series_plan
 from app.dashboard.state import Value
-from app.dashboard.statements import Read, counted
+from app.dashboard.statements import counted
+from app.dashboard.statements_charts import Read
 
 EVENT_ERROR = "event_error"
 """The dimension that says whether an event's kind counts as an error."""

@@ -38,6 +38,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dashboard import statements as statement
+from app.dashboard import statements_rows
 from app.dashboard.address import Address, AddressService, View
 from app.dashboard.assembly import EVENT_KIND
 from app.dashboard.bounds import Bounds
@@ -47,7 +48,7 @@ from app.dashboard.planner import Condition, Plan, Planned, Window, plan, series
 from app.dashboard.reading import READER
 from app.dashboard.rows import answered, value_label
 from app.dashboard.state import Item, Selected, State, Value, write_value
-from app.dashboard.statements import Read
+from app.dashboard.statements_charts import Read
 from app.exceptions import RecordNotFoundException
 from app.models import Transcript
 
@@ -349,7 +350,7 @@ class _Lister:
             select(source.c.call_id)
             .where(source.c.kind_code == read[0], source.c.source_id == read[1])
             .limit(1)
-            .execution_options(max_statement_length=statement.LENGTH)
+            .execution_options(max_statement_length=statements_rows.LENGTH)
         )
 
     # ------------------------------------------------------------ the items

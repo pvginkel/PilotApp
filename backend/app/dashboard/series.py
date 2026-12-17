@@ -76,7 +76,8 @@ from app.dashboard.rows import (
     ran,
 )
 from app.dashboard.state import Roll, Sort, Value, measure_key
-from app.dashboard.statements import Read, read_described
+from app.dashboard.statements import read_described
+from app.dashboard.statements_charts import Read
 from app.dashboard.strip import strip_read
 from app.dashboard.things import Peers, part_of, peers, standings
 

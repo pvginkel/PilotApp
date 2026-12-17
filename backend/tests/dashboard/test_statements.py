@@ -17,16 +17,8 @@ from app.dashboard.catalogue import Catalogue
 from app.dashboard.planner import Plan, Planned, plan
 from app.dashboard.reading import read
 from app.dashboard.state import Simple
-from app.dashboard.statements import (
-    Items,
-    Marked,
-    Scan,
-    adds,
-    described,
-    ordered,
-    stacks,
-    statements,
-)
+from app.dashboard.statements import adds, described, stacks, statements
+from app.dashboard.statements_rows import Items, Marked, Scan, ordered
 from tests.support.dashboard import catalogue
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)

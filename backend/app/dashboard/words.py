@@ -57,7 +57,7 @@ from app.dashboard.address import AddressService, View, fixed
 from app.dashboard.cap import Cut, within
 from app.dashboard.catalogue import Catalogue, Dimension, Format
 from app.dashboard.counts import CountsService, Values
-from app.dashboard.dimensions import conversation_name
+from app.dashboard.dimensions_record import conversation_name
 from app.dashboard.drill import drilled, read_in
 from app.dashboard.facts import CALL
 from app.dashboard.lanes import Lane, Lanes, LanesService

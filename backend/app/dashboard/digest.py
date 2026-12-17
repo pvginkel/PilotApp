@@ -80,12 +80,12 @@ from app.dashboard.catalogue import Catalogue, Dimension, Row
 from app.dashboard.counts import COST
 from app.dashboard.facts import WORK_UNIT
 from app.dashboard.outliers import outliers
-from app.dashboard.reading import TOP
+from app.dashboard.reading_measures import TOP
 from app.dashboard.refusal import Fault, refused_thing
 from app.dashboard.rows import Rows, RowsService
 from app.dashboard.search import ThingCalls, thing_calls
 from app.dashboard.state import PREFIX, Simple, State, Value, write, write_value
-from app.dashboard.statements import LENGTH
+from app.dashboard.statements_rows import LENGTH
 from app.dashboard.things import Baseline, Peers, part_of, peers, standings
 from app.dashboard.words import (
     UNITS,

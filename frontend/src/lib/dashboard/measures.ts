@@ -8,7 +8,7 @@
  * fact's own rows, then the ratios, the built-in ones and the stored. A figure takes every
  * aggregate on its fact's counting figure and every one but the count on another
  * (`backend/app/dashboard/catalogue.py`, `aggregates_of`), over its fact's own rows or the items of
- * a part that fact offers (`backend/app/dashboard/reading.py`, `grain`), its fact's own written as
+ * a part that fact offers (`backend/app/dashboard/reading_measures.py`, `grain`), its fact's own written as
  * none.
  *
  * A custom ratio (F163.6) is a numerator over a denominator, each a figure's measure with a filter of

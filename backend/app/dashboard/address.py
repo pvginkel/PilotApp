@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue
-from app.dashboard.reading import WEEK, Checked, is_entry, read
+from app.dashboard.reading import Checked, is_entry, read
+from app.dashboard.reading_values import WEEK
 from app.dashboard.refusal import refused
 from app.dashboard.state import (
     PREFIX,

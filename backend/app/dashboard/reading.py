@@ -10,28 +10,21 @@ the view cannot have, which the mockup's page settles silently: a
 presentation its By lacks, a call selected outside the reader, values lit
 with no color. A By that is a time or an order dimension is read as the
 mockup reads it: over time at that grain, or its part in order.
-
-A value is read by the type of its dimension's path: a whole number, an id,
-a date, an instant with its zone, or a text; a dimension with a closed list
-takes its codes alone, and the quota week the instant a week the record
-holds starts at.
 """
 
 from __future__ import annotations
 
 import math
 import re
-import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
 from typing import Literal, cast
 
-from sqlalchemy import Date, DateTime, Integer, Uuid
-
-from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure
+from app.dashboard.catalogue import Catalogue
 from app.dashboard.facts import read_event_key
-from app.dashboard.refusal import Fault, listed, nearest, refused
+from app.dashboard.reading_measures import MeasuresLayer
+from app.dashboard.reading_values import _VALUES_CALL, _near_value, _Part
+from app.dashboard.refusal import listed, nearest
 from app.dashboard.state import (
     DIRECTIONS,
     DOTS,
@@ -42,15 +35,11 @@ from app.dashboard.state import (
     OWN_COLUMNS,
     PARTS,
     PREFIX,
-    PRESENTATIONS,
     REPEATED,
     SWITCHES,
     TOKEN_KIND,
-    Between,
-    Bound,
     Chip,
     Draw,
-    Filter,
     Focus,
     Item,
     Level,
@@ -62,44 +51,22 @@ from app.dashboard.state import (
     Outliers,
     Pin,
     Preset,
-    RatioKey,
     Roll,
     Selected,
     Simple,
     Sort,
     State,
-    Time,
-    Value,
-    Weeks,
-    WrittenRatio,
-    dec,
     enc,
-    instant,
     measure_key,
     write_value,
 )
-from app.services.quota_week_service import Period, label
-
-WEEK = "qweek"
-"""The dimension whose value is a quota week, by the instant it starts."""
+from app.services.quota_week_service import Period
 
 EVENT_KIND = "event_kind"
 """The dimension whose values are the kinds of event a state draws."""
 
 READER = "conversation"
 """The grain whose item opens in the reader, where a call is selected."""
-
-TOP = "project"
-"""The By of the parts' top level, under no drill level."""
-
-Kind = Literal["integer", "id", "date", "instant", "text"]
-
-_VALUES_CALL = 'describe_data("values", dimension="{}")'
-"""The data tool's call that lists a dimension's values."""
-
-_BOUND = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?")
-_WHOLE = re.compile(r"-?\d+")
-_LABEL = re.compile(r"(\d{4})-W(\d{2})")
 
 
 @dataclass(frozen=True)
@@ -109,14 +76,6 @@ class Checked:
 
     state: State
     notes: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class _Part:
-    at: int
-    written: str
-    key: str
-    value: str
 
 
 def split(written: str) -> list[tuple[str, str, str]]:
@@ -157,21 +116,6 @@ def read_simple(written: str, catalogue: Catalogue, weeks: Sequence[Period]) -> 
     return simple
 
 
-def under(levels: Sequence[Level], catalogue: Catalogue) -> str:
-    """The By of the parts' level under the drill stack: the next level down
-    from its last."""
-    if not levels:
-        return TOP
-    last = levels[-1]
-    dimension = catalogue.dimension(last.dimension)
-    below = (
-        dimension.next_null
-        if last.value is None and dimension.next_null
-        else dimension.next
-    )
-    return below or last.dimension
-
-
 def read_chip(written: str, catalogue: Catalogue, weeks: Sequence[Period]) -> Chip:
     """One chip as a state writes it, a quick filter's condition among them;
     `StateRefusedException` where it has a fault, a ratio by a key that is
@@ -183,58 +127,7 @@ def read_chip(written: str, catalogue: Catalogue, weeks: Sequence[Period]) -> Ch
     return chip
 
 
-class _Reader:
-    def __init__(
-        self, catalogue: Catalogue, weeks: Sequence[Period], alone: bool = False
-    ) -> None:
-        self.catalogue = catalogue
-        self.alone = alone
-        self.weeks = tuple(weeks)
-        self.starts = {week.starts_at: week for week in self.weeks}
-        self.dimensions = {
-            dimension.key: dimension for dimension in catalogue.dimensions
-        }
-        self.figures = {figure.key: figure for figure in catalogue.figures}
-        self.grains = {grain.key: grain for grain in catalogue.grains}
-        self.faults: list[tuple[int, Fault]] = []
-        self.notes: list[str] = []
-        self.kinds: dict[str, Kind] = {}
-
-    # ------------------------------------------------------------ faults
-
-    def fault(
-        self,
-        part: _Part,
-        wrong: str,
-        near: Iterable[str] = (),
-        allowed: str | None = None,
-    ) -> None:
-        self.faults.append(
-            (part.at, Fault(part.written, part.key, wrong, tuple(near), allowed))
-        )
-
-    def faulted(self, key: str) -> bool:
-        """Whether the part `key` faulted already: a check that leans on it
-        is skipped, so that the refusal names no part that is right."""
-        return any(fault.kind == key for _, fault in self.faults)
-
-    def done(self) -> None:
-        if self.faults:
-            ordered = sorted(self.faults, key=lambda fault: fault[0])
-            raise refused([fault for _, fault in ordered])
-
-    def decoded(self, part: _Part, written: str) -> str | None:
-        try:
-            return dec(written)
-        except ValueError:
-            self.fault(
-                part,
-                f'"{written}" holds a "%" that encodes no character',
-                allowed="A value's reserved characters are percent-encoded, "
-                "as in %2C for a comma",
-            )
-            return None
-
+class _Reader(MeasuresLayer):
     # ------------------------------------------------------------ the state
 
     def read(self, written: str) -> Checked:
@@ -313,496 +206,6 @@ class _Reader:
                         f"{key} stands {len(found)} times, and a state has one",
                     )
         return parts
-
-    # ------------------------------------------------------------ values
-
-    def kind(self, dimension: Dimension) -> Kind:
-        if dimension.key not in self.kinds:
-            offered = self.catalogue.offered(dimension.key)
-            found: Kind = "text"
-            if offered:
-                row = self.catalogue.row(self.catalogue.fact(offered[0]))
-                written = dimension.path(row).type
-                if isinstance(written, Integer):
-                    found = "integer"
-                elif isinstance(written, Uuid):
-                    found = "id"
-                elif isinstance(written, DateTime):
-                    found = "instant"
-                elif isinstance(written, Date):
-                    found = "date"
-            self.kinds[dimension.key] = found
-        return self.kinds[dimension.key]
-
-    def value(
-        self, part: _Part, dimension: Dimension, written: str
-    ) -> tuple[bool, Value]:
-        """A value of `dimension` as written, and whether it reads."""
-        if written == NULL:
-            return True, None
-        text = self.decoded(part, written)
-        if text is None:
-            return False, None
-        kind = self.kind(dimension)
-        if dimension.values is not None:
-            codes = [value.code for value in dimension.values]
-            if text not in codes:
-                self.fault(
-                    part,
-                    f'"{text}" is no value of {dimension.key}',
-                    _near_value(text, dimension),
-                    _values_allowed(dimension.key, codes),
-                )
-                return False, None
-            return True, int(text) if kind == "integer" else text
-        if dimension.key == WEEK:
-            week = self.week(part, text)
-            return week is not None, week
-        return self.typed(part, dimension.key, kind, text)
-
-    def typed(self, part: _Part, key: str, kind: Kind, text: str) -> tuple[bool, Value]:
-        if kind == "integer":
-            if _WHOLE.fullmatch(text):
-                return True, int(text)
-            self.fault(part, f'{key} takes a whole number, not "{text}"')
-        elif kind == "id":
-            try:
-                return True, uuid.UUID(text)
-            except ValueError:
-                self.fault(part, f'{key} takes an id, a UUID, not "{text}"')
-        elif kind == "date":
-            try:
-                return True, date.fromisoformat(text)
-            except ValueError:
-                self.fault(part, f'{key} takes a date, YYYY-MM-DD, not "{text}"')
-        elif kind == "instant":
-            moment = _instant(text)
-            if moment is not None:
-                return True, moment
-            self.fault(
-                part,
-                f"{key} takes an instant with its offset, as in "
-                f'2026-11-19T10:00:00Z, not "{text}"',
-            )
-        else:
-            return True, text
-        return False, None
-
-    def week(self, part: _Part, text: str) -> datetime | None:
-        moment = _instant(text)
-        if moment is not None and moment in self.starts:
-            return moment
-        near: list[str] = []
-        labelled = _LABEL.fullmatch(text)
-        if labelled:
-            named = (int(labelled[1]), int(labelled[2]))
-            near = [
-                instant(week.starts_at)
-                for week in self.weeks
-                if label(week.starts_at, week.ends_at) == named
-            ]
-            wrong = (
-                f'"{text}" is a quota week\'s label, which two weeks may share, '
-                "not its key"
-            )
-        else:
-            if moment is not None:
-                near = [
-                    instant(week.starts_at)
-                    for week in self.weeks
-                    if week.starts_at <= moment < week.ends_at
-                ]
-            wrong = f'"{text}" is no quota week\'s key'
-        example = instant(self.weeks[0].starts_at) if self.weeks else None
-        self.fault(
-            part,
-            wrong,
-            near,
-            "A quota week's key is the instant it starts"
-            + (f", as in {example}" if example else ""),
-        )
-        return None
-
-    # ------------------------------------------------------------ time
-
-    def time(self, part: _Part) -> Time | None:
-        head, *rest = part.value.split(",")
-        if head == "wk":
-            starts = []
-            for written in rest:
-                text = self.decoded(part, written)
-                if text is not None and (week := self.week(part, text)) is not None:
-                    starts.append(week)
-            if not rest:
-                self.fault(part, "wk names no quota week")
-            return Weeks(tuple(sorted(set(starts))))
-        if head == "c":
-            if len(rest) != 2:
-                self.fault(part, "c takes two bounds, its start and its end")
-                return None
-            (read_start, start), (read_end, end) = (
-                self.bound(part, written) for written in rest
-            )
-            if not any(rest):
-                self.fault(part, "c names neither a start nor an end")
-            elif start is not None and end is not None and _start(start) >= _end(end):
-                self.fault(part, "the range ends before it starts")
-            if not (read_start and read_end):
-                return None
-            return Between(start, end)
-        keys = [time_range.key for time_range in self.catalogue.ranges]
-        if head not in keys or rest:
-            self.fault(
-                part,
-                f'"{part.value}" is no time range',
-                nearest(part.value, keys),
-                f"A range is {listed(keys, 'or')}",
-            )
-            return None
-        return Preset(head)
-
-    def bound(self, part: _Part, written: str) -> tuple[bool, Bound | None]:
-        """A bound as written, none where it is left open, and whether it
-        reads."""
-        text = self.decoded(part, written)
-        if text is None:
-            return False, None
-        if not text:
-            return True, None
-        if _BOUND.fullmatch(text):
-            try:
-                if len(text) == 10:
-                    return True, date.fromisoformat(text)
-                return True, datetime.fromisoformat(text.replace(" ", "T"))
-            except ValueError:
-                pass
-        self.fault(
-            part,
-            f'"{text}" is no date or time',
-            allowed="A bound reads YYYY-MM-DD, or YYYY-MM-DDTHH:MM[:SS] with a "
-            f"time of day, in {self.catalogue.zone}",
-        )
-        return False, None
-
-    # ------------------------------------------------------------ By and presentation
-
-    def presented(
-        self, one: dict[str, _Part], levels: tuple[Level, ...]
-    ) -> tuple[str, Literal["rows", "order", "time", "lanes", "table"], str | None]:
-        by = TOP
-        presentation = "rows"
-        axis: str | None = None
-        if "by" in one:
-            part = one["by"]
-            dimension = self.dimensions.get(part.value)
-            if dimension is None:
-                self.fault(
-                    part,
-                    f'"{part.value}" is no dimension',
-                    nearest(part.value, self.dimensions),
-                    "By takes a part or an attribute; "
-                    'describe_data("dimensions") lists them',
-                )
-            elif dimension.group == "time":
-                by, presentation, axis = (
-                    under(levels, self.catalogue),
-                    "time",
-                    dimension.key,
-                )
-            elif dimension.group == "order":
-                assert dimension.base is not None
-                by, presentation, axis = dimension.base, "order", dimension.key
-            else:
-                by = dimension.key
-        if "p" in one:
-            presentation, axis = self.presentation(one["p"], by)
-        elif presentation == "order":
-            axis = self.order_axis(by, axis)
-        return (
-            by,
-            cast(Literal["rows", "order", "time", "lanes", "table"], presentation),
-            axis,
-        )
-
-    def orders(self, by: str) -> list[str]:
-        return [
-            dimension.key
-            for dimension in self.catalogue.dimensions
-            if dimension.group == "order" and dimension.base == by
-        ]
-
-    def order_axis(self, by: str, axis: str | None) -> str | None:
-        orders = self.orders(by)
-        return None if not orders or orders[0] == axis else axis
-
-    def presentation(self, part: _Part, by: str) -> tuple[str, str | None]:
-        head, *rest = part.value.split(",")
-        if head not in PRESENTATIONS:
-            self.fault(
-                part,
-                f'"{head}" is no presentation',
-                nearest(head, PRESENTATIONS),
-                f"A presentation is {listed(PRESENTATIONS, 'or')}",
-            )
-            return "rows", None
-        if len(rest) > (1 if head in ("order", "time") else 0):
-            self.fault(part, f'"{part.value}" has more after {head} than it takes')
-            return head, None
-        axis = rest[0] if rest else None
-        dimension = self.dimensions.get(by)
-        if head == "lanes" and dimension is not None and dimension.group != "part":
-            self.fault(
-                part,
-                f"{by} is no part, and a lane is a part's",
-                allowed="Lanes take a By that is a part: "
-                + listed(self.keys("part"), "or"),
-            )
-        if head == "order":
-            orders = self.orders(by)
-            if dimension is not None and not orders:
-                bases = sorted(
-                    {
-                        base
-                        for one in self.catalogue.dimensions
-                        if (base := one.base) is not None
-                    }
-                )
-                self.fault(
-                    part,
-                    f"{by} has no order",
-                    allowed=f"In order takes a By that has one: {listed(bases, 'or')}",
-                )
-            elif axis is not None and orders and axis not in orders:
-                self.fault(
-                    part,
-                    f'"{axis}" is no order of {by}',
-                    nearest(axis, orders),
-                    f"{by} is in order by {listed(orders, 'or')}",
-                )
-            return head, self.order_axis(by, axis)
-        if head == "time":
-            grains = self.keys("time")
-            if axis is None:
-                return head, grains[0]
-            if axis not in grains:
-                self.fault(
-                    part,
-                    f'"{axis}" is no time dimension',
-                    nearest(axis, grains),
-                    f"Over time takes {listed(grains, 'or')}",
-                )
-            return head, axis
-        return head, None
-
-    def keys(self, *groups: str) -> list[str]:
-        return [
-            dimension.key
-            for dimension in self.catalogue.dimensions
-            if dimension.group in groups
-        ]
-
-    def ask(self, state: State) -> Dimension | None:
-        """The dimension the view asks its rows by: the By, its order
-        dimension in order, the grain over time."""
-        if state.presentation == "time" and state.axis is not None:
-            return self.dimensions.get(state.axis)
-        if state.presentation == "order":
-            orders = self.orders(state.by)
-            key = state.axis or (orders[0] if orders else state.by)
-            return self.dimensions.get(key)
-        return self.dimensions.get(state.by)
-
-    # ------------------------------------------------------------ measures
-
-    def measures(self, parts: list[_Part]) -> tuple[tuple[Measure, ...], set[str]]:
-        measures: list[Measure] = []
-        gone: set[str] = set()
-        for part in parts:
-            measure = self.measure(part, part.value, gone)
-            if measure is not None:
-                measures.append(measure)
-        if parts and not measures and gone:
-            self.notes.append(
-                f"{parts[-1].written}: the view keeps no measure, so it takes "
-                f"{measure_key(State().measures[0])}."
-            )
-        return tuple(measures) or State().measures, gone
-
-    def measure(
-        self, part: _Part, written: str, gone: set[str], dropped: str = "measure"
-    ) -> Measure | None:
-        """A measure, a ratio among them; one by a key that is gone added to
-        `gone` and dropped with a note that names what is dropped with it."""
-        if not written.startswith("r:"):
-            return self.simple(part, written)
-        rest = written[2:]
-        name, colon, sides = rest.partition(":")
-        if not colon:
-            keys = [ratio.key for ratio in self.catalogue.ratios]
-            if rest in keys:
-                return RatioKey(rest)
-            if not rest:
-                self.fault(part, "r: names no ratio")
-                return None
-            near = nearest(rest, keys)
-            if self.alone:
-                self.fault(
-                    part,
-                    f'no ratio has the key "{rest}"',
-                    near,
-                    'describe_data("measures") lists the ratios',
-                )
-                return None
-            gone.add(written)
-            self.notes.append(
-                f'{part.written}: no ratio has the key "{rest}", so the {dropped} is '
-                "dropped."
-                + (
-                    f" Did you mean {listed([f'"{key}"' for key in near], 'or')}?"
-                    if near
-                    else ""
-                )
-            )
-            return None
-        named = self.decoded(part, name)
-        numerator, slash, denominator = sides.partition("/")
-        if not slash or "/" in denominator:
-            self.fault(
-                part,
-                "a ratio written out reads r:<name>:<measure>/<measure>",
-            )
-            return None
-        top = self.simple(part, numerator)
-        bottom = self.simple(part, denominator)
-        if named is None or top is None or bottom is None:
-            return None
-        return WrittenRatio(named, top, bottom)
-
-    def simple(self, part: _Part, written: str) -> Simple | None:
-        head, bracket, inside = written.partition("(")
-        if bracket and not inside.endswith(")"):
-            self.fault(
-                part, f'"{written}" opens a filter that does not close at its end'
-            )
-            return None
-        pieces = head.split(".")
-        if len(pieces) > 3 or not pieces[0]:
-            self.fault(
-                part,
-                f'"{written}" is no measure',
-                allowed="A measure reads <figure>.<aggregate>[.<grain>]",
-            )
-            return None
-        figure = self.figures.get(pieces[0])
-        if figure is None:
-            self.fault(
-                part,
-                f'"{pieces[0]}" is no figure',
-                nearest(pieces[0], self.figures),
-                'describe_data("measures") lists the figures',
-            )
-            return None
-        aggregate = self.aggregate(part, figure, pieces[1] if len(pieces) > 1 else None)
-        reached, grain = (
-            self.grain(part, figure, pieces[2]) if len(pieces) > 2 else (True, None)
-        )
-        filters = (
-            tuple(
-                one
-                for written_filter in inside[:-1].split(";")
-                if written_filter
-                and (one := self.filter(part, written_filter)) is not None
-            )
-            if bracket
-            else ()
-        )
-        if aggregate is None or not reached:
-            return None
-        return Simple(figure.key, aggregate, grain, filters)
-
-    def aggregate(self, part: _Part, figure: Figure, written: str | None) -> str | None:
-        if written is None or written == "":
-            return figure.aggregate
-        known = [aggregate.key for aggregate in self.catalogue.aggregates]
-        taken = list(self.catalogue.aggregates_of(figure))
-        if written in taken:
-            return written
-        counting = self.catalogue.fact(figure.fact).counts
-        allowed = f"{figure.key} takes {listed(taken)}" + (
-            f", and {counting}.count counts its fact's items"
-            if COUNT not in taken
-            else ""
-        )
-        if written in known:
-            self.fault(
-                part,
-                f"{written} counts a fact's items, on its counting figure alone",
-                allowed=allowed,
-            )
-        else:
-            self.fault(
-                part, f'"{written}" is no aggregate', nearest(written, known), allowed
-            )
-        return None
-
-    def grain(
-        self, part: _Part, figure: Figure, written: str
-    ) -> tuple[bool, str | None]:
-        """The grain written, none where it is the figure's fact's own, and
-        whether the figure reaches it."""
-        fact = self.catalogue.fact(figure.fact)
-        base = fact.part or fact.key
-        reached = self.catalogue.grains_of(figure)
-        if written not in self.grains:
-            self.fault(
-                part,
-                f'"{written}" is no grain',
-                nearest(written, self.grains),
-                f"{figure.key} takes the grains {listed(reached)}",
-            )
-            return False, None
-        if written not in reached:
-            self.fault(
-                part,
-                f"{figure.key} is a figure of {fact.many}, which have no {written}",
-                allowed=f"{figure.key} takes the grains {listed(reached)}",
-            )
-            return False, None
-        return True, None if written == base else written
-
-    def filter(self, part: _Part, written: str) -> Filter | None:
-        negated = written.startswith("!")
-        body = written[1:] if negated else written
-        key, equals, values = body.partition("=")
-        if not equals:
-            self.fault(
-                part,
-                f'"{written}" is no filter',
-                allowed="A measure's filter reads [!]<dimension>=<value>|<value>…",
-            )
-            return None
-        dimension = self.filtered(part, key)
-        if dimension is None:
-            return None
-        read = [self.value(part, dimension, value) for value in values.split("|")]
-        if not all(ok for ok, _ in read):
-            return None
-        return Filter(dimension.key, tuple(value for _, value in read), negated)
-
-    def filtered(self, part: _Part, key: str) -> Dimension | None:
-        """The dimension a filter names: an order dimension's, its part."""
-        dimension = self.dimensions.get(key)
-        if dimension is None:
-            self.fault(
-                part,
-                f'"{key}" is no dimension',
-                nearest(key, self.dimensions),
-                'describe_data("dimensions") lists them',
-            )
-            return None
-        if dimension.group == "order" and dimension.base is not None:
-            return self.dimensions[dimension.base]
-        return dimension
 
     # ------------------------------------------------------------ the scope
 
@@ -1235,41 +638,3 @@ def _number(text: str) -> float | None:
     except ValueError:
         return None
     return number if math.isfinite(number) else None
-
-
-def _instant(text: str) -> datetime | None:
-    try:
-        moment = datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    return moment if moment.tzinfo is not None else None
-
-
-def _start(bound: Bound) -> datetime:
-    if isinstance(bound, datetime):
-        return bound
-    return datetime.combine(bound, datetime.min.time())
-
-
-def _end(bound: Bound) -> datetime:
-    if isinstance(bound, datetime):
-        return bound
-    return datetime.combine(
-        date.fromordinal(bound.toordinal() + 1), datetime.min.time()
-    )
-
-
-def _near_value(text: str, dimension: Dimension) -> tuple[str, ...]:
-    """A closed list's codes nearest the text, by their codes or their
-    names."""
-    values = dimension.values or ()
-    by_code = nearest(text, [value.code for value in values])
-    by_name = nearest(text, [value.name for value in values])
-    named = {value.name: value.code for value in values}
-    return tuple(dict.fromkeys([*by_code, *(named[name] for name in by_name)]))[:3]
-
-
-def _values_allowed(key: str, codes: Sequence[str]) -> str:
-    if len(codes) <= 12:
-        return f"The values of {key} are {listed(list(codes))}"
-    return _VALUES_CALL.format(key) + " lists them"

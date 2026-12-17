@@ -66,16 +66,8 @@ from app.dashboard.state import (
     measure_key,
     simple_key,
 )
-from app.dashboard.statements import (
-    Items,
-    Marked,
-    Scan,
-    Statement,
-    adds,
-    scanned,
-    stacks,
-    statements,
-)
+from app.dashboard.statements import Statement, adds, scanned, stacks, statements
+from app.dashboard.statements_rows import Items, Marked, Scan
 from app.dashboard.things import (
     Baseline,
     Peers,

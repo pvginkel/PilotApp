@@ -10,14 +10,13 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.dashboard.catalogue import Catalogue, Path
 from app.dashboard.dimensions import (
-    SOURCES,
-    WORK_TYPES,
     declared_keys,
     own_dimensions,
     reaches,
     version_dimension,
     version_keys,
 )
+from app.dashboard.dimensions_record import SOURCES, WORK_TYPES
 from app.models import Component, Environment, Project, User, WorkUnitKindNesting
 from app.models.reference import (
     ChatKind,
