@@ -80,8 +80,6 @@ tools:
   # KubeCoderConfig's setup, which pod start runs, and its Prettier gate run
   # npm here (its project.yaml).
   - use: frontend
-  # qlty, the code-quality CLI: the refactor check's smells (slice 084).
-  - use: qlty
 
 # Proves PilotApp's Dockerfiles with `kaniko --no-push` before a push hands
 # them to Jenkins, which builds them with helmCharts.kaniko2(...).
