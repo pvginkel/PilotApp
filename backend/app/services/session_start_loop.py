@@ -148,79 +148,12 @@ class StartLoopLayer(HeldLayer):
         if pending is None:
             return
         turn_id = pending.turn_id
-        if pending.resuming and pending.controller_session is not None:
-            try:
-                lost = self._lost_reason(
-                    pending.environment,
-                    pending.controller_session,
-                    pending.conversation_id,
-                )
-            except ControllerUnreachable as error:
-                with scoped_session(self._container) as db:
-                    self._hold(db, session_id, error)
-                return
-            except ExternalServiceException as error:
-                with scoped_session(self._container) as db:
-                    self._fail(
-                        db,
-                        session_id,
-                        turn_id,
-                        str(error),
-                        recorded=False,
-                        refusal=_refusal(error),
-                    )
-                return
-            if lost is not None:
-                with scoped_session(self._container) as db:
-                    pending = self._lost(db, session_id, pending, lost)
-                if pending is None:
-                    return
-        if pending.controller_session is None:
-            if not self._written_back(session_id, turn_id, handle):
-                return
-            try:
-                if not self._bring_up(session_id, pending) or handle.stopping:
-                    return
-                with scoped_session(self._container) as db:
-                    pending = self._creating(db, session_id, turn_id)
-                if pending is None:
-                    return
-                injected = self._pilot_server.inject(pending.create)
-                created = None
-                if pending.controller_session is None:
-                    created = self._create_session(
-                        session_id, pending.environment, injected.request, handle
-                    )
-                    if created is None:
-                        return
-            except ControllerUnreachable as error:
-                with scoped_session(self._container) as db:
-                    self._hold(db, session_id, error)
-                return
-            except ExternalServiceException as error:
-                with scoped_session(self._container) as db:
-                    self._fail(
-                        db,
-                        session_id,
-                        turn_id,
-                        str(error),
-                        recorded=False,
-                        refusal=_refusal(error),
-                    )
-                return
-            if created is not None:
-                with scoped_session(self._container) as db:
-                    session = self._records(db).lock_session(session_id)
-                    if not _sends(db, session, turn_id):
-                        return
-                    if session.controller_session is None:
-                        session.controller_session = created.name
-                        session.token_hash = injected.token_hash
-                        session.started_at = datetime.now(UTC)
-                        self._moved(db, session)
-                        self._run_moved(db, session)
-            if handle.stopping:
-                return
+        pending = self._given_up_if_lost(session_id, turn_id, pending)
+        if pending is None:
+            return
+        pending = self._with_controller_session(session_id, turn_id, pending, handle)
+        if pending is None:
+            return
         with scoped_session(self._container) as db:
             try:
                 turn = self._relays.send_turn(db, pending.turn_id)
@@ -231,6 +164,104 @@ class StartLoopLayer(HeldLayer):
                 self._fail(db, session_id, turn_id, turn.error, recorded=True)
             elif pending.resuming:
                 self._resumed(db, session_id, turn)
+
+    def _given_up_if_lost(
+        self, session_id: uuid.UUID, turn_id: int, pending: _Pending
+    ) -> _Pending | None:
+        """The start as `run` goes on with it: a Resume's controller session
+        that takes no turn given up, and the start then from the environment
+        (`_lost`). None where the run goes no further: the Session held or
+        failed, or moved on."""
+        if not pending.resuming or pending.controller_session is None:
+            return pending
+        try:
+            lost = self._lost_reason(
+                pending.environment,
+                pending.controller_session,
+                pending.conversation_id,
+            )
+        except ControllerUnreachable as error:
+            with scoped_session(self._container) as db:
+                self._hold(db, session_id, error)
+            return None
+        except ExternalServiceException as error:
+            with scoped_session(self._container) as db:
+                self._fail(
+                    db,
+                    session_id,
+                    turn_id,
+                    str(error),
+                    recorded=False,
+                    refusal=_refusal(error),
+                )
+            return None
+        if lost is None:
+            return pending
+        with scoped_session(self._container) as db:
+            return self._lost(db, session_id, pending, lost)
+
+    def _with_controller_session(
+        self,
+        session_id: uuid.UUID,
+        turn_id: int,
+        pending: _Pending,
+        handle: LoopHandle,
+    ) -> _Pending | None:
+        """The start as `run` sends its Turn: one with no controller session
+        has its write-backs made, its environment brought up and its headless
+        session created, and the Session takes the controller session and its
+        token's hash where no other process recorded one first. None where
+        the run goes no further: the Session held or failed, the loop told to
+        stop, or the Session no longer `starting` to send the Turn
+        `turn_id`."""
+        if pending.controller_session is not None:
+            return pending
+        if not self._written_back(session_id, turn_id, handle):
+            return None
+        try:
+            if not self._bring_up(session_id, pending) or handle.stopping:
+                return None
+            with scoped_session(self._container) as db:
+                creating = self._creating(db, session_id, turn_id)
+            if creating is None:
+                return None
+            injected = self._pilot_server.inject(creating.create)
+            created = None
+            if creating.controller_session is None:
+                created = self._create_session(
+                    session_id, creating.environment, injected.request, handle
+                )
+                if created is None:
+                    return None
+        except ControllerUnreachable as error:
+            with scoped_session(self._container) as db:
+                self._hold(db, session_id, error)
+            return None
+        except ExternalServiceException as error:
+            with scoped_session(self._container) as db:
+                self._fail(
+                    db,
+                    session_id,
+                    turn_id,
+                    str(error),
+                    recorded=False,
+                    refusal=_refusal(error),
+                )
+            return None
+        if created is not None:
+            with scoped_session(self._container) as db:
+                session = self._records(db).lock_session(session_id)
+                if not _sends(db, session, turn_id):
+                    return None
+                if session.controller_session is None:
+                    session.controller_session = created.name
+                    session.token_hash = injected.token_hash
+                    session.started_at = datetime.now(UTC)
+                    self._moved(db, session)
+                    self._run_moved(db, session)
+        if handle.stopping:
+            return None
+        return creating
 
     def _lost_reason(
         self, env_id: str, name: str, conversation_id: str | None

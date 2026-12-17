@@ -509,61 +509,38 @@ def _checkpoint(
     return held
 
 
-def _labelled(
-    lines: IO[bytes],
-    transcript: Mapping[str, Any],
-    conversation: Mapping[str, Any],
-    pilot: frozenset[str],
-    records: Mapping[str, Any],
-    version: str,
-) -> dict[str, Any]:
-    """A transcript's answer line, its labels or the answer `whole`."""
-    session_id = conversation["session_id"]
-    agent_id = transcript.get("agent_id")
-    main = agent_id is None
-    stamp = _stamp(records, conversation, transcript, pilot)
-    whole = {"session_id": session_id, "agent_id": agent_id, "answer": "whole"}
-    held = None
-    try:
-        if transcript["mode"] == "appended":
-            held = _checkpoint(
-                lines, transcript, (session_id, agent_id), stamp, version
-            )
-        part = _Part(transcript, held)
-        part.read(lines, 0 if held is None else held["boundary"]["byte"])
-    except _Whole as answer:
-        return whole | {"why": answer.why}
-    read = [call.id for call in part.calls]
-    handed = [call["id"] for call in transcript["calls"]]
-    if read != handed:
-        if held is not None:
-            return whole | {"why": "calls"}
-        at = next(
-            (
-                k
-                for k, pair in enumerate(zip(read, handed, strict=False))
-                if pair[0] != pair[1]
-            ),
-            min(len(read), len(handed)),
-        )
-        raise _Unlabelled(
-            "calls_mismatch",
-            f"Call {at + 1}: handed {handed[at] if at < len(handed) else None!r},"
-            f" the file has {read[at] if at < len(read) else None!r}",
-        )
-
-    kinds = {call.id: call.kind() for call in part.calls if call.counted}
-    boundary = part.boundary()
-    segments, segment_of, before = part.segments(
-        kinds, None if boundary is None else boundary.id
+def _mismatch(read: list[str], handed: list[str]) -> _Unlabelled:
+    """The error of a transcript whose file's Calls, `read`, are not those
+    handed: the first Call where they part."""
+    at = next(
+        (
+            k
+            for k, pair in enumerate(zip(read, handed, strict=False))
+            if pair[0] != pair[1]
+        ),
+        min(len(read), len(handed)),
     )
+    return _Unlabelled(
+        "calls_mismatch",
+        f"Call {at + 1}: handed {handed[at] if at < len(handed) else None!r},"
+        f" the file has {read[at] if at < len(read) else None!r}",
+    )
+
+
+def _call_labels(
+    calls: list[_Call], kinds: Mapping[str, str], segment_of: Mapping[str, int]
+) -> dict[str, Any]:
+    """The labels of a transcript's Calls, by the answer's keys: each Call's
+    row, and a counted Call's recipe card's Context Parts, its Tool Calls'
+    labels, the Events they mark, the CI waits and the builds waited on, by
+    their job and number."""
     rows: list[dict[str, Any]] = []
     tool_rows: list[dict[str, Any]] = []
     events: list[dict[str, Any]] = []
     parts: list[dict[str, Any]] = []
     waits: list[dict[str, Any]] = []
     builds: dict[tuple[str, int], dict[str, Any]] = {}
-    for call in part.calls:
+    for call in calls:
         row: dict[str, Any] = {
             "id": call.id,
             "segment": segment_of.get(call.id),
@@ -604,6 +581,53 @@ def _labelled(
                     )
                     builds[build["job"], build["number"]] = build
         rows.append(row)
+    return {
+        "calls": rows,
+        "tool_calls": tool_rows,
+        "events": events,
+        "context_parts": parts,
+        "ci_waits": waits,
+        "ci_builds": builds,
+    }
+
+
+def _labelled(
+    lines: IO[bytes],
+    transcript: Mapping[str, Any],
+    conversation: Mapping[str, Any],
+    pilot: frozenset[str],
+    records: Mapping[str, Any],
+    version: str,
+) -> dict[str, Any]:
+    """A transcript's answer line, its labels or the answer `whole`."""
+    session_id = conversation["session_id"]
+    agent_id = transcript.get("agent_id")
+    main = agent_id is None
+    stamp = _stamp(records, conversation, transcript, pilot)
+    whole = {"session_id": session_id, "agent_id": agent_id, "answer": "whole"}
+    held = None
+    try:
+        if transcript["mode"] == "appended":
+            held = _checkpoint(
+                lines, transcript, (session_id, agent_id), stamp, version
+            )
+        part = _Part(transcript, held)
+        part.read(lines, 0 if held is None else held["boundary"]["byte"])
+    except _Whole as answer:
+        return whole | {"why": answer.why}
+    read = [call.id for call in part.calls]
+    handed = [call["id"] for call in transcript["calls"]]
+    if read != handed:
+        if held is not None:
+            return whole | {"why": "calls"}
+        raise _mismatch(read, handed)
+
+    kinds = {call.id: call.kind() for call in part.calls if call.counted}
+    boundary = part.boundary()
+    segments, segment_of, before = part.segments(
+        kinds, None if boundary is None else boundary.id
+    )
+    labelled = _call_labels(part.calls, kinds, segment_of)
 
     units = _units(records, session_id) if main else []
     runs, suites = _runs(records, units)
@@ -645,13 +669,13 @@ def _labelled(
             ]
             if main
             else [],
-            "calls": rows,
+            "calls": labelled["calls"],
             "segments": segments,
-            "tool_calls": tool_rows,
-            "events": events,
-            "context_parts": parts,
+            "tool_calls": labelled["tool_calls"],
+            "events": labelled["events"],
+            "context_parts": labelled["context_parts"],
             "test_runs": runs,
-            "ci_waits": waits,
+            "ci_waits": labelled["ci_waits"],
             "documents": [
                 {
                     "id": document["id"],
@@ -664,7 +688,7 @@ def _labelled(
         },
         "units": units,
         "test_suites": suites,
-        "ci_builds": list(builds.values()),
+        "ci_builds": list(labelled["ci_builds"].values()),
     }
 
 

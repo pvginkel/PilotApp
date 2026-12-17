@@ -95,6 +95,7 @@ from pilot_collection.publication import (
     LabelsPublicationSchema,
     PublicationSchema,
     PublishedBoundarySchema,
+    PublishedCallSchema,
 )
 from sqlalchemy import select, update
 from sqlalchemy.orm import aliased
@@ -159,27 +160,41 @@ def _faults(publication: PublicationSchema) -> list[str]:
     predecessor an appended call does not carry is left to `_continued`."""
     found: list[str] = []
     appended = publication.appended
-    boundary = _WHOLE if appended is None else appended.boundary
     if appended is not None and publication.file_size <= appended.builds_on.file_size:
         found.append("an appended call's file is no larger than the one it builds on")
-    if publication.agent_id is None:
-        found.extend(
-            f"a main thread has no `{fact}`"
-            for fact in ("agent_type", "description", "spawned_by")
-            if getattr(publication, fact) is not None
-        )
-    else:
-        if publication.environment is not None:
-            found.append("a sub-agent's thread is hosted by no environment")
-        if publication.launches:
-            found.append("a sub-agent's thread has no launches")
-        if publication.group is not None:
-            found.append("a sub-agent's thread names no `group`")
+    found.extend(_thread_faults(publication))
     if publication.group is not None:
         found.extend(group_faults(publication.group.name, publication.group.summary))
     found.extend(labelling_faults(publication))
     found.extend(made_faults(publication))
+    found.extend(_component_faults(publication))
+    found.extend(_call_faults(publication))
+    return found
 
+
+def _thread_faults(publication: PublicationSchema) -> list[str]:
+    """What the call names that its thread, a main thread or a sub-agent's,
+    does not have, each in a line."""
+    if publication.agent_id is None:
+        return [
+            f"a main thread has no `{fact}`"
+            for fact in ("agent_type", "description", "spawned_by")
+            if getattr(publication, fact) is not None
+        ]
+    found: list[str] = []
+    if publication.environment is not None:
+        found.append("a sub-agent's thread is hosted by no environment")
+    if publication.launches:
+        found.append("a sub-agent's thread has no launches")
+    if publication.group is not None:
+        found.append("a sub-agent's thread names no `group`")
+    return found
+
+
+def _component_faults(publication: PublicationSchema) -> list[str]:
+    """A component a launch names in two versions, and a version of a
+    component the call gives two release times, each in a line."""
+    found: list[str] = []
     released: dict[_Version, datetime] = {}
     for place, launch in enumerate(publication.launches, start=1):
         components: set[str] = set()
@@ -197,7 +212,15 @@ def _faults(publication: PublicationSchema) -> list[str]:
                     f"version `{used.version}` of the component"
                     f" `{used.component}` is given two release times"
                 )
+    return found
 
+
+def _call_faults(publication: PublicationSchema) -> list[str]:
+    """What the call's Calls contradict, each Call's own faults, its Tool
+    Calls' and its Events', in the Calls' order, each in a line."""
+    found: list[str] = []
+    appended = publication.appended
+    boundary = _WHOLE if appended is None else appended.boundary
     prompts = boundary.prompt - 1
     prompts += sum(len(launch.prompts) for launch in publication.launches)
     compactions = boundary.compaction - 1 + len(publication.compactions)
@@ -231,31 +254,55 @@ def _faults(publication: PublicationSchema) -> list[str]:
         if call.requested_model == call.model:
             found.append(f"{named}: `requested_model` is its `model`")
         earlier.add(call.message_id)
-        for tool_call in call.tool_calls:
-            asked = f"{named}: tool call `{tool_call.tool_use_id}`"
-            if tool_call.tool_use_id in requested:
-                found.append(f"{asked}: named twice")
-            requested.add(tool_call.tool_use_id)
-            if tool_call.exit_code == 0:
-                found.append(f"{asked}: `exit_code` is 0")
-            if tool_call.denial_kind == HOOK and not tool_call.failed:
-                found.append(f"{asked}: denied by a hook and not `failed`")
-            server = servers.setdefault(tool_call.tool, tool_call.mcp_server)
-            if server != tool_call.mcp_server:
-                found.append(
-                    f"{asked}: the tool `{tool_call.tool}` is given two `mcp_server`s"
-                )
-        for place, event in enumerate(call.events, start=1):
-            marked = f"{named}: event {place}"
-            if event.kind in RECORDED_ELSEWHERE:
-                found.append(
-                    f"{marked}: an occurrence of the kind `{event.kind}` is no event"
-                )
-            if errors.setdefault(event.kind, event.is_error) != event.is_error:
-                found.append(
-                    f"{marked}: the kind `{event.kind}` is given as an error and"
-                    " as none"
-                )
+        found.extend(_tool_call_faults(call, named, requested, servers))
+        found.extend(_event_faults(call, named, errors))
+    return found
+
+
+def _tool_call_faults(
+    call: PublishedCallSchema,
+    named: str,
+    requested: set[str],
+    servers: dict[str, str | None],
+) -> list[str]:
+    """What a Call's Tool Calls contradict, each in a line, `named` the
+    Call: `requested` takes each Tool Call's id and `servers` each tool's
+    MCP server, across the call's Calls."""
+    found: list[str] = []
+    for tool_call in call.tool_calls:
+        asked = f"{named}: tool call `{tool_call.tool_use_id}`"
+        if tool_call.tool_use_id in requested:
+            found.append(f"{asked}: named twice")
+        requested.add(tool_call.tool_use_id)
+        if tool_call.exit_code == 0:
+            found.append(f"{asked}: `exit_code` is 0")
+        if tool_call.denial_kind == HOOK and not tool_call.failed:
+            found.append(f"{asked}: denied by a hook and not `failed`")
+        server = servers.setdefault(tool_call.tool, tool_call.mcp_server)
+        if server != tool_call.mcp_server:
+            found.append(
+                f"{asked}: the tool `{tool_call.tool}` is given two `mcp_server`s"
+            )
+    return found
+
+
+def _event_faults(
+    call: PublishedCallSchema, named: str, errors: dict[str, bool]
+) -> list[str]:
+    """What a Call's Events contradict, each in a line, `named` the Call:
+    `errors` takes whether each Event Kind is an error, across the call's
+    Calls."""
+    found: list[str] = []
+    for place, event in enumerate(call.events, start=1):
+        marked = f"{named}: event {place}"
+        if event.kind in RECORDED_ELSEWHERE:
+            found.append(
+                f"{marked}: an occurrence of the kind `{event.kind}` is no event"
+            )
+        if errors.setdefault(event.kind, event.is_error) != event.is_error:
+            found.append(
+                f"{marked}: the kind `{event.kind}` is given as an error and as none"
+            )
     return found
 
 

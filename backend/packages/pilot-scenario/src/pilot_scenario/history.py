@@ -505,7 +505,6 @@ class _Drawn:
         parts: list[list[Call | Compaction]] = [[]]
         previous: int | None = None
         crossed = False
-        first = True
         key = "cache_write_5m" if ttl == "5m" else "cache_write_1h"
         for n in range(calls):
             back_to: str | None = None
@@ -518,22 +517,8 @@ class _Drawn:
             if rng.random() < 0.02:
                 at += rng.randint(300, 3_600)
             new = self.lognormal(1_500, 1.0, 10, 40_000)
-            miss: str | None = None
-            if crossed:
-                miss = "compaction"
-            elif back_to is not None:
-                miss = "rewind"
-            elif previous is not None and at - previous > _TTL[ttl]:
-                miss = "ttl"
-            lost = miss is not None or (previous is not None and rng.random() < 0.01)
-            if previous is None or lost:
-                tokens = Tokens(
-                    input=rng.randint(3, 40), output=0, **{key: context + new}
-                )
-            else:
-                tokens = Tokens(
-                    input=rng.randint(3, 40), cache_read=context, output=0, **{key: new}
-                )
+            miss = _miss(crossed, back_to, previous, at, ttl)
+            tokens = self._tokens(miss, previous, key, context, new)
             output = self.lognormal(260, 0.9, 12, 16_000)
             tokens = replace(tokens, output=output)
             context += new + output
@@ -544,47 +529,11 @@ class _Drawn:
                 and rng.random() < 0.02
                 and len(agents) < 4
             ):
-                name = f"a{len(agents)}"
-                steps, ended = self.agent(at + 1, place)
-                agents.append(
-                    SubAgent(
-                        name, rng.choice(("Explore", "general-purpose")), tuple(steps)
-                    )
-                )
-                word = rng.choice(place.words)
-                uses = (
-                    *uses,
-                    ToolUse(
-                        "Agent",
-                        _TASK.format(word=word),
-                        took=ended - at,
-                        characters=self.lognormal(1_800, 0.7, 100, 20_000),
-                        spawns=name,
-                    ),
-                )
+                uses = (*uses, self._spawned(at, place, agents))
             if skilled and n == 0:
                 uses = (*uses, ToolUse("Skill", _SKILL, took=1, characters=31))
-            occurred: tuple[Occurrence, ...] = ()
-            if rng.random() < 0.003:
-                occurred = (
-                    Occurrence(
-                        at=self.moments.at(at + rng.randint(1, 9)),
-                        kind="api_error",
-                        detail=rng.choice(("529", "500", "429")),
-                    ),
-                )
-            carried: tuple[Carried, ...] = ()
-            if first:
-                carried = (
-                    Carried("system_prompt", rng.randint(8_000, 10_000)),
-                    Carried("tool_schemas", rng.randint(30_000, 50_000)),
-                    Carried("instruction_file", rng.randint(2_000, 9_000), MANAGED),
-                )
-                first = False
-            elif crossed:
-                carried = (Carried("compact_summary", context),)
-            if skilled and n == 1:
-                carried = (*carried, Carried("skill_body", 4_300, _SKILL))
+            occurred = self._occurred(at)
+            carried = self._carried(n, crossed, context, skilled)
             parts[-1].append(
                 Call(
                     at=self.moments.at(at),
@@ -628,11 +577,94 @@ class _Drawn:
                 crossed = True
         return parts, self.moments.at(at)
 
+    def _tokens(
+        self, miss: str | None, previous: int | None, key: str, context: int, new: int
+    ) -> Tokens:
+        """A Call's input and cache tokens, its `context` carried and `new`
+        added, the cache written under `key`: the whole context written for
+        the thread's first Call, one that misses the cache and now and then
+        one whose cache is lost, else the context read and the new
+        written."""
+        rng = self.rng
+        lost = miss is not None or (previous is not None and rng.random() < 0.01)
+        if previous is None or lost:
+            return Tokens(input=rng.randint(3, 40), output=0, **{key: context + new})
+        return Tokens(
+            input=rng.randint(3, 40), cache_read=context, output=0, **{key: new}
+        )
+
+    def _spawned(self, at: int, place: Place, agents: list[SubAgent]) -> ToolUse:
+        """The Agent call a Call at `at` makes, its sub-agent drawn and added
+        to `agents`, running until its result."""
+        rng = self.rng
+        name = f"a{len(agents)}"
+        steps, ended = self.agent(at + 1, place)
+        agents.append(
+            SubAgent(name, rng.choice(("Explore", "general-purpose")), tuple(steps))
+        )
+        word = rng.choice(place.words)
+        return ToolUse(
+            "Agent",
+            _TASK.format(word=word),
+            took=ended - at,
+            characters=self.lognormal(1_800, 0.7, 100, 20_000),
+            spawns=name,
+        )
+
+    def _occurred(self, at: int) -> tuple[Occurrence, ...]:
+        """What occurred after a Call at `at`: now and then an API error."""
+        rng = self.rng
+        if rng.random() < 0.003:
+            return (
+                Occurrence(
+                    at=self.moments.at(at + rng.randint(1, 9)),
+                    kind="api_error",
+                    detail=rng.choice(("529", "500", "429")),
+                ),
+            )
+        return ()
+
+    def _carried(
+        self, n: int, crossed: bool, context: int, skilled: bool
+    ) -> tuple[Carried, ...]:
+        """What the thread's Call `n` carried that no earlier Call of its
+        Launch did: the first's system prompt, tool schemas and instruction
+        file, the summary after a compaction (`crossed`) of the `context`,
+        and the second's skill body where the thread is `skilled`."""
+        rng = self.rng
+        carried: tuple[Carried, ...] = ()
+        if n == 0:
+            carried = (
+                Carried("system_prompt", rng.randint(8_000, 10_000)),
+                Carried("tool_schemas", rng.randint(30_000, 50_000)),
+                Carried("instruction_file", rng.randint(2_000, 9_000), MANAGED),
+            )
+        elif crossed:
+            carried = (Carried("compact_summary", context),)
+        if skilled and n == 1:
+            carried = (*carried, Carried("skill_body", 4_300, _SKILL))
+        return carried
+
     def agent(self, at: int, place: Place) -> tuple[list[Call | Compaction], int]:
         small = self.models[2] if self.rng.random() < 0.6 else self.models[1]
         calls = self.lognormal(8, 0.8, 1, 200)
         parts, ended = self.thread(at, calls, place, small, "5m", (), None, None)
         return parts[0], ended
+
+
+def _miss(
+    crossed: bool, back_to: str | None, previous: int | None, at: int, ttl: str
+) -> str | None:
+    """Why a Call at `at` misses its thread's cache: a compaction just
+    `crossed`, a rewind `back_to` an earlier prompt, or longer since the
+    `previous` Call than the cache's `ttl`; none where it does not."""
+    if crossed:
+        return "compaction"
+    if back_to is not None:
+        return "rewind"
+    if previous is not None and at - previous > _TTL[ttl]:
+        return "ttl"
+    return None
 
 
 def _prompt_cuts(rng: random.Random, calls: int, low: int, high: int) -> list[int]:

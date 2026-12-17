@@ -271,23 +271,7 @@ class _Thread:
         elif kind == "system" and line.get("subtype") == _API_ERROR:
             self._occurred("api_retry", at, _status(line["error"].get("status")))
         elif kind == "user":
-            content = line["message"]["content"]
-            if is_a_tools_result(content):
-                self._returned(
-                    content, line.get("toolUseResult"), line.get("toolDenialKind"), at
-                )
-            elif _interrupts(content):
-                self._occurred("interrupt", at)
-            elif line.get("isCompactSummary"):
-                self._injected += (Part("compact_summary", len(text_of(content))),)
-            elif line.get("isMeta") and _expands(line, content):
-                said = text_of(content)
-                self._expanded(line.get("sourceToolUseID"), len(said))
-                self._loaded(_based(said))
-            elif self._main:
-                self._prompted(line, content, at)
-            elif not line.get("isMeta"):
-                self._carries(len(text_of(content)))
+            self._user_line(line, at)
         elif kind == "attachment":
             self._attached(line, at)
         elif not self._main:
@@ -296,6 +280,28 @@ class _Thread:
             self._queued(line, at)
         elif kind == "system" and line.get("subtype") == _HOOKED:
             self._hooked(line)
+
+    def _user_line(self, line: dict[str, Any], at: datetime) -> None:
+        """A `user` line written `at`: a tool's result, the person's
+        interruption, a compaction's summary, a skill's body, a Prompt on a
+        main thread, else what a sub-agent's first Call carries."""
+        content = line["message"]["content"]
+        if is_a_tools_result(content):
+            self._returned(
+                content, line.get("toolUseResult"), line.get("toolDenialKind"), at
+            )
+        elif _interrupts(content):
+            self._occurred("interrupt", at)
+        elif line.get("isCompactSummary"):
+            self._injected += (Part("compact_summary", len(text_of(content))),)
+        elif line.get("isMeta") and _expands(line, content):
+            said = text_of(content)
+            self._expanded(line.get("sourceToolUseID"), len(said))
+            self._loaded(_based(said))
+        elif self._main:
+            self._prompted(line, content, at)
+        elif not line.get("isMeta"):
+            self._carries(len(text_of(content)))
 
     def _copied(self, line: dict[str, Any], kind: str, at: datetime | None) -> bool:
         """Whether the line, of that kind and written `at`, is a copy of its

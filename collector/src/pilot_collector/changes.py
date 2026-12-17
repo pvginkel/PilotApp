@@ -45,6 +45,7 @@ result object its content's lines as added and none removed.
 import difflib
 import posixpath
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -389,12 +390,12 @@ def subject(message: str) -> str | None:
     return " ".join(paragraph) or None
 
 
-def _message(arguments: list[str | None], stdin: str | None) -> str | None:
-    """The message a `git commit` of those arguments is given, none where
-    the collector does not know it."""
-    messages: list[str | None] = []
-    filed: str | None = None
-    reused = False
+def _options(arguments: list[str | None]) -> Iterator[tuple[str, str | None]]:
+    """The options a `git commit` of those arguments is given, up to its
+    `--`: each long option by its name, with what follows its `=`, or the
+    next argument where it takes a value and has no `=`; and of a word of
+    short ones the first that takes a value, by its letter, with the rest of
+    its word, else the next argument."""
     place = 0
     while place < len(arguments):
         word = arguments[place]
@@ -409,11 +410,7 @@ def _message(arguments: list[str | None], stdin: str | None) -> str | None:
             if not given and name in ("--message", "--file", *_VALUED):
                 value = (arguments[place : place + 1] or [None])[0]
                 place += 1
-            if name == "--message":
-                messages.append(value)
-            elif name == "--file":
-                filed = value
-            reused = reused or name in _REUSED
+            yield name, value
             continue
         for at, letter in enumerate(word[1:], start=2):
             if letter not in _SHORT_VALUED:
@@ -422,12 +419,22 @@ def _message(arguments: list[str | None], stdin: str | None) -> str | None:
             if value is None:
                 value = (arguments[place : place + 1] or [None])[0]
                 place += 1
-            if letter == "m":
-                messages.append(value)
-            elif letter == "F":
-                filed = value
-            reused = reused or letter in "Cc"
+            yield letter, value
             break
+
+
+def _message(arguments: list[str | None], stdin: str | None) -> str | None:
+    """The message a `git commit` of those arguments is given, none where
+    the collector does not know it."""
+    messages: list[str | None] = []
+    filed: str | None = None
+    reused = False
+    for name, value in _options(arguments):
+        if name in ("--message", "m"):
+            messages.append(value)
+        elif name in ("--file", "F"):
+            filed = value
+        reused = reused or name in _REUSED or name in ("C", "c")
     if messages:
         return messages[0]
     if filed == "-" and not reused:
@@ -443,13 +450,7 @@ def command(text: str, directory: str | None) -> Command:
     parses: list[int] = []
     here = directory
     for place, simple in enumerate(_Words(text).commands):
-        words = simple.words
-        while (
-            words
-            and words[0] is not None
-            and (words[0] in _RESERVED or _ASSIGNMENT.match(words[0]))
-        ):
-            words = words[1:]
+        words = _own(simple.words)
         if not words:
             continue
         if words[0] == "cd":
@@ -457,13 +458,7 @@ def command(text: str, directory: str | None) -> Command:
             continue
         if words[0] != "git":
             continue
-        at, runs = 1, here
-        while at < len(words) and (words[at] or "").startswith("-"):
-            if words[at] in ("-C", "-c"):
-                if words[at] == "-C":
-                    runs = _moved(runs, words[at + 1] if at + 1 < len(words) else None)
-                at += 1
-            at += 1
+        at, runs = _subcommand(words, here)
         named = words[at] if at < len(words) else None
         if named == "commit":
             message = _message(words[at + 1 :], simple.given)
@@ -475,6 +470,32 @@ def command(text: str, directory: str | None) -> Command:
         elif named == "rev-parse":
             parses.append(place)
     return Command(tuple(makings), tuple(logs), tuple(parses))
+
+
+def _own(words: list[str | None]) -> list[str | None]:
+    """A simple command's words from its own first, past the shell's words
+    that open it and the variables it sets for itself."""
+    while (
+        words
+        and words[0] is not None
+        and (words[0] in _RESERVED or _ASSIGNMENT.match(words[0]))
+    ):
+        words = words[1:]
+    return words
+
+
+def _subcommand(words: list[str | None], here: str | None) -> tuple[int, str | None]:
+    """Where a `git` command's subcommand is among its words, past git's own
+    options, and the directory it runs in: `here`, else where a `-C` moves
+    it."""
+    at, runs = 1, here
+    while at < len(words) and (words[at] or "").startswith("-"):
+        if words[at] in ("-C", "-c"):
+            if words[at] == "-C":
+                runs = _moved(runs, words[at + 1] if at + 1 < len(words) else None)
+            at += 1
+        at += 1
+    return at, runs
 
 
 def _recorded(record: Any) -> str | None:
