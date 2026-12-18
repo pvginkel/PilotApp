@@ -1,0 +1,36 @@
+/**
+ * The one width of the project list and Chat's list off a phone (F175.7): kept in the browser (F133),
+ * 300 px until set, drawn from `LIST_LEAST` to half the window, a width held in for want of room
+ * staying kept as it was. Chat's divider sets it (`ListDivider`), and the frame puts it on the page
+ * as `--tabs` (`usePageListWidth`), which the project list, its drawer at the narrow width and Chat's
+ * list read (shell.css, chats.css).
+ */
+
+import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { heldWidth } from '@/hooks/use-drag-line';
+import { useBrowserState } from '@/lib/browser-state';
+
+export const LIST_LEAST = 240;
+
+function subscribe(listener: () => void): () => void {
+  window.addEventListener('resize', listener);
+  return () => window.removeEventListener('resize', listener);
+}
+
+/** The widest the lists stand: half the window. */
+export function useListMost(): number {
+  return useSyncExternalStore(subscribe, () => Math.floor(window.innerWidth / 2));
+}
+
+/** Puts the lists' width on the page, as `--tabs`. */
+export function usePageListWidth(): void {
+  const kept = useBrowserState().listWidth;
+  const width = heldWidth(kept, LIST_LEAST, useListMost());
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--tabs', `${width}px`);
+    return () => {
+      root.style.removeProperty('--tabs');
+    };
+  }, [width]);
+}

@@ -653,6 +653,23 @@
   .dialog-note { margin: 0 0 18px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+  /* ---- A drag line (use-drag-line.ts; the mockup's .list-divider): the divider between what it
+     sizes and what stands beside it, the side panel's and the lists', over the rule between them,
+     taking no room; the rule in the primary while it is pointed at, dragged or focused ---------- */
+
+  .drag-line {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 8px;
+    margin: 0 -5px 0 -3px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .drag-line::after { content: ""; position: absolute; inset: 0 auto 0 2px; width: 2px; }
+  .drag-line:is(:hover, [data-dragging], :focus-visible)::after { background: hsl(var(--primary)); }
+  .drag-line:focus-visible { outline: none; }
+
   /* ---- A pane's drawn scrollbar (scroll-bar.tsx) ------------------------------------------- */
 
   /* The pane, its own bar hidden, and what holds it and its drawn bar: positioned, so that the bar

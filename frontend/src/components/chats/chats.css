@@ -8,10 +8,11 @@
   .chats { position: relative; }
   .chats .cs { flex: 1; min-height: 0; display: flex; }
 
-  /* ---- The list (chat-list.tsx): the side column's width, on the side's tint, one pane in its
-     drawn scrollbar, which the list holds ---------------------------------------------------- */
+  /* ---- The list (chat-list.tsx): the lists' width (`--tabs`, use-list-width.ts), on the side's
+     tint, one pane in its drawn scrollbar, which the list holds; isolated, so that its divider
+     (list-divider.tsx) lies over the bar at its edge ------------------------------------------ */
 
-  .chats .cl { position: relative; flex: none; display: flex; flex-direction: column; width: var(--tabs); min-height: 0; border-right: 1px solid hsl(var(--border)); background: hsl(var(--side)); }
+  .chats .cl { position: relative; isolation: isolate; flex: none; display: flex; flex-direction: column; width: var(--tabs); min-height: 0; border-right: 1px solid hsl(var(--border)); background: hsl(var(--side)); }
   .chats .cl-scroll { overflow-y: auto; padding-bottom: 16px; }
   /* Its head, scrolling with the rows: the find field 14 px in, then New chat and KubeCoder's icon,
      4 px apart, the last where a row's text ends. */

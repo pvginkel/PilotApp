@@ -17,41 +17,48 @@
   /* The archived projects' head: the back arrow, then its name. */
   .tabs-head.archived { justify-content: flex-start; gap: 6px; padding-left: 10px; }
 
+  /* A tile on Chat's list's grid (F175.7; the mockup's "The list's grid"): the status icon centred
+     21.5 px in, on the column of a chat row's status mark, the name and the status line 34 px in,
+     where a chat's title starts; a draft's text there too, with no icon, and a finished tile's,
+     with none either, 21 px in. */
   .tab {
     position: relative;
     display: block;
     width: 100%;
-    padding: 10px 16px 10px 18px;
+    padding: 10px 16px 10px 13px;
     border-left: 3px solid transparent;
     color: inherit;
     text-decoration: none;
   }
   .tab:hover { background: hsl(var(--accent)); text-decoration: none; }
   .tab[aria-current="page"] { border-left-color: hsl(var(--primary)); background: hsl(var(--primary-muted)); }
-  .tab-name { display: flex; align-items: center; gap: 8px; font-size: var(--text-lg); font-weight: 600; line-height: 1.35; }
-  /* The name gives way to the ticket id, which stands on one line. */
-  .tab-title { min-width: 0; overflow-wrap: anywhere; }
+  .tab.finished { padding-left: 18px; }
+  .tab-name { --name-line: calc(var(--text-lg) * 1.35); display: flex; align-items: center; gap: 4px; font-size: var(--text-lg); font-weight: 600; line-height: 1.35; }
+  /* The name gives way to the ticket id, which stands on one line, 8 px after it. */
+  .tab-title { min-width: 0; margin-right: 4px; overflow-wrap: anywhere; }
   .tab-name .card-id { flex: none; margin-left: auto; font-weight: 400; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); white-space: nowrap; }
   .tab-status { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
+  .tab-name:has(> .status-icon) + .tab-status, .tab.draft-tab :is(.tab-name, .tab-status) { padding-left: 18px; }
   /* The status line at most two lines, ellipsized (F1.1); a word longer than the line breaks. */
   .tab-status .tab-step { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  /* The project's status after its name's last word (F1.3), the pause or the play glyph in its
-     place under the pointer and the focus, and on the hover's tint while it asks (F141.2;
-     status-icon.tsx); the running glyph is the dot, pulsing. The
-     name ends in the icon's room, which no line break parts from its last word, and the icon
-     stands back into that room, taking none of its own: so no line holds the icon alone. Its
-     other margins keep the name's line at its height. */
-  .tab-title > :has(+ .status-icon) { padding-right: 23px; }
+  /* The project's status before its name (F1.3), the pause or the play glyph in its place under
+     the pointer and the focus, and on the hover's tint while it asks (F141.2; status-icon.tsx);
+     the running glyph is the dot, pulsing. Its 20 px box stands 4.5 px back into the tile's
+     padding and 1.5 px into the gap after it, on the name's first line, 1 px below its middle,
+     where the eye puts the middle of its letters. */
   .status-icon {
-    display: inline-grid;
+    position: relative;
+    top: 1px;
+    flex: none;
+    align-self: flex-start;
+    display: grid;
     place-items: center;
     width: 20px;
     height: 20px;
-    margin: -5px 0 -2px -20px;
+    margin: calc((var(--name-line) - 20px) / 2) -1.5px 0 -4.5px;
     border-radius: 4px;
     font-size: var(--text-base);
     color: hsl(var(--muted-foreground));
-    vertical-align: middle;
   }
   .status-icon[role="button"] { cursor: pointer; }
   .status-icon[role="button"]:is(:hover, .asking) { background: hsl(var(--muted-foreground) / 0.15); color: hsl(var(--foreground)); }
@@ -90,14 +97,15 @@
   /* Dark's urgent text colour is light: white on it misses 4.5:1. */
   :root[data-theme="dark"] .count-badge.urgent { color: hsl(var(--background)); }
 
-  /* Other projects and Finished: a group each, opened and closed on its chevron. */
+  /* Other projects and Finished: a group each, opened and closed on its chevron, centred in the
+     tiles' icon column, 21.5 px in, the group's name 34 px in (the list's grid). */
   .tabs-group {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 3px;
     width: 100%;
     margin-top: 10px;
-    padding: 10px 10px 10px 21px;
+    padding: 10px 10px 10px 11.5px;
     border: 0;
     border-top: 1px solid hsl(var(--border));
     background: none;
@@ -108,7 +116,7 @@
     text-align: left;
     cursor: pointer;
   }
-  .tabs-group .icon { position: relative; top: calc(0.5em - 0.5cap); width: 12px; height: 12px; }
+  .tabs-group .icon { position: relative; top: calc(0.5em - 0.5cap); width: 12px; height: 12px; margin: 0 3.5px 0 4px; }
   .tabs-group .ptab-count { margin-left: 2px; }
   .tab.finished .tab-name { font-weight: 500; color: hsl(var(--muted-foreground)); }
   .tab.finished[aria-current="page"] .tab-name { color: hsl(var(--foreground)); }

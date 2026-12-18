@@ -1,5 +1,5 @@
 /**
- * A project's status as one icon on its tab, after the project's name (F1.3, F141.1), the running
+ * A project's status as one icon on its tab, before the project's name (F1.3, F141.1), the running
  * glyph the mockup's live dot, pulsing; and the pause (F141.2). A click, a key, or a tap on the
  * phone asks first, in the app's one question under the icon (F67.1; ask.tsx): Pause for a project
  * that is not paused, the pause glyph showing under the pointer, and Resume for one paused or

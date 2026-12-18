@@ -72,7 +72,6 @@
   --topbar: 56px;
   /* A screen's head on a phone, and the home's. */
   --head: 52px;
-  --tabs: 264px;
 }
 
 /* Off the phone, above 900px, the scale a pixel down. */

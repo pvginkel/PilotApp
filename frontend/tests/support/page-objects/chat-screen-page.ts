@@ -195,10 +195,12 @@ export class EnvPopupPage {
 /**
  * Chat's list of chats off a phone (F178.1): its pane, its head's find field, New chat and
  * KubeCoder's icon, its rows in their order and a row's parts, "<n> more", the line of no match and
- * the failure's line.
+ * the failure's line; the divider at its right edge, which sets the lists' width (F175.7).
  */
 class ChatListPage {
   readonly root: Locator;
+  /** The divider at its right edge: the width in `aria-valuenow`, its bounds in `aria-valuemin` and `aria-valuemax`. */
+  readonly divider: Locator;
   readonly find: Locator;
   readonly newChat: Locator;
   /** KubeCoder's icon, which opens the Environments popup. */
@@ -209,8 +211,9 @@ class ChatListPage {
   readonly none: Locator;
   readonly failed: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.root = page.getByTestId('chats.list');
+    this.divider = page.getByTestId('chats.list.divider');
     this.find = page.getByTestId('chats.list.find');
     this.newChat = page.getByTestId('chats.list.new');
     this.envs = page.getByTestId('chats.list.envs');
@@ -233,6 +236,21 @@ class ChatListPage {
   /** The row's part `part`: `mark`, `title`, `unread`, `people`, `where` or `time`. */
   part(chatId: string, part: string): Locator {
     return this.row(chatId).getByTestId(`chats.list.row.${part}`);
+  }
+
+  /** Presses the divider at its middle and moves it `by` pixels across, rightwards the list the wider; `drop` false holds it there. */
+  async drag(by: number, drop = true): Promise<void> {
+    const box = (await this.divider.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await this.page.mouse.move(x, y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x + by, y, { steps: 4 });
+    if (drop) await this.page.mouse.up();
+  }
+
+  /** The list's width as drawn. */
+  async width(): Promise<number> {
+    return (await this.root.boundingBox())!.width;
   }
 }
 

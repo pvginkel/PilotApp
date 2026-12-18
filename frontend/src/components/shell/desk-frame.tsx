@@ -1,8 +1,9 @@
 /**
  * The frame off a phone (F98.1, F111): the offer of the browser's notifications over the top bar
  * (F146.2), the top bar with the screens' tabs and the gold bar's badges, the side column with the
- * project list beside the centre, the Projects screen. At the narrow width (F98.2) the side column
- * is a drawer over the centre, behind its scrim, opened from the top bar's toggle, under the top
+ * project list beside the centre, the Projects screen, the side column at the lists' one width,
+ * which the page takes from here (F175.7). At the narrow width (F98.2) the side column is a drawer
+ * over the centre at that width, behind its scrim, opened from the top bar's toggle, under the top
  * bar. At a first sign-in the handle step stands under the top bar in their place (F137). The
  * loading bar lies at the top of what is under the top bar. While Chat or the dashboard shows, the
  * Projects screen is out of sight, inert, and the top bar has no drawer's toggle (F160.2), and what
@@ -19,6 +20,7 @@ import type { Drawer } from '@/components/shell/drawer';
 import { NotificationsOffer } from '@/components/shell/notifications-offer';
 import { TopBar } from '@/components/shell/top-bar';
 import type { Condition } from '@/hooks/use-conditions';
+import { usePageListWidth } from '@/hooks/use-list-width';
 import { ScreenInView, type Screens } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, type Self } from '@/hooks/use-self';
 
@@ -35,6 +37,7 @@ export function DeskFrame({ self, drawer, screens, conditions, children }: DeskF
   const person = self !== undefined && isPerson(self) ? self : null;
   const side = useRef<HTMLDivElement>(null);
   const away = screens.shown !== 'projects';
+  usePageListWidth();
   return (
     <>
       {person !== null && <NotificationsOffer handle={person.handle} />}

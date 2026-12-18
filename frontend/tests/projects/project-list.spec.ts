@@ -1,8 +1,10 @@
 /**
  * The project list (F1): the person's projects, then Other projects and Finished, each group with
- * its count and a remembered chevron; a tab's name, its status icon after it, its ticket id on one
- * line and its status line, every step in progress in it, at most two lines; each project at its own address, the bare address opening the
- * one the browser remembers; the archived projects (D012).
+ * its count and a remembered chevron; a tab's name, its status icon before it, its ticket id on one
+ * line and its status line, every step in progress in it, at most two lines; the tabs, the groups'
+ * chevrons and a draft's text on Chat's list's grid, beside a chat row's columns (F175.7); each
+ * project at its own address, the bare address opening the one the browser remembers; the archived
+ * projects (D012).
  */
 
 import type { Locator } from '@playwright/test';
@@ -118,7 +120,7 @@ test.describe('The project list', () => {
     expect(await lines(projectList.tab(short).getByTestId('projects.tab.step'))).toEqual({ lines: 1, cut: false });
   });
 
-  test('a tab’s status icon stands after its name’s last word, on that word’s line however the name wraps, and its ticket id on one line', async ({
+  test('a tab stands on Chat’s list’s grid: its status icon centred 21.5 px in on its name’s first line however the name wraps, the name and the status line 34 px in, and its ticket id on one line', async ({
     people,
     projects,
     projectList,
@@ -146,13 +148,19 @@ test.describe('The project list', () => {
         let most = 0;
         for (let width = own; width >= own - narrower; width -= 1) {
           tab.style.width = `${width}px`;
+          const left = tab.getBoundingClientRect().left;
           const words = textOf(part('name'));
-          const last = words.at(-1)!;
+          const first = words[0];
           most = Math.max(most, new Set(words.map((line) => line.top)).size);
           const icon = part('status-icon').getBoundingClientRect();
+          const centre = icon.left + icon.width / 2 - left;
           const middle = icon.top + icon.height / 2;
-          if (icon.left < last.right - 0.5 || icon.left > last.right + 8) found.push(`${width}: the icon stands ${icon.left - last.right}px after the name`);
-          if (middle < last.top || middle > last.bottom) found.push(`${width}: the icon is off the name’s last line`);
+          if (Math.abs(centre - 21.5) > 0.5) found.push(`${width}: the icon is centred ${centre}px in`);
+          if (middle < first.top || middle > first.bottom) found.push(`${width}: the icon is off the name’s first line`);
+          const lines = new Set(words.map((line) => Math.round(line.left - left)));
+          if (lines.size !== 1 || !lines.has(34)) found.push(`${width}: the name’s lines start ${[...lines].join(', ')}px in`);
+          const step = Math.round(part('step').getBoundingClientRect().left - left);
+          if (step !== 34) found.push(`${width}: the status line starts ${step}px in`);
           if (icon.bottom > part('status').getBoundingClientRect().top + 2) found.push(`${width}: the icon reaches into the status line`);
           if (textOf(part('ticket')).length !== 1) found.push(`${width}: the ticket id wraps`);
           if (part('ticket').getBoundingClientRect().right > tab.getBoundingClientRect().right) found.push(`${width}: the ticket id leaves the tab`);
@@ -162,10 +170,62 @@ test.describe('The project list', () => {
       }, span);
 
     expect(await faults(short, 0)).toEqual({ found: [], most: 1 });
-    // Down to 204px, narrower than any screen draws a tab, the name breaking at another word every few pixels.
+    // Down to the narrowest the list stands, about 240px, the name breaking at another word every few pixels.
     const wrapped = await faults(long, 60);
     expect(wrapped.found).toEqual([]);
     expect(wrapped.most).toBeGreaterThan(2);
+  });
+
+  test('the groups’ chevrons and a draft’s text stand on the same grid, a finished tab’s text 21 px in, on the columns of a chat row’s status mark and title, in Chat’s list’s margins', async ({
+    people,
+    projects,
+    projectList,
+    shell,
+    chatScreen,
+    standaloneChats,
+  }) => {
+    const me = await people.signIn();
+    const mine = await projects.make({ name: makeUnique('Mine'), members: [me.handle!] });
+    const draft = makeUnique('Draft');
+    await projects.make({ name: draft, state: 'draft', members: [me.handle!] });
+    const done = makeUnique('Done');
+    await projects.make({ name: done, state: 'finished', members: [me.handle!] });
+    const chat = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
+    await projectList.open(mine);
+    await projectList.group('finished').toggle.click();
+    await expect(projectList.tab(done)).toBeVisible();
+
+    /** How far in from the side column's left `locator`'s middle and its start stand. */
+    const inSide = async (locator: Locator) => {
+      const [side, box] = [(await shell.side.boundingBox())!, (await locator.boundingBox())!];
+      return { centre: box.x + box.width / 2 - side.x, start: box.x - side.x };
+    };
+    /** How far in from the side column's left the text of the group's toggle starts. */
+    const groupText = (toggle: Locator) =>
+      toggle.evaluate((button) => {
+        const text = Array.from(button.childNodes).find((node) => node.nodeType === Node.TEXT_NODE)!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getBoundingClientRect().left - button.closest('[data-testid="shell.side"]')!.getBoundingClientRect().left;
+      });
+
+    for (const group of ['others', 'finished'] as const) {
+      const toggle = projectList.group(group).toggle;
+      expect((await inSide(toggle.locator('svg.icon'))).centre).toBeCloseTo(21.5, 1);
+      expect(await groupText(toggle)).toBeCloseTo(34, 0);
+    }
+    const tabText = (name: string) => [projectList.tabName(name), projectList.tab(name).getByTestId('projects.tab.step')];
+    for (const part of tabText(draft)) expect((await inSide(part)).start).toBeCloseTo(34, 0);
+    for (const part of tabText(done)) expect((await inSide(part)).start).toBeCloseTo(21, 0);
+    const paneMargin = await shell.side.locator('.tabs-view').evaluate((pane) => getComputedStyle(pane).paddingBottom);
+
+    // A chat row's mark and title on the same columns, its pane in the same margins.
+    await chatScreen.open();
+    const row = (part: string) => chatScreen.list.part(chat.chat.id, part);
+    const [list, mark, title] = await Promise.all([chatScreen.list.root, row('mark'), row('title')].map(async (locator) => (await locator.boundingBox())!));
+    expect(mark.x + mark.width / 2 - list.x).toBeCloseTo(21.5, 1);
+    expect(title.x - list.x).toBeCloseTo(34, 0);
+    expect(await chatScreen.list.root.locator('.cl-scroll').evaluate((pane) => getComputedStyle(pane).paddingBottom)).toBe(paneMargin);
   });
 
   test('the tab of the project on screen is the current one', async ({ people, projects, projectList }) => {

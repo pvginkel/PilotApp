@@ -96,7 +96,8 @@ test.describe('The frame off a phone', () => {
     const top = (await shell.topBar.boundingBox())!;
     const side = (await shell.side.boundingBox())!;
     const centre = (await shell.centre.boundingBox())!;
-    expect(side.width).toBe(264);
+    // The lists' width until set (F175.7).
+    expect(side.width).toBe(300);
     expect(side.y).toBe(top.y + top.height);
     expect(centre.x).toBeGreaterThanOrEqual(side.x + side.width);
     expect(await shell.browserBarColour()).toBe(TOP_BAR_COLOUR);
@@ -164,7 +165,7 @@ test.describe('The frame at the narrow width', () => {
     await expect(shell.drawerToggle).toHaveCount(0);
     await expect(shell.scrim).toHaveCount(0);
     await expect(shell.side).toBeVisible();
-    expect((await shell.side.boundingBox())!.width).toBe(264);
+    expect((await shell.side.boundingBox())!.width).toBe(300);
     await page.setViewportSize({ width: 901, height: 800 });
     await expect(shell.drawerToggle).toBeVisible();
     await expect(shell.side).toBeHidden();

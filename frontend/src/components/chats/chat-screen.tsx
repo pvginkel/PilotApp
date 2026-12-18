@@ -1,9 +1,10 @@
 /**
  * The Chat screen (F175), a module of its own, which the shell loads as an address first names it:
- * off a phone Chat's list of chats at the left (`ChatList`, F178.1) and the conversation's column,
- * which holds a new chat's page, `#chat/new`, which every Chat address shows, reached by its address
- * with no tab in the top bar. Out of sight it lies under the screen that shows, its visibility off
- * and inert, and what lies under it is out of view (`ScreenInView`).
+ * off a phone Chat's list of chats at the left (`ChatList`, F178.1), the divider that sets its width
+ * (`ListDivider`, F175.7), and the conversation's column, which holds a new chat's page,
+ * `#chat/new`, which every Chat address shows, reached by its address with no tab in the top bar.
+ * Out of sight it lies under the screen that shows, its visibility off and inert, and what lies
+ * under it is out of view (`ScreenInView`).
  *
  * The page's head, on the side's tint, "New chat" over the line a pick puts under it, which keeps
  * its height while nothing is picked (F179.2). New chat, in the list's head, opens the picker as a
@@ -30,6 +31,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
 import { ChatList } from '@/components/chats/chat-list';
+import { ListDivider } from '@/components/chats/list-divider';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
 import { EnvPopup } from '@/components/environments/env-popup';
@@ -67,6 +69,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   if (deskPopup && (!shown || phone)) setDeskPopup(false);
   const popup = phone ? viewPopup : deskPopup;
   const environments = useRef<HTMLButtonElement>(null);
+  const [columns, setColumns] = useState<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
     if (!phone || !shown) return;
@@ -106,9 +109,12 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   return (
     <ScreenInView value={shown}>
       <section className={shown ? 'chats' : 'chats away'} inert={!shown} aria-label="Chat" data-testid="chats">
-        <div className="cs">
+        <div ref={setColumns} className="cs">
           {!phone && (
-            <ChatList newChat={newChat} environments={environments} picking={modal} popup={popup} onNewChat={open} onEnvironments={openPopup} />
+            <>
+              <ChatList newChat={newChat} environments={environments} picking={modal} popup={popup} onNewChat={open} onEnvironments={openPopup} />
+              <ListDivider columns={columns} />
+            </>
           )}
           <main className="cv" aria-label="The conversation" data-testid="chats.conversation">
             <header className="cv-head" data-testid="chats.head">

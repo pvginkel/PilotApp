@@ -39,6 +39,9 @@ interface PanelWidths {
 
 const PANEL_WIDTHS: PanelWidths = { project: 420, draft: 0.5 };
 
+/** The lists' width off a phone until set (F175.7). */
+const LIST_WIDTH = 300;
+
 /** What a tab of the desktop's tab line shows (F28.8). */
 const DOC_TAB_KINDS = ['document', 'attachment', 'handbook', 'journal', 'project-document'] as const;
 type DocTabKind = (typeof DOC_TAB_KINDS)[number];
@@ -103,6 +106,8 @@ interface BrowserState {
   /** Each project's side panel, by the project's id, once the person set it (F1.6, F38.1). */
   panels: Record<string, Panel>;
   panelWidths: PanelWidths;
+  /** The one width of the project list and Chat's list off a phone, in pixels, as the person last set it (F175.7). */
+  listWidth: number;
   /** Each project's tab line, by the project's id, while a tab of it is open (F1.6, F28.8). */
   lines: Record<string, KeptLine>;
   /** The dashboard's view tabs, written whole by the window that changed them, never merged with another's. */
@@ -129,6 +134,7 @@ function load(): BrowserState {
     chevrons: { others: chevrons.others === true, finished: chevrons.finished === true },
     panels: loadPanels(saved.panels),
     panelWidths: loadPanelWidths(saved.panelWidths),
+    listWidth: typeof saved.listWidth === 'number' && saved.listWidth > 0 ? saved.listWidth : LIST_WIDTH,
     lines: loadLines(saved.lines),
     viewTabs: loadViewTabs(saved.viewTabs),
     notificationsOffered: saved.notificationsOffered === true,
