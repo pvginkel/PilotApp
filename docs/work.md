@@ -664,7 +664,7 @@ work items it carries and their stages' times in `TestOfNotice` and `TestStageTi
 (`backend/tests/engine/test_debriefs.py`), its read in `TestDebriefNotice` (`timeline/test_timeline_service_debrief.py`),
 and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
 `TestDebriefNoticeAtAStopMadeElsewhere` and `TestDebriefNoticeAfterARestart`
-(`test_relay_service.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
+(`relay/test_relay_service_pass_end.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
 test (`test_session_start_service.py`), `test_clarification_service.py` and
 `test_store_updater.py`; the pass's brief, the full debrief and the journal, in
 `test_brief_service.py`. Its box, the stages' times, Pilot's lines and Details, its links, its

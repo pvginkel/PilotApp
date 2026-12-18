@@ -457,7 +457,7 @@ refusals, the waits, the outage, startup, Finish racing a read, the lock order),
 `test_write_back_service.py` (each close, a stopped environment, the order, the refusals, the waits,
 the retries, Undo, the outage, startup, Undo racing a write, the lock order),
 `test_refusal_waits.py`, `test_session_start_service.py` (`TestContinueRun`, `TestRunContinuation`,
-`TestClarify`), `test_clarification_service.py` and `test_relay_service.py`
+`TestClarify`), `test_clarification_service.py` and `relay/test_relay_service_pass_end.py`
 (`TestClarificationRun`), `test_environment_service.py` (the binding) and
 `test_project_event_service.py` (a second connection hears the release); and
 `backend/tests/engine/record/` (`TestRecordServiceRelease`,
@@ -467,7 +467,7 @@ Pilot's is pinned in `backend/tests/services/test_working_on.py` (the hold, its 
 end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on records built by `Camp`
 (`backend/tests/support/working_on.py`); when an ask became the person's in `test_handing.py`, at
 each move's own test (`TestHandedAt` in `test_session_start_service.py`, and in
-`test_relay_service.py`, `test_item_service.py`, `test_job_service.py`,
+`relay/`, `test_item_service.py`, `test_job_service.py`,
 `pilot_store/`, `project/` and `test_store_updater.py`) and in
 `backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields in `TestPilotsWork`
 (`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`test_session_start_service.py`),

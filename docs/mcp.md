@@ -824,7 +824,7 @@ bytes its route sent (`test_a_data_tools_answer_reaches_the_session_as_its_route
 credential is `test_credential.py`, the settings `test_config.py`,
 and the tree's routes `tests/api/test_tree.py` and `tests/services/test_tree_read_service.py`. The injection is
 `tests/services/test_pilot_server.py`, with the creates in `test_session_start_service.py` and
-`test_relay_service.py`, whose `_services(..., mcp_url=)` and `_relay_service(..., mcp_url=)` build
+`relay/`, whose `_services(..., mcp_url=)` and `_relay_service(..., mcp_url=)` build
 services that inject; the suite's default settings set no URL, so other creates carry neither.
 `TestAScriptsCall` (`tests/pilot_mcp/test_server.py`) pins a script's lone `tools/call` as the
 transport admits it. The routes are `tests/api/test_pilot_work.py`, whose

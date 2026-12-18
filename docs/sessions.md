@@ -909,7 +909,7 @@ the fleet stream only its watchdog (D004).
 ## Testing it
 
 The tests are in `backend/tests/services/` (`test_session_start_service.py`, `test_start_gate.py`,
-`test_relay_service.py`, `test_relay_watchdog.py`, `test_current_line.py`,
+`relay/`, `test_relay_watchdog.py`, `test_current_line.py`,
 `test_session_record_service.py`, `test_session_stream_service.py`, and the uses' own,
 `test_session_use.py`, `test_project_uses.py` and a module per use, and `test_environment_stops.py`) and `backend/tests/api/`
 (`test_sessions.py`, `test_testing_record.py`), on the fake controller

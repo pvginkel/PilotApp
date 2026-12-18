@@ -654,7 +654,7 @@ The tests are in `backend/tests/services/` (`test_chat_service.py`, `test_chat_c
 `test_chat_read_service.py`, `test_brief_service.py`, `test_session_scope.py`, the chat's use's
 `test_project_chat_use.py` and what the project's uses share `test_project_uses.py`, and the brain's
 start and the chat's Stop in `test_session_start_service.py`, its follow-up turn in
-`test_relay_service.py`), `backend/tests/api/test_chats.py` and `backend/tests/engine/test_views.py`
+`relay/test_relay_service_turn_end.py`), `backend/tests/api/test_chats.py` and `backend/tests/engine/test_views.py`
 (`TestChatView`); `backend/tests/support/chats.py` writes a chat's records. On the fake controller
 ([`controller.md`](controller.md)), a boxed create needs its cwd and each folder it writes on the
 environment's tree, so a chat's start in the store needs a file under `/work/PilotProjects` and one

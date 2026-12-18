@@ -362,7 +362,7 @@ overrule's ends in `test_usage_halts.py`; the overrule in `test_quota_overrule_s
 `backend/tests/api/test_quota_overrules.py` and `backend/tests/models/test_quota_overrule.py`; the
 halt file in `test_halt_file_service.py`; the wall in `test_quota_wall.py`; the hard stop, the nudge
 and the wall's nudge in `test_session_start_service.py`; a halted end, the wall's end and the tokens
-in `test_relay_service.py`, with `test_token_counts.py`, and revision `0027` in
+in `relay/test_relay_service_usage.py`, with `test_token_counts.py`, and revision `0027` in
 `backend/tests/migrations/test_0027_turns_own_figures.py`; the quota weeks in
 `test_quota_week_service.py` and revision `0052` in `test_0052_quota_weeks.py`; and the gate's halts in
 `test_start_gate.py`. The fake controller serves the reading as a test sets it
