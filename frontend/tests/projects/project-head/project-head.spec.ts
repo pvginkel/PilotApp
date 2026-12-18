@@ -423,6 +423,9 @@ test.describe('The plan’s notes', () => {
 });
 
 test.describe('The members', () => {
+  // Room for the three whole beside the side panel and the lists' 300 px: a tighter head folds them (tight-head.spec.ts).
+  test.use({ viewport: { width: 1320, height: 720 } });
+
   test('show as avatars in the order they joined, overlapping by 2px, each ringed in the head’s colour, the project list’s tint', async ({
     page,
     people,
