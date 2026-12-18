@@ -95,7 +95,7 @@ test.describe("The popup's row menu", () => {
     ];
     for (const [status] of menus) await add(controller, `${at}-${status}`, status, { warned: status === 'stopped' });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     for (const [status, verbs] of menus) {
@@ -128,7 +128,7 @@ test.describe("The popup's row menu", () => {
     for (let i = 0; i < 4; i++) await add(controller, makeUnique('env-5').toLowerCase(), 'running');
     const second = await add(controller, lastId(), 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     await popup.env(first).hover();
@@ -177,7 +177,7 @@ test.describe("The popup's row menu", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const row = popup.env(id);
     await expect(row).toBeVisible();
@@ -237,7 +237,7 @@ test.describe("The popup's row menu", () => {
     await people.signIn();
     const id = await add(controller, topId(), 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const ask = askOf(page, 'chats.envs.popup.env.menu.restart.ask');
     const sent = writes(page, id);
@@ -282,7 +282,7 @@ test.describe("The popup's row menu", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'stopped', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const ask = askOf(page, 'chats.envs.popup.env.menu.delete.ask');
 
@@ -312,7 +312,7 @@ test.describe("The popup's row menu", () => {
     const stopped = await add(controller, envId(), 'stopped', { warned: true });
     const failed = await add(controller, envId(), 'error');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     const acts: [string, 'restart' | 'reset' | 'delete', string][] = [
@@ -346,7 +346,7 @@ test.describe("The popup's row menu", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await expect(popup.env(id)).toBeVisible();
     await controller.outage(true);
@@ -371,7 +371,7 @@ test.describe("The popup's row menu", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await expect(popup.env(id)).toBeVisible();
     await controller.noLimit();
@@ -400,7 +400,7 @@ test.describe("The popup's row menu", () => {
     await page.clock.install();
     await chatScreen.open();
     await deploymentSse.ensureConnected();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.env(id).hover();
     await popup.more(id).click();

@@ -196,6 +196,11 @@ export class Controller {
     await this.verb('finish', { env_id: envId, name: session, outcome, result });
   }
 
+  /** Claude Code set or generated the session's title, as KubeCoder then reports it; null clears it. */
+  async title(envId: string, session: string, title: string | null): Promise<void> {
+    await this.verb('title-session', { env_id: envId, name: session, title });
+  }
+
   /**
    * Every open stream ends at once, as a dropped connection does, the fleet stream's included. The
    * backend reads the controller unreachable until its fleet stream reconnects, and this returns

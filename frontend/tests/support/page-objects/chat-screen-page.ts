@@ -193,9 +193,54 @@ export class EnvPopupPage {
 }
 
 /**
- * The Chat screen (F175) at a new chat's address, `#chat/new`: its head, "New chat" over the line a
- * pick puts under it and that line's parts, its New chat button, KubeCoder's icon and, on a phone,
- * its arrow back; the picker's page form in its column, the modal New chat opens, and the
+ * Chat's list of chats off a phone (F178.1): its pane, its head's find field, New chat and
+ * KubeCoder's icon, its rows in their order and a row's parts, "<n> more", the line of no match and
+ * the failure's line.
+ */
+class ChatListPage {
+  readonly root: Locator;
+  readonly find: Locator;
+  readonly newChat: Locator;
+  /** KubeCoder's icon, which opens the Environments popup. */
+  readonly envs: Locator;
+  /** The rows, in the list's order. */
+  readonly rows: Locator;
+  readonly more: Locator;
+  readonly none: Locator;
+  readonly failed: Locator;
+
+  constructor(page: Page) {
+    this.root = page.getByTestId('chats.list');
+    this.find = page.getByTestId('chats.list.find');
+    this.newChat = page.getByTestId('chats.list.new');
+    this.envs = page.getByTestId('chats.list.envs');
+    this.rows = page.getByTestId('chats.list.row');
+    this.more = page.getByTestId('chats.list.more');
+    this.none = page.getByTestId('chats.list.none');
+    this.failed = page.getByTestId('chats.list.failed');
+  }
+
+  /** The chat's row. */
+  row(chatId: string): Locator {
+    return this.rows.and(this.root.locator(`[data-chat-id="${chatId}"]`));
+  }
+
+  /** The ids of the rows listed, in their order. */
+  async ids(): Promise<string[]> {
+    return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-chat-id')!));
+  }
+
+  /** The row's part `part`: `mark`, `title`, `unread`, `people`, `where` or `time`. */
+  part(chatId: string, part: string): Locator {
+    return this.row(chatId).getByTestId(`chats.list.row.${part}`);
+  }
+}
+
+/**
+ * The Chat screen (F175) at a new chat's address, `#chat/new`: off a phone Chat's list beside the
+ * conversation, whose head holds New chat and KubeCoder's icon; the page's head, "New chat" over the
+ * line a pick puts under it and that line's parts, and on a phone its arrow back, New chat and
+ * KubeCoder's icon; the picker's page form in its column, the modal New chat opens, and the
  * Environments popup KubeCoder's icon opens.
  */
 export class ChatScreenPage {
@@ -208,9 +253,11 @@ export class ChatScreenPage {
   readonly lineFolder: Locator;
   readonly linePilot: Locator;
   readonly back: Locator;
+  /** On a phone, the page's head's New chat and KubeCoder's icon, which opens the Environments popup. */
   readonly newChat: Locator;
-  /** KubeCoder's icon, which opens the Environments popup. */
   readonly envs: Locator;
+  /** Off a phone, Chat's list. */
+  readonly list: ChatListPage;
   readonly conversation: Locator;
   /** The picker's page form. */
   readonly picker: EnvPickerPage;
@@ -229,10 +276,16 @@ export class ChatScreenPage {
     this.back = page.getByTestId('chats.back');
     this.newChat = page.getByTestId('chats.new');
     this.envs = page.getByTestId('chats.envs');
+    this.list = new ChatListPage(page);
     this.conversation = page.getByTestId('chats.conversation');
     this.picker = new EnvPickerPage(page, 'chats.picker');
     this.modal = new EnvPickerPage(page, 'chats.new.picker');
     this.popup = new EnvPopupPage(page, 'chats.envs.popup');
+  }
+
+  /** The window regains the focus, as the browser tells the page. */
+  async refocus(): Promise<void> {
+    await this.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
   }
 
   /** Opens a new chat's page by its address, the app's path with `#chat/new` after it. */

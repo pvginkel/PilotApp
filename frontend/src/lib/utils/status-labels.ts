@@ -1,7 +1,7 @@
 /**
  * How a project's standing reads (STATUS-4): the head's step reading (F2.2), a tab's status line
  * (F1.2), derived from the record, never written by the brain (DB decision 15), a tab's
- * status icon (F1.3, F141.1), and a step's standing in the plan popover and in a work item's progress (F3.1, F145.3). How a work item's session reads: its one line on the
+ * status icon (F1.3, F141.1), a chat's status mark on its row (F178.2), and a step's standing in the plan popover and in a work item's progress (F3.1, F145.3). How a work item's session reads: its one line on the
  * timeline (F26.1, F26.2, F125), why the gate holds its start (F26.1), why it stopped when no one
  * of the app's people stopped it (F71, F135.6), its session log's tail (F69.2), and a job's line withdrawn by an Undo (F14.1). What Pilot
  * does on an item that is Pilot's, on its line (F13.7) and on the strip over it opened (F28.9). How a condition that holds all work reads
@@ -10,7 +10,7 @@
  * figures it opens (F156.13, F156.14).
  */
 
-import { Circle, CircleCheck, CircleDashed, Hourglass, OctagonPause, Pause, RefreshCw, ServerOff, UserRound, type LucideIcon } from 'lucide-react';
+import { Circle, CircleCheck, CircleDashed, Hourglass, OctagonPause, Pause, RefreshCw, ServerOff, Square, UserRound, type LucideIcon } from 'lucide-react';
 import type { components } from '@/lib/api/generated/types';
 import { phaseOf, waitingOn, type Activity } from '@/lib/chat/activity';
 import { summarizeTool, type Words } from '@/lib/chat/tools';
@@ -105,6 +105,11 @@ export function projectStatusIcon(status: ProjectStatus): StatusIconReading {
       return { label: String(unknown), icon: CircleDashed };
     }
   }
+}
+
+/** A chat's status mark on its row (F178.2): running, the tile's filled dot; stopped, a square's outline. */
+export function chatStatusMark(running: boolean): StatusIconReading {
+  return running ? { label: 'Running', icon: Circle } : { label: 'Stopped', icon: Square };
 }
 
 /** A step's mark in its popover: ticked once done, highlighted while in progress. */

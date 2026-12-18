@@ -1,8 +1,8 @@
 /**
  * A new chat's page and the environment picker's lists (F176, F179.2): `#chat/new`, reached by its
- * address with no Chat tab in the top bar, holds "New chat"
- * over the line a pick puts under it, New chat, which opens the picker as a modal, and the picker's
- * page form in its column. The picker's head and its find field, your environments and the managed
+ * address with no Chat tab in the top bar, holds "New chat" over the line a pick puts under it and
+ * the picker's page form in its column, and off a phone New chat in the head of Chat's list opens
+ * the picker as a modal. The picker's head and its find field, your environments and the managed
  * ones behind the swap row, live and in KubeCoder's order, "Chat with Pilot" first and its pick
  * taken at once; its keys, its two forms and how each closes; on a phone the page a view over the
  * home and the modal a view of its own.
@@ -46,7 +46,9 @@ test.describe("A new chat's page", () => {
 
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.line).toBeEmpty();
-    await expect(chatScreen.newChat).toHaveAttribute('title', 'New chat');
+    await expect(chatScreen.list.newChat).toHaveAttribute('title', 'New chat');
+    await expect(chatScreen.newChat).toHaveCount(0);
+    await expect(chatScreen.envs).toHaveCount(0);
     await expect(page.getByTestId('shell.screens').locator('a')).toHaveText(['Projects', 'Dashboard']);
     await expect(page.getByTestId('shell.screens').locator('a.active')).toHaveCount(0);
     await expect(page.getByTestId('shell.app')).toBeHidden();
@@ -96,10 +98,10 @@ test.describe("A new chat's page", () => {
     await people.signIn();
     await chatScreen.open();
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     const modal = chatScreen.modal;
     await expect(modal.root).toHaveAttribute('role', 'dialog');
-    await expect(chatScreen.newChat).toHaveAttribute('aria-expanded', 'true');
+    await expect(chatScreen.list.newChat).toHaveAttribute('aria-expanded', 'true');
     await expect(modal.title).toHaveText('Environment');
     await expect(modal.close).toHaveAttribute('title', 'Close (Esc)');
     await expect(modal.find).toBeFocused();
@@ -115,7 +117,7 @@ test.describe("A new chat's page", () => {
     await modal.pilot.click();
     await expect(modal.root).toHaveCount(0);
     await expect(chatScreen.picker.root).toHaveCount(0);
-    await expect(chatScreen.newChat).toHaveAttribute('aria-expanded', 'false');
+    await expect(chatScreen.list.newChat).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('the modal closes on its cross, Esc, a press outside and New chat again, opening each time as new', async ({ people, chatScreen, page }) => {
@@ -124,21 +126,21 @@ test.describe("A new chat's page", () => {
     const modal = chatScreen.modal;
 
     // The cross, the focus back on New chat.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await modal.find.fill('zzz');
     await modal.close.click();
     await expect(modal.root).toHaveCount(0);
-    await expect(chatScreen.newChat).toBeFocused();
+    await expect(chatScreen.list.newChat).toBeFocused();
 
     // Each opening on your environments with no text; Esc in the field closes it.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(modal.find).toHaveValue('');
     await modal.managed.click();
     await expect(modal.title).toHaveText('Managed environments');
     await page.keyboard.press('Escape');
     await expect(modal.root).toHaveCount(0);
-    await expect(chatScreen.newChat).toBeFocused();
-    await chatScreen.newChat.click();
+    await expect(chatScreen.list.newChat).toBeFocused();
+    await chatScreen.list.newChat.click();
     await expect(modal.title).toHaveText('Environment');
     await expect(modal.managed).toBeVisible();
 
@@ -148,20 +150,20 @@ test.describe("A new chat's page", () => {
     await expect(modal.root).toHaveCount(0);
 
     // New chat pressed again.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(modal.root).toBeVisible();
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(modal.root).toHaveCount(0);
 
     // A press outside it closes it and does what it does: on the page form's swap row, under it.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await chatScreen.picker.managed.click();
     await expect(modal.root).toHaveCount(0);
     await expect(chatScreen.picker.title).toHaveText('Managed environments');
 
     // Closed but by a pick, it changed nothing.
     await chatScreen.picker.find.fill('kept');
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await modal.close.click();
     await expect(chatScreen.picker.find).toHaveValue('kept');
     await expect(chatScreen.picker.root).toBeVisible();
@@ -174,7 +176,7 @@ test.describe("A new chat's page", () => {
     await page.goBack();
     await expect(chatScreen.root).toBeVisible();
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(chatScreen.modal.root).toBeVisible();
     // Forward leaves the screen with no press outside the modal.
     await page.goForward();
@@ -183,14 +185,14 @@ test.describe("A new chat's page", () => {
     await page.goBack();
     await expect(chatScreen.root).toBeVisible();
     await expect(chatScreen.modal.root).toHaveCount(0);
-    await expect(chatScreen.newChat).toHaveAttribute('aria-expanded', 'false');
+    await expect(chatScreen.list.newChat).toHaveAttribute('aria-expanded', 'false');
   });
 
   test("the modal closes as the window crosses a phone's width", async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(chatScreen.modal.root).toBeVisible();
     await page.setViewportSize(PHONE);
     await expect(chatScreen.title).toHaveText('New chat');
@@ -309,7 +311,7 @@ test.describe("The picker's lists", () => {
     await chatScreen.open();
     // The stream is up before the spec sets off an event (PW-5).
     await deploymentSse.ensureConnected();
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     const modal = chatScreen.modal;
     await expect(modal.env(`${at}-1`)).toBeVisible();
     await modal.find.fill(at);
@@ -368,7 +370,7 @@ test.describe("The picker's keys", () => {
     const at = stem();
     await mine(controller, `${at}-k`, `${at}-k`);
     await chatScreen.open();
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     const modal = chatScreen.modal;
 
     await expect(modal.highlighted()).toHaveCount(0);

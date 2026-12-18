@@ -1,13 +1,58 @@
-/* The Chat screen (chat-screen.tsx; PilotAppSpecs design/mockup/chat/chat.css, `.cv`), loaded with
-   its screen's module: the conversation's head and its column, a new chat's picker in it. Where the
-   section stands and when it shows is the shell's (shell.css, "The screens"). */
+/* The Chat screen (chat-screen.tsx; PilotAppSpecs design/mockup/chat/chat.css, `.cl` and `.cv`),
+   loaded with its screen's module: off a phone the list of chats beside the conversation, and the
+   conversation's head and its column, a new chat's picker in it. Where the section stands and when
+   it shows is the shell's (shell.css, "The screens"). */
 
 @layer components {
   /* What stands over the whole screen, the Environments popup, is placed in it. */
   .chats { position: relative; }
+  .chats .cs { flex: 1; min-height: 0; display: flex; }
+
+  /* ---- The list (chat-list.tsx): the side column's width, on the side's tint, one pane in its
+     drawn scrollbar, which the list holds ---------------------------------------------------- */
+
+  .chats .cl { position: relative; flex: none; display: flex; flex-direction: column; width: var(--tabs); min-height: 0; border-right: 1px solid hsl(var(--border)); background: hsl(var(--side)); }
+  .chats .cl-scroll { overflow-y: auto; padding-bottom: 16px; }
+  /* Its head, scrolling with the rows: the find field 14 px in, then New chat and KubeCoder's icon,
+     4 px apart, the last where a row's text ends. */
+  .chats .cl-head { display: flex; align-items: center; gap: 4px; padding: 12px 8px 6px 14px; }
+  .chats .cl-head .find { flex: 1; min-width: 0; }
+  .chats .cl-head .btn-icon { flex: none; }
+  .chats .cl-new .icon { width: 18px; height: 18px; }
+
+  /* A row, the project tile's flat form: the status mark's box centred 21.5 px in, the title 34 px
+     in, the line under it lined up with the title; the people at the right of the first line and
+     the time under them, both on the row's right edge. The title and the line in the tile's sizes,
+     --text-lg and --text-sm. */
+  .chats .cl-row { --row-bg: hsl(var(--side)); display: block; padding: 10px 16px 10px 16px; background: var(--row-bg); }
+  .chats .cl-row:hover { --row-bg: hsl(var(--accent)); }
+  .chats .cl-line { --cl-line: calc(var(--text-lg) * 1.4); display: flex; align-items: flex-start; gap: 7px; min-width: 0; line-height: 1.4; }
+  .chats .cl-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .chats .cl-line .unread { margin-top: calc((var(--cl-line) - 8px) / 2); }
+  .chats .cl-people { flex: none; display: flex; align-items: center; height: var(--cl-line); margin-left: auto; padding-left: 6px; }
+  .chats .cl-people .avatar { width: 21px; height: 21px; font-size: 9px; box-shadow: 0 0 0 2px var(--row-bg); }
+  .chats .cl-people .avatar + .avatar { margin-left: -2px; }
+  .chats .cl-sub { display: flex; align-items: center; margin-top: 2px; padding-left: 18px; font-size: var(--text-sm); line-height: 1.4; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+  .chats .cl-where { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .chats .cl-time { flex: none; margin-left: auto; padding-left: 6px; }
+  /* "<n> more", a ghost button across the column in the rows' margins; the lines in their place. */
+  .chats .cl-more { display: flex; justify-content: center; width: calc(100% - 37px); margin: 2px 16px 0 21px; }
+  .chats .cl-none { margin: 4px 21px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
+
+  /* The status mark, about 8 px of ink in an 11 px box: running the tile's dot in the success
+     colour, pulsing while Claude answers; stopped a square's outline, muted. */
+  .chats .cl-mark { flex: none; display: inline-grid; place-items: center; width: 11px; height: var(--cl-line); }
+  .chats .cl-mark.running { color: hsl(var(--success)); }
+  .chats .cl-mark.running .icon { width: 9px; height: 9px; fill: currentColor; }
+  .chats .cl-mark.stopped { color: hsl(var(--muted-foreground)); }
+  .chats .cl-mark.stopped .icon { width: 12px; height: 12px; stroke-width: 2.2; }
+  .chats .cl-mark.answering { animation: live-pulse 1.4s ease-in-out infinite; }
+
+  /* ---- The conversation ---------------------------------------------------------------------- */
+
   .chats .cv { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   /* The head, on the side's tint: the title over the line a pick puts under it, which keeps its
-     height while nothing is picked; at its right end New chat and, 4 px from it, KubeCoder's icon. */
+     height while nothing is picked; on a phone at its right end New chat and KubeCoder's icon. */
   .chats .cv-head {
     flex: none;
     display: flex;
@@ -22,7 +67,7 @@
   .chats .cv-title { margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
   .chats .cv-line { min-height: calc(var(--text-sm) * 1.6); margin-top: 2px; overflow: hidden; font-size: var(--text-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
   .chats .cv-new { flex: none; }
-  .chats .cv-new + .ek-open { flex: none; margin-left: -8px; }
+  .chats .cv-new + .ek-open { flex: none; }
   /* The two at the size the mockup's list head draws them (chat.css, `.cl-head .btn-icon .icon`). */
   .chats .cv-new .icon { width: 18px; height: 18px; }
 

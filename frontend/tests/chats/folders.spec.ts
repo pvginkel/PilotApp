@@ -144,14 +144,14 @@ test.describe('The folder screen', () => {
     await deploymentSse.ensureConnected();
     const modal = chatScreen.modal;
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     expect(await startAnswered(page, id, () => modal.env(id).click())).toMatchObject({ state: 'accepted' });
     await expect(modal.skeleton).toHaveCount(2);
     await modal.close.click();
     await expect(modal.root).toHaveCount(0);
 
     // Picked again while it comes up: no start of its own, the one under way waited on.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(modal.env(id).locator('.env-glyph')).not.toHaveClass(/running/);
     expect(await startAnswered(page, id, () => modal.env(id).click())).toMatchObject({ state: 'accepted' });
     await expect(modal.skeleton).toHaveCount(2);
@@ -278,7 +278,7 @@ test.describe('The folder screen', () => {
     await chatScreen.open();
     const modal = chatScreen.modal;
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await page.keyboard.type(id);
     await expect(modal.highlighted()).toHaveAttribute('data-env-id', id);
     await page.keyboard.press('Enter');
@@ -317,7 +317,7 @@ test.describe("A pick's line under \"New chat\"", () => {
     await expect(chatScreen.line).toHaveAttribute('title', 'Pilot');
     await expect(chatScreen.line.locator('svg.icon')).toHaveCount(1);
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await chatScreen.modal.env(id).click();
     await expect(chatScreen.modal.root).toHaveCount(0);
     await expect(chatScreen.linePilot).toHaveCount(0);

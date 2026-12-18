@@ -6,6 +6,8 @@
 const FORMATS = {
   /** The day and the month, as a finished project's tab shows them. */
   day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }),
+  /** The weekday, as a chat's row shows a time within the week. */
+  weekday: new Intl.DateTimeFormat('en-GB', { weekday: 'short' }),
   /** The hour and the minute, as the timeline shows them under its date dividers. */
   clock: new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }),
   /** The day, the month, the hour and the minute: a time of an earlier day where the clock alone shows today's. */
@@ -25,6 +27,14 @@ export function formatTime(at: string, format: TimeFormat): string {
 /** The clock alone for a time on the viewer's `today` (`useToday()`), the date with it for an earlier day's. */
 export function clockFormat(at: string, today: string): 'clock' | 'dated' {
   return new Date(at).toDateString() === today ? 'clock' : 'dated';
+}
+
+/** A chat row's time (F178.2): the clock for a time on the viewer's `today`, the weekday within the week, the day and the month beyond. */
+export function rowFormat(at: string, today: string): 'clock' | 'weekday' | 'day' {
+  const day = new Date(at);
+  day.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(today).getTime() - day.getTime()) / 86_400_000);
+  return days < 1 ? 'clock' : days < 7 ? 'weekday' : 'day';
 }
 
 /** How long something took, from whole seconds, as the full debrief and a debrief's notice show it: "<1m", "17m", "1h 40m". */

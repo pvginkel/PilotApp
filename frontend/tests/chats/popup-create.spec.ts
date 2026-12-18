@@ -67,7 +67,7 @@ test.describe("The popup's Create", () => {
     const recent = [repoOf('example', 'Recent'), repoOf('example', 'Older'), repoOf('other', 'Oldest')];
     await controller.recentRepositories(recent);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await expect(popup.body).toBeVisible();
 
@@ -117,13 +117,13 @@ test.describe("The popup's Create", () => {
     await expect(popup.root).toHaveCount(0);
 
     // The eye shows the hidden list; opened again, the popup is on the default list.
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await popup.plus.click();
     await popup.swap.click();
     await expect(popup.create).toHaveCount(0);
     await expect(popup.description).toHaveText('hidden');
     await popup.close.click();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(popup.body).toBeVisible();
     await expect(popup.create).toHaveCount(0);
     await expect(popup.plus).toHaveAttribute('aria-pressed', 'false');
@@ -140,7 +140,7 @@ test.describe("The popup's Create", () => {
     await controller.recentRepositories([]);
     await controller.repositories([alpha, alpine, album]);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.plus.click();
 
@@ -174,7 +174,7 @@ test.describe("The popup's Create", () => {
     await controller.recentRepositories(recent);
     await controller.repositories([alpha, alpine, album]);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.plus.click();
     await expect.poll(() => popup.repoNames()).toEqual(recent);
@@ -219,7 +219,7 @@ test.describe("The popup's Create", () => {
     await controller.recentRepositories(recent);
     await controller.repositories([`${owner}/Alpha`]);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.plus.click();
     await expect.poll(() => popup.repoNames()).toEqual(recent);
@@ -249,7 +249,7 @@ test.describe("The popup's Create", () => {
     const recent = [repoOf('example', 'First'), repoOf('example', 'Second'), repoOf('example', 'Third')];
     await controller.recentRepositories(recent);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const sent = creates(page);
     await popup.plus.click();
@@ -309,7 +309,7 @@ test.describe("The popup's Create", () => {
     await controller.recentRepositories([older]);
     await controller.repositories([repo]);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.swap.click();
     const sent = creates(page);
@@ -358,7 +358,7 @@ test.describe("The popup's Create", () => {
     await controller.notWhitelisted(owner);
     await controller.recentRepositories([repo]);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.plus.click();
 
@@ -379,7 +379,7 @@ test.describe("The popup's Create", () => {
     await people.signIn();
     await controller.recentRepositories([repoOf('example', 'Recent')]);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.plus.click();
     await expect(popup.repos).toHaveCount(1);

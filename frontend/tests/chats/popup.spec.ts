@@ -48,17 +48,17 @@ test.describe('The Environments popup', () => {
     await chatScreen.open();
     const popup = chatScreen.popup;
 
-    await expect(chatScreen.envs).toHaveAttribute('title', 'Environments');
-    await expect(chatScreen.envs).toHaveAttribute('aria-expanded', 'false');
-    const newChat = await box(chatScreen.newChat);
-    const icon = await box(chatScreen.envs);
+    await expect(chatScreen.list.envs).toHaveAttribute('title', 'Environments');
+    await expect(chatScreen.list.envs).toHaveAttribute('aria-expanded', 'false');
+    const newChat = await box(chatScreen.list.newChat);
+    const icon = await box(chatScreen.list.envs);
     expect(icon.x - (newChat.x + newChat.width)).toBe(4);
 
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(popup.root).toHaveAttribute('role', 'dialog');
     await expect(popup.root).toBeFocused();
-    await expect(chatScreen.envs).toHaveAttribute('aria-expanded', 'true');
-    await expect(chatScreen.envs).toHaveClass(/\bon\b/);
+    await expect(chatScreen.list.envs).toHaveAttribute('aria-expanded', 'true');
+    await expect(chatScreen.list.envs).toHaveClass(/\bon\b/);
 
     // 90 % of the screen's width up to 640 px, up to 560 px tall, centred both ways over it.
     const screen = await box(chatScreen.root);
@@ -83,34 +83,34 @@ test.describe('The Environments popup', () => {
     const popup = chatScreen.popup;
 
     // The cross, the focus back on the icon, the icon no longer pressed.
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await popup.close.click();
     await expect(popup.root).toHaveCount(0);
-    await expect(chatScreen.envs).toBeFocused();
-    await expect(chatScreen.envs).toHaveAttribute('aria-expanded', 'false');
-    await expect(chatScreen.envs).not.toHaveClass(/\bon\b/);
+    await expect(chatScreen.list.envs).toBeFocused();
+    await expect(chatScreen.list.envs).toHaveAttribute('aria-expanded', 'false');
+    await expect(chatScreen.list.envs).not.toHaveClass(/\bon\b/);
 
     // Esc on the hidden list; it opens on the default list again.
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await popup.swap.click();
     await expect(popup.description).toHaveText('hidden');
     await page.keyboard.press('Escape');
     await expect(popup.root).toHaveCount(0);
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(popup.swap).toHaveAttribute('title', 'Show hidden environments');
 
     // Its icon pressed again.
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(popup.root).toHaveCount(0);
 
     // A press outside it, on the page's title.
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await chatScreen.title.click();
     await expect(popup.root).toHaveCount(0);
 
     // New chat pressed while it is open: it closes, and the picker opens.
-    await chatScreen.envs.click();
-    await chatScreen.newChat.click();
+    await chatScreen.list.envs.click();
+    await chatScreen.list.newChat.click();
     await expect(popup.root).toHaveCount(0);
     await expect(chatScreen.modal.root).toBeVisible();
   });
@@ -122,7 +122,7 @@ test.describe('The Environments popup', () => {
     await page.goBack();
     await expect(chatScreen.root).toBeVisible();
 
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(chatScreen.popup.root).toBeVisible();
     // Forward leaves the screen with no press outside the popup.
     await page.goForward();
@@ -131,14 +131,14 @@ test.describe('The Environments popup', () => {
     await page.goBack();
     await expect(chatScreen.root).toBeVisible();
     await expect(chatScreen.popup.root).toHaveCount(0);
-    await expect(chatScreen.envs).toHaveAttribute('aria-expanded', 'false');
+    await expect(chatScreen.list.envs).toHaveAttribute('aria-expanded', 'false');
   });
 
   test("closes as the window crosses a phone's width", async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
 
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(chatScreen.popup.root).toBeVisible();
     await page.setViewportSize(PHONE);
     await expect(chatScreen.title).toHaveText('New chat');
@@ -155,7 +155,7 @@ test.describe("The popup's two lists", () => {
     await people.signIn();
     const at = stem();
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const before = await hiddenCounts(popup);
 
@@ -197,7 +197,7 @@ test.describe("The popup's two lists", () => {
     await controller.addEnvironment(`${at}-c`, 'example/Example', { name: null });
     await controller.addEnvironment(`${at}-d`, 'example/Example', { name: `${at}-2`, managedBy: 'pilot', status: 'error' });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
 
     const ours = [`${at}-a`, `${at}-b`, `${at}-c`, `${at}-d`];
     await expect.poll(async () => among(await chatScreen.popup.ids(), ours)).toEqual([`${at}-b`, `${at}-d`, `${at}-a`, `${at}-c`]);
@@ -225,7 +225,7 @@ test.describe("The popup's rows", () => {
     await controller.addEnvironment(`${at}-unnamed`, 'example/Example', { name: null });
     await add(controller, `${at}-managed`, 'error', 'pilot');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     const icons: [string, string, string][] = [
@@ -287,7 +287,7 @@ test.describe("The popup's rows", () => {
     await controller.setMode(broken, 'recovery');
     await controller.addIssue(broken, { severity: 'error', title: 'The pod cannot start', detail: 'Its container keeps crashing' });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     await expect(popup.env(named)).toHaveAttribute(
@@ -334,7 +334,7 @@ test.describe("The popup's rows", () => {
     await people.signIn();
     const at = stem();
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const before = await hiddenCounts(popup);
 
@@ -363,12 +363,12 @@ test.describe("The popup's rows", () => {
     const at = stem();
     const id = await add(controller, `${at}-kept`, 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(chatScreen.popup.env(id)).toBeVisible();
 
     await controller.outage(true);
     await page.reload();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(chatScreen.popup.env(id)).toBeVisible();
     await expect(shell.goldBadge('outage')).toBeVisible();
   });
@@ -379,7 +379,7 @@ test.describe("The popup's rows", () => {
     const store = `${at}-store`;
     await controller.addEnvironment(store, 'pvginkel/PilotProjects', { name: `pilot-store-${at}`, managedBy: 'pilot' });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     await expect(popup.rows.first()).toBeVisible();

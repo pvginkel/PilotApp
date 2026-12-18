@@ -1,14 +1,15 @@
 /**
  * The Chat screen (F175), a module of its own, which the shell loads as an address first names it:
- * a new chat's page, `#chat/new`, which every Chat address shows, reached by its address with no
- * tab in the top bar. Out of sight it lies under the screen that shows, its visibility off and
- * inert, and what lies under it is out of view (`ScreenInView`).
+ * off a phone Chat's list of chats at the left (`ChatList`, F178.1) and the conversation's column,
+ * which holds a new chat's page, `#chat/new`, which every Chat address shows, reached by its address
+ * with no tab in the top bar. Out of sight it lies under the screen that shows, its visibility off
+ * and inert, and what lies under it is out of view (`ScreenInView`).
  *
- * Its head, on the side's tint, "New chat" over the line a pick puts under it, which keeps its
- * height while nothing is picked (F179.2), and at its right end New chat, which opens the picker as
- * a modal over the conversation column, its Pilot row first (F179.1), and beside it KubeCoder's
- * icon, which opens the Environments popup over the screen, pressed while the popup is open, a
- * press again closing it (F177.1); the popup closes as the screen goes out of sight. Under it the
+ * The page's head, on the side's tint, "New chat" over the line a pick puts under it, which keeps
+ * its height while nothing is picked (F179.2). New chat, in the list's head, opens the picker as a
+ * modal over the conversation column, its Pilot row first (F179.1), and beside it KubeCoder's icon
+ * opens the Environments popup over the screen, pressed while the popup is open, a press again
+ * closing it (F177.1); the popup closes as the screen goes out of sight. Under the head the
  * column holds the picker's page form, centred both ways, 90 % of the column's text width and
  * 560 px high, until a pick takes it away (F176.1). A pick on either form puts what it chose on the line: the environment
  * and the folder in their one form (F176.14), the environment's name as the fleet has it now, or
@@ -16,9 +17,9 @@
  * nothing picked. The modal closes on a pick, on its cross, Esc, a press outside it or on New chat
  * again, and as the screen goes out of sight; closed but by a pick it changes nothing.
  *
- * On a phone it is a new chat's view over the home (F175.6, F176.12): its entry lies on the home's,
- * put under it where it does not, its head a view's, the arrow back at its left, Esc Back as it is
- * (F98.5), the pick's line
+ * On a phone it is a new chat's view over the home (F175.6, F176.12), with no list: its entry lies
+ * on the home's, put under it where it does not, its head a view's, the arrow back at its left,
+ * New chat and KubeCoder's icon at its right end, Esc Back as it is (F98.5), the pick's line
  * inside it under "New chat"; the page form
  * stands across the view under the head. The modal and the popup are each a view of its own, an
  * entry in the browser's history over the page's, which its arrow, Esc and Back take off, and a
@@ -28,6 +29,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
+import { ChatList } from '@/components/chats/chat-list';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
 import { EnvPopup } from '@/components/environments/env-popup';
@@ -104,64 +106,73 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   return (
     <ScreenInView value={shown}>
       <section className={shown ? 'chats' : 'chats away'} inert={!shown} aria-label="Chat" data-testid="chats">
-        <main className="cv" aria-label="The conversation" data-testid="chats.conversation">
-          <header className="cv-head" data-testid="chats.head">
-            {phone && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon cv-back"
-                onClick={() => router.history.back()}
-                title="Back"
-                aria-label="Back"
-                data-testid="chats.back"
-              >
-                <ArrowLeft className="icon" aria-hidden="true" />
-              </button>
-            )}
-            <div className="cv-titles">
-              <h1 className="cv-title" data-testid="chats.title">
-                New chat
-              </h1>
-              {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
-            </div>
-            <button
-              ref={newChat}
-              type="button"
-              className="btn btn-ghost btn-icon cv-new"
-              onClick={open}
-              title="New chat"
-              aria-label="New chat"
-              aria-haspopup="dialog"
-              aria-expanded={modal}
-              data-testid="chats.new"
-            >
-              <MessageSquarePlus className="icon" aria-hidden="true" />
-            </button>
-            <button
-              ref={environments}
-              type="button"
-              className={cn('btn btn-ghost btn-icon ek-open', popup && 'on')}
-              onClick={openPopup}
-              title="Environments"
-              aria-label="Environments"
-              aria-haspopup="dialog"
-              aria-expanded={popup}
-              data-testid="chats.envs"
-            >
-              <KubeCoderIcon />
-            </button>
-          </header>
-          <div className="cv-feed">
-            <div className="cv-inner">
-              {picked === null && (
-                <div className="cn">
-                  <EnvPicker form="page" pilot onPick={pick} testId="chats.picker" />
-                </div>
+        <div className="cs">
+          {!phone && (
+            <ChatList newChat={newChat} environments={environments} picking={modal} popup={popup} onNewChat={open} onEnvironments={openPopup} />
+          )}
+          <main className="cv" aria-label="The conversation" data-testid="chats.conversation">
+            <header className="cv-head" data-testid="chats.head">
+              {phone && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon cv-back"
+                  onClick={() => router.history.back()}
+                  title="Back"
+                  aria-label="Back"
+                  data-testid="chats.back"
+                >
+                  <ArrowLeft className="icon" aria-hidden="true" />
+                </button>
               )}
+              <div className="cv-titles">
+                <h1 className="cv-title" data-testid="chats.title">
+                  New chat
+                </h1>
+                {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
+              </div>
+              {phone && (
+                <>
+                  <button
+                    ref={newChat}
+                    type="button"
+                    className="btn btn-ghost btn-icon cv-new"
+                    onClick={open}
+                    title="New chat"
+                    aria-label="New chat"
+                    aria-haspopup="dialog"
+                    aria-expanded={modal}
+                    data-testid="chats.new"
+                  >
+                    <MessageSquarePlus className="icon" aria-hidden="true" />
+                  </button>
+                  <button
+                    ref={environments}
+                    type="button"
+                    className={cn('btn btn-ghost btn-icon ek-open', popup && 'on')}
+                    onClick={openPopup}
+                    title="Environments"
+                    aria-label="Environments"
+                    aria-haspopup="dialog"
+                    aria-expanded={popup}
+                    data-testid="chats.envs"
+                  >
+                    <KubeCoderIcon />
+                  </button>
+                </>
+              )}
+            </header>
+            <div className="cv-feed">
+              <div className="cv-inner">
+                {picked === null && (
+                  <div className="cn">
+                    <EnvPicker form="page" pilot onPick={pick} testId="chats.picker" />
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-          {modal && <EnvPicker form="modal" pilot onPick={pick} onClose={close} opener={opener} testId="chats.new.picker" />}
-        </main>
+            {modal && <EnvPicker form="modal" pilot onPick={pick} onClose={close} opener={opener} testId="chats.new.picker" />}
+          </main>
+        </div>
         {popup && <EnvPopup onClose={closePopup} opener={popupOpener} testId="chats.envs.popup" />}
       </section>
     </ScreenInView>

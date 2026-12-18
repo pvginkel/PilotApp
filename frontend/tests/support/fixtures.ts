@@ -65,6 +65,7 @@ import { TimelinePage } from './page-objects/timeline-page';
 import { People } from './people';
 import { Projects } from './projects';
 import { SavedViews } from './saved-views';
+import { StandaloneChats } from './standalone-chats';
 import { StoreUpdate } from './store-update';
 import { Waits } from './waits';
 
@@ -93,6 +94,7 @@ interface DomainFixtures {
   chat: ChatPage;
   definitionChat: ChatPage;
   chats: Chats;
+  standaloneChats: StandaloneChats;
   conversations: Conversations;
   conversation: ConversationPage;
   browserPush: BrowserPush;
@@ -234,6 +236,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const chats = new Chats(page, backendUrl, controller, playwright);
     await use(chats);
     await chats.dispose();
+  },
+  standaloneChats: async ({ page, backendUrl, controller, chats }, use) => {
+    await use(new StandaloneChats(page, backendUrl, controller, chats));
   },
   conversation: async ({ page }, use) => {
     await use(new ConversationPage(page));

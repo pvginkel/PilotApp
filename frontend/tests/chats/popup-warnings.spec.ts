@@ -121,7 +121,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
   }) => {
     const { envId } = await startWork({ people, projects }, 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const name = await shown(popup, envId, true);
     const sent = writes(page, envId);
@@ -154,7 +154,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     await controller.settleCreates(null);
     const { envId } = await startWork({ people, projects }, 'starting');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const name = await shown(popup, envId, true);
     const sent = writes(page, envId);
@@ -173,7 +173,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
   }) => {
     const { project, work, envId } = await startWork({ people, projects }, 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const name = await shown(popup, envId, true);
     const reads = warningReads(page, envId);
@@ -218,7 +218,7 @@ test.describe("Pilot's warnings in the popup's questions", () => {
     await people.signIn();
     const store = chats.store;
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const name = await shown(popup, store, false);
     const sent = writes(page, store);

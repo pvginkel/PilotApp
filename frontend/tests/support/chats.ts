@@ -24,6 +24,8 @@ import type { Controller } from './controller';
 import { slugOf } from './projects';
 
 type Sent = components['schemas']['ChatTurnSchema.f9d9b43'];
+type StandaloneChat = components['schemas']['StandaloneChatSchema.10cbd67'];
+type FirstSend = components['schemas']['StandaloneChatSendRequestSchema.10cbd67'];
 type ChatList = components['schemas']['ChatListSchema.f9d9b43'];
 type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
 
@@ -57,7 +59,7 @@ interface Started {
 }
 
 /** Another person, signed in with a handle on a connection of their own. */
-class OtherPerson {
+export class OtherPerson {
   private constructor(
     private readonly request: APIRequestContext,
     readonly handle: string,
@@ -77,6 +79,13 @@ class OtherPerson {
     const response = await this.request.post(`/api/projects/${projectId}/chat/messages`, { data: { words } });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()) as Sent;
+  }
+
+  /** A first Send of theirs on Chat's screen, which makes a chat (F179.3). */
+  async startChat(data: FirstSend): Promise<StandaloneChat> {
+    const response = await this.request.post('/api/standalone-chats', { data });
+    expect(response.status(), await response.text()).toBe(201);
+    return (await response.json()) as StandaloneChat;
   }
 
   async dispose(): Promise<void> {

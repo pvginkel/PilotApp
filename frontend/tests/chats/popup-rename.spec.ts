@@ -58,7 +58,7 @@ test.describe("The popup's Rename", () => {
     const name = makeUnique('Named');
     const id = await add(controller, name);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const sent = renames(page, id);
 
@@ -95,7 +95,7 @@ test.describe("The popup's Rename", () => {
     const name = makeUnique('Named');
     const id = await add(controller, name);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const sent = renames(page, id);
     const field = popup.renameField(id);
@@ -126,7 +126,7 @@ test.describe("The popup's Rename", () => {
     await people.signIn();
     const id = await add(controller, makeUnique('Named'));
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const name = popup.env(id).getByTestId('chats.envs.popup.env.name');
 
@@ -170,7 +170,7 @@ test.describe("The popup's Rename", () => {
     const name = makeUnique('Named');
     const id = await add(controller, name);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     await popup.env(id).hover();
@@ -192,7 +192,7 @@ test.describe("The popup's Rename", () => {
     await chatScreen.picker.env(id).click();
     await expect(chatScreen.lineEnv).toHaveText(name);
 
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.env(id).hover();
     await popup.more(id).click();
@@ -205,7 +205,7 @@ test.describe("The popup's Rename", () => {
 
     await page.keyboard.press('Escape');
     await expect(popup.root).toHaveCount(0);
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(chatScreen.modal.env(id)).toHaveText(renamed);
   });
 
@@ -223,7 +223,7 @@ test.describe("The popup's Rename", () => {
     await page.clock.install();
     await chatScreen.open();
     await deploymentSse.ensureConnected();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const [sentDeleting, sentGone] = [renames(page, deleting), renames(page, gone)];
     const changed = (match: (data: { environments: { env_id: string; status: string }[]; left: string[] }) => boolean) =>

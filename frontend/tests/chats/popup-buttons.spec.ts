@@ -94,7 +94,7 @@ test.describe("The popup's row buttons", () => {
     ];
     for (const [status] of slots) await add(controller, `${at}-${status}`, status, { warned: status === 'stopped' });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     for (const [status, verbs] of slots) await expect.poll(() => popup.verbs(`${at}-${status}`)).toEqual(verbs);
@@ -126,7 +126,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'error', { managedBy: 'pilot' });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const row = popup.env(id);
     const badge = row.getByTestId('chats.envs.popup.env.badge');
@@ -171,7 +171,7 @@ test.describe("The popup's row buttons", () => {
     const managed = await add(controller, envId(), 'stopped', { managedBy: 'pilot' });
     await controller.settleStarts(managed, null);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     // A managed one's start leaves the view on the hidden list, the row coming up there.
@@ -204,7 +204,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'stopped', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const icon = popup.env(id).locator('svg.ek-state');
     await expect(icon).toHaveAttribute('data-icon', 'vm-outline');
@@ -221,7 +221,7 @@ test.describe("The popup's row buttons", () => {
 
     await page.keyboard.press('Escape');
     await expect(popup.root).toHaveCount(0);
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(icon).toHaveAttribute('data-icon', 'loading~spin');
     await expect.poll(() => popup.verbs(id)).toEqual([]);
 
@@ -244,7 +244,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'error');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const icon = popup.env(id).locator('svg.ek-state');
     await expect(icon).toHaveAttribute('data-icon', 'error');
@@ -272,7 +272,7 @@ test.describe("The popup's row buttons", () => {
     await controller.addIssue(id, { severity: 'error', title: 'The pod cannot start', detail: 'Its image is missing' });
     await controller.settleStarts(id, 'running');
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
 
     await popup.env(id).hover();
@@ -295,7 +295,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'running', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const stop = popup.button(id, 'stop');
     await expect(stop).toHaveCount(1);
@@ -324,7 +324,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'running', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const sent = posts(page, id);
 
@@ -348,7 +348,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'starting', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const kill = popup.button(id, 'kill');
     const ask = askOf(page, 'chats.envs.popup.env.kill.ask');
@@ -389,7 +389,7 @@ test.describe("The popup's row buttons", () => {
     await people.signIn();
     const id = await add(controller, envId(), 'stopped', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await expect(popup.env(id)).toBeVisible();
     await controller.noLimit();
@@ -407,7 +407,7 @@ test.describe("The popup's row buttons", () => {
     const starting = await add(controller, envId(), 'starting', { warned: true });
     const stopped = await add(controller, envId(), 'stopped', { warned: true });
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await expect(popup.env(stopped)).toBeVisible();
     await controller.outage(true);
@@ -444,7 +444,7 @@ test.describe("The popup's row buttons", () => {
     await page.clock.install();
     await chatScreen.open();
     await deploymentSse.ensureConnected();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await expect(popup.button(id, 'stop')).toHaveCount(1);
     const sent = posts(page, id);

@@ -9,11 +9,11 @@
 
 import { Folder, Server } from 'lucide-react';
 import { PilotIcon } from '@/components/shared/pilot-icon';
-import { cwdLabel, labelOf, named, type FleetEnvironment } from '@/lib/fleet';
+import { cwdLabel, labelOf, named, type Named } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
 import './environments.css';
 
-export function EnvWhere({ env, folder, testId }: { env: FleetEnvironment; folder: string; testId: string }) {
+export function EnvWhere({ env, folder, testId }: { env: Named; folder: string; testId: string }) {
   return (
     <span className="env-where">
       <span className="ew-part">

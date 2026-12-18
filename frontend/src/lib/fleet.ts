@@ -9,12 +9,14 @@ import type { components } from '@/lib/api/generated/types';
 
 export type Fleet = components['schemas']['FleetSchema.ccd2dc9'];
 export type FleetEnvironment = Fleet['environments'][number];
+/** An environment as a line names it: its id, and its name where it has one. */
+export type Named = Pick<FleetEnvironment, 'env_id' | 'name'>;
 
 /** Whether it has a name; one that has none shows its id, in mono. */
-export const named = (environment: FleetEnvironment): boolean => environment.name !== null && environment.name !== '';
+export const named = (environment: Named): boolean => environment.name !== null && environment.name !== '';
 
 /** The environment's label: its name, or its id where it has none. */
-export const labelOf = (environment: FleetEnvironment): string => (named(environment) ? environment.name! : environment.env_id);
+export const labelOf = (environment: Named): string => (named(environment) ? environment.name! : environment.env_id);
 
 // A run of digits compares as the number it spells, so that PilotApp-2 comes before PilotApp-10.
 const LABEL_ORDER = new Intl.Collator(undefined, { numeric: true });
@@ -48,7 +50,7 @@ export function matches(environment: FleetEnvironment, text: string): boolean {
 export const cwdLabel = (path: string): string => (path.startsWith('/work/') && path.length > 6 ? path.slice(6) : path);
 
 /** An environment and a folder as text, the tooltip of their one form (F176.14): "PilotApp-1 · PilotApp". */
-export const whereText = (environment: FleetEnvironment, folder: string): string => `${labelOf(environment)} · ${cwdLabel(folder)}`;
+export const whereText = (environment: Named, folder: string): string => `${labelOf(environment)} · ${cwdLabel(folder)}`;
 
 /** The fleet with a change of `fleet_changed` written over it: the environments that came or changed, whole, and those that left. */
 export function patchFleet(fleet: Fleet, changed: readonly FleetEnvironment[], left: readonly string[]): Fleet {
