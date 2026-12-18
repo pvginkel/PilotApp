@@ -258,7 +258,7 @@ Five of the record's testing routes, open on every stage but `prd` (D027,
   wait has no run briefed and its project no session, where the project is archived, or where the
   wait is done.
 
-The backend's tests are `tests/services/test_wait_service.py`, `test_wait_timer.py`,
+The backend's tests are `tests/services/wait_service/`, `test_wait_timer.py`,
 `test_wait_batcher.py` (on the fake controller: the burst, the window, a firing while the run is
 queued and during it, the resume and its follow-up, past the TTL, a refused resume, a wait closed
 while its run is queued, two backends), `test_tracker_event_service.py`, `test_brief_service.py`'s

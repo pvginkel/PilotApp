@@ -1,0 +1,622 @@
+"""The waits (F27, DB decision 46): a card wait or a timed wait born with what it waits on and fixed from then on, refused as F86.1 has it, fired by a card's transition or its due time (F136.2, F27.2), and closed by Pilot's own `done` with a note (DB 199, 300) or by Finish, with none."""
+
+import re
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from flask import Flask
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session as DbSession
+
+from app import models
+from app.database import scoped_session
+from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
+from app.engine.paths import TIMELINE, tree_path
+from app.exceptions import InvalidOperationException
+from app.models import Item, PlanTask, Project, User, Wait, WaitFiring
+from app.models.reference import FiringCause, TaskStatus, TransitionKind
+from app.services import wait_service
+from app.services.container import ServiceContainer
+from app.services.wait_service import WaitService
+from app.utils.after_commit import clear_after_commit_callbacks
+from tests.services.wait_service.support import (
+    AT,
+    NOT_FIRABLE,
+    NOTE,
+    _ahead,
+    _card_wait,
+    _committed_overdue,
+    _firings,
+    _in_thread,
+    _not_firable,
+    _opened,
+    _other_project,
+    _overdue,
+    _pilot,
+    _service,
+    _shown_firings,
+    _transition,
+    _transitions,
+)
+
+
+class TestWaitServiceAddCardWait:
+    def test_a_card_wait_is_born_with_its_lists_at_the_projects_next_place(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        item: Item,
+        project_session: models.Session,
+    ) -> None:
+        session.add(
+            PlanTask(
+                project_id=project.id,
+                task_id="t6",
+                position=1,
+                title="The rollout",
+                status_code=TaskStatus.PENDING,
+            )
+        )
+        project_id, creator_id = project.id, project_session.id
+
+        with scoped_session(container):
+            added = _service(container).add_card_wait(
+                project,
+                project_session,
+                "The night shift takes SR-1 and SR-4",
+                ["SR-1", "SR-4"],
+                ["Done", "Won't fix"],
+                "t6",
+            )
+            added_id = added.id
+
+        wait_item = session.get_one(Item, added_id)
+        assert (
+            wait_item.seq,
+            wait_item.kind_code,
+            wait_item.title,
+            wait_item.plan_task_id,
+            wait_item.created_by_session_id,
+            wait_item.done_at,
+        ) == (
+            2,
+            "card_wait",
+            "The night shift takes SR-1 and SR-4",
+            "t6",
+            creator_id,
+            None,
+        )
+        wait = session.get_one(Wait, added_id)
+        assert (wait.kind_code, wait.cards, wait.states, wait.due_at) == (
+            "card_wait",
+            ["SR-1", "SR-4"],
+            ["Done", "Won't fix"],
+            None,
+        )
+        assert ProjectChanged(project_id) in engine_events
+
+    @pytest.mark.parametrize(
+        ("cards", "states", "cause"),
+        [
+            ([], ["Done"], "its `cards` list is empty"),
+            (["SR-4"], [], "its `states` list is empty"),
+            (["SR-4", "SR-1", "SR-4"], ["Done"], "its `cards` list names `SR-4` twice"),
+            (
+                ["SR-4"],
+                ["Done", "Won't fix", "done"],
+                "its `states` list names `done` twice",
+            ),
+            (
+                ["sr-4", "SR-1"],
+                ["Done"],
+                "`sr-4` is no ticket id, `[A-Z][A-Z0-9_]*-[1-9][0-9]*`",
+            ),
+            (
+                ["SR-0", "SR-4", "SR4"],
+                ["Done"],
+                "`SR-0`, `SR4` are no ticket id, `[A-Z][A-Z0-9_]*-[1-9][0-9]*`",
+            ),
+        ],
+    )
+    def test_an_empty_list_a_name_twice_or_a_card_no_ticket_id_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        cards: list[str],
+        states: list[str],
+        cause: str,
+    ) -> None:
+        with pytest.raises(InvalidOperationException) as refused:
+            _service(container).add_card_wait(
+                project, project_session, "SR-4 lands", cards, states, None
+            )
+
+        assert refused.value.message == f"Cannot add a card_wait item because {cause}"
+        assert session.scalars(select(Item)).all() == []
+
+    def test_the_ticket_id_pattern_is_the_deployments(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        service: WaitService = container.wait_service(
+            ticket_id_pattern=re.compile(r"[a-z]+#[0-9]+")
+        )
+
+        added = service.add_card_wait(
+            project, project_session, "Issue 12 lands", ["repo#12"], ["closed"], None
+        )
+        clear_after_commit_callbacks()
+
+        assert session.get_one(Wait, added.id).cards == ["repo#12"]
+
+
+class TestWaitServiceAddTimedWait:
+    def test_a_timed_wait_is_born_with_its_due_time(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        due = _ahead(24)
+        project_id = project.id
+
+        with scoped_session(container):
+            added = _service(container).add_timed_wait(
+                project, project_session, "A 24-hour soak after the rollout", due, None
+            )
+            added_id = added.id
+
+        added = session.get_one(Item, added_id)
+        assert (added.seq, added.kind_code, added.plan_task_id) == (
+            1,
+            "timed_wait",
+            None,
+        )
+        wait = session.get_one(Wait, added.id)
+        assert (wait.kind_code, wait.due_at, wait.cards, wait.states) == (
+            "timed_wait",
+            due,
+            None,
+            None,
+        )
+        assert (
+            TreeHashMoved(
+                tree_path(project, TIMELINE),
+                container.view_service().timeline(project).hash,
+            )
+            in engine_events
+        )
+        assert ProjectChanged(project_id) in engine_events
+
+    @pytest.mark.parametrize("hours", [0, -1])
+    def test_a_due_time_not_ahead_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        hours: int,
+    ) -> None:
+        due = datetime(2026, 10, 25, 18, 30, tzinfo=UTC) + timedelta(hours=hours)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _service(container).add_timed_wait(
+                project, project_session, "ESO refreshes", due, None
+            )
+
+        assert refused.value.message == (
+            "Cannot add a timed_wait item because its due time,"
+            f" {due.isoformat()}, is not ahead"
+        )
+        assert session.scalars(select(Item)).all() == []
+
+
+class TestWaitServiceClose:
+    def test_the_close_is_pilots_marked_consumed_on_the_spot_with_its_note(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        added = _card_wait(container, project, project_session)
+        clear_after_commit_callbacks()
+        pilot = _pilot(session)
+        project_id, added_id, closer_id = project.id, added.id, project_session.id
+
+        with scoped_session(container):
+            _service(container).close(
+                project, session.get_one(Wait, added_id), pilot, closer_id, NOTE
+            )
+
+        closed = session.get_one(Item, added_id)
+        assert closed.done_at is not None
+        assert (
+            closed.done_cause_code,
+            closed.done_by_user_id,
+            closed.consumed_at,
+            closed.consumed_session_id,
+        ) == ("marked", pilot.id, closed.done_at, closer_id)
+        assert session.get_one(Wait, added_id).done_note == NOTE
+        assert not container.record_service().offers_undo(closed)
+        assert ProjectChanged(project_id) in engine_events
+
+    def test_a_done_wait_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        added = _card_wait(container, project, project_session)
+        wait = session.get_one(Wait, added.id)
+        service = _service(container)
+        service.close(project, wait, _pilot(session), project_session.id, NOTE)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            service.close(project, wait, _pilot(session), project_session.id, "Again")
+        clear_after_commit_callbacks()
+
+        assert refused.value.message == (
+            f"Cannot mark item {added.id} done because the item is done"
+        )
+        assert wait.done_note == NOTE
+
+    def test_an_archived_projects_wait_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        added = _card_wait(container, project, project_session)
+        clear_after_commit_callbacks()
+        project.archived = True
+        session.flush()
+
+        with pytest.raises(InvalidOperationException) as refused:
+            _service(container).close(
+                project,
+                session.get_one(Wait, added.id),
+                _pilot(session),
+                project_session.id,
+                NOTE,
+            )
+
+        assert refused.value.message.endswith("because its project is archived")
+        assert added.done_at is None
+
+    def test_finish_closes_an_open_wait_finished_with_no_note(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        _opened(session, project)
+        card = _card_wait(container, project, project_session)
+        timed = _service(container).add_timed_wait(
+            project, project_session, "ESO refreshes", _ahead(), None
+        )
+
+        container.project_service().transition_as(
+            person, project.id, TransitionKind.FINISHED
+        )
+        clear_after_commit_callbacks()
+
+        for each in (card, timed):
+            session.refresh(each)
+            assert (each.done_cause_code, each.done_by_user_id) == (
+                "finished",
+                person.id,
+            )
+            assert not container.record_service().offers_undo(each)
+            assert session.get_one(Wait, each.id).done_note is None
+
+
+class TestWaitServiceFireTransition:
+    def test_it_fires_each_open_card_wait_watching_the_card_and_the_state_once(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        _opened(session, project)
+        other, other_run = _other_project(session, person)
+        service = _service(container)
+        watching = service.add_card_wait(
+            project, project_session, "Slice 058 completes", ["ANS-312"], ["Done"], None
+        )
+        elsewhere = service.add_card_wait(
+            other,
+            other_run,
+            "The night shift takes ANS-312 and SR-4",
+            ["SR-4", "ANS-312"],
+            ["won't fix", "DONE"],
+            None,
+        )
+        unwatched = service.add_card_wait(
+            project, project_session, "SR-1 is done", ["SR-1"], ["Done"], None
+        )
+        clear_after_commit_callbacks()
+        ids = (watching.id, elsewhere.id, unwatched.id)
+
+        with scoped_session(container):
+            assert service.fire_transition(_transition(to_state="done")) == 2
+
+        [recorded] = _transitions(session)
+        assert (
+            recorded.card,
+            recorded.from_state,
+            recorded.to_state,
+            recorded.at,
+            recorded.by,
+        ) == ("ANS-312", "In Progress", "done", AT, "pieter")
+        for wait_id in ids[:2]:
+            [firing] = _firings(session, wait_id)
+            assert (
+                firing.seq,
+                firing.wait_kind_code,
+                firing.cause_code,
+                firing.transition_id,
+                firing.requested_by_user_id,
+                firing.fired_at,
+                firing.job_id,
+            ) == (
+                1,
+                "card_wait",
+                FiringCause.TRANSITION,
+                recorded.id,
+                None,
+                recorded.received_at,
+                None,
+            )
+        assert _firings(session, ids[2]) == []
+        for each in (project, other):
+            assert ProjectChanged(each.id) in engine_events
+            assert (
+                TreeHashMoved(
+                    tree_path(each, TIMELINE),
+                    container.view_service().timeline(each).hash,
+                )
+                in engine_events
+            )
+        assert [
+            (firing["cause"], firing["transition"])
+            for firing in _shown_firings(container, other, ids[1])
+        ] == [
+            (
+                "transition",
+                {
+                    "card": "ANS-312",
+                    "from": "In Progress",
+                    "to": "done",
+                    "at": "2026-10-12T09:30:00Z",
+                    "by": "pieter",
+                },
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        ("card", "to_state"),
+        [("ANS-313", "Done"), ("ANS-312", "In Review"), ("ans-312", "Done")],
+    )
+    def test_a_transition_no_card_wait_watches_is_not_recorded(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        project_session: models.Session,
+        card: str,
+        to_state: str,
+    ) -> None:
+        _opened(session, project)
+        added = _card_wait(container, project, project_session)
+        clear_after_commit_callbacks()
+
+        with scoped_session(container):
+            assert _service(container).fire_transition(_transition(card, to_state)) == 0
+
+        assert _transitions(session) == []
+        assert _firings(session, added.id) == []
+        assert engine_events == []
+
+    @pytest.mark.parametrize("how", NOT_FIRABLE)
+    def test_a_done_wait_or_one_of_a_project_not_open_or_archived_fires_not(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        how: str,
+    ) -> None:
+        _opened(session, project)
+        added = _card_wait(container, project, project_session)
+        _not_firable(session, container, project, added, project_session, how)
+
+        assert _service(container).fire_transition(_transition()) == 0
+
+        assert _transitions(session) == []
+        assert _firings(session, added.id) == []
+
+    def test_a_transition_posted_again_fires_again(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+    ) -> None:
+        # No dedupe of a redelivered transition (F136.3).
+        _opened(session, project)
+        added = _card_wait(container, project, project_session)
+        service = _service(container)
+
+        assert service.fire_transition(_transition()) == 1
+        assert service.fire_transition(_transition()) == 1
+        clear_after_commit_callbacks()
+
+        first, second = _transitions(session)
+        assert [
+            (firing.seq, firing.transition_id) for firing in _firings(session, added.id)
+        ] == [(1, first.id), (2, second.id)]
+
+
+class TestWaitServiceFireDue:
+    def test_an_overdue_timed_wait_fires_due_once_after_its_earlier_firings(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        engine_events: list[EngineEvent],
+        project: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        _opened(session, project)
+        overdue = _overdue(session, container, project, project_session)
+        ahead = _service(container).add_timed_wait(
+            project, project_session, "A 24-hour soak", _ahead(24), None
+        )
+        session.add(
+            WaitFiring(
+                wait_id=overdue.id,
+                wait_kind_code="timed_wait",
+                seq=1,
+                cause_code=FiringCause.REQUESTED,
+                requested_by_user_id=person.id,
+                fired_at=datetime.now(UTC) - timedelta(minutes=1),
+            )
+        )
+        session.flush()
+        clear_after_commit_callbacks()
+        project_id = project.id
+        service = _service(container)
+
+        with scoped_session(container):
+            assert service.fire_due() == 1
+
+        due = _firings(session, overdue.id)[1]
+        assert (
+            due.seq,
+            due.wait_kind_code,
+            due.cause_code,
+            due.transition_id,
+            due.requested_by_user_id,
+            due.job_id,
+        ) == (2, "timed_wait", FiringCause.DUE, None, None, None)
+        assert _firings(session, ahead.id) == []
+        assert ProjectChanged(project_id) in engine_events
+        assert [
+            firing["cause"] for firing in _shown_firings(container, project, overdue.id)
+        ] == [
+            "requested",
+            "due",
+        ]
+        engine_events.clear()
+
+        with scoped_session(container):
+            assert service.fire_due() == 0
+
+        assert len(_firings(session, overdue.id)) == 2
+        assert engine_events == []
+
+    @pytest.mark.parametrize("how", NOT_FIRABLE)
+    def test_a_done_wait_or_one_of_a_project_not_open_or_archived_fires_not(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        project: Project,
+        project_session: models.Session,
+        how: str,
+    ) -> None:
+        _opened(session, project)
+        overdue = _overdue(session, container, project, project_session)
+        _not_firable(session, container, project, overdue, project_session, how)
+
+        assert _service(container).fire_due() == 0
+
+        assert _firings(session, overdue.id) == []
+
+
+class TestWaitServiceFireDueInTwoProcesses:
+    """During a roll two processes run the timer at once (design 2 §8.1)."""
+
+    def test_a_wait_another_process_is_firing_is_skipped(
+        self, committed_app: Flask
+    ) -> None:
+        container = committed_app.container
+        wait_id = _committed_overdue(container)
+
+        with scoped_session(container):
+            assert container.wait_service().fire_due() == 1
+            # The other process, while this one's firing is not committed.
+            assert _in_thread(lambda: _fire_due(container)) == 0
+
+        assert _fire_due(container) == 0
+        assert _due_count(container, wait_id) == 1
+
+    def test_a_firing_committed_after_the_read_is_seen_under_the_lock(
+        self, committed_app: Flask, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        container = committed_app.container
+        wait_id = _committed_overdue(container)
+        hold = WaitService._hold
+        pending = [True]
+        earlier: list[int] = []
+
+        def hooked(
+            service: WaitService,
+            project_id: uuid.UUID,
+            wait: uuid.UUID,
+            *,
+            skip_locked: bool,
+        ) -> Project | None:
+            # The other process fires and commits after this one read the
+            # wait as due, before it takes the Wait's row.
+            if pending:
+                pending.pop()
+                earlier.append(_in_thread(lambda: _fire_due(container)))
+            return hold(service, project_id, wait, skip_locked=skip_locked)
+
+        monkeypatch.setattr(wait_service.WaitService, "_hold", hooked)
+
+        assert _fire_due(container) == 0
+        assert earlier == [1]
+        assert _due_count(container, wait_id) == 1
+
+
+def _fire_due(container: ServiceContainer) -> int:
+    with scoped_session(container):
+        fired: int = container.wait_service().fire_due()
+        return fired
+
+
+def _due_count(container: ServiceContainer, wait_id: uuid.UUID) -> int:
+    with scoped_session(container) as db:
+        count: int = (
+            db.scalar(
+                select(func.count())
+                .select_from(WaitFiring)
+                .where(
+                    WaitFiring.wait_id == wait_id,
+                    WaitFiring.cause_code == FiringCause.DUE,
+                )
+            )
+            or 0
+        )
+        return count
