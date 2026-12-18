@@ -248,7 +248,7 @@ def _member_handles(session: DbSession, project: Project) -> list[str]:
 class TestStartProject:
     """`start_project`, attended (F150.9; V18 to V20): the plus's create,
     called as the service user through the sign-in gate. With
-    `tests/api/test_projects.py`, `TestCreateProjectByCall`, the successor of
+    `tests/api/projects/test_projects_create.py`, `TestCreateProjectByCall`, the successor of
     the refusal `tests/test_service_user.py` pinned under a bearer token."""
 
     async def test_the_draft_is_started_by_one_post_to_the_pluss_create_under_the_minted_token(

@@ -639,7 +639,7 @@ clarification run and its reply, `claimed.spec.ts`, a claimed action, and `estim
 badge of the time it still takes, on the work item and the head, its figures, its alert and its
 read each minute. The estimate's rules and its figures are pinned in
 `backend/tests/services/test_step_estimate.py`, a step's timing in `pilot_work_service/`, the status's `estimate` in `timeline/test_timeline_status.py`
-and the minute's read in `project/test_project_service_head.py` and `backend/tests/api/test_projects.py`, on
+and the minute's read in `project/test_project_service_head.py` and `backend/tests/api/projects/`, on
 `backend/tests/support/estimates.py`'s `ESTIMATES`, `timed` and `listed`. A spec that needs an
 estimate publishes a kind's steps pending, then running, then done: a step first published running
 on a work item's first list leaves a timing whose listing is unknown, which counts in nothing.

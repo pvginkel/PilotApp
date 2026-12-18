@@ -432,7 +432,7 @@ come back as that project left them.
 
 The reads are pinned in `TestItemDocument`, `TestProjectDocument` and `TestPilotsWork`
 (`backend/tests/services/timeline/`), `TestGetItemDocument`
-(`tests/api/test_items.py`) and `TestGetProjectDocuments` (`tests/api/test_projects.py`); the store
+(`tests/api/test_items.py`) and `TestGetProjectDocuments` (`tests/api/projects/test_projects_documents.py`); the store
 and the stream in `tests/engine/test_attachments.py`, `tests/services/test_attachment_service.py`
 and `tests/api/test_attachments.py`; a draft's answers in `tests/services/test_draft_service.py`.
 The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.spec.ts` and

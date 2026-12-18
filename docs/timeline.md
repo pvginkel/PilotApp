@@ -831,7 +831,7 @@ wrapping, since the link icon and Discuss take the end of its first line.
 ## Testing it
 
 The engine's side is pinned in `backend/tests/engine/`, the read in
-`tests/services/timeline/` and `TestGetTimeline` (`tests/api/test_projects.py`), the
+`tests/services/timeline/` and `TestGetTimeline` (`tests/api/projects/test_projects_timeline.py`), the
 writes and the event in `tests/api/test_items.py`, `tests/services/item_service/` and
 `tests/services/test_project_event_service.py`. The browser suites are `frontend/tests/timeline/`,
 with `tests/projects/badge.spec.ts`; `document.spec.ts`, `card.spec.ts` and `settled.spec.ts` pin
