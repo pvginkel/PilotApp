@@ -358,7 +358,7 @@ conversation was never collected stands in for its Calls with its own cost and t
 
 The backend pins the reading in `backend/tests/services/test_usage_service.py`,
 `backend/tests/models/test_usage.py` and `test_fleet_consumer.py`; the halts, the watcher and the
-overrule's ends in `test_usage_halts.py`; the overrule in `test_quota_overrule_service.py`,
+overrule's ends in `usage_halts/`; the overrule in `test_quota_overrule_service.py`,
 `backend/tests/api/test_quota_overrules.py` and `backend/tests/models/test_quota_overrule.py`; the
 halt file in `test_halt_file_service.py`; the wall in `test_quota_wall.py`; the hard stop, the nudge
 and the wall's nudge in `session_start/`; a halted end, the wall's end and the tokens
