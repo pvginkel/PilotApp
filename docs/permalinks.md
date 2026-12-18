@@ -238,7 +238,7 @@ The link and its reading are pinned in `backend/tests/engine/test_permalinks.py`
 `tests/pilot_mcp/tools/`, `read_file`'s in `tests/services/test_tree_read_service.py`; the
 briefs' line in `tests/services/test_brief_service.py`; a push's names in
 `tests/services/test_standing_notification_service.py`; a message's quote in
-`tests/services/test_chat_service.py`.
+`tests/services/chat_service/test_chat_service_quote.py`.
 
 The browser suites are `frontend/tests/projects/landing.spec.ts` (every way in, the plan's landings,
 what is gone, a press again), `tests/work/clarification.spec.ts` (the box's address in the bar),
