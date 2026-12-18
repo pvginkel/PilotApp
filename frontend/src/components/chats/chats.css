@@ -59,7 +59,7 @@
   .chats .cv { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   /* The head, on the side's tint: the title over the line a pick puts under it, which keeps its
      height while nothing is picked, or over the open chat's line; on a phone the arrow back at its
-     left. */
+     left, and an open chat's status mark before its title, its line lined up with the title. */
   .chats .cv-head {
     flex: none;
     display: flex;
@@ -71,10 +71,14 @@
     background: hsl(var(--side));
   }
   .chats .cv-titles { flex: 1; min-width: 0; }
+  .chats .cv-title-row { --cl-line: calc(var(--text-lg) * 1.4); display: flex; align-items: center; gap: 8px; min-width: 0; }
   .chats .cv-title { margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
   .chats .cv-line { min-height: calc(var(--text-sm) * 1.6); margin-top: 2px; overflow: hidden; font-size: var(--text-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
   /* An open chat's: its row's second line, in the row's line height (chat-conversation.tsx). */
   .chats .cv-where { display: block; min-height: calc(var(--text-sm) * 1.4); line-height: 1.4; }
+  /* On a phone the picker's view over a chat whose environment is gone: the chat under it out of
+     sight, keeping its scroll. */
+  .chats .cv.covered > :not(.env-picker), .chats .cv.covered > :not(.env-picker) * { visibility: hidden !important; }
 
   /* A new chat's picker in the column (new-chat.tsx), 90 % of its text width, centred both ways by
      its margins over the composer, so that a column shorter than it overflows at its foot alone. */
@@ -101,6 +105,8 @@
     .chats .cv-head { min-height: var(--head); gap: 6px; padding: 6px 12px 6px 8px; }
     .chats .cv-back { --h: 36px; flex: none; }
     .chats .cv-back .icon { width: 20px; height: 20px; }
+    /* The mark's 11 px and the gap after it. */
+    .chats .cv-line.marked { padding-left: 19px; }
     .chats .cn { width: 100%; margin: 0 auto auto; }
   }
 }

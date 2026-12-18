@@ -456,6 +456,10 @@ test.describe('The Environments popup on a phone', () => {
     await expect(chatScreen.popup.root).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(chatScreen.popup.root).toHaveCount(0);
+    // Its view's entry taken off, `#chat/` off a phone a new chat, beside the list.
+    await expect(page).toHaveURL(/#chat\/new$/);
     await expect(chatScreen.title).toHaveText('New chat');
+    await expect(chatScreen.title).toBeVisible();
+    await expect(chatScreen.list.root).toBeVisible();
   });
 });

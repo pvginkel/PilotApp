@@ -6,9 +6,10 @@
  * At a first sign-in the handle step stands in their place (F137): no screen opens before it.
  * Chat (F175) and, off a phone, the dashboard (F160.2) are screens drawn beside the frame once an
  * address first names them, their code loaded then, and never taken down by the router. A change
- * of frame leaves the dashboard drawn, and draws Chat afresh, which on a phone lies in the frame's
- * centre. The screen out of sight lies under the one that shows, in the same box, out of the flow,
- * its visibility off and inert, so that its place and its scroll are kept.
+ * of frame leaves both drawn as they were, so that a window that crosses a phone's width keeps Chat
+ * as it was left, its layout the new width's (F175.6); on a phone Chat lies under the gold bar. The
+ * screen out of sight lies under the one that shows, in the same box, out of the flow, its
+ * visibility off and inert, so that its place and its scroll are kept.
  * The page closes, on its device, the notifications that may no longer stand
  * (`use-notification-closing.ts`), and beats while its person is active in it (`use-app-page.ts`),
  * the Projects screen behind the dashboard showing nothing.
@@ -87,7 +88,7 @@ function Shell() {
     <>
       <div className="screen-stack" data-testid="shell.screen-stack">
         {phone ? (
-          <PhoneFrame self={self} conditions={conditions} chat={chat} away={screens.shown === 'chat'}>
+          <PhoneFrame self={self} conditions={conditions} away={screens.shown === 'chat'}>
             <Outlet />
           </PhoneFrame>
         ) : (
@@ -95,7 +96,7 @@ function Shell() {
             <Outlet />
           </DeskFrame>
         )}
-        {!phone && chat}
+        {chat}
         {screens.drawn.dashboard && (
           <Suspense fallback={null}>
             <DashboardScreen shown={screens.shown === 'dashboard'} />

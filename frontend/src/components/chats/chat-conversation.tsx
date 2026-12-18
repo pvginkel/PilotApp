@@ -3,7 +3,9 @@
  *
  * Its head (F178.3): the title, semibold on one line in the list's title size, the whole its
  * tooltip, and under it, muted, the row's second line (`ChatWhere`), 2 px under the title in the
- * row's line height; no time, no status words, no person and no button.
+ * row's line height; no time, no status words, no person and no button. On a phone, in its view's
+ * head, the row's status mark stands before the title on its line (`ChatMark`), and the second
+ * line under it is lined up with the title.
  *
  * Its messages (F178.4), in the project chat's forms, across the column of the timeline's width
  * (`ChatColumn`): the chat's whole history from its first message, one session's transcript per
@@ -24,8 +26,9 @@
  * (use-stand-ins.ts), and takes the column back to its end. Shown at its end, the page visible and
  * Chat's screen in view, the chat is seen (F178.5; use-chat-acts.ts). A chat whose environment is
  * gone has its bar over the composer, whose button opens the picker on its repository's
- * environments as the modal over the column (F180.5, F176.10; gone-environment.tsx); the modal
- * closes as the chat's environment is no longer gone.
+ * environments as the modal over the column (F180.5, F176.10; gone-environment.tsx), on a phone as a
+ * view of its own over the chat's (F176.12), under which the chat lies out of sight, keeping its
+ * scroll, and is not seen; the picker closes as the chat's environment is no longer gone.
  */
 
 import { useEffect, useMemo, useRef } from 'react';
@@ -35,6 +38,7 @@ import { CLAUDE, PILOT } from '@/components/chat/party';
 import { chatPeople, type ChatPeople } from '@/components/chat/people';
 import { StandIns } from '@/components/chat/person-message';
 import { ChatComposer } from '@/components/chats/chat-composer';
+import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { GonePicker } from '@/components/chats/gone-environment';
 import { useSseContext } from '@/contexts/sse-context';
@@ -42,27 +46,29 @@ import { chatComposerKey, useChatSeen } from '@/hooks/use-chat-acts';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
 import { useFleet } from '@/hooks/use-fleet';
 import { goneEnvironment, useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
+import { usePhone } from '@/hooks/use-phone';
 import { usePerson } from '@/hooks/use-self';
 import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import { dayKey } from '@/lib/chat/format';
 import type { ChatRecord } from '@/lib/chat/records';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
+import { cn } from '@/lib/utils';
 
-/** The open chat's titles in the conversation's head. */
-export function ChatTitles({ chatId }: { chatId: string }) {
+/** The open chat's titles in the conversation's head; `marked`, on a phone, its status mark before the title. */
+export function ChatTitles({ chatId, marked }: { chatId: string; marked: boolean }) {
   const { chat } = useOpenChat(chatId);
   const fleet = useFleet();
+  const line = cn('cv-line cv-where', marked && 'marked');
   return (
     <div className="cv-titles">
-      <h1 className="cv-title" title={chat?.title} data-testid="chats.title">
-        {chat?.title}
-      </h1>
-      {chat === undefined ? (
-        <div className="cv-line cv-where" data-testid="chats.line" />
-      ) : (
-        <ChatWhere chat={chat} fleet={fleet} className="cv-line cv-where" testId="chats.line" />
-      )}
+      <div className="cv-title-row">
+        {marked && chat !== undefined && <ChatMark chat={chat} testId="chats.mark" />}
+        <h1 className="cv-title" title={chat?.title} data-testid="chats.title">
+          {chat?.title}
+        </h1>
+      </div>
+      {chat === undefined ? <div className={line} data-testid="chats.line" /> : <ChatWhere chat={chat} fleet={fleet} className={line} testId="chats.line" />}
     </div>
   );
 }
@@ -71,7 +77,7 @@ const NO_PEOPLE: OpenChat['people'] = [];
 
 interface ChatConversationProps {
   chatId: string;
-  /** The picker of a chat whose environment is gone stands over the column. */
+  /** The picker of a chat whose environment is gone stands: off a phone over the column, on one a view over the chat's. */
   picking: boolean;
   /** Opens that picker, or closes it. */
   onPicking: (picking: boolean) => void;
@@ -82,6 +88,8 @@ interface ChatConversationProps {
 /** The open chat's transcript, under its head. */
 export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatConversationProps) {
   const { chat, failed, notHeld } = useOpenChat(chatId);
+  // On a phone the picker's view lies over the chat.
+  const covered = usePhone() && picking;
   const held = notHeld ? false : chat !== undefined ? true : null;
   useEffect(() => {
     if (held !== null) onHeld(chatId, held);
@@ -97,7 +105,7 @@ export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatCon
   const wrapper = useRef<HTMLDivElement>(null);
   const { stick, stuck } = useStickyBottom(container, wrapper, 'chats.chat');
   const shown = chat !== undefined && transcript.read && !failed && !transcript.failed;
-  useChatSeen(chatId, shown && stuck, chat?.unread === true);
+  useChatSeen(chatId, shown && stuck && !covered, chat?.unread === true);
   const { isConnected } = useSseContext();
   useUiStateInstrumentation('chats.chat', {
     isLoading: transcript.status !== 'open',
@@ -113,7 +121,7 @@ export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatCon
     <>
       <ChatColumn
         home="feed"
-        covered={false}
+        covered={covered}
         container={container}
         wrapper={wrapper}
         composer={chat === undefined ? null : <ChatComposer chat={chat} onSent={stick} picking={picking} onPick={() => onPicking(true)} pickButton={pickButton} />}

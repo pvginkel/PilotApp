@@ -273,11 +273,11 @@ const PHONE_WIDTH = 900;
  * The Chat screen (F175), opened as a person opens it: Chat's list, whose head holds New chat and
  * KubeCoder's icon, off a phone beside the conversation and on one a page of the home; the
  * conversation's head, "New chat" over the line a pick puts under it and that line's parts, or an
- * open chat's title over its line, and on a phone its arrow back; the picker's page form in its
- * column, the modal New chat opens, and the Environments popup KubeCoder's icon opens; an open chat's
- * transcript in its column, in the project chat's forms, or a new chat's, and its composer (`chat`);
- * the bar over the composer of a chat whose environment is gone, its button and its line, and the
- * picker its button opens.
+ * open chat's title over its line, and on a phone its arrow back and an open chat's status mark
+ * before its title; the picker's page form in its column, the modal New chat opens, and the
+ * Environments popup KubeCoder's icon opens; an open chat's transcript in its column, in the project
+ * chat's forms, or a new chat's, and its composer (`chat`); the bar over the composer of a chat
+ * whose environment is gone, its button and its line, and the picker its button opens.
  */
 export class ChatScreenPage {
   readonly root: Locator;
@@ -289,6 +289,8 @@ export class ChatScreenPage {
   readonly lineFolder: Locator;
   readonly linePilot: Locator;
   readonly back: Locator;
+  /** On a phone, the open chat's status mark before its title. */
+  readonly mark: Locator;
   readonly list: ChatListPage;
   readonly conversation: Locator;
   /** The picker's page form. */
@@ -313,6 +315,7 @@ export class ChatScreenPage {
     this.lineFolder = page.getByTestId('chats.line.folder');
     this.linePilot = page.getByTestId('chats.line.pilot');
     this.back = page.getByTestId('chats.back');
+    this.mark = page.getByTestId('chats.mark');
     this.list = new ChatListPage(page);
     this.conversation = page.getByTestId('chats.conversation');
     this.picker = new EnvPickerPage(page, 'chats.picker');

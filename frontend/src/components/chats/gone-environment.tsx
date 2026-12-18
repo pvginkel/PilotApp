@@ -7,14 +7,16 @@
  * Over its composer stands a bar in a draft's Create's form (ready-box.tsx): at its start the
  * primary button "Pick an environment" with the server icon, then the line "<name>, this chat's
  * environment, is gone.". The composer is disabled meanwhile, as a new chat's before its pick
- * (F179.2). The button opens the picker as the modal over the conversation's column (F176.10): the
- * chat's repository's environments alone, yours of it and the managed ones of it behind the swap
- * row, with no Pilot row and no folder screen, a pick the environment alone, taken at once whether
- * it runs or not, with no start. The pick binds the chat to that environment in its own folder, for
- * everyone (use-chat-acts.ts), and the composer takes the focus once it is bound; the next message
- * resumes the conversation there, starting the environment where it is stopped. Where it has no
- * such folder, that message's turn fails with KubeCoder's reason and the server binds the chat
- * back, its bar asking again.
+ * (F179.2); on a phone the bar stands over the composer at the view's foot. The button opens the
+ * picker as the modal over the conversation's column (F176.10), on a phone as a view of its own over
+ * the chat's (F176.12), which a pick closes before the chat is bound: the chat's repository's
+ * environments alone, yours of it and the managed ones of it behind the swap row, with no Pilot row
+ * and no folder screen, a pick the environment alone, taken at once whether it runs or not, with no
+ * start. The pick binds the chat to that environment in its own folder, for everyone
+ * (use-chat-acts.ts), and the composer takes the focus once it is bound; the next message resumes
+ * the conversation there, starting the environment where it is stopped. Where it has no such
+ * folder, that message's turn fails with KubeCoder's reason and the server binds the chat back, its
+ * bar asking again.
  */
 
 import type { RefObject } from 'react';

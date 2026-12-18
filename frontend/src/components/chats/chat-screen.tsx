@@ -44,11 +44,20 @@
  * Back takes off, taking the whole screen with no tabs; the list lies under them out of sight,
  * keeping its scroll. A row's press pushes its chat's view, New chat the picker's view and
  * KubeCoder's icon the popup's screen, and the picker's pick puts the new chat's view in the
- * picker's place. A chat's view, or a new chat's, has a view's head, the arrow back at its left, the
- * pick's line inside it under "New chat"; the arrow, and Esc (F98.5), show the list: Back where the
- * view lies on the list's entry, else the list in the view's place. A new chat with nothing picked
- * has the page form across the view under the head. A window that crosses a phone's width takes the
- * picker's view and the popup's off.
+ * picker's place. A chat's view, or a new chat's, has a view's head (F178.3): the arrow back at its
+ * left, a chat's status mark and its title on one line, and under them, inside the head and lined up
+ * with the title, its second line, the head growing to its two lines; a new chat's has no mark, the
+ * pick's line under "New chat". The arrow, and Esc (F98.5), show the list: Back where the view lies
+ * on the list's entry, else the list in the view's place. A new chat with nothing picked has the
+ * page form across the view under the head. The bar of a chat whose environment is gone stands over
+ * the composer at the view's foot, its button opening the picker as a view of its own over the
+ * chat's, an entry Back takes off, the chat lying under it out of sight, keeping its scroll
+ * (F176.12).
+ *
+ * A window that crosses a phone's width keeps the screen as it was left, the chat open and a new
+ * chat's pick and typed text, and takes Chat's layout with it (F175.6): the views of the pickers and
+ * the popup come off as it leaves a phone's width, `#chat/` then a chat, and the modals and the
+ * popup close as it comes to one.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -83,6 +92,8 @@ declare module '@tanstack/react-router' {
     envPicker?: boolean;
     /** On a phone, the Environments popup's view over the page. */
     envPopup?: boolean;
+    /** On a phone, the picker's view over the chat whose environment is gone. */
+    gonePicker?: boolean;
     /** On a phone, the view's entry lies on Chat's list's, which Back shows. */
     overList?: boolean;
   }
@@ -136,6 +147,13 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   const viewModal = useRouterState({ select: (state) => state.location.state.envPicker === true });
   if (deskModal !== null && (!shown || phone || (deskModal !== 'new' && deskModal.gone !== open))) setDeskModal(null);
   const modal = phone ? viewModal : deskModal === 'new';
+  // On a phone the picker of the chat whose environment is gone is a view over its chat's; closed,
+  // it is gone at once, its entry taken off as the browser goes back.
+  const viewGone = useRouterState({ select: (state) => state.location.state.gonePicker === true });
+  const [goneClosing, setGoneClosing] = useState(false);
+  if (goneClosing && !viewGone) setGoneClosing(false);
+  const goneView = phone && viewGone && !goneClosing;
+  const goneShown = phone ? goneView : deskModal !== null && deskModal !== 'new';
   if (held !== null && !modal) {
     setHeld(null);
     setPicked(held);
@@ -198,8 +216,8 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   useEscape('overlay', phone && shown && over, toList);
   // A window that crosses a phone's width takes the view's entry off.
   useEffect(() => {
-    if (!phone && (viewModal || viewPopup)) router.history.back();
-  }, [phone, viewModal, viewPopup, router]);
+    if (!phone && (viewModal || viewPopup || viewGone)) router.history.back();
+  }, [phone, viewModal, viewPopup, viewGone, router]);
 
   const openPicker = () => {
     if (!phone) setDeskModal('new');
@@ -209,8 +227,19 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     if (phone) router.history.back();
     else setDeskModal(null);
   }, [phone, router]);
-  // The picker of the chat whose environment is gone, opened or closed.
-  const goneModal = useCallback((chatId: string, on: boolean) => setDeskModal(on ? { gone: chatId } : null), []);
+  // The picker of the open chat whose environment is gone, opened or closed: off a phone the modal
+  // over the column, on one its view over the chat's.
+  const gonePicking = useCallback(
+    (on: boolean) => {
+      if (!phone) setDeskModal(on && open !== null ? { gone: open } : null);
+      else if (on) router.history.push(router.history.location.href, { ...router.history.location.state, gonePicker: true });
+      else {
+        setGoneClosing(true);
+        router.history.back();
+      }
+    },
+    [phone, open, router],
+  );
   const opener = useCallback((target: Element) => newChat.current!.contains(target), []);
   const openPopup = () => {
     if (!phone) setDeskPopup(true);
@@ -273,8 +302,8 @@ export function ChatScreen({ shown }: { shown: boolean }) {
             {phone ? <HomeTabs shown="chat" /> : <ListDivider columns={columns} />}
           </div>
           {viewing && (
-            <main className="cv" aria-label="The conversation" data-testid="chats.conversation">
-              <header className="cv-head" data-testid="chats.head">
+            <main className={cn('cv', goneView && 'covered')} aria-label="The conversation" data-testid="chats.conversation">
+              <header className="cv-head" inert={goneView} data-testid="chats.head">
                 {phone && (
                   <button
                     type="button"
@@ -289,25 +318,21 @@ export function ChatScreen({ shown }: { shown: boolean }) {
                 )}
                 {open === null ? (
                   <div className="cv-titles">
-                    <h1 className="cv-title" data-testid="chats.title">
-                      New chat
-                    </h1>
+                    <div className="cv-title-row">
+                      <h1 className="cv-title" data-testid="chats.title">
+                        New chat
+                      </h1>
+                    </div>
                     {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
                   </div>
                 ) : (
-                  <ChatTitles chatId={open} />
+                  <ChatTitles chatId={open} marked={phone} />
                 )}
               </header>
               {open === null ? (
                 <NewChat picked={picked} onPick={pickOnPage} runsOn={runsOn} onRunsOn={setRunsOn} onMade={made} />
               ) : (
-                <ChatConversation
-                  key={open}
-                  chatId={open}
-                  picking={deskModal !== null && deskModal !== 'new'}
-                  onPicking={(on) => goneModal(open, on)}
-                  onHeld={chatHeld}
-                />
+                <ChatConversation key={open} chatId={open} picking={goneShown} onPicking={gonePicking} onHeld={chatHeld} />
               )}
               {!phone && picker}
             </main>

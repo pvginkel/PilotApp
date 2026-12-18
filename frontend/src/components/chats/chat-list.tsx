@@ -35,6 +35,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus, Search } from 'lucide-react';
+import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { Avatar } from '@/components/shared/avatar';
@@ -47,7 +48,6 @@ import { useToday } from '@/hooks/use-today';
 import type { Fleet } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';
 import { cn } from '@/lib/utils';
-import { chatStatusMark } from '@/lib/utils/status-labels';
 import { rowFormat } from '@/lib/utils/time-format';
 
 interface ChatListProps {
@@ -232,9 +232,7 @@ interface ChatRowProps {
 }
 
 function ChatRow({ chat, href, open, onOpen, phone, fleet, today }: ChatRowProps) {
-  const mark = chatStatusMark(chat.running);
   const unread = useChatRowDot(chat.id, chat.unread);
-  const Icon = mark.icon;
   return (
     <a
       className="cl-row"
@@ -245,15 +243,7 @@ function ChatRow({ chat, href, open, onOpen, phone, fleet, today }: ChatRowProps
       data-testid="chats.list.row"
     >
       <span className="cl-line">
-        <span
-          className={cn('cl-mark', chat.running ? 'running' : 'stopped', chat.running && chat.answering && 'answering')}
-          role="img"
-          aria-label={mark.label}
-          title={mark.label}
-          data-testid="chats.list.row.mark"
-        >
-          <Icon className="icon" aria-hidden="true" />
-        </span>
+        <ChatMark chat={chat} testId="chats.list.row.mark" />
         <span className="cl-title" title={chat.title} data-testid="chats.list.row.title">
           {chat.title}
         </span>

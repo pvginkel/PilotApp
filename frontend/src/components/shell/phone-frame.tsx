@@ -3,9 +3,10 @@
  * over the centre, and over it the offer of the browser's notifications, a bar of its own (F146.2);
  * the centre holds the home, the project list (F98.6), or a screen opened from it. The browser's
  * own bar takes the bottom tabs' tint, by `index.html`'s theme-colors. At a first sign-in the
- * handle step stands under the home's head (F137). The loading bar lies at the page's top. Chat, once
- * drawn, lies in the centre's place under the gold bar, a view over the home (F175.6); while it
- * shows, the centre is out of sight, inert and out of view (`ScreenInView`), keeping its scroll.
+ * handle step stands under the home's head (F137). The loading bar lies at the page's top. Chat,
+ * once drawn, lies in the centre's place under the gold bar, a view over the home (F175.6), drawn
+ * beside the frame (`_shell.tsx`); while it shows, the centre is out of sight, inert and out of view
+ * (`ScreenInView`), keeping its scroll.
  */
 
 import type { ReactNode } from 'react';
@@ -22,14 +23,12 @@ import { isPerson, PersonProvider, type Self } from '@/hooks/use-self';
 interface PhoneFrameProps {
   self: Self | undefined;
   conditions: Condition[];
-  /** Chat's screen, once drawn. */
-  chat: ReactNode;
   /** Chat shows, the centre out of sight under it. */
   away: boolean;
   children: ReactNode;
 }
 
-export function PhoneFrame({ self, conditions, chat, away, children }: PhoneFrameProps) {
+export function PhoneFrame({ self, conditions, away, children }: PhoneFrameProps) {
   if (self === undefined) return null;
   if (!isPerson(self)) {
     return (
@@ -43,15 +42,14 @@ export function PhoneFrame({ self, conditions, chat, away, children }: PhoneFram
     <PersonProvider value={self}>
       <LinksProvider>
         <NotificationsOffer handle={self.handle} />
+        <LoadingBar />
+        <GoldBar conditions={conditions} />
         <div className="app" data-testid="shell.app">
-          <LoadingBar />
-          <GoldBar conditions={conditions} />
           <ScreenInView value={!away}>
             <main className={away ? 'centre away' : 'centre'} inert={away} data-testid="shell.centre">
               {children}
             </main>
           </ScreenInView>
-          {chat}
         </div>
       </LinksProvider>
     </PersonProvider>
