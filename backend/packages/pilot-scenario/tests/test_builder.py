@@ -1,7 +1,7 @@
 """The builder: a scenario's conversations as a collector publishes them
 whole, the Turns of Pilot's its sessions ran under, the ids it gives them and
 its times laid back from its last moment (F122.2). What its files say is
-`test_transcript.py`'s."""
+`test_transcript*.py`'s."""
 
 import json
 from dataclasses import replace
