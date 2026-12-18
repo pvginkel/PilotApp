@@ -1,7 +1,10 @@
 """Schemas for GET /api/dashboard/catalogue, what a view of the dashboard may
 name, a part at a call (F154.4), with what the dashboard stores (F155); for
 GET /api/dashboard/address, a view's state checked and written back in its
-normal form (F159); and for GET /api/dashboard/rows, a view's rows (F154.1).
+normal form (F159); for GET /api/dashboard/rows, a view's rows (F154.1); for
+POST /api/dashboard/counts/attributes and /counts/quick-filters, the two
+counts (F154.6), each started as a task; and for GET /api/dashboard/values,
+one attribute's values for a filter's pane.
 """
 
 import uuid

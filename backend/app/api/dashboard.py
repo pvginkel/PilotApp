@@ -1,7 +1,9 @@
 """The dashboard's catalogue (F154.4), what a view may name, read through
 one route, a part at a call, with what the dashboard stores (F155); a view's
 address (F159), its state checked and written back in its normal form; a
-view's rows (F154.1), answered from the record at the query."""
+view's rows (F154.1), answered from the record at the query; and the two
+counts (F154.6), By's and the quick filters', each started as a task, with
+one attribute's values for a filter's pane, answered at once."""
 
 from datetime import UTC, date, datetime
 from typing import Any
