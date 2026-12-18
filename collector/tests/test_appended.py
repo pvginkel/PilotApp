@@ -35,6 +35,10 @@ from pilot_collector.home import Transcript, transcript
 from pilot_collector.reader import Read, UnreadableError, read
 from pilot_collector.reader_thread import NotContinuedError
 from tests import support
+from tests.reader.support import FORKED, LOOM, SPAWNING, _forked
+from tests.reader.test_reader import UNTIL, _resumed
+from tests.reader.test_reader_commits import WEAVE, _committing, _made
+from tests.reader.test_reader_parts import SCHEMAS
 from tests.support import (
     AGENT,
     DIRECTORY,
@@ -71,18 +75,6 @@ from tests.support import (
     taken,
     typed,
     user,
-)
-from tests.test_reader import (
-    FORKED,
-    LOOM,
-    SCHEMAS,
-    SPAWNING,
-    UNTIL,
-    WEAVE,
-    _committing,
-    _forked,
-    _made,
-    _resumed,
 )
 
 SETTINGS = support.settings()
