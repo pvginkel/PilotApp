@@ -45856,7 +45856,7 @@
         "operationId": "get__api_sse_stream",
         "parameters": [],
         "responses": {},
-        "summary": "The browser's SSE stream.",
+        "summary": "The browser's SSE stream, and a client's outside the browser.",
         "tags": []
       }
     },

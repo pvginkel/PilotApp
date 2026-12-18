@@ -74,7 +74,7 @@ def public(func: Callable[..., Any]) -> Callable[..., Any]:
     ``get_auth_context()``. When that fails, the request proceeds without an
     auth context instead of answering 401. The Authorization header is not
     read, so an endpoint that checks a bearer token of its own keeps it to
-    itself.
+    itself; ``@reads_bearer`` is the exception.
 
     Role checks still apply to a caller who did sign in: one with none of the
     app's roles gets 403. The auth-flow endpoints add ``@no_role_check``.
@@ -86,6 +86,27 @@ def public(func: Callable[..., Any]) -> Callable[..., Any]:
             return {"status": "healthy"}
     """
     func.is_public = True  # type: ignore[attr-defined]
+    return func
+
+
+def reads_bearer(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Decorator to have the gate of a ``@public`` endpoint read a bearer token.
+
+    For an endpoint that a client outside the browser calls as it calls the
+    rest of the API, with ``Authorization: Bearer <token>``, as well as the
+    browser, with its cookies. The gate stays tolerant, and reads the token as
+    it does for an endpoint that is not public: the access-token cookie first,
+    then the Authorization header. Every other ``@public`` endpoint leaves the
+    header unread.
+
+    Usage:
+        @sse_bp.route("/stream")
+        @public
+        @reads_bearer
+        def stream():
+            ...
+    """
+    func.reads_bearer = True  # type: ignore[attr-defined]
     return func
 
 
@@ -359,7 +380,7 @@ def authenticate_request(
     - Tolerant (``throw_on_error=False``, for ``@public`` endpoints): an
       authentication failure returns without setting ``g.auth_context``. The
       access token is read from the cookie only, never from the
-      Authorization header.
+      Authorization header, unless the endpoint is ``@reads_bearer``.
 
     In both modes an authorization failure raises AuthorizationException,
     and ``g.clear_auth_cookies`` is set only when a refresh was attempted
@@ -383,7 +404,10 @@ def authenticate_request(
             (throwing mode only)
         AuthorizationException: If user lacks required permissions
     """
-    access_token = extract_token_from_request(config, include_header=throw_on_error)
+    reads_header = throw_on_error or bool(
+        view_func is not None and getattr(view_func, "reads_bearer", False)
+    )
+    access_token = extract_token_from_request(config, include_header=reads_header)
 
     try:
         auth_context = resolve_auth_identity(

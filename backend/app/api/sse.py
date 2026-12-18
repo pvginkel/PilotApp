@@ -3,7 +3,8 @@
 The backend serves the stream itself, on the request thread, which stays with
 the stream until it ends: a browser holds one (the frontend's SharedWorker),
 so the threads it takes are the browsers, not the tabs. The connection
-manager delivers events to it in-process.
+manager delivers events to it in-process. A client outside the browser opens
+it too, with the bearer token it calls the rest of the API with.
 
 The wire protocol, which the frontend's SSE worker and provider read:
 
@@ -24,7 +25,8 @@ The wire protocol, which the frontend's SSE worker and provider read:
   ``EventSource`` does not reconnect a non-200, and the frontend's recovery
   (a session probe, one reopen, the login redirect) acts on ``rejected``. A
   ``request_id`` that is missing or holds a colon is a 400, a caller the API
-  would not authenticate a 401, one it would not serve a GET a 403.
+  would not authenticate a 401, one it would not serve a GET a 403, whether
+  its token came as the cookie or as the bearer.
 """
 
 import json
@@ -54,6 +56,7 @@ from app.utils.auth import (
     get_auth_context,
     no_role_check,
     public,
+    reads_bearer,
 )
 from app.utils.sse_utils import create_sse_response
 
@@ -111,8 +114,10 @@ def _connection_identity(
 
     The route is ``@public``, so the gate ran tolerant: it resolved the
     caller as ``resolve_auth_identity`` does, from the access token cookie
-    (an ``EventSource`` sends no headers), for a test session, the local
-    admin with OIDC off, or the validated JWT. When the access token had
+    (an ``EventSource`` sends no headers) or, without one, the
+    ``Authorization: Bearer`` token of a client outside the browser
+    (``@reads_bearer``), for a test session, the local admin with OIDC off,
+    or the validated JWT. When the access token had
     expired and a refresh cookie came with it, the gate refreshed the tokens
     and sets the new cookies on this response, so the stream is accepted at
     once. A caller it could not authenticate has no auth context. ``@no_role_check`` keeps the gate from answering a
@@ -223,8 +228,10 @@ def _stream(
 @sse_bp.route("/stream", methods=["GET"])
 # Public and without the gate's role check, so the OIDC gate never answers in
 # place of the route: it resolves the caller (refreshing an expired token),
-# and the route checks it and answers a refusal in-stream
+# from the cookie or a bearer token, and the route checks it and answers a
+# refusal in-stream
 @public
+@reads_bearer
 @no_role_check
 @inject
 def stream(
@@ -235,7 +242,7 @@ def stream(
     testing_service: TestingService = Provide[ServiceContainer.testing_service],
     auth_service: AuthService = Provide[ServiceContainer.auth_service],
 ) -> Response:
-    """The browser's SSE stream.
+    """The browser's SSE stream, and a client's outside the browser.
 
     Accepted only for a caller the API would serve a GET, and refused before
     the connection is registered, so a refused stream never receives an event
