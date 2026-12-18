@@ -456,7 +456,7 @@ The backend's tests are `backend/tests/services/test_turn_end_read_service.py` (
 refusals, the waits, the outage, startup, Finish racing a read, the lock order),
 `write_back_service/` (each close, a stopped environment, the order, the refusals, the waits,
 the retries, Undo, the outage, startup, Undo racing a write, the lock order),
-`test_refusal_waits.py`, `test_session_start_service.py` (`TestContinueRun`, `TestRunContinuation`,
+`test_refusal_waits.py`, `session_start/` (`TestContinueRun`, `TestRunContinuation`,
 `TestClarify`), `test_clarification_service.py` and `relay/test_relay_service_pass_end.py`
 (`TestClarificationRun`), `test_environment_service.py` (the binding) and
 `test_project_event_service.py` (a second connection hears the release); and
@@ -466,11 +466,11 @@ the retries, Undo, the outage, startup, Undo racing a write, the lock order),
 Pilot's is pinned in `backend/tests/services/working_on/` (the hold, its hand-back and its
 end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on records built by `Camp`
 (`backend/tests/support/working_on.py`); when an ask became the person's in `test_handing.py`, at
-each move's own test (`TestHandedAt` in `test_session_start_service.py`, and in
+each move's own test (`TestHandedAt` in `session_start/test_session_start_service_timeline.py`, and in
 `relay/`, `item_service/`, `test_job_service.py`,
 `pilot_store/`, `project/` and `store_updater/`) and in
 `backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields in `TestPilotsWork`
-(`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`test_session_start_service.py`),
+(`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`session_start/test_session_start_stops_update.py`),
 `TestItemServiceTakeOver` (`item_service/test_item_service_take_over.py`) and `TestTakeOver` (`tests/api/test_items.py`);
 the refusals while Pilot works in `TestItemServiceWhilePilotWorks` and `TestWhilePilotWorks`; and
 the Cancel in `TestItemServiceCancel`, `TestCancel` and `test_environment_service.py`. Both

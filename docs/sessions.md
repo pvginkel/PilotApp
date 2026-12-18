@@ -908,7 +908,7 @@ the fleet stream only its watchdog (D004).
 
 ## Testing it
 
-The tests are in `backend/tests/services/` (`test_session_start_service.py`, `test_start_gate.py`,
+The tests are in `backend/tests/services/` (`session_start/`, `test_start_gate.py`,
 `relay/`, `test_relay_watchdog.py`, `test_current_line.py`,
 `test_session_record_service.py`, `test_session_stream_service.py`, and the uses' own,
 `test_session_use.py`, `test_project_uses.py` and a module per use, and `test_environment_stops.py`) and `backend/tests/api/`
@@ -934,7 +934,7 @@ connections on the connection manager and read the frames queued on them.
 
 A Turn's cause is pinned at each writer's tests, and the cause of the Turns before the column in
 `backend/tests/migrations/test_0035_a_turns_cause.py`. The Holds are pinned in
-`test_holds.py` (`turn_hold`, the kinds), in `test_session_start_service.py` (`TestHoldOpens`,
+`test_holds.py` (`turn_hold`, the kinds), in `session_start/` (`TestHoldOpens`,
 `TestHoldOfAStartSentBack`, `TestHoldTurns`, `TestHoldEnds`, `TestRestHoldOpens`,
 `TestRestHoldTurns`, `TestRestHoldEnds`, and `TestHoldsAtOnce`, two releases of one held Session
 and a Stop beside a release on `committed_app`), in `test_job_service.py` (a job held by the
