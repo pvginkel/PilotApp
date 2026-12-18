@@ -637,7 +637,7 @@ turns the outage on ([above](#the-outage)), and its other failures are `502`s to
 answered. The suites' app sets no `CONTROLLER_URL`, so a test that reads the index overrides the
 container's `repository_index_service` with one built `controller_configured=True` on the fake's
 client (`backend/tests/api/test_repositories.py`'s `configured`, and the OIDC app's in
-`backend/tests/pilot_mcp/test_tools.py`).
+`backend/tests/pilot_mcp/tools/test_tools_projects_start.py`).
 
 ## Settings
 

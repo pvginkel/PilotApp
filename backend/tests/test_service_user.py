@@ -3,9 +3,9 @@ is, by the `editor` role and the subject, and it is the caller and nothing
 more: every write attributed to a person refuses it. Its own two writes are
 none of them (F150.2). The plus's create, called as the service user, is a
 call's draft (F150.9), which `tests/api/test_projects.py`,
-`TestCreateProjectByCall`, and `tests/pilot_mcp/test_tools.py`,
+`TestCreateProjectByCall`, and `tests/pilot_mcp/tools/test_tools_projects_start.py`,
 `TestStartProject`, pin; and a conversation's routes are its alone (F150.10),
-which `tests/api/test_conversations.py` and `tests/pilot_mcp/test_tools.py`,
+which `tests/api/test_conversations.py` and `tests/pilot_mcp/tools/`,
 `TestStartConversation` on, pin."""
 
 import secrets

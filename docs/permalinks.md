@@ -235,7 +235,7 @@ Discuss puts the thing's link in the composer, and a paste of a link does too, e
 The link and its reading are pinned in `backend/tests/engine/test_permalinks.py`,
 `tests/services/test_permalink_service.py` and `tests/api/test_permalinks.py`; the tools' links in
 `tests/pilot_mcp/test_server.py` (`test_every_tool_that_takes_a_project_takes_a_link`) and
-`tests/pilot_mcp/test_tools.py`, `read_file`'s in `tests/services/test_tree_read_service.py`; the
+`tests/pilot_mcp/tools/`, `read_file`'s in `tests/services/test_tree_read_service.py`; the
 briefs' line in `tests/services/test_brief_service.py`; a push's names in
 `tests/services/test_standing_notification_service.py`; a message's quote in
 `tests/services/test_chat_service.py`.

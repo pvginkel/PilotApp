@@ -812,7 +812,7 @@ The server is pinned in `backend/tests/pilot_mcp/`: a real MCP client drives the
 test's session, and `test_main.py` runs `python -m pilot_mcp` as a process, with the projects
 surface's settings and without them. The projects surface is `TestTheProjectsSurface` and
 `TestTheProjectsDoor` in `test_server.py`, each tool's served schema and words `PROJECTS_SURFACE`
-there, and its tools `TestListProjects` to `TestDescribeData` in `test_tools.py`, a held
+there, and its tools `TestListProjects` to `TestDescribeData` in `tools/`, a held
 `get_response` on the API client's clock, the suite's `SteppedClock`
 (`backend/tests/support/pilot_mcp.py`), whose sleep takes no time, through the OIDC app's gate under a token the fake endpoint, `TokenEndpoint`,
 signs with the suite's key. The data tools read `supper`, an invented scenario
