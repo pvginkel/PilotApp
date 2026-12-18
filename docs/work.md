@@ -638,7 +638,7 @@ registered document ([`round-trip.md`](round-trip.md)), with `clarification.spec
 clarification run and its reply, `claimed.spec.ts`, a claimed action, and `estimate.spec.ts`, the
 badge of the time it still takes, on the work item and the head, its figures, its alert and its
 read each minute. The estimate's rules and its figures are pinned in
-`backend/tests/services/test_step_estimate.py`, a step's timing in `test_pilot_work_service.py`, the status's `estimate` in `timeline/test_timeline_status.py`
+`backend/tests/services/test_step_estimate.py`, a step's timing in `pilot_work_service/`, the status's `estimate` in `timeline/test_timeline_status.py`
 and the minute's read in `test_project_service.py` and `backend/tests/api/test_projects.py`, on
 `backend/tests/support/estimates.py`'s `ESTIMATES`, `timed` and `listed`. A spec that needs an
 estimate publishes a kind's steps pending, then running, then done: a step first published running
