@@ -231,11 +231,13 @@ and the brain sees none. A request on an item that is no wait, or on a wait that
 ## Live
 
 Once a change to what a project's timeline, head or tab shows commits, the engine's
-`ProjectChanged` ([`engine.md`](engine.md)) goes to every person's connections as the SSE event
-`project_changed`, `{"project_id": "<id>"}`, the writer's own browser included, with
-`"sender": "<page>"` where the request that committed it named its page in `X-Sender`
-(`ProjectEventService`, `backend/app/services/project_event_service.py`; `backend/app/utils/sender.py`). A person is a user with a
-handle, so a connection whose user has none hears nothing. Only the process that holds a connection
+`ProjectChanged` ([`engine.md`](engine.md)) goes to every person's and every service user's
+connections as the SSE event `project_changed`, `{"project_id": "<id>"}`, the writer's own browser
+included, with `"sender": "<page>"` where the request that committed it named its page in
+`X-Sender` (`ProjectEventService`, `backend/app/services/project_event_service.py`;
+`backend/app/utils/sender.py`). A person is a user with a handle, so a connection whose user has
+none hears nothing; a service user's is a client's outside the browser, on the stream under its
+bearer ([`sign-in.md`](sign-in.md#the-service-user)). Only the process that holds a connection
 delivers to it. A work item's status moves on an event of its own, `work_moved`, which carries it
 and moves nothing else ([`work.md`](work.md)).
 

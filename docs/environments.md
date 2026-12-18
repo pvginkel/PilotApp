@@ -21,7 +21,8 @@ replaces them, telling what changed meanwhile and what left. An environment carr
 browser's shape does not know, an issue's severity, a setup's status or a mode, is left out and
 logged, as the consumer leaves out a status it does not know. `tell_every_person`
 (`backend/app/services/every_person.py`) sends to every person's connections, the people read on a
-session of its own; the start's end uses it too.
+session of its own; the start's end uses it too, and a project's events, which go to every service
+user's connections as well ([`timeline.md`](timeline.md#live)).
 
 - `GET /api/environments` → `{read, environments}`: `read` false until Pilot's first read of the
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,

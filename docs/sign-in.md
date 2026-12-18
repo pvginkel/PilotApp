@@ -27,11 +27,15 @@ chooses theirs at their first sign-in, before the app opens, and is on Pilot's r
   role named `editor` passes too.
 - **The event stream `/api/sse/stream` has the same gate.** The backend serves it, and the UI's
   nginx proxies it with the rest of `/api/`. It reads the token from the access-token cookie, the
-  one an `EventSource` sends, and refreshes an expired one from the refresh cookie. It refuses in
-  the stream, since an `EventSource` does not reconnect a non-`200`: a `200` with one `rejected`
-  event, status `401` with no valid token and `403` to a token without `editor`, and the stream
-  ends, never registered. The check runs only when a stream opens, so a stream already open stays
-  open after its token expires.
+  one an `EventSource` sends, or, with no cookie, from `Authorization: Bearer`, as the rest of the
+  API does, so that a client outside the browser opens it with the token it calls the API with; and
+  it refreshes an expired one from the refresh cookie. It is the one `@public` route that reads the
+  header (`@reads_bearer`, `backend/app/utils/auth.py`): every other leaves it unread, so that a
+  route checking a bearer of its own keeps it to itself. It refuses in the stream, since an
+  `EventSource` does not reconnect a non-`200`: a `200` with one `rejected` event, status `401` with
+  no valid token and `403` to a token without `editor`, the cookie's and the bearer's alike, and the
+  stream ends, never registered. The check runs only when a stream opens, so a stream already open
+  stays open after its token expires.
 - **Four surfaces are not a person's, and sit outside the API blueprint**, where the OIDC gate
   never sees them: the store's sync routes, behind the store's bearer ([`sync.md`](sync.md)); the
   collector's routes, behind the collector's bearer ([`collection.md`](collection.md)); the
@@ -124,6 +128,12 @@ to the row by its subject alone.
 - **Its reads** answer as a person's. The self read answers its handle and name, `avatar_slot`,
   `alarms` and `join_calls` null, and writes nothing: no sign-in refreshes the row. The handle step
   refuses it as a caller whose handle is chosen.
+- **Its stream**, opened under its bearer (above), hears every project's `project_changed` and
+  `work_moved` as a person's does ([`timeline.md`](timeline.md#live)), so that a client outside the
+  browser follows every project as a browser does. The other events every person hears,
+  `fleet_changed`, `conditions_changed`, `standalone_chat_changed`, `collection_changed` and
+  `environment_start_ended`, go to persons alone (`tell_every_person`,
+  `backend/app/services/every_person.py`).
 - **Its two writes** are the plus's create, which makes a call's draft ([`projects.md`](projects.md)),
   and a conversation with Pilot, whose routes are a service user's alone and refuse a person, `409`
   "Cannot … because you do not call as a service user" ([`conversations.md`](conversations.md)).

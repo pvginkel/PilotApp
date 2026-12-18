@@ -47,25 +47,43 @@ projects too.
 - **`GET /api/projects/head?address=<address>`** answers the head of the project an address names,
   as `lookup` resolves it, and **`GET /api/projects/items?address=<address>&open=&kind=`** answers
   `{items}`, the index of its items as its `timeline.json` holds it ([`projection.md`](projection.md)),
-  in `seq` order, each `{seq, kind, title, path, created_at, done_cause, for_handle, urgent}`, its
-  `path` from the root of the projects' files and null for an item with no file: the open items
-  alone unless `open` is false, and with a `kind` of `reference.json`'s those of that kind alone. No
-  screen reads either: they are the routes behind `pilot-projects`' `get_project` and `list_items`
-  ([`mcp.md`](mcp.md#the-projects-surface)), whose `project` is an id or a folder.
+  in `seq` order, each `{seq, kind, title, path, created_at, done_cause, for_handle, urgent, folded,
+  awaiting_read, pilots_work}`, its `path` from the root of the projects' files and null for an item
+  with no file: the open items alone unless `open` is false, and with a `kind` of `reference.json`'s
+  those of that kind alone. `folded`, `awaiting_read` and `pilots_work` are what the item's timeline
+  entry says of it at the same moment ([`timeline.md`](timeline.md#reading-it)), false, false and
+  null once it is done: `timeline.json` holds none of them, so each read takes them from the record
+  beside its rows (`TimelineService.marks`). No screen reads either route: they are the routes
+  behind `pilot-projects`' `get_project` and `list_items` ([`mcp.md`](mcp.md#the-projects-surface)),
+  whose `project` is an id or a folder, and which hand back only the fields listed there.
 - **`GET /api/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
   archived, autopilot, unattended, finished_with, status, member, members, progress, tasks, notes,
-  running_work, estimate, open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
+  running_work, stopped_work, estimate, open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
   the order they joined; a task is a step, `{id, title, status, notes}`, with its open notes; `notes`
   are the plan's own; a note is `{id, summary, content}`. `running_work` is `[{id, seq, title,
-  environment, in_progress, eta}]`, in timeline order, the work items whose session runs, starts or
-  is held, which Finish and Archive stop, `environment` the name of its Session's environment, null
-  while it has none, `in_progress` the labels of its run's steps in progress in its list's order, a
-  held or starting one's too, and `eta` its badge in words, `{line, kind}`, null where it shows none,
-  as only a running session's can (below). `estimate` is the badge of the time its running work still takes, one of `running_work`'s,
+  environment, state, pilots_own, in_progress, steps_done, steps_total, eta}]`, in timeline order,
+  the work items whose session runs, starts or is held, which Finish and Archive stop, `environment`
+  the name of its Session's environment, null while it has none, `state` its Session's, `held`,
+  `starting` or `running`, `pilots_own` whether it is one of Pilot's own jobs, as its timeline
+  item's `work.pilots_own` says ([`work.md`](work.md#pilots-own-work)), `in_progress` the labels of
+  its run's steps in progress in its list's order, a held or starting one's too, `steps_done` and
+  `steps_total` the steps of its run's list done and in all, 0 and 0 while it has published none
+  and for a job, which has no list ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)),
+  and `eta` its badge in words, `{line, kind}`, null where it shows none, as only a running
+  session's can (below). `stopped_work` is a list of the same shape, in timeline order: the open
+  work items whose session stopped or failed and that wait on a person, a job of Pilot's own only
+  until it is retried, and neither while its nudge is owed ([`usage.md`](usage.md)), each `state`
+  `stopped` or `failed` and its `eta` null; it is the same for every caller, and a work item leaves
+  it once resumed, retried or closed. A stopped or failed work item stands in that list of its
+  own and never in `running_work`, so that the running sessions' line of Finish and Archive (below)
+  and `get_project` name the running set alone, and `open_items` counts it among the items Finish
+  closes (D352). A move of an entry's `state` raises `project_changed`, on which the head is read
+  again; a change of its steps raises `work_moved` alone, whose `work.progress` is the list they
+  count ([`work.md`](work.md#live)), so the head's counts stand as at its read. `estimate` is the badge of the time its running work still takes, one of `running_work`'s,
   null while none shows one ([below](#the-time-its-work-still-takes)). `url` is the project's page in the app, `<BASEURL>/projects/<address>`. `open_items` counts
-  the project's open items but the opening, which is never done (D016), and those, which Finish
-  closes unanswered; a finished project's is its archive question, while it
-  is open (below). `autopilot_may_take` counts the open confirmations the switch would answer: the
+  the project's open items but the opening, which is never done (D016), and those of
+  `running_work`: those Finish closes unanswered, `stopped_work`'s among them; a finished project's
+  is its archive question, while it is open (below). `autopilot_may_take` counts the open confirmations the switch would answer: the
   unanswered confirmation blocks of the project's open items whose reason does not ask under auto
   pilot, whether auto pilot is on or off ([`timeline.md`](timeline.md)). `create_refusal` is why
   Create project does not show now (below), null when it shows, and the project's standing for one

@@ -103,7 +103,7 @@ equal events of one transaction go out once. A call of the progress tools that c
 steps' codes, labels, whys, kinds, marks, states or order emits none. A Chat's Session has no work item: its state's move
 raises `ProjectChanged` alone. A pause and a resume move the reason on the project's held items
 and those whose nudge is owed, each a `WorkMoved`, and the release of the held starts tells every work item it still holds,
-since the outage's turn or the slot's count may have moved its reason. `ProjectEventService` sends a `WorkMoved` to every person's connections as the
+since the outage's turn or the slot's count may have moved its reason. `ProjectEventService` sends a `WorkMoved` to every person's and every service user's connections as the
 SSE event `work_moved`, `{project_id, item_id, work}`, `work` read after the commit, and nothing for
 a Session with no work item.
 
