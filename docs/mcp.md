@@ -827,7 +827,7 @@ and the tree's routes `tests/api/test_tree.py` and `tests/services/tree_read_ser
 `relay/`, whose `_services(..., mcp_url=)` and `_relay_service(..., mcp_url=)` build
 services that inject; the suite's default settings set no URL, so other creates carry neither.
 `TestAScriptsCall` (`tests/pilot_mcp/server/test_server.py`) pins a script's lone `tools/call` as the
-transport admits it. The routes are `tests/api/test_pilot_work.py`, whose
+transport admits it. The routes are `tests/api/pilot_work/test_pilot_work.py`, whose
 `test_the_surface_is_six_routes_outside_the_api` holds the blueprint's rules, and `tests/services/pilot_work_service/`, the brain's
 `tests/api/test_pilot_store.py`, whose `test_the_surface_is_twelve_routes_outside_the_api` holds
 its blueprint's rules, and `tests/services/pilot_store/`, each tool's served schema
