@@ -2953,7 +2953,7 @@
         "type": "object"
       },
       "ChatListSchema.f9d9b43": {
-        "description": "A project's chats, and the caller's place in them.",
+        "description": "A project's chats, what a message to its chat runs on, and the\ncaller's place in them.",
         "properties": {
           "chats": {
             "description": "The project's chats: the definition chat first where one exists, then the project's chats in the order they opened, the latest last",
@@ -2976,6 +2976,10 @@
             "description": "When the caller last saw the project's chat to its end, on any device; null before they first did",
             "title": "Read At"
           },
+          "runs_on": {
+            "$ref": "#/components/schemas/ChatListSchema.f9d9b43.ChatRunsOnSchema",
+            "description": "What a message to the project's chat runs on: its open chat's model and effort, fixed when it opened; the brain's as deployed while none is open, the chat the message opens taking them"
+          },
           "unread": {
             "description": "Whether a reply of Pilot's came in the project's chats after it",
             "title": "Unread",
@@ -2985,7 +2989,8 @@
         "required": [
           "read_at",
           "unread",
-          "chats"
+          "chats",
+          "runs_on"
         ],
         "title": "ChatListSchema",
         "type": "object"
@@ -2997,6 +3002,33 @@
         ],
         "title": "ChatKind",
         "type": "string"
+      },
+      "ChatListSchema.f9d9b43.ChatRunsOnSchema": {
+        "description": "The model and the effort a chat runs on (F44.2).",
+        "properties": {
+          "model": {
+            "description": "The model",
+            "examples": [
+              "opus"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "reasoning_effort": {
+            "description": "The effort",
+            "examples": [
+              "xhigh"
+            ],
+            "title": "Reasoning Effort",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "reasoning_effort"
+        ],
+        "title": "ChatRunsOnSchema",
+        "type": "object"
       },
       "ChatListSchema.f9d9b43.ChatSchema": {
         "description": "One of a project's chats.",
@@ -3113,6 +3145,33 @@
           "unread"
         ],
         "title": "ChatReadSchema",
+        "type": "object"
+      },
+      "ChatRunsOnSchema.f9d9b43": {
+        "description": "The model and the effort a chat runs on (F44.2).",
+        "properties": {
+          "model": {
+            "description": "The model",
+            "examples": [
+              "opus"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "reasoning_effort": {
+            "description": "The effort",
+            "examples": [
+              "xhigh"
+            ],
+            "title": "Reasoning Effort",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "reasoning_effort"
+        ],
+        "title": "ChatRunsOnSchema",
         "type": "object"
       },
       "ChatSchema.f9d9b43": {
@@ -29071,6 +29130,21 @@
         "title": "StandaloneChatTurnSchema",
         "type": "object"
       },
+      "StandaloneChatUnreadSchema.10cbd67": {
+        "description": "Whether any chat is unread for the caller, Chat's tab's dot\n(F175.4).",
+        "properties": {
+          "unread": {
+            "description": "Whether any chat is unread for the caller, by the rule of a chat's `unread`, over every chat whatever page of the list is read; false for a caller who has not chosen a handle",
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "StandaloneChatUnreadSchema",
+        "type": "object"
+      },
       "StandingNotificationsSchema.efd40b8": {
         "description": "What may stand on a device of the signed-in person's: a device closes\nevery notification of Pilot's pushed before `read_at` whose `tag` is not\namong `tags`.",
         "properties": {
@@ -43525,6 +43599,63 @@
         "x-required-role": "editor"
       }
     },
+    "/api/projects/chat-model": {
+      "get": {
+        "description": "Returns:     200: The model and the effort     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_projects_chat-model",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRunsOnSchema.f9d9b43"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read what a chat a message opens runs on, a new project's first message's among them: the brain's model and effort as deployed (F139).",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
     "/api/projects/head": {
       "get": {
         "description": "Returns:     200: The project's head     400: No address is given     401: No one is signed in     403: The caller lacks the editor role     404: No project is at the address",
@@ -44248,7 +44379,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Read the project's chats, the definition chat first where one exists, then the project's chats in the order they opened, each open or closed with its cause; and the caller's place in them, whether a reply of Pilot's came after they last saw the chat to its end. A chat's records are its session's.",
+        "summary": "Read the project's chats, the definition chat first where one exists, then the project's chats in the order they opened, each open or closed with its cause; what a message to the project's chat runs on; and the caller's place in them, whether a reply of Pilot's came after they last saw the chat to its end. A chat's records are its session's.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -46300,6 +46431,63 @@
           }
         ],
         "summary": "What a new chat offers to pick before its first Send: the models and the efforts, in their menus' order, and the default of each, the brain's as deployed, for both kinds of chat.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/standalone-chats/unread": {
+      "get": {
+        "description": "Returns:     200: Whether any chat is unread for the caller     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_standalone-chats_unread",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandaloneChatUnreadSchema.10cbd67"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Whether any chat is unread for the signed-in person, read over every chat by the rule of a chat's `unread`, for Chat's tab from the page's load. A turn's end and a chat made, told to every person, and the caller's read mark moved, told to their own connections, move it, as `standalone_chat_changed`.",
         "tags": [],
         "x-required-role": "editor"
       }
