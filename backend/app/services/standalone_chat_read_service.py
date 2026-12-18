@@ -16,7 +16,9 @@ none, after their first message to it (DB 680).
 
 A person's read mark is one per person and chat, moved to the moment they saw
 the chat to its end (F182.9); their own connections alone hear of it, so
-that their other devices drop the dot at once.
+that their other devices drop the dot at once. Whether any chat is unread for
+a person is read over every chat by the same rule, whatever page of the list
+a browser holds, for Chat's tab (F175.4).
 
 A chat's transcript chains its runs in order, a position being a run and a
 `seq` (F182.8, F182.10; design 7 §3): Chat's own read, over the one read of
@@ -29,7 +31,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -155,6 +157,13 @@ class StandaloneChatReadService:
         (listed,) = self._listed([self.require(chat_id)], reader)
         return listed
 
+    def any_unread(self, reader: User | None) -> bool:
+        """Whether any chat is unread for `reader`, by the rule of a row's
+        (DB 680); none for a caller who is no person yet."""
+        if reader is None:
+            return False
+        return bool(self.db.scalar(select(_unread(reader).exists())))
+
     def require(self, chat_id: uuid.UUID) -> StandaloneChat:
         """The chat.
 
@@ -255,14 +264,6 @@ class StandaloneChatReadService:
         """The chats as `reader` reads them, in their order."""
         ids = [chat.id for chat in chats]
         people = self._people(ids)
-        ends = dict(
-            self.db.execute(
-                select(StandaloneChatRun.standalone_chat_id, func.max(Turn.ended_at))
-                .join(Turn, Turn.session_id == StandaloneChatRun.id)
-                .where(StandaloneChatRun.standalone_chat_id.in_(ids))
-                .group_by(StandaloneChatRun.standalone_chat_id)
-            ).all()
-        )
         open_runs = dict(
             self.db.execute(
                 select(StandaloneChatRun.standalone_chat_id, AgentSession.state_code)
@@ -273,39 +274,17 @@ class StandaloneChatReadService:
                 )
             ).all()
         )
-        marks: dict[uuid.UUID, datetime] = {}
-        firsts: dict[uuid.UUID, datetime] = {}
+        unread: set[uuid.UUID] = set()
         if reader is not None:
-            marks = dict(
-                self.db.execute(
-                    select(
-                        StandaloneChatRead.standalone_chat_id,
-                        StandaloneChatRead.read_at,
-                    ).where(
-                        StandaloneChatRead.user_id == reader.id,
-                        StandaloneChatRead.standalone_chat_id.in_(ids),
+            unread = set(
+                self.db.scalars(
+                    _unread(reader).where(
+                        StandaloneChatRun.standalone_chat_id.in_(ids)
                     )
-                ).all()
-            )
-            # When the reader first sent a message in each chat they are among
-            # the people of.
-            firsts = dict(
-                self.db.execute(
-                    select(
-                        StandaloneChatRun.standalone_chat_id, func.min(Turn.started_at)
-                    )
-                    .join(Turn, Turn.session_id == StandaloneChatRun.id)
-                    .where(
-                        StandaloneChatRun.standalone_chat_id.in_(ids),
-                        Turn.author_user_id == reader.id,
-                    )
-                    .group_by(StandaloneChatRun.standalone_chat_id)
-                ).all()
+                )
             )
         listed = []
         for chat in chats:
-            ended = ends.get(chat.id)
-            first = firsts.get(chat.id)
             state = open_runs.get(chat.id)
             listed.append(
                 ListedChat(
@@ -313,11 +292,7 @@ class StandaloneChatReadService:
                     environment=chat_environment(self.db, chat),
                     running=chat.id in open_runs,
                     answering=state in ANSWERING,
-                    unread=(
-                        first is not None
-                        and ended is not None
-                        and ended > marks.get(chat.id, first)
-                    ),
+                    unread=chat.id in unread,
                     people=people.get(chat.id, []),
                 )
             )
@@ -339,6 +314,37 @@ class StandaloneChatReadService:
         for chat_id, person in rows:
             people.setdefault(chat_id, []).append(person)
         return people
+
+
+def _unread(reader: User) -> Select[tuple[uuid.UUID]]:
+    """The ids of the chats unread for `reader` (DB 680): they are among its
+    people, and a Turn of it ended after their read mark, or, with none,
+    after their first message to it."""
+    first = (
+        select(
+            StandaloneChatRun.standalone_chat_id.label("chat_id"),
+            func.min(Turn.started_at).label("at"),
+        )
+        .join(Turn, Turn.session_id == StandaloneChatRun.id)
+        .where(Turn.author_user_id == reader.id)
+        .group_by(StandaloneChatRun.standalone_chat_id)
+        .subquery()
+    )
+    return (
+        select(StandaloneChatRun.standalone_chat_id)
+        .distinct()
+        .join(Turn, Turn.session_id == StandaloneChatRun.id)
+        .join(first, first.c.chat_id == StandaloneChatRun.standalone_chat_id)
+        .outerjoin(
+            StandaloneChatRead,
+            and_(
+                StandaloneChatRead.standalone_chat_id
+                == StandaloneChatRun.standalone_chat_id,
+                StandaloneChatRead.user_id == reader.id,
+            ),
+        )
+        .where(Turn.ended_at > func.coalesce(StandaloneChatRead.read_at, first.c.at))
+    )
 
 
 def _matches(text: str) -> ColumnElement[bool]:

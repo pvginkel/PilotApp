@@ -1,9 +1,9 @@
-"""Chat's chats, on no project (F178, F179.1, F180.1, F180.5, F182; DB
-decisions 93 and 94): the list and a chat, as a person reads them; a chat's
-first Send, which makes it, a person's message in it and their Stop of its
-answer; the pick on a chat whose environment is gone; each person's read
-mark; what a new chat offers to pick; and a chat's records and live frames
-across its runs.
+"""Chat's chats, on no project (F175.4, F178, F179.1, F180.1, F180.5, F182;
+DB decisions 93 and 94): the list and a chat, as a person reads them; a
+chat's first Send, which makes it, a person's message in it and their Stop of
+its answer; the pick on a chat whose environment is gone; each person's read
+mark, and whether any chat is unread for them; what a new chat offers to
+pick; and a chat's records and live frames across its runs.
 
 A chat is addressed by its own id, never by a run's Session or KubeCoder's
 session (F182.5). Every chat is everyone's (F182.1): access is the API's
@@ -42,6 +42,7 @@ from app.schemas.standalone_chats import (
     StandaloneChatSchema,
     StandaloneChatSendRequestSchema,
     StandaloneChatTurnSchema,
+    StandaloneChatUnreadSchema,
 )
 from app.services.container import ServiceContainer
 from app.services.people_service import PeopleService, initials
@@ -172,6 +173,36 @@ def start_standalone_chat(
         )
     listed = read_service.chat(run_chat_id(db, turn.session_id), person)
     return _chat(listed).model_dump(mode="json"), 201
+
+
+@standalone_chats_bp.route("/unread", methods=["GET"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_200=StandaloneChatUnreadSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def get_standalone_chats_unread(
+    read_service: StandaloneChatReadService = Provide[
+        ServiceContainer.standalone_chat_read_service
+    ],
+    people_service: PeopleService = Provide[ServiceContainer.people_service],
+) -> Any:
+    """Whether any chat is unread for the signed-in person, read over every
+    chat by the rule of a chat's `unread`, for Chat's tab from the page's
+    load. A turn's end and a chat made, told to every person, and the
+    caller's read mark moved, told to their own connections, move it, as
+    `standalone_chat_changed`.
+
+    Returns:
+        200: Whether any chat is unread for the caller
+        401: No one is signed in
+        403: The caller lacks the editor role
+    """
+    unread = read_service.any_unread(people_service.find(caller()))
+    return StandaloneChatUnreadSchema(unread=unread).model_dump(mode="json")
 
 
 @standalone_chats_bp.route("/offer", methods=["GET"])

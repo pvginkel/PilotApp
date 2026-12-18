@@ -218,6 +218,19 @@ class StandaloneChatListSchema(BaseModel):
     more: int = Field(description="How many chats the list holds after the page")
 
 
+class StandaloneChatUnreadSchema(BaseModel):
+    """Whether any chat is unread for the caller, Chat's tab's dot
+    (F175.4)."""
+
+    unread: bool = Field(
+        description=(
+            "Whether any chat is unread for the caller, by the rule of a "
+            "chat's `unread`, over every chat whatever page of the list is "
+            "read; false for a caller who has not chosen a handle"
+        )
+    )
+
+
 class StandaloneChatTurnSchema(BaseModel):
     """A person's message's Turn in a chat."""
 

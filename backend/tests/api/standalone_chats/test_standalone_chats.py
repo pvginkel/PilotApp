@@ -383,6 +383,117 @@ class TestUnread:
         assert (row["id"], row["unread"]) == (str(chat.id), False)
 
 
+class TestAnyUnread:
+    """F175.4: whether any chat is unread for the caller, by the rule of a
+    chat's `unread`, whatever page of the list is read."""
+
+    def test_a_chat_past_the_lists_first_page_marks_it(
+        self, client: FlaskClient, session: DbSession, person: User
+    ) -> None:
+        container = client.application.container
+        oldest = _chat(session, title="The oldest", last=_ago(100))
+        run = _run(session, oldest, at=_ago(100))
+        _turn(container, run, person, "Why?", at=_ago(100), ended=_ago(99))
+        for minutes in range(20):
+            _chat(session, title=f"Newer {minutes}", last=_ago(minutes))
+        _sign_in(client)
+
+        page = client.get(CHATS).get_json()
+        response = client.get(f"{CHATS}/unread")
+
+        assert str(oldest.id) not in {row["id"] for row in page["chats"]}
+        assert response.status_code == 200
+        assert response.get_json() == {"unread": True}
+
+    def test_with_every_chat_read_nothing_is_unread(
+        self, client: FlaskClient, session: DbSession, person: User
+    ) -> None:
+        chat = _chat(session)
+        run = _run(session, chat, at=_ago(30))
+        _turn(
+            client.application.container,
+            run,
+            person,
+            "Why?",
+            at=_ago(30),
+            ended=_ago(10),
+        )
+        session.add(
+            StandaloneChatRead(
+                user_id=person.id, standalone_chat_id=chat.id, read_at=_ago(5)
+            )
+        )
+        session.flush()
+        _sign_in(client)
+
+        assert client.get(f"{CHATS}/unread").get_json() == {"unread": False}
+
+    def test_with_no_mark_it_counts_from_the_senders_first_message(
+        self, client: FlaskClient, session: DbSession, person: User, bea: User
+    ) -> None:
+        container = client.application.container
+        before = _run(session, _chat(session, title="Before"), at=_ago(30))
+        _turn(container, before, bea, "Why?", at=_ago(30), ended=_ago(25))
+        _turn(container, before, person, "And?", at=_ago(20))
+        after = _run(session, _chat(session, title="After"), at=_ago(30))
+        _turn(container, after, bea, "Why?", at=_ago(30), ended=_ago(25))
+        _sign_in(client)
+
+        unread = client.get(f"{CHATS}/unread").get_json()
+        _turn(container, after, person, "And?", at=_ago(20), ended=_ago(15))
+
+        assert unread == {"unread": False}
+        assert client.get(f"{CHATS}/unread").get_json() == {"unread": True}
+
+    def test_it_never_marks_one_who_sent_nothing(
+        self, client: FlaskClient, session: DbSession, person: User, bea: User
+    ) -> None:
+        run = _run(session, _chat(session), at=_ago(30))
+        _turn(
+            client.application.container,
+            run,
+            person,
+            "Why?",
+            at=_ago(30),
+            ended=_ago(5),
+        )
+        _sign_in(client, BEA)
+
+        assert client.get(f"{CHATS}/unread").get_json() == {"unread": False}
+
+    def test_a_caller_with_no_handle_has_none_unread(
+        self, client: FlaskClient, session: DbSession, person: User
+    ) -> None:
+        run = _run(session, _chat(session), at=_ago(30))
+        _turn(
+            client.application.container,
+            run,
+            person,
+            "Why?",
+            at=_ago(30),
+            ended=_ago(5),
+        )
+        _sign_in(client, "subject-new")
+
+        response = client.get(f"{CHATS}/unread")
+
+        assert response.status_code == 200
+        assert response.get_json() == {"unread": False}
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        signed = client.post(
+            "/api/testing/auth/session", json={"subject": "subject-ada", "roles": []}
+        )
+        assert signed.status_code == 201
+
+        assert client.get(f"{CHATS}/unread").status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_client.get(f"{CHATS}/unread").status_code == 401
+
+
 class TestAChat:
     def test_it_reads_the_chat_whoever_started_it(
         self, client: FlaskClient, session: DbSession, person: User, bea: User
