@@ -832,7 +832,7 @@ wrapping, since the link icon and Discuss take the end of its first line.
 
 The engine's side is pinned in `backend/tests/engine/`, the read in
 `tests/services/timeline/` and `TestGetTimeline` (`tests/api/test_projects.py`), the
-writes and the event in `tests/api/test_items.py`, `tests/services/test_item_service.py` and
+writes and the event in `tests/api/test_items.py`, `tests/services/item_service/` and
 `tests/services/test_project_event_service.py`. The browser suites are `frontend/tests/timeline/`,
 with `tests/projects/badge.spec.ts`; `document.spec.ts`, `card.spec.ts` and `settled.spec.ts` pin
 the documents, `fold.spec.ts` the fold, `decision.spec.ts`'s "A one-ask item’s Send" a choice and
