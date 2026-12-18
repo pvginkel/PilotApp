@@ -460,7 +460,7 @@ the retries, Undo, the outage, startup, Undo racing a write, the lock order),
 `TestClarify`), `test_clarification_service.py` and `test_relay_service.py`
 (`TestClarificationRun`), `test_environment_service.py` (the binding) and
 `test_project_event_service.py` (a second connection hears the release); and
-`backend/tests/engine/test_record.py` (`TestRecordServiceRelease`,
+`backend/tests/engine/record/` (`TestRecordServiceRelease`,
 `TestRecordServiceRetryWriteBacks`, `TestResumeMessage`, `TestRecordServiceReleaseLocks`,
 `TestRecordServiceWriteBackOwed`, `TestRecordServiceCancel`) and `test_documents.py`. What is
 Pilot's is pinned in `backend/tests/services/test_working_on.py` (the hold, its hand-back and its

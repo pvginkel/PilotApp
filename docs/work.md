@@ -659,7 +659,7 @@ in `timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (it never 
 show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log.spec.ts`. The
 debrief's notice, its placing and what it carries, its Read and Undo, is pinned in
 `TestRecordServiceDebriefNotice` and `TestRecordServiceDebriefNoticeRead`
-(`backend/tests/engine/test_record.py`), Pilot's lines in `TestRecordServiceWriteNotable` there, the
+(`backend/tests/engine/record/`), Pilot's lines in `TestRecordServiceWriteNotable` there, the
 work items it carries and their stages' times in `TestOfNotice` and `TestStageTimes`
 (`backend/tests/engine/test_debriefs.py`), its read in `TestDebriefNotice` (`timeline/test_timeline_service_debrief.py`),
 and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
