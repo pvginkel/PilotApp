@@ -51,6 +51,41 @@ function reloadHold(queryClient: QueryClient, returning: boolean): 'words' | 'wr
   return !returning && isField(document.activeElement) ? 'focus' : null
 }
 
+/**
+ * A reload owed waits for the first look that finds it takes nothing being typed in: at once,
+ * every second after, and as the tab comes back into view. While it waits, a test event says why.
+ */
+function useOwedReload(isReloadOwed: boolean, queryClient: QueryClient, reloadApp: () => void) {
+  useEffect(() => {
+    if (!isReloadOwed) {
+      return
+    }
+    let held: string | null = null
+    let reloading = false
+    const look = (returning: boolean) => {
+      if (reloading) return
+      const hold = reloadHold(queryClient, returning)
+      if (hold === null) {
+        reloading = true
+        reloadApp()
+      } else if (hold !== held) {
+        held = hold
+        emitTestEvent({ kind: 'ui_state', scope: 'deployment.reload', phase: 'loading', metadata: { held: hold } })
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') look(true)
+    }
+    const timer = window.setInterval(() => look(false), RELOAD_LOOK_MS)
+    document.addEventListener('visibilitychange', onVisible)
+    look(false)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [isReloadOwed, queryClient, reloadApp])
+}
+
 export function DeploymentProvider({ children }: DeploymentProviderProps) {
   const [isNewVersionAvailable, setIsNewVersionAvailable] = useState(false)
   const [isReloadOwed, setIsReloadOwed] = useState(false)
@@ -107,36 +142,7 @@ export function DeploymentProvider({ children }: DeploymentProviderProps) {
     }
   }, [version, currentVersion])
 
-  // A reload owed waits for the first look that finds it takes nothing being typed in: at once,
-  // every second after, and as the tab comes back into view. While it waits, a test event says why.
-  useEffect(() => {
-    if (!isReloadOwed) {
-      return
-    }
-    let held: string | null = null
-    let reloading = false
-    const look = (returning: boolean) => {
-      if (reloading) return
-      const hold = reloadHold(queryClient, returning)
-      if (hold === null) {
-        reloading = true
-        reloadApp()
-      } else if (hold !== held) {
-        held = hold
-        emitTestEvent({ kind: 'ui_state', scope: 'deployment.reload', phase: 'loading', metadata: { held: hold } })
-      }
-    }
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') look(true)
-    }
-    const timer = window.setInterval(() => look(false), RELOAD_LOOK_MS)
-    document.addEventListener('visibilitychange', onVisible)
-    look(false)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [isReloadOwed, queryClient, reloadApp])
+  useOwedReload(isReloadOwed, queryClient, reloadApp)
 
   // Handle window focus to trigger reconnection (production mode or SharedWorker test mode)
   useEffect(() => {
