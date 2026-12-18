@@ -7,15 +7,21 @@
  */
 
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import type { components } from '@/lib/api/generated/types';
+import { patchQueryData } from '@/lib/patch-query';
 
 export type OpenChat = components['schemas']['StandaloneChatSchema.10cbd67'];
 
 const KEY = 'standaloneChat';
+
+/** Writes `patch` over the chat as read, a write's answer, where it is read. */
+export function patchOpenChat(queryClient: QueryClient, chatId: string, patch: Partial<OpenChat>): void {
+  patchQueryData<OpenChat>(queryClient, [KEY, chatId], (chat) => (chat === undefined ? undefined : { ...chat, ...patch }));
+}
 
 export function useOpenChat(chatId: string): { chat: OpenChat | undefined; failed: boolean } {
   const queryClient = useQueryClient();

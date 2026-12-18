@@ -8,8 +8,8 @@
  * the chat as the server made it and its session's name in its environment once the session works
  * on its first turn, which the spec plays through `controller`; `post()` makes one and waits on
  * nothing. A message goes to a chat as a person sends it (POST /api/standalone-chats/<id>/messages),
- * `close()` stops a chat as its close timer does, and `records()` reads its transcript across its
- * runs.
+ * `close()` stops a chat as its close timer does, `get()` reads a chat as the signed-in person
+ * does, and `records()` reads its transcript across its runs.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -42,10 +42,10 @@ export class StandaloneChats {
     return this.made(this.chats.store, { kind: 'pilot', words }, by);
   }
 
-  /** A chat in the environment's `folder`, made by the signed-in person's first Send of `words`, or `by`'s. */
-  async inEnvironment(envId: string, folder: string, words: string, by?: OtherPerson): Promise<Made> {
+  /** A chat in the environment's `folder`, made by the signed-in person's first Send of `words`, or `by`'s, on the model and effort `runsOn` names, else the server's default. */
+  async inEnvironment(envId: string, folder: string, words: string, by?: OtherPerson, runsOn?: Pick<FirstSend, 'model' | 'reasoning_effort'>): Promise<Made> {
     await this.controller.putFile(envId, `${folder}/README.md`, '# Invented\n');
-    return this.made(envId, { kind: 'environment', environment_id: envId, cwd: folder, words }, by);
+    return this.made(envId, { kind: 'environment', environment_id: envId, cwd: folder, words, ...runsOn }, by);
   }
 
   /** A chat made by the signed-in person's first Send, its run's start left to go on as it goes. */
@@ -66,6 +66,13 @@ export class StandaloneChats {
   async close(chatId: string): Promise<void> {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/standalone-chats/${chatId}/close`);
     expect(response.status(), await response.text()).toBe(204);
+  }
+
+  /** The chat as the signed-in person reads it, whether it is unread for them among it. */
+  async get(chatId: string): Promise<StandaloneChat> {
+    const response = await this.page.request.get(`${this.backendUrl}/api/standalone-chats/${chatId}`);
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()) as StandaloneChat;
   }
 
   /** The chat's runs, and its records across them, each with its run. */

@@ -14,16 +14,15 @@
  * The unread dot (F43): the list says whether a reply of Pilot's came after the person last saw the
  * chat to its end, on any device, and the dot stands on the Chat tab, the panel's or the phone's,
  * while it does and this page does not show the chat at its end. Shown there, in a page in view, the chat is
- * marked seen, its answer into the list as read: a reply watched arriving leaves no dot. No other browser hears of
+ * marked seen (use-seen.ts), its answer into the list as read: a reply watched arriving leaves no dot. No other browser hears of
  * the mark; each drops its dot at its next read of the list. Its form events are `chat.read`'s.
  */
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { wallClock } from '@/hooks/use-now';
 import { changedUnshown } from '@/hooks/use-project-events';
-import { useScreenInView } from '@/hooks/use-screens';
 import type { ProjectHead } from '@/hooks/use-projects';
+import { shownAtEnd, useSeen, useShownAtEnd } from '@/hooks/use-seen';
 import {
   useGetProjectsChatModel,
   useGetProjectsChatsByProjectId,
@@ -146,65 +145,30 @@ export function useStopChat(projectId: string) {
 }
 
 /** The projects whose chat this page shows at its end now. */
-const atEnd = new Set<string>();
-const atEndListeners = new Set<() => void>();
-
-function subscribeAtEnd(listener: () => void): () => void {
-  atEndListeners.add(listener);
-  return () => atEndListeners.delete(listener);
-}
-
-function subscribeVisibility(listener: () => void): () => void {
-  document.addEventListener('visibilitychange', listener);
-  return () => document.removeEventListener('visibilitychange', listener);
-}
-
-function setAtEnd(projectId: string, shown: boolean): void {
-  if (shown) atEnd.add(projectId);
-  else atEnd.delete(projectId);
-  atEndListeners.forEach((listener) => listener());
-}
+const PROJECTS_AT_END = shownAtEnd();
 
 /** Whether the unread dot stands on the project's Chat tab. */
 export function useChatDot(projectId: string): boolean {
   const { data } = useGetProjectsChatsByProjectId({ path: { project_id: projectId } }, { refetchOnWindowFocus: 'always' });
-  const shown = useSyncExternalStore(subscribeAtEnd, () => atEnd.has(projectId));
+  const shown = useShownAtEnd(PROJECTS_AT_END, projectId);
   return data?.unread === true && !shown;
 }
 
 /**
- * The project's chat, which this page shows at its end while `atEnd`, marked seen there while the
- * page and its screen are in view (F160.5) whenever the list says a reply is unread; a mark that
- * failed is made again once the chat is shown again.
+ * The project's chat, which this page shows at its end while `atEnd`, seen there whenever the list
+ * says a reply is unread (use-seen.ts), its place into the list as read.
  */
 export function useChatSeen(projectId: string, atEnd: boolean, unread: boolean): void {
   const queryClient = useQueryClient();
-  const visible = useSyncExternalStore(subscribeVisibility, () => document.visibilityState === 'visible');
-  const inView = useScreenInView();
-  const shown = atEnd && visible && inView;
   const { mutateAsync, isPending } = usePutProjectsChatReadByProjectId();
-  const tried = useRef(false);
-  useEffect(() => {
-    if (!shown) return undefined;
-    setAtEnd(projectId, true);
-    return () => setAtEnd(projectId, false);
-  }, [projectId, shown]);
-  useEffect(() => {
-    if (!shown || !unread) {
-      tried.current = false;
-      return;
-    }
-    if (tried.current || isPending) return;
-    tried.current = true;
-    const fields = { project: projectId };
-    trackFormSubmit('chat.read', fields);
-    mutateAsync({ path: { project_id: projectId } }).then(
-      (place) => {
-        trackFormSuccess('chat.read', fields);
-        tried.current = false;
-        patchQueryData<ChatList>(queryClient, chatsOf(projectId), (list) => (list === undefined ? undefined : { ...list, ...place }));
-      },
-      () => trackFormError('chat.read', fields),
-    );
-  }, [projectId, shown, unread, isPending, mutateAsync, queryClient]);
+  useSeen(projectId, atEnd, unread, {
+    shown: PROJECTS_AT_END,
+    form: 'chat.read',
+    fields: { project: projectId },
+    mark: () =>
+      mutateAsync({ path: { project_id: projectId } }).then((place) =>
+        patchQueryData<ChatList>(queryClient, chatsOf(projectId), (list) => (list === undefined ? undefined : { ...list, ...place })),
+      ),
+    pending: isPending,
+  });
 }

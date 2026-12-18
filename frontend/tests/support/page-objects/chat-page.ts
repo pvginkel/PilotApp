@@ -74,10 +74,16 @@ export class ChatPage {
   /** Create project's question, the app's one question under its button: its act Create project and Cancel. */
   readonly createAsk: ReturnType<typeof askOf>;
 
+  /** The id its form events start with, and the scope its pinning's events take. */
+  private readonly forms: string;
+  private readonly scope: string;
+
   constructor(
     private readonly page: Page,
     home: 'panel' | 'feed' | 'chats' = 'panel',
   ) {
+    this.forms = home === 'chats' ? 'chats' : 'chat';
+    this.scope = home === 'chats' ? 'chats.chat' : 'chat';
     const panel = page.getByTestId('panel');
     this.tab = panel.getByTestId('panel.tab.chat');
     this.tabDot = this.tab.getByTestId('panel.tab.chat.unread');
@@ -180,7 +186,12 @@ export class ChatPage {
 
   /** The server's next answer taking the composer's `send` or `stop`, or the chat marked seen at its end (`read`), as the browser has it. */
   acted(act: 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
-    return waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === `chat.${act}` && event.phase === 'success');
+    return waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === `${this.forms}.${act}` && event.phase === 'success');
+  }
+
+  /** The server's next refusal of the composer's `send` or `stop`, or of the chat's mark seen (`read`), as the browser has it. */
+  refused(act: 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
+    return waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === `${this.forms}.${act}` && event.phase === 'error');
   }
 
   /** The next read of the tab's list of chats, done. */
@@ -203,7 +214,7 @@ export class ChatPage {
 
   /** The next change of the transcript's pinning to its end. */
   sticky(stuck: boolean): Promise<UiStateTestEvent> {
-    return waitTestEvent<UiStateTestEvent>(this.page, 'ui_state', (event) => event.scope === 'chat.sticky' && event.metadata?.stuck === stuck);
+    return waitTestEvent<UiStateTestEvent>(this.page, 'ui_state', (event) => event.scope === `${this.scope}.sticky` && event.metadata?.stuck === stuck);
   }
 
   /**

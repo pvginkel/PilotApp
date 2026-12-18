@@ -10,11 +10,12 @@
  */
 
 import { useEffect } from 'react';
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useSseContext } from '@/contexts/sse-context';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import type { components } from '@/lib/api/generated/types';
+import { patchQueryData } from '@/lib/patch-query';
 import { useListLoadingInstrumentation } from '@/lib/test/query-instrumentation';
 
 type ChatPage = components['schemas']['StandaloneChatListSchema.10cbd67'];
@@ -24,6 +25,17 @@ const LIST = 'standaloneChatList';
 const PAGE = 20;
 /** The server's events that move what a row shows. */
 const MOVED = ['standalone_chat_changed', 'fleet_changed'];
+
+/** Writes `patch` over the chat's row in every page read, a write's answer, leaving each as stale as it was. */
+export function patchListedChat(queryClient: QueryClient, chatId: string, patch: Partial<ListedChat>): void {
+  for (const [queryKey] of queryClient.getQueriesData({ queryKey: [LIST] })) {
+    patchQueryData<InfiniteData<ChatPage>>(queryClient, queryKey, (data) =>
+      data === undefined
+        ? undefined
+        : { ...data, pages: data.pages.map((page) => ({ ...page, chats: page.chats.map((chat) => (chat.id === chatId ? { ...chat, ...patch } : chat)) })) },
+    );
+  }
+}
 
 export interface ChatList {
   /** The chats the pages read hold, in the list's order; undefined until the first read lands. */

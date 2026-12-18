@@ -15,6 +15,12 @@
  * person's message and the reply to it coming to them as to the sender, and the column sticks to
  * its end while a reply grows (use-sticky-bottom.ts). Nothing stands in it until the chat and its
  * transcript are first read, and "The chat did not load." while the latest read of either failed.
+ *
+ * Its composer (`ChatComposer`, F178.6) lies over the column's foot once the chat is read. A
+ * message sent from it stands at the transcript's end from its Send, in the latest run while that
+ * is open, else after the last run, where it opens the next, until its record takes its place
+ * (use-stand-ins.ts), and takes the column back to its end. Shown at its end, the page visible and
+ * Chat's screen in view, the chat is seen (F178.5; use-chat-acts.ts).
  */
 
 import { useMemo, useRef } from 'react';
@@ -22,12 +28,16 @@ import { ChatColumn } from '@/components/chat/chat-column';
 import { ChatRecords } from '@/components/chat/chat-section';
 import { CLAUDE, PILOT } from '@/components/chat/party';
 import { chatPeople, type ChatPeople } from '@/components/chat/people';
+import { StandIns } from '@/components/chat/person-message';
+import { ChatComposer } from '@/components/chats/chat-composer';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { useSseContext } from '@/contexts/sse-context';
+import { chatComposerKey, useChatSeen } from '@/hooks/use-chat-acts';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
 import { useFleet } from '@/hooks/use-fleet';
 import { useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
 import { usePerson } from '@/hooks/use-self';
+import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import { dayKey } from '@/lib/chat/format';
 import type { ChatRecord } from '@/lib/chat/records';
@@ -60,9 +70,12 @@ export function ChatConversation({ chatId }: { chatId: string }) {
   const person = usePerson();
   const members = chat?.people ?? NO_PEOPLE;
   const people = useMemo(() => chatPeople(person, members), [person, members]);
+  const standIns = useStandIns(chatComposerKey(chatId));
   const container = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
-  useStickyBottom(container, wrapper, 'chats.chat');
+  const { stick, stuck } = useStickyBottom(container, wrapper, 'chats.chat');
+  const shown = chat !== undefined && transcript.read && !failed && !transcript.failed;
+  useChatSeen(chatId, shown && stuck, chat?.unread === true);
   const { isConnected } = useSseContext();
   useUiStateInstrumentation('chats.chat', {
     isLoading: transcript.status !== 'open',
@@ -70,13 +83,20 @@ export function ChatConversation({ chatId }: { chatId: string }) {
   });
 
   return (
-    <ChatColumn home="feed" covered={false} container={container} wrapper={wrapper} composer={null} testId="chats.chat">
+    <ChatColumn
+      home="feed"
+      covered={false}
+      container={container}
+      wrapper={wrapper}
+      composer={chat === undefined ? null : <ChatComposer chat={chat} onSent={stick} />}
+      testId="chats.chat"
+    >
       {failed || transcript.failed ? (
         <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
           The chat did not load.
         </p>
       ) : (
-        chat !== undefined && transcript.read && <Runs chat={chat} transcript={transcript} people={people} />
+        chat !== undefined && transcript.read && <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />
       )}
     </ChatColumn>
   );
@@ -86,32 +106,49 @@ interface RunsProps {
   chat: OpenChat;
   transcript: ChatTranscript;
   people: ChatPeople;
+  /** The messages sent from this page that no record shows yet. */
+  standIns: readonly StandIn[];
 }
 
-/** Each run's records in order, the day of the last message before it carried over. */
-function Runs({ chat, transcript, people }: RunsProps) {
+/**
+ * Each run's records in order, the day of the last message before it carried over; the messages
+ * standing from their Send in the latest run while it is open, else after the last run.
+ */
+function Runs({ chat, transcript, people, standIns }: RunsProps) {
   const party = chat.kind === 'pilot' ? PILOT : CLAUDE;
   const { runs, streams } = transcript;
-  let dayBefore: string | null = null;
-  return runs.map((run, index) => {
-    const stream = streams[run.id]!;
-    const before = dayBefore;
-    dayBefore = lastDay(stream.records) ?? dayBefore;
-    // The latest run is the one open, if any is: its party answers while the chat says so.
-    const answering = index === runs.length - 1 && run.closed_at === null && chat.answering;
-    return (
-      <ChatRecords
-        key={run.id}
-        chat={{ id: run.id, answering, closed_at: run.closed_at }}
-        stream={stream}
-        party={party}
-        closed="stopped"
-        people={people}
-        dayBefore={before}
-        resumed={run.resumes ? run.opened_at : undefined}
-      />
-    );
-  });
+  // A message goes to the latest run while it is open, and opens the next otherwise.
+  const latest = runs.at(-1);
+  const opens = latest === undefined || latest.closed_at !== null;
+  // The day of the last message before each run, and after the last.
+  const before: (string | null)[] = [];
+  let day: string | null = null;
+  for (const run of runs) {
+    before.push(day);
+    day = lastDay(streams[run.id]!.records) ?? day;
+  }
+  return (
+    <>
+      {runs.map((run, index) => {
+        // The latest run is the one open, if any is: its party answers while the chat says so.
+        const open = run === latest && !opens;
+        return (
+          <ChatRecords
+            key={run.id}
+            chat={{ id: run.id, answering: open && chat.answering, closed_at: run.closed_at }}
+            stream={streams[run.id]!}
+            party={party}
+            closed="stopped"
+            people={people}
+            dayBefore={before[index]}
+            resumed={run.resumes ? run.opened_at : undefined}
+            standIns={open ? standIns : undefined}
+          />
+        );
+      })}
+      {opens && <StandIns standIns={standIns} people={people} after={day} />}
+    </>
+  );
 }
 
 /** The day of a run's last message, by `dayKey`; none where it has none. */

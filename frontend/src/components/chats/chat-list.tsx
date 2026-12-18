@@ -19,10 +19,14 @@
  * of their first message, each one's name their tooltip. Under the title, muted, where the chat runs
  * (`ChatWhere`), its environment named as the fleet has it now, and at its right, under the people,
  * the time of its last message: the clock today, the weekday within the week, the day and the month
- * beyond, the full stamp its tooltip.
+ * beyond, the full stamp its tooltip. The unread dot stands while the server says the chat holds a
+ * reply the person has not seen and this page does not show it at its end (F178.5;
+ * use-chat-acts.ts). Where a move of the rows moves the open chat's row, a message to it or to
+ * another chat, the list scrolls as little as keeps it in view; a change of the find text is no
+ * move.
  */
 
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus, Search } from 'lucide-react';
 import { ChatWhere } from '@/components/chats/chat-where';
@@ -30,6 +34,7 @@ import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { Avatar } from '@/components/shared/avatar';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { Time } from '@/components/shared/time';
+import { useChatRowDot } from '@/hooks/use-chat-acts';
 import { useChatList, type ChatList as Chats, type ListedChat } from '@/hooks/use-chat-list';
 import { useFleet } from '@/hooks/use-fleet';
 import { useToday } from '@/hooks/use-today';
@@ -109,18 +114,26 @@ export function ChatList({ open, newChat, environments, picking, popup, onNewCha
             <KubeCoderIcon />
           </button>
         </div>
-        <Rows list={list} open={open} />
+        <Rows list={list} open={open} pane={pane} />
       </div>
       <ScrollBar view={pane} testId="chats.list.scrollbar" />
     </aside>
   );
 }
 
-function Rows({ list, open }: { list: Chats; open: string | null }) {
+interface RowsProps {
+  list: Chats;
+  open: string | null;
+  /** The pane the rows scroll in. */
+  pane: RefObject<HTMLDivElement | null>;
+}
+
+function Rows({ list, open, pane }: RowsProps) {
   const today = useToday();
   const fleet = useFleet();
   const router = useRouter();
   const href = useRouterState({ select: (state) => state.location.href });
+  useOpenRowInView(list, open, pane);
   const go = (event: MouseEvent, chatId: string) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -164,6 +177,22 @@ function Rows({ list, open }: { list: Chats; open: string | null }) {
   );
 }
 
+/** Where a move of the rows moved the open chat's row, scrolls the pane as little as keeps it in view. */
+function useOpenRowInView(list: Chats, open: string | null, pane: RefObject<HTMLDivElement | null>): void {
+  const at = list.chats?.findIndex((chat) => chat.id === open) ?? -1;
+  const was = useRef({ open, found: list.found, at });
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = { open, found: list.found, at };
+    if (at < 0 || before.at === at || before.open !== open || before.found !== list.found) return;
+    const view = pane.current!;
+    const row = view.querySelector(`[data-chat-id="${open}"]`)!.getBoundingClientRect();
+    const frame = view.getBoundingClientRect();
+    if (row.top < frame.top) view.scrollBy({ top: row.top - frame.top });
+    else if (row.bottom > frame.bottom) view.scrollBy({ top: row.bottom - frame.bottom });
+  }, [open, list.found, at, pane]);
+}
+
 interface ChatRowProps {
   chat: ListedChat;
   href: string;
@@ -176,6 +205,7 @@ interface ChatRowProps {
 
 function ChatRow({ chat, href, open, onOpen, fleet, today }: ChatRowProps) {
   const mark = chatStatusMark(chat.running);
+  const unread = useChatRowDot(chat.id, chat.unread);
   const Icon = mark.icon;
   return (
     <a
@@ -199,7 +229,7 @@ function ChatRow({ chat, href, open, onOpen, fleet, today }: ChatRowProps) {
         <span className="cl-title" title={chat.title} data-testid="chats.list.row.title">
           {chat.title}
         </span>
-        {chat.unread && <span className="unread" role="img" aria-label="Unread reply" data-testid="chats.list.row.unread" />}
+        {unread && <span className="unread" role="img" aria-label="Unread reply" data-testid="chats.list.row.unread" />}
         <span className="cl-people" role="group" aria-label="Who is in this chat" data-testid="chats.list.row.people">
           {chat.people.map((person) => (
             <Avatar key={person.handle} who={{ name: person.name, initials: person.initials, slot: person.avatar_slot }} size="xs" />
