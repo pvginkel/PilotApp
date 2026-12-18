@@ -133,6 +133,20 @@ function retainTaskEventBuffer(addEventListener: AddEventListener): () => void {
   };
 }
 
+/** Tell a test what the task did, in test mode alone. */
+function emitTaskTestEvent(phase: SseTestEvent['phase'], event: string, data: unknown): void {
+  if (isTestMode()) {
+    const payload: Omit<SseTestEvent, 'timestamp'> = {
+      kind: 'sse',
+      streamId: 'task',
+      phase,
+      event,
+      data,
+    };
+    emitTestEvent(payload);
+  }
+}
+
 export function useSSETask<T = unknown>(options: UseSSETaskOptions = {}): UseSSETaskReturn<T> {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,16 +181,7 @@ export function useSSETask<T = unknown>(options: UseSSETaskOptions = {}): UseSSE
   const processEvent = useCallback((taskId: string, parsedEvent: SSEEvent) => {
     switch (parsedEvent.event_type) {
       case 'task_started': {
-        if (isTestMode()) {
-          const payload: Omit<SseTestEvent, 'timestamp'> = {
-            kind: 'sse',
-            streamId: 'task',
-            phase: 'message',
-            event: 'task_started',
-            data: { taskId },
-          };
-          emitTestEvent(payload);
-        }
+        emitTaskTestEvent('message', 'task_started', { taskId });
         break;
       }
 
@@ -190,16 +195,7 @@ export function useSSETask<T = unknown>(options: UseSSETaskOptions = {}): UseSSE
         setProgress(progressData);
         onProgress?.(progressData.message, progressData.percentage, progressData.data);
 
-        if (isTestMode()) {
-          const payload: Omit<SseTestEvent, 'timestamp'> = {
-            kind: 'sse',
-            streamId: 'task',
-            phase: 'message',
-            event: 'progress_update',
-            data: { taskId, ...progressData },
-          };
-          emitTestEvent(payload);
-        }
+        emitTaskTestEvent('message', 'progress_update', { taskId, ...progressData });
         break;
       }
 
@@ -209,31 +205,13 @@ export function useSSETask<T = unknown>(options: UseSSETaskOptions = {}): UseSSE
           setResult(data as T);
           onResult?.(data as T);
 
-          if (isTestMode()) {
-            const payload: Omit<SseTestEvent, 'timestamp'> = {
-              kind: 'sse',
-              streamId: 'task',
-              phase: 'message',
-              event: 'task_completed',
-              data: { taskId, success: true },
-            };
-            emitTestEvent(payload);
-          }
+          emitTaskTestEvent('message', 'task_completed', { taskId, success: true });
         } else {
           const errorMessage = data?.error_message || 'Task failed';
           setError(errorMessage);
           onError?.(errorMessage);
 
-          if (isTestMode()) {
-            const payload: Omit<SseTestEvent, 'timestamp'> = {
-              kind: 'sse',
-              streamId: 'task',
-              phase: 'error',
-              event: 'task_completed',
-              data: { taskId, success: false, error: errorMessage },
-            };
-            emitTestEvent(payload);
-          }
+          emitTaskTestEvent('error', 'task_completed', { taskId, success: false, error: errorMessage });
         }
         unsubscribe();
         break;
@@ -245,16 +223,7 @@ export function useSSETask<T = unknown>(options: UseSSETaskOptions = {}): UseSSE
         setError(errorMessage);
         onError?.(errorMessage, errorCode);
 
-        if (isTestMode()) {
-          const payload: Omit<SseTestEvent, 'timestamp'> = {
-            kind: 'sse',
-            streamId: 'task',
-            phase: 'error',
-            event: 'task_failed',
-            data: { taskId, error: errorMessage, code: errorCode },
-          };
-          emitTestEvent(payload);
-        }
+        emitTaskTestEvent('error', 'task_failed', { taskId, error: errorMessage, code: errorCode });
 
         unsubscribe();
         break;
@@ -274,16 +243,7 @@ export function useSSETask<T = unknown>(options: UseSSETaskOptions = {}): UseSSE
     currentTaskIdRef.current = taskId;
 
     // Emit test event for subscription start
-    if (isTestMode()) {
-      const payload: Omit<SseTestEvent, 'timestamp'> = {
-        kind: 'sse',
-        streamId: 'task',
-        phase: 'open',
-        event: 'task_subscription',
-        data: { taskId },
-      };
-      emitTestEvent(payload);
-    }
+    emitTaskTestEvent('open', 'task_subscription', { taskId });
 
     // Replay any buffered events for this task
     const buffer = taskEventBuffer.get(taskId);
