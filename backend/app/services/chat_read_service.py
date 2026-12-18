@@ -1,8 +1,9 @@
 """A project's chats as a person reads them (F40.3, F43; DB Chat, Chat Read,
 decision 13, assertion 158): the list, the definition chat first, each chat's
-records read through the records route as any Session's are; and a person's
-place in the project's chat, one per person and project, written once they
-have seen it to its end, with whether a reply of Pilot's came after it.
+records read through the records route as any Session's are; what the chat a
+message goes to runs on (F44.2); and a person's place in the project's chat,
+one per person and project, written once they have seen it to its end, with
+whether a reply of Pilot's came after it.
 
 A reply is Pilot's text in a chat, the main thread's `assistant` text blocks
 `chat.md` shows (`pilot_text`), at the time its record was written. Chat Read
@@ -19,7 +20,8 @@ from sqlalchemy.orm import Session
 
 from app.engine.views import ListedChat, pilot_text, project_chats
 from app.exceptions import RecordNotFoundException
-from app.models import ChatRead, Project, User
+from app.models import Chat, ChatRead, Project, User
+from app.models import Session as AgentSession
 from app.models.reference import RecordKind
 from app.services.session_record_service import read_records
 from app.services.session_start_stops import STOPPABLE
@@ -45,10 +47,20 @@ class ReadPlace:
 
 
 @dataclass(frozen=True)
+class RunsOn:
+    """The model and the effort a chat runs on."""
+
+    model: str
+    reasoning_effort: str
+
+
+@dataclass(frozen=True)
 class ChatList:
-    """A project's chats in their order, and the reader's place in them."""
+    """A project's chats in their order, what a message to the project's
+    chat runs on, and the reader's place in them."""
 
     chats: list[ListedChat]
+    runs_on: RunsOn
     place: ReadPlace
 
 
@@ -56,13 +68,19 @@ class ChatReadService:
     """Reads a project's chats and writes a person's place in them, in the
     caller's transaction."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(
+        self, db: Session, brain_model: str, brain_reasoning_effort: str
+    ) -> None:
+        """Read the chats, a chat a message opens running on `brain_model`
+        at `brain_reasoning_effort`, the brain's as deployed (F139)."""
         self.db = db
+        self.brain = RunsOn(brain_model, brain_reasoning_effort)
 
     def chats(self, project_id: uuid.UUID, reader: User | None) -> ChatList:
         """The project's chats, the definition chat first where one exists,
-        then the project's chats in the order they opened; and `reader`'s
-        place in them, none for a caller who is not a person yet.
+        then the project's chats in the order they opened; what a message to
+        the project's chat runs on (`runs_on`); and `reader`'s place in them,
+        none for a caller who is not a person yet.
 
         Raises:
             RecordNotFoundException: No project has the id
@@ -76,8 +94,26 @@ class ChatReadService:
                 )
             )
         return ChatList(
-            project_chats(self.db, project_id), self._place(project_id, read_at)
+            project_chats(self.db, project_id),
+            self.runs_on(project_id),
+            self._place(project_id, read_at),
         )
+
+    def runs_on(self, project_id: uuid.UUID) -> RunsOn:
+        """What a message to the project's chat runs on: its open chat's
+        model and effort, fixed when it opened; the brain's as deployed while
+        none is open, the chat the message opens taking them."""
+        row = self.db.execute(
+            select(AgentSession.model, AgentSession.reasoning_effort)
+            .join(Chat, Chat.id == AgentSession.id)
+            .where(Chat.project_id == project_id, Chat.closed_at.is_(None))
+        ).one_or_none()
+        if row is None:
+            return self.brain
+        model, reasoning_effort = row
+        # A chat opens on the brain's model and effort (`ChatService`).
+        assert model is not None and reasoning_effort is not None
+        return RunsOn(model, reasoning_effort)
 
     def read(self, project_id: uuid.UUID, person: User) -> ReadPlace:
         """`person` saw the project's chat to its end now: their Chat Read

@@ -1,7 +1,7 @@
 """A person's message to a project's brain (F38.3, F130; design 3 §5.3): a
 turn of the project's open chat, or the chat started with it in the store;
-Pilot's answer in it stopped (F44); and the project's chats as a person reads
-them, with their place in them (F40.3, F43).
+Pilot's answer in it stopped (F44); the project's chats as a person reads
+them, with their place in them (F40.3, F43); and what a chat runs on (F44.2).
 
 Access is the API's `editor` gate.
 """
@@ -21,11 +21,12 @@ from app.schemas.chats import (
     ChatListSchema,
     ChatMessageRequestSchema,
     ChatReadSchema,
+    ChatRunsOnSchema,
     ChatSchema,
     ChatTurnSchema,
 )
 from app.schemas.common import ApiErrorResponseSchema
-from app.services.chat_read_service import ChatReadService, answering
+from app.services.chat_read_service import ChatReadService, RunsOn, answering
 from app.services.chat_service import ChatService
 from app.services.container import ServiceContainer
 from app.services.people_service import PeopleService
@@ -138,9 +139,9 @@ def list_chats(
 ) -> Any:
     """Read the project's chats, the definition chat first where one exists,
     then the project's chats in the order they opened, each open or closed
-    with its cause; and the caller's place in them, whether a reply of
-    Pilot's came after they last saw the chat to its end. A chat's records
-    are its session's.
+    with its cause; what a message to the project's chat runs on; and the
+    caller's place in them, whether a reply of Pilot's came after they last
+    saw the chat to its end. A chat's records are its session's.
 
     Returns:
         200: The project's chats and the caller's place in them
@@ -151,9 +152,33 @@ def list_chats(
     listed = chat_read_service.chats(project_id, people_service.find(caller()))
     return ChatListSchema(
         chats=[_chat(entry) for entry in listed.chats],
+        runs_on=_runs_on(listed.runs_on),
         read_at=listed.place.read_at,
         unread=listed.place.unread,
     ).model_dump(mode="json")
+
+
+@chats_bp.route("/chat-model", methods=["GET"])
+@api.validate(
+    resp=SpectreeResponse(
+        HTTP_200=ChatRunsOnSchema,
+        HTTP_401=ApiErrorResponseSchema,
+        HTTP_403=ApiErrorResponseSchema,
+    ),
+)
+@inject
+def get_chat_model(
+    chat_read_service: ChatReadService = Provide[ServiceContainer.chat_read_service],
+) -> Any:
+    """Read what a chat a message opens runs on, a new project's first
+    message's among them: the brain's model and effort as deployed (F139).
+
+    Returns:
+        200: The model and the effort
+        401: No one is signed in
+        403: The caller lacks the editor role
+    """
+    return _runs_on(chat_read_service.brain).model_dump(mode="json")
 
 
 @chats_bp.route("/<uuid:project_id>/chat/read", methods=["PUT"])
@@ -199,4 +224,10 @@ def _chat(entry: ListedChat) -> ChatSchema:
         closed_at=entry.chat.closed_at,
         close_cause=entry.chat.close_cause_code,
         answering=answering(entry),
+    )
+
+
+def _runs_on(runs_on: RunsOn) -> ChatRunsOnSchema:
+    return ChatRunsOnSchema(
+        model=runs_on.model, reasoning_effort=runs_on.reasoning_effort
     )

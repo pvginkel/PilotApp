@@ -99,12 +99,27 @@ class ChatReadSchema(BaseModel):
     )
 
 
+class ChatRunsOnSchema(BaseModel):
+    """The model and the effort a chat runs on (F44.2)."""
+
+    model: str = Field(description="The model", examples=["opus"])
+    reasoning_effort: str = Field(description="The effort", examples=["xhigh"])
+
+
 class ChatListSchema(ChatReadSchema):
-    """A project's chats, and the caller's place in them."""
+    """A project's chats, what a message to its chat runs on, and the
+    caller's place in them."""
 
     chats: list[ChatSchema] = Field(
         description=(
             "The project's chats: the definition chat first where one exists, "
             "then the project's chats in the order they opened, the latest last"
+        )
+    )
+    runs_on: ChatRunsOnSchema = Field(
+        description=(
+            "What a message to the project's chat runs on: its open chat's "
+            "model and effort, fixed when it opened; the brain's as deployed "
+            "while none is open, the chat the message opens taking them"
         )
     )

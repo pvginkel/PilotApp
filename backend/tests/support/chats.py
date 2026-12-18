@@ -29,12 +29,15 @@ def open_chat(
     kind: ChatKind = ChatKind.PROJECT,
     opened_at: datetime | None = None,
 ) -> models.Session:
-    """A chat of `project`, its Session in the store, idle, opened at
-    `opened_at`, the database's now by default."""
+    """A chat of `project`, its Session in the store on the brain's model
+    and effort, idle, opened at `opened_at`, the database's now by
+    default."""
     run = models.Session(
         project_id=project.id,
         kind_code="chat",
         cwd="/work/PilotProjects",
+        model="opus",
+        reasoning_effort="xhigh",
         token_hash=uuid.uuid4().hex * 2,
         state_code=SessionState.IDLE,
     )

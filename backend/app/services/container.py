@@ -685,7 +685,12 @@ class ServiceContainer(ProcessLayer):
 
     # A project's chats as a person reads them, and their place in them (F40.3,
     # F43)
-    chat_read_service = providers.Factory(ChatReadService, db=ProcessLayer.db_session)
+    chat_read_service = providers.Factory(
+        ChatReadService,
+        db=ProcessLayer.db_session,
+        brain_model=ProcessLayer.app_config.provided.brain_model,
+        brain_reasoning_effort=ProcessLayer.app_config.provided.brain_reasoning_effort,
+    )
     # A person's message to a project's brain: its chat, started in the store
     # with its brief when none is open (design 3 §5.3, §12)
     chat_service = providers.Factory(

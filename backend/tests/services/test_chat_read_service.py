@@ -1,6 +1,6 @@
 """A project's chats as a person reads them, whether Pilot is answering in
-one, and their place in them (F40.3, F43, F44; DB Chat, Chat Read, decision
-13, assertion 158; V07, V09)."""
+one, what a message to it runs on, and their place in them (F40.3, F43, F44,
+F44.2; DB Chat, Chat Read, decision 13, assertion 158; V07, V09)."""
 
 import uuid
 from datetime import datetime, timedelta
@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session as DbSession
 from app.exceptions import RecordNotFoundException
 from app.models import ChatRead, Project, User
 from app.models.reference import ChatKind, CloseCause, SessionState, UserKind
-from app.services.chat_read_service import ChatReadService, ReadPlace, answering
+from app.services.chat_read_service import (
+    ChatReadService,
+    ReadPlace,
+    RunsOn,
+    answering,
+)
 from app.services.container import ServiceContainer
 from tests.support.chats import ChatWriter, close_chat, open_chat
 
@@ -266,6 +271,42 @@ class TestAnswering:
         assert answering(listed) is (
             state in (SessionState.HELD, SessionState.STARTING, SessionState.RUNNING)
         )
+
+
+class TestRunsOn:
+    """What a message to the project's chat runs on (F44.2)."""
+
+    def test_the_open_chats_own_fixed_when_it_opened(
+        self, session: DbSession, reads: ChatReadService, project: Project
+    ) -> None:
+        run = open_chat(session, project)
+        run.model, run.reasoning_effort = "sonnet", "high"
+        session.flush()
+
+        assert reads.runs_on(project.id) == RunsOn("sonnet", "high")
+        assert reads.chats(project.id, None).runs_on == RunsOn("sonnet", "high")
+
+    def test_with_no_chat_the_brains_as_deployed(
+        self, session: DbSession, project: Project
+    ) -> None:
+        reads = ChatReadService(session, "fable", "max")
+
+        assert reads.runs_on(project.id) == RunsOn("fable", "max")
+
+    def test_with_every_chat_closed_the_brains_the_next_chat_takes(
+        self, session: DbSession, project: Project
+    ) -> None:
+        run = open_chat(session, project)
+        run.model, run.reasoning_effort = "sonnet", "high"
+        close_chat(session, run, _now(session), CloseCause.TIMEOUT)
+        reads = ChatReadService(session, "fable", "max")
+
+        assert reads.runs_on(project.id) == RunsOn("fable", "max")
+
+    def test_the_brains_is_the_containers_configured(
+        self, reads: ChatReadService
+    ) -> None:
+        assert reads.brain == RunsOn("opus", "xhigh")
 
 
 class TestRead:

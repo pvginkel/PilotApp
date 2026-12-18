@@ -5,7 +5,7 @@ them and whether Pilot is answering (F40.3, F43; V09)."""
 
 import uuid
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from dependency_injector import providers
@@ -24,6 +24,7 @@ from app.models.reference import (
     UserKind,
 )
 from app.services.chat_close_service import ChatCloseService
+from app.services.chat_read_service import ChatReadService
 from app.services.container import ServiceContainer
 from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import EnvironmentService
@@ -555,8 +556,43 @@ class TestListChats:
                     "answering": False,
                 },
             ],
+            "runs_on": {"model": "opus", "reasoning_effort": "xhigh"},
             "read_at": None,
             "unread": True,
+        }
+
+    def test_a_message_runs_on_the_open_chats_model_and_effort(
+        self, client: FlaskClient, session: DbSession, opened: Project, person: User
+    ) -> None:
+        """Fixed when the chat opened, whatever the brain's is now."""
+        chat = open_chat(session, opened)
+        chat.model, chat.reasoning_effort = "sonnet", "high"
+        session.flush()
+        _sign_in(client)
+
+        response = client.get(_chats(opened.id))
+
+        assert response.status_code == 200
+        assert response.get_json()["runs_on"] == {
+            "model": "sonnet",
+            "reasoning_effort": "high",
+        }
+
+    def test_with_no_chat_open_a_message_runs_on_the_brains(
+        self, client: FlaskClient, session: DbSession, opened: Project, person: User
+    ) -> None:
+        """The chat the message opens takes the brain's as deployed."""
+        chat = open_chat(session, opened)
+        chat.model, chat.reasoning_effort = "sonnet", "high"
+        close_chat(session, chat, datetime.now(UTC), CloseCause.TIMEOUT)
+        _sign_in(client)
+
+        response = client.get(_chats(opened.id))
+
+        assert response.status_code == 200
+        assert response.get_json()["runs_on"] == {
+            "model": "opus",
+            "reasoning_effort": "xhigh",
         }
 
     def test_a_drafts_definition_chat_reads_as_a_projects_chats_do(
@@ -694,6 +730,40 @@ class TestListChats:
         self, oidc_client: FlaskClient
     ) -> None:
         assert oidc_client.get(_chats(uuid.uuid4())).status_code == 401
+
+
+class TestGetChatModel:
+    def test_it_answers_the_brains_model_and_effort_as_deployed(
+        self, client: FlaskClient, container: ServiceContainer
+    ) -> None:
+        """What a new project's first message runs on (F44.2)."""
+        container.chat_read_service.override(
+            providers.Factory(
+                ChatReadService,
+                db=container.db_session,
+                brain_model="sonnet",
+                brain_reasoning_effort="high",
+            )
+        )
+        _sign_in(client)
+
+        try:
+            response = client.get("/api/projects/chat-model")
+        finally:
+            container.chat_read_service.reset_last_overriding()
+
+        assert response.status_code == 200
+        assert response.get_json() == {"model": "sonnet", "reasoning_effort": "high"}
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        _sign_in(client, roles=())
+
+        assert client.get("/api/projects/chat-model").status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_client.get("/api/projects/chat-model").status_code == 401
 
 
 class TestReadChat:
