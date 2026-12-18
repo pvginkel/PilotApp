@@ -463,7 +463,7 @@ the retries, Undo, the outage, startup, Undo racing a write, the lock order),
 `backend/tests/engine/record/` (`TestRecordServiceRelease`,
 `TestRecordServiceRetryWriteBacks`, `TestResumeMessage`, `TestRecordServiceReleaseLocks`,
 `TestRecordServiceWriteBackOwed`, `TestRecordServiceCancel`) and `documents/`. What is
-Pilot's is pinned in `backend/tests/services/test_working_on.py` (the hold, its hand-back and its
+Pilot's is pinned in `backend/tests/services/working_on/` (the hold, its hand-back and its
 end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on records built by `Camp`
 (`backend/tests/support/working_on.py`); when an ask became the person's in `test_handing.py`, at
 each move's own test (`TestHandedAt` in `test_session_start_service.py`, and in
