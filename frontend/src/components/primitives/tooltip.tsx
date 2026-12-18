@@ -65,10 +65,20 @@ export const Tooltip: React.FC<TooltipProps> = ({
       }
     }, [enabled, tooltip]);
 
+    // A disabled tooltip, no tooltip and title mode on an enabled child each return the
+    // child itself from Tooltip's root, so React keeps the child, its focus and its state,
+    // across a switch among them.
+    if (!enabled) {
+      return children;
+    }
+
     // Title mode: Use native title attribute (lightweight)
     if (title && !content) {
+      if (!isChildDisabled) {
+        return withTitle(children, title, testId);
+      }
       return (
-        <TitleTooltip title={title} enabled={enabled} isChildDisabled={isChildDisabled} testId={testId}>
+        <TitleTooltip title={title} testId={testId}>
           {children}
         </TitleTooltip>
       );
@@ -97,43 +107,37 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
 Tooltip.displayName = 'Tooltip';
 
-interface TitleTooltipProps {
-  children: React.ReactElement;
-  title: string;
-  enabled: boolean;
-  isChildDisabled: boolean;
-  testId?: string;
-}
-
-/** Title mode: the native title attribute, on a wrapper where the child is disabled. */
-function TitleTooltip({ children, title, enabled, isChildDisabled, testId }: TitleTooltipProps) {
-  if (!enabled) {
-    return children;
-  }
-
-  if (isChildDisabled) {
-    // Wrapper pattern for disabled elements
-    return (
-      <div
-        className="inline-flex cursor-not-allowed"
-        tabIndex={0}
-        title={title}
-        data-testid={testId}
-      >
-        {React.cloneElement(children as React.ReactElement<any>, {
-          className: cn((children as React.ReactElement<any>).props?.className, 'pointer-events-none'),
-        })}
-      </div>
-    );
-  }
-
-  // For enabled elements, just add title to the child. Inject data-testid
-  // only when testId is set: cloneElement would otherwise overwrite the
-  // child's own data-testid with undefined.
+/** Title mode on an enabled child: the child itself, with the native title attribute. */
+function withTitle(children: React.ReactElement, title: string, testId?: string) {
+  // Inject data-testid only when testId is set: cloneElement would otherwise
+  // overwrite the child's own data-testid with undefined.
   return React.cloneElement(children as React.ReactElement<any>, {
     title,
     ...(testId !== undefined ? { 'data-testid': testId } : {}),
   });
+}
+
+interface TitleTooltipProps {
+  children: React.ReactElement;
+  title: string;
+  testId?: string;
+}
+
+/** Title mode on a disabled child: the native title attribute, on a wrapper. */
+function TitleTooltip({ children, title, testId }: TitleTooltipProps) {
+  // Wrapper pattern for disabled elements
+  return (
+    <div
+      className="inline-flex cursor-not-allowed"
+      tabIndex={0}
+      title={title}
+      data-testid={testId}
+    >
+      {React.cloneElement(children as React.ReactElement<any>, {
+        className: cn((children as React.ReactElement<any>).props?.className, 'pointer-events-none'),
+      })}
+    </div>
+  );
 }
 
 interface ContentTooltipProps {
@@ -184,10 +188,6 @@ function ContentTooltip({
       tooltip.close();
     }
   };
-
-  if (!enabled) {
-    return children;
-  }
 
   // Check if child already has a testId
   const childHasTestId = React.isValidElement(children) &&
