@@ -252,7 +252,10 @@ class TestAMoveOfIt:
         use = JobUse(container)
         run = _job(container, project, WorkTrigger.WORKER_TURN_ENDED)
 
-        assert use.start_failed(container.db_session(), run, "Failed", None) == use._run_ended
+        assert (
+            use.start_failed(container.db_session(), run, "Failed", None)
+            == use._run_ended
+        )
 
 
 class TestLocks:

@@ -185,9 +185,7 @@ class StandaloneChatStreams:
         chat.runs.add(run_id)
         return True
 
-    def _forget(
-        self, chat_id: uuid.UUID, request_id: str, view: str
-    ) -> set[uuid.UUID]:
+    def _forget(self, chat_id: uuid.UUID, request_id: str, view: str) -> set[uuid.UUID]:
         """Drop the view; the runs its chat's views took, as they stood
         then."""
         with self._lock:

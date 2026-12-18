@@ -278,9 +278,7 @@ class StandaloneChatReadService:
         if reader is not None:
             unread = set(
                 self.db.scalars(
-                    _unread(reader).where(
-                        StandaloneChatRun.standalone_chat_id.in_(ids)
-                    )
+                    _unread(reader).where(StandaloneChatRun.standalone_chat_id.in_(ids))
                 )
             )
         listed = []
@@ -316,7 +314,7 @@ class StandaloneChatReadService:
         return people
 
 
-def _unread(reader: User) -> Select[tuple[uuid.UUID]]:
+def _unread(reader: User) -> Select[uuid.UUID]:
     """The ids of the chats unread for `reader` (DB 680): they are among its
     people, and a Turn of it ended after their read mark, or, with none,
     after their first message to it."""
