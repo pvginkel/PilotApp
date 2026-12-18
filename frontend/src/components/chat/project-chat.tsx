@@ -25,9 +25,8 @@
  * column (decision 12).
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ChevronUp } from 'lucide-react';
-import { ScrollBar } from '@/components/shared/scroll-bar';
 import { useFlashes } from '@/components/timeline/flash';
 import { useChatReach } from '@/hooks/use-chat-reach';
 import { useChatSeen, useProjectChats } from '@/hooks/use-chats';
@@ -38,7 +37,7 @@ import { usePerson } from '@/hooks/use-self';
 import { useStandIns } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import type { components } from '@/lib/api/generated/types';
-import { cn } from '@/lib/utils';
+import { ChatColumn } from './chat-column';
 import { ChatEmptyState, type ChatHome } from './chat-empty-state';
 import { ChatSection, messageKey } from './chat-section';
 import { PILOT } from './party';
@@ -120,6 +119,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
     <ChatColumn
       home={home}
       covered={covered}
+      testId={home === 'feed' ? 'project.chat' : 'panel.chat'}
       container={container}
       wrapper={wrapper}
       composer={
@@ -157,7 +157,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
               key={chat.id}
               chat={chat}
               party={PILOT}
-              called="Chat"
+              closed="chat"
               people={people}
               goTo={place?.chat === chat.id ? place.seq : undefined}
               onFound={found}
@@ -171,74 +171,5 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
         </>
       )}
     </ChatColumn>
-  );
-}
-
-interface ChatColumnProps {
-  home: ChatHome;
-  covered: boolean;
-  /** The scrolling transcript's box, and the wrapper of what stands in it. */
-  container?: RefObject<HTMLDivElement | null>;
-  wrapper?: RefObject<HTMLDivElement | null>;
-  /** The composer over the transcript's foot. */
-  composer: ReactNode;
-  /** What stands in the transcript. */
-  children: ReactNode;
-}
-
-/**
- * The chat where it stands: its transcript, scrolling, its composer over its foot, across it (mockup
- * M3); a new project's too (`new-project.tsx`). The transcript is padded by the composer's height,
- * `--composer-h`, which grows as the composer is typed in, and so is what a scroll into view keeps
- * clear of; its drawn bar runs down to the composer.
- */
-export function ChatColumn({ home, covered, container, wrapper, composer, children }: ChatColumnProps) {
-  const column = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const scroller = container ?? body;
-  const foot = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const composed = foot.current!;
-    const fit = () => column.current!.style.setProperty('--composer-h', `${composed.offsetHeight}px`);
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(composed);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={column}
-      className="project-chat relative flex min-h-0 flex-1 flex-col"
-      inert={covered}
-      data-testid={home === 'feed' ? 'project.chat' : 'panel.chat'}
-    >
-      <div className="scroll-frame">
-        {/* The browser's own scroll anchoring off: it would move the view a second time. */}
-        <div
-          ref={scroller}
-          className="scroll-view relative overflow-y-auto [overflow-anchor:none] [scroll-padding-bottom:var(--composer-h,0px)]"
-          data-testid="chat.body"
-        >
-          <div
-            ref={wrapper}
-            className={cn(
-              'flex min-h-full flex-col gap-4',
-              home === 'feed'
-                ? 'mx-auto w-full max-w-(--column) px-6 pt-5 pb-[calc(20px_+_var(--composer-h,0px))] text-base/[1.6] [--person-width:75%] max-[900px]:px-3'
-                : 'px-3.5 pt-2 pb-[calc(16px_+_var(--composer-h,0px))] text-base/[1.6]',
-            )}
-            data-testid="chat"
-          >
-            {children}
-          </div>
-        </div>
-        <ScrollBar view={scroller} testId="chat.scrollbar" />
-      </div>
-      <div ref={foot} className="chat-foot">
-        {composer}
-      </div>
-    </div>
   );
 }

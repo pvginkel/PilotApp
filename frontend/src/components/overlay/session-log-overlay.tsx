@@ -27,7 +27,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, CircleAlert, RotateCw, ScrollText, Square } from 'lucide-react';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { PILOT } from '@/components/chat/party';
-import { ReplyBody, ReplyCue } from '@/components/chat/pilot-reply';
+import { ReplyBody, ReplyCue } from '@/components/chat/reply';
 import { StepLine } from '@/components/chat/step-line';
 import { WorkingCue } from '@/components/chat/working-cue';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';

@@ -34,17 +34,18 @@ export interface ChatTransport {
 }
 
 /** The SSE event a Session's frames travel as. */
-const EVENT = 'session';
+export const SESSION_EVENT = 'session';
 
 /** The most records a page of the read holds. */
 const PAGE = 200;
 
-type SessionEvent =
+/** A frame of a Session's, `session` naming it. */
+export type SessionEvent =
   | { session: string; frame: 'record'; data: ChatRecord }
   | { session: string; frame: 'partial'; data: StreamEventLine }
   | { session: string; frame: 'end' };
 
-const frameOf = (event: SessionEvent): ChatFrame => {
+export const frameOf = (event: SessionEvent): ChatFrame => {
   switch (event.frame) {
     case 'record':
       return { type: 'record', record: event.data };
@@ -56,7 +57,7 @@ const frameOf = (event: SessionEvent): ChatFrame => {
 };
 
 /** The frames that came live during the read, less the partials that came before a record it gave. */
-function fresh(frames: ChatFrame[], lastRead: number): ChatFrame[] {
+export function fresh(frames: ChatFrame[], lastRead: number): ChatFrame[] {
   let stale = -1;
   frames.forEach((frame, index) => {
     if (frame.type === 'record' && frame.record.seq <= lastRead) stale = index;
@@ -105,7 +106,7 @@ function openStream(
   const unlisten =
     requestId === null
       ? () => {}
-      : addEventListener(EVENT, (data) => {
+      : addEventListener(SESSION_EVENT, (data) => {
           const event = data as SessionEvent;
           if (closed || event.session !== sessionId) return;
           const frame = frameOf(event);

@@ -23,7 +23,7 @@ import { ComposerBox } from '@/components/chat/composer';
 import { PILOT } from '@/components/chat/party';
 import { chatPeople } from '@/components/chat/people';
 import { StandIns } from '@/components/chat/person-message';
-import { ChatColumn } from '@/components/chat/project-chat';
+import { ChatColumn } from '@/components/chat/chat-column';
 import { NewPanel, NewPhonePanel, type NewPanelTab } from '@/components/panel/panel';
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { PhoneTabs } from '@/components/projects/phone-project';
@@ -105,7 +105,7 @@ function NewChat({ covered }: { covered: boolean }) {
   if (draft !== null && draft.left === here) setDraft(here ? null : { ...draft, left: true });
   const standIns = useStandIns(draft === null ? NEW_PROJECT : composerField(draft.id));
   return (
-    <ChatColumn home="feed" covered={covered} composer={<NewComposer moving={draft !== null} onDraft={(id) => setDraft({ id, left: false })} />}>
+    <ChatColumn home="feed" covered={covered} testId="project.chat" composer={<NewComposer moving={draft !== null} onDraft={(id) => setDraft({ id, left: false })} />}>
       {standIns.length === 0 ? <ChatEmptyState home="feed" /> : <StandIns standIns={standIns} people={people} after={null} />}
     </ChatColumn>
   );

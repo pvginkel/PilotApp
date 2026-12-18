@@ -3,15 +3,20 @@
  * API hold it in UTC.
  */
 
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const WEEKDAY_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
 const FORMATS = {
   /** The day and the month, as a finished project's tab shows them. */
   day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }),
   /** The weekday, as a chat's row shows a time within the week. */
   weekday: new Intl.DateTimeFormat('en-GB', { weekday: 'short' }),
   /** The hour and the minute, as the timeline shows them under its date dividers. */
-  clock: new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }),
+  clock: CLOCK,
   /** The day, the month, the hour and the minute: a time of an earlier day where the clock alone shows today's. */
   dated: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+  /** The weekday, the day, the month and the clock, as a chat's Stopped and Resumed dividers show an earlier day's time: "Mon 23 Nov 02:07". */
+  weekdated: { format: (date: Date) => `${WEEKDAY_DAY.format(date)} ${CLOCK.format(date)}` },
   /** The date and the time, as a finished timeline's end divider shows them. */
   stamp: new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
   /** The whole stamp, a time's tooltip. */
@@ -27,6 +32,11 @@ export function formatTime(at: string, format: TimeFormat): string {
 /** The clock alone for a time on the viewer's `today` (`useToday()`), the date with it for an earlier day's. */
 export function clockFormat(at: string, today: string): 'clock' | 'dated' {
   return new Date(at).toDateString() === today ? 'clock' : 'dated';
+}
+
+/** A chat's Stopped or Resumed divider's time (F180.2): the clock alone for a time on the viewer's `today`, the weekday and the date with it for an earlier day's. */
+export function dividerFormat(at: string, today: string): 'clock' | 'weekdated' {
+  return new Date(at).toDateString() === today ? 'clock' : 'weekdated';
 }
 
 /** A chat row's time (F178.2): the clock for a time on the viewer's `today`, the weekday within the week, the day and the month beyond. */

@@ -353,6 +353,8 @@
   /* Pilot's mark in the same circle: Lucide's user-round under a pilot's cap, 13 of the 20. */
   .avatar.pilot { background: hsl(var(--avatar-pilot)); color: hsl(var(--avatar-pilot-text)); }
   .avatar.pilot svg { width: 65%; height: 65%; }
+  /* Claude's mark (claude-mark.tsx): its symbol alone, a size under an avatar's, in the muted ink. */
+  .claude-mark { flex: none; width: 20px; height: 20px; fill: hsl(var(--muted-foreground)); }
 
   /* ---- Menus (menu.tsx) ----------------------------------------------------------------- */
 

@@ -88,6 +88,12 @@ export class OtherPerson {
     return (await response.json()) as StandaloneChat;
   }
 
+  /** A message of theirs to a chat of Chat's. */
+  async sendChat(chatId: string, words: string): Promise<void> {
+    const response = await this.request.post(`/api/standalone-chats/${chatId}/messages`, { data: { words } });
+    expect(response.status(), await response.text()).toBe(201);
+  }
+
   async dispose(): Promise<void> {
     await this.request.dispose();
   }

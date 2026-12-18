@@ -1,13 +1,16 @@
 /**
  * The Chat screen (F175), a module of its own, which the shell loads as an address first names it:
  * off a phone Chat's list of chats at the left (`ChatList`, F178.1), the divider that sets its width
- * (`ListDivider`, F175.7), and the conversation's column, which holds a new chat's page,
- * `#chat/new`, which every Chat address shows, reached by its address with no tab in the top bar.
- * Out of sight it lies under the screen that shows, its visibility off and inert, and what lies
- * under it is out of view (`ScreenInView`).
+ * (`ListDivider`, F175.7), and the conversation's column, reached by its address with no tab in the
+ * top bar. The column holds the chat its address names, `#chat/<id>`, which a row of the list
+ * opens, its row selected (`ChatConversation`, F178.3, F178.4), and every other Chat address a new
+ * chat's page. The chat open stays while another screen's address shows. Out of sight it lies under
+ * the screen that shows, its visibility off and inert, and what lies under it is out of view
+ * (`ScreenInView`).
  *
- * The page's head, on the side's tint, "New chat" over the line a pick puts under it, which keeps
- * its height while nothing is picked (F179.2). New chat, in the list's head, opens the picker as a
+ * A new chat's page has its head on the side's tint, "New chat" over the line a pick puts under it,
+ * which keeps its height while nothing is picked (F179.2). New chat, in the list's head, opens the
+ * picker as a
  * modal over the conversation column, its Pilot row first (F179.1), and beside it KubeCoder's icon
  * opens the Environments popup over the screen, pressed while the popup is open, a press again
  * closing it (F177.1); the popup closes as the screen goes out of sight. Under the head the
@@ -30,6 +33,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft, MessageSquarePlus } from 'lucide-react';
+import { ChatConversation, ChatTitles } from '@/components/chats/chat-conversation';
 import { ChatList } from '@/components/chats/chat-list';
 import { ListDivider } from '@/components/chats/list-divider';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
@@ -42,6 +46,7 @@ import { putHomeUnder } from '@/hooks/use-phone-home';
 import { ScreenInView } from '@/hooks/use-screens';
 import { whereText } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
+import { chatNamed, hashOf, screenOf } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import './chats.css';
 
@@ -57,6 +62,15 @@ declare module '@tanstack/react-router' {
 export function ChatScreen({ shown }: { shown: boolean }) {
   const phone = usePhone();
   const router = useRouter();
+  // The chat a Chat address names, kept while another screen's address shows.
+  const named = useRouterState({
+    select: (state) => {
+      const hash = hashOf(state.location.href);
+      return screenOf(hash) === 'chat' ? chatNamed(hash) : undefined;
+    },
+  });
+  const [open, setOpen] = useState(named ?? null);
+  if (named !== undefined && named !== open) setOpen(named);
   const [picked, setPicked] = useState<Pick | null>(null);
   // Off a phone the modal and the popup are the page's; on one, each its entry in the history.
   const [deskModal, setDeskModal] = useState(false);
@@ -83,7 +97,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     if (!phone && (viewModal || viewPopup)) router.history.back();
   }, [phone, viewModal, viewPopup, router]);
 
-  const open = () => {
+  const openPicker = () => {
     if (!phone) setDeskModal(true);
     else router.history.push(router.history.location.href, { ...router.history.location.state, envPicker: true });
   };
@@ -112,7 +126,15 @@ export function ChatScreen({ shown }: { shown: boolean }) {
         <div ref={setColumns} className="cs">
           {!phone && (
             <>
-              <ChatList newChat={newChat} environments={environments} picking={modal} popup={popup} onNewChat={open} onEnvironments={openPopup} />
+              <ChatList
+                open={open}
+                newChat={newChat}
+                environments={environments}
+                picking={modal}
+                popup={popup}
+                onNewChat={openPicker}
+                onEnvironments={openPopup}
+              />
               <ListDivider columns={columns} />
             </>
           )}
@@ -130,19 +152,23 @@ export function ChatScreen({ shown }: { shown: boolean }) {
                   <ArrowLeft className="icon" aria-hidden="true" />
                 </button>
               )}
-              <div className="cv-titles">
-                <h1 className="cv-title" data-testid="chats.title">
-                  New chat
-                </h1>
-                {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
-              </div>
+              {open === null ? (
+                <div className="cv-titles">
+                  <h1 className="cv-title" data-testid="chats.title">
+                    New chat
+                  </h1>
+                  {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
+                </div>
+              ) : (
+                <ChatTitles chatId={open} />
+              )}
               {phone && (
                 <>
                   <button
                     ref={newChat}
                     type="button"
                     className="btn btn-ghost btn-icon cv-new"
-                    onClick={open}
+                    onClick={openPicker}
                     title="New chat"
                     aria-label="New chat"
                     aria-haspopup="dialog"
@@ -167,15 +193,19 @@ export function ChatScreen({ shown }: { shown: boolean }) {
                 </>
               )}
             </header>
-            <div className="cv-feed">
-              <div className="cv-inner">
-                {picked === null && (
-                  <div className="cn">
-                    <EnvPicker form="page" pilot onPick={pick} testId="chats.picker" />
-                  </div>
-                )}
+            {open === null ? (
+              <div className="cv-feed">
+                <div className="cv-inner">
+                  {picked === null && (
+                    <div className="cn">
+                      <EnvPicker form="page" pilot onPick={pick} testId="chats.picker" />
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : (
+              <ChatConversation key={open} chatId={open} />
+            )}
             {modal && <EnvPicker form="modal" pilot onPick={pick} onClose={close} opener={opener} testId="chats.new.picker" />}
           </main>
         </div>

@@ -9,6 +9,7 @@ from queue import Empty
 from typing import Any
 
 import pytest
+from flask import Flask
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -19,8 +20,10 @@ from app.models.reference import RecordKind
 from app.services.container import ServiceContainer
 from app.services.session_stream_service import STREAM_VIEWS, SessionStreamService
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
+from app.services.standalone_chat_service import _Followed
 from app.services.standalone_chat_stream import StandaloneChatStreams
-from app.utils.after_commit import clear_after_commit_callbacks
+from app.services.standalone_chat_use import _Told
+from app.utils.after_commit import after_commit, clear_after_commit_callbacks
 from tests.api.standalone_chats.support import BEA, SUBJECT, _ago, _chat, _run
 from tests.support.supervisor import metric_value
 
@@ -216,3 +219,26 @@ class TestACloseMeetingAFollow:
         assert followed == [later.id]
         assert _runs(connection) == []
         assert metric_value(STREAM_VIEWS) == 0
+
+
+class TestAFollowAfterItsCommit:
+    def test_a_new_hubs_read_gives_its_connection_back_before_the_next_callback(
+        self, committed_app: Flask
+    ) -> None:
+        """A new run's follow runs once its transaction has committed, as
+        the next callback does, the chat's change told every person: the new
+        hub reads the run's last record on a session it closes before that
+        callback takes a connection (the pool guard)."""
+        container = committed_app.container
+        manager = container.sse_connection_manager()
+        connection = manager.on_connect(REQUEST, SUBJECT, local_admin=False)
+        try:
+            with scoped_session(container) as db:
+                chat, later = _viewed(db, container.standalone_chat_streams())
+                after_commit(_Followed(container, chat.id, later.id))
+                after_commit(_Told(container, chat.id, "turn_began"))
+            _write(container, later.id)
+
+            assert _runs(connection) == [str(later.id)]
+        finally:
+            manager.on_disconnect(connection)

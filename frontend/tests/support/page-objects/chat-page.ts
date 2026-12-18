@@ -16,7 +16,8 @@ import { waitTestEvent } from '../helpers';
  * why an archived project's takes no message. The tab
  * carries the unread dot (F43). A draft's definition chat is the same, standing in the timeline's place (`feed`, F46.1),
  * its empty state "Tell Pilot what to manage" (F113) and no tab, and at its end, once the project
- * can be created, Create project's box, its button and its line (F48; D119).
+ * can be created, Create project's box, its button and its line (F48; D119). A chat of Chat's is
+ * drawn in the same forms, in the conversation's column (`chats`, F178.4).
  */
 export class ChatPage {
   readonly tab: Locator;
@@ -75,12 +76,12 @@ export class ChatPage {
 
   constructor(
     private readonly page: Page,
-    home: 'panel' | 'feed' = 'panel',
+    home: 'panel' | 'feed' | 'chats' = 'panel',
   ) {
     const panel = page.getByTestId('panel');
     this.tab = panel.getByTestId('panel.tab.chat');
     this.tabDot = this.tab.getByTestId('panel.tab.chat.unread');
-    this.root = home === 'panel' ? panel.getByTestId('panel.chat') : page.getByTestId('project.chat');
+    this.root = home === 'panel' ? panel.getByTestId('panel.chat') : page.getByTestId(home === 'feed' ? 'project.chat' : 'chats.chat');
     this.body = this.root.getByTestId('chat.body');
     this.messages = this.root.getByTestId('chat.person');
     this.messageTexts = this.root.getByTestId('chat.person.text');
@@ -89,14 +90,14 @@ export class ChatPage {
     this.names = this.root.getByTestId('chat.person.name');
     this.messageEnds = this.root.getByTestId('chat.person.end');
     this.quotes = this.root.getByTestId('chat.quote');
-    this.replies = this.root.getByTestId('chat.pilot');
+    this.replies = this.root.getByTestId('chat.answer');
     this.texts = this.root.getByTestId('chat.text');
     this.phantom = this.root.getByTestId('chat.phantom');
     this.cue = this.root.getByTestId('chat.cue');
     this.dots = this.cue.getByTestId('chat.cue.dots');
     this.failures = this.root.getByTestId('chat.failure');
-    this.replyEnds = this.root.getByTestId('chat.pilot.end');
-    this.replyCopies = this.replyEnds.getByTestId('chat.pilot.copy');
+    this.replyEnds = this.root.getByTestId('chat.answer.end');
+    this.replyCopies = this.replyEnds.getByTestId('chat.answer.copy');
     this.days = this.root.getByTestId('chat.day');
     this.closed = this.root.getByTestId('chat.closed');
     this.before = this.root.getByTestId('chat.before');

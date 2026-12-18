@@ -24,9 +24,11 @@
   /* A row, the project tile's flat form: the status mark's box centred 21.5 px in, the title 34 px
      in, the line under it lined up with the title; the people at the right of the first line and
      the time under them, both on the row's right edge. The title and the line in the tile's sizes,
-     --text-lg and --text-sm. */
-  .chats .cl-row { --row-bg: hsl(var(--side)); display: block; padding: 10px 16px 10px 16px; background: var(--row-bg); }
-  .chats .cl-row:hover { --row-bg: hsl(var(--accent)); }
+     --text-lg and --text-sm. The open chat's selected as the project on screen's tile is, the
+     primary's line at its left edge on the primary's tint (projects.css, `.tab`). */
+  .chats .cl-row { --row-bg: hsl(var(--side)); display: block; padding: 10px 16px 10px 13px; border-left: 3px solid transparent; background: var(--row-bg); color: inherit; text-decoration: none; }
+  .chats .cl-row:hover { --row-bg: hsl(var(--accent)); text-decoration: none; }
+  .chats .cl-row[aria-current="page"] { --row-bg: hsl(var(--primary-muted)); border-left-color: hsl(var(--primary)); }
   .chats .cl-line { --cl-line: calc(var(--text-lg) * 1.4); display: flex; align-items: flex-start; gap: 7px; min-width: 0; line-height: 1.4; }
   .chats .cl-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .chats .cl-line .unread { margin-top: calc((var(--cl-line) - 8px) / 2); }
@@ -53,7 +55,8 @@
 
   .chats .cv { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   /* The head, on the side's tint: the title over the line a pick puts under it, which keeps its
-     height while nothing is picked; on a phone at its right end New chat and KubeCoder's icon. */
+     height while nothing is picked, or over the open chat's line; on a phone at its right end New
+     chat and KubeCoder's icon. */
   .chats .cv-head {
     flex: none;
     display: flex;
@@ -67,6 +70,8 @@
   .chats .cv-titles { flex: 1; min-width: 0; }
   .chats .cv-title { margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
   .chats .cv-line { min-height: calc(var(--text-sm) * 1.6); margin-top: 2px; overflow: hidden; font-size: var(--text-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
+  /* An open chat's: its row's second line, in the row's line height (chat-conversation.tsx). */
+  .chats .cv-where { display: block; min-height: calc(var(--text-sm) * 1.4); line-height: 1.4; }
   .chats .cv-new { flex: none; }
   .chats .cv-new + .ek-open { flex: none; }
   /* The two at the size the mockup's list head draws them (chat.css, `.cl-head .btn-icon .icon`). */

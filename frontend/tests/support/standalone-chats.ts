@@ -8,7 +8,8 @@
  * the chat as the server made it and its session's name in its environment once the session works
  * on its first turn, which the spec plays through `controller`; `post()` makes one and waits on
  * nothing. A message goes to a chat as a person sends it (POST /api/standalone-chats/<id>/messages),
- * and `close()` stops a chat as its close timer does.
+ * `close()` stops a chat as its close timer does, and `records()` reads its transcript across its
+ * runs.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -19,6 +20,7 @@ import type { Controller } from './controller';
 type StandaloneChat = components['schemas']['StandaloneChatSchema.10cbd67'];
 type FirstSend = components['schemas']['StandaloneChatSendRequestSchema.10cbd67'];
 type Turn = components['schemas']['StandaloneChatTurnSchema.10cbd67'];
+type RecordPage = components['schemas']['StandaloneChatRecordPageSchema.10cbd67'];
 
 /** A chat made, and its session's name in its environment. */
 interface Made {
@@ -64,6 +66,13 @@ export class StandaloneChats {
   async close(chatId: string): Promise<void> {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/standalone-chats/${chatId}/close`);
     expect(response.status(), await response.text()).toBe(204);
+  }
+
+  /** The chat's runs, and its records across them, each with its run. */
+  async records(chatId: string): Promise<RecordPage> {
+    const response = await this.page.request.get(`${this.backendUrl}/api/standalone-chats/${chatId}/records`, { params: { limit: 1000 } });
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()) as RecordPage;
   }
 
   /** The chat `data` makes, and the session it starts in `envId`, once it works on its first turn. */

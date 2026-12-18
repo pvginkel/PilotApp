@@ -1,4 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
+import type { UiStateTestEvent } from '@/lib/test/test-events';
+import { waitTestEvent } from '../helpers';
+import { ChatPage } from './chat-page';
 
 /**
  * The environment picker (F176), its page form or its modal by its test id: its frame, its head's
@@ -233,6 +236,11 @@ class ChatListPage {
     return this.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-chat-id')!));
   }
 
+  /** The row selected, the open chat's. */
+  selected(): Locator {
+    return this.root.locator('[data-testid="chats.list.row"][aria-current="page"]');
+  }
+
   /** The row's part `part`: `mark`, `title`, `unread`, `people`, `where` or `time`. */
   part(chatId: string, part: string): Locator {
     return this.row(chatId).getByTestId(`chats.list.row.${part}`);
@@ -257,9 +265,10 @@ class ChatListPage {
 /**
  * The Chat screen (F175) at a new chat's address, `#chat/new`: off a phone Chat's list beside the
  * conversation, whose head holds New chat and KubeCoder's icon; the page's head, "New chat" over the
- * line a pick puts under it and that line's parts, and on a phone its arrow back, New chat and
- * KubeCoder's icon; the picker's page form in its column, the modal New chat opens, and the
- * Environments popup KubeCoder's icon opens.
+ * line a pick puts under it and that line's parts, or an open chat's title over its line, and on a
+ * phone its arrow back, New chat and KubeCoder's icon; the picker's page form in its column, the
+ * modal New chat opens, and the Environments popup KubeCoder's icon opens; an open chat's
+ * transcript in its column, in the project chat's forms (`chat`).
  */
 export class ChatScreenPage {
   readonly root: Locator;
@@ -282,6 +291,8 @@ export class ChatScreenPage {
   /** The picker's modal, New chat's. */
   readonly modal: EnvPickerPage;
   readonly popup: EnvPopupPage;
+  /** The open chat's transcript. */
+  readonly chat: ChatPage;
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('chats');
@@ -299,6 +310,16 @@ export class ChatScreenPage {
     this.picker = new EnvPickerPage(page, 'chats.picker');
     this.modal = new EnvPickerPage(page, 'chats.new.picker');
     this.popup = new EnvPopupPage(page, 'chats.envs.popup');
+    this.chat = new ChatPage(page, 'chats');
+  }
+
+  /** The next time the open chat's transcript has read its records with its view on the browser's connection, so that what is written after it comes live. */
+  live(chatId: string): Promise<UiStateTestEvent> {
+    return waitTestEvent<UiStateTestEvent>(
+      this.page,
+      'ui_state',
+      (event) => event.scope === 'chats.chat' && event.phase === 'ready' && event.metadata?.chat === chatId && event.metadata.live === true,
+    );
   }
 
   /** The window regains the focus, as the browser tells the page. */

@@ -85,6 +85,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
 from app.models import Session as AgentSession
@@ -631,7 +632,10 @@ class _Followed:
     run_id: uuid.UUID
 
     def __call__(self) -> None:
-        self.container.standalone_chat_streams().follow(self.chat_id, self.run_id)
+        # After the commit: a new hub's first read is on a session of its own,
+        # which gives its connection back before the next callback takes one.
+        with scoped_session(self.container):
+            self.container.standalone_chat_streams().follow(self.chat_id, self.run_id)
 
 
 @dataclass(frozen=True)

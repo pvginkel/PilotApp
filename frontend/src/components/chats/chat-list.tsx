@@ -8,7 +8,11 @@
  * way, and "No chat matches “<text>”" where it has none. Nothing stands in the rows' place while the
  * list's first read is under way, and "The chats did not load." while its latest read failed.
  *
- * A row, a tile in the project tile's flat form (F178.2): the status mark, running the tile's filled
+ * A row, a tile in the project tile's flat form (F178.2), a link to its chat's address, `#chat/<id>`
+ * (F182.5), which a press opens in the conversation's column, a new entry in the browser's history,
+ * the open chat's row selected as the project on screen's tile is; a press with a key held or the
+ * middle button is the browser's own, its link opened where the browser opens one. Its parts: the
+ * status mark, running the tile's filled
  * dot in the success colour, pulsing only while Claude answers, stopped a muted square's outline,
  * its tooltip "Running" or "Stopped"; the title on one line, cut with an ellipsis, the whole title
  * its tooltip; the unread dot; at the right the chat's people, overlapping 21 px circles in the order
@@ -18,7 +22,8 @@
  * beyond, the full stamp its tooltip.
  */
 
-import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus, Search } from 'lucide-react';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
@@ -29,11 +34,14 @@ import { useChatList, type ChatList as Chats, type ListedChat } from '@/hooks/us
 import { useFleet } from '@/hooks/use-fleet';
 import { useToday } from '@/hooks/use-today';
 import type { Fleet } from '@/lib/fleet';
+import { chatHref } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import { chatStatusMark } from '@/lib/utils/status-labels';
 import { rowFormat } from '@/lib/utils/time-format';
 
 interface ChatListProps {
+  /** The chat open in the conversation's column, by its id; none for a new chat. */
+  open: string | null;
   newChat: RefObject<HTMLButtonElement | null>;
   environments: RefObject<HTMLButtonElement | null>;
   /** Whether the picker's modal is open, New chat's. */
@@ -44,7 +52,7 @@ interface ChatListProps {
   onEnvironments: () => void;
 }
 
-export function ChatList({ newChat, environments, picking, popup, onNewChat, onEnvironments }: ChatListProps) {
+export function ChatList({ open, newChat, environments, picking, popup, onNewChat, onEnvironments }: ChatListProps) {
   const [find, setFind] = useState('');
   const list = useChatList(find);
   const pane = useRef<HTMLDivElement>(null);
@@ -101,16 +109,23 @@ export function ChatList({ newChat, environments, picking, popup, onNewChat, onE
             <KubeCoderIcon />
           </button>
         </div>
-        <Rows list={list} />
+        <Rows list={list} open={open} />
       </div>
       <ScrollBar view={pane} testId="chats.list.scrollbar" />
     </aside>
   );
 }
 
-function Rows({ list }: { list: Chats }) {
+function Rows({ list, open }: { list: Chats; open: string | null }) {
   const today = useToday();
   const fleet = useFleet();
+  const router = useRouter();
+  const href = useRouterState({ select: (state) => state.location.href });
+  const go = (event: MouseEvent, chatId: string) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (chatId !== open) router.history.push(chatHref(href, chatId), {});
+  };
   if (list.failed) {
     return (
       <p className="cl-none" data-testid="chats.list.failed">
@@ -121,9 +136,17 @@ function Rows({ list }: { list: Chats }) {
   if (list.chats === undefined) return null;
   return (
     <>
-      <div className="cl-rows" role="list" data-testid="chats.list.rows">
+      <div className="cl-rows" data-testid="chats.list.rows">
         {list.chats.map((chat) => (
-          <ChatRow key={chat.id} chat={chat} fleet={fleet} today={today} />
+          <ChatRow
+            key={chat.id}
+            chat={chat}
+            href={chatHref(href, chat.id)}
+            open={chat.id === open}
+            onOpen={(event) => go(event, chat.id)}
+            fleet={fleet}
+            today={today}
+          />
         ))}
       </div>
       {list.more > 0 && (
@@ -141,11 +164,28 @@ function Rows({ list }: { list: Chats }) {
   );
 }
 
-function ChatRow({ chat, fleet, today }: { chat: ListedChat; fleet: Fleet | undefined; today: string }) {
+interface ChatRowProps {
+  chat: ListedChat;
+  href: string;
+  /** It is the open chat's. */
+  open: boolean;
+  onOpen: (event: MouseEvent) => void;
+  fleet: Fleet | undefined;
+  today: string;
+}
+
+function ChatRow({ chat, href, open, onOpen, fleet, today }: ChatRowProps) {
   const mark = chatStatusMark(chat.running);
   const Icon = mark.icon;
   return (
-    <div className="cl-row" role="listitem" data-chat-id={chat.id} data-testid="chats.list.row">
+    <a
+      className="cl-row"
+      href={href}
+      onClick={onOpen}
+      aria-current={open ? 'page' : undefined}
+      data-chat-id={chat.id}
+      data-testid="chats.list.row"
+    >
       <span className="cl-line">
         <span
           className={cn('cl-mark', chat.running ? 'running' : 'stopped', chat.running && chat.answering && 'answering')}
@@ -172,6 +212,6 @@ function ChatRow({ chat, fleet, today }: { chat: ListedChat; fleet: Fleet | unde
           <Time at={chat.last_message_at} format={rowFormat(chat.last_message_at, today)} testId="chats.list.row.time" />
         </span>
       </span>
-    </div>
+    </a>
   );
 }

@@ -20,6 +20,7 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createFileRoute, Outlet, useRouterState } from '@tanstack/react-router';
+import { LinksProvider } from '@/components/shared/linked-text';
 import { ConnectionTint } from '@/components/shell/connection-tint';
 import { DeskFrame } from '@/components/shell/desk-frame';
 import { KeysList } from '@/components/shell/keys-list';
@@ -31,7 +32,7 @@ import { useNotificationClosing } from '@/hooks/use-notification-closing';
 import { usePhone } from '@/hooks/use-phone';
 import { useProjectEvents } from '@/hooks/use-project-events';
 import { useScreens } from '@/hooks/use-screens';
-import { isPerson, useSelf } from '@/hooks/use-self';
+import { isPerson, PersonProvider, useSelf } from '@/hooks/use-self';
 import { useShellKeys } from '@/lib/keys';
 import { screenShown } from '@/lib/screen-reads';
 import { registerServiceWorker } from '@/lib/service-worker';
@@ -52,7 +53,8 @@ function Shell() {
   useEffect(screenShown, []);
   const phone = usePhone();
   const narrow = useNarrow();
-  const screens = useScreens(phone, self !== undefined && isPerson(self));
+  const person = self !== undefined && isPerson(self) ? self : null;
+  const screens = useScreens(phone, person !== null);
   useAppPage(self, screens.shown === 'projects');
   useNotificationClosing(self);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -70,10 +72,15 @@ function Shell() {
   useShellKeys(() => setKeysList(!keysList));
   useProjectEvents();
   const conditions = useConditions();
-  const chat = screens.drawn.chat && (
-    <Suspense fallback={null}>
-      <ChatScreen shown={screens.shown === 'chat'} />
-    </Suspense>
+  // Chat is drawn for a person alone, under what the frame gives its screens.
+  const chat = screens.drawn.chat && person !== null && (
+    <PersonProvider value={person}>
+      <LinksProvider>
+        <Suspense fallback={null}>
+          <ChatScreen shown={screens.shown === 'chat'} />
+        </Suspense>
+      </LinksProvider>
+    </PersonProvider>
   );
 
   return (

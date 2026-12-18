@@ -106,7 +106,7 @@ function Transcript({ conversation, body }: { conversation: Conversation; body: 
   const people = useMemo<ChatPeople>(() => ({ me: '', who: () => ({ name: environment.name, initials: null, slot: null }) }), [environment.name]);
   return (
     <div ref={wrapper} className="flex flex-col gap-4 text-base/[1.6]" data-testid="conversation" data-conversation={conversation.id}>
-      <ChatSection chat={conversation} party={PILOT} called="Conversation" people={people} />
+      <ChatSection chat={conversation} party={PILOT} closed="conversation" people={people} />
     </div>
   );
 }

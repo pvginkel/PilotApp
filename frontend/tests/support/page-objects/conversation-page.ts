@@ -56,7 +56,7 @@ export class ConversationPage {
     this.texts = this.transcript.getByTestId('chat.text');
     this.phantom = this.transcript.getByTestId('chat.phantom');
     this.cue = this.transcript.getByTestId('chat.cue');
-    this.replyEnds = this.transcript.getByTestId('chat.pilot.end');
+    this.replyEnds = this.transcript.getByTestId('chat.answer.end');
     this.closed = this.transcript.getByTestId('chat.closed');
     this.failed = this.overlay.getByTestId('overlay.failed');
   }

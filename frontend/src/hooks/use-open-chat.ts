@@ -1,0 +1,49 @@
+/**
+ * The chat open in Chat's conversation (F178.3, F178.4), as GET /api/standalone-chats/<id> reads it:
+ * its title, where it runs, whether its party answers and its people. Read again as it moves
+ * (`standalone_chat_changed` naming it), as an environment is renamed or goes (`fleet_changed`), as
+ * the stream comes up, so that nothing missed while it was down stays missed, and when the window
+ * regains the focus. `failed` while its latest read failed.
+ */
+
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSseContext } from '@/contexts/sse-context';
+import { toApiError } from '@/lib/api/api-error';
+import { api } from '@/lib/api/client';
+import type { components } from '@/lib/api/generated/types';
+
+export type OpenChat = components['schemas']['StandaloneChatSchema.10cbd67'];
+
+const KEY = 'standaloneChat';
+
+export function useOpenChat(chatId: string): { chat: OpenChat | undefined; failed: boolean } {
+  const queryClient = useQueryClient();
+  const { isConnected, addEventListener } = useSseContext();
+  const query = useQuery({
+    queryKey: [KEY, chatId],
+    queryFn: async ({ signal }) => {
+      const { data, error, response } = await api.GET('/api/standalone-chats/{chat_id}', { params: { path: { chat_id: chatId } }, signal });
+      if (error !== undefined) throw toApiError(error, response.status);
+      return data;
+    },
+    refetchOnWindowFocus: 'always',
+  });
+
+  useEffect(() => {
+    const again = () => void queryClient.invalidateQueries({ queryKey: [KEY, chatId] });
+    const unsubscribes = [
+      addEventListener('standalone_chat_changed', (data) => {
+        if ((data as { chat_id: string }).chat_id === chatId) again();
+      }),
+      addEventListener('fleet_changed', again),
+    ];
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+  }, [addEventListener, queryClient, chatId]);
+
+  useEffect(() => {
+    if (isConnected) void queryClient.invalidateQueries({ queryKey: [KEY, chatId] }, { cancelRefetch: false });
+  }, [isConnected, queryClient, chatId]);
+
+  return { chat: query.data, failed: query.error !== null };
+}
