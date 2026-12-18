@@ -454,7 +454,7 @@ documents is open, the continuation's Session holds it as any Session holds its 
 
 The backend's tests are `backend/tests/services/test_turn_end_read_service.py` (the reads, their
 refusals, the waits, the outage, startup, Finish racing a read, the lock order),
-`test_write_back_service.py` (each close, a stopped environment, the order, the refusals, the waits,
+`write_back_service/` (each close, a stopped environment, the order, the refusals, the waits,
 the retries, Undo, the outage, startup, Undo racing a write, the lock order),
 `test_refusal_waits.py`, `test_session_start_service.py` (`TestContinueRun`, `TestRunContinuation`,
 `TestClarify`), `test_clarification_service.py` and `relay/test_relay_service_pass_end.py`
