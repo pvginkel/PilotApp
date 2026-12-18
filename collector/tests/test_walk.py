@@ -1,6 +1,6 @@
 """A walk's work: the home's listing compared with Pilot's inventory. The
 walk itself is proved against Pilot's routes in the backend's suite,
-`backend/tests/collector/test_walk.py`."""
+`backend/tests/collector/walk/`."""
 
 import logging
 import socket
