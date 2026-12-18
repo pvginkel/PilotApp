@@ -629,7 +629,7 @@ Markdown is the app's one renderer ([`ui.md`](ui.md)).
 The status, its event and the routes are pinned in `backend/tests/services/test_work_status.py`,
 `timeline/`, `test_project_event_service.py`, the work item's and the job's uses'
 `test_work_item_use.py` and `test_job_use.py`, and
-`backend/tests/api/test_sessions.py` and `testing_record/`. The browser suites are
+`backend/tests/api/sessions/` and `testing_record/`. The browser suites are
 `frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
 `progress.spec.ts`, the progress button and its popover, a step's why among them,
 `full-debrief.spec.ts`, the full debrief, `session-log/`, `switch-warning.spec.ts`, `usage-halts.spec.ts`, `hard-stop.spec.ts` and

@@ -912,7 +912,7 @@ The tests are in `backend/tests/services/` (`session_start/`, `test_start_gate.p
 `relay/`, `test_relay_watchdog.py`, `test_current_line.py`,
 `test_session_record_service.py`, `test_session_stream_service.py`, and the uses' own,
 `test_session_use.py`, `test_project_uses.py` and a module per use, and `test_environment_stops.py`) and `backend/tests/api/`
-(`test_sessions.py`, `testing_record/`), on the fake controller
+(`sessions/`, `testing_record/`), on the fake controller
 ([`controller.md`](controller.md)): a test plays a turn's lines with `play` and ends it with
 `finish`, and calls the relay's run on its own session once the fake holds the turn. The tests that
 run a loop from STARTUP, a start through its turn to the claim's stop included, build their
