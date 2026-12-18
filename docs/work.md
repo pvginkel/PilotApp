@@ -632,7 +632,7 @@ The status, its event and the routes are pinned in `backend/tests/services/test_
 `backend/tests/api/test_sessions.py` and `test_testing_record.py`. The browser suites are
 `frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
 `progress.spec.ts`, the progress button and its popover, a step's why among them,
-`full-debrief.spec.ts`, the full debrief, `session-log.spec.ts`, `switch-warning.spec.ts`, `usage-halts.spec.ts`, `hard-stop.spec.ts` and
+`full-debrief.spec.ts`, the full debrief, `session-log/`, `switch-warning.spec.ts`, `usage-halts.spec.ts`, `hard-stop.spec.ts` and
 `nudge.spec.ts`, the usage limits ([`usage.md`](usage.md)), and `registered.spec.ts`, the round trip of a
 registered document ([`round-trip.md`](round-trip.md)), with `clarification.spec.ts`, the
 clarification run and its reply, `claimed.spec.ts`, a claimed action, and `estimate.spec.ts`, the
@@ -652,11 +652,11 @@ pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on t
 from, its forms, its Retry, an open card's head, the phone's row and a wait menu's, and the job in an
 opened document's head and a run's log's, in `frontend/tests/timeline/jobs.spec.ts`; and a withdrawn
 job, shown nowhere, in `frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in
-`session-log.spec.ts`, and what the log shows a turn was sent there too. The debrief's read and its
+`session-log/`, and what the log shows a turn was sent there too. The debrief's read and its
 sections are pinned in `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
 (`backend/tests/api/test_items.py`), its brief in `test_brief_service.py`; the Debrief on the line
 in `timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (it never moves as the actions
-show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log.spec.ts`. The
+show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log/scroll-and-popover.spec.ts`. The
 debrief's notice, its placing and what it carries, its Read and Undo, is pinned in
 `TestRecordServiceDebriefNotice` and `TestRecordServiceDebriefNoticeRead`
 (`backend/tests/engine/record/`), Pilot's lines in `TestRecordServiceWriteNotable` there, the
