@@ -704,7 +704,7 @@ the image in `Build pilot-collector image`
 
 `kc project test --project collector` runs `collector/tests`, which need no service, and
 `kc project lint --project collector` its ruff, format check, mypy and vulture. The reader's rules
-are pinned in `reader/` and `test_appended.py`, the carry and its bound in `test_carry.py`,
+are pinned in `reader/` and `appended/`, the carry and its bound in `test_carry.py`,
 the home in `test_home.py`, the walk's plan in `test_walk.py`, the reading in `test_reading.py`,
 its route in `test_serve.py`, the process in `test_main.py`, which asks the running process for
 a reading, the labeller's calls in `test_labeller.py`, the clones in `test_mirror.py` and the
