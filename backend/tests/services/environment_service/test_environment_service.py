@@ -1,7 +1,7 @@
 """Environments on demand, the core every use of Pilot's own shares: the
 managed create, the start, the settle, the reset, the restart, and the
 shutdown timer's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239). The pool's
-rules are `test_environment_pool.py`'s, the claim's stop
+rules are `environment_pool/`'s, the claim's stop
 `test_environment_claim_stop.py`'s.
 
 The rules that protect the most: an environment the claim's stop may not stop
