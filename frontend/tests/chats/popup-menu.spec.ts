@@ -446,7 +446,7 @@ test.describe("The popup's row menu", () => {
     const second = await add(controller, envId(), 'running', { warned: true });
     await page.setViewportSize(PHONE);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const name = (id: string) => popup.env(id).getByTestId('chats.envs.popup.env.name');
     await expect(popup.env(first)).toBeVisible();

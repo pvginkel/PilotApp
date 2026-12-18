@@ -1,22 +1,28 @@
 /**
- * Chat's list of chats off a phone (F178.1), at the conversation's left on the side's tint, one pane
- * in its drawn scrollbar. At its top, scrolling away with the rows: the find field, "Find a chat",
- * which the server matches over every chat, Esc clearing it; New chat, which opens the picker's
- * modal over the conversation's column (F179.1); and KubeCoder's icon, which opens the Environments
- * popup (F177.1). Under them a row per chat, by its last message, newest first, twenty, then the
- * ghost button "<n> more", which shows the next twenty; with find text its matches paged the same
- * way, and "No chat matches “<text>”" where it has none. Nothing stands in the rows' place while the
- * list's first read is under way, and "The chats did not load." while its latest read failed.
+ * Chat's list of chats (F178.1): off a phone at the conversation's left on the side's tint, on one a
+ * page of the home across it on the page's background (F175.7), one pane in its drawn scrollbar. At
+ * its top, scrolling away with the rows: the find field, "Find a chat", which the server matches over
+ * every chat, Esc clearing it; off a phone New chat, which opens the picker's modal over the
+ * conversation's column (F179.1), and KubeCoder's icon, which opens the Environments popup (F177.1).
+ * On a phone those two stand in the page's head over the pane, in the home's form, the top bar's
+ * block of colour, after "Chat", standing while the rows scroll. Under them a row per chat, by its
+ * last message, newest first, twenty, then the ghost button "<n> more", which shows the next twenty;
+ * with find text its matches paged the same way, and "No chat matches “<text>”" where it has none.
+ * Nothing stands in the rows' place while the list's first read is under way, and "The chats did not
+ * load." while its latest read failed.
  *
  * A row, a tile in the project tile's flat form (F178.2), a link to its chat's address, `#chat/<id>`
- * (F182.5), which a press opens in the conversation's column, a new entry in the browser's history,
- * the open chat's row selected as the project on screen's tile is; a press with a key held or the
- * middle button is the browser's own, its link opened where the browser opens one. Its parts: the
- * status mark, running the tile's filled
+ * (F182.5), whose press opens its chat, a new entry in the browser's history: off a phone in the
+ * conversation's column, the open chat's row selected as the project on screen's tile is, and on a
+ * phone in a view over the list (chat-screen.tsx); a press with a key held or the middle button is
+ * the browser's own, its link opened where the browser opens one. Its parts: the status mark,
+ * running the tile's filled
  * dot in the success colour, pulsing only while Claude answers, stopped a muted square's outline,
  * its tooltip "Running" or "Stopped"; the title on one line, cut with an ellipsis, the whole title
  * its tooltip; the unread dot; at the right the chat's people, overlapping 21 px circles in the order
- * of their first message, each one's name their tooltip. Under the title, muted, where the chat runs
+ * of their first message, each one's name their tooltip, on a phone two at most, where more than two
+ * are in the chat the first person's and "+N" for the rest, their names its tooltip. Under the
+ * title, muted, where the chat runs
  * (`ChatWhere`), its environment named as the fleet has it now, and at its right, under the people,
  * the time of its last message: the clock today, the weekday within the week, the day and the month
  * beyond, the full stamp its tooltip. The unread dot stands while the server says the chat holds a
@@ -27,7 +33,7 @@
  */
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
-import { useRouter, useRouterState } from '@tanstack/react-router';
+import { useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus, Search } from 'lucide-react';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
@@ -45,7 +51,9 @@ import { chatStatusMark } from '@/lib/utils/status-labels';
 import { rowFormat } from '@/lib/utils/time-format';
 
 interface ChatListProps {
-  /** The chat open in the conversation's column, by its id; none for a new chat. */
+  /** On a phone, a page of the home. */
+  phone: boolean;
+  /** The chat open in the conversation's column, by its id; none for a new chat and on a phone. */
   open: string | null;
   newChat: RefObject<HTMLButtonElement | null>;
   environments: RefObject<HTMLButtonElement | null>;
@@ -55,9 +63,11 @@ interface ChatListProps {
   popup: boolean;
   onNewChat: () => void;
   onEnvironments: () => void;
+  /** A row's press, which opens its chat. */
+  onOpen: (chatId: string) => void;
 }
 
-export function ChatList({ open, newChat, environments, picking, popup, onNewChat, onEnvironments }: ChatListProps) {
+export function ChatList({ phone, open, newChat, environments, picking, popup, onNewChat, onEnvironments, onOpen }: ChatListProps) {
   const [find, setFind] = useState('');
   const list = useChatList(find);
   const pane = useRef<HTMLDivElement>(null);
@@ -69,75 +79,91 @@ export function ChatList({ open, newChat, environments, picking, popup, onNewCha
     setFind('');
   };
 
+  const buttons = (
+    <>
+      <button
+        ref={newChat}
+        type="button"
+        className="btn btn-ghost btn-icon cl-new"
+        onClick={onNewChat}
+        title="New chat"
+        aria-label="New chat"
+        aria-haspopup="dialog"
+        aria-expanded={picking}
+        data-testid="chats.list.new"
+      >
+        <MessageSquarePlus className="icon" aria-hidden="true" />
+      </button>
+      <button
+        ref={environments}
+        type="button"
+        className={cn('btn btn-ghost btn-icon ek-open', popup && 'on')}
+        onClick={onEnvironments}
+        title="Environments"
+        aria-label="Environments"
+        aria-haspopup="dialog"
+        aria-expanded={popup}
+        data-testid="chats.list.envs"
+      >
+        <KubeCoderIcon />
+      </button>
+    </>
+  );
+
   return (
     <aside className="cl" aria-label="Chats" data-testid="chats.list">
-      <div ref={pane} className="cl-scroll scroll-view">
-        <div className="cl-head">
-          <label className="find">
-            <Search className="icon" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder="Find a chat"
-              aria-label="Find a chat"
-              autoComplete="off"
-              spellCheck={false}
-              value={find}
-              onChange={(event) => setFind(event.target.value)}
-              onKeyDown={onKeyDown}
-              data-testid="chats.list.find"
-            />
-          </label>
-          <button
-            ref={newChat}
-            type="button"
-            className="btn btn-ghost btn-icon cl-new"
-            onClick={onNewChat}
-            title="New chat"
-            aria-label="New chat"
-            aria-haspopup="dialog"
-            aria-expanded={picking}
-            data-testid="chats.list.new"
-          >
-            <MessageSquarePlus className="icon" aria-hidden="true" />
-          </button>
-          <button
-            ref={environments}
-            type="button"
-            className={cn('btn btn-ghost btn-icon ek-open', popup && 'on')}
-            onClick={onEnvironments}
-            title="Environments"
-            aria-label="Environments"
-            aria-haspopup="dialog"
-            aria-expanded={popup}
-            data-testid="chats.list.envs"
-          >
-            <KubeCoderIcon />
-          </button>
+      {phone && (
+        <div className="home-head cl-top" data-testid="chats.list.head">
+          <h1>Chat</h1>
+          <span className="grow" />
+          {buttons}
         </div>
-        <Rows list={list} open={open} pane={pane} />
+      )}
+      <div className="scroll-frame">
+        <div ref={pane} className="cl-scroll scroll-view">
+          <div className="cl-head">
+            <label className="find">
+              <Search className="icon" aria-hidden="true" />
+              <input
+                type="text"
+                placeholder="Find a chat"
+                aria-label="Find a chat"
+                autoComplete="off"
+                spellCheck={false}
+                value={find}
+                onChange={(event) => setFind(event.target.value)}
+                onKeyDown={onKeyDown}
+                data-testid="chats.list.find"
+              />
+            </label>
+            {!phone && buttons}
+          </div>
+          <Rows list={list} phone={phone} open={open} pane={pane} onOpen={onOpen} />
+        </div>
+        <ScrollBar view={pane} testId="chats.list.scrollbar" />
       </div>
-      <ScrollBar view={pane} testId="chats.list.scrollbar" />
     </aside>
   );
 }
 
 interface RowsProps {
   list: Chats;
+  phone: boolean;
   open: string | null;
   /** The pane the rows scroll in. */
   pane: RefObject<HTMLDivElement | null>;
+  onOpen: (chatId: string) => void;
 }
 
-function Rows({ list, open, pane }: RowsProps) {
+function Rows({ list, phone, open, pane, onOpen }: RowsProps) {
   const today = useToday();
   const fleet = useFleet();
-  const router = useRouter();
   const href = useRouterState({ select: (state) => state.location.href });
   useOpenRowInView(list, open, pane);
   const go = (event: MouseEvent, chatId: string) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (chatId !== open) router.history.push(chatHref(href, chatId), {});
+    if (chatId !== open) onOpen(chatId);
   };
   if (list.failed) {
     return (
@@ -157,6 +183,7 @@ function Rows({ list, open, pane }: RowsProps) {
             href={chatHref(href, chat.id)}
             open={chat.id === open}
             onOpen={(event) => go(event, chat.id)}
+            phone={phone}
             fleet={fleet}
             today={today}
           />
@@ -199,11 +226,12 @@ interface ChatRowProps {
   /** It is the open chat's. */
   open: boolean;
   onOpen: (event: MouseEvent) => void;
+  phone: boolean;
   fleet: Fleet | undefined;
   today: string;
 }
 
-function ChatRow({ chat, href, open, onOpen, fleet, today }: ChatRowProps) {
+function ChatRow({ chat, href, open, onOpen, phone, fleet, today }: ChatRowProps) {
   const mark = chatStatusMark(chat.running);
   const unread = useChatRowDot(chat.id, chat.unread);
   const Icon = mark.icon;
@@ -230,11 +258,7 @@ function ChatRow({ chat, href, open, onOpen, fleet, today }: ChatRowProps) {
           {chat.title}
         </span>
         {unread && <span className="unread" role="img" aria-label="Unread reply" data-testid="chats.list.row.unread" />}
-        <span className="cl-people" role="group" aria-label="Who is in this chat" data-testid="chats.list.row.people">
-          {chat.people.map((person) => (
-            <Avatar key={person.handle} who={{ name: person.name, initials: person.initials, slot: person.avatar_slot }} size="xs" />
-          ))}
-        </span>
+        <People people={chat.people} phone={phone} />
       </span>
       <span className="cl-sub">
         <ChatWhere chat={chat} fleet={fleet} className="cl-where" testId="chats.list.row.where" />
@@ -243,5 +267,26 @@ function ChatRow({ chat, href, open, onOpen, fleet, today }: ChatRowProps) {
         </span>
       </span>
     </a>
+  );
+}
+
+/** The most a row shows on a phone: where more are in the chat, the first person's and "+N". */
+const PHONE_PEOPLE = 2;
+
+/** A row's people, in the order of their first message. */
+function People({ people, phone }: { people: ListedChat['people']; phone: boolean }) {
+  const shown = phone && people.length > PHONE_PEOPLE ? people.slice(0, 1) : people;
+  const rest = people.slice(shown.length);
+  return (
+    <span className="cl-people" role="group" aria-label="Who is in this chat" data-testid="chats.list.row.people">
+      {shown.map((person) => (
+        <Avatar key={person.handle} who={{ name: person.name, initials: person.initials, slot: person.avatar_slot }} size="xs" />
+      ))}
+      {rest.length > 0 && (
+        <span className="avatar xs" title={rest.map((person) => person.name).join(', ')} data-testid="chats.list.row.people.more">
+          +{rest.length}
+        </span>
+      )}
+    </span>
   );
 }

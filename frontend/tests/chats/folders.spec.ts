@@ -372,7 +372,7 @@ test.describe('The folder screen on a phone', () => {
     await chatScreen.open();
     const modal = chatScreen.modal;
 
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await modal.env(id).click();
     await expect(modal.folderRows).toHaveText(['Example', 'ExampleSpecs']);
     await expect(modal.back).toHaveAttribute('aria-label', 'Back to the environments');

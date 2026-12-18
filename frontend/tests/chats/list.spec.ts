@@ -52,8 +52,7 @@ test.describe("Chat's list", () => {
     expect(newChat.x).toBeGreaterThan(find.x + find.width);
     expect(icon.x - (newChat.x + newChat.width)).toBe(4);
     // The page's head keeps "New chat" and the pick's line alone.
-    await expect(chatScreen.newChat).toHaveCount(0);
-    await expect(chatScreen.envs).toHaveCount(0);
+    await expect(chatScreen.head.getByRole('button')).toHaveCount(0);
   });
 
   test("a row: the status mark, the title cut with its tooltip, the unread dot, its people, and under the title where it runs and the time", async ({

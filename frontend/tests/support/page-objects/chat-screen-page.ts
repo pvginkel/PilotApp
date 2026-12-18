@@ -196,12 +196,15 @@ export class EnvPopupPage {
 }
 
 /**
- * Chat's list of chats off a phone (F178.1): its pane, its head's find field, New chat and
- * KubeCoder's icon, its rows in their order and a row's parts, "<n> more", the line of no match and
- * the failure's line; the divider at its right edge, which sets the lists' width (F175.7).
+ * Chat's list of chats (F178.1): its pane, its head's find field, New chat and KubeCoder's icon, on
+ * a phone in the page's head over the pane, its rows in their order and a row's parts, "<n> more",
+ * the line of no match and the failure's line; off a phone the divider at its right edge, which
+ * sets the lists' width (F175.7).
  */
 class ChatListPage {
   readonly root: Locator;
+  /** On a phone, the page's head over the pane: "Chat", New chat and KubeCoder's icon. */
+  readonly head: Locator;
   /** The divider at its right edge: the width in `aria-valuenow`, its bounds in `aria-valuemin` and `aria-valuemax`. */
   readonly divider: Locator;
   readonly find: Locator;
@@ -216,6 +219,7 @@ class ChatListPage {
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('chats.list');
+    this.head = page.getByTestId('chats.list.head');
     this.divider = page.getByTestId('chats.list.divider');
     this.find = page.getByTestId('chats.list.find');
     this.newChat = page.getByTestId('chats.list.new');
@@ -241,7 +245,7 @@ class ChatListPage {
     return this.root.locator('[data-testid="chats.list.row"][aria-current="page"]');
   }
 
-  /** The row's part `part`: `mark`, `title`, `unread`, `people`, `where` or `time`. */
+  /** The row's part `part`: `mark`, `title`, `unread`, `people`, `people.more`, `where` or `time`. */
   part(chatId: string, part: string): Locator {
     return this.row(chatId).getByTestId(`chats.list.row.${part}`);
   }
@@ -266,11 +270,11 @@ class ChatListPage {
 const PHONE_WIDTH = 900;
 
 /**
- * The Chat screen (F175), opened as a person opens it: off a phone Chat's list beside the
- * conversation, whose head holds New chat and KubeCoder's icon; the page's head, "New chat" over the
- * line a pick puts under it and that line's parts, or an open chat's title over its line, and on a
- * phone its arrow back, New chat and KubeCoder's icon; the picker's page form in its column, the
- * modal New chat opens, and the Environments popup KubeCoder's icon opens; an open chat's
+ * The Chat screen (F175), opened as a person opens it: Chat's list, whose head holds New chat and
+ * KubeCoder's icon, off a phone beside the conversation and on one a page of the home; the
+ * conversation's head, "New chat" over the line a pick puts under it and that line's parts, or an
+ * open chat's title over its line, and on a phone its arrow back; the picker's page form in its
+ * column, the modal New chat opens, and the Environments popup KubeCoder's icon opens; an open chat's
  * transcript in its column, in the project chat's forms, or a new chat's, and its composer (`chat`);
  * the bar over the composer of a chat whose environment is gone, its button and its line, and the
  * picker its button opens.
@@ -285,10 +289,6 @@ export class ChatScreenPage {
   readonly lineFolder: Locator;
   readonly linePilot: Locator;
   readonly back: Locator;
-  /** On a phone, the page's head's New chat and KubeCoder's icon, which opens the Environments popup. */
-  readonly newChat: Locator;
-  readonly envs: Locator;
-  /** Off a phone, Chat's list. */
   readonly list: ChatListPage;
   readonly conversation: Locator;
   /** The picker's page form. */
@@ -313,8 +313,6 @@ export class ChatScreenPage {
     this.lineFolder = page.getByTestId('chats.line.folder');
     this.linePilot = page.getByTestId('chats.line.pilot');
     this.back = page.getByTestId('chats.back');
-    this.newChat = page.getByTestId('chats.new');
-    this.envs = page.getByTestId('chats.envs');
     this.list = new ChatListPage(page);
     this.conversation = page.getByTestId('chats.conversation');
     this.picker = new EnvPickerPage(page, 'chats.picker');
@@ -342,16 +340,14 @@ export class ChatScreenPage {
   }
 
   /**
-   * Opens Chat as a person does: off a phone by its tab in the top bar from the app's bare address,
-   * which enters where `#chat/` does, a new chat's page in a browser that has opened none; on a
-   * phone, which has no Chat tab yet, by a new chat's address, `#chat/new`.
+   * Opens Chat as a person does, by its tab from the app's bare address, which enters where `#chat/`
+   * does: off a phone the top bar's, a new chat's page in a browser that has opened none; on a phone
+   * the home's, Chat's list.
    */
   async open(): Promise<void> {
-    if (this.page.viewportSize()!.width <= PHONE_WIDTH) await this.page.goto('/#chat/new');
-    else {
-      await this.page.goto('/');
-      await this.page.getByTestId('shell.screens.chat').click();
-    }
+    await this.page.goto('/');
+    if (this.page.viewportSize()!.width <= PHONE_WIDTH) await this.page.getByTestId('home.tabs').getByTestId('home.tabs.chat').click();
+    else await this.page.getByTestId('shell.screens.chat').click();
     await this.root.waitFor();
   }
 }

@@ -20,7 +20,8 @@
  * cold — a link from another app, a typed address — lies over the project's Timeline, entries of
  * the home and the Timeline put under it, so that Back lands there and then on the home. A view is
  * kept by its path within the project (`project-paths.ts`), the same at each of the project's
- * addresses. The panel the desktop keeps per project is neither read nor changed.
+ * addresses. An entry of Chat's at the project's path, `#chat/…` after it, is Chat's, which says
+ * where it lies itself. The panel the desktop keeps per project is neither read nor changed.
  * A view keeps its scroll while another lies over it, as long as the page (R22): Back finds it
  * where it was left, and a view opened afresh, or reloaded, starts at its top.
  */
@@ -30,6 +31,7 @@ import { useLocation, useMatches, useRouter, type ParsedLocation, type RouterHis
 import { OVER_HOME, putHomeUnder } from '@/hooks/use-phone-home';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { pathWithin } from '@/lib/project-paths';
+import { hashOf, screenOf } from '@/lib/screens';
 
 /** `timeline` is a draft's Chat, the definition chat in the timeline's place. */
 export type PhoneTab = 'timeline' | 'chat' | 'plan' | 'documents' | 'draft';
@@ -225,7 +227,8 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
       afterViews.current = null;
       show(to);
     }
-    if (shown.unsaid === null || said.current === key || history.location.state.__TSR_key !== key) return;
+    // An entry of Chat's, its address over the project's path, is Chat's own (chat-screen.tsx).
+    if (shown.unsaid === null || said.current === key || history.location.state.__TSR_key !== key || screenOf(hashOf(shown.location.href)) !== 'projects') return;
     said.current = key;
     const href = history.location.href;
     if (shown.unsaid === 'followed' && index - shown.over >= LOADED_AT) {

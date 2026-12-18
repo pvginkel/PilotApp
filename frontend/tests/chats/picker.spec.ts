@@ -4,8 +4,9 @@
  * the picker's page form in its column, and off a phone New chat in the head of Chat's list opens
  * the picker as a modal. The picker's head and its find field, your environments and the managed
  * ones behind the swap row, live and in KubeCoder's order, "Chat with Pilot" first and its pick
- * taken at once; its keys, its two forms and how each closes; on a phone the page a view over the
- * home and the modal a view of its own.
+ * taken at once; its keys, its two forms and how each closes; on a phone New chat in the head of
+ * Chat's list, a page of the home, opens the modal as a view of its own, and a new chat is a view
+ * over the list.
  *
  * The worker's fleet holds what its earlier specs left there, so a spec names its environments
  * uniquely and reads their order among the rows, and the managed ones' count by its change.
@@ -48,8 +49,7 @@ test.describe("A new chat's page", () => {
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.line).toBeEmpty();
     await expect(chatScreen.list.newChat).toHaveAttribute('title', 'New chat');
-    await expect(chatScreen.newChat).toHaveCount(0);
-    await expect(chatScreen.envs).toHaveCount(0);
+    await expect(chatScreen.head.getByRole('button')).toHaveCount(0);
     await expect(shell.chatTab).toHaveAttribute('aria-current', 'page');
     await expect(shell.screens.locator('a.active')).toHaveCount(1);
     await expect(shell.app).toBeHidden();
@@ -423,19 +423,37 @@ test.describe("The picker's keys", () => {
 test.describe("A new chat's page on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('is a view over the home, the page form across it, its arrow back to the home', async ({ people, chatScreen, page }) => {
+  test("is a view over Chat's list, with nothing picked the page form across it under its head, no tabs, its arrow back to the list", async ({
+    people,
+    chatScreen,
+    shell,
+    page,
+  }) => {
     await people.signIn();
     await chatScreen.open();
+    await chatScreen.list.newChat.click();
+    await chatScreen.modal.pilot.click();
+    await expect(chatScreen.linePilot).toBeVisible();
 
+    // A reload forgets the pick: the page form across the view under its head.
+    await page.reload();
     await expect(chatScreen.title).toHaveText('New chat');
+    await expect(chatScreen.line).toBeEmpty();
     await expect(chatScreen.back).toBeVisible();
     const column = await box(chatScreen.chat.root.getByTestId('chat'));
     const frame = await box(chatScreen.picker.root);
     expect(Math.abs(frame.width - (column.width - 24))).toBeLessThan(1);
     expect(frame.y).toBeGreaterThan((await box(chatScreen.head)).y);
     await expect(chatScreen.picker.back).toHaveCount(0);
+    expect(await box(chatScreen.conversation)).toEqual(await box(chatScreen.root));
+    await expect(shell.homeTabs).toHaveCount(0);
+    await expect(chatScreen.list.root).toBeHidden();
 
     await chatScreen.back.click();
+    await expect(page).toHaveURL(/#chat\/$/);
+    await expect(chatScreen.list.root).toBeVisible();
+    await expect(chatScreen.conversation).toHaveCount(0);
+    await page.goBack();
     await expect(page.getByTestId('home')).toBeVisible();
     await expect(chatScreen.root).toBeHidden();
   });
@@ -443,20 +461,31 @@ test.describe("A new chat's page on a phone", () => {
   test('Esc is Back from it, as its arrow is', async ({ people, chatScreen, page }) => {
     await people.signIn();
     await chatScreen.open();
-    await expect(chatScreen.title).toHaveText('New chat');
+    await chatScreen.list.newChat.click();
+    await chatScreen.modal.pilot.click();
+    await expect(chatScreen.linePilot).toBeVisible();
+    // Nothing picked after a reload, the focus in no field.
+    await page.reload();
+    await expect(chatScreen.picker.root).toBeVisible();
 
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('home')).toBeVisible();
-    await expect(chatScreen.root).toBeHidden();
+    await expect(chatScreen.list.root).toBeVisible();
+    await expect(chatScreen.conversation).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(chatScreen.list.root).toBeVisible();
   });
 
-  test('New chat opens the modal as a view of its own, which its arrow, Esc and Back close', async ({ people, chatScreen, page }) => {
+  test("New chat in the list's head opens the modal as a view of its own, which its arrow, Esc and Back close; a pick opens the new chat's view over the list", async ({
+    people,
+    chatScreen,
+    page,
+  }) => {
     await people.signIn();
     await chatScreen.open();
     const modal = chatScreen.modal;
 
     // The whole view, with no edge, shadow or cross; its arrow back at its left.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await expect(modal.root).toBeVisible();
     await expect(modal.close).toHaveCount(0);
     await expect(modal.back).toHaveAttribute('aria-label', 'Close');
@@ -467,10 +496,10 @@ test.describe("A new chat's page on a phone", () => {
     // Back takes it off.
     await page.goBack();
     await expect(modal.root).toHaveCount(0);
-    await expect(chatScreen.picker.root).toBeVisible();
+    await expect(chatScreen.list.root).toBeVisible();
 
     // The arrow goes back a level, and on your environments closes it.
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await modal.managed.click();
     await expect(modal.back).toHaveAttribute('aria-label', 'Back to your environments');
     await modal.back.click();
@@ -478,17 +507,20 @@ test.describe("A new chat's page on a phone", () => {
     await modal.back.click();
     await expect(modal.root).toHaveCount(0);
 
-    // Esc, and a pick: the view closed, the page acting on it.
-    await chatScreen.newChat.click();
+    // Esc, and a pick: the view closed, the new chat's view in its place.
+    await chatScreen.list.newChat.click();
     await page.keyboard.press('Escape');
     await expect(modal.root).toHaveCount(0);
-    await chatScreen.newChat.click();
+    await chatScreen.list.newChat.click();
     await modal.pilot.click();
     await expect(modal.root).toHaveCount(0);
     await expect(chatScreen.picker.root).toHaveCount(0);
     await expect(chatScreen.title).toHaveText('New chat');
+    await expect(page).toHaveURL(/#chat\/new$/);
 
-    // Back from the page is the home.
+    // Back from the new chat is the list, and from the list the home.
+    await page.goBack();
+    await expect(chatScreen.list.root).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('home')).toBeVisible();
   });

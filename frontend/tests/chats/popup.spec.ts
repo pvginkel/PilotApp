@@ -3,7 +3,8 @@
  * KubeCoder's icon beside New chat, pressed while the popup is open; the popup over the screen, how
  * it closes and that it opens on the default list every time; its head; KubeCoder's two lists in
  * its order, with the description's counts; a row, its state's icon and a managed one's "M"; a
- * row's tooltip, KubeCoder's hover; the rows live; the store's row; on a phone a screen of its own.
+ * row's tooltip, KubeCoder's hover; the rows live; the store's row; on a phone a screen of its own
+ * over Chat's list, opened from its head.
  *
  * The worker's fleet holds what its earlier specs left there, its store running among yours
  * included, so a spec names its environments uniquely, reads their order among the rows and the
@@ -399,7 +400,7 @@ test.describe("The popup's rows", () => {
 test.describe('The Environments popup on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('is a screen of its own over the home, its arrow back at its left and no cross; its arrow, Esc and Back close it', async ({
+  test("is a screen of its own over Chat's list, opened from its head, its arrow back at its left and no cross; its arrow, Esc and Back close it", async ({
     people,
     controller,
     chatScreen,
@@ -412,7 +413,7 @@ test.describe('The Environments popup on a phone', () => {
     await chatScreen.open();
     const popup = chatScreen.popup;
 
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(popup.root).toBeVisible();
     expect(await box(popup.root)).toEqual(await box(chatScreen.root));
     await expect(popup.root).toHaveCSS('box-shadow', 'none');
@@ -430,18 +431,19 @@ test.describe('The Environments popup on a phone', () => {
     // Back takes it off; it opens on the default list again.
     await page.goBack();
     await expect(popup.root).toHaveCount(0);
-    await expect(chatScreen.title).toHaveText('New chat');
-    await chatScreen.envs.click();
+    await expect(chatScreen.list.root).toBeVisible();
+    await chatScreen.list.envs.click();
     await expect(popup.swap).toHaveAttribute('title', 'Show hidden environments');
 
     // Its arrow, then Esc.
     await popup.exit.click();
     await expect(popup.root).toHaveCount(0);
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await page.keyboard.press('Escape');
     await expect(popup.root).toHaveCount(0);
 
-    // Back from the page is the home.
+    // Back from the list is the home.
+    await expect(chatScreen.list.root).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('home')).toBeVisible();
   });
@@ -450,7 +452,7 @@ test.describe('The Environments popup on a phone', () => {
     await people.signIn();
     await chatScreen.open();
 
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     await expect(chatScreen.popup.root).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(chatScreen.popup.root).toHaveCount(0);

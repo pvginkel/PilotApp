@@ -403,7 +403,7 @@ test.describe("The popup's Create on a phone", () => {
     const recent = [repoOf('example', 'Recent')];
     await controller.recentRepositories(recent);
     await chatScreen.open();
-    await chatScreen.envs.click();
+    await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     await popup.plus.click();
     await expect(popup.create).toBeVisible();

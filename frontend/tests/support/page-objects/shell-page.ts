@@ -34,6 +34,14 @@ export class ShellPage {
   readonly homeList: Locator;
   /** On a phone, the arrow to the home: a head's first part, or alone on a screen with no head. */
   readonly homeButton: Locator;
+  /**
+   * On a phone, the home's tab line showing (F175.5), at the foot of the home or of Chat's list, each
+   * drawing its own: Projects, and Chat and its dot. None shows while a view lies over them.
+   */
+  readonly homeTabs: Locator;
+  readonly homeProjectsTab: Locator;
+  readonly homeChatTab: Locator;
+  readonly homeChatDot: Locator;
   readonly goldBadges: Locator;
   /** The week's halt's popover off a phone, under its badge: its line, with the overrule. */
   readonly goldPopover: Locator;
@@ -78,6 +86,10 @@ export class ShellPage {
     this.homeHead = page.getByTestId('shell.home-head');
     this.homeBrand = this.homeHead.locator('.brand');
     this.homeList = page.getByTestId('home.list');
+    this.homeTabs = page.getByTestId('home.tabs').filter({ visible: true });
+    this.homeProjectsTab = this.homeTabs.getByTestId('home.tabs.projects');
+    this.homeChatTab = this.homeTabs.getByTestId('home.tabs.chat');
+    this.homeChatDot = this.homeTabs.getByTestId('home.tabs.chat.unread');
     this.homeButton = page.getByTestId('shell.home-button');
     this.goldBadges = page.getByTestId('shell.gold-badges');
     this.goldPopover = page.getByTestId('shell.gold-badges.popover');

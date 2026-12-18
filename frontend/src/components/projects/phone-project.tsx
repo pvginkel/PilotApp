@@ -25,6 +25,7 @@ import { PhonePanel } from '@/components/panel/panel';
 import { CreateProject } from '@/components/projects/create-project';
 import { PhoneHead } from '@/components/projects/phone-head';
 import { PlanPage } from '@/components/projects/plan-popover';
+import { TabLine } from '@/components/shared/tab-line';
 import { Timeline } from '@/components/timeline/timeline';
 import { useChatDot } from '@/hooks/use-chats';
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
@@ -35,7 +36,6 @@ import { goToPlan, isOwnNote, usePlanLanding, type PlanLanding, type PlanPlace }
 import { DRAFT_TABS, PhoneViewContext, PROJECT_TABS, usePhoneTab, type PhoneTab } from '@/hooks/use-phone-tab';
 import { useShownProject } from '@/hooks/use-project-address';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
-import { cn } from '@/lib/utils';
 
 interface PhoneProjectProps {
   projectId: string;
@@ -142,35 +142,11 @@ interface PhoneTabsProps {
 
 /** The tabs at the bottom; a new project's too (`new-project.tsx`), a draft's. */
 export function PhoneTabs({ draft, tab, count, unread, onTab }: PhoneTabsProps) {
-  return (
-    <nav className="phone-tabs" role="tablist" aria-label="The project" data-testid="project.tabs">
-      {(draft ? DRAFT_TABS : PROJECT_TABS).map((key) => {
-        const { name, icon: Icon } = key === 'timeline' && draft ? TABS.chat : TABS[key];
-        const dot = key === 'chat' && unread;
-        return (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={key === tab}
-            aria-label={dot ? `${name}, a reply unread` : undefined}
-            className={cn('ttab', key === tab && 'on')}
-            onClick={() => onTab(key)}
-            data-testid={`project.tabs.${key}`}
-          >
-            <span className="pill">
-              <Icon className="icon" aria-hidden="true" />
-              {dot && <span className="unread" data-testid="project.tabs.chat.unread" />}
-              {key === 'documents' && count > 0 && (
-                <span className="ptab-count" data-testid="project.tabs.documents.count">
-                  {count}
-                </span>
-              )}
-            </span>
-            {name}
-          </button>
-        );
-      })}
-    </nav>
-  );
+  const tabs = (draft ? DRAFT_TABS : PROJECT_TABS).map((key) => ({
+    key,
+    ...(key === 'timeline' && draft ? TABS.chat : TABS[key]),
+    dot: key === 'chat' && unread,
+    count: key === 'documents' ? count : 0,
+  }));
+  return <TabLine label="The project" tabs={tabs} shown={tab} onTab={onTab} testId="project.tabs" />;
 }

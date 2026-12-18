@@ -151,10 +151,11 @@ test.describe("The popup's row buttons", () => {
     await popup.button(id, 'retry').focus();
     await expect.poll(() => width(popup.acts(id))).toBe(24 + 2 + 24 + 2 + 24);
 
-    // On a phone, always, at 32 px each, with no ⋯.
+    // On a phone, always, at 32 px each, with no ⋯: opened from the head of Chat's list.
     await page.keyboard.press('Escape');
     await page.setViewportSize(PHONE);
-    await chatScreen.envs.click();
+    await chatScreen.back.click();
+    await chatScreen.list.envs.click();
     await expect(popup.root).toBeVisible();
     await expect.poll(() => width(popup.acts(id))).toBe(32 + 2 + 32);
   });

@@ -1,7 +1,8 @@
 /* The Chat screen (chat-screen.tsx; PilotAppSpecs design/mockup/chat/chat.css, `.cl` and `.cv`),
-   loaded with its screen's module: off a phone the list of chats beside the conversation, and the
-   conversation's head and its column, a new chat's picker in it. Where the section stands and when
-   it shows is the shell's (shell.css, "The screens"). */
+   loaded with its screen's module: off a phone the list of chats beside the conversation, on one
+   the list a page of the home and the conversation a view over it; the conversation's head and its
+   column, a new chat's picker in it. Where the section stands and when it shows is the shell's
+   (shell.css, "The screens"). */
 
 @layer components {
   /* What stands over the whole screen, the Environments popup, is placed in it. */
@@ -12,6 +13,8 @@
      tint, one pane in its drawn scrollbar, which the list holds; isolated, so that its divider
      (list-divider.tsx) lies over the bar at its edge ------------------------------------------ */
 
+  /* Off a phone the list and its divider as the screen's own parts; on one the list's page. */
+  .chats .cl-page { display: contents; }
   .chats .cl { position: relative; isolation: isolate; flex: none; display: flex; flex-direction: column; width: var(--tabs); min-height: 0; border-right: 1px solid hsl(var(--border)); background: hsl(var(--side)); }
   .chats .cl-scroll { overflow-y: auto; padding-bottom: 16px; }
   /* Its head, scrolling with the rows: the find field 14 px in, then New chat and KubeCoder's icon,
@@ -55,8 +58,8 @@
 
   .chats .cv { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   /* The head, on the side's tint: the title over the line a pick puts under it, which keeps its
-     height while nothing is picked, or over the open chat's line; on a phone at its right end New
-     chat and KubeCoder's icon. */
+     height while nothing is picked, or over the open chat's line; on a phone the arrow back at its
+     left. */
   .chats .cv-head {
     flex: none;
     display: flex;
@@ -72,20 +75,30 @@
   .chats .cv-line { min-height: calc(var(--text-sm) * 1.6); margin-top: 2px; overflow: hidden; font-size: var(--text-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); text-overflow: ellipsis; white-space: nowrap; }
   /* An open chat's: its row's second line, in the row's line height (chat-conversation.tsx). */
   .chats .cv-where { display: block; min-height: calc(var(--text-sm) * 1.4); line-height: 1.4; }
-  .chats .cv-new { flex: none; }
-  .chats .cv-new + .ek-open { flex: none; }
-  /* The two at the size the mockup's list head draws them (chat.css, `.cl-head .btn-icon .icon`). */
-  .chats .cv-new .icon { width: 18px; height: 18px; }
 
   /* A new chat's picker in the column (new-chat.tsx), 90 % of its text width, centred both ways by
      its margins over the composer, so that a column shorter than it overflows at its foot alone. */
   .chats .cn { flex: none; display: flex; flex-direction: column; align-items: center; width: 90%; margin: auto; }
 
-  /* On a phone a view over the home: the head a view's, the arrow back at its left; the picker
-     across the column at its top. */
+  /* On a phone the list a page of the home across the screen, on the page's background with no
+     divider, its head in the home's form, the top bar's block of colour (shell.css, `.home-head`),
+     "Chat" and the two buttons white on it, standing over the pane; the home's tabs at its foot. A
+     view lies in its place, the list under it out of sight, keeping its scroll; the view's head
+     a view's, the arrow back at its left; the picker across the column at its top. */
   @media (max-width: 900px) {
+    .chats .cs { position: relative; }
+    .chats .cl-page { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .chats .cl-page.under { position: absolute; inset: 0; }
+    .chats .cl-page.under, .chats .cl-page.under * { visibility: hidden !important; }
+    .chats .cl { flex: 1; width: auto; border-right: 0; background: hsl(var(--background)); }
+    .chats .cl-row:not([aria-current="page"], :hover) { --row-bg: hsl(var(--background)); }
+    .chats .cl-top h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-2xl); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .chats .cl-top .btn-icon { flex: none; }
+    .chats .cl-top .btn-icon, .chats .cl-top .btn-icon:hover:not(:disabled) { color: inherit; }
+    .chats .cl-top .btn-icon:hover:not(:disabled) { background: rgb(255 255 255 / 0.15); }
+    .chats .cl-top .ek-open { margin-left: -6px; }
+    .chats .cl-head { padding: 12px 16px 6px 14px; }
     .chats .cv-head { min-height: var(--head); gap: 6px; padding: 6px 12px 6px 8px; }
-    .chats .cv-new + .ek-open { margin-left: 4px; }
     .chats .cv-back { --h: 36px; flex: none; }
     .chats .cv-back .icon { width: 20px; height: 20px; }
     .chats .cn { width: 100%; margin: 0 auto auto; }

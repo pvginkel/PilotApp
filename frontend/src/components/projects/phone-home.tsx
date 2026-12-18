@@ -1,8 +1,9 @@
 /**
  * The phone's home (F98.6), at the bare address: under the gold bar its head, the top bar's block
  * of colour (`home-head.tsx`), and the project list as the side column has it (F1), the plus at its
- * head, each group closed until opened, no project marked as on screen. A row opens its project's
- * Timeline over the home (F98.3). Archived, from the list head's menu, is a view of its own pushed
+ * head, each group closed until opened, no project marked as on screen; at its foot the home's tab
+ * line, Projects showing (`home-tabs.tsx`, F175.5). A row opens its project's Timeline over the
+ * home (F98.3). Archived, from the list head's menu, is a view of its own pushed
  * over the home and its head (F128.2, F98.4), an entry in the browser's history, so that a reload
  * keeps it: its arrow back, Esc and Back take it off.
  */
@@ -13,6 +14,7 @@ import { ArrowLeft } from 'lucide-react';
 import { ArchivedRows, ProjectList } from '@/components/projects/project-column';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { HomeHead } from '@/components/shell/home-head';
+import { HomeTabs } from '@/components/shell/home-tabs';
 import { usePerson } from '@/hooks/use-self';
 import { useEscape } from '@/lib/keys';
 
@@ -27,6 +29,7 @@ export function PhoneHome() {
       <HomeList label="Projects">
         <ProjectList onArchived={() => void navigate({ to: '/', state: { homeView: 'archived' } })} />
       </HomeList>
+      <HomeTabs shown="projects" />
     </div>
   );
 }
