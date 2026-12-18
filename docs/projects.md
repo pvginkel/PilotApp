@@ -887,7 +887,7 @@ pause are pinned in `tests/projects/project-status.spec.ts`, an adopted project'
 `autopilot.spec.ts`; the plus in `new-project.spec.ts`, Create project and its pause in
 `create-project.spec.ts`, the addresses in `project-address.spec.ts`, a switch that keeps the
 screen in `tests/shell/screen-switch.spec.ts`, the tight head, the auto pilot switch's refusals,
-the unattended icon and a phone's head in `project-head.spec.ts`, the menu and its dialogs, Take the
+the unattended icon and a phone's head in `project-head/`, the menu and its dialogs, Take the
 project over among them, in `project-menu.spec.ts`, a phone's
 tabs in `phone-tabs.spec.ts`, its views and Back in `phone-views.spec.ts`, and its home in
 `phone-home.spec.ts`, where the bare address is the home (`shell.home`, `shell.homeList`, the arrow
