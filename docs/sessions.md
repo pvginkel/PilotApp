@@ -938,4 +938,4 @@ A Turn's cause is pinned at each writer's tests, and the cause of the Turns befo
 `TestHoldOfAStartSentBack`, `TestHoldTurns`, `TestHoldEnds`, `TestRestHoldOpens`,
 `TestRestHoldTurns`, `TestRestHoldEnds`, and `TestHoldsAtOnce`, two releases of one held Session
 and a Stop beside a release on `committed_app`), in `test_job_service.py` (a job held by the
-queue), and in `backend/tests/models/test_session.py` (`TestHold`, the table's checks).
+queue), and in `backend/tests/models/session/test_session.py` (`TestHold`, the table's checks).
