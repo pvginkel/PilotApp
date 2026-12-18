@@ -327,7 +327,7 @@ The labeller is handed a run's conversation as a Session of Kind `standalone`, i
 the chat because it is stopped" or "… because a turn is in flight", `404` for an unknown chat, `502`
 for a controller that does not answer, or fails, the session's end, and `400` on `prd`.
 
-The tests are `backend/tests/services/test_standalone_chat_service.py`,
+The tests are `backend/tests/services/standalone_chat/`,
 `test_standalone_chat_use.py` and `test_environment_stops.py`, `backend/tests/api/test_standalone_chats.py`,
 and `backend/tests/models/test_standalone_chat.py` with the revision's
 `backend/tests/migrations/test_0074_standalone_chats.py`, on the fake controller

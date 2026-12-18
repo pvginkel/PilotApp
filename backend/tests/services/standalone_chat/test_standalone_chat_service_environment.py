@@ -1,0 +1,573 @@
+"""A chat's environment: stopped or deleted under it (F183.9; DB 675), the pick that binds the chat to another and the bind back (F180.5; DB 676), and the name the chat gives it (F182.7)."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
+
+from app import models
+from app.exceptions import InvalidOperationException, RecordNotFoundException
+from app.models import Environment, StandaloneChat, Turn, User
+from app.models.reference import (
+    ModelFamily,
+    ReasoningEffort,
+    RecordKind,
+    SessionState,
+    StandaloneChatKind,
+)
+from app.schemas.timeline_work import StopCause
+from app.services.chat_close_service import CLOSED
+from app.services.container import ServiceContainer
+from app.services.environment_person_start import DELETED
+from app.services.environment_service import GONE
+from app.services.fake_controller_records import FakeControllerProblem, Issue
+from app.services.relay_service import RESTARTING, RelayService
+from app.services.session_record_service import read_records
+from app.services.session_start_service import SessionStartService
+from app.services.sse_connection_manager import SSEConnection
+from app.services.standalone_chat_service import (
+    ChatEnvironment,
+    StandaloneChatService,
+    chat_environment,
+)
+from app.services.supervisor import LoopHandle
+from app.utils.after_commit import (
+    clear_after_commit_callbacks,
+    run_after_commit_callbacks,
+)
+from tests.services.standalone_chat.support import (
+    CWD,
+    ENV,
+    ENV_NAME,
+    NO_FOLDER,
+    POD_FAILED,
+    REPO,
+    THREAD,
+    WORDS,
+    _changes,
+    _chat_id,
+    _chat_of,
+    _Chats,
+    _closed_at,
+    _idle,
+    _last,
+    _read,
+    _running,
+    _to_pilot,
+    _up,
+)
+
+ENV_2 = "example-camp-4d5e6f"
+
+
+ENV_3 = "example-camp-7a8b9c"
+
+
+"""Two more environments of the chat's repository."""
+
+
+def _relayed(
+    services: tuple[SessionStartService, RelayService], db: DbSession, run_id: uuid.UUID
+) -> models.Session:
+    """The run's relay run, as its loop calls it."""
+    services[1].relay(run_id, LoopHandle(f"relay:{run_id}"))
+    return _read(db, run_id)
+
+
+def _latest_turn(db: DbSession, run_id: uuid.UUID) -> Turn:
+    return db.scalars(
+        select(Turn)
+        .where(Turn.session_id == run_id)
+        .order_by(Turn.seq.desc())
+        .limit(1)
+        .execution_options(populate_existing=True)
+    ).one()
+
+
+def _gone(
+    services: tuple[SessionStartService, RelayService],
+    chats: StandaloneChatService,
+    db: DbSession,
+    container: ServiceContainer,
+    fake: _Chats,
+    person: User,
+) -> uuid.UUID:
+    """A chat whose environment is gone, its first run come up there and
+    closed at the fleet stream's report; and `ENV_2`, stopped, of its
+    repository. Its id."""
+    run = _idle(services, chats, db, fake, person)
+    fake.remove_environment(ENV)
+    db.get_one(Environment, ENV).last_state = GONE
+    db.flush()
+    container.session_uses().of(run).environment_stopped(
+        db, run, StopCause.ENVIRONMENT_GONE, datetime.now(UTC), None
+    )
+    clear_after_commit_callbacks()
+    fake.add_environment(ENV_2, name="Camp-2", repo=REPO, status="stopped")
+    return _chat_id(db, run.id)
+
+
+class TestItsEnvironmentStopped:
+    """What happens to a chat's environment reaches the chat (F183.9; DB
+    675): stopped, a turn in flight ends where it is and the run closes then;
+    deleted, that turn fails, "It was deleted", and the chat stays bound to
+    it; restarted, the turn carries on in a new session."""
+
+    def test_under_a_turn_it_ends_the_turn_where_it_is_and_closes_the_run(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        connection: SSEConnection,
+    ) -> None:
+        run = _running(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        _changes(connection)
+        fake.set_status(ENV, "stopped")
+
+        run = _relayed(services, session, run.id)
+
+        turn = _latest_turn(session, run.id)
+        assert (run.state_code, run.stopped_by_user_id) == (SessionState.STOPPED, None)
+        assert turn.ended_at is not None and turn.error is None
+        assert _closed_at(session, run.id) == turn.ended_at
+        assert _last(session, run.id) == {
+            "type": CLOSED,
+            "cause": "environment_stopped",
+        }
+        assert _changes(connection) == [
+            (str(chat_id), "turn_ended"),
+            (str(chat_id), "closed"),
+        ]
+
+    def test_its_next_message_starts_the_environment_and_resumes_the_chat(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _running(services, chats, session, fake, person)
+        fake.set_status(ENV, "stopped")
+        _relayed(services, session, run.id)
+        clear_after_commit_callbacks()
+
+        turn = chats.send(_chat_id(session, run.id), person, "Again")
+        clear_after_commit_callbacks()
+        resumed = _up(services, session, turn.session_id)
+
+        assert resumed.id != run.id
+        assert resumed.state_code == SessionState.RUNNING
+        assert fake.environment(ENV).status == "running"
+        assert fake.create_bodies[-1]["resume"] == THREAD
+
+    def test_one_a_person_stopped_closes_at_that_turns_end(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _running(services, chats, session, fake, person)
+        chats.stop(_chat_id(session, run.id), person)
+        clear_after_commit_callbacks()
+        fake.set_status(ENV, "stopped")
+
+        run = _relayed(services, session, run.id)
+
+        turn = _latest_turn(session, run.id)
+        assert run.state_code == SessionState.STOPPED
+        assert run.stopped_by_user_id == person.id
+        assert _closed_at(session, run.id) == turn.ended_at
+        assert _last(session, run.id)["cause"] == "environment_stopped"
+
+    def test_deleted_under_a_turn_it_fails_the_turn_and_the_chat_stays_bound(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """F183.4: "It was deleted"; DB 670."""
+        run = _running(services, chats, session, fake, person)
+        fake.remove_environment(ENV)
+
+        run = _relayed(services, session, run.id)
+
+        turn = _latest_turn(session, run.id)
+        assert turn.error == DELETED
+        assert _closed_at(session, run.id) == turn.ended_at
+        assert _last(session, run.id)["cause"] == "environment_stopped"
+        assert _chat_of(session, run.id).environment_id == ENV
+
+    def test_restarted_under_a_turn_it_carries_on_in_a_new_session_and_stays_open(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """As a project chat's does (F71; DB 675)."""
+        run = _running(services, chats, session, fake, person)
+        fake.restart(ENV)
+        fake.during_settle = lambda: fake.set_status(ENV, "running")
+        handle = LoopHandle(f"relay:{run.id}")
+        resume = services[1]._resume
+
+        def resume_once(*args: Any) -> None:
+            resume(*args)
+            handle._request_stop()
+
+        monkeypatch.setattr(services[1], "_resume", resume_once)
+
+        services[1].relay(run.id, handle)
+
+        run = _read(session, run.id)
+        restarting = [
+            stored.record.payload
+            for stored in read_records(
+                session, run.id, kind=RecordKind.SERVER, limit=50
+            )
+            if stored.record.payload["type"] == RESTARTING
+        ]
+        assert restarting == [
+            {"type": RESTARTING, "text": f"{ENV_NAME} is restarting…"}
+        ]
+        assert run.state_code == SessionState.RUNNING
+        assert _closed_at(session, run.id) is None
+        # Its controller session created anew on the chat's conversation, its
+        # Turn carried on there by the relay's next run.
+        assert fake.create_bodies[-1]["resume"] == THREAD
+        assert run.controller_session is not None
+        assert _latest_turn(session, run.id).ended_at is None
+
+
+class TestThePick:
+    """A pick binds a chat whose environment is gone to another environment
+    of its repository, in its own folder, for everyone; any other is refused
+    (F180.5; DB 663, 670, 674)."""
+
+    def test_it_binds_the_chat_there_in_its_own_folder_and_tells_it(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        connection: SSEConnection,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+        _changes(connection)
+
+        chat = chats.bind(chat_id, ENV_2)
+        run_after_commit_callbacks()
+
+        assert (chat.environment_id, chat.cwd) == (ENV_2, CWD)
+        assert _changes(connection) == [(str(chat_id), "bound")]
+
+    def test_the_next_message_resumes_the_conversation_there(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+        chats.bind(chat_id, ENV_2)
+
+        turn = chats.send(chat_id, person, "And now?")
+        clear_after_commit_callbacks()
+        run = _up(services, session, turn.session_id)
+
+        assert (run.environment_id, run.state_code) == (ENV_2, SessionState.RUNNING)
+        assert fake.create_bodies[-1] == {
+            "cwd": CWD,
+            "model": "opus",
+            "reasoningEffort": "xhigh",
+            "resume": THREAD,
+        }
+
+    def test_a_chat_whose_environment_is_not_gone_is_refused(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """A stopped environment is not gone."""
+        run = _idle(services, chats, session, fake, person)
+        fake.add_environment(ENV_2, repo=REPO)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            chats.bind(_chat_id(session, run.id), ENV_2)
+
+        assert refused.value.message == (
+            "Cannot pick an environment because its environment is not gone"
+        )
+        assert _chat_of(session, run.id).environment_id == ENV
+
+    def test_a_chat_still_running_is_refused(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """Its run's Session stays in its environment (DB 674): the report
+        of the environment gone has not closed it yet."""
+        run = _idle(services, chats, session, fake, person)
+        session.get_one(Environment, ENV).last_state = GONE
+        fake.add_environment(ENV_2, repo=REPO)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            chats.bind(_chat_id(session, run.id), ENV_2)
+
+        assert refused.value.message == (
+            "Cannot pick an environment because it is still running"
+        )
+
+    def test_an_environment_of_another_repository_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+        fake.add_environment(ENV_3, name="Other-1", repo="example/Other")
+
+        with pytest.raises(InvalidOperationException) as refused:
+            chats.bind(chat_id, ENV_3)
+
+        assert refused.value.message == (
+            "Cannot pick an environment because Other-1 is not of the chat's repository"
+        )
+        assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
+
+    def test_an_environment_deleting_or_gone_is_refused(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+        chats.environment_service.ensure_environment(session, ENV_2)
+        session.get_one(Environment, ENV_2).last_state = GONE
+
+        with pytest.raises(InvalidOperationException) as refused:
+            chats.bind(chat_id, ENV_2)
+
+        assert refused.value.message == (
+            "Cannot pick an environment because Camp-2 is gone"
+        )
+
+    def test_one_the_controller_does_not_have_is_not_found(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+
+        with pytest.raises(RecordNotFoundException):
+            chats.bind(chat_id, "example-nowhere-000000")
+        with pytest.raises(RecordNotFoundException):
+            chats.bind(uuid.uuid4(), ENV_2)
+
+    def test_a_pilot_chat_has_no_binding(
+        self,
+        session: DbSession,
+        chats: StandaloneChatService,
+        the_store: Environment,
+        person: User,
+    ) -> None:
+        turn = _to_pilot(chats, person)
+
+        with pytest.raises(InvalidOperationException) as refused:
+            chats.bind(_chat_id(session, turn.session_id), ENV)
+
+        assert refused.value.message == (
+            "Cannot pick an environment because a chat with Pilot is bound to no "
+            "environment"
+        )
+        assert chat_environment(session, _chat_of(session, turn.session_id)) is None
+
+
+class TestTheBindBack:
+    """A run whose start fails for its folder missing from the environment a
+    pick bound its chat to binds the chat back, in that transaction, to the
+    environment it ran in before (DB 676; F180.5)."""
+
+    def test_its_chat_is_back_on_its_gone_environment_and_told(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        connection: SSEConnection,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+        chats.bind(chat_id, ENV_2)
+        turn = chats.send(chat_id, person, "And now?")
+        clear_after_commit_callbacks()
+        _changes(connection)
+        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+
+        run = _up(services, session, turn.session_id)
+
+        error = session.get_one(Turn, turn.id).error
+        assert error is not None and NO_FOLDER in error
+        assert _closed_at(session, run.id) is not None
+        assert run.environment_id == ENV_2
+        assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
+        assert _changes(connection) == [
+            (str(chat_id), "turn_ended"),
+            (str(chat_id), "closed"),
+            (str(chat_id), "bound"),
+        ]
+
+    def test_each_pick_that_misses_its_folder_is_undone_to_where_it_ran(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """A run that failed at its start ran nowhere: a second pick that
+        misses its folder binds the chat back to its gone environment, never
+        to the first pick's."""
+        chat_id = _gone(services, chats, session, container, fake, person)
+        fake.add_environment(ENV_3, repo=REPO)
+        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        for picked in (ENV_2, ENV_3):
+            chats.bind(chat_id, picked)
+            turn = chats.send(chat_id, person, "And now?")
+            clear_after_commit_callbacks()
+            _up(services, session, turn.session_id)
+
+            assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
+
+    def test_a_start_failing_otherwise_keeps_the_pick(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        chat_id = _gone(services, chats, session, container, fake, person)
+        chats.bind(chat_id, ENV_2)
+        fake.settle_starts(ENV_2, "error", Issue(severity="error", title=POD_FAILED))
+        turn = chats.send(chat_id, person, "And now?")
+        clear_after_commit_callbacks()
+
+        _up(services, session, turn.session_id)
+
+        assert session.get_one(StandaloneChat, chat_id).environment_id == ENV_2
+
+    def test_its_folder_missing_where_no_pick_bound_it_binds_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        connection: SSEConnection,
+    ) -> None:
+        """Its run before ran in the same environment."""
+        run = _idle(services, chats, session, fake, person)
+        chat_id = _chat_id(session, run.id)
+        fake.set_status(ENV, "stopped")
+        container.session_uses().of(run).environment_stopped(
+            session, run, StopCause.ENVIRONMENT_STOPPED, datetime.now(UTC), None
+        )
+        turn = chats.send(chat_id, person, "And now?")
+        clear_after_commit_callbacks()
+        _changes(connection)
+        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+
+        _up(services, session, turn.session_id)
+
+        assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
+        assert (str(chat_id), "bound") not in _changes(connection)
+
+
+class TestItsEnvironmentsName:
+    """While its environment exists a chat names it as KubeCoder names it
+    now; once it is gone, by its last name, keeping its repository (F182.7)."""
+
+    def test_it_follows_a_rename_and_keeps_the_last_name_once_gone(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        run = _idle(services, chats, session, fake, person)
+        chat = _chat_of(session, run.id)
+        assert chat_environment(session, chat) == ChatEnvironment(
+            id=ENV, name=ENV_NAME, repo=REPO, gone=False
+        )
+        row = session.get_one(Environment, ENV)
+
+        # The fleet consumer writes each report of the environment on its row.
+        row.name = "Camp-renamed"
+        renamed = chat_environment(session, chat)
+        row.last_state = GONE
+        gone = chat_environment(session, chat)
+
+        assert renamed is not None and renamed.name == "Camp-renamed"
+        assert gone == ChatEnvironment(
+            id=ENV, name="Camp-renamed", repo=REPO, gone=True
+        )
+
+    def test_one_no_report_reached_is_named_by_its_id(
+        self, session: DbSession, person: User
+    ) -> None:
+        """As a transcript's publication writes it (`reported_columns`)."""
+        session.add(Environment(id=ENV, name=ENV, exempt=False))
+        chat = StandaloneChat(
+            kind_code=StandaloneChatKind.ENVIRONMENT,
+            environment_id=ENV,
+            cwd=CWD,
+            model_code=ModelFamily.OPUS,
+            reasoning_effort_code=ReasoningEffort.XHIGH,
+            title=WORDS,
+            last_message_at=datetime.now(UTC),
+        )
+        session.add(chat)
+        session.flush()
+
+        named = chat_environment(session, chat)
+
+        assert named is not None and (named.name, named.gone) == (ENV, False)
