@@ -39,8 +39,10 @@ from tests.services.standalone_chat.support import (
     CWD,
     ENV,
     ENV_NAME,
+    IN_CWD,
     NO_FOLDER,
     POD_FAILED,
+    REFUSED,
     REPO,
     THREAD,
     WORDS,
@@ -60,6 +62,7 @@ from tests.services.standalone_chat.support import (
     _services,
     _told,
     _up,
+    _with_folder,
 )
 from tests.support.fake_controller import client_of
 from tests.support.locks import in_thread, lock_waits
@@ -554,15 +557,15 @@ class TestTheResume:
         _due(session, first)
         closes.run_close_timer(session)
         fake.create_bodies.clear()
-        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        fake.refusal = FakeControllerProblem(422, "validation-error", REFUSED)
 
         turn = chats.send(_chat_id(session, first.id), person, "Back again.")
         clear_after_commit_callbacks()
         run = _up(services, session, turn.session_id)
 
         assert run.state_code == SessionState.FAILED
-        assert session.get_one(Turn, turn.id).error == NO_FOLDER
-        assert _last(session, run.id) == {"type": START_FAILED, "reason": NO_FOLDER}
+        assert session.get_one(Turn, turn.id).error == REFUSED
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": REFUSED}
         assert _closed_at(session, run.id) is not None
         assert [body.get("resume") for body in fake.create_bodies] == [THREAD]
 
@@ -611,7 +614,7 @@ class TestTheResume:
         first = _idle(services, chats, session, fake, person)
         chat_id = _closed_on_the_timer(session, closes, first)
         if ending == "refused":
-            fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+            fake.refusal = FakeControllerProblem(422, "validation-error", REFUSED)
         else:
             fake.during_create = lambda: chats.stop(chat_id, person)
 
@@ -710,8 +713,8 @@ class TestATurnThatCannotStart:
         person: User,
         connection: SSEConnection,
     ) -> None:
-        """A folder no longer in the environment among them, with no repair."""
-        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        """With no repair."""
+        fake.refusal = FakeControllerProblem(422, "validation-error", REFUSED)
         turn = _first(chats, person)
         chat_id = _chat_id(session, turn.session_id)
         clear_after_commit_callbacks()
@@ -719,14 +722,63 @@ class TestATurnThatCannotStart:
 
         run = _up(services, session, turn.session_id)
 
-        assert session.get_one(Turn, turn.id).error == NO_FOLDER
-        assert _last(session, run.id) == {"type": START_FAILED, "reason": NO_FOLDER}
+        assert session.get_one(Turn, turn.id).error == REFUSED
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": REFUSED}
         assert _closed_at(session, run.id) is not None
         assert len(fake.create_bodies) == 1
         assert _changes(connection) == [
             (str(chat_id), "turn_ended"),
             (str(chat_id), "closed"),
         ]
+
+    @pytest.mark.parametrize(
+        ("there", "words"),
+        [(None, NO_FOLDER), (CWD, "'/work/Camp' is not a directory")],
+    )
+    def test_its_folder_no_folder_in_its_environment_fails_it_before_its_create(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        there: str | None,
+        words: str,
+    ) -> None:
+        """DB 676: its start lists the chat's folder off the environment's
+        tree before the create, which KubeCoder leaves unchecked; nothing
+        there, or a file, fails it in the listing's words, with no create."""
+        fake.remove_file(ENV, IN_CWD)
+        if there is not None:
+            fake.put_file(ENV, there, b"")
+        turn = _first(chats, person)
+        clear_after_commit_callbacks()
+
+        run = _up(services, session, turn.session_id)
+
+        assert run.state_code == SessionState.FAILED
+        assert session.get_one(Turn, turn.id).error == words
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": words}
+        assert _closed_at(session, run.id) is not None
+        assert fake.create_bodies == []
+
+    def test_its_folder_off_the_share_goes_unchecked(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """A folder outside `/work`, which KubeCoder's file routes do not
+        reach: its create is made."""
+        turn = chats.first_send(person, WORDS, ENV, "/home/ubuntu")
+        clear_after_commit_callbacks()
+
+        run = _up(services, session, turn.session_id)
+
+        assert run.state_code == SessionState.RUNNING
+        assert [body["cwd"] for body in fake.create_bodies] == ["/home/ubuntu"]
 
     def test_the_next_message_tries_again_from_the_start(
         self,
@@ -736,7 +788,7 @@ class TestATurnThatCannotStart:
         fake: _Chats,
         person: User,
     ) -> None:
-        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        fake.refusal = FakeControllerProblem(422, "validation-error", REFUSED)
         first = _first(chats, person)
         clear_after_commit_callbacks()
         _up(services, session, first.session_id)
@@ -784,6 +836,7 @@ class TestATimerCloseMeetingAMessage:
         fake = _Chats(keepalive_seconds=0.2)
         client_of(container, fake)
         fake.add_environment(ENV, name=ENV_NAME, repo=REPO, status="running")
+        _with_folder(fake, ENV)
         try:
             services = _services(container, supervise)
             with scoped_session(container) as db:

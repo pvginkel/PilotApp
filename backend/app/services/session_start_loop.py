@@ -40,7 +40,7 @@ from app.services.session_start_held import (
     _sends,
     _unreset,
 )
-from app.services.session_use import SessionUses
+from app.services.session_use import MissingFolder, SessionUses
 from app.services.supervisor import LoopHandle
 from app.services.write_back_service import WRITE_BACK_REFUSED
 
@@ -53,6 +53,9 @@ _DONE_STATUSES = ("ended", "error")
 
 _RECORD_PAGE = 32
 """The `server` records one read of a Session's takes, newest first."""
+
+_NO_FOLDER = (ControllerProblemType.NOT_FOUND, ControllerProblemType.NOT_A_DIRECTORY)
+"""The refusals of a cwd's listing that say it is no folder."""
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,9 @@ class _Pending:
     for_person: bool
     """Its use's start brings the environment it was placed in by name up
     for a person (`SessionUse.for_person`)."""
+    checked_folder: str | None
+    """The cwd its start lists before its create (`SessionUse.checks_folder`);
+    None for none."""
     controller_session: str | None
     token_hash: str
     """The hash of the token its controller session's create minted."""
@@ -119,7 +125,8 @@ class StartLoopLayer(HeldLayer):
         was created. A call the controller does not answer
         returns the Session to `held`; any other failure fails it (F125), a
         refused create among them, a boxed one refused `422` once its
-        folder's wait has passed (`_create_session`).
+        folder's wait has passed (`_create_session`), and a cwd its use has
+        listed before the create that is no folder (`_check_folder`).
 
         The bring-up: a Session with no Environment whose use's start takes
         the store takes it and starts it (`_in_store`); any other takes a
@@ -220,6 +227,8 @@ class StartLoopLayer(HeldLayer):
             injected = self._pilot_server.inject(creating.create)
             created = None
             if creating.controller_session is None:
+                if creating.checked_folder is not None:
+                    self._check_folder(creating.environment, creating.checked_folder)
                 created = self._create_session(
                     session_id, creating.environment, injected.request, handle
                 )
@@ -476,6 +485,25 @@ class StartLoopLayer(HeldLayer):
         self._environments.start(store, self._claimed)
         return True
 
+    def _check_folder(self, env_id: str, cwd: str) -> None:
+        """The cwd of a Session whose use checks it (`SessionUse.checks_folder`)
+        listed off its environment's share before its create. A cwd off the
+        share, outside `/work`, which the file routes do not reach, goes
+        unchecked.
+
+        Raises:
+            MissingFolder: Nothing is at the cwd, or no folder
+            ControllerUnreachable: The controller did not answer
+            ExternalServiceException: The controller failed otherwise
+        """
+        try:
+            self._client().check_folder(env_id, cwd)
+        except ControllerProblem as problem:
+            if problem.problem_type in _NO_FOLDER:
+                raise MissingFolder(problem) from problem
+            if problem.problem_type is not ControllerProblemType.PATH_OUTSIDE_WORK:
+                raise
+
     def _create_session(
         self,
         session_id: uuid.UUID,
@@ -654,6 +682,7 @@ def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending 
         unreset=environment is not None and _unreset(db, use, session, environment),
         in_store=use.in_store(db, session),
         for_person=use.for_person(db, session),
+        checked_folder=session.cwd if use.checks_folder(db, session) else None,
         controller_session=session.controller_session,
         token_hash=session.token_hash,
         conversation_id=session.conversation_id,

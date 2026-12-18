@@ -71,7 +71,24 @@ CLOSE_AFTER = 3300
 POD_FAILED = "The environment's pod cannot start"
 
 
-NO_FOLDER = "cwd /work/Camp does not exist"
+NO_FOLDER = "no such file or directory: '/work/Camp'"
+
+
+"""The title of the listing of the chat's folder where its environment's tree
+has none."""
+
+
+IN_CWD = f"{CWD}/README.md"
+
+
+"""A file of the chat's folder: the fake's tree holds a folder while a file is
+in it."""
+
+
+REFUSED = "unknown model"
+
+
+"""The title of a headless create the controller refuses."""
 
 
 class _Chats(ServedFakeController):
@@ -107,6 +124,12 @@ class _Chats(ServedFakeController):
             if hook is not None:
                 hook()
         return super()._get_environment(request, env_id)
+
+
+def _with_folder(fake: _Chats, env_id: str) -> None:
+    """The chat's folder, `CWD`, on the environment's tree, where a chat in
+    an environment's start lists it before its create."""
+    fake.put_file(env_id, IN_CWD, b"# Camp\n")
 
 
 def _person_start(container: ServiceContainer) -> PersonStart:

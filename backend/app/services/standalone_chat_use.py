@@ -52,10 +52,12 @@ its failed Turn's end, that Turn and the failure's record saying the
 controller's words alone, none where it gave none (F180.4, F183.4); and
 a person's Stop before its Session came up closes it at the stopped Turn's
 end (`StandaloneChatService.stop`; F180.1). Those two end in their Turn and
-write no close's record: the chat shows no divider for them. A start whose
-create KubeCoder refused for the chat's folder missing from an environment a
-pick bound it to binds the chat back, in that transaction, to the
-environment it ran in before (DB 676).
+write no close's record: the chat shows no divider for them. A chat in an
+environment's start lists the chat's folder there before each create of its
+session, since KubeCoder leaves an unboxed create's folder unchecked and fails
+its first turn's spawn instead; a start that finds it missing from an
+environment a pick bound the chat to binds the chat back, in that
+transaction, to the environment it ran in before (DB 676).
 
 What the browsers are told is Chat's own (`standalone_chat_changed`), sent to
 every person's connections once the transaction commits: a chat made, a turn
@@ -82,12 +84,13 @@ from app.schemas.standalone_chats import (
 )
 from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_shapes import ControllerProblem
 from app.services.environment_person_start import DELETED, FAILED
 from app.services.every_person import tell_every_person
 from app.services.session_scope import reading_scope
 from app.services.session_use import (
     ClosedWith,
+    MissingFolder,
     RunCloseCause,
     Scope,
     SessionUse,
@@ -158,6 +161,11 @@ class StandaloneChatUse(SessionUse):
         """A chat in an environment's run: always."""
         return run_chat(db, session.id).kind_code is StandaloneChatKind.ENVIRONMENT
 
+    def checks_folder(self, db: Session, session: AgentSession) -> bool:
+        """A chat in an environment's run, whose create is unboxed: always
+        (DB 676; F180.5)."""
+        return run_chat(db, session.id).kind_code is StandaloneChatKind.ENVIRONMENT
+
     def scope(self, db: Session, session: AgentSession) -> Scope:
         """A Pilot chat's: it reads only (`reading_scope`; F181.2). A chat in
         an environment's: no box and no surface, the session the operator
@@ -187,11 +195,8 @@ class StandaloneChatUse(SessionUse):
         """Its run closed at its failed Turn's end, that Turn failed with the
         start's reason, `start_reason`'s, or "Failed" where the controller
         gave no words, where its send wrote none (DB 675; F180.4, F183.4). A
-        create
-        KubeCoder refused `422 validation-error` binds its chat back
-        (`_bind_back`; DB 676): the create of a chat in an environment is
-        unboxed and sets no `env`, so KubeCoder refuses it so for its folder
-        missing from the environment alone."""
+        start that found its chat's folder missing from its environment
+        (`MissingFolder`) binds its chat back (`_bind_back`; DB 676)."""
         turn = _latest_turn(db, session.id)
         if turn.error is None:
             # Its error is what marks it failed, and an empty one is written
@@ -200,10 +205,7 @@ class StandaloneChatUse(SessionUse):
         # The failure ended the Turn.
         assert turn.ended_at is not None
         close_run(self._container, db, session.id, turn.ended_at)
-        if (
-            refusal is not None
-            and refusal.problem_type is ControllerProblemType.VALIDATION_ERROR
-        ):
+        if isinstance(refusal, MissingFolder):
             _bind_back(self._container, db, session)
 
     def moved(self, db: Session, session: AgentSession, *, state: bool = False) -> None:
@@ -390,16 +392,15 @@ def _open() -> ColumnElement[bool]:
 def _bind_back(
     container: "ServiceContainer", db: Session, session: AgentSession
 ) -> None:
-    """The chat of the run `session`, whose create KubeCoder refused for its
-    folder missing from the run's environment, bound again to the
-    environment it ran in before, where that is another: the one a pick
-    rebound it from (DB 676; F180.5). It ran in the environment of its latest
-    earlier run that came up, its controller session created there; a run
-    whose start failed or was stopped first ran nowhere, so that a chat whose
-    picks failed one after another is bound back to its gone environment
-    each time. With no run of it ever come up, the environment of its first
-    run. Told as Chat's event `bound`, under the chat's row, which the
-    failure holds."""
+    """The chat of the run `session`, whose start found its folder missing
+    from the run's environment, bound again to the environment it ran in
+    before, where that is another: the one a pick rebound it from (DB 676;
+    F180.5). It ran in the environment of its latest earlier run that came
+    up, its controller session created there; a run whose start failed or was
+    stopped first ran nowhere, so that a chat whose picks failed one after
+    another is bound back to its gone environment each time. With no run of
+    it ever come up, the environment of its first run. Told as Chat's event
+    `bound`, under the chat's row, which the failure holds."""
     chat = run_chat(db, session.id)
     if chat.kind_code is not StandaloneChatKind.ENVIRONMENT:
         return

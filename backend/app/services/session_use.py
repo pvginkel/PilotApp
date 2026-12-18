@@ -21,7 +21,8 @@ A use answers, of each of its Sessions:
   (`takes_store`, `EnvironmentStore.in_store`), or the environment its
   placing named or the pool's (`pool`); and whether the environment it was
   placed in by name is started for a person (`for_person`), with no claim,
-  or under Pilot's;
+  or under Pilot's; and whether its start lists its cwd before each create
+  (`checks_folder`);
 - the brief its start sends, where it is placed with none (`brief`), and the
   rows the release locks before its Session's (`lock_release`);
 - the Blocks a move of it may hand to a person (`sides`), and what a failed
@@ -159,6 +160,17 @@ class ServerTurn:
     cause: TurnCause
 
 
+class MissingFolder(ControllerProblem):
+    """The cwd a start lists before its create is no folder on its
+    environment's share (`SessionUse.checks_folder`): the listing's refusal,
+    `404 not-found` or `409 not-a-directory`."""
+
+    def __init__(self, refusal: ControllerProblem) -> None:
+        super().__init__(
+            refusal.operation, refusal.problem_type, refusal.title, refusal.detail
+        )
+
+
 class SessionUse(ABC):
     """A use of a Session: its answers to what the shared steps ask."""
 
@@ -190,6 +202,14 @@ class SessionUse(ABC):
         brought up by Pilot's start for a person (`PersonStart`; F183.1,
         DB 683), which takes no claim; else under Pilot's claim (D12). Never
         by default."""
+        return False
+
+    def checks_folder(self, db: Session, session: AgentSession) -> bool:
+        """Whether the start of `session` lists its cwd off its environment's
+        share before each create of its controller session, a cwd that is no
+        folder there failing the start (`MissingFolder`): KubeCoder checks
+        the cwd of a boxed create alone, and fails an unboxed one's first
+        turn at its spawn instead. Never by default."""
         return False
 
     def paused(self, db: Session, session: AgentSession) -> bool:
@@ -257,8 +277,9 @@ class SessionUse(ABC):
         None for nothing. `reason` is what its record of the failure says
         (`start_reason`), or its failed send's error where the send wrote
         its own; `refusal` is the controller's refusal that failed it, of
-        its environment's bring-up or of its controller session's create;
-        None for a start that failed otherwise. Nothing by default."""
+        its environment's bring-up, of the listing of its cwd
+        (`MissingFolder`) or of its controller session's create; None for a
+        start that failed otherwise. Nothing by default."""
         return None
 
     @abstractmethod

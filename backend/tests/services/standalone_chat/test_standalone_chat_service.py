@@ -71,6 +71,7 @@ from tests.services.standalone_chat.support import (
     _services,
     _told,
     _up,
+    _with_folder,
 )
 from tests.support.environments import store_environment
 from tests.support.fake_controller import client_of
@@ -758,6 +759,7 @@ class TestTwoSendsMeeting:
         fake = _Chats(keepalive_seconds=0.2)
         client_of(container, fake)
         fake.add_environment(ENV, name=ENV_NAME, repo=REPO, status="running")
+        _with_folder(fake, ENV)
         try:
             services = _services(container, supervise)
             with scoped_session(container) as db:

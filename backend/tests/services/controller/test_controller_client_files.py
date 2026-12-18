@@ -358,6 +358,46 @@ class TestControllerClient:
         assert caught.value.problem_type is problem_type
         assert caught.value.operation == f"list {path} in environment {ENV}"
 
+    @pytest.mark.parametrize("status", ["running", "stopped"])
+    def test_check_folder_reads_one_entry_of_a_folder_in_any_status(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        status: EnvironmentStatus,
+    ) -> None:
+        fake_controller.add_environment(ENV, status=status)
+        fake_controller.put_file(ENV, "/work/Example/a.md", b"a")
+        fake_controller.put_file(ENV, "/work/Example/b.md", b"b")
+
+        controller_client.check_folder(ENV, "/work/Example")
+
+        assert fake_controller.calls[-1] == (
+            f"GET /environments/{ENV}/files?path=%2Fwork%2FExample&offset=0&limit=1"
+        )
+
+    @pytest.mark.parametrize(
+        ("path", "problem_type"),
+        [
+            ("/work/a.md", ControllerProblemType.NOT_A_DIRECTORY),
+            ("/work/missing", ControllerProblemType.NOT_FOUND),
+            ("/srv", ControllerProblemType.PATH_OUTSIDE_WORK),
+        ],
+    )
+    def test_check_folder_refusals_are_problems_to_switch_on(
+        self,
+        running: ServedFakeController,
+        controller_client: ControllerClient,
+        path: str,
+        problem_type: ControllerProblemType,
+    ) -> None:
+        running.put_file(ENV, "/work/a.md", b"a")
+
+        with pytest.raises(ControllerProblem) as caught:
+            controller_client.check_folder(ENV, path)
+
+        assert caught.value.problem_type is problem_type
+        assert caught.value.operation == f"list {path} in environment {ENV}"
+
     @pytest.mark.parametrize(
         ("status", "call"),
         [

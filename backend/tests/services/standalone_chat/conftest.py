@@ -24,6 +24,7 @@ from tests.services.standalone_chat.support import (
     _chats,
     _in_the_fleet,
     _services,
+    _with_folder,
 )
 from tests.support.fake_controller import client_of
 from tests.support.supervisor import Supervise
@@ -39,10 +40,11 @@ def _no_callbacks() -> Iterator[None]:
 @pytest.fixture
 def fake(container: ServiceContainer) -> Iterator[_Chats]:
     """The fake controller, `container`'s client on it, with the chat's
-    environment, stopped."""
+    environment, stopped, the chat's folder on its tree."""
     served = _Chats(keepalive_seconds=0.2)
     client_of(container, served)
     served.add_environment(ENV, name=ENV_NAME, repo=REPO, status="stopped")
+    _with_folder(served, ENV)
     try:
         yield served
     finally:

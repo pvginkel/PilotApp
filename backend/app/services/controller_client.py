@@ -527,6 +527,20 @@ class ControllerClient:
                     files.append(child)
         return sorted(files)
 
+    def check_folder(self, env_id: str, path: str) -> None:
+        """Whether the folder at `path` is on the environment's share, a
+        stopped environment's too: its listing's first entry read. Refused
+        `404 not-found` where nothing is at the path, or the environment is
+        not there, `409 not-a-directory` where the path is no folder, and
+        `403 path-outside-work` for a path off the share."""
+        self._call(
+            "GET",
+            f"/environments/{_segment(env_id)}/files",
+            f"list {path} in environment {env_id}",
+            expect=(200,),
+            params={"path": path, "offset": 0, "limit": 1},
+        )
+
     def _list_folder(self, env_id: str, path: str) -> list[_FileEntry]:
         """Every entry of the folder at `path`, over as many pages as it takes."""
         operation = f"list {path} in environment {env_id}"

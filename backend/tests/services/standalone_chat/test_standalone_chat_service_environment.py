@@ -42,8 +42,10 @@ from tests.services.standalone_chat.support import (
     CWD,
     ENV,
     ENV_NAME,
+    IN_CWD,
     NO_FOLDER,
     POD_FAILED,
+    REFUSED,
     REPO,
     THREAD,
     WORDS,
@@ -58,6 +60,7 @@ from tests.services.standalone_chat.support import (
     _running,
     _to_pilot,
     _up,
+    _with_folder,
 )
 
 ENV_2 = "example-camp-4d5e6f"
@@ -97,7 +100,7 @@ def _gone(
 ) -> uuid.UUID:
     """A chat whose environment is gone, its first run come up there and
     closed at the fleet stream's report; and `ENV_2`, stopped, of its
-    repository. Its id."""
+    repository, the chat's folder on its tree. Its id."""
     run = _idle(services, chats, db, fake, person)
     fake.remove_environment(ENV)
     db.get_one(Environment, ENV).last_state = GONE
@@ -107,6 +110,7 @@ def _gone(
     )
     clear_after_commit_callbacks()
     fake.add_environment(ENV_2, name="Camp-2", repo=REPO, status="stopped")
+    _with_folder(fake, ENV_2)
     return _chat_id(db, run.id)
 
 
@@ -417,9 +421,9 @@ class TestThePick:
 
 
 class TestTheBindBack:
-    """A run whose start fails for its folder missing from the environment a
-    pick bound its chat to binds the chat back, in that transaction, to the
-    environment it ran in before (DB 676; F180.5)."""
+    """A run whose start finds its folder missing from the environment a
+    pick bound its chat to, listed before its create, binds the chat back, in
+    that transaction, to the environment it ran in before (DB 676; F180.5)."""
 
     def test_its_chat_is_back_on_its_gone_environment_and_told(
         self,
@@ -436,12 +440,11 @@ class TestTheBindBack:
         turn = chats.send(chat_id, person, "And now?")
         clear_after_commit_callbacks()
         _changes(connection)
-        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        fake.remove_file(ENV_2, IN_CWD)
 
         run = _up(services, session, turn.session_id)
 
-        error = session.get_one(Turn, turn.id).error
-        assert error is not None and NO_FOLDER in error
+        assert session.get_one(Turn, turn.id).error == NO_FOLDER
         assert _closed_at(session, run.id) is not None
         assert run.environment_id == ENV_2
         assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
@@ -464,8 +467,8 @@ class TestTheBindBack:
         misses its folder binds the chat back to its gone environment, never
         to the first pick's."""
         chat_id = _gone(services, chats, session, container, fake, person)
+        fake.remove_file(ENV_2, IN_CWD)
         fake.add_environment(ENV_3, repo=REPO)
-        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
         for picked in (ENV_2, ENV_3):
             chats.bind(chat_id, picked)
             turn = chats.send(chat_id, person, "And now?")
@@ -474,6 +477,7 @@ class TestTheBindBack:
 
             assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
 
+    @pytest.mark.parametrize("failing", ["start", "create"])
     def test_a_start_failing_otherwise_keeps_the_pick(
         self,
         session: DbSession,
@@ -482,10 +486,18 @@ class TestTheBindBack:
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
+        failing: str,
     ) -> None:
+        """Its environment's start failing, or its create refused, even
+        `422`."""
         chat_id = _gone(services, chats, session, container, fake, person)
         chats.bind(chat_id, ENV_2)
-        fake.settle_starts(ENV_2, "error", Issue(severity="error", title=POD_FAILED))
+        if failing == "start":
+            fake.settle_starts(
+                ENV_2, "error", Issue(severity="error", title=POD_FAILED)
+            )
+        else:
+            fake.refusal = FakeControllerProblem(422, "validation-error", REFUSED)
         turn = chats.send(chat_id, person, "And now?")
         clear_after_commit_callbacks()
 
@@ -513,7 +525,7 @@ class TestTheBindBack:
         turn = chats.send(chat_id, person, "And now?")
         clear_after_commit_callbacks()
         _changes(connection)
-        fake.refusal = FakeControllerProblem(422, "validation-error", NO_FOLDER)
+        fake.remove_file(ENV, IN_CWD)
 
         _up(services, session, turn.session_id)
 
