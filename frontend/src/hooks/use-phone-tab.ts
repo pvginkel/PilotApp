@@ -228,7 +228,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
       show(to);
     }
     // An entry of Chat's, its address over the project's path, is Chat's own (chat-screen.tsx).
-    if (shown.unsaid === null || said.current === key || history.location.state.__TSR_key !== key || screenOf(hashOf(shown.location.href)) !== 'projects') return;
+    if (shown.unsaid === null || said.current === key || history.location.state.__TSR_key !== key || screenOf(hashOf(shown.location.href)) === 'chat') return;
     said.current = key;
     const href = history.location.href;
     if (shown.unsaid === 'followed' && index - shown.over >= LOADED_AT) {
