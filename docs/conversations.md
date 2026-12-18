@@ -271,7 +271,7 @@ read and streamed by the session routes by its id ([`sessions.md`](sessions.md))
 
 ## Testing it
 
-The backend's tests are `tests/services/test_conversation_service.py` (the opening, the caller's
+The backend's tests are `tests/services/conversation_service/` (the opening, the caller's
 row, several at once, the refusals, the later messages, the notice, the store's update, the
 interrupt, the end, the transitions and a message meeting one, the transcript, a person's Stop),
 `tests/services/test_conversation_read_service.py` (whose it is, the caller's list, one of the
