@@ -1,6 +1,6 @@
 """The fake controller's own surface: its verbs over HTTP, and what the client
 never sends it (design 2 §12). Its controller routes are under test through
-the real client, in `test_controller_client.py`."""
+the real client, in `controller/`."""
 
 import json
 import socket
