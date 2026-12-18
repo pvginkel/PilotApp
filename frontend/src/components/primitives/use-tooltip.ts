@@ -18,6 +18,93 @@ export interface UseTooltipReturn {
   arrowPosition: 'top' | 'bottom' | 'left' | 'right' | null;
 }
 
+/**
+ * Where the tooltip goes beside its trigger, kept within the viewport, and the side its arrow
+ * points from; over the trigger, with no arrow, for the center placement.
+ */
+function placeTooltip(
+  placement: NonNullable<UseTooltipOptions['placement']>,
+  offset: number,
+  triggerRect: DOMRect,
+  tooltipRect: DOMRect,
+): { top: number; left: number; arrow: 'top' | 'bottom' | 'left' | 'right' | null } {
+  const padding = 12;
+
+  // For center placement, position tooltip over the trigger element (modal-like)
+  if (placement === 'center') {
+    const top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
+    const left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
+
+    return {
+      top: Math.max(padding, Math.min(top, window.innerHeight - tooltipRect.height - padding)),
+      left: Math.max(padding, Math.min(left, window.innerWidth - tooltipRect.width - padding)),
+      arrow: null,
+    };
+  }
+
+  // Calculate preferred placement
+  let preferredPlacement = placement;
+
+  if (placement === 'auto') {
+    // Auto-detect best placement based on available space
+    const spaceTop = triggerRect.top;
+    const spaceBottom = window.innerHeight - triggerRect.bottom;
+    const spaceLeft = triggerRect.left;
+    const spaceRight = window.innerWidth - triggerRect.right;
+
+    const maxSpace = Math.max(spaceTop, spaceBottom, spaceLeft, spaceRight);
+
+    if (maxSpace === spaceBottom && spaceBottom >= tooltipRect.height + offset) {
+      preferredPlacement = 'bottom';
+    } else if (maxSpace === spaceTop && spaceTop >= tooltipRect.height + offset) {
+      preferredPlacement = 'top';
+    } else if (maxSpace === spaceRight && spaceRight >= tooltipRect.width + offset) {
+      preferredPlacement = 'right';
+    } else if (maxSpace === spaceLeft && spaceLeft >= tooltipRect.width + offset) {
+      preferredPlacement = 'left';
+    } else {
+      preferredPlacement = 'bottom'; // fallback
+    }
+  }
+
+  // Calculate position based on placement
+  let top = 0;
+  let left = 0;
+  let arrow: 'top' | 'bottom' | 'left' | 'right' = 'bottom';
+
+  switch (preferredPlacement) {
+    case 'top':
+      top = triggerRect.top - tooltipRect.height - offset;
+      left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
+      arrow = 'bottom';
+      break;
+    case 'bottom':
+      top = triggerRect.bottom + offset;
+      left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
+      arrow = 'top';
+      break;
+    case 'left':
+      top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
+      left = triggerRect.left - tooltipRect.width - offset;
+      arrow = 'right';
+      break;
+    case 'right':
+      top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
+      left = triggerRect.right + offset;
+      arrow = 'left';
+      break;
+  }
+
+  // Keep tooltip within viewport bounds
+  const maxLeft = window.innerWidth - tooltipRect.width - padding;
+  const maxTop = window.innerHeight - tooltipRect.height - padding;
+
+  left = Math.min(Math.max(padding, left), Math.max(padding, maxLeft));
+  top = Math.min(Math.max(padding, top), Math.max(padding, maxTop));
+
+  return { top, left, arrow };
+}
+
 export function useTooltip(options: UseTooltipOptions = {}): UseTooltipReturn {
   const {
     placement = 'auto',
@@ -57,83 +144,12 @@ export function useTooltip(options: UseTooltipOptions = {}): UseTooltipReturn {
       return;
     }
 
-    const triggerRect = trigger.getBoundingClientRect();
-    const tooltipRect = tooltip.getBoundingClientRect();
-    const padding = 12;
-
-    // For center placement, position tooltip over the trigger element (modal-like)
-    if (placement === 'center') {
-      const top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
-      const left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
-
-      setPosition({
-        top: Math.max(padding, Math.min(top, window.innerHeight - tooltipRect.height - padding)),
-        left: Math.max(padding, Math.min(left, window.innerWidth - tooltipRect.width - padding)),
-      });
-      setArrowPosition(null);
-      return;
-    }
-
-    // Calculate preferred placement
-    let preferredPlacement = placement;
-
-    if (placement === 'auto') {
-      // Auto-detect best placement based on available space
-      const spaceTop = triggerRect.top;
-      const spaceBottom = window.innerHeight - triggerRect.bottom;
-      const spaceLeft = triggerRect.left;
-      const spaceRight = window.innerWidth - triggerRect.right;
-
-      const maxSpace = Math.max(spaceTop, spaceBottom, spaceLeft, spaceRight);
-
-      if (maxSpace === spaceBottom && spaceBottom >= tooltipRect.height + offset) {
-        preferredPlacement = 'bottom';
-      } else if (maxSpace === spaceTop && spaceTop >= tooltipRect.height + offset) {
-        preferredPlacement = 'top';
-      } else if (maxSpace === spaceRight && spaceRight >= tooltipRect.width + offset) {
-        preferredPlacement = 'right';
-      } else if (maxSpace === spaceLeft && spaceLeft >= tooltipRect.width + offset) {
-        preferredPlacement = 'left';
-      } else {
-        preferredPlacement = 'bottom'; // fallback
-      }
-    }
-
-    // Calculate position based on placement
-    let top = 0;
-    let left = 0;
-    let arrow: 'top' | 'bottom' | 'left' | 'right' = 'bottom';
-
-    switch (preferredPlacement) {
-      case 'top':
-        top = triggerRect.top - tooltipRect.height - offset;
-        left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
-        arrow = 'bottom';
-        break;
-      case 'bottom':
-        top = triggerRect.bottom + offset;
-        left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
-        arrow = 'top';
-        break;
-      case 'left':
-        top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
-        left = triggerRect.left - tooltipRect.width - offset;
-        arrow = 'right';
-        break;
-      case 'right':
-        top = triggerRect.top + (triggerRect.height - tooltipRect.height) / 2;
-        left = triggerRect.right + offset;
-        arrow = 'left';
-        break;
-    }
-
-    // Keep tooltip within viewport bounds
-    const maxLeft = window.innerWidth - tooltipRect.width - padding;
-    const maxTop = window.innerHeight - tooltipRect.height - padding;
-
-    left = Math.min(Math.max(padding, left), Math.max(padding, maxLeft));
-    top = Math.min(Math.max(padding, top), Math.max(padding, maxTop));
-
+    const { top, left, arrow } = placeTooltip(
+      placement,
+      offset,
+      trigger.getBoundingClientRect(),
+      tooltip.getBoundingClientRect(),
+    );
     setPosition({ top, left });
     setArrowPosition(arrow);
   }, [placement, offset]);
