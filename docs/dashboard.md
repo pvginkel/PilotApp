@@ -622,7 +622,7 @@ The engine's suite is `backend/tests/dashboard/`, a module a file of the package
 rule for every kind of work, a kind's order, the configuration's marker, the outliers among one
 role and work done again, in `test_rules.py`, on invented units and on the scenario's units as the
 stub labeller gives them; the peers' rule in `tests/dashboard/test_things.py`; with the routes'
-in `tests/api/dashboard/` and `test_dashboard_store.py`, the store in
+in `tests/api/dashboard/` and `tests/api/test_dashboard_store.py`, the store in
 `tests/services/dashboard_store_service/` and `tests/models/test_dashboard.py`, and the
 load's tool in `tests/pilot_mcp/`. `tests/support/dashboard.py` assembles a test's own catalogue
 and reads its answers; the suite drops the process's catalogue before every test. Every test

@@ -294,6 +294,6 @@ The engine's side is `backend/tests/dashboard/`: `test_things.py` the peers' rul
 a view in words, `test_master_data.py`, `test_search.py` and `digest/` the other three
 answers, `test_drill.py` each drill read back by the engine as written, and `test_cap.py`; the
 routes are `TestGetViewInWords`, `TestGetMasterData`, `TestFindThings` and `TestDigest` in
-`tests/api/dashboard/`, whose `test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted`
+`tests/api/dashboard/`, where `test_dashboard_data_digest.py`'s `test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted`
 holds each route's body to the bytes its cap counted, on a project named in several scripts. The
 tools on an invented scenario are [`mcp.md`](mcp.md#testing-it)'s.
