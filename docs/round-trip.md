@@ -452,7 +452,7 @@ documents is open, the continuation's Session holds it as any Session holds its 
 
 ## Testing it
 
-The backend's tests are `backend/tests/services/test_turn_end_read_service.py` (the reads, their
+The backend's tests are `backend/tests/services/turn_end_read_service/` (the reads, their
 refusals, the waits, the outage, startup, Finish racing a read, the lock order),
 `write_back_service/` (each close, a stopped environment, the order, the refusals, the waits,
 the retries, Undo, the outage, startup, Undo racing a write, the lock order),
