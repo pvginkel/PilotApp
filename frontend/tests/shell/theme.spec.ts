@@ -126,13 +126,13 @@ test.describe('The theme', () => {
     expect(await token('--border')).toBe('216 28% 26%');
     expect(await token('--input')).toBe('216 24% 36%');
     await expect(panel.head).toHaveCSS('border-bottom-color', await cssColour(page, 'hsl(216 28% 26%)'));
-    await expect(chat.field).toHaveCSS('outline-color', await cssColour(page, 'hsl(216 24% 36%)'));
+    await expect(chat.box).toHaveCSS('border-top-color', await cssColour(page, 'hsl(216 24% 36%)'));
 
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     expect(await token('--border')).toBe('220 13% 91%');
     expect(await token('--input')).toBe('220 13% 91%');
-    await expect(chat.field).toHaveCSS('outline-color', await cssColour(page, 'hsl(220 13% 91%)'));
+    await expect(chat.box).toHaveCSS('border-top-color', await cssColour(page, 'hsl(220 13% 91%)'));
   });
 
   test('chosen in one tab, stays when another tab switches projects', async ({ page, people, projects, projectList, shell }) => {

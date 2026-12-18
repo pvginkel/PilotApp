@@ -10,7 +10,7 @@
  * copy or a cut of what is selected in it gives its text, a chip its link. A link that turns out to
  * name nothing, or what is gone, is its words again. One line at rest, growing to five, then
  * scrolling, its window whole lines; Enter breaks the line and Ctrl+Enter (Cmd+Enter) sends
- * (F110). While it has the focus, its parent, the row that holds Send, is kept in view.
+ * (F110). While it has the focus, its parent, the composer's box that holds Send, is kept in view.
  */
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from 'react';

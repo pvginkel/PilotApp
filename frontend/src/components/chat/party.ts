@@ -10,7 +10,7 @@ import type { Avatar } from '@/components/shared/avatar';
 export interface Party {
   /** The avatar a reply of theirs ends on. */
   avatar: ComponentProps<typeof Avatar>['who'];
-  /** The composer's field: its label and its placeholder. */
+  /** The composer's field: its name for a screen reader. */
   field: string;
   /** Stop's title, while they answer. */
   stop: string;

@@ -1,8 +1,9 @@
 /**
  * A project's chats as the Chat tab reads them (F40.3): the definition chat first where one exists,
  * then the project's chats in the order they opened, each open or closed, and whether Pilot is
- * answering in it; read again when the window regains the focus and on `project_changed`
- * (use-project-events.ts). `pending` while the read has nothing yet, `failed` while its latest
+ * answering in it, with the model and effort a message to the chat runs on (F44.2), a new project's
+ * first message's the brain's as deployed; read again when the window regains the focus and on
+ * `project_changed` (use-project-events.ts). `pending` while the read has nothing yet, `failed` while its latest
  * attempt failed, whatever an earlier one read (F113).
  *
  * The composer's writes (F38, F44): a person's message, a new project's first among them, which
@@ -24,6 +25,7 @@ import { changedUnshown } from '@/hooks/use-project-events';
 import { useScreenInView } from '@/hooks/use-screens';
 import type { ProjectHead } from '@/hooks/use-projects';
 import {
+  useGetProjectsChatModel,
   useGetProjectsChatsByProjectId,
   usePostProjects,
   usePostProjectsChatMessagesByProjectId,
@@ -31,6 +33,7 @@ import {
   usePutProjectsChatReadByProjectId,
 } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
+import type { RunsOn } from '@/lib/chat/runs-on';
 import { patchQueryData } from '@/lib/patch-query';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
@@ -120,6 +123,9 @@ export function useStartProject() {
   };
   return { act, pending: mutation.isPending };
 }
+
+/** What a new project's first message runs on, the brain's model and effort as deployed; undefined until read. */
+export const useNewProjectRunsOn = (): RunsOn | undefined => useGetProjectsChatModel().data;
 
 /** The signed-in person's Stop of Pilot's answer in the project's open chat (F44). */
 export function useStopChat(projectId: string) {

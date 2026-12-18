@@ -126,6 +126,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
         <ProjectComposer
           projectId={projectId}
           home={home}
+          runsOn={typeof read === 'string' ? undefined : read.runs_on}
           answering={chats?.at(-1)?.answering ?? false}
           onSent={toEnd}
           onDiscussed={toEnd}

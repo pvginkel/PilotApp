@@ -1,27 +1,34 @@
 /**
- * A session's composer (F44; the chat mockup's decision 7; design 7 decision 6): the growing field
- * (F115), to five lines, Enter breaking the line and Ctrl+Enter (Cmd+Enter) sending (F110), its
- * words and a chip per thing of Pilot's it names (chat-field.tsx, F44.1), and Send beside it,
- * disabled while the field is empty and while a message is on its way. Send writes each chip as
- * the thing's full link in the words (F39.3), and takes
+ * A session's composer (F44; the chat mockup's decision 7; design 7 decision 6): its box, the field
+ * over a foot inside one border (F44.2). The field grows (F115), to five lines, Enter breaking the
+ * line and Ctrl+Enter (Cmd+Enter) sending (F110), and holds its words and a chip per thing of
+ * Pilot's it names (chat-field.tsx, F44.1); while it is empty, "At your service" and Pilot's mark in
+ * salute stand in its placeholder's place, whoever answers. At the foot's right stand the model and
+ * effort the chat runs on, then Send, disabled while the field is empty and while a message is on
+ * its way. Send writes each chip as the thing's full link in the words (F39.3), and takes
  * the words out of the field at once, to stand at the chat's end as the message (use-stand-ins.ts);
  * the field takes the next message meanwhile. A send the server refuses puts them back, what was
  * typed since under the words. While the party answers, Send's place is Stop, whoever sent the
  * message, ending the turn where it is; the field does not wait. The focus stays in the field after
  * Send and after Stop. Its words are kept in the browser until the server takes them (F133, D171).
- * Its use gives the key its words and its stand-ins are kept by, the send and the stop, and the
- * party, whom the field and Stop name. It lies over the chat's foot with no divider, the chat
- * scrolling under its frosted glass (mockup M3; `ChatColumn`, panel.css).
+ * Its use gives the key its words and its stand-ins are kept by, the send and the stop, the model
+ * and effort, and the party, whom the field and Stop name. It lies over the chat's foot with no
+ * divider, the chat scrolling under its frosted glass (mockup M3; `ChatColumn`, panel.css).
  */
 
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { SendHorizontal, Square } from 'lucide-react';
+import { PilotIcon } from '@/components/shared/pilot-icon';
 import { standInFor, standInRefused, standInTaken, useSendOnWay } from '@/hooks/use-stand-ins';
 import { useUnsentText } from '@/hooks/use-unsent-text';
+import { runsOnName, type RunsOn } from '@/lib/chat/runs-on';
 import { cn } from '@/lib/utils';
 import type { ChatHome } from './chat-empty-state';
 import { ChatField, focusField } from './chat-field';
 import type { Party } from './party';
+
+/** The field's placeholder, drawn with Pilot's salute over the empty field, whoever answers. */
+const HINT = 'At your service';
 
 /** A press on a button leaves the focus in the field. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
@@ -33,6 +40,8 @@ interface ComposerProps {
   home: ChatHome;
   /** Who answers. */
   party: Party;
+  /** What the chat runs on; undefined until read. */
+  runsOn: RunsOn | undefined;
   /** The party answers now. */
   answering: boolean;
   /** The use's send of a message: whether the server took it. */
@@ -49,7 +58,7 @@ interface ComposerProps {
   children?: ReactNode;
 }
 
-export function Composer({ chatKey, home, party, answering, send, stop, onSent, field, disabled = false, children }: ComposerProps) {
+export function Composer({ chatKey, home, party, runsOn, answering, send, stop, onSent, field, disabled = false, children }: ComposerProps) {
   const { text, change, leave } = useUnsentText(chatKey);
   const onWay = useSendOnWay(chatKey);
   const words = text.trim();
@@ -80,6 +89,7 @@ export function Composer({ chatKey, home, party, answering, send, stop, onSent, 
     <ComposerBox
       home={home}
       party={party}
+      runsOn={runsOn}
       field={field}
       text={text}
       onChange={change}
@@ -97,6 +107,8 @@ interface ComposerBoxProps {
   home: ChatHome;
   /** Who answers, whom the field and Stop name. */
   party: Party;
+  /** What the chat runs on, at the foot's right; undefined until read. */
+  runsOn: RunsOn | undefined;
   field: RefObject<HTMLDivElement | null>;
   text: string;
   onChange: (text: string) => void;
@@ -113,12 +125,25 @@ interface ComposerBoxProps {
   children?: ReactNode;
 }
 
-/** The composer as it stands: the field and Send, or Stop in Send's place, what stands over the field above them. */
-export function ComposerBox({ home, party, field, text, onChange, onSend, sendable, waiting = false, disabled = false, stop = null, children }: ComposerBoxProps) {
+/** The composer as it stands: its box, the field over the foot, at the foot's right the model and effort and Send, or Stop in Send's place; what stands over the field above the box. */
+export function ComposerBox({
+  home,
+  party,
+  runsOn,
+  field,
+  text,
+  onChange,
+  onSend,
+  sendable,
+  waiting = false,
+  disabled = false,
+  stop = null,
+  children,
+}: ComposerBoxProps) {
   return (
     <div className="composer" data-testid="chat.composer">
       {/* In the timeline's column as the transcript is, its glass the column's width. */}
-      <div className={cn('composer-box', home === 'feed' ? 'mx-auto max-w-(--column) px-6 max-[900px]:px-3' : 'px-3.5')}>
+      <div className={cn('composer-column', home === 'feed' ? 'mx-auto max-w-(--column) px-6 max-[900px]:px-3' : 'px-3.5')}>
         <div className="glass" aria-hidden="true" data-testid="chat.composer.glass">
           <i />
           <i />
@@ -126,45 +151,57 @@ export function ComposerBox({ home, party, field, text, onChange, onSend, sendab
           <b />
         </div>
         {children}
-        <div className="field-row">
+        <div className="composer-box" data-testid="chat.composer.box">
           <ChatField
             ref={field}
             value={text}
             onChange={onChange}
             onSend={onSend}
             label={party.field}
-            placeholder={party.field}
+            placeholder={HINT}
             disabled={disabled}
             readOnly={waiting}
             testId="chat.composer.field"
           />
-          {stop !== null ? (
-            <button
-              type="button"
-              className="btn btn-soft btn-icon"
-              disabled={stop.pending}
-              onMouseDown={keepFocus}
-              onClick={stop.onStop}
-              title={party.stop}
-              aria-label="Stop"
-              data-testid="chat.composer.stop"
+          <div className="composer-hint" aria-hidden="true" data-testid="chat.composer.hint">
+            {HINT} <PilotIcon salute />
+          </div>
+          <div className="composer-foot" data-testid="chat.composer.foot">
+            <span
+              className="composer-run"
+              title={runsOn === undefined ? undefined : 'The model and effort of your next message'}
+              data-testid="chat.composer.runs-on"
             >
-              <Square className="size-3.5 fill-current" aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary btn-icon"
-              disabled={!sendable}
-              onMouseDown={keepFocus}
-              onClick={onSend}
-              title="Send (Ctrl+Enter)"
-              aria-label="Send"
-              data-testid="chat.composer.send"
-            >
-              <SendHorizontal className="icon" aria-hidden="true" />
-            </button>
-          )}
+              {runsOn === undefined ? null : runsOnName(runsOn)}
+            </span>
+            {stop !== null ? (
+              <button
+                type="button"
+                className="btn btn-soft btn-icon composer-btn stop"
+                disabled={stop.pending}
+                onMouseDown={keepFocus}
+                onClick={stop.onStop}
+                title={party.stop}
+                aria-label="Stop"
+                data-testid="chat.composer.stop"
+              >
+                <Square className="icon" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary btn-icon composer-btn"
+                disabled={!sendable}
+                onMouseDown={keepFocus}
+                onClick={onSend}
+                title="Send (Ctrl+Enter)"
+                aria-label="Send"
+                data-testid="chat.composer.send"
+              >
+                <SendHorizontal className="icon" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

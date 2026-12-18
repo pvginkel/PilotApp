@@ -320,13 +320,13 @@ test.describe('A draft’s definition chat', () => {
     await read;
     await expect(definitionChat.empty.getByRole('heading')).toHaveText(TELL);
 
-    // The transcript in the timeline's column, the composer's field under its text.
-    const [column, field] = await Promise.all(
-      [definitionChat.root.getByTestId('chat'), definitionChat.field].map(async (each) => (await each.boundingBox())!),
+    // The transcript in the timeline's column, the composer's box under its text.
+    const [column, box] = await Promise.all(
+      [definitionChat.root.getByTestId('chat'), definitionChat.box].map(async (each) => (await each.boundingBox())!),
     );
     expect(column.width).toBeLessThanOrEqual(820);
-    expect(field.x).toBeCloseTo(column.x + 24, 0);
-    expect(field.x + field.width).toBeLessThan(column.x + column.width - 24);
+    expect(box.x).toBeCloseTo(column.x + 24, 0);
+    expect(box.x + box.width).toBeCloseTo(column.x + column.width - 24, 0);
 
     const opened = await chats.opening(id, folder);
     await definitionChat.field.fill('Let us plan the summer trip.');

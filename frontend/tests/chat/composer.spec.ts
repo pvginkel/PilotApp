@@ -1,7 +1,9 @@
 /**
  * The Chat tab's composer (F44; the chat mockup's decision 7), over the transcript's foot with no
  * divider, the transcript scrolling under its frosted glass and padded by its height, the glass in
- * a draft the column's width (mockup M3): the growing field to five lines (F115), Enter breaking the line and Ctrl+Enter sending (F110), Send disabled
+ * a draft the column's width and starting over the box (mockup M3; composer-box.spec.ts has the
+ * box, F44.2): the growing field to five lines (F115), Enter breaking the line and Ctrl+Enter
+ * sending (F110), the field's name "Message Pilot", Send disabled
  * while the field is empty and while a message is on its way; a message with no
  * chat open starts one, shown in the tab. A message sent stands at the chat's end from its Send,
  * its words out of the field, which takes the next ones, until its record takes its place, shown
@@ -11,7 +13,8 @@
  * stopped before it was sent "· Stopped" too (C13). The focus stays in the field after Send and
  * after Stop, and a message sent takes the chat back to its
  * end, wherever the reader had scrolled. The words are kept in the browser until the server takes
- * them, keyed by the project (F133, D171). In an archived project it takes no message and says why (F128.5).
+ * them, keyed by the project (F133, D171). In an archived project it takes no message and says why
+ * over the box (F128.5).
  * While Pilot updates its store it takes none, the refusal toasted in the API's words and the words
  * kept, and after the update's lift the message starts the chat (F144.2).
  */
@@ -137,7 +140,8 @@ test.describe('The Chat tab’s composer', () => {
     await timeline.open(project);
     await read;
     await expect(chat.empty).toBeVisible();
-    await expect(chat.field).toHaveAttribute('aria-placeholder', 'Message Pilot');
+    await expect(chat.field).toHaveAccessibleName('Message Pilot');
+    await expect(chat.hint).toHaveText('At your service');
     await expect(chat.send).toBeDisabled();
     await expect(chat.send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
     await chat.field.fill('  \n ');
@@ -508,6 +512,9 @@ test.describe('The Chat tab’s composer', () => {
 
     await projects.transition(project, 'archived');
     await expect(chat.archived).toHaveText(ARCHIVED);
+    // Over the box.
+    const [line, box] = await Promise.all([chat.archived, chat.box].map(async (each) => (await each.boundingBox())!));
+    expect(line.y + line.height).toBeLessThanOrEqual(box.y);
     await expect(chat.field).toBeDisabled();
     await chat.expectWords('Shall we go after all?');
     await expect(chat.send).toBeDisabled();
@@ -541,8 +548,8 @@ test.describe('A draft’s composer', () => {
     await projectList.open(id);
     await read;
 
-    const [view, column, composer, glass, field] = await Promise.all(
-      [definitionChat.body, definitionChat.root.getByTestId('chat'), definitionChat.composer, definitionChat.glass, definitionChat.field].map(
+    const [view, column, composer, glass, box] = await Promise.all(
+      [definitionChat.body, definitionChat.root.getByTestId('chat'), definitionChat.composer, definitionChat.glass, definitionChat.box].map(
         async (each) => (await each.boundingBox())!,
       ),
     );
@@ -551,8 +558,8 @@ test.describe('A draft’s composer', () => {
     expect(composer.y + composer.height).toBeCloseTo(view.y + view.height, 0);
     expect(glass.x).toBeCloseTo(column.x, 0);
     expect(glass.width).toBeCloseTo(column.width, 0);
-    // It starts over the field, by as far as the line scrolling down blurs.
-    expect(field.y - glass.y).toBeCloseTo(20, 0);
-    expect(field.x).toBeCloseTo(column.x + 24, 0);
+    // It starts over the box, by as far as the line scrolling down blurs.
+    expect(box.y - glass.y).toBeCloseTo(20, 0);
+    expect(box.x).toBeCloseTo(column.x + 24, 0);
   });
 });

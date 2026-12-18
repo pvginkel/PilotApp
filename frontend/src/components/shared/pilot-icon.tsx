@@ -1,7 +1,7 @@
-import { PILOT_MARK } from '@/components/shared/pilot-mark';
+import { PILOT_MARK, PILOT_SALUTE } from '@/components/shared/pilot-mark';
 
-/** Pilot's mark without the avatar's circle, at an icon's size. */
-export function PilotIcon() {
+/** Pilot's mark without the avatar's circle, at an icon's size; in salute, the composer's hint's (F44.2). */
+export function PilotIcon({ salute = false }: { salute?: boolean }) {
   return (
     <svg
       className="icon"
@@ -13,7 +13,7 @@ export function PilotIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {PILOT_MARK.map((d) => (
+      {(salute ? PILOT_SALUTE : PILOT_MARK).map((d) => (
         <path key={d} d={d} />
       ))}
     </svg>

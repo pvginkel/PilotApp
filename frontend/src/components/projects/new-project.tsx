@@ -1,8 +1,9 @@
 /**
  * A new project, the plus's (F46.1; D174, on its first message): its definition chat,
  * "Tell Pilot what to manage", with nothing behind it on the server, its composer over its foot, the
- * focus in its field; over it the draft's head, "New project" and its Draft chip, and beside it the
- * panel's Draft and Documents, both empty; on a phone the tabs at the bottom, a draft's. The first
+ * focus in its field, its foot naming the brain's model and effort, which the draft's chat takes;
+ * over it the draft's head, "New project" and its Draft chip, and beside it the panel's Draft and
+ * Documents, both empty; on a phone the tabs at the bottom, a draft's. The first
  * message sent makes the draft (`useStartProject`), which the page then shows at its address,
  * `draft-<number>`, in this entry's place, the focus in its chat's field, its composer waiting until
  * the draft's chats are read and the route shows them (`screen-reads.ts`); the plus pressed while it
@@ -27,7 +28,7 @@ import { NewPanel, NewPhonePanel, type NewPanelTab } from '@/components/panel/pa
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { PhoneTabs } from '@/components/projects/phone-project';
 import { HomeButton } from '@/components/shell/home-head';
-import { useStartProject } from '@/hooks/use-chats';
+import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
 import { composerField, discussIn } from '@/hooks/use-discuss';
 import { usePhone } from '@/hooks/use-phone';
 import { usePhoneTab } from '@/hooks/use-phone-tab';
@@ -119,6 +120,7 @@ interface NewComposerProps {
 function NewComposer({ moving, onDraft }: NewComposerProps) {
   const { text, change, leave } = useUnsentText(UNSENT);
   const start = useStartProject();
+  const runsOn = useNewProjectRunsOn();
   const navigate = useNavigate();
   const field = useRef<HTMLDivElement>(null);
   const words = text.trim();
@@ -151,5 +153,17 @@ function NewComposer({ moving, onDraft }: NewComposerProps) {
     });
   };
 
-  return <ComposerBox home="feed" party={PILOT} field={field} text={text} onChange={change} onSend={send} sendable={sendable} waiting={start.pending || moving} />;
+  return (
+    <ComposerBox
+      home="feed"
+      party={PILOT}
+      runsOn={runsOn}
+      field={field}
+      text={text}
+      onChange={change}
+      onSend={send}
+      sendable={sendable}
+      waiting={start.pending || moving}
+    />
+  );
 }

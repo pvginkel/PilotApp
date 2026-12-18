@@ -10,9 +10,10 @@ import { waitTestEvent } from '../helpers';
  * the date dividers, the line where a chat closed, "Load previous" at the top, the empty
  * state, and the line in its place where the tab's read failed; a message standing from its Send,
  * before its record shows (R21); and over the transcript's foot the
- * composer (F44) and its glass: its field, its words and its chips, each the link of a thing of
- * Pilot's, with its name and its cross (F44.1), Send or Stop in its place, and why an archived
- * project's takes no message. The tab
+ * composer (F44) and its glass: its box, the field over a foot (F44.2); the field, its words and
+ * its chips, each the link of a thing of Pilot's, with its name and its cross (F44.1); the hint
+ * over the empty field; at the foot's right the model and effort and Send or Stop in its place; and
+ * why an archived project's takes no message. The tab
  * carries the unread dot (F43). A draft's definition chat is the same, standing in the timeline's place (`feed`, F46.1),
  * its empty state "Tell Pilot what to manage" (F113) and no tab, and at its end, once the project
  * can be created, Create project's box, its button and its line (F48; D119).
@@ -50,7 +51,15 @@ export class ChatPage {
   readonly composer: Locator;
   /** The frosted glass the transcript scrolls under: its three blurs and its tint. */
   readonly glass: Locator;
+  /** The field over the foot inside one border. */
+  readonly box: Locator;
   readonly field: Locator;
+  /** "At your service" and Pilot's salute, drawn over the empty field. */
+  readonly hint: Locator;
+  /** The box's foot, under the field. */
+  readonly foot: Locator;
+  /** The model and effort the chat runs on, at the foot's right. */
+  readonly runsOn: Locator;
   /** The chips in the field: each its `data-link`, its name and its cross. */
   readonly chips: Locator;
   readonly chipLabels: Locator;
@@ -96,7 +105,11 @@ export class ChatPage {
     this.lines = this.root.getByTestId('chat').locator(':scope > *');
     this.composer = this.root.getByTestId('chat.composer');
     this.glass = this.composer.getByTestId('chat.composer.glass');
+    this.box = this.composer.getByTestId('chat.composer.box');
     this.field = this.composer.getByTestId('chat.composer.field');
+    this.hint = this.composer.getByTestId('chat.composer.hint');
+    this.foot = this.composer.getByTestId('chat.composer.foot');
+    this.runsOn = this.foot.getByTestId('chat.composer.runs-on');
     this.chips = this.field.getByTestId('chat.composer.chip');
     this.chipLabels = this.chips.getByTestId('chat.composer.chip.label');
     this.chipRemoves = this.chips.getByTestId('chat.composer.chip.remove');
