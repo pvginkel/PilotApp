@@ -703,7 +703,7 @@ The door and its routes are pinned in `backend/tests/api/test_collector.py` and
 `tests/api/test_collector_repositories.py`, a publication's line in
 `tests/services/test_publication_clock.py` and `test_collector.py`, the write in
 `tests/services/publication/`, its statements in `tests/services/test_bulk_write.py`,
-the labels, alone among them, in `tests/services/test_publication_labels.py`, the vocabularies in
+the labels, alone among them, in `tests/services/label_write/`, the vocabularies in
 `tests/services/test_vocabulary_service.py`, what the labeller is handed in
 `tests/services/test_labeller_context.py`, the commits and edits in
 `tests/services/test_commit_write.py`, the tie in `tests/services/test_commit_tie.py`, a read and
