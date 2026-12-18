@@ -17,31 +17,16 @@ from app.database import scoped_session
 from app.engine.record_close import ARCHIVED
 from app.engine.record_work_items import close_refusal
 from app.exceptions import InvalidOperationException
-from app.models import (
-    Chat,
-    Conversation,
-    Item,
-    Project,
-    User,
-    Work,
-)
+from app.models import Chat, Conversation, Item, Project, User, Work
 from app.models import Session as AgentSession
-from app.models.reference import (
-    RecordKind,
-    SessionState,
-    UserKind,
-    WorkTrigger,
-)
+from app.models.reference import RecordKind, SessionState, UserKind, WorkTrigger
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold, turn_rest
 from app.services.project_uses import project_id_of, standing
 from app.services.relay_service import STOPPED_UNSENT
 from app.services.session_start_held import START_JOB, _latest_turn
 from app.services.session_start_loop import StartLoopLayer
-from app.services.start_gate import (
-    JOB_KIND,
-    WORK_KIND,
-)
+from app.services.start_gate import JOB_KIND, WORK_KIND
 from app.services.supervisor import LoopHandle
 from app.services.working_on import flying
 from app.utils.after_commit import after_commit

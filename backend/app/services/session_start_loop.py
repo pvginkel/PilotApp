@@ -14,17 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import (
-    Document,
-    Environment,
-    Item,
-    Turn,
-)
+from app.models import Document, Environment, Item, Turn
 from app.models import Session as AgentSession
-from app.models.reference import (
-    RecordKind,
-    SessionState,
-)
+from app.models.reference import RecordKind, SessionState
 from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
@@ -36,9 +28,7 @@ from app.services.controller_shapes import (
 from app.services.environment_person_start import PersonStartFailed
 from app.services.environment_store import NO_STORE
 from app.services.relay_send import SESSION_GONE
-from app.services.session_record_service import (
-    read_records,
-)
+from app.services.session_record_service import read_records
 from app.services.session_scope import ScopedCreate, scoped_create
 from app.services.session_start_held import (
     START_JOB,

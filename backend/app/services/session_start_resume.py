@@ -12,13 +12,7 @@ from sqlalchemy.orm import Session
 from app.database import scoped_session
 from app.engine.record_work_items import done_refusal
 from app.exceptions import InvalidOperationException
-from app.models import (
-    Item,
-    Project,
-    ProjectTransition,
-    Turn,
-    Work,
-)
+from app.models import Item, Project, ProjectTransition, Turn, Work
 from app.models import Session as AgentSession
 from app.models.reference import (
     ProjectState,
@@ -32,9 +26,7 @@ from app.services.holds import turn_hold
 from app.services.project_uses import project_id_of, standing
 from app.services.quota_wall import confirmed, decided, quota_back
 from app.services.relay_service import CONTINUE
-from app.services.session_record_service import (
-    stream_position,
-)
+from app.services.session_record_service import stream_position
 from app.services.session_start_held import (
     START_JOB,
     _HeldWritten,
@@ -47,12 +39,7 @@ from app.services.session_start_stops import (
     StopsLayer,
     _work_named,
 )
-from app.services.start_gate import (
-    JOB_KIND,
-    WORK_KIND,
-    Held,
-    setups,
-)
+from app.services.start_gate import JOB_KIND, WORK_KIND, Held, setups
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import after_commit

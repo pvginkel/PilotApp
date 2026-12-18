@@ -18,11 +18,7 @@ from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Session as AgentSession
 from app.models import Turn
-from app.models.reference import (
-    RecordKind,
-    SessionState,
-    TurnCause,
-)
+from app.models.reference import RecordKind, SessionState, TurnCause
 from app.services.chat_close_service import ChatCloseService
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import (
@@ -31,15 +27,10 @@ from app.services.controller_shapes import (
     ControllerUnreachable,
     SessionSnapshot,
 )
-from app.services.current_line import (
-    at_send,
-)
+from app.services.current_line import at_send
 from app.services.environment_service import EnvironmentService
 from app.services.pilot_server import PilotServer, hold_send
-from app.services.session_record_service import (
-    SessionRecordService,
-    read_records,
-)
+from app.services.session_record_service import SessionRecordService, read_records
 from app.services.session_scope import scoped_create
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import SessionUses

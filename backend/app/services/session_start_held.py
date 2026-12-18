@@ -16,17 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import (
-    Environment,
-    Hold,
-    Turn,
-)
+from app.models import Environment, Hold, Turn
 from app.models import Session as AgentSession
-from app.models.reference import (
-    EnvironmentUse,
-    RecordKind,
-    SessionState,
-)
+from app.models.reference import EnvironmentUse, RecordKind, SessionState
 from app.schemas.timeline_work import HeldReason
 from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
@@ -40,19 +32,10 @@ from app.services.holds import turn_hold, turn_rest
 from app.services.pilot_server import PilotServer
 from app.services.relay_send import STARTING
 from app.services.relay_service import RelayService
-from app.services.session_record_service import (
-    SessionRecordService,
-)
+from app.services.session_record_service import SessionRecordService
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import FollowUp, SessionUse, SessionUses
-from app.services.start_gate import (
-    HALTS,
-    Held,
-    WorkSlots,
-    carried,
-    held_reason,
-    queued,
-)
+from app.services.start_gate import HALTS, Held, WorkSlots, carried, held_reason, queued
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.usage_halts import UsageHalts
