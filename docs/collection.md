@@ -713,7 +713,7 @@ end, its event and the readiness check in `tests/services/test_walk_service.py`,
 in `tests/migrations/test_0050_walks.py`, the placement in
 `tests/services/test_launch_placement.py`, the adoption in
 `tests/services/test_adoption_service.py`, the load in `tests/services/test_scenario_service.py` and
-the walks' testing route in `tests/api/test_testing_record.py`. The package `pilot-collection`'s
+the walks' testing route in `tests/api/testing_record/test_testing_record_scenarios.py`. The package `pilot-collection`'s
 `tests/test_package.py` pins that it stands without the app, and the builder is pinned in
 `pilot-scenario`'s `tests/test_builder.py`, its files in `tests/test_transcript.py`, the tally and
 the history in `tests/test_tally.py` and `tests/test_history.py`, and the stub labeller in

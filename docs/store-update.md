@@ -291,4 +291,4 @@ cases are `tests/shell/gold-bar.spec.ts` (the condition before the week's halt),
 at the lift). The backend's are
 `tests/services/store_updater/`, `test_store_update_service.py`,
 `test_environment_store_refresh.py`, `tests/test_cli.py`
-`TestUpdateStore` and `tests/api/test_testing_record.py` `TestCreateStoreUpdate`.
+`TestUpdateStore` and `tests/api/testing_record/test_testing_record_scenarios.py` `TestCreateStoreUpdate`.

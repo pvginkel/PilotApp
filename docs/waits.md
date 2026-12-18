@@ -264,7 +264,7 @@ queued and during it, the resume and its follow-up, past the TTL, a refused resu
 while its run is queued, two backends), `test_tracker_event_service.py`, `brief/test_brief_jobs.py`'s
 and `test_job_service.py`'s `TestWaitFired`, and `tests/models/test_wait.py`. The routes are tested
 in `tests/api/test_tracker_events.py`, the OIDC gate included, `tests/api/test_items.py`'s
-`TestRequest` and `tests/api/test_testing_record.py`. The deliveries are invented, in
+`TestRequest` and `tests/api/testing_record/test_testing_record_pilot_waits.py`. The deliveries are invented, in
 `tests/support/youtrack.py`.
 
 The browser suite's backends wait a day before the batcher places a run
