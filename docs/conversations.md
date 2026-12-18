@@ -279,7 +279,7 @@ project's, the reply), `tests/services/test_conversation_timeline.py` (the title
 place's edges, whether Pilot answers, the title's moves), `TestConversations` in
 `timeline/test_timeline_service_work.py`, `TestConversation` in `brief/test_brief_service_definition_chat.py`,
 `TestCloseConversations` in `test_chat_close_service.py`, its use's `test_conversation_use.py`,
-`tests/api/test_conversations.py` and
+`tests/api/conversations/` and
 `tests/api/test_project_conversations.py` (the Stop), `tests/models/test_conversation.py` and the
 revisions' tests, `tests/migrations/test_0043_conversations.py` and
 `test_0063_a_conversation_on_the_timeline.py`; the tools are in
