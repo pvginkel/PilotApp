@@ -699,9 +699,9 @@ a transcript in a test is generated when the suite runs, and the six invented st
 `backend/tests/fixtures/raw/`, a turn's events as the controller relays them, are the one kind of
 JSON Lines file the tree holds.
 
-The door and its routes are pinned in `backend/tests/api/test_collector.py` and
+The door and its routes are pinned in `backend/tests/api/collector/` and
 `tests/api/test_collector_repositories.py`, a publication's line in
-`tests/services/test_publication_clock.py` and `test_collector.py`, the write in
+`tests/services/test_publication_clock.py` and `collector/test_collector_publications.py`, the write in
 `tests/services/publication/`, its statements in `tests/services/test_bulk_write.py`,
 the labels, alone among them, in `tests/services/label_write/`, the vocabularies in
 `tests/services/test_vocabulary_service.py`, what the labeller is handed in
