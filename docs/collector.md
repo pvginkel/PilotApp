@@ -63,8 +63,8 @@ which logs at `WARNING` "The folder <folder> cannot be listed, so no transcript 
 
 ## The walk
 
-A walk (`Walker.walk`, `walk.py`) takes Pilot's inventory and lists the home. Then it publishes in
-two turns, one call a transcript:
+A walk (`Walker.walk`, in `walk_calls.py`, its course `Walker._walk` in `walk.py`) takes Pilot's
+inventory and lists the home. Then it publishes in two turns, one call a transcript:
 
 1. **New or changed**: every transcript the inventory lacks, or holds at another size or time than
    its file's, the most recently changed first.

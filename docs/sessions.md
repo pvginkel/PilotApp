@@ -16,7 +16,7 @@ on in [`jobs.md`](jobs.md).
 
 | Service | Does |
 |---|---|
-| `SessionStartService` (`session_start_service.py`) | a work item placed by repository or by name, a run's continuation or a clarification run, its Session written `held` or `starting` through the gate and brought up by its start loop in an environment of Pilot's own, or in the one it was placed in by name; a brain session's start, a chat's, a conversation's or a job's, brought up in the store, a job briefed as it leaves the gate; Stop and Resume, and a document's Stop and take over ([`round-trip.md`](round-trip.md)); the usage halts' hard stop and the nudges ([`usage.md`](usage.md)) |
+| `SessionStartService` (`session_start_service.py`, over its layers in `session_start_held.py`, `session_start_loop.py`, `session_start_stops.py` and `session_start_resume.py`) | a work item placed by repository or by name, a run's continuation or a clarification run, its Session written `held` or `starting` through the gate and brought up by its start loop in an environment of Pilot's own, or in the one it was placed in by name; a brain session's start, a chat's, a conversation's or a job's, brought up in the store, a job briefed as it leaves the gate; Stop and Resume, and a document's Stop and take over ([`round-trip.md`](round-trip.md)); the usage halts' hard stop and the nudges ([`usage.md`](usage.md)) |
 | `start_gate.py` | `held_reason`, the gate every start passes, and `WorkSlots`, its slot; `setups` and `carried`, the setup the pause lets through and the conversation another run holds |
 | `holds.py` | `turn_hold`, the one writer of a Session's Holds, and `at_rest`, why a Session owed its nudge is kept from it |
 | `session_use.py` | `SessionUse`, a Session's use, and `SessionUses`, the lookup that finds it by its Session Kind (below) |
@@ -25,7 +25,7 @@ on in [`jobs.md`](jobs.md).
 | `EnvironmentStops` (`environment_stops.py`) | an environment stopped or gone under a Session between its turns, handed to its use (below) |
 | `project_uses.py`, `project_turn_ends.py` | what the project's uses share: the box, the project's row and what the browsers are told; and at a turn's end, what was being written let go and the follow-up turn |
 | `session_scope.py` | `scoped_create`, what each create of a Session is handed |
-| `RelayService` (`relay_service.py`) | the send of a Turn, the relay of each turn into the records, and the interrupt of a turn stopped under it |
+| `RelayService` (`relay_service.py`, over the sends' layer in `relay_send.py`) | the send of a Turn, the relay of each turn into the records, and the interrupt of a turn stopped under it |
 | `SessionRecordService` (`session_record_service.py`) | the records' one writer and the one read function |
 | `SessionStreamService` (`session_stream_service.py`) | the hub: a Session's live frames on the browsers' connections |
 | `RelayWatchdog` (`relay_watchdog.py`) | the relays' restart when the fleet stream shows a turn stuck or its environment stopped |

@@ -17,8 +17,8 @@ the dashboard stores, the saved views, quick filters, custom ratios and favourit
 [below](#what-the-dashboard-stores); the screen that reads it is
 [`dashboard-screen.md`](dashboard-screen.md).
 
-Every route is under `/api/dashboard` (`backend/app/api/dashboard.py`,
-`backend/app/api/dashboard_store.py`), for a signed-in editor ([`sign-in.md`](sign-in.md)):
+Every route is under `/api/dashboard` (`dashboard.py`, `dashboard_charts.py`, `dashboard_items.py`,
+`dashboard_data.py` and `dashboard_store.py` in `backend/app/api/`), for a signed-in editor ([`sign-in.md`](sign-in.md)):
 `401` with no one signed in and `403` without the role, on every route below.
 
 ## The catalogue
@@ -48,7 +48,7 @@ the workflow's kinds of work it holds one rule for every kind and names none.
   its `started_at`, which the Unit Measures' figures are read on. Every fact's row but a Work
   Unit's carries the thread, Pilot's Session and Turn and its moment, so a filter falls from one
   fact to another by the conversation; a Work Unit lies in no conversation, so a filter on another
-  fact's dimension keeps none of its rows (`statements._threaded`). A Call's and an Event's row
+  fact's dimension keeps none of its rows (`statements_rows._threaded`). A Call's and an Event's row
   carry the Work Unit their Launch carried out, the lowest, and the Call's Segment.
 - **The joins** reach the record from a fact's row, all of them many to one, so that a row is never
   lost or doubled. A Call's work item is reached through its Launch's Session. A row's project, work
@@ -221,7 +221,7 @@ ended, its role where the part's things have one, the path of its page in the ap
 tool finds it by and says of its end ([`data-tools.md`](data-tools.md)). A part that has things is
 one a view opens on (`Dimension.focus`), and its things are what the data tools take; a focus whose
 key no thing of its part has is a fault, with the nearest keys by spelling, before any answer reads
-(`AddressService.known`). A thing has ended (`dimensions.py`): a project once it is finished, never
+(`AddressService.known`). A thing has ended (`dimensions_record.py`, a unit's in `dimensions.py`): a project once it is finished, never
 while it is open or adopted; a Pilot session once its Session has ended or the item that shares its
 id is done; a unit once it has its end.
 

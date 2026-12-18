@@ -116,7 +116,7 @@ nearest five minutes and at least five, from 55 to 89 an hour, from 90 the neare
 
 A work item's status carries it as **`estimate`** ([`work.md`](work.md#its-status)), `{minutes,
 longer_than_usual, marked, kind, ran_seconds, step_figures, run_figures}`, as it read when the
-status was built (`EstimateSchema`, `backend/app/schemas/timeline.py`): `minutes` the time left as
+status was built (`EstimateSchema`, `backend/app/schemas/timeline_work.py`): `minutes` the time left as
 rounded, 5 to 55 by fives, 60, then whole hours as 120 or 180, null where the badge shows no time;
 `longer_than_usual` `outrun` where a running step has outrun its kind, any one where the work item
 has an estimate but for the outrun and a marked one where it has none, `marked` where the workflow

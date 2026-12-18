@@ -664,8 +664,9 @@ names the notifications (D011).
 
 ## Testing it
 
-The testing endpoints make what the UI cannot. The record's own,
-`backend/app/api/testing_record.py`, sit on the API blueprint, behind its sign-in and the `editor`
+The testing endpoints make what the UI cannot. The record's own, `backend/app/api/testing_record.py`
+and, for Pilot's work, passes, chat's acts and waits, `testing_record_pilot.py`, whose blueprint is
+nested in the first's, sit on the API blueprint, behind its sign-in and the `editor`
 role as every route is, and answer on every `STAGE` but `prd`, whatever `FLASK_ENV` says (D027), so
 that the dev stage's deployed check makes its invented record through them. On `prd`, which an unset
 `STAGE` resolves to outside testing and development, each answers `400` "The record's testing

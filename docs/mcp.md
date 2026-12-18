@@ -52,7 +52,7 @@ asks for a project, and to `read_file` for the file that holds the thing (`PROJE
   The gate checks no token: any bearer is admitted to `initialize` and `tools/list`, and a tool call
   carries it to its route, which decides. A request to `/mcp/projects` meets the projects surface's
   door before it ([below](#the-projects-surface)).
-- **The tools** (`tools.py`) refuse what their routes would refuse, an empty path, a `to` that is
+- **The tools** (`tools.py`, `pilot-store`'s in `tools_store.py`) refuse what their routes would refuse, an empty path, a `to` that is
   not a uuid, a step whose code, label or why is empty or too long, too many steps, or a debrief
 outside its limits, before calling.
   Each then makes one call to `<PILOT_MCP_API_URL>/tools/pilot-work/<route>` or `…/tools/pilot-store/<route>`
@@ -241,7 +241,7 @@ blank kind, a code or a kind over 64 characters, a label or a why over 120, a du
 a whole number from 0 to 2,147,483,647, a `marked` that is not a boolean, a conversation empty,
 blank, over 64 characters or repeated on its step, over 100 conversations on a step, a list over
 100 steps (`MAX_STEP_CODE` to `MAX_STEP_CONVERSATIONS` in `backend/app/schemas/pilot_work.py`,
-which `pilot_mcp/api.py` mirrors and `test_a_steps_limits_are_its_routes` holds equal), a state
+which `pilot_mcp/api_work_store.py` mirrors and `test_a_steps_limits_are_its_routes` holds equal), a state
 outside the three or a field the step does not have. A repeated code is a `409`, and so is a
 duration on a step the call leaves not `done`, nothing changed. The server's clock stamps a step's
 start when it first goes `active` or `done`, never changed after, and its end each time it goes
@@ -327,7 +327,7 @@ either not an integer, or a `passed` that is not a boolean; both words and `pass
 empty, blank or over 120 characters; a `completes` that is not a boolean, or false without a
 subject; figures empty, blank or over 8,000 characters; a field the call or an entry does not have
 (`MAX_DEBRIEF` to `MAX_DEBRIEF_FIGURES` in
-`backend/app/schemas/pilot_work.py`, which `pilot_mcp/api.py` mirrors). A second call is a `409`,
+`backend/app/schemas/pilot_work.py`, which `pilot_mcp/api_work_store.py` mirrors). A second call is a `409`,
 "it has its debrief already", nothing changed. The call holds the Session's row as the steps' calls
 do and refuses with the gate's `403` unless its turn still runs, so a second call made at once
 waits for the first and is refused. It writes no effect and no line in the session's records, moves
@@ -341,7 +341,7 @@ The tool sends no tool-use id, since no effect needs it.
 `backend/app/api/pilot_store.py`, the blueprint `pilot_store` at `/tools/pilot-store/`, stands
 where `pilot_work` does: on the app, outside `/api/` and the OIDC gate, reached by the pod's
 loopback alone. Its gate is `PilotStoreService.admit`
-(`backend/app/services/pilot_store_service.py`): `401` as `pilot-work`'s, and `403` for a work
+(its layer `BrainLayer`, `backend/app/services/pilot_store_brain.py`): `401` as `pilot-work`'s, and `403` for a work
 item's Session ("… is a work session, not a chat's or a job's") and for a chat's, a conversation's
 or a job's whose turn is not running, read as `pilot-work`'s gate reads it, a send under way waited for, so a bearer
 acts only while its turn does. A call acts on the bearer's project
@@ -559,7 +559,7 @@ record unchanged, and a controller that does not answer or refuses for a reason 
   included, which is a job for the same trigger item. A call from any session but a job's is a
   `403`; a job of another trigger ("this job follows no work item's turn") and a work item that
   gave no debrief ("it gave no debrief") are `409`s, and lines blank or over 16,000 characters
-  (`MAX_NOTABLE` in `backend/app/schemas/pilot_store.py`, which `pilot_mcp/api.py` mirrors) a
+  (`MAX_NOTABLE` in `backend/app/schemas/pilot_store.py`, which `pilot_mcp/api_work_store.py` mirrors) a
   `400`, nothing written (`PilotStoreService.write_notable`). It holds the project's row before it
   reads the work item, the row the notice's placing takes, and moves `timeline.json` where a notice
   carries the work item already (`RecordService.write_notable`). It changes no ask, so it writes no
@@ -663,7 +663,7 @@ it, whose folder names it and whose path after it is read for nothing
 their routes; a tool built later that takes a project takes a link the same way (D339). A `draft-<number>` folder goes on naming its project after Create project,
 which gives the project its slug, given alone or in a link; the file tools read a created
 project's folder by its slug alone, so a file's path takes the slug from then. A link of another stage is read as a
-folder, and names no project. Each tool is one call (`tools.py`, `register_projects_tools`; `api.py`,
+folder, and names no project. Each tool is one call (`tools_projects.py`, `register_projects_tools`; `api.py`,
 `PilotProjectsApi`):
 
 | Tool | Route | Answers |

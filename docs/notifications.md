@@ -235,7 +235,7 @@ none. Nothing else of the project shows: no status line, no running work item, n
 task.
 
 - **What waits on the member** is the badge's set, `waiting()` in
-  `backend/app/services/timeline_service.py` ([`projects.md`](projects.md)), but for an item `for`
+  `backend/app/services/timeline_status.py` ([`projects.md`](projects.md)), but for an item `for`
   another person, which is not theirs. An item `for` nobody waits on every member. Every item
   alerts alike, urgent or not.
 - **The `tag`** is the item's id, so that a second push of the same item replaces the first.

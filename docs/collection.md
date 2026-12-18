@@ -235,7 +235,7 @@ cannot hold. What the labelling gets wrong whatever rows it labels is a `400`, a
 `file_modified_at` and collector's version Pilot holds, part of it taken in appended calls since the
 last whole one: `replayed_size` short of `file_size`. Pilot holds no boundary, so a row the replay
 writes that differs from what Pilot held is logged at `WARNING`, on
-`app.services.publication_service`, with how much of the file was taken in parts and the rows it
+`app.services.publication_facts`, with how much of the file was taken in parts and the rows it
 wrote by table: "The replay at rest of transcript <session_id>[/<agent_id>], 12888 of its 61000
 bytes taken in parts, wrote rows that differ from what Pilot held: calls 1, tool_calls 1". The line
 counts the rows changed, added and removed under the Transcript; a row that goes with the one it
@@ -641,15 +641,16 @@ its error; a denied call's result in Claude Code's words; a Prompt's Stop hooks'
 failing hook's error; and a plugin's skill's body under the plugin's cache at its Launch's version.
 The files are generated when a suite runs and never committed.
 
-**The stub labeller.** `pilot_scenario.labeller`, a file of the standard library alone, is the
-command a suite's collector names in place of the workflow's labeller, which no suite reaches:
-`labeller.command(*options)`, the verb appended. It speaks the labeller's contract 1, the verbs
-`info`, `vocabularies`, `stamps`, `label`, whole and appended, and `classes`, with the contract's
-refusals, exit codes and error lines, and writes nothing but the file `--calls` names. Its options
-are `--version` (default `VERSION`, `1.0.0`), `--speaks`, the contract it speaks, `--pause`, the
-seconds it takes before each transcript's line of a `label` answer, and `--calls`, a file it
-appends a line to as a call begins, its process's id, the verb and the time, and another as it
-ends, so that a suite sees when its calls ran. Its lists, units, file classes and rules are the
+**The stub labeller.** `pilot_scenario.labeller`, which imports the standard library and its own two
+modules alone, `labeller_records` and `labeller_labels`, so that a copy of it runs wherever the
+package is installed, is the command a suite's collector names in place of the workflow's labeller,
+which no suite reaches: `labeller.command(*options)`, the verb appended. It speaks the labeller's
+contract 1, the verbs `info`, `vocabularies`, `stamps`, `label`, whole and appended, and `classes`,
+with the contract's refusals, exit codes and error lines, and writes nothing but the file `--calls`
+names. Its options are `--version` (default `VERSION`, `1.0.0`), `--speaks`, the contract it speaks,
+`--pause`, the seconds it takes before each transcript's line of a `label` answer, and `--calls`, a
+file it appends a line to as a call begins, its process's id, the verb and the time, and another as
+it ends, so that a suite sees when its calls ran. Its lists, units, file classes and rules are the
 scenario's, each a few lines over what a file, the run records and what Pilot handed say, with no
 word of the workflow: its Segment Kinds `prep`, `cook` and `simmer`, its six File Classes `recipe`,
 `tasting`, `note` and `menu`, counted, and `printout` and `logbook`, not. Its run records are
@@ -657,7 +658,8 @@ word of the workflow: its Segment Kinds `prep`, `cook` and `simmer`, its six Fil
 `<home.plugins>/data/scenario-labeller`, a home without the file holding none: the kinds and their
 nesting, the units, the unit each conversation ran, the units' Test Runs and Suites, the groups and
 the conversations each adopts, and a repository's own file rules ahead of its starting list.
-`Builder.vocabularies()` is the declaration a collector sends ([above](#the-labellers-vocabularies)).
+`Builder.vocabularies()` is the declaration a collector sends
+([above](#the-labellers-vocabularies)).
 
 **Its load.** `POST /api/testing/scenarios` `{scenario, projects}`, one of the record's testing
 routes ([`projects.md`](projects.md#testing-it)), loads `supper` or `tally` on the projects given

@@ -30,7 +30,7 @@ past the engine's bounds is its `409` ([`dashboard.md`](dashboard.md#the-bounds)
 - **A figure comes with its baseline** (`things.py`, `Baseline`): its peers' median, their first and
   third quartiles, how many they are, and what they are in words, `over`, "2 ended projects", on
   the engine's one rule of peers, so that the median an answer gives is the one the screen draws.
-  A figure is rounded to four significant digits (`words.figure`), and its multiple of the median,
+  A figure is rounded to four significant digits (`words_state.figure`), and its multiple of the median,
   `times`, to two places, none where the median is 0.
 - **Times** are in the engine's zone, `DASHBOARD_ZONE`, with their offset, never UTC instants; a
   duration is a number of seconds. `as_of` is the end of the collector's last walk
@@ -40,7 +40,7 @@ past the engine's bounds is its `409` ([`dashboard.md`](dashboard.md#the-bounds)
   week later what the answer read. A row's `drill` is the address of the view a click on it gives,
   its time fixed the same way, and its `open` the thing's page in the app, where it has one
   ([below](#where-a-row-leads)).
-- **Each measure comes with its definition** (`words.definition`): its figure's line, then
+- **Each measure comes with its definition** (`words_state.definition`): its figure's line, then
   "<Aggregate> over the <items>: <the aggregate's line>.", then "Only the rows where …" for its
   filters; a ratio's line, then "<numerator> over <denominator>.".
 - **The engine's texts are the outside's**: a definition, a note or a refusal a tool passes on names
@@ -70,7 +70,7 @@ dimension have none.
 ### The cap
 
 `cap.py`, `BUDGET = 16 * 1024`. Each route takes `budget`, in bytes, 16384 by default and at most,
-and counts its answer as the compact JSON it sends, in UTF-8 (`_size`, `backend/app/api/dashboard.py`),
+and counts its answer as the compact JSON it sends, in UTF-8 (`_size`, `backend/app/api/dashboard_data.py`),
 returning the answer's schema whole so that spectree sends those very bytes. Past it, `within` cuts
 the answer's parts in a fixed order, each by the fewest of its last items that bring the answer
 within the budget, else whole, before the next is touched, and each cut names itself in `cut`:

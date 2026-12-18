@@ -35,7 +35,7 @@ A registered document is a review on the timeline from its registration, in one 
   document with no block, its work item's session log says why, and the continuation's message
   names it (D044).
 
-**Pilot's or the person's** (`backend/app/services/working_on.py`). An open registered document
+**Pilot's or the person's** (`backend/app/services/working_on_reading.py`). An open registered document
 is Pilot's while Pilot's work on it is in flight, and the person's otherwise, read from the rows at
 every read and never stored. It is Pilot's while:
 
@@ -54,7 +54,7 @@ lifted stopped, which the lift retries ([`store-update.md`](store-update.md)). F
 otherwise, it is not, so a pass that fails or is stopped hands its documents to the person, and a
 Retry of it, once placed, makes them Pilot's again.
 
-A read takes all of it from a `Reading` of its own (`working_on.Reading`), made after the read's
+A read takes all of it from a `Reading` of its own (`working_on_reading.Reading`), made after the read's
 last write and kept by no other read: every hold at once, by one query over the standing namings
 and the Works of their runs, kept whole over 2,000 characters by a bound of its own
 ([`slice-test-plan.md`](slice-test-plan.md)), then the items that are Pilot's, a query per state. A
@@ -62,7 +62,7 @@ statement that reads a block held or an item Pilot's takes the ids the reading f
 joins `work.trigger_item_id` to `items.created_by_session_id`, and neither is indexed: an index goes
 on each once production's plans show the joins (D163).
 
-A document that is Pilot's waits on nobody: `waiting()` (`backend/app/services/timeline_service.py`)
+A document that is Pilot's waits on nobody: `waiting()` (`backend/app/services/timeline_status.py`)
 leaves it out, and with it the badge, the project's *waiting on you* and the notifications
 ([`projects.md`](projects.md), [`notifications.md`](notifications.md)). Its timeline item carries
 what Pilot does on it, `pilots_work`, and is one line ([`timeline.md`](timeline.md)); opened, it is

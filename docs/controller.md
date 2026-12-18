@@ -14,7 +14,8 @@ a person sees of the fleet and does to it, the environment picker and the Enviro
 
 ## The client
 
-`ControllerClient` (`backend/app/services/controller_client.py`) is the container's
+`ControllerClient` (`backend/app/services/controller_client.py`; the shapes it reads and the problems it raises in
+`controller_shapes.py`, its streams in `controller_stream.py`) is the container's
 `controller_client` singleton, built at the server's start when `CONTROLLER_URL` is set
 (`start_controller_client`), whether Pilot has a store or not ([the store](#the-store)). Every call
 carries `Authorization: Bearer <CONTROLLER_TOKEN>` and verifies the controller's certificate
@@ -655,7 +656,9 @@ unless `backend/.env` sets one, as the fleet's live check does against KubeCoder
 
 ## The fake
 
-`FakeController` (`backend/app/services/fake_controller.py`) is a WSGI app that the real client
+`FakeController` (`backend/app/services/fake_controller.py`, over its layers in the
+`fake_controller_*.py` modules beside it, the records a test gives and reads in
+`fake_controller_records.py`) is a WSGI app that the real client
 reaches by URL. It holds environments and headless sessions with the controller's state machines,
 answers with its status codes and problem+json, and serves the response stream and the fleet stream
 in its SSE framing: `raw` frames with the offset as their `id:`, and the worker's `result` and

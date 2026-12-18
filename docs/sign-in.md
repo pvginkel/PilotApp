@@ -14,7 +14,7 @@ chooses theirs at their first sign-in, before the app opens, and is on Pilot's r
 ## What the backend checks
 
 `AuthService` is wired with `editor` as both its read and its write role, and no admin role
-(`backend/app/services/container.py`). With sign-in on (`OIDC_ENABLED`, as in both deployed stages):
+(`backend/app/services/container_process.py`). With sign-in on (`OIDC_ENABLED`, as in both deployed stages):
 
 - **Every endpoint on the API blueprint needs `editor`**, reads included: the template's and every
   one `register_blueprints()` in `backend/app/startup.py` adds. A request with no valid token
