@@ -650,7 +650,7 @@ starts sub-agents where it wants another model. Each stage's values set the firs
 
 ## Testing it
 
-The tests are in `backend/tests/services/` (`test_chat_service.py`, `test_chat_close_service.py`,
+The tests are in `backend/tests/services/` (`chat_service/`, `test_chat_close_service.py`,
 `test_chat_read_service.py`, `test_brief_service.py`, `test_session_scope.py`, the chat's use's
 `test_project_chat_use.py` and what the project's uses share `test_project_uses.py`, and the brain's
 start and the chat's Stop in `test_session_start_service.py`, its follow-up turn in
@@ -660,7 +660,7 @@ start and the chat's Stop in `test_session_start_service.py`, its follow-up turn
 environment's tree, so a chat's start in the store needs a file under `/work/PilotProjects` and one
 under the project's folder (`put_file`), or its create is `422`.
 
-The browser suites are `frontend/tests/chat/` (`chat-tab.spec.ts`, `composer.spec.ts`,
+The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`,
 `discuss.spec.ts`, `in-chat.spec.ts`, `steps.spec.ts`, a step line's colour, words and hold),
 `tests/timeline/quotes.spec.ts` for the chips, and
 `tests/projects/new-project.spec.ts` and `create-project.spec.ts` for the definition chat. The

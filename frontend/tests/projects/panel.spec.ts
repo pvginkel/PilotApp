@@ -1,6 +1,6 @@
 /**
  * The side panel (F38.1) and its Documents tab (F37). It has the Chat tab, first and the one it
- * opens on until the person picks another (tests/chat/chat-tab.spec.ts), and the Documents tab with
+ * opens on until the person picks another (tests/chat/chat-tab/chat-tab.spec.ts), and the Documents tab with
  * its count; the Documents tab lists the project document first, 10px under the tab bar, and the
  * handbook under it and the journal under that, then the attachments newest first, the files of one call under their folder,
  * then the timeline's documents and reviews newest first with Open, *Unsent* or Done and their

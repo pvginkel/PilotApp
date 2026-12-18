@@ -5,7 +5,7 @@
  * and blocks, from its opened head before the link icon and Discuss. Each answers as every copy
  * button does (F187.4): the check in the success green for 1.5 s and a toast once copied, an error
  * toast and no check where the browser refuses the copy. A reply's copy in the chat is in
- * tests/chat/chat-tab.spec.ts, the link icon's in tests/timeline/link-pair.spec.ts.
+ * tests/chat/chat-tab/chat-tab.spec.ts, the link icon's in tests/timeline/link-pair.spec.ts.
  */
 
 import type { Locator } from '@playwright/test';
