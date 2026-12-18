@@ -1,4 +1,7 @@
-"""`pilot-store`'s tools (F86) driven through a real MCP client to the API's routes: each one REST call under the caller's bearer as it came, its answer the route's, and the route's refusal the tool's error, its reason whole. Here `answer`, `mark`, `cancel_ask`, `stop_work`, `finish` and `ask_writer`."""
+"""`pilot-store`'s tools (F86) driven through a real MCP client to the API's
+routes: each one REST call under the caller's bearer as it came, its answer the
+route's, and the route's refusal the tool's error, its reason whole. Here
+`answer`, `mark`, `cancel_ask`, `stop_work`, `finish` and `ask_writer`."""
 
 import json
 import uuid

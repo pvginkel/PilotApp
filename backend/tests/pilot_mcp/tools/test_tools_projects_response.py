@@ -1,4 +1,7 @@
-"""`pilot-projects`' conversation tools (F150.10 to F150.12), each one REST call to a route under `/api/`, behind the sign-in gate, under the service user's token and never the caller's bearer (F150.13). Here `interrupt`, `end_conversation` and `get_response`."""
+"""`pilot-projects`' conversation tools (F150.10 to F150.12), each one REST call
+to a route under `/api/`, behind the sign-in gate, under the service user's
+token and never the caller's bearer (F150.13). Here `interrupt`,
+`end_conversation` and `get_response`."""
 
 import json
 import uuid

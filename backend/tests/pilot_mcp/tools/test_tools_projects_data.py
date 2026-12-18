@@ -1,4 +1,9 @@
-"""`pilot-projects`' data tools (F150.16 to F150.23), each one REST call to a route under `/api/`, behind the sign-in gate, under the service user's token and never the caller's bearer (F150.13), on the invented scenario, their answers, baselines and addresses and their refusals' texts pinned (F122.6). Here `read_view` and `describe_data`, and the data tools' answers as they reach the session."""
+"""`pilot-projects`' data tools (F150.16 to F150.23), each one REST call to a
+route under `/api/`, behind the sign-in gate, under the service user's token and
+never the caller's bearer (F150.13), on the invented scenario, their answers,
+baselines and addresses and their refusals' texts pinned (F122.6). Here
+`read_view` and `describe_data`, and the data tools' answers as they reach the
+session."""
 
 import json
 from typing import Any

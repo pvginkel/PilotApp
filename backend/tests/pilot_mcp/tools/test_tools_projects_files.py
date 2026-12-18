@@ -1,4 +1,7 @@
-"""`pilot-projects`' tools (F150.5 to F150.9), each one REST call to a route under `/api/`, behind the sign-in gate, under the service user's token and never the caller's bearer (F150.13). Here `list_files`, `find_files` and `read_file`."""
+"""`pilot-projects`' tools (F150.5 to F150.9), each one REST call to a route
+under `/api/`, behind the sign-in gate, under the service user's token and never
+the caller's bearer (F150.13). Here `list_files`, `find_files` and
+`read_file`."""
 
 from datetime import UTC, datetime
 from typing import Any

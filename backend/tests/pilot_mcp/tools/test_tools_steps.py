@@ -1,4 +1,8 @@
-"""`pilot-work`'s tools (F85, ruling D1, F85.3, F85.4, F85.5) driven through a real MCP client to the API's routes: each one REST call under the caller's bearer as it came, its answer the route's, and the route's refusal the tool's error, its reason whole. Here `seed_step_timings`, `register_debrief`, `set_progress_step` and the tool-use id."""
+"""`pilot-work`'s tools (F85, ruling D1, F85.3, F85.4, F85.5) driven through a
+real MCP client to the API's routes: each one REST call under the caller's
+bearer as it came, its answer the route's, and the route's refusal the tool's
+error, its reason whole. Here `seed_step_timings`, `register_debrief`,
+`set_progress_step` and the tool-use id."""
 
 import json
 from datetime import UTC, datetime

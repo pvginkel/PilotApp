@@ -1,4 +1,7 @@
-"""`pilot-projects`' tools (F150.5 to F150.9, F173.4), each one REST call to a route under `/api/`, behind the sign-in gate, under the service user's token and never the caller's bearer (F150.13). Here `find_repositories` and `start_project`, and each read's one call."""
+"""`pilot-projects`' tools (F150.5 to F150.9, F173.4), each one REST call to a
+route under `/api/`, behind the sign-in gate, under the service user's token and
+never the caller's bearer (F150.13). Here `find_repositories` and
+`start_project`, and each read's one call."""
 
 import json
 import uuid

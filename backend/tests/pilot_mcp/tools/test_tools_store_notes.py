@@ -1,4 +1,8 @@
-"""`pilot-store`'s tools (F86) driven through a real MCP client to the API's routes: each one REST call under the caller's bearer as it came, its answer the route's, and the route's refusal the tool's error, its reason whole. Here `add_researches`, `write_notable`, `note`, `alert`, `add_item` and `attach_file`, and the store's bearer."""
+"""`pilot-store`'s tools (F86) driven through a real MCP client to the API's
+routes: each one REST call under the caller's bearer as it came, its answer the
+route's, and the route's refusal the tool's error, its reason whole. Here
+`add_researches`, `write_notable`, `note`, `alert`, `add_item` and
+`attach_file`, and the store's bearer."""
 
 import json
 import uuid

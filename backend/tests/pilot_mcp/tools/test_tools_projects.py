@@ -1,4 +1,6 @@
-"""`pilot-projects`' tools (F150.5 to F150.9), each one REST call to a route under `/api/`, behind the sign-in gate, under the service user's token and never the caller's bearer (F150.13). Here `list_projects` and `get_project`."""
+"""`pilot-projects`' tools (F150.5 to F150.9), each one REST call to a route
+under `/api/`, behind the sign-in gate, under the service user's token and never
+the caller's bearer (F150.13). Here `list_projects` and `get_project`."""
 
 import uuid
 from typing import Any

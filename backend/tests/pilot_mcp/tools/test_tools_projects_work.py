@@ -1,4 +1,8 @@
-"""`pilot-projects`' tools (F150.16 to F150.23), each one REST call to a route under `/api/`, behind the sign-in gate, under the service user's token and never the caller's bearer (F150.13); its data tools on the invented scenario, their answers, baselines and addresses and their refusals' texts pinned (F122.6). Here `load_workflow_views`, `find_work` and `read_work`."""
+"""`pilot-projects`' tools (F150.16 to F150.23), each one REST call to a route
+under `/api/`, behind the sign-in gate, under the service user's token and never
+the caller's bearer (F150.13); its data tools on the invented scenario, their
+answers, baselines and addresses and their refusals' texts pinned (F122.6). Here
+`load_workflow_views`, `find_work` and `read_work`."""
 
 import json
 from collections.abc import Callable
