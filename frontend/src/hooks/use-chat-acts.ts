@@ -2,11 +2,13 @@
  * The writes of a chat of Chat's: a new chat's first Send, which makes it on the pick, the model and
  * the effort (F179.3), its answer into the page as the chat read; then a person's message to it,
  * whoever started it, which resumes it where it is stopped (F180.3); the Stop of its party's answer,
- * by anyone in it, whoever sent the message (F182.11), its answer into the chat as read; and the
- * mark that the person saw it to its end (use-seen.ts), its answer into the chat and its row as
- * read, which the server tells the person's other devices at once (`read`). A refusal is the query
- * client's toast, the API's words. Their form events are `chats.start`'s, `chats.send`'s,
- * `chats.stop`'s and `chats.read`'s.
+ * by anyone in it, whoever sent the message (F182.11), its answer into the chat as read; a pick on
+ * a chat whose environment is gone, which binds it to an environment of its repository for
+ * everyone (F180.5), its answer into the chat and its row as read; and the mark that the person saw
+ * it to its end (use-seen.ts), its answer into the chat and its row as read, which the server tells
+ * the person's other devices at once (`read`). A refusal is the query client's toast, the API's
+ * words. Their form events are `chats.start`'s, `chats.send`'s, `chats.stop`'s, `chats.bind`'s and
+ * `chats.read`'s.
  *
  * The composer's words and the messages standing from their Send are kept by the chat (F182.12,
  * design 7 decision 6), under `chats/<chat id>` (`chatComposerKey`), and a new chat's under
@@ -21,6 +23,7 @@ import {
   usePostStandaloneChats,
   usePostStandaloneChatsMessagesByChatId,
   usePostStandaloneChatsStopByChatId,
+  usePutStandaloneChatsEnvironmentByChatId,
   usePutStandaloneChatsReadByChatId,
 } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
@@ -100,6 +103,26 @@ export function useChatStop(chatId: string) {
     );
   };
   return { act, pending: mutation.isPending };
+}
+
+/** The signed-in person's pick on the chat whose environment is gone: the chat bound to the environment `environmentId`, its composer taking the focus once it is. */
+export function useBindChat(chatId: string) {
+  const queryClient = useQueryClient();
+  const mutation = usePutStandaloneChatsEnvironmentByChatId();
+  const fields = { chat: chatId };
+  const act = (environmentId: string): Promise<void> => {
+    trackFormSubmit('chats.bind', fields);
+    return mutation.mutateAsync({ path: { chat_id: chatId }, body: { environment_id: environmentId } }).then(
+      (chat) => {
+        trackFormSuccess('chats.bind', fields);
+        askFocus(chatId);
+        patchOpenChat(queryClient, chatId, chat);
+        patchListedChat(queryClient, chatId, chat);
+      },
+      () => trackFormError('chats.bind', fields),
+    );
+  };
+  return { act };
 }
 
 /** The chats this page shows at their end now. */

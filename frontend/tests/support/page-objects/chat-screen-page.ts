@@ -268,7 +268,9 @@ class ChatListPage {
  * line a pick puts under it and that line's parts, or an open chat's title over its line, and on a
  * phone its arrow back, New chat and KubeCoder's icon; the picker's page form in its column, the
  * modal New chat opens, and the Environments popup KubeCoder's icon opens; an open chat's
- * transcript in its column, in the project chat's forms, or a new chat's, and its composer (`chat`).
+ * transcript in its column, in the project chat's forms, or a new chat's, and its composer (`chat`);
+ * the bar over the composer of a chat whose environment is gone, its button and its line, and the
+ * picker its button opens.
  */
 export class ChatScreenPage {
   readonly root: Locator;
@@ -293,6 +295,11 @@ export class ChatScreenPage {
   readonly popup: EnvPopupPage;
   /** The column: the open chat's transcript, or a new chat's, and its composer. */
   readonly chat: ChatPage;
+  /** The bar of a chat whose environment is gone, its "Pick an environment" and its line, and the picker it opens. */
+  readonly gone: Locator;
+  readonly gonePick: Locator;
+  readonly goneLine: Locator;
+  readonly gonePicker: EnvPickerPage;
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('chats');
@@ -311,6 +318,10 @@ export class ChatScreenPage {
     this.modal = new EnvPickerPage(page, 'chats.new.picker');
     this.popup = new EnvPopupPage(page, 'chats.envs.popup');
     this.chat = new ChatPage(page, 'chats');
+    this.gone = page.getByTestId('chats.gone');
+    this.gonePick = page.getByTestId('chats.gone.pick');
+    this.goneLine = page.getByTestId('chats.gone.line');
+    this.gonePicker = new EnvPickerPage(page, 'chats.gone.picker');
   }
 
   /** The next time the open chat's transcript has read its records with its view on the browser's connection, so that what is written after it comes live. */

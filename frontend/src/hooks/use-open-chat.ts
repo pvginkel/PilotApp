@@ -15,6 +15,13 @@ import type { components } from '@/lib/api/generated/types';
 import { patchQueryData } from '@/lib/patch-query';
 
 export type OpenChat = components['schemas']['StandaloneChatSchema.10cbd67'];
+/** A chat in an environment's environment, as the chat names it (F182.7). */
+export type ChatEnvironment = NonNullable<OpenChat['environment']>;
+
+/** The chat's environment where KubeCoder no longer has it (F180.5); null for one it has, stopped or not, and for a Pilot chat. */
+export function goneEnvironment(chat: OpenChat): ChatEnvironment | null {
+  return chat.environment !== null && chat.environment.gone ? chat.environment : null;
+}
 
 const KEY = 'standaloneChat';
 

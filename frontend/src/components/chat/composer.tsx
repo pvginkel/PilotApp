@@ -35,6 +35,9 @@ import type { Party } from './party';
 /** The field's placeholder, drawn with Pilot's salute over the empty field, whoever answers. */
 const HINT = 'At your service';
 
+/** Send's tooltip in Chat while its box has nowhere to send to: a new chat before its pick, a chat whose environment is gone before another is picked (F179.2, F180.5). */
+export const NOWHERE = 'Pick an environment first';
+
 /** A press on a button leaves the focus in the field. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
@@ -59,15 +62,17 @@ interface ComposerProps {
   field: RefObject<HTMLDivElement | null>;
   /** The field takes no message. */
   disabled?: boolean;
+  /** Nowhere to send to: the box disabled whole, Send's tooltip these words. */
+  off?: string;
   /** What stands over the field. */
   children?: ReactNode;
 }
 
-export function Composer({ chatKey, home, party, runsOn, answering, send, stop, onSent, field, disabled = false, children }: ComposerProps) {
+export function Composer({ chatKey, home, party, runsOn, answering, send, stop, onSent, field, disabled = false, off, children }: ComposerProps) {
   const { text, change, leave } = useUnsentText(chatKey);
   const onWay = useSendOnWay(chatKey);
   const words = text.trim();
-  const sendable = !disabled && !answering && onWay === undefined && words !== '';
+  const sendable = !disabled && off === undefined && !answering && onWay === undefined && words !== '';
 
   const sendIt = () => {
     field.current!.focus();
@@ -102,6 +107,7 @@ export function Composer({ chatKey, home, party, runsOn, answering, send, stop, 
       sendable={sendable}
       disabled={disabled}
       stop={answering ? { pending: stop.pending, onStop: stopIt } : null}
+      off={off}
     >
       {children}
     </ComposerBox>

@@ -194,8 +194,8 @@ export class ChatPage {
     await done;
   }
 
-  /** The server's next answer taking the composer's `send` or `stop`, a new chat's first Send (`start`), or the chat marked seen at its end (`read`), as the browser has it. */
-  acted(act: 'start' | 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
+  /** The server's next answer taking the composer's `send` or `stop`, a new chat's first Send (`start`), the pick on a chat whose environment is gone (`bind`), or the chat marked seen at its end (`read`), as the browser has it. */
+  acted(act: 'start' | 'send' | 'stop' | 'bind' | 'read'): Promise<FormTestEvent> {
     return waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === `${this.forms}.${act}` && event.phase === 'success');
   }
 

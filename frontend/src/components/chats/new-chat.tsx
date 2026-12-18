@@ -21,7 +21,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { focusField } from '@/components/chat/chat-field';
 import { ChatColumn } from '@/components/chat/chat-column';
-import { ComposerBox } from '@/components/chat/composer';
+import { ComposerBox, NOWHERE } from '@/components/chat/composer';
 import { CLAUDE, PILOT } from '@/components/chat/party';
 import { chatPeople } from '@/components/chat/people';
 import { StandIns } from '@/components/chat/person-message';
@@ -35,9 +35,6 @@ import { putUnsentText, useUnsentText } from '@/hooks/use-unsent-text';
 import { useGetStandaloneChatsOffer } from '@/lib/api/generated/hooks';
 import { unsentText } from '@/lib/browser-state';
 import { runsOnOf, type RunsOnPick } from '@/lib/chat/runs-on';
-
-/** Send's tooltip while nothing is picked. */
-const NOWHERE = 'Pick an environment first';
 
 interface NewChatProps {
   /** What a pick chose; null while nothing is picked. */
@@ -63,7 +60,7 @@ export function NewChat({ picked, onPick, runsOn, onRunsOn, onMade }: NewChatPro
     >
       {picked === null ? (
         <div className="cn">
-          <EnvPicker form="page" pilot onPick={onPick} testId="chats.picker" />
+          <EnvPicker form="page" pilot folders onPick={onPick} testId="chats.picker" />
         </div>
       ) : (
         <StandIns standIns={standIns} people={people} after={null} />

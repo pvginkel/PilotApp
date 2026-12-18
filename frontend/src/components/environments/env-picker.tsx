@@ -16,23 +16,27 @@
  * id in mono, the id the tooltip of a named row; the rows follow the fleet while it shows, the
  * highlight and the scroll kept (`use-fleet.ts`). With the Pilot row's switch, New chat's, "Chat with
  * Pilot" stands first over your environments and first in a search its words match, never on the
- * managed ones; its pick is taken at once (F176.4).
+ * managed ones; its pick is taken at once (F176.4). With one repository's filter, a gone
+ * environment's chat's (F176.10), the lists hold that repository's environments alone, the swap
+ * row's count theirs, and where it has none left, one muted line, "No environment of <owner/Name>".
  *
  * Its keys (F176.11), the field's: ↓ and ↑ move a highlight over the Pilot row, the environments and
  * the swap row; Enter picks the row highlighted, or swaps on the swap row; text typed highlights the
  * first row; Esc in the modal closes it, the focus back on what opened it, and on the page clears
  * the text, then goes back from the managed ones to yours.
  *
- * A pick of an environment opens the folder screen in the same frame, KubeCoder's launch-folder pick
- * (F176.6, F176.7; `use-folder-pick.ts`): Pilot's start for a person, whether it runs or not, then
- * its folders read. Its head the arrow back and the environment's name, or its id in mono, the id
+ * With the folder step's switch, New chat's, a pick of an environment opens the folder screen in
+ * the same frame, KubeCoder's launch-folder pick (F176.6, F176.7; `use-folder-pick.ts`): Pilot's
+ * start for a person, whether it runs or not, then its folders read. Its head the arrow back and the environment's name, or its id in mono, the id
  * the title's tooltip; KubeCoder's line, "Pick the folder to launch in", over two skeleton rows,
  * production's Skeleton, pulsing under reduced motion too, until the start and the read answer;
  * then each folder by the cwd rule in mono, its full path the tooltip, a press picking the
  * environment with it; one folder taken at once. A failed start or read is one line, "Failed:
  * <reason>", with no Retry (F176.8); one stopped meanwhile takes the screen back to the list. ↓, ↑
  * and Enter work over the folders, the first highlighted once they show where Enter picked the
- * environment; Esc and the arrow go back to the list, which stands as it was left.
+ * environment; Esc and the arrow go back to the list, which stands as it was left. With no folder
+ * step, a pick of an environment is taken at once, the environment alone, whether it runs or not,
+ * with no start (F176.9).
  *
  * On a phone the modal is a view of its own (F176.12): the whole screen with no edge, shadow or
  * cross, its head a view's, the arrow back at its left going back a level and on your environments
@@ -55,9 +59,14 @@ import './environments.css';
 
 /**
  * What a pick yields to what opened the picker (F176.9): a Pilot chat, from the Pilot row; or an
- * environment and a folder, an absolute path. A pick makes nothing.
+ * environment and a folder, an absolute path, from the folder step. A pick makes nothing.
  */
 export type Pick = { pilot: true } | { env: FleetEnvironment; folder: string };
+
+/** What a pick yields from a picker with no folder step (F176.9): the environment alone. */
+export interface EnvPick {
+  env: FleetEnvironment;
+}
 
 /** The skeleton rows' bars, each a share of its row (F176.7). */
 const SKELETON_BARS = ['55%', '40%'];
@@ -70,26 +79,34 @@ type RowKey = 'pilot' | `e:${string}` | 'through';
 
 type FolderPick = ReturnType<typeof useFolderPick>;
 
-interface EnvPickerProps {
+/**
+ * Its switches, set where it opens (F176.13): New chat's, "Chat with Pilot" first and the folder
+ * step with its start, its pick a Pilot chat or an environment and a folder; or a gone
+ * environment's chat's (F176.10), the one repository's environments alone, its pick the environment
+ * alone.
+ */
+type Switches =
+  | { pilot: true; folders: true; repo?: undefined; onPick: (pick: Pick) => void }
+  | { pilot: false; folders: false; repo: string; onPick: (pick: EnvPick) => void };
+
+type EnvPickerProps = Switches & {
   /** The modal over its host, or the frame standing on its page. */
   form: 'modal' | 'page';
-  /** New chat's switch: "Chat with Pilot" first. */
-  pilot: boolean;
-  onPick: (pick: Pick) => void;
   /** The modal's closing: its cross, Esc, a press outside it, and on a phone its arrow on your environments. */
   onClose?: () => void;
   /** What opened the modal, pressed again: its click closes it. */
   opener?: (target: Element) => boolean;
   testId: string;
-}
+};
 
-export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvPickerProps) {
+export function EnvPicker(props: EnvPickerProps) {
+  const { form, pilot, repo, onClose, opener, testId } = props;
   const modal = form === 'modal';
   const phone = usePhone();
   // On a phone the modal is a view: no cross and no press outside, its arrow and Esc closing it.
   const view = modal && phone;
   const fleet = useFleet();
-  const { mine, managed } = splitFleet(fleet?.environments ?? []);
+  const { mine, managed } = splitFleet((fleet?.environments ?? []).filter((environment) => repo === undefined || environment.repo === repo));
   const [managedView, setManagedView] = useState(false);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<RowKey | null>(null);
@@ -99,14 +116,19 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
   const folderList = useRef<HTMLDivElement>(null);
   // The highlight moved by a key, which scrolls it into view.
   const moved = useRef(false);
-  const folderPick = useFolderPick((env, folder) => onPick({ env, folder }));
+  // The folder step yields an environment and a folder; a picker with none never opens it.
+  const folderPick = useFolderPick((env, folder) => {
+    if (props.folders) props.onPick({ env, folder });
+  });
   const { asked, screen } = folderPick;
   const onFolders = asked !== null;
   const wasOnFolders = useRef(false);
   const [folderChosen, setFolderChosen] = useState<number | null>(null);
   const { folderEnv, folders, folderHighlight } = foldersShown(fleet, folderPick, folderChosen);
 
-  const shown = shownRows(mine, managed, text, managedView, pilot);
+  // The one repository's filter on a repository with no environment left.
+  const none = repo !== undefined && mine.length === 0 && managed.length === 0 ? repo : null;
+  const shown = shownRows(mine, managed, text, managedView, pilot, none !== null);
   const { finding, yours, theirs, keys } = shown;
   const highlight = chosen !== null && keys.includes(chosen) ? chosen : finding ? (keys[0] ?? null) : null;
   const back = !finding && managedView;
@@ -145,11 +167,16 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
   };
   const act = (key: RowKey, keyboard = false) => {
     if (key === 'through') switchTo(true);
-    else if (key === 'pilot') onPick({ pilot: true });
-    else {
+    else if (key === 'pilot') {
+      // The Pilot row stands with New chat's switches alone.
+      if (props.pilot) props.onPick({ pilot: true });
+    } else {
       const environment = [...yours, ...theirs].find((each) => `e:${each.env_id}` === key)!;
-      setFolderChosen(null);
-      folderPick.open(environment, keyboard);
+      if (!props.folders) props.onPick({ env: environment });
+      else {
+        setFolderChosen(null);
+        folderPick.open(environment, keyboard);
+      }
     }
   };
 
@@ -181,6 +208,7 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
         text={text}
         shown={shown}
         managed={managed.length}
+        none={none}
         highlight={highlight}
         modal={modal}
         managedView={managedView}
@@ -201,7 +229,9 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
           highlight={folderHighlight}
           list={folderList}
           onHighlight={highlightFolder}
-          onPick={(folder) => onPick({ env: folderEnv!, folder })}
+          onPick={(folder) => {
+            if (props.folders) props.onPick({ env: folderEnv!, folder });
+          }}
           onBack={folderPick.back}
         />
       )}
@@ -265,14 +295,15 @@ interface Shown {
 /**
  * The rows `text` finds over your environments and the managed ones, or with no text those of the
  * list shown, `managedView` the managed ones; the Pilot row with New chat's switch, `pilot`, first
- * over your environments and in a search its words match.
+ * over your environments and in a search its words match; no swap row where the one repository's
+ * filter leaves none, `none`.
  */
-function shownRows(mine: FleetEnvironment[], managed: FleetEnvironment[], text: string, managedView: boolean, pilot: boolean): Shown {
+function shownRows(mine: FleetEnvironment[], managed: FleetEnvironment[], text: string, managedView: boolean, pilot: boolean, none: boolean): Shown {
   const finding = text.trim() !== '';
   const pilotShown = pilot && (finding ? PILOT_LABEL.toLowerCase().includes(text.trim().toLowerCase()) : !managedView);
   const yours = finding ? mine.filter((environment) => matches(environment, text)) : managedView ? [] : mine;
   const theirs = finding ? managed.filter((environment) => matches(environment, text)) : managedView ? managed : [];
-  const through = !finding && !managedView;
+  const through = !finding && !managedView && !none;
   const keys: RowKey[] = [
     ...(pilotShown ? (['pilot'] as const) : []),
     ...[...yours, ...theirs].map((environment): RowKey => `e:${environment.env_id}`),
@@ -295,6 +326,8 @@ interface FindListProps {
   shown: Shown;
   /** The managed environments' count, on the swap row. */
   managed: number;
+  /** The one repository the filter holds where it has no environment left; else null. */
+  none: string | null;
   highlight: RowKey | null;
   modal: boolean;
   /** The managed environments show in place of yours. */
@@ -310,7 +343,7 @@ interface FindListProps {
 }
 
 /** The list's screen: the find field and its keys, the rows it shows, and the row that swaps to the managed ones. */
-function FindList({ testId, hidden, frame, field, list, text, shown, managed, highlight, modal, managedView, onText, onHighlight, onAct, onClose, onYours }: FindListProps) {
+function FindList({ testId, hidden, frame, field, list, text, shown, managed, none, highlight, modal, managedView, onText, onHighlight, onAct, onClose, onYours }: FindListProps) {
   const { finding, pilotShown, yours, theirs, through, keys } = shown;
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -394,10 +427,19 @@ function FindList({ testId, hidden, frame, field, list, text, shown, managed, hi
           </div>
         )}
         {theirs.map(row)}
-        {finding && !pilotShown && yours.length === 0 && theirs.length === 0 && (
+        {none !== null ? (
           <div className="ep-none" data-testid={`${testId}.none`}>
-            No environment matches “{text.trim()}”
+            No environment of {none}
           </div>
+        ) : (
+          finding &&
+          !pilotShown &&
+          yours.length === 0 &&
+          theirs.length === 0 && (
+            <div className="ep-none" data-testid={`${testId}.none`}>
+              No environment matches “{text.trim()}”
+            </div>
+          )
         )}
       </div>
       {through && (

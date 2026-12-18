@@ -94,6 +94,12 @@ export class OtherPerson {
     expect(response.status(), await response.text()).toBe(201);
   }
 
+  /** Their pick on a chat of Chat's whose environment is gone, which binds it to the environment (F180.5). */
+  async bindChat(chatId: string, envId: string): Promise<void> {
+    const response = await this.request.put(`/api/standalone-chats/${chatId}/environment`, { data: { environment_id: envId } });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+
   async dispose(): Promise<void> {
     await this.request.dispose();
   }

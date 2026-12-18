@@ -21,10 +21,13 @@
  * message sent from it stands at the transcript's end from its Send, in the latest run while that
  * is open, else after the last run, where it opens the next, until its record takes its place
  * (use-stand-ins.ts), and takes the column back to its end. Shown at its end, the page visible and
- * Chat's screen in view, the chat is seen (F178.5; use-chat-acts.ts).
+ * Chat's screen in view, the chat is seen (F178.5; use-chat-acts.ts). A chat whose environment is
+ * gone has its bar over the composer, whose button opens the picker on its repository's
+ * environments as the modal over the column (F180.5, F176.10; gone-environment.tsx); the modal
+ * closes as the chat's environment is no longer gone.
  */
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { ChatRecords } from '@/components/chat/chat-section';
 import { CLAUDE, PILOT } from '@/components/chat/party';
@@ -32,11 +35,12 @@ import { chatPeople, type ChatPeople } from '@/components/chat/people';
 import { StandIns } from '@/components/chat/person-message';
 import { ChatComposer } from '@/components/chats/chat-composer';
 import { ChatWhere } from '@/components/chats/chat-where';
+import { GonePicker } from '@/components/chats/gone-environment';
 import { useSseContext } from '@/contexts/sse-context';
 import { chatComposerKey, useChatSeen } from '@/hooks/use-chat-acts';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
 import { useFleet } from '@/hooks/use-fleet';
-import { useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
+import { goneEnvironment, useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
 import { usePerson } from '@/hooks/use-self';
 import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
@@ -64,9 +68,19 @@ export function ChatTitles({ chatId }: { chatId: string }) {
 
 const NO_PEOPLE: OpenChat['people'] = [];
 
+interface ChatConversationProps {
+  chatId: string;
+  /** The picker of a chat whose environment is gone stands over the column. */
+  picking: boolean;
+  /** Opens that picker, or closes it. */
+  onPicking: (picking: boolean) => void;
+}
+
 /** The open chat's transcript, under its head. */
-export function ChatConversation({ chatId }: { chatId: string }) {
+export function ChatConversation({ chatId, picking, onPicking }: ChatConversationProps) {
   const { chat, failed } = useOpenChat(chatId);
+  const gone = chat === undefined ? null : goneEnvironment(chat);
+  const pickButton = useRef<HTMLButtonElement>(null);
   const transcript = useChatTranscript(chatId);
   const person = usePerson();
   const members = chat?.people ?? NO_PEOPLE;
@@ -82,26 +96,36 @@ export function ChatConversation({ chatId }: { chatId: string }) {
     isLoading: transcript.status !== 'open',
     getReadyMetadata: () => ({ chat: chatId, live: isConnected, runs: transcript.runs.length }),
   });
+  // Bound meanwhile, by this page's pick or another's: the picker goes with the bar.
+  const bound = picking && gone === null;
+  useEffect(() => {
+    if (bound) onPicking(false);
+  }, [bound, onPicking]);
 
   return (
-    <ChatColumn
-      home="feed"
-      covered={false}
-      container={container}
-      wrapper={wrapper}
-      composer={chat === undefined ? null : <ChatComposer chat={chat} onSent={stick} />}
-      testId="chats.chat"
-    >
-      {failed || transcript.failed ? (
-        <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
-          The chat did not load.
-        </p>
-      ) : chat !== undefined && transcript.read ? (
-        <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />
-      ) : (
-        <StandIns standIns={standIns} people={people} after={null} />
+    <>
+      <ChatColumn
+        home="feed"
+        covered={false}
+        container={container}
+        wrapper={wrapper}
+        composer={chat === undefined ? null : <ChatComposer chat={chat} onSent={stick} picking={picking} onPick={() => onPicking(true)} pickButton={pickButton} />}
+        testId="chats.chat"
+      >
+        {failed || transcript.failed ? (
+          <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
+            The chat did not load.
+          </p>
+        ) : chat !== undefined && transcript.read ? (
+          <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />
+        ) : (
+          <StandIns standIns={standIns} people={people} after={null} />
+        )}
+      </ChatColumn>
+      {picking && gone !== null && (
+        <GonePicker chatId={chatId} environment={gone} onClose={() => onPicking(false)} opener={(target) => pickButton.current!.contains(target)} />
       )}
-    </ChatColumn>
+    </>
   );
 }
 

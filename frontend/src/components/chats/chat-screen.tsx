@@ -25,7 +25,10 @@
  * the page form completes while the modal stands, its folders read, waits: the later act wins, so a
  * pick in the modal replaces it, and the modal closed but by a pick lets it land as it would have
  * with no modal open. The first Send's chat takes the new chat's place in the history, `#chat/<id>`,
- * where the page still shows the new chat, the focus going on in its field.
+ * where the page still shows the new chat, the focus going on in its field. The open chat's
+ * environment gone, the bar over its composer opens the picker on its repository's environments as
+ * the modal over the column (F180.5; chat-conversation.tsx). One modal stands at a time, New
+ * chat's or that one, which closes too as another chat opens.
  *
  * On a phone it is a new chat's view over the home (F175.6, F176.12), with no list: its entry lies
  * on the home's, put under it where it does not, its head a view's, the arrow back at its left,
@@ -71,6 +74,9 @@ declare module '@tanstack/react-router' {
   }
 }
 
+/** Off a phone the modal over the column: New chat's, or the picker of the chat whose environment is gone. */
+type DeskModal = 'new' | { gone: string } | null;
+
 export function ChatScreen({ shown }: { shown: boolean }) {
   const phone = usePhone();
   const router = useRouter();
@@ -87,11 +93,12 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   // A pick the page form completed while the modal stood, which lands once the modal is gone.
   const [held, setHeld] = useState<Pick | null>(null);
   const [runsOn, setRunsOn] = useState<RunsOnPick>(DEFAULTS);
-  // Off a phone the modal and the popup are the page's; on one, each its entry in the history.
-  const [deskModal, setDeskModal] = useState(false);
+  // Off a phone the modal and the popup are the page's; on one, each its entry in the history. The
+  // modal off a phone is New chat's, or the picker of the chat open whose environment is gone.
+  const [deskModal, setDeskModal] = useState<DeskModal>(null);
   const viewModal = useRouterState({ select: (state) => state.location.state.envPicker === true });
-  if (deskModal && (!shown || phone)) setDeskModal(false);
-  const modal = phone ? viewModal : deskModal;
+  if (deskModal !== null && (!shown || phone || (deskModal !== 'new' && deskModal.gone !== open))) setDeskModal(null);
+  const modal = phone ? viewModal : deskModal === 'new';
   if (held !== null && !modal) {
     setHeld(null);
     setPicked(held);
@@ -117,13 +124,15 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   }, [phone, viewModal, viewPopup, router]);
 
   const openPicker = () => {
-    if (!phone) setDeskModal(true);
+    if (!phone) setDeskModal('new');
     else router.history.push(router.history.location.href, { ...router.history.location.state, envPicker: true });
   };
   const close = useCallback(() => {
     if (phone) router.history.back();
-    else setDeskModal(false);
+    else setDeskModal(null);
   }, [phone, router]);
+  // The picker of the chat whose environment is gone, opened or closed.
+  const goneModal = useCallback((chatId: string, on: boolean) => setDeskModal(on ? { gone: chatId } : null), []);
   const opener = useCallback((target: Element) => newChat.current!.contains(target), []);
   const openPopup = () => {
     if (!phone) setDeskPopup(true);
@@ -146,7 +155,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     putUnsentText(NEW_CHAT, '');
     const { href, state } = router.history.location;
     if (!phone) {
-      setDeskModal(false);
+      setDeskModal(null);
       if (open !== null) router.history.push(newChatHref(href), {});
     } else if (open === null) router.history.back();
     else router.history.replace(newChatHref(href), { ...state, envPicker: false });
@@ -239,9 +248,14 @@ export function ChatScreen({ shown }: { shown: boolean }) {
             {open === null ? (
               <NewChat picked={picked} onPick={pickOnPage} runsOn={runsOn} onRunsOn={setRunsOn} onMade={made} />
             ) : (
-              <ChatConversation key={open} chatId={open} />
+              <ChatConversation
+                key={open}
+                chatId={open}
+                picking={deskModal !== null && deskModal !== 'new'}
+                onPicking={(on) => goneModal(open, on)}
+              />
             )}
-            {modal && <EnvPicker form="modal" pilot onPick={pickInModal} onClose={close} opener={opener} testId="chats.new.picker" />}
+            {modal && <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={close} opener={opener} testId="chats.new.picker" />}
           </main>
         </div>
         {popup && <EnvPopup onClose={closePopup} opener={popupOpener} testId="chats.envs.popup" />}
