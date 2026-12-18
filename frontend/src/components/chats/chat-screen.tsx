@@ -119,30 +119,113 @@ function rememberChat(lastChat: string | null): void {
 export function ChatScreen({ shown }: { shown: boolean }) {
   const phone = usePhone();
   const router = useRouter();
-  // The Chat address showing, none while another screen's shows.
+  const place = useChatAddress(phone);
+  const { over, open } = place;
+  const pickers = usePickers(phone, shown, open);
+  const { modal, goneView } = pickers;
+  const envs = useEnvironmentsPopup(phone, shown);
+  const { popup } = envs;
+  const { picked, runsOn, setRunsOn, pickOnPage, pickInModal, made } = useNewChat(phone, open, modal, pickers.close);
+  const views = { viewModal: pickers.viewModal, viewPopup: envs.viewPopup, viewGone: pickers.viewGone };
+  useLastChat(place, views);
+  const toList = usePhoneHistory(phone, shown, over, views);
+  const chatHeld = useChatHeld(phone, toList);
+  const [columns, setColumns] = useState<HTMLDivElement | null>(null);
+  // Off a phone the column shows always.
+  const viewing = !phone || over;
+  // On a phone the list lies out of sight under every view.
+  const under = phone && (over || modal || popup);
+
+  // A row's press: its chat, a new entry, on a phone its view over the list.
+  const openChat = (chatId: string) => router.history.push(chatHref(router.history.location.href, chatId), phone ? OVER_LIST : {});
+  const picker = modal && <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={pickers.close} opener={pickers.opener} testId="chats.new.picker" />;
+
+  return (
+    <ScreenInView value={shown}>
+      <section className={shown ? 'chats' : 'chats away'} inert={!shown} aria-label="Chat" data-testid="chats">
+        <div ref={setColumns} className="cs">
+          <div className={cn('cl-page', under && 'under')} inert={under}>
+            <ChatList
+              phone={phone}
+              open={phone ? null : open}
+              newChat={pickers.newChat}
+              environments={envs.environments}
+              picking={modal}
+              popup={popup}
+              onNewChat={pickers.openPicker}
+              onEnvironments={envs.openPopup}
+              onOpen={openChat}
+            />
+            {phone ? <HomeTabs shown="chat" /> : <ListDivider columns={columns} />}
+          </div>
+          {viewing && (
+            <main className={cn('cv', goneView && 'covered')} aria-label="The conversation" data-testid="chats.conversation">
+              <ConversationHead phone={phone} open={open} picked={picked} covered={goneView} onBack={toList} />
+              {open === null ? (
+                <NewChat picked={picked} onPick={pickOnPage} runsOn={runsOn} onRunsOn={setRunsOn} onMade={made} />
+              ) : (
+                <ChatConversation key={open} chatId={open} picking={pickers.goneShown} onPicking={pickers.gonePicking} onHeld={chatHeld} />
+              )}
+              {!phone && picker}
+            </main>
+          )}
+        </div>
+        {phone && picker}
+        {popup && <EnvPopup onClose={envs.closePopup} opener={envs.popupOpener} testId="chats.envs.popup" />}
+      </section>
+    </ScreenInView>
+  );
+}
+
+/** What the Chat address showing opens. */
+interface ChatPlace {
+  /** The Chat address showing, none while another screen's shows. */
+  address: string | undefined;
+  /** Off a phone `#chat/` alone, which opens the chat last open, else a new chat. */
+  bare: boolean;
+  /**
+   * On a phone whether a view lies over the list, at a chat's address or a new chat's, kept while
+   * another screen's address shows.
+   */
+  over: boolean;
+  /** The chat open, null for a new chat. */
+  open: string | null;
+}
+
+/**
+ * The Chat address showing and what it opens: the chat it names, kept while another screen's
+ * address shows and on a phone's list.
+ */
+function useChatAddress(phone: boolean): ChatPlace {
   const address = useRouterState({
     select: (state) => {
       const hash = hashOf(state.location.href);
       return screenOf(hash) === 'chat' ? hash : undefined;
     },
   });
-  // Off a phone `#chat/` alone opens the chat last open, else a new chat.
   const bare = address !== undefined && !phone && namesNoChat(address);
-  // On a phone whether a view lies over the list, at a chat's address or a new chat's, kept while
-  // another screen's address shows; off a phone the column shows always.
   const [over, setOver] = useState(address !== undefined && !namesNoChat(address));
   if (address !== undefined && over === namesNoChat(address)) setOver(!over);
-  const viewing = !phone || over;
-  // The chat a Chat address names, kept while another screen's address shows and on a phone's list.
   const named = address === undefined || (phone && namesNoChat(address)) ? undefined : bare ? browserState().lastChat : chatNamed(address);
   const [open, setOpen] = useState(named ?? null);
   if (named !== undefined && named !== open) setOpen(named);
-  const [picked, setPicked] = useState<Pick | null>(null);
-  // A pick the page form completed while the modal stood, which lands once the modal is gone.
-  const [held, setHeld] = useState<Pick | null>(null);
-  const [runsOn, setRunsOn] = useState<RunsOnPick>(DEFAULTS);
-  // Off a phone the modal and the popup are the page's; on one, each its entry in the history. The
-  // modal off a phone is New chat's, or the picker of the chat open whose environment is gone.
+  return { address, bare, over, open };
+}
+
+/** On a phone the entries of the views over Chat's page: the picker's, the Environments popup's, and the gone environment's picker's. */
+interface ViewEntries {
+  viewModal: boolean;
+  viewPopup: boolean;
+  viewGone: boolean;
+}
+
+/**
+ * The two pickers: New chat's, and the one of the open chat whose environment is gone. Off a phone
+ * each is the page's modal over the column, one at a time; on one each is its entry in the history,
+ * a view, the gone environment's over its chat's.
+ */
+function usePickers(phone: boolean, shown: boolean, open: string | null) {
+  const router = useRouter();
   const [deskModal, setDeskModal] = useState<DeskModal>(null);
   const viewModal = useRouterState({ select: (state) => state.location.state.envPicker === true });
   if (deskModal !== null && (!shown || phone || (deskModal !== 'new' && deskModal.gone !== open))) setDeskModal(null);
@@ -154,70 +237,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   if (goneClosing && !viewGone) setGoneClosing(false);
   const goneView = phone && viewGone && !goneClosing;
   const goneShown = phone ? goneView : deskModal !== null && deskModal !== 'new';
-  if (held !== null && !modal) {
-    setHeld(null);
-    setPicked(held);
-  }
   const newChat = useRef<HTMLButtonElement>(null);
-  const [deskPopup, setDeskPopup] = useState(false);
-  const viewPopup = useRouterState({ select: (state) => state.location.state.envPopup === true });
-  if (deskPopup && (!shown || phone)) setDeskPopup(false);
-  const popup = phone ? viewPopup : deskPopup;
-  const environments = useRef<HTMLButtonElement>(null);
-  const [columns, setColumns] = useState<HTMLDivElement | null>(null);
-  // On a phone the list lies out of sight under every view.
-  const under = phone && (over || modal || popup);
-
-  // `#chat/` alone takes the address of what it opens, in its place, once a phone's view the window
-  // crossed off its width is taken off it.
-  useLayoutEffect(() => {
-    if (!bare || viewModal || viewPopup) return;
-    const { href, state } = router.history.location;
-    if (namesNoChat(hashOf(href))) router.history.replace(open === null ? newChatHref(href) : chatHref(href, open), state);
-  }, [bare, viewModal, viewPopup, open, router]);
-  // A new chat's page is the chat last open, and a chat once Pilot is known to hold it (`chatHeld`).
-  const newChatShown = address !== undefined && !namesNoChat(address) && chatNamed(address) === null;
-  useEffect(() => {
-    if (newChatShown) rememberChat(null);
-  }, [newChatShown]);
-  // On a phone a view's arrow: the list, Back where the view lies on its entry.
-  const toList = useCallback(() => {
-    const { href, state } = router.history.location;
-    if (state.overList === true) router.history.back();
-    else router.history.replace(chatScreenHref(href), { overHome: state.overHome });
-  }, [router]);
-  // The chat's read says whether Pilot holds it: a chat it does not hold is forgotten, its address
-  // reading as `#chat/`, on a phone the list.
-  const chatHeld = useCallback(
-    (chatId: string, isHeld: boolean) => {
-      if (isHeld) {
-        rememberChat(chatId);
-        return;
-      }
-      if (browserState().lastChat === chatId) rememberChat(null);
-      const { href, state } = router.history.location;
-      const hash = hashOf(href);
-      if (screenOf(hash) !== 'chat' || chatNamed(hash) !== chatId) return;
-      if (phone) toList();
-      else router.history.replace(chatScreenHref(href), state);
-    },
-    [phone, router, toList],
-  );
-
-  // On a phone an entry Chat shows at that lies on no home's or list's has the home's put under it,
-  // unless it is an address typed into the page.
-  useLayoutEffect(() => {
-    if (!phone || !shown) return;
-    const { href, state } = router.history.location;
-    if (state.overHome === true || state.overList === true || typedIn()) return;
-    putHomeUnder(router.history, [{ href, state: { ...state, overHome: true } }]);
-  }, [phone, shown, router]);
-  // On a phone a chat's view, or a new chat's: Esc is its arrow (F98.5).
-  useEscape('overlay', phone && shown && over, toList);
-  // A window that crosses a phone's width takes the view's entry off.
-  useEffect(() => {
-    if (!phone && (viewModal || viewPopup || viewGone)) router.history.back();
-  }, [phone, viewModal, viewPopup, viewGone, router]);
 
   const openPicker = () => {
     if (!phone) setDeskModal('new');
@@ -241,6 +261,18 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     [phone, open, router],
   );
   const opener = useCallback((target: Element) => newChat.current!.contains(target), []);
+  return { modal, viewModal, viewGone, goneView, goneShown, newChat, openPicker, close, gonePicking, opener };
+}
+
+/** The Environments popup: off a phone the page's, over the screen; on one its entry in the history, a view. */
+function useEnvironmentsPopup(phone: boolean, shown: boolean) {
+  const router = useRouter();
+  const [deskPopup, setDeskPopup] = useState(false);
+  const viewPopup = useRouterState({ select: (state) => state.location.state.envPopup === true });
+  if (deskPopup && (!shown || phone)) setDeskPopup(false);
+  const popup = phone ? viewPopup : deskPopup;
+  const environments = useRef<HTMLButtonElement>(null);
+
   const openPopup = () => {
     if (!phone) setDeskPopup(true);
     else router.history.push(router.history.location.href, { ...router.history.location.state, envPopup: true });
@@ -250,6 +282,25 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     else setDeskPopup(false);
   }, [phone, router]);
   const popupOpener = useCallback((target: Element) => environments.current!.contains(target), []);
+  return { popup, viewPopup, environments, openPopup, closePopup, popupOpener };
+}
+
+/**
+ * A new chat up to its first Send: its pick, the pick the page form completed while New chat's
+ * modal stood, and the model and effort picked; the page form's pick, the modal's, and the chat its
+ * first Send made.
+ */
+function useNewChat(phone: boolean, open: string | null, modal: boolean, closePicker: () => void) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<Pick | null>(null);
+  // A pick the page form completed while the modal stood, which lands once the modal is gone.
+  const [held, setHeld] = useState<Pick | null>(null);
+  const [runsOn, setRunsOn] = useState<RunsOnPick>(DEFAULTS);
+  if (held !== null && !modal) {
+    setHeld(null);
+    setPicked(held);
+  }
+
   const pickOnPage = (chosen: Pick) => {
     if (modal) setHeld(chosen);
     else setPicked(chosen);
@@ -265,11 +316,9 @@ export function ChatScreen({ shown }: { shown: boolean }) {
       router.history.replace(newChatHref(href), OVER_LIST);
       return;
     }
-    setDeskModal(null);
+    closePicker();
     if (open !== null) router.history.push(newChatHref(href), {});
   };
-  // A row's press: its chat, a new entry, on a phone its view over the list.
-  const openChat = (chatId: string) => router.history.push(chatHref(router.history.location.href, chatId), phone ? OVER_LIST : {});
   // The chat made in the new chat's entry, where the page still shows the new chat.
   const made = (chat: OpenChat) => {
     setPicked(null);
@@ -281,67 +330,125 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     askFocus(chat.id);
     router.history.replace(chatHref(href, chat.id), { overHome: state.overHome, overList: state.overList });
   };
-  const picker = modal && <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={close} opener={opener} testId="chats.new.picker" />;
+  return { picked, runsOn, setRunsOn, pickOnPage, pickInModal, made };
+}
 
+/**
+ * The chat last open in this browser: off a phone `#chat/` alone takes the address of what it
+ * opens, in its place, and a new chat's page is the chat last open.
+ */
+function useLastChat({ address, bare, open }: ChatPlace, { viewModal, viewPopup }: ViewEntries) {
+  const router = useRouter();
+  // `#chat/` alone takes the address of what it opens, in its place, once a phone's view the window
+  // crossed off its width is taken off it.
+  useLayoutEffect(() => {
+    if (!bare || viewModal || viewPopup) return;
+    const { href, state } = router.history.location;
+    if (namesNoChat(hashOf(href))) router.history.replace(open === null ? newChatHref(href) : chatHref(href, open), state);
+  }, [bare, viewModal, viewPopup, open, router]);
+  // A new chat's page is the chat last open, and a chat once Pilot is known to hold it (`useChatHeld`).
+  const newChatShown = address !== undefined && !namesNoChat(address) && chatNamed(address) === null;
+  useEffect(() => {
+    if (newChatShown) rememberChat(null);
+  }, [newChatShown]);
+}
+
+/**
+ * Chat's history on a phone: the home put under an entry, a view's way back to the list, which it
+ * gives, and Esc on a view; and a window that crosses off a phone's width taking the views' entries
+ * off.
+ */
+function usePhoneHistory(phone: boolean, shown: boolean, over: boolean, { viewModal, viewPopup, viewGone }: ViewEntries) {
+  const router = useRouter();
+  // On a phone a view's arrow: the list, Back where the view lies on its entry.
+  const toList = useCallback(() => {
+    const { href, state } = router.history.location;
+    if (state.overList === true) router.history.back();
+    else router.history.replace(chatScreenHref(href), { overHome: state.overHome });
+  }, [router]);
+  // On a phone an entry Chat shows at that lies on no home's or list's has the home's put under it,
+  // unless it is an address typed into the page.
+  useLayoutEffect(() => {
+    if (!phone || !shown) return;
+    const { href, state } = router.history.location;
+    if (state.overHome === true || state.overList === true || typedIn()) return;
+    putHomeUnder(router.history, [{ href, state: { ...state, overHome: true } }]);
+  }, [phone, shown, router]);
+  // On a phone a chat's view, or a new chat's: Esc is its arrow (F98.5).
+  useEscape('overlay', phone && shown && over, toList);
+  // A window that crosses a phone's width takes the view's entry off.
+  useEffect(() => {
+    if (!phone && (viewModal || viewPopup || viewGone)) router.history.back();
+  }, [phone, viewModal, viewPopup, viewGone, router]);
+  return toList;
+}
+
+/**
+ * The chat's read says whether Pilot holds it: a chat it holds is the chat last open; one it does
+ * not hold is forgotten, its address reading as `#chat/`, on a phone the list (`toList`).
+ */
+function useChatHeld(phone: boolean, toList: () => void) {
+  const router = useRouter();
+  return useCallback(
+    (chatId: string, isHeld: boolean) => {
+      if (isHeld) {
+        rememberChat(chatId);
+        return;
+      }
+      if (browserState().lastChat === chatId) rememberChat(null);
+      const { href, state } = router.history.location;
+      const hash = hashOf(href);
+      if (screenOf(hash) !== 'chat' || chatNamed(hash) !== chatId) return;
+      if (phone) toList();
+      else router.history.replace(chatScreenHref(href), state);
+    },
+    [phone, router, toList],
+  );
+}
+
+interface ConversationHeadProps {
+  phone: boolean;
+  /** The chat open, null for a new chat. */
+  open: string | null;
+  /** A new chat's pick. */
+  picked: Pick | null;
+  /** Under the gone environment's picker's view, out of sight. */
+  covered: boolean;
+  onBack: () => void;
+}
+
+/**
+ * The conversation's head: on a phone the arrow back; a new chat's "New chat" over the line a pick
+ * puts under it, or the chat's titles.
+ */
+function ConversationHead({ phone, open, picked, covered, onBack }: ConversationHeadProps) {
   return (
-    <ScreenInView value={shown}>
-      <section className={shown ? 'chats' : 'chats away'} inert={!shown} aria-label="Chat" data-testid="chats">
-        <div ref={setColumns} className="cs">
-          <div className={cn('cl-page', under && 'under')} inert={under}>
-            <ChatList
-              phone={phone}
-              open={phone ? null : open}
-              newChat={newChat}
-              environments={environments}
-              picking={modal}
-              popup={popup}
-              onNewChat={openPicker}
-              onEnvironments={openPopup}
-              onOpen={openChat}
-            />
-            {phone ? <HomeTabs shown="chat" /> : <ListDivider columns={columns} />}
+    <header className="cv-head" inert={covered} data-testid="chats.head">
+      {phone && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon cv-back"
+          onClick={onBack}
+          title="Back"
+          aria-label="Back"
+          data-testid="chats.back"
+        >
+          <ArrowLeft className="icon" aria-hidden="true" />
+        </button>
+      )}
+      {open === null ? (
+        <div className="cv-titles">
+          <div className="cv-title-row">
+            <h1 className="cv-title" data-testid="chats.title">
+              New chat
+            </h1>
           </div>
-          {viewing && (
-            <main className={cn('cv', goneView && 'covered')} aria-label="The conversation" data-testid="chats.conversation">
-              <header className="cv-head" inert={goneView} data-testid="chats.head">
-                {phone && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon cv-back"
-                    onClick={toList}
-                    title="Back"
-                    aria-label="Back"
-                    data-testid="chats.back"
-                  >
-                    <ArrowLeft className="icon" aria-hidden="true" />
-                  </button>
-                )}
-                {open === null ? (
-                  <div className="cv-titles">
-                    <div className="cv-title-row">
-                      <h1 className="cv-title" data-testid="chats.title">
-                        New chat
-                      </h1>
-                    </div>
-                    {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
-                  </div>
-                ) : (
-                  <ChatTitles chatId={open} marked={phone} />
-                )}
-              </header>
-              {open === null ? (
-                <NewChat picked={picked} onPick={pickOnPage} runsOn={runsOn} onRunsOn={setRunsOn} onMade={made} />
-              ) : (
-                <ChatConversation key={open} chatId={open} picking={goneShown} onPicking={gonePicking} onHeld={chatHeld} />
-              )}
-              {!phone && picker}
-            </main>
-          )}
+          {picked === null ? <div className="cv-line" data-testid="chats.line" /> : <PickLine picked={picked} />}
         </div>
-        {phone && picker}
-        {popup && <EnvPopup onClose={closePopup} opener={popupOpener} testId="chats.envs.popup" />}
-      </section>
-    </ScreenInView>
+      ) : (
+        <ChatTitles chatId={open} marked={phone} />
+      )}
+    </header>
   );
 }
 

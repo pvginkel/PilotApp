@@ -106,49 +106,25 @@ export function EnvPicker(props: EnvPickerProps) {
   // On a phone the modal is a view: no cross and no press outside, its arrow and Esc closing it.
   const view = modal && phone;
   const fleet = useFleet();
-  const { mine, managed } = splitFleet((fleet?.environments ?? []).filter((environment) => repo === undefined || environment.repo === repo));
   const [managedView, setManagedView] = useState(false);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<RowKey | null>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const folderList = useRef<HTMLDivElement>(null);
-  // The highlight moved by a key, which scrolls it into view.
-  const moved = useRef(false);
   // The folder step yields an environment and a folder; a picker with none never opens it.
   const folderPick = useFolderPick((env, folder) => {
     if (props.folders) props.onPick({ env, folder });
   });
   const { asked, screen } = folderPick;
   const onFolders = asked !== null;
-  const wasOnFolders = useRef(false);
   const [folderChosen, setFolderChosen] = useState<number | null>(null);
   const { folderEnv, folders, folderHighlight } = foldersShown(fleet, folderPick, folderChosen);
 
-  // The one repository's filter on a repository with no environment left.
-  const none = repo !== undefined && mine.length === 0 && managed.length === 0 ? repo : null;
-  const shown = shownRows(mine, managed, text, managedView, pilot, none !== null);
-  const { finding, yours, theirs, keys } = shown;
-  const highlight = chosen !== null && keys.includes(chosen) ? chosen : finding ? (keys[0] ?? null) : null;
+  const { managed, none, shown, highlight } = listShown(fleet, repo, text, managedView, pilot, chosen);
+  const { finding, yours, theirs } = shown;
   const back = !finding && managedView;
   const level = onFolders ? 'folders' : back ? 'managed' : 'list';
 
-  useLayoutEffect(() => {
-    if (modal) field.current!.focus({ preventScroll: true });
-  }, [modal]);
-  useLayoutEffect(() => {
-    if (!moved.current) return;
-    moved.current = false;
-    (onFolders ? folderList.current! : frame.current!).querySelector('.ep-row.hl')?.scrollIntoView({ block: 'nearest' });
-  }, [highlight, folderHighlight, onFolders]);
-  // The folder screen takes the focus as it opens; the list gives it to the field again where the
-  // screen had it.
-  useLayoutEffect(() => {
-    if (onFolders) folderList.current!.focus({ preventScroll: true });
-    else if (wasOnFolders.current && (modal || focusLost())) field.current!.focus({ preventScroll: true });
-    wasOnFolders.current = onFolders;
-  }, [onFolders, asked, modal]);
+  const { field, frame, folderList, keyMoved } = usePickerFocus({ modal, onFolders, asked, highlight, folderHighlight });
   useEscape('overlay', view, () => onClose!());
 
   const switchTo = (toManaged: boolean) => {
@@ -182,11 +158,11 @@ export function EnvPicker(props: EnvPickerProps) {
 
   // A key's highlight, which scrolls it into view.
   const highlightRow = (key: RowKey) => {
-    moved.current = true;
+    keyMoved();
     setChosen(key);
   };
   const highlightFolder = (at: number) => {
-    moved.current = true;
+    keyMoved();
     setFolderChosen(at);
   };
 
@@ -207,7 +183,7 @@ export function EnvPicker(props: EnvPickerProps) {
         list={list}
         text={text}
         shown={shown}
-        managed={managed.length}
+        managed={managed}
         none={none}
         highlight={highlight}
         modal={modal}
@@ -237,6 +213,48 @@ export function EnvPicker(props: EnvPickerProps) {
       )}
     </PopSheet>
   );
+}
+
+interface PickerFocus {
+  modal: boolean;
+  onFolders: boolean;
+  /** The environment whose folders the folder screen shows. */
+  asked: FolderPick['asked'];
+  highlight: RowKey | null;
+  folderHighlight: number | null;
+}
+
+/**
+ * The picker's focus and scroll: the field takes the focus as the modal opens, a highlight a key
+ * moved scrolls into view, and the folder screen takes the focus as it opens, the list giving it to
+ * the field again where the screen had it. It gives the field, the list's frame and the folder
+ * list, and the mark a key's highlight sets (`keyMoved`).
+ */
+function usePickerFocus({ modal, onFolders, asked, highlight, folderHighlight }: PickerFocus) {
+  const field = useRef<HTMLInputElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const folderList = useRef<HTMLDivElement>(null);
+  // The highlight moved by a key, which scrolls it into view.
+  const moved = useRef(false);
+  const wasOnFolders = useRef(false);
+
+  useLayoutEffect(() => {
+    if (modal) field.current!.focus({ preventScroll: true });
+  }, [modal]);
+  useLayoutEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    (onFolders ? folderList.current! : frame.current!).querySelector('.ep-row.hl')?.scrollIntoView({ block: 'nearest' });
+  }, [highlight, folderHighlight, onFolders]);
+  useLayoutEffect(() => {
+    if (onFolders) folderList.current!.focus({ preventScroll: true });
+    else if (wasOnFolders.current && (modal || focusLost())) field.current!.focus({ preventScroll: true });
+    wasOnFolders.current = onFolders;
+  }, [onFolders, asked, modal]);
+  const keyMoved = () => {
+    moved.current = true;
+  };
+  return { field, frame, folderList, keyMoved };
 }
 
 /** Where the picker stands: on the folder screen, on the managed environments, or on the list of yours or of what a text finds. */
@@ -278,6 +296,20 @@ function foldersShown(fleet: Fleet | undefined, { asked, screen }: FolderPick, f
   const folders = screen.phase === 'folders' ? screen.folders : [];
   const folderHighlight = folders.length === 0 ? null : (folderChosen ?? (asked?.keyboard ? 0 : null));
   return { folderEnv, folders, folderHighlight };
+}
+
+/**
+ * The list's rows of the fleet under the one repository's filter, `repo`, and the one highlighted:
+ * the one a key chose while it shows, else the first while text is typed. With them the managed
+ * environments' count, and `none` the repository where its filter leaves no environment.
+ */
+function listShown(fleet: Fleet | undefined, repo: string | undefined, text: string, managedView: boolean, pilot: boolean, chosen: RowKey | null) {
+  const { mine, managed } = splitFleet((fleet?.environments ?? []).filter((environment) => repo === undefined || environment.repo === repo));
+  const none = repo !== undefined && mine.length === 0 && managed.length === 0 ? repo : null;
+  const shown = shownRows(mine, managed, text, managedView, pilot, none !== null);
+  const { finding, keys } = shown;
+  const highlight = chosen !== null && keys.includes(chosen) ? chosen : finding ? (keys[0] ?? null) : null;
+  return { managed: managed.length, none, shown, highlight };
 }
 
 /** The rows the list shows, and those the keys move over in their order. */
