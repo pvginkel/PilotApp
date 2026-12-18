@@ -31,3 +31,25 @@ lease = "slices/.devlock.lock"
 [[file_classes]]
 class = "generated"
 paths = ["backend/openapi-cache/**", "frontend/openapi-cache", "frontend/openapi-cache/**"]
+
+# The files held to the line limit, here and in the spec repo's three split
+# design pages, and the source held to qlty's two bars (the refactor check).
+[refactor]
+max_lines = 1000
+paths = ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.go", "**/*.md"]
+exclude = ["backend/alembic/**"]
+spec_paths = [
+    "design/database.md", "design/database/**/*.md",
+    "design/features.md", "design/features/**/*.md",
+    "design/ui-conventions.md", "design/ui-conventions/**/*.md",
+]
+qlty = true
+# Frozen migrations repeat each other on purpose (0028's downgrade recreates
+# 0017's table), and the plugin keeps qlty off them only through a
+# [migrations] table, which this project does not declare.
+allow = [
+    { identical = [
+        "backend/alembic/versions/0017_standing_notifications_and_alarms.py",
+        "backend/alembic/versions/0028_notifications_for_what_waits.py",
+    ] },
+]
