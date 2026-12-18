@@ -623,7 +623,7 @@ rule for every kind of work, a kind's order, the configuration's marker, the out
 role and work done again, in `test_rules.py`, on invented units and on the scenario's units as the
 stub labeller gives them; the peers' rule in `tests/dashboard/test_things.py`; with the routes'
 in `tests/api/dashboard/` and `test_dashboard_store.py`, the store in
-`tests/services/test_dashboard_store_service.py` and `tests/models/test_dashboard.py`, and the
+`tests/services/dashboard_store_service/` and `tests/models/test_dashboard.py`, and the
 load's tool in `tests/pilot_mcp/`. `tests/support/dashboard.py` assembles a test's own catalogue
 and reads its answers; the suite drops the process's catalogue before every test. Every test
 database holds Pilot's three system views and the five quick filters, the price file's Prices and
