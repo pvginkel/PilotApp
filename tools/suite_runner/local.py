@@ -369,7 +369,10 @@ def run_tests(args, report_dir):
     """Run test steps for selected suites. Returns (exit_code, results).
 
     results is a list of StepResult; the test runs write their JUnit XML
-    reports into report_dir.
+    reports into report_dir. exit_code is 1 when the backend or frontend
+    install fails or its directory is missing, the service wait fails, or the
+    frontend build or a test run fails: CI reads only the exit code, so a
+    suite whose tests never ran must not pass.
     """
     backend = REPO_ROOT / "backend"
     frontend = REPO_ROOT / "frontend"
@@ -383,6 +386,8 @@ def run_tests(args, report_dir):
     # --- Backend install (always — the frontend's Playwright harness boots the
     #     backend per worker, so the backend venv is needed even for frontend-only runs) ---
     backend_installed = _install_backend(backend, results)
+    if not backend_installed:
+        exit_code = 1
 
     # --- Service readiness (app hook) ---
     wait_script = backend / "scripts" / "wait-for-services.py"
@@ -413,11 +418,13 @@ def run_tests(args, report_dir):
             col = progress_start("Building frontend")
             progress_end(False, col)
             results.append(StepResult("frontend build", False, f"Directory not found: {frontend}", None))
+            exit_code = 1
         elif not pnpm_installed:
             for step in ("build", "playwright"):
                 col = progress_start(f"Running frontend {step}" if step != "build" else "Building frontend")
                 progress_skip(col)
                 results.append(StepResult(f"frontend {step}", False, "Skipped (install failed)", None))
+            exit_code = 1
         elif not _build_and_test_frontend(args, report_dir, frontend, extra_args["frontend"],
                                           results):
             exit_code = 1
