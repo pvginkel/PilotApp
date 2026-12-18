@@ -21,6 +21,8 @@ import { figure, multiple, percent, whole, type Format } from './figures';
 
 export type Rows = components['schemas']['RowsResponseSchema.b67cf98'];
 type Answered = Rows['measures'][number];
+type Row = Rows['rows'][number];
+type ColorValue = NonNullable<Rows['color']>['values'][number];
 type Sort = Rows['sort'];
 
 /** The rows drawn until Show all. */
@@ -149,25 +151,8 @@ interface Options {
   names: readonly string[];
 }
 
-/** The rows of `answer` laid out at `width`. */
-export function layOut(answer: Rows, { width: wide, relative, all, measure, names }: Options): Layout {
-  const measures = answer.measures;
-  const rows = answer.rows.slice(0, all ? SHOW_ALL : MAX_ROWS);
-  const one = measures.length === 1;
-  const width = Math.max(wide, 320);
-  const labelWidth = Math.min(280, Math.round(width * (one ? 0.32 : 0.22)));
-  // n's right edge, 6 px short of the first column's rule.
-  const nX = labelWidth + N_WIDTH - 14;
-  const columnWidth = (width - labelWidth - N_WIDTH) / measures.length;
-  const valueWidth = one ? 110 : 74;
-  const barWidth = Math.max(columnWidth - valueWidth - 14, 8);
-  const timed = rows.some((row) => row.at !== null);
-  const rowHeight = timed ? ROW_TWO_LINES : ROW;
-  const allY = 2;
-  const top = allY + ROW + 4;
-  const bottom = top + rows.length * rowHeight;
-  const colorValues = answer.color?.values ?? [];
-
+/** Each measure's column at its place, on its own scale, or under Relative on the one its columns with a median share. */
+function columnsOf(measures: Answered[], rows: Row[], relative: boolean, labelWidth: number, columnWidth: number): Column[] {
   const columns: Column[] = measures.map((answered, j) => {
     const median = answered.median;
     const isRelative = relative && median !== null && median !== 0;
@@ -188,6 +173,103 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     const shared = Math.max(...columns.filter((column) => column.relative).map((column) => column.max), 1);
     for (const column of columns) if (column.relative) column.max = shared;
   }
+  return columns;
+}
+
+/**
+ * A row's cell in `column`: its bar, split by the color where it stacks, the line under it of the
+ * part a mark holds, and its figure's words, with its share of the All row's where `one` measure
+ * sums or counts.
+ */
+function cellOf(row: Row, column: Column, colorValues: ColorValue[], barWidth: number, one: boolean, total: number | null): Cell {
+  const raw = row.values[column.j];
+  const value = raw === null ? null : raw / column.by;
+  const split = row.split?.[column.j];
+  const parts = split
+    ? colorValues
+        .map((colorValue, index) => ({ fill: fill(colorValue.others, index), amount: (split[index] ?? 0) / column.by }))
+        .filter((part) => part.amount > 0)
+    : [];
+  const segments: Segment[] = [];
+  let mark: Cell['mark'] = null;
+  if (value !== null) {
+    let x = column.x0;
+    for (const part of parts.length > 0 ? parts : [{ fill: UNSPLIT, amount: value }]) {
+      if (part.amount <= 0) continue;
+      const segmentWidth = (part.amount / column.max) * barWidth;
+      segments.push({ x, width: Math.max(segmentWidth, 0.5), fill: part.fill });
+      x += segmentWidth;
+    }
+    const marked = row.marks?.[column.j];
+    if (marked) mark = { x: column.x0, width: Math.max((marked / column.by / column.max) * barWidth, 1) };
+  }
+  const share =
+    one && !column.relative && value !== null && total && (column.measure.aggregate === 'sum' || column.measure.aggregate === 'count')
+      ? ` · ${percent(value / total)}`
+      : '';
+  return {
+    segments,
+    mark,
+    text: { x: column.x0 + (value ? Math.min(value / column.max, 1) * barWidth : 0) + 6, words: `${column.words(value)}${share}` },
+  };
+}
+
+/** The peers' median of each column that has one: its tick and its label, kept within the column. */
+function mediansOf(columns: Column[], barWidth: number, columnWidth: number, measure: Measure): Median[] {
+  const medians: Median[] = [];
+  for (const column of columns) {
+    if (column.median === null || column.measure.median === null) continue;
+    const x = column.x0 + Math.min(column.median / column.max, 1) * barWidth;
+    const words = column.relative ? `1× = ${figure(column.measure.format, column.measure.median)}` : `median ${column.words(column.median)}`;
+    const half = measure(words, 10.5, 400) / 2;
+    medians.push({
+      x,
+      labelX: Math.max(column.x0 - 2 + half, Math.min(x, column.x0 + columnWidth - 12 - half)),
+      words,
+      title: `the peers' median, over ${column.measure.over}`,
+    });
+  }
+  return medians;
+}
+
+/** Each column's heading: its name, cut to its column at rest and short of its controls under the pointer, and its sort's arrow. */
+function headingsOf(answer: Rows, columns: Column[], names: readonly string[], columnWidth: number, measure: Measure): Heading[] {
+  return columns.map((column): Heading => {
+    const name = names[column.j];
+    const sorted = answer.sort.column === column.measure.key ? answer.sort.direction : null;
+    const room = columnWidth - 12 - (sorted === null ? 0 : ARROW_GAP + measure(sorted === 'asc' ? '▲' : '▼', HEAD_SIZE * 0.85, HEAD_WEIGHT));
+    const controls = MENU + (answer.measures.length > 1 ? REMOVE : 0);
+    return {
+      x: column.x0,
+      width: columnWidth - 12,
+      name,
+      rest: clip(name, room, measure, HEAD_SIZE, HEAD_WEIGHT),
+      hover: clip(name, room - controls, measure, HEAD_SIZE, HEAD_WEIGHT),
+      sorted,
+    };
+  });
+}
+
+/** The rows of `answer` laid out at `width`. */
+export function layOut(answer: Rows, { width: wide, relative, all, measure, names }: Options): Layout {
+  const measures = answer.measures;
+  const rows = answer.rows.slice(0, all ? SHOW_ALL : MAX_ROWS);
+  const one = measures.length === 1;
+  const width = Math.max(wide, 320);
+  const labelWidth = Math.min(280, Math.round(width * (one ? 0.32 : 0.22)));
+  // n's right edge, 6 px short of the first column's rule.
+  const nX = labelWidth + N_WIDTH - 14;
+  const columnWidth = (width - labelWidth - N_WIDTH) / measures.length;
+  const valueWidth = one ? 110 : 74;
+  const barWidth = Math.max(columnWidth - valueWidth - 14, 8);
+  const timed = rows.some((row) => row.at !== null);
+  const rowHeight = timed ? ROW_TWO_LINES : ROW;
+  const allY = 2;
+  const top = allY + ROW + 4;
+  const bottom = top + rows.length * rowHeight;
+  const colorValues = answer.color?.values ?? [];
+
+  const columns = columnsOf(measures, rows, relative, labelWidth, columnWidth);
 
   const allValues = answer.all.values;
   const total = allValues[0] ?? null;
@@ -196,38 +278,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     const name = `${row.marked ? '◇ ' : ''}${row.label ?? String(row.key)}`;
     const n = whole(row.n[0] ?? null);
     const end = Math.min(labelWidth - 6, nX - 8 - measure(n, 12, 400));
-    const cells = columns.map((column): Cell => {
-      const raw = row.values[column.j];
-      const value = raw === null ? null : raw / column.by;
-      const split = row.split?.[column.j];
-      const parts = split
-        ? colorValues
-            .map((colorValue, index) => ({ fill: fill(colorValue.others, index), amount: (split[index] ?? 0) / column.by }))
-            .filter((part) => part.amount > 0)
-        : [];
-      const segments: Segment[] = [];
-      let mark: Cell['mark'] = null;
-      if (value !== null) {
-        let x = column.x0;
-        for (const part of parts.length > 0 ? parts : [{ fill: UNSPLIT, amount: value }]) {
-          if (part.amount <= 0) continue;
-          const segmentWidth = (part.amount / column.max) * barWidth;
-          segments.push({ x, width: Math.max(segmentWidth, 0.5), fill: part.fill });
-          x += segmentWidth;
-        }
-        const marked = row.marks?.[column.j];
-        if (marked) mark = { x: column.x0, width: Math.max((marked / column.by / column.max) * barWidth, 1) };
-      }
-      const share =
-        one && !column.relative && value !== null && total && (column.measure.aggregate === 'sum' || column.measure.aggregate === 'count')
-          ? ` · ${percent(value / total)}`
-          : '';
-      return {
-        segments,
-        mark,
-        text: { x: column.x0 + (value ? Math.min(value / column.max, 1) * barWidth : 0) + 6, words: `${column.words(value)}${share}` },
-      };
-    });
+    const cells = columns.map((column) => cellOf(row, column, colorValues, barWidth, one, total));
     const barY = y + (rowHeight - 2 - BAR) / 2;
     return {
       key: row.key === null ? '~' : String(row.key),
@@ -244,19 +295,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
     };
   });
 
-  const medians: Median[] = [];
-  for (const column of columns) {
-    if (column.median === null || column.measure.median === null) continue;
-    const x = column.x0 + Math.min(column.median / column.max, 1) * barWidth;
-    const words = column.relative ? `1× = ${figure(column.measure.format, column.measure.median)}` : `median ${column.words(column.median)}`;
-    const half = measure(words, 10.5, 400) / 2;
-    medians.push({
-      x,
-      labelX: Math.max(column.x0 - 2 + half, Math.min(x, column.x0 + columnWidth - 12 - half)),
-      words,
-      title: `the peers' median, over ${column.measure.over}`,
-    });
-  }
+  const medians = mediansOf(columns, barWidth, columnWidth, measure);
 
   return {
     width,
@@ -267,20 +306,7 @@ export function layOut(answer: Rows, { width: wide, relative, all, measure, name
       height: HEAD_HEIGHT,
       by: { words: answer.by.label, room: labelWidth - 12 },
       nRight: width - nX,
-      columns: columns.map((column): Heading => {
-        const name = names[column.j];
-        const sorted = answer.sort.column === column.measure.key ? answer.sort.direction : null;
-        const room = columnWidth - 12 - (sorted === null ? 0 : ARROW_GAP + measure(sorted === 'asc' ? '▲' : '▼', HEAD_SIZE * 0.85, HEAD_WEIGHT));
-        const controls = MENU + (measures.length > 1 ? REMOVE : 0);
-        return {
-          x: column.x0,
-          width: columnWidth - 12,
-          name,
-          rest: clip(name, room, measure, HEAD_SIZE, HEAD_WEIGHT),
-          hover: clip(name, room - controls, measure, HEAD_SIZE, HEAD_WEIGHT),
-          sorted,
-        };
-      }),
+      columns: headingsOf(answer, columns, names, columnWidth, measure),
     },
     rules: columns.map((column) => column.x0 - 8),
     all: {

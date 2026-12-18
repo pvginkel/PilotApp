@@ -45,6 +45,68 @@ const UP_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
 const editable = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
+/** How far the view's end is below it, in pixels. */
+const distance = (container: HTMLElement) => container.scrollHeight - container.scrollTop - container.clientHeight;
+
+/**
+ * Follows the reader's own input on `container`, which lets go of the bottom, or picks it up again
+ * by a scroll down into it; answers what takes its listeners off.
+ */
+function followInput(container: HTMLElement, inViewRef: React.RefObject<boolean>, setStuck: (stuck: boolean) => void): () => void {
+  let held = 0;
+  let lastTop = container.scrollTop;
+  // The reader asks to go up, and the chat scrolls at all. (The wheel's scroll can come before
+  // its event, so where the view is now says nothing.)
+  const up = () => {
+    if (container.scrollHeight > container.clientHeight + 1) setStuck(false);
+  };
+
+  // A drag decides by where it is; otherwise only a scroll down into the bottom picks the pinning
+  // up again, for a smooth scroll up starts out near the bottom too.
+  const onScroll = () => {
+    const top = container.scrollTop;
+    const near = distance(container) <= STICKY_THRESHOLD_PX;
+    if (held > 0) setStuck(near);
+    else if (near && top > lastTop) setStuck(true);
+    lastTop = top;
+  };
+  const onWheel = (e: WheelEvent) => {
+    if (e.deltaY < 0) up();
+  };
+  // A key scrolls the chat only from inside it, or with nothing focused once it was clicked.
+  const onKey = (e: KeyboardEvent) => {
+    const t = e.target;
+    if (!inViewRef.current || editable(t) || !(t === document.body || (t instanceof Node && container.contains(t)))) return;
+    if (UP_KEYS.has(e.key) || (e.key === ' ' && e.shiftKey)) up();
+  };
+  const press = () => (held += 1);
+  const release = () => (held = Math.max(0, held - 1));
+
+  container.addEventListener('scroll', onScroll, { passive: true });
+  container.addEventListener('wheel', onWheel, { passive: true });
+  container.addEventListener('pointerdown', press);
+  container.addEventListener(BAR_PRESS, press);
+  container.addEventListener('touchstart', press, { passive: true });
+  // Let go anywhere: a drag leaves the container.
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('touchend', release);
+  window.addEventListener('touchcancel', release);
+  window.addEventListener('keydown', onKey);
+  return () => {
+    container.removeEventListener('scroll', onScroll);
+    container.removeEventListener('wheel', onWheel);
+    container.removeEventListener('pointerdown', press);
+    container.removeEventListener(BAR_PRESS, press);
+    container.removeEventListener('touchstart', press);
+    window.removeEventListener('pointerup', release);
+    window.removeEventListener('pointercancel', release);
+    window.removeEventListener('touchend', release);
+    window.removeEventListener('touchcancel', release);
+    window.removeEventListener('keydown', onKey);
+  };
+}
+
 export function useStickyBottom(
   containerRef: React.RefObject<HTMLDivElement | null>,
   wrapperRef: React.RefObject<HTMLDivElement | null>,
@@ -97,53 +159,13 @@ export function useStickyBottom(
     const wrapper = wrapperRef.current;
     if (!container || !wrapper) return;
 
-    let held = 0;
-    let lastTop = container.scrollTop;
-    const distance = () => container.scrollHeight - container.scrollTop - container.clientHeight;
-    // The reader asks to go up, and the chat scrolls at all. (The wheel's scroll can come before
-    // its event, so where the view is now says nothing.)
-    const up = () => {
-      if (container.scrollHeight > container.clientHeight + 1) setStuck(false);
-    };
-
-    // A drag decides by where it is; otherwise only a scroll down into the bottom picks the pinning
-    // up again, for a smooth scroll up starts out near the bottom too.
-    const onScroll = () => {
-      const top = container.scrollTop;
-      const near = distance() <= STICKY_THRESHOLD_PX;
-      if (held > 0) setStuck(near);
-      else if (near && top > lastTop) setStuck(true);
-      lastTop = top;
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0) up();
-    };
-    // A key scrolls the chat only from inside it, or with nothing focused once it was clicked.
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target;
-      if (!inViewRef.current || editable(t) || !(t === document.body || (t instanceof Node && container.contains(t)))) return;
-      if (UP_KEYS.has(e.key) || (e.key === ' ' && e.shiftKey)) up();
-    };
-    const press = () => (held += 1);
-    const release = () => (held = Math.max(0, held - 1));
-
-    container.addEventListener('scroll', onScroll, { passive: true });
-    container.addEventListener('wheel', onWheel, { passive: true });
-    container.addEventListener('pointerdown', press);
-    container.addEventListener(BAR_PRESS, press);
-    container.addEventListener('touchstart', press, { passive: true });
-    // Let go anywhere: a drag leaves the container.
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('touchend', release);
-    window.addEventListener('touchcancel', release);
-    window.addEventListener('keydown', onKey);
+    const offInput = followInput(container, inViewRef, setStuck);
     let width = wrapper.offsetWidth;
     const observer = new ResizeObserver(() => {
       const reflowed = wrapper.offsetWidth !== width;
       width = wrapper.offsetWidth;
       if (own() && !reflowed) {
-        const near = distance() <= STICKY_THRESHOLD_PX;
+        const near = distance(container) <= STICKY_THRESHOLD_PX;
         if (stickToBottomRef.current && !near) {
           setStuck(false);
           releasedRef.current = true;
@@ -164,16 +186,7 @@ export function useStickyBottom(
     view.observe(container);
 
     return () => {
-      container.removeEventListener('scroll', onScroll);
-      container.removeEventListener('wheel', onWheel);
-      container.removeEventListener('pointerdown', press);
-      container.removeEventListener(BAR_PRESS, press);
-      container.removeEventListener('touchstart', press);
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-      window.removeEventListener('touchend', release);
-      window.removeEventListener('touchcancel', release);
-      window.removeEventListener('keydown', onKey);
+      offInput();
       observer.disconnect();
       view.disconnect();
     };

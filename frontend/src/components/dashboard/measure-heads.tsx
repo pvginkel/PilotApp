@@ -117,17 +117,9 @@ function usePersonsRatio(key: string | null): CustomRatio | undefined {
   return key === null ? undefined : stored?.custom_ratios?.find((ratio) => ratio.key === key && ratio.origin === 'person');
 }
 
-/**
- * A heading's panel, under it, held in the window so that a table's scroll does not cut it: the
- * measure's aggregate and grain, or a ratio's sides; Filter…, and a person's ratio's Edit…, each
- * opening in the panel's place.
- */
-function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefObject<HTMLDivElement | null> }) {
-  const words = useViewWords();
-  const measure = heads.state.measures[j];
+/** A box placed under its heading, `anchor`, at each draw, the heading moving with the answer, and as anything scrolls. */
+function usePlacedUnder(anchor: RefObject<HTMLDivElement | null>): RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null);
-  const [shows, setShows] = useState<'measure' | 'filter' | 'ratio'>('measure');
-  // Placed under its heading at each draw, the heading moving with the answer, and as anything scrolls.
   useLayoutEffect(() => {
     const place = () => {
       const at = anchor.current?.getBoundingClientRect();
@@ -144,6 +136,19 @@ function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefO
       window.removeEventListener('resize', place);
     };
   });
+  return box;
+}
+
+/**
+ * A heading's panel, under it, held in the window so that a table's scroll does not cut it: the
+ * measure's aggregate and grain, or a ratio's sides; Filter…, and a person's ratio's Edit…, each
+ * opening in the panel's place.
+ */
+function HeadPanel({ heads, j, anchor }: { heads: Heads; j: number; anchor: RefObject<HTMLDivElement | null> }) {
+  const words = useViewWords();
+  const measure = heads.state.measures[j];
+  const [shows, setShows] = useState<'measure' | 'filter' | 'ratio'>('measure');
+  const box = usePlacedUnder(anchor);
   const name = measureWords(measure, words);
   const figure = measure.kind === 'simple' ? words.measures?.figures?.find((each) => each.key === measure.figure) : undefined;
   const ratio = measure.kind === 'ratio' ? words.measures?.ratios?.find((each) => each.key === measure.key) : undefined;

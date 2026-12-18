@@ -178,21 +178,6 @@ function TimeForm({ state, window, words, onTime, time }: PaneProps & { time: Ca
     setMonth({ year: at.getUTCFullYear(), month: at.getUTCMonth() + 1 });
   };
 
-  // The days painted: those of the pick under way, else of the range the fields hold.
-  let low = Number.NaN;
-  let high = Number.NaN;
-  if (pick !== null) {
-    low = Math.min(pick.first, pick.over);
-    high = Math.max(pick.first, pick.over);
-  } else if (range !== null) {
-    low = range.start === null ? -Infinity : dayNumber(range.start);
-    high = range.end === null ? Infinity : lastDayOf(range.end);
-  }
-  const first = dayNumber({ ...month, day: 1 });
-  const lead = weekdayOf({ ...month, day: 1 });
-  const days = Array.from({ length: daysIn(month.year, month.month) }, (_, index) => first + index);
-  const atToday = month.year === today.year && month.month === today.month;
-
   const ranges = time.ranges ?? [];
   const weeks = time.quota_weeks ?? [];
   const running = weeks.find((week) => week.running);
@@ -228,59 +213,7 @@ function TimeForm({ state, window, words, onTime, time }: PaneProps & { time: Ca
           {field('from', 'From', from, start === undefined)}
           {field('to', 'To', to, end === undefined || !order)}
         </div>
-        <div className={cn('dash-cal', pick !== null && 'picking')} data-testid="dashboard.time-picker.calendar">
-          <div className="dash-cal-head">
-            <button type="button" className="btn btn-ghost btn-sm btn-icon" title="The month before" aria-label="The month before" onClick={() => step(-1)} data-testid="dashboard.time-picker.before">
-              <ChevronLeft className="icon" aria-hidden="true" />
-            </button>
-            <span className="month" data-testid="dashboard.time-picker.month">
-              {monthWords(month.year, month.month)}
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm btn-icon"
-              title="The month after"
-              aria-label="The month after"
-              disabled={atToday}
-              onClick={() => step(1)}
-              data-testid="dashboard.time-picker.after"
-            >
-              <ChevronRight className="icon" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="dash-cal-grid">
-            {WEEKDAYS.map((weekday) => (
-              <span key={weekday} className="wd" title={weekday}>
-                {weekday.slice(0, 2)}
-              </span>
-            ))}
-            {Array.from({ length: lead }, (_, index) => (
-              <span key={`pad${index}`} />
-            ))}
-            {days.map((n) => {
-              const day = dayOf(n);
-              const within = n >= low && n <= high;
-              const edge = within && (n === low || n === high);
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  className={cn('day', n === todayNo && 'today', within && 'in', edge && 'end', within && n === low && 'first', within && n === high && 'last')}
-                  disabled={n > todayNo}
-                  aria-label={dayName(day)}
-                  aria-pressed={edge}
-                  onClick={() => press(n)}
-                  onMouseEnter={() => {
-                    if (pick !== null && pick.over !== n) setPick({ ...pick, over: n });
-                  }}
-                  data-testid="dashboard.time-picker.day"
-                >
-                  {day.day}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <Calendar month={month} today={today} pick={pick} range={range} onStep={step} onPress={press} onPick={setPick} />
         <div className="dash-time-apply">
           <button type="button" className="btn btn-primary btn-sm" disabled={range === null} onClick={apply} data-testid="dashboard.time-picker.apply">
             Apply
@@ -328,6 +261,92 @@ function TimeForm({ state, window, words, onTime, time }: PaneProps & { time: Ca
       <div className="dash-time-foot" data-testid="dashboard.time-picker.foot">
         <span>Times in {zone}</span>
         {running !== undefined && <span>This quota week started {startedWords(running.starts_at, zone)}</span>}
+      </div>
+    </div>
+  );
+}
+
+interface CalendarProps {
+  /** The month shown. */
+  month: { year: number; month: number };
+  today: Bound;
+  pick: DayPick | null;
+  /** The range the fields hold, where it is one. */
+  range: { start: Bound | null; end: Bound | null } | null;
+  onStep: (by: number) => void;
+  onPress: (day: number) => void;
+  onPick: (pick: DayPick) => void;
+}
+
+/** The month's calendar under the fields: its head, a month before and after, and its days, a day after today out of reach. */
+function Calendar({ month, today, pick, range, onStep, onPress, onPick }: CalendarProps) {
+  const todayNo = dayNumber(today);
+  // The days painted: those of the pick under way, else of the range the fields hold.
+  let low = Number.NaN;
+  let high = Number.NaN;
+  if (pick !== null) {
+    low = Math.min(pick.first, pick.over);
+    high = Math.max(pick.first, pick.over);
+  } else if (range !== null) {
+    low = range.start === null ? -Infinity : dayNumber(range.start);
+    high = range.end === null ? Infinity : lastDayOf(range.end);
+  }
+  const first = dayNumber({ ...month, day: 1 });
+  const lead = weekdayOf({ ...month, day: 1 });
+  const days = Array.from({ length: daysIn(month.year, month.month) }, (_, index) => first + index);
+  const atToday = month.year === today.year && month.month === today.month;
+  return (
+    <div className={cn('dash-cal', pick !== null && 'picking')} data-testid="dashboard.time-picker.calendar">
+      <div className="dash-cal-head">
+        <button type="button" className="btn btn-ghost btn-sm btn-icon" title="The month before" aria-label="The month before" onClick={() => onStep(-1)} data-testid="dashboard.time-picker.before">
+          <ChevronLeft className="icon" aria-hidden="true" />
+        </button>
+        <span className="month" data-testid="dashboard.time-picker.month">
+          {monthWords(month.year, month.month)}
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm btn-icon"
+          title="The month after"
+          aria-label="The month after"
+          disabled={atToday}
+          onClick={() => onStep(1)}
+          data-testid="dashboard.time-picker.after"
+        >
+          <ChevronRight className="icon" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="dash-cal-grid">
+        {WEEKDAYS.map((weekday) => (
+          <span key={weekday} className="wd" title={weekday}>
+            {weekday.slice(0, 2)}
+          </span>
+        ))}
+        {Array.from({ length: lead }, (_, index) => (
+          <span key={`pad${index}`} />
+        ))}
+        {days.map((n) => {
+          const day = dayOf(n);
+          const within = n >= low && n <= high;
+          const edge = within && (n === low || n === high);
+          return (
+            <button
+              key={n}
+              type="button"
+              className={cn('day', n === todayNo && 'today', within && 'in', edge && 'end', within && n === low && 'first', within && n === high && 'last')}
+              disabled={n > todayNo}
+              aria-label={dayName(day)}
+              aria-pressed={edge}
+              onClick={() => onPress(n)}
+              onMouseEnter={() => {
+                if (pick !== null && pick.over !== n) onPick({ ...pick, over: n });
+              }}
+              data-testid="dashboard.time-picker.day"
+            >
+              {day.day}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

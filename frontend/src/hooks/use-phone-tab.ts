@@ -26,7 +26,7 @@
  */
 
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useMatches, useRouter, type ParsedLocation } from '@tanstack/react-router';
+import { useLocation, useMatches, useRouter, type ParsedLocation, type RouterHistory } from '@tanstack/react-router';
 import { OVER_HOME, putHomeUnder } from '@/hooks/use-phone-home';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { pathWithin } from '@/lib/project-paths';
@@ -129,6 +129,41 @@ function shownAt(location: ParsedLocation, overlaid: boolean | null, below: Show
   return { ...shown, kept: undefined, views: [pathWithin(location.pathname)], unsaid: 'cold', over: 1 };
 }
 
+/** The entry the screen shows, and the one it showed before. */
+interface Screen {
+  shown: Shown;
+  below: Shown | null;
+}
+
+/**
+ * The screen at `location`, or `screen` as it was: the router takes a new location before it draws
+ * its matches, which `overlaid` tells of, and until it has, `settled`, the screen stays as it was.
+ */
+function screenAt(screen: Screen | null, location: ParsedLocation, overlaid: boolean | null, settled: boolean): Screen {
+  if (screen === null || (settled && (screen.shown.location.state.__TSR_key !== location.state.__TSR_key || screen.shown.overlaid !== overlaid))) {
+    const below = screen === null ? null : screen.shown.location.state.__TSR_key === location.state.__TSR_key ? screen.below : screen.shown;
+    return { shown: shownAt(location, overlaid, below), below };
+  }
+  return screen;
+}
+
+/**
+ * Shows `to` where `tab` shows with no view over it: the Timeline's entry, under the tab's, or the
+ * Timeline's own in place; a tab's entry pushed over the Timeline's; one tab's in place of another's.
+ */
+function switchTab(history: RouterHistory, tab: PhoneTab, to: PhoneTab) {
+  if (to === tab) return;
+  const { href, state } = history.location;
+  if (to === 'timeline') {
+    if (state.overTimeline === true) history.back();
+    else history.replace(href, { overHome: state.overHome });
+  } else if (tab === 'timeline') {
+    history.push(href, { phoneTab: to, overTimeline: true });
+  } else {
+    history.replace(href, { phoneTab: to, overTimeline: state.overTimeline });
+  }
+}
+
 /**
  * The tab of the shown project's screen and the views over it, a draft's if `draft`, a view showing
  * if `overlaid`, null while the project's route reads whether its address opens one; a new
@@ -139,16 +174,10 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
   const router = useRouter();
   const location = useLocation();
   const matched = useMatches({ select: (matches) => matches.at(-1)?.pathname });
-  // The entry the screen shows, and the one it showed before. The router takes a new location
-  // before it draws its matches, which `overlaid` tells of: until then the screen stays as it was.
-  const [screen, setScreen] = useState<{ shown: Shown; below: Shown | null } | null>(null);
-  let current = screen;
+  const [screen, setScreen] = useState<Screen | null>(null);
   const settled = location.pathname === matched;
-  if (current === null || (settled && (current.shown.location.state.__TSR_key !== location.state.__TSR_key || current.shown.overlaid !== overlaid))) {
-    const below = current === null ? null : current.shown.location.state.__TSR_key === location.state.__TSR_key ? current.below : current.shown;
-    current = { shown: shownAt(location, overlaid, below), below };
-    setScreen(current);
-  }
+  const current = screenAt(screen, location, overlaid, settled);
+  if (current !== screen) setScreen(current);
   const { shown } = current;
   const { kept, views } = shown;
   // A tab the project has not, a draft's Draft past Create, shows the Timeline.
@@ -168,16 +197,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
       history.go(-views.length);
       return;
     }
-    if (to === tab) return;
-    const { href, state } = history.location;
-    if (to === 'timeline') {
-      if (state.overTimeline === true) history.back();
-      else history.replace(href, { overHome: state.overHome });
-    } else if (tab === 'timeline') {
-      history.push(href, { phoneTab: to, overTimeline: true });
-    } else {
-      history.replace(href, { phoneTab: to, overTimeline: state.overTimeline });
-    }
+    switchTab(history, tab, to);
   };
 
   // The entry a view's address opened at says it is one, once, and an address that opens no view,

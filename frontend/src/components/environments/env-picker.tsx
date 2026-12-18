@@ -39,7 +39,7 @@
  * closing it, as Esc does; its opener keeps it in the browser's history, which Back takes off.
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ArrowLeft, ChevronRight, Folder, FolderCog, Search, TriangleAlert } from 'lucide-react';
 import { EnvGlyph } from '@/components/environments/env-glyph';
 import { PilotIcon } from '@/components/shared/pilot-icon';
@@ -49,7 +49,7 @@ import { useFleet } from '@/hooks/use-fleet';
 import { useFolderPick } from '@/hooks/use-folder-pick';
 import { usePhone } from '@/hooks/use-phone';
 import { useEscape } from '@/lib/keys';
-import { cwdLabel, labelOf, matches, named, splitFleet, type FleetEnvironment } from '@/lib/fleet';
+import { cwdLabel, labelOf, matches, named, splitFleet, type Fleet, type FleetEnvironment } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
 import './environments.css';
 
@@ -67,6 +67,8 @@ const PILOT_LABEL = 'Chat with Pilot';
 
 /** The rows the keys move over: the Pilot row, an environment by its id, the swap row. */
 type RowKey = 'pilot' | `e:${string}` | 'through';
+
+type FolderPick = ReturnType<typeof useFolderPick>;
 
 interface EnvPickerProps {
   /** The modal over its host, or the frame standing on its page. */
@@ -102,21 +104,10 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
   const onFolders = asked !== null;
   const wasOnFolders = useRef(false);
   const [folderChosen, setFolderChosen] = useState<number | null>(null);
-  // The environment the folder screen is for, as the fleet names it now.
-  const folderEnv = asked === null ? null : (fleet?.environments.find((environment) => environment.env_id === asked.env.env_id) ?? asked.env);
-  const folders = screen.phase === 'folders' ? screen.folders : [];
-  const folderHighlight = folders.length === 0 ? null : (folderChosen ?? (asked?.keyboard ? 0 : null));
+  const { folderEnv, folders, folderHighlight } = foldersShown(fleet, folderPick, folderChosen);
 
-  const finding = text.trim() !== '';
-  const pilotShown = pilot && (finding ? PILOT_LABEL.toLowerCase().includes(text.trim().toLowerCase()) : !managedView);
-  const yours = finding ? mine.filter((environment) => matches(environment, text)) : managedView ? [] : mine;
-  const theirs = finding ? managed.filter((environment) => matches(environment, text)) : managedView ? managed : [];
-  const through = !finding && !managedView;
-  const keys: RowKey[] = [
-    ...(pilotShown ? (['pilot'] as const) : []),
-    ...[...yours, ...theirs].map((environment): RowKey => `e:${environment.env_id}`),
-    ...(through ? (['through'] as const) : []),
-  ];
+  const shown = shownRows(mine, managed, text, managedView, pilot);
+  const { finding, yours, theirs, keys } = shown;
   const highlight = chosen !== null && keys.includes(chosen) ? chosen : finding ? (keys[0] ?? null) : null;
   const back = !finding && managedView;
   const level = onFolders ? 'folders' : back ? 'managed' : 'list';
@@ -162,47 +153,186 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
     }
   };
 
+  // A key's highlight, which scrolls it into view.
+  const highlightRow = (key: RowKey) => {
+    moved.current = true;
+    setChosen(key);
+  };
+  const highlightFolder = (at: number) => {
+    moved.current = true;
+    setFolderChosen(at);
+  };
+
+  return (
+    <PopSheet
+      className={cn('env-picker', modal ? 'modal' : 'page', view && 'phone')}
+      back={(level !== 'list' || view) && <BackArrow level={level} view={view} onBack={goBack} testId={testId} />}
+      titles={<Title env={folderEnv} back={back} testId={testId} />}
+      onClose={modal && !view ? onClose : undefined}
+      opener={opener}
+      testId={testId}
+    >
+      <FindList
+        testId={testId}
+        hidden={onFolders}
+        frame={frame}
+        field={field}
+        list={list}
+        text={text}
+        shown={shown}
+        managed={managed.length}
+        highlight={highlight}
+        modal={modal}
+        managedView={managedView}
+        onText={(typed) => {
+          setText(typed);
+          setChosen(null);
+        }}
+        onHighlight={highlightRow}
+        onAct={act}
+        onClose={onClose}
+        onYours={() => switchTo(false)}
+      />
+      {onFolders && (
+        <FolderScreen
+          testId={testId}
+          screen={screen}
+          folders={folders}
+          highlight={folderHighlight}
+          list={folderList}
+          onHighlight={highlightFolder}
+          onPick={(folder) => onPick({ env: folderEnv!, folder })}
+          onBack={folderPick.back}
+        />
+      )}
+    </PopSheet>
+  );
+}
+
+/** Where the picker stands: on the folder screen, on the managed environments, or on the list of yours or of what a text finds. */
+type Level = 'folders' | 'managed' | 'list';
+
+/** The head's arrow: back a level, and on a phone's view on your environments its close. */
+function BackArrow({ level, view, onBack, testId }: { level: Level; view: boolean; onBack: () => void; testId: string }) {
+  return (
+    <button
+      type="button"
+      className={cn('btn btn-ghost btn-sm btn-icon ep-back', view && 'view-back')}
+      onClick={onBack}
+      title={level === 'list' ? 'Close' : 'Back'}
+      aria-label={level === 'folders' ? 'Back to the environments' : level === 'managed' ? 'Back to your environments' : 'Close'}
+      data-testid={`${testId}.back`}
+    >
+      <ArrowLeft className="icon" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** The head's title: the folder screen's environment by its name, or its id in mono, the id its tooltip; else the list's. */
+function Title({ env, back, testId }: { env: FleetEnvironment | null; back: boolean; testId: string }) {
+  return env !== null ? (
+    <h2 className={cn(!named(env) && 'mono')} title={env.env_id} data-testid={`${testId}.title`}>
+      {labelOf(env)}
+    </h2>
+  ) : (
+    <h2 data-testid={`${testId}.title`}>{back ? 'Managed environments' : 'Environment'}</h2>
+  );
+}
+
+/**
+ * The folder screen's environment, as the fleet names it now, its folders, and the one highlighted:
+ * the one a key chose, else the first where Enter picked the environment.
+ */
+function foldersShown(fleet: Fleet | undefined, { asked, screen }: FolderPick, folderChosen: number | null) {
+  const folderEnv = asked === null ? null : (fleet?.environments.find((environment) => environment.env_id === asked.env.env_id) ?? asked.env);
+  const folders = screen.phase === 'folders' ? screen.folders : [];
+  const folderHighlight = folders.length === 0 ? null : (folderChosen ?? (asked?.keyboard ? 0 : null));
+  return { folderEnv, folders, folderHighlight };
+}
+
+/** The rows the list shows, and those the keys move over in their order. */
+interface Shown {
+  /** Whether text is typed, the list then finding over both lists at once. */
+  finding: boolean;
+  pilotShown: boolean;
+  yours: FleetEnvironment[];
+  theirs: FleetEnvironment[];
+  /** The row that swaps your environments for the managed ones. */
+  through: boolean;
+  keys: RowKey[];
+}
+
+/**
+ * The rows `text` finds over your environments and the managed ones, or with no text those of the
+ * list shown, `managedView` the managed ones; the Pilot row with New chat's switch, `pilot`, first
+ * over your environments and in a search its words match.
+ */
+function shownRows(mine: FleetEnvironment[], managed: FleetEnvironment[], text: string, managedView: boolean, pilot: boolean): Shown {
+  const finding = text.trim() !== '';
+  const pilotShown = pilot && (finding ? PILOT_LABEL.toLowerCase().includes(text.trim().toLowerCase()) : !managedView);
+  const yours = finding ? mine.filter((environment) => matches(environment, text)) : managedView ? [] : mine;
+  const theirs = finding ? managed.filter((environment) => matches(environment, text)) : managedView ? managed : [];
+  const through = !finding && !managedView;
+  const keys: RowKey[] = [
+    ...(pilotShown ? (['pilot'] as const) : []),
+    ...[...yours, ...theirs].map((environment): RowKey => `e:${environment.env_id}`),
+    ...(through ? (['through'] as const) : []),
+  ];
+  return { finding, pilotShown, yours, theirs, through, keys };
+}
+
+/** The row ↓ or ↑ highlights over `length` rows from the one at `at`, -1 for none: never past either end. */
+const stepped = (key: string, at: number, length: number) => (key === 'ArrowDown' ? (at < 0 ? 0 : Math.min(length - 1, at + 1)) : at <= 0 ? 0 : at - 1);
+
+interface FindListProps {
+  testId: string;
+  /** Hidden while the folder screen shows, the list standing as it was left. */
+  hidden: boolean;
+  frame: RefObject<HTMLDivElement | null>;
+  field: RefObject<HTMLInputElement | null>;
+  list: RefObject<HTMLDivElement | null>;
+  text: string;
+  shown: Shown;
+  /** The managed environments' count, on the swap row. */
+  managed: number;
+  highlight: RowKey | null;
+  modal: boolean;
+  /** The managed environments show in place of yours. */
+  managedView: boolean;
+  /** Sets the text, the highlight left to it. */
+  onText: (text: string) => void;
+  /** A key's highlight. */
+  onHighlight: (key: RowKey) => void;
+  onAct: (key: RowKey, keyboard?: boolean) => void;
+  onClose?: () => void;
+  /** Back from the managed ones to yours. */
+  onYours: () => void;
+}
+
+/** The list's screen: the find field and its keys, the rows it shows, and the row that swaps to the managed ones. */
+function FindList({ testId, hidden, frame, field, list, text, shown, managed, highlight, modal, managedView, onText, onHighlight, onAct, onClose, onYours }: FindListProps) {
+  const { finding, pilotShown, yours, theirs, through, keys } = shown;
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (keys.length === 0) return;
       const at = highlight === null ? -1 : keys.indexOf(highlight);
-      const next = event.key === 'ArrowDown' ? (at < 0 ? 0 : Math.min(keys.length - 1, at + 1)) : at <= 0 ? 0 : at - 1;
-      moved.current = true;
-      setChosen(keys[next]);
+      onHighlight(keys[stepped(event.key, at, keys.length)]);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (highlight !== null) act(highlight, true);
+      if (highlight !== null) onAct(highlight, true);
     } else if (event.key === 'Escape') {
       if (modal) {
         event.preventDefault();
         onClose!();
       } else if (text !== '') {
         event.preventDefault();
-        setText('');
-        setChosen(null);
+        onText('');
       } else if (managedView) {
         event.preventDefault();
-        switchTo(false);
+        onYours();
       }
-    }
-  };
-
-  const onFolderKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (folders.length === 0) return;
-      const at = folderHighlight ?? -1;
-      moved.current = true;
-      setFolderChosen(event.key === 'ArrowDown' ? (at < 0 ? 0 : Math.min(folders.length - 1, at + 1)) : at <= 0 ? 0 : at - 1);
-    } else if (event.key === 'Enter' && event.target === event.currentTarget) {
-      event.preventDefault();
-      if (folderHighlight !== null) onPick({ env: folderEnv!, folder: folders[folderHighlight] });
-    } else if (event.key === 'Escape') {
-      // The folder screen's own: the modal's Esc closes it from the list alone.
-      event.preventDefault();
-      event.stopPropagation();
-      folderPick.back();
     }
   };
 
@@ -216,7 +346,7 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
         role="option"
         aria-selected={highlight === key}
         title={named(environment) ? environment.env_id : undefined}
-        onClick={() => act(key)}
+        onClick={() => onAct(key)}
         data-env-id={environment.env_id}
         data-testid={`${testId}.env`}
       >
@@ -227,143 +357,142 @@ export function EnvPicker({ form, pilot, onPick, onClose, opener, testId }: EnvP
   };
 
   return (
-    <PopSheet
-      className={cn('env-picker', modal ? 'modal' : 'page', view && 'phone')}
-      back={
-        (level !== 'list' || view) && (
+    <div ref={frame} className="ep-main" hidden={hidden}>
+      <label className="find">
+        <Search className="icon" aria-hidden="true" />
+        <input
+          ref={field}
+          type="text"
+          placeholder="Find an environment"
+          aria-label="Find an environment"
+          autoComplete="off"
+          spellCheck={false}
+          value={text}
+          onChange={(event) => onText(event.target.value)}
+          onKeyDown={onKeyDown}
+          data-testid={`${testId}.find`}
+        />
+      </label>
+      <div ref={list} className="ep-list" role="listbox" aria-label="Environments" data-testid={`${testId}.list`}>
+        {pilotShown && (
           <button
             type="button"
-            className={cn('btn btn-ghost btn-sm btn-icon ep-back', view && 'view-back')}
-            onClick={goBack}
-            title={level === 'list' ? 'Close' : 'Back'}
-            aria-label={level === 'folders' ? 'Back to the environments' : level === 'managed' ? 'Back to your environments' : 'Close'}
-            data-testid={`${testId}.back`}
+            className={cn('ep-row ep-pilot', highlight === 'pilot' && 'hl')}
+            role="option"
+            aria-selected={highlight === 'pilot'}
+            onClick={() => onAct('pilot')}
+            data-testid={`${testId}.pilot`}
           >
-            <ArrowLeft className="icon" aria-hidden="true" />
-          </button>
-        )
-      }
-      titles={
-        folderEnv !== null ? (
-          <h2 className={cn(!named(folderEnv) && 'mono')} title={folderEnv.env_id} data-testid={`${testId}.title`}>
-            {labelOf(folderEnv)}
-          </h2>
-        ) : (
-          <h2 data-testid={`${testId}.title`}>{back ? 'Managed environments' : 'Environment'}</h2>
-        )
-      }
-      onClose={modal && !view ? onClose : undefined}
-      opener={opener}
-      testId={testId}
-    >
-      <div ref={frame} className="ep-main" hidden={onFolders}>
-        <label className="find">
-          <Search className="icon" aria-hidden="true" />
-          <input
-            ref={field}
-            type="text"
-            placeholder="Find an environment"
-            aria-label="Find an environment"
-            autoComplete="off"
-            spellCheck={false}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setChosen(null);
-            }}
-            onKeyDown={onKeyDown}
-            data-testid={`${testId}.find`}
-          />
-        </label>
-        <div ref={list} className="ep-list" role="listbox" aria-label="Environments" data-testid={`${testId}.list`}>
-          {pilotShown && (
-            <button
-              type="button"
-              className={cn('ep-row ep-pilot', highlight === 'pilot' && 'hl')}
-              role="option"
-              aria-selected={highlight === 'pilot'}
-              onClick={() => act('pilot')}
-              data-testid={`${testId}.pilot`}
-            >
-              <PilotIcon />
-              <span className="ep-name">{PILOT_LABEL}</span>
-            </button>
-          )}
-          {yours.map(row)}
-          {finding && theirs.length > 0 && (
-            <div className="ep-head" data-testid={`${testId}.managed-head`}>
-              Managed environments
-            </div>
-          )}
-          {theirs.map(row)}
-          {finding && !pilotShown && yours.length === 0 && theirs.length === 0 && (
-            <div className="ep-none" data-testid={`${testId}.none`}>
-              No environment matches “{text.trim()}”
-            </div>
-          )}
-        </div>
-        {through && (
-          <button
-            type="button"
-            className={cn('ep-row ep-through', highlight === 'through' && 'hl')}
-            onClick={() => act('through')}
-            data-testid={`${testId}.managed`}
-          >
-            <FolderCog className="icon" aria-hidden="true" />
-            <span className="ep-name">Managed environments</span>
-            <span className="ep-count" data-testid={`${testId}.managed.count`}>
-              {managed.length}
-            </span>
-            <ChevronRight className="icon" aria-hidden="true" />
+            <PilotIcon />
+            <span className="ep-name">{PILOT_LABEL}</span>
           </button>
         )}
-      </div>
-      {onFolders && (
-        <div className="ep-cwd" data-testid={`${testId}.folders`}>
-          <p className="ep-cwd-line">Pick the folder to launch in</p>
-          <div
-            ref={folderList}
-            className="ep-list"
-            role="listbox"
-            aria-label="Folders"
-            aria-busy={screen.phase === 'loading'}
-            tabIndex={-1}
-            onKeyDown={onFolderKey}
-            data-testid={`${testId}.folders.list`}
-            data-phase={screen.phase}
-          >
-            {screen.phase === 'loading' &&
-              SKELETON_BARS.map((bar) => (
-                <div key={bar} className="ep-skel-row" data-testid={`${testId}.folders.skeleton`}>
-                  <Skeleton width={16} height={16} className="ep-skel-icon" />
-                  <Skeleton width={bar} height={16} />
-                </div>
-              ))}
-            {screen.phase === 'failed' && (
-              <div className="ep-failed" title={screen.detail ?? undefined} data-testid={`${testId}.folders.failed`}>
-                <TriangleAlert className="icon" aria-hidden="true" />
-                <span>{screen.reason === null ? 'Failed' : `Failed: ${screen.reason}`}</span>
-              </div>
-            )}
-            {folders.map((folder, at) => (
-              <button
-                key={folder}
-                type="button"
-                className={cn('ep-row', folderHighlight === at && 'hl')}
-                role="option"
-                aria-selected={folderHighlight === at}
-                title={folder}
-                onClick={() => onPick({ env: folderEnv!, folder })}
-                data-folder={folder}
-                data-testid={`${testId}.folder`}
-              >
-                <Folder className="icon" aria-hidden="true" />
-                <span className="ep-name mono">{cwdLabel(folder)}</span>
-              </button>
-            ))}
+        {yours.map(row)}
+        {finding && theirs.length > 0 && (
+          <div className="ep-head" data-testid={`${testId}.managed-head`}>
+            Managed environments
           </div>
-        </div>
+        )}
+        {theirs.map(row)}
+        {finding && !pilotShown && yours.length === 0 && theirs.length === 0 && (
+          <div className="ep-none" data-testid={`${testId}.none`}>
+            No environment matches “{text.trim()}”
+          </div>
+        )}
+      </div>
+      {through && (
+        <button
+          type="button"
+          className={cn('ep-row ep-through', highlight === 'through' && 'hl')}
+          onClick={() => onAct('through')}
+          data-testid={`${testId}.managed`}
+        >
+          <FolderCog className="icon" aria-hidden="true" />
+          <span className="ep-name">Managed environments</span>
+          <span className="ep-count" data-testid={`${testId}.managed.count`}>
+            {managed}
+          </span>
+          <ChevronRight className="icon" aria-hidden="true" />
+        </button>
       )}
-    </PopSheet>
+    </div>
+  );
+}
+
+interface FolderScreenProps {
+  testId: string;
+  screen: FolderPick['screen'];
+  folders: string[];
+  highlight: number | null;
+  list: RefObject<HTMLDivElement | null>;
+  /** A key's highlight. */
+  onHighlight: (at: number) => void;
+  onPick: (folder: string) => void;
+  onBack: () => void;
+}
+
+/** The folder screen and its keys: KubeCoder's line over the skeleton rows, the failure's line, or the folders. */
+function FolderScreen({ testId, screen, folders, highlight, list, onHighlight, onPick, onBack }: FolderScreenProps) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (folders.length === 0) return;
+      onHighlight(stepped(event.key, highlight ?? -1, folders.length));
+    } else if (event.key === 'Enter' && event.target === event.currentTarget) {
+      event.preventDefault();
+      if (highlight !== null) onPick(folders[highlight]);
+    } else if (event.key === 'Escape') {
+      // The folder screen's own: the modal's Esc closes it from the list alone.
+      event.preventDefault();
+      event.stopPropagation();
+      onBack();
+    }
+  };
+
+  return (
+    <div className="ep-cwd" data-testid={`${testId}.folders`}>
+      <p className="ep-cwd-line">Pick the folder to launch in</p>
+      <div
+        ref={list}
+        className="ep-list"
+        role="listbox"
+        aria-label="Folders"
+        aria-busy={screen.phase === 'loading'}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        data-testid={`${testId}.folders.list`}
+        data-phase={screen.phase}
+      >
+        {screen.phase === 'loading' &&
+          SKELETON_BARS.map((bar) => (
+            <div key={bar} className="ep-skel-row" data-testid={`${testId}.folders.skeleton`}>
+              <Skeleton width={16} height={16} className="ep-skel-icon" />
+              <Skeleton width={bar} height={16} />
+            </div>
+          ))}
+        {screen.phase === 'failed' && (
+          <div className="ep-failed" title={screen.detail ?? undefined} data-testid={`${testId}.folders.failed`}>
+            <TriangleAlert className="icon" aria-hidden="true" />
+            <span>{screen.reason === null ? 'Failed' : `Failed: ${screen.reason}`}</span>
+          </div>
+        )}
+        {folders.map((folder, at) => (
+          <button
+            key={folder}
+            type="button"
+            className={cn('ep-row', highlight === at && 'hl')}
+            role="option"
+            aria-selected={highlight === at}
+            title={folder}
+            onClick={() => onPick(folder)}
+            data-folder={folder}
+            data-testid={`${testId}.folder`}
+          >
+            <Folder className="icon" aria-hidden="true" />
+            <span className="ep-name mono">{cwdLabel(folder)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

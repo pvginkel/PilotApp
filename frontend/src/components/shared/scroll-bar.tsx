@@ -30,6 +30,35 @@ interface ScrollBarProps {
   testId: string;
 }
 
+/**
+ * The wheel over the bar: the pane hears it as if it were over it, and what none of its listeners
+ * cancels scrolls it, since an event a script sends scrolls nothing itself.
+ */
+function forwardWheel(pane: HTMLElement, event: WheelEvent) {
+  if (event.ctrlKey) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const { deltaX, deltaY, deltaZ, deltaMode, clientX, clientY, screenX, screenY, shiftKey, altKey, metaKey } = event;
+  const forwarded = new WheelEvent('wheel', {
+    bubbles: true,
+    cancelable: true,
+    deltaX,
+    deltaY,
+    deltaZ,
+    deltaMode,
+    clientX,
+    clientY,
+    screenX,
+    screenY,
+    shiftKey,
+    altKey,
+    metaKey,
+  });
+  if (!pane.dispatchEvent(forwarded)) return;
+  const unit = deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : pane.clientHeight;
+  pane.scrollBy({ top: deltaY * unit });
+}
+
 export function ScrollBar({ view, testId }: ScrollBarProps) {
   const bar = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -89,32 +118,7 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
       track.toggleAttribute('data-dragging', false);
     };
 
-    // The pane hears the wheel as if it were over it, and what none of its listeners cancels
-    // scrolls it: an event a script sends scrolls nothing itself.
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const { deltaX, deltaY, deltaZ, deltaMode, clientX, clientY, screenX, screenY, shiftKey, altKey, metaKey } = event;
-      const forwarded = new WheelEvent('wheel', {
-        bubbles: true,
-        cancelable: true,
-        deltaX,
-        deltaY,
-        deltaZ,
-        deltaMode,
-        clientX,
-        clientY,
-        screenX,
-        screenY,
-        shiftKey,
-        altKey,
-        metaKey,
-      });
-      if (!pane.dispatchEvent(forwarded)) return;
-      const unit = deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : pane.clientHeight;
-      pane.scrollBy({ top: deltaY * unit });
-    };
+    const onWheel = (event: WheelEvent) => forwardWheel(pane, event);
 
     // The pane's height and its content's: each child of the pane is watched, those it gains too.
     const sizes = new ResizeObserver(schedule);

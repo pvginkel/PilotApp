@@ -16,7 +16,8 @@
  * coming then as the answer or as an event.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { SseContextValue } from '@/contexts/sse-context-base';
 import { useSseContext } from '@/contexts/sse-context';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
@@ -30,6 +31,8 @@ const ENDED = 'environment_start_ended';
 const SCOPE = 'env-picker.folders';
 
 type PersonStart = PersonStartSchema_ccd2dc9;
+type Start = ReturnType<typeof usePostEnvironmentsStartByEnvId>['mutateAsync'];
+type Listen = SseContextValue['addEventListener'];
 
 /** The folder screen: loading, its folders, or its failure's reason and tooltip, none for "Failed" alone. */
 type FolderScreen =
@@ -53,6 +56,106 @@ interface FolderPick {
   back: () => void;
 }
 
+/** What an ask lands the hook's screen with. */
+interface Landing {
+  setAsked: (asked: Asked | null) => void;
+  setScreen: (screen: FolderScreen) => void;
+  /** The hook's caller, given the one folder there is. */
+  picked: RefObject<(env: FleetEnvironment, folder: string) => void>;
+  /** Asks again while the screen waits on a start's end; null otherwise. */
+  askAgain: RefObject<(() => void) | null>;
+}
+
+/**
+ * One pick's ask: the start, its end as the answer or the event gives it, the folders read once the
+ * environment runs, and the screen landed, all for as long as the screen waits on it.
+ */
+class FolderAsk {
+  private readonly env: FleetEnvironment;
+  private readonly envId: string;
+  private readonly start: Start;
+  private readonly landing: Landing;
+  private readonly off: () => void;
+  private live = true;
+  private ended = false;
+  // Whether an answer has said the start is under way, its end then the event's; an end heard
+  // before that waits for the answer.
+  private underWay = false;
+  private heard: PersonStart | null = null;
+
+  constructor(env: FleetEnvironment, start: Start, addEventListener: Listen, landing: Landing) {
+    this.env = env;
+    this.envId = env.env_id;
+    this.start = start;
+    this.landing = landing;
+    this.off = addEventListener(ENDED, (data) => this.hear(data as PersonStart));
+  }
+
+  private land(next: FolderScreen | 'picked' | 'stopped'): void {
+    this.landing.askAgain.current = null;
+    endUiState(SCOPE, { env_id: this.envId, outcome: typeof next === 'string' ? next : next.phase });
+    if (next === 'stopped') this.landing.setAsked(null);
+    else if (next !== 'picked') this.landing.setScreen(next);
+  }
+
+  private failed(): void {
+    if (this.live) this.land({ phase: 'failed', reason: null, detail: null });
+  }
+
+  private async read(): Promise<void> {
+    const result = await api.GET('/api/environments/{env_id}/folders', { params: { path: { env_id: this.envId } } });
+    if (result.error) throw toApiError(result.error, result.response.status);
+    if (!this.live) return;
+    const { folders, reason, detail } = result.data;
+    if (folders === null) this.land({ phase: 'failed', reason, detail });
+    else if (folders.length === 1) {
+      this.land('picked');
+      this.landing.picked.current(this.env, folders[0]);
+    } else this.land({ phase: 'folders', folders });
+  }
+
+  private end(outcome: PersonStart): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.landing.askAgain.current = null;
+    this.off();
+    if (outcome.state === 'running') this.read().catch(() => this.failed());
+    else if (outcome.status === 'stopped') this.land('stopped');
+    else this.land({ phase: 'failed', reason: outcome.reason, detail: null });
+  }
+
+  private hear(outcome: PersonStart): void {
+    if (outcome.env_id !== this.envId || !this.live) return;
+    if (this.underWay) this.end(outcome);
+    else this.heard = outcome;
+  }
+
+  ask(): void {
+    this.start({ path: { env_id: this.envId } }).then(
+      (answer) => {
+        if (!this.live) return;
+        if (answer.state === 'running' || answer.state === 'failed') this.end(answer);
+        else {
+          this.underWay = true;
+          if (this.heard !== null) this.end(this.heard);
+        }
+      },
+      () => {
+        if (!this.live || this.ended) return;
+        this.ended = true;
+        this.off();
+        this.failed();
+      },
+    );
+  }
+
+  stop(): void {
+    this.live = false;
+    this.landing.askAgain.current = null;
+    this.off();
+  }
+}
+
 export function useFolderPick(onPicked: (env: FleetEnvironment, folder: string) => void): FolderPick {
   const { isConnected, addEventListener } = useSseContext();
   const { mutateAsync: start } = usePostEnvironmentsStartByEnvId();
@@ -67,75 +170,10 @@ export function useFolderPick(onPicked: (env: FleetEnvironment, folder: string) 
 
   useEffect(() => {
     if (asked === null) return undefined;
-    const { env } = asked;
-    const envId = env.env_id;
-    let live = true;
-    let ended = false;
-    // Whether an answer has said the start is under way, its end then the event's; an end heard
-    // before that waits for the answer.
-    let underWay = false;
-    let heard: PersonStart | null = null;
-
-    const land = (next: FolderScreen | 'picked' | 'stopped') => {
-      askAgain.current = null;
-      endUiState(SCOPE, { env_id: envId, outcome: typeof next === 'string' ? next : next.phase });
-      if (next === 'stopped') setAsked(null);
-      else if (next !== 'picked') setScreen(next);
-    };
-    const failed = () => {
-      if (live) land({ phase: 'failed', reason: null, detail: null });
-    };
-    const read = async () => {
-      const result = await api.GET('/api/environments/{env_id}/folders', { params: { path: { env_id: envId } } });
-      if (result.error) throw toApiError(result.error, result.response.status);
-      if (!live) return;
-      const { folders, reason, detail } = result.data;
-      if (folders === null) land({ phase: 'failed', reason, detail });
-      else if (folders.length === 1) {
-        land('picked');
-        picked.current(env, folders[0]);
-      } else land({ phase: 'folders', folders });
-    };
-    const end = (outcome: PersonStart) => {
-      if (ended) return;
-      ended = true;
-      askAgain.current = null;
-      off();
-      if (outcome.state === 'running') read().catch(failed);
-      else if (outcome.status === 'stopped') land('stopped');
-      else land({ phase: 'failed', reason: outcome.reason, detail: null });
-    };
-    const off = addEventListener(ENDED, (data) => {
-      const outcome = data as PersonStart;
-      if (outcome.env_id !== envId || !live) return;
-      if (underWay) end(outcome);
-      else heard = outcome;
-    });
-    const ask = () => {
-      start({ path: { env_id: envId } }).then(
-        (answer) => {
-          if (!live) return;
-          if (answer.state === 'running' || answer.state === 'failed') end(answer);
-          else {
-            underWay = true;
-            if (heard !== null) end(heard);
-          }
-        },
-        () => {
-          if (!live || ended) return;
-          ended = true;
-          off();
-          failed();
-        },
-      );
-    };
-    askAgain.current = ask;
-    ask();
-    return () => {
-      live = false;
-      askAgain.current = null;
-      off();
-    };
+    const asking = new FolderAsk(asked.env, start, addEventListener, { setAsked, setScreen, picked, askAgain });
+    askAgain.current = () => asking.ask();
+    asking.ask();
+    return () => asking.stop();
   }, [asked, addEventListener, start]);
 
   // A stream that came up again may have missed the end.
