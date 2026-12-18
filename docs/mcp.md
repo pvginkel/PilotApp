@@ -829,7 +829,7 @@ services that inject; the suite's default settings set no URL, so other creates 
 `TestAScriptsCall` (`tests/pilot_mcp/server/test_server.py`) pins a script's lone `tools/call` as the
 transport admits it. The routes are `tests/api/pilot_work/test_pilot_work.py`, whose
 `test_the_surface_is_six_routes_outside_the_api` holds the blueprint's rules, and `tests/services/pilot_work_service/`, the brain's
-`tests/api/test_pilot_store.py`, whose `test_the_surface_is_twelve_routes_outside_the_api` holds
+`tests/api/pilot_store/test_pilot_store_asks.py`, whose `test_the_surface_is_twelve_routes_outside_the_api` holds
 its blueprint's rules, and `tests/services/pilot_store/`, each tool's served schema
 `STORE_SURFACE` in `tests/pilot_mcp/server/surface_store.py`, the scope
 `tests/services/test_session_scope.py` and each use's (`test_project_uses.py`, `test_job_use.py`, …), the effects `tests/services/test_effect_service.py`; the
