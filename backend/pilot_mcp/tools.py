@@ -5,7 +5,7 @@ its routes where the conversation stands (`PilotProjectsApi.get_response`).
 
 A tool's docstring is the description the session reads, and each parameter's
 is in its annotation: they are the surface, not commentary
-(`tests/pilot_mcp/test_server.py` pins them). The bearer a call to the first
+(`tests/pilot_mcp/server/` pins them). The bearer a call to the first
 two carries is the API's to resolve; a tool passes it on as it came, with the
 tool-use id Claude Code sends in the call's `_meta`, which the call's effect
 names, where it records one. A call to `pilot-projects` hands on its caller,

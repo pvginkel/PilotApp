@@ -68,7 +68,7 @@ outside its limits, before calling.
   did not answer (<error>)", `pilot-store` for the brain's.
 - **The surface** is what the session reads: each tool's description, its parameters' and its
   answer's, and the server's instructions, pinned word for word in
-  `backend/tests/pilot_mcp/test_server.py` (`WORK_SURFACE`, `WORK_INSTRUCTIONS`, `STORE_SURFACE`,
+  `backend/tests/pilot_mcp/server/` (`WORK_SURFACE`, `WORK_INSTRUCTIONS`, `STORE_SURFACE`,
   `STORE_INSTRUCTIONS`, `PROJECTS_SURFACE`, `PROJECTS_INSTRUCTIONS`). A change to them is a change
   to a contract ([`change-discipline.md`](change-discipline.md)).
 
@@ -811,7 +811,7 @@ The server is pinned in `backend/tests/pilot_mcp/`: a real MCP client drives the
 (`backend/tests/support/pilot_mcp.py`), its API calls answered by the test app's own routes in the
 test's session, and `test_main.py` runs `python -m pilot_mcp` as a process, with the projects
 surface's settings and without them. The projects surface is `TestTheProjectsSurface` and
-`TestTheProjectsDoor` in `test_server.py`, each tool's served schema and words `PROJECTS_SURFACE`
+`TestTheProjectsDoor` in `server/`, each tool's served schema and words `PROJECTS_SURFACE`
 there, and its tools `TestListProjects` to `TestDescribeData` in `tools/`, a held
 `get_response` on the API client's clock, the suite's `SteppedClock`
 (`backend/tests/support/pilot_mcp.py`), whose sleep takes no time, through the OIDC app's gate under a token the fake endpoint, `TokenEndpoint`,
@@ -826,12 +826,12 @@ and the tree's routes `tests/api/test_tree.py` and `tests/services/test_tree_rea
 `tests/services/test_pilot_server.py`, with the creates in `test_session_start_service.py` and
 `relay/`, whose `_services(..., mcp_url=)` and `_relay_service(..., mcp_url=)` build
 services that inject; the suite's default settings set no URL, so other creates carry neither.
-`TestAScriptsCall` (`tests/pilot_mcp/test_server.py`) pins a script's lone `tools/call` as the
+`TestAScriptsCall` (`tests/pilot_mcp/server/test_server.py`) pins a script's lone `tools/call` as the
 transport admits it. The routes are `tests/api/test_pilot_work.py`, whose
 `test_the_surface_is_six_routes_outside_the_api` holds the blueprint's rules, and `tests/services/pilot_work_service/`, the brain's
 `tests/api/test_pilot_store.py`, whose `test_the_surface_is_twelve_routes_outside_the_api` holds
 its blueprint's rules, and `tests/services/pilot_store/`, each tool's served schema
-`STORE_SURFACE` in `tests/pilot_mcp/test_server.py`, the scope
+`STORE_SURFACE` in `tests/pilot_mcp/server/surface_store.py`, the scope
 `tests/services/test_session_scope.py` and each use's (`test_project_uses.py`, `test_job_use.py`, …), the effects `tests/services/test_effect_service.py`; the
 copies `tests/engine/test_attachments.py`. The fake controller serves the file routes
 ([`controller.md`](controller.md)), and the record's testing routes `POST
