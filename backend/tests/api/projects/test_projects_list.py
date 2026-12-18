@@ -1,15 +1,29 @@
 """/api/projects: the project list, the archived projects and a project's head, as the signed-in person reads them (F1, F2, F3, D012)."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Environment, Item, Project, ProjectTransition, User
-from app.models.reference import SessionState, TransitionKind
+from app import models
+from app.models import (
+    Environment,
+    Item,
+    ProgressStep,
+    Project,
+    ProjectTransition,
+    User,
+)
+from app.models.reference import (
+    ProgressState,
+    SessionState,
+    TransitionKind,
+    WorkTrigger,
+)
 from app.services.container import ServiceContainer
 from tests.api.projects.support import (
     BASE_URL,
@@ -22,6 +36,22 @@ from tests.api.projects.support import (
 )
 from tests.support.estimates import listed, timed
 from tests.support.turns import turn_in_flight
+
+
+def _job(
+    container: ServiceContainer,
+    session: Session,
+    project: Project,
+    environment: Environment,
+    state: SessionState,
+) -> models.Session:
+    """A job of Pilot's in `state`, with its work item."""
+    run = _run(session, project, environment)
+    run.kind_code, run.state_code = "job", state
+    container.record_service().place_work(
+        project, run, "Deciding what is next", trigger=WorkTrigger.ITEM_DONE
+    )
+    return run
 
 
 @pytest.mark.usefixtures("person")
@@ -476,6 +506,7 @@ class TestGetProject:
                 }
             ],
             "running_work": [],
+            "stopped_work": [],
             "estimate": None,
             "open_items": 2,
             "autopilot_may_take": 0,
@@ -548,10 +579,15 @@ class TestGetProject:
                 "seq": work.seq,
                 "title": "Building the card page",
                 "environment": environment.name,
+                "state": "running",
+                "pilots_own": False,
                 "in_progress": [],
+                "steps_done": 0,
+                "steps_total": 0,
                 "eta": None,
             }
         ]
+        assert body["stopped_work"] == []
         assert body["open_items"] == 1
 
     def test_each_running_work_item_has_its_steps_in_progress_and_its_badge(
@@ -591,6 +627,75 @@ class TestGetProject:
             ),
             ("Fetching water", [], None),
         ]
+
+    def test_the_stopped_and_failed_work_items_wait_in_a_list_of_their_own(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: Session,
+        environment: Environment,
+    ) -> None:
+        """An entry of either list carries its session's state, whether it is
+        one of Pilot's jobs and its run's steps done and in total."""
+        camp = _make(container, name="Camp", environment_id=environment.id)
+        project = session.get_one(Project, camp)
+        tents = _running(container, session, camp, environment, "Pitching the tents")
+        held = _job(container, session, project, environment, SessionState.HELD)
+        fire = _running(container, session, camp, environment, "Laying the fire")
+        fire.state_code = SessionState.STOPPED
+        listed(session, fire.id, "code-writer", running=5, pending=2)
+        session.add(
+            ProgressStep(
+                work_id=fire.id,
+                code="done",
+                label="A step done",
+                position=4,
+                state_code=ProgressState.DONE,
+                started_at=datetime.now(UTC),
+                ended_at=datetime.now(UTC),
+            )
+        )
+        failed = _job(container, session, project, environment, SessionState.FAILED)
+        _sign_in(client)
+
+        body = client.get(f"{PROJECTS}/{camp}").get_json()
+
+        def entry(
+            run: models.Session, title: str, state: str, **fields: Any
+        ) -> dict[str, Any]:
+            return {
+                "id": str(run.id),
+                "seq": session.get_one(Item, run.id).seq,
+                "title": title,
+                "environment": environment.name,
+                "state": state,
+                "pilots_own": False,
+                "in_progress": [],
+                "steps_done": 0,
+                "steps_total": 0,
+                "eta": None,
+            } | fields
+
+        assert body["running_work"] == [
+            entry(tents, "Pitching the tents", "running"),
+            entry(held, "Deciding what is next", "held", pilots_own=True),
+        ]
+        assert body["stopped_work"] == [
+            entry(
+                fire,
+                "Laying the fire",
+                "stopped",
+                in_progress=["The step that runs"],
+                steps_done=1,
+                steps_total=4,
+            ),
+            entry(failed, "Deciding what is next", "failed", pilots_own=True),
+        ]
+        assert (body["status"], body["estimate"], body["open_items"]) == (
+            "running",
+            None,
+            2,
+        )
 
     def test_a_work_item_held_at_the_gate_has_no_environment(
         self,

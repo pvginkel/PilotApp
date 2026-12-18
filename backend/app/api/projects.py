@@ -28,6 +28,7 @@ from app.schemas.projects import (
     BadgeSchema,
     EtaSchema,
     FinishedWithSchema,
+    HeadWorkSchema,
     MemberSchema,
     PlanNoteSchema,
     PlanProgressSchema,
@@ -41,7 +42,6 @@ from app.schemas.projects import (
     ProjectListResponseSchema,
     ProjectLookupQuerySchema,
     ProjectTabSchema,
-    RunningWorkSchema,
     TransitionRequestSchema,
     WorkItemEstimateSchema,
 )
@@ -62,7 +62,12 @@ from app.services.chat_service import ChatService
 from app.services.container import ServiceContainer
 from app.services.draft_service import DraftService
 from app.services.people_service import PeopleService, initials
-from app.services.project_service import PlanProgress, ProjectHead, ProjectService
+from app.services.project_service import (
+    HeadWork,
+    PlanProgress,
+    ProjectHead,
+    ProjectService,
+)
 from app.services.step_estimate import WorkEstimate
 from app.services.timeline_service import TimelineService
 from app.services.tree_read_service import TreeReadService
@@ -119,6 +124,21 @@ def _eta(estimate: WorkEstimate | None) -> EtaSchema | None:
     return EtaSchema(line=estimate.line, kind=estimate.kind)
 
 
+def _head_work(work: HeadWork) -> HeadWorkSchema:
+    return HeadWorkSchema(
+        id=work.id,
+        seq=work.seq,
+        title=work.title,
+        environment=work.environment,
+        state=work.state,
+        pilots_own=work.pilots_own,
+        in_progress=list(work.in_progress),
+        steps_done=work.steps_done,
+        steps_total=work.steps_total,
+        eta=_eta(work.estimate),
+    )
+
+
 def _head(head: ProjectHead) -> dict[str, Any]:
     project = head.project
     return ProjectHeadSchema(
@@ -153,17 +173,8 @@ def _head(head: ProjectHead) -> dict[str, Any]:
             for step in head.steps
         ],
         notes=[_note(note, head.url) for note in head.notes],
-        running_work=[
-            RunningWorkSchema(
-                id=work.id,
-                seq=work.seq,
-                title=work.title,
-                environment=work.environment,
-                in_progress=list(work.in_progress),
-                eta=_eta(work.estimate),
-            )
-            for work in head.running_work
-        ],
+        running_work=[_head_work(work) for work in head.running_work],
+        stopped_work=[_head_work(work) for work in head.stopped_work],
         estimate=_project_estimate(head.estimate),
         open_items=head.open_items,
         autopilot_may_take=head.autopilot_may_take,

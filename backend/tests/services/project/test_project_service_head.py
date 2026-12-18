@@ -31,7 +31,7 @@ from app.schemas.projects import ProjectStatus
 from app.schemas.timeline_work import LongerThanUsual
 from app.services.container import ServiceContainer
 from app.services.project_draft import ADOPTED_REFUSAL
-from app.services.project_service import FinishedWith, PlanProgress, RunningWork
+from app.services.project_service import FinishedWith, HeadWork, PlanProgress
 from tests.services.project.support import (
     ADA,
     NEWCOMER,
@@ -311,12 +311,16 @@ class TestHead:
         head = container.project_service().head(ADA, made.id)
 
         assert head.running_work == tuple(
-            RunningWork(
+            HeadWork(
                 id=run.id,
                 seq=session.get_one(Item, run.id).seq,
                 title="Build the camp",
                 environment=environment.name,
+                state=run.state_code,
+                pilots_own=False,
                 in_progress=(),
+                steps_done=0,
+                steps_total=0,
                 estimate=None,
             )
             for run in running

@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from functools import cache
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, bindparam, or_, select
+from sqlalchemy import ColumnElement, ScalarSelect, Select, and_, bindparam, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased, defer
 
@@ -119,12 +119,24 @@ def waiting(reading: Reading) -> ColumnElement[bool]:
     owed: one a usage halt's hard stop stopped (DB 225, 269), or one whose
     turn died at the quota wall; never a wait (F27.5), nor a debrief's notice
     (F26.14)."""
-    form = (
-        select(ItemKind.form)
-        .where(ItemKind.code == Item.kind_code)
-        .correlate(Item)
-        .scalar_subquery()
+    return and_(
+        Item.done_at.is_(None),
+        or_(
+            and_(
+                _form() == PROSE,
+                Item.kind_code != OPENING,
+                or_(Item.kind_code != NOTICE, Item.urgent),
+                ~reading.pilots(),
+            ),
+            waiting_work(),
+        ),
     )
+
+
+def waiting_work() -> ColumnElement[bool]:
+    """The work items of F94.5's set, open or done: stopped or failed, a job
+    only until it is retried, and neither while its nudge is owed (DB 225,
+    269)."""
     state = (
         select(AgentSession.state_code)
         .where(AgentSession.id == Item.id)
@@ -143,17 +155,16 @@ def waiting(reading: Reading) -> ColumnElement[bool]:
         .correlate(Item)
         .exists()
     )
-    return and_(
-        Item.done_at.is_(None),
-        or_(
-            and_(
-                form == PROSE,
-                Item.kind_code != OPENING,
-                or_(Item.kind_code != NOTICE, Item.urgent),
-                ~reading.pilots(),
-            ),
-            and_(form == WORK, state.in_(_STOPPED), ~retried, ~owed),
-        ),
+    return and_(_form() == WORK, state.in_(_STOPPED), ~retried, ~owed)
+
+
+def _form() -> ScalarSelect[str]:
+    """The form of the correlated Item's kind."""
+    return (
+        select(ItemKind.form)
+        .where(ItemKind.code == Item.kind_code)
+        .correlate(Item)
+        .scalar_subquery()
     )
 
 

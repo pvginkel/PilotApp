@@ -18584,7 +18584,7 @@
           "running_work": {
             "description": "The work items whose session runs, starts or waits at the gate, in timeline order: those whose sessions Finish and Archive stop (F5.1)",
             "items": {
-              "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.RunningWorkSchema"
+              "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.HeadWorkSchema"
             },
             "title": "Running Work",
             "type": "array"
@@ -18603,6 +18603,14 @@
               }
             ],
             "description": "The project's status, one for every viewer (F141.1; DB 228): paused, or pausing while one of its sessions runs a turn; else running while a work item or a job runs, waiting_on_you while an open item waits on a member, waiting_on_event while a wait is open, done while every step of a plan is done, idle otherwise; null for a draft and a finished project"
+          },
+          "stopped_work": {
+            "description": "The open work items whose session stopped or failed and that wait on a person, in timeline order: a job of Pilot's until it is retried, and none while its nudge is owed, a usage halt's hard stop carrying it on (F94.5). One leaves the list once resumed, retried or closed; it reads the same to every caller, and `open_items` counts each",
+            "items": {
+              "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.HeadWorkSchema"
+            },
+            "title": "Stopped Work",
+            "type": "array"
           },
           "tasks": {
             "description": "The plan's steps, in order",
@@ -18659,6 +18667,7 @@
           "tasks",
           "notes",
           "running_work",
+          "stopped_work",
           "estimate",
           "open_items",
           "autopilot_may_take",
@@ -18721,6 +18730,121 @@
           "unattended"
         ],
         "title": "FinishedWithSchema",
+        "type": "object"
+      },
+      "ProjectHeadSchema.e86ccd6.HeadWorkSchema": {
+        "description": "A work item on a project's head: one whose session runs, starts or\nwaits at the gate, or one stopped or failed that waits on a person.",
+        "properties": {
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the environment its session runs in; null while the session has none, its start waiting at the gate",
+            "examples": [
+              "Recipe box 2"
+            ],
+            "title": "Environment"
+          },
+          "eta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.EtaSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its badge of the time it still takes; null where it shows none, as for one that does not run (F156.8)"
+          },
+          "id": {
+            "description": "The work item's id, its session's",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_progress": {
+            "description": "The labels of its run's steps in progress, in its list's order, as its progress button names them (F145.2)",
+            "examples": [
+              [
+                "Build the card page"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "In Progress",
+            "type": "array"
+          },
+          "pilots_own": {
+            "description": "Whether it is Pilot's own work, a background job in the store, as its timeline item's `work.pilots_own` reads it (F59.1); false for a worker's run",
+            "title": "Pilots Own",
+            "type": "boolean"
+          },
+          "seq": {
+            "description": "The work item's number on the project's timeline",
+            "examples": [
+              12
+            ],
+            "title": "Seq",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.SessionState",
+            "description": "Its session's state, as its timeline item's `work.state` reads it: `held`, `starting` or `running` in `running_work`, `stopped` or `failed` in `stopped_work`",
+            "examples": [
+              "running"
+            ]
+          },
+          "steps_done": {
+            "description": "The steps of its run's list that are done, of `steps_total` (F145.1); 0 while it has published none, and for a job",
+            "examples": [
+              2
+            ],
+            "title": "Steps Done",
+            "type": "integer"
+          },
+          "steps_total": {
+            "description": "The steps on its run's list, its timeline item's `work.progress`, in all; 0 while it has published none, and for a job, whose run publishes none",
+            "examples": [
+              5
+            ],
+            "title": "Steps Total",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The work item's title",
+            "examples": [
+              "Renaming the badge"
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "title",
+          "environment",
+          "state",
+          "pilots_own",
+          "in_progress",
+          "steps_done",
+          "steps_total",
+          "eta"
+        ],
+        "title": "HeadWorkSchema",
         "type": "object"
       },
       "ProjectHeadSchema.e86ccd6.LongerThanUsual": {
@@ -19066,88 +19190,18 @@
         "title": "RunFiguresSchema",
         "type": "object"
       },
-      "ProjectHeadSchema.e86ccd6.RunningWorkSchema": {
-        "description": "A work item whose session runs, starts or waits at the gate.",
-        "properties": {
-          "environment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name of the environment its session runs in; null while the session has none, its start waiting at the gate",
-            "examples": [
-              "Recipe box 2"
-            ],
-            "title": "Environment"
-          },
-          "eta": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.EtaSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its badge of the time it still takes; null where it shows none (F156.8)"
-          },
-          "id": {
-            "description": "The work item's id, its session's",
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "in_progress": {
-            "description": "The labels of its run's steps in progress, in its list's order, as its progress button names them (F145.2)",
-            "examples": [
-              [
-                "Build the card page"
-              ]
-            ],
-            "items": {
-              "type": "string"
-            },
-            "title": "In Progress",
-            "type": "array"
-          },
-          "seq": {
-            "description": "The work item's number on the project's timeline",
-            "examples": [
-              12
-            ],
-            "title": "Seq",
-            "type": "integer"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The work item's title",
-            "examples": [
-              "Renaming the badge"
-            ],
-            "title": "Title"
-          }
-        },
-        "required": [
-          "id",
-          "seq",
-          "title",
-          "environment",
-          "in_progress",
-          "eta"
+      "ProjectHeadSchema.e86ccd6.SessionState": {
+        "enum": [
+          "held",
+          "starting",
+          "running",
+          "idle",
+          "stopped",
+          "ended",
+          "failed"
         ],
-        "title": "RunningWorkSchema",
-        "type": "object"
+        "title": "SessionState",
+        "type": "string"
       },
       "ProjectHeadSchema.e86ccd6.StepFiguresSchema": {
         "description": "A running step's row of the figures a badge opens on hover or press\n(F156.13), read against the last timings of its kind that had ended when\nit began, so that they hold still while it runs (F156.5). Each time is\nin minutes as the table words it, computed by the server (F156.12).",

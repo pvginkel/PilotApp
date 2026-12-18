@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.engine.documents import OPENING
 from app.engine.permalinks import addressed, on_stage, project_link, read
@@ -41,8 +41,14 @@ from app.schemas.projects import ProjectStatus
 from app.services.auth_service import AuthContext
 from app.services.project_standing import StandingLayer
 from app.services.session_start_stops import STOPPABLE
+from app.services.start_gate import JOB_KIND
 from app.services.step_estimate import WorkEstimate, project_estimate
-from app.services.timeline_status import WAIT, Badge, waiting_on_a_member
+from app.services.timeline_status import (
+    WAIT,
+    Badge,
+    waiting_on_a_member,
+    waiting_work,
+)
 from app.services.working_on_reading import Reading
 
 
@@ -72,19 +78,40 @@ class PlanStep:
 
 
 @dataclass(frozen=True)
-class RunningWork:
-    """A work item whose Session Finish and Archive stop."""
+class HeadWork:
+    """A work item on the project's head: one whose Session Finish and
+    Archive stop, or one stopped or failed that waits on a person (F94.5)."""
 
     id: uuid.UUID
     seq: int
     title: str | None
     environment: str | None
     """Its Session's environment, by name; none while the Session has none."""
+    state: SessionState
+    """Its Session's state."""
+    pilots_own: bool
+    """Whether it is one of Pilot's jobs (F59.1)."""
     in_progress: tuple[str, ...]
     """The labels of its run's steps in progress, in its list's order, as its
     progress button names them (F145.2)."""
+    steps_done: int
+    steps_total: int
+    """The steps on its run's list, done and in all (F145.1): none while it
+    has published none, and for a job, whose run publishes none."""
     estimate: WorkEstimate | None
     """What its badge shows; none where it shows nothing (F156.8)."""
+
+
+@dataclass(frozen=True)
+class _Steps:
+    """A work item's list of steps, as its head entry counts it."""
+
+    in_progress: tuple[str, ...]
+    done: int
+    total: int
+
+
+_NO_STEPS = _Steps(in_progress=(), done=0, total=0)
 
 
 @dataclass(frozen=True)
@@ -108,7 +135,10 @@ class ProjectHead:
     progress: PlanProgress
     steps: tuple[PlanStep, ...]
     notes: tuple[PlanNote, ...]
-    running_work: tuple[RunningWork, ...]
+    running_work: tuple[HeadWork, ...]
+    stopped_work: tuple[HeadWork, ...]
+    """Its open work items stopped or failed that wait on a person, F94.5's
+    set: a work item is for no one, so they read the same to every caller."""
     estimate: WorkEstimate | None
     """The time its running work still takes, as its head shows it: one of
     `running_work`'s (F156.8)."""
@@ -285,18 +315,25 @@ class ProjectService(StandingLayer):
             .order_by(PlanNote.id)
         ):
             notes.setdefault(note.plan_task_id, []).append(note)
-        running = self.db.execute(
-            select(Item.id, Item.seq, Item.title, Environment.name.label("environment"))
+        work = self.db.execute(
+            select(
+                Item.id,
+                Item.seq,
+                Item.title,
+                Environment.name.label("environment"),
+                AgentSession.state_code,
+                (AgentSession.kind_code == JOB_KIND).label("pilots_own"),
+            )
             .join(AgentSession, AgentSession.id == Item.id)
             .outerjoin(Environment, Environment.id == AgentSession.environment_id)
             .where(
                 Item.project_id == project.id,
                 Item.done_at.is_(None),
-                AgentSession.state_code.in_(STOPPABLE),
+                or_(AgentSession.state_code.in_(STOPPABLE), waiting_work()),
             )
             .order_by(Item.seq)
         ).all()
-        running_ids = [row.id for row in running]
+        running_ids = [row.id for row in work if row.state_code in STOPPABLE]
         open_items = self.db.scalar(
             select(func.count())
             .select_from(Item)
@@ -313,18 +350,24 @@ class ProjectService(StandingLayer):
         progress = plan_progress(tasks)
         creation = self._creation(project)
         estimates = self.step_estimates.of(self.db, running_ids, datetime.now(UTC))
-        in_progress = self._in_progress(running_ids)
-        running_work = tuple(
-            RunningWork(
-                id=row.id,
-                seq=row.seq,
-                title=row.title,
-                environment=row.environment,
-                in_progress=in_progress.get(row.id, ()),
-                estimate=estimates.get(row.id),
+        lists = self._work_steps([row.id for row in work])
+        entries = []
+        for row in work:
+            listed = lists.get(row.id, _NO_STEPS)
+            entries.append(
+                HeadWork(
+                    id=row.id,
+                    seq=row.seq,
+                    title=row.title,
+                    environment=row.environment,
+                    state=row.state_code,
+                    pilots_own=row.pilots_own,
+                    in_progress=listed.in_progress,
+                    steps_done=listed.done,
+                    steps_total=listed.total,
+                    estimate=estimates.get(row.id),
+                )
             )
-            for row in running
-        )
         return ProjectHead(
             project=project,
             finished_with=self._finished_with(project),
@@ -340,7 +383,10 @@ class ProjectService(StandingLayer):
                 PlanStep(task, tuple(notes.get(task.task_id, []))) for task in tasks
             ),
             notes=tuple(notes.get(None, [])),
-            running_work=running_work,
+            running_work=tuple(entry for entry in entries if entry.state in STOPPABLE),
+            stopped_work=tuple(
+                entry for entry in entries if entry.state not in STOPPABLE
+            ),
             estimate=project_estimate(estimates.values()),
             open_items=open_items or 0,
             autopilot_may_take=may_take or 0,
@@ -348,24 +394,29 @@ class ProjectService(StandingLayer):
             url=project_link(self.base_url, project),
         )
 
-    def _in_progress(
-        self, work_ids: Sequence[uuid.UUID]
-    ) -> dict[uuid.UUID, tuple[str, ...]]:
-        """The labels of each work item's steps in progress, in its list's
-        order; a work item with none left out."""
+    def _work_steps(self, work_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, _Steps]:
+        """Each work item's list of steps: the labels of those in progress,
+        in its list's order, and the count of those done and of all; a work
+        item with none left out."""
         if not work_ids:
             return {}
-        labels: dict[uuid.UUID, list[str]] = {}
-        for work_id, label in self.db.execute(
-            select(ProgressStep.work_id, ProgressStep.label)
-            .where(
-                ProgressStep.work_id.in_(work_ids),
-                ProgressStep.state_code == ProgressState.ACTIVE,
-            )
+        listed: dict[uuid.UUID, list[tuple[str, ProgressState]]] = {}
+        for work_id, label, state in self.db.execute(
+            select(ProgressStep.work_id, ProgressStep.label, ProgressStep.state_code)
+            .where(ProgressStep.work_id.in_(work_ids))
             .order_by(ProgressStep.work_id, ProgressStep.position)
         ):
-            labels.setdefault(work_id, []).append(label)
-        return {work_id: tuple(each) for work_id, each in labels.items()}
+            listed.setdefault(work_id, []).append((label, state))
+        return {
+            work_id: _Steps(
+                in_progress=tuple(
+                    label for label, state in each if state is ProgressState.ACTIVE
+                ),
+                done=sum(state is ProgressState.DONE for _, state in each),
+                total=len(each),
+            )
+            for work_id, each in listed.items()
+        }
 
     def _finished_with(self, project: Project) -> FinishedWith | None:
         """The settings the project ran with as at its latest finish, read

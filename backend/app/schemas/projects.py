@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.models.reference import ProjectState, TaskStatus
+from app.models.reference import ProjectState, SessionState, TaskStatus
 from app.schemas.chats import ChatMessageRequestSchema
 from app.schemas.timeline_work import EstimateSchema
 
@@ -249,8 +249,9 @@ class EtaSchema(BaseModel):
     )
 
 
-class RunningWorkSchema(BaseModel):
-    """A work item whose session runs, starts or waits at the gate."""
+class HeadWorkSchema(BaseModel):
+    """A work item on a project's head: one whose session runs, starts or
+    waits at the gate, or one stopped or failed that waits on a person."""
 
     id: uuid.UUID = Field(description="The work item's id, its session's")
     seq: int = Field(
@@ -266,6 +267,21 @@ class RunningWorkSchema(BaseModel):
         ),
         examples=["Recipe box 2"],
     )
+    state: SessionState = Field(
+        description=(
+            "Its session's state, as its timeline item's `work.state` reads it: "
+            "`held`, `starting` or `running` in `running_work`, `stopped` or "
+            "`failed` in `stopped_work`"
+        ),
+        examples=["running"],
+    )
+    pilots_own: bool = Field(
+        description=(
+            "Whether it is Pilot's own work, a background job in the store, as "
+            "its timeline item's `work.pilots_own` reads it (F59.1); false for a "
+            "worker's run"
+        )
+    )
     in_progress: list[str] = Field(
         description=(
             "The labels of its run's steps in progress, in its list's order, as "
@@ -273,9 +289,25 @@ class RunningWorkSchema(BaseModel):
         ),
         examples=[["Build the card page"]],
     )
+    steps_done: int = Field(
+        description=(
+            "The steps of its run's list that are done, of `steps_total` "
+            "(F145.1); 0 while it has published none, and for a job"
+        ),
+        examples=[2],
+    )
+    steps_total: int = Field(
+        description=(
+            "The steps on its run's list, its timeline item's `work.progress`, "
+            "in all; 0 while it has published none, and for a job, whose run "
+            "publishes none"
+        ),
+        examples=[5],
+    )
     eta: EtaSchema | None = Field(
         description=(
-            "Its badge of the time it still takes; null where it shows none (F156.8)"
+            "Its badge of the time it still takes; null where it shows none, as "
+            "for one that does not run (F156.8)"
         )
     )
 
@@ -351,10 +383,20 @@ class ProjectHeadSchema(BaseModel):
     progress: PlanProgressSchema
     tasks: list[PlanTaskSchema] = Field(description="The plan's steps, in order")
     notes: list[PlanNoteSchema] = Field(description="The plan's own open notes")
-    running_work: list[RunningWorkSchema] = Field(
+    running_work: list[HeadWorkSchema] = Field(
         description=(
             "The work items whose session runs, starts or waits at the gate, in "
             "timeline order: those whose sessions Finish and Archive stop (F5.1)"
+        )
+    )
+    stopped_work: list[HeadWorkSchema] = Field(
+        description=(
+            "The open work items whose session stopped or failed and that wait "
+            "on a person, in timeline order: a job of Pilot's until it is "
+            "retried, and none while its nudge is owed, a usage halt's hard "
+            "stop carrying it on (F94.5). One leaves the list once resumed, "
+            "retried or closed; it reads the same to every caller, and "
+            "`open_items` counts each"
         )
     )
     estimate: ProjectEstimateSchema | None = Field(
