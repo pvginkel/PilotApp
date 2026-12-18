@@ -458,7 +458,7 @@ refusals, the waits, the outage, startup, Finish racing a read, the lock order),
 the retries, Undo, the outage, startup, Undo racing a write, the lock order),
 `test_refusal_waits.py`, `session_start/` (`TestContinueRun`, `TestRunContinuation`,
 `TestClarify`), `test_clarification_service.py` and `relay/test_relay_service_pass_end.py`
-(`TestClarificationRun`), `test_environment_service.py` (the binding) and
+(`TestClarificationRun`), `environment_service/` (the binding) and
 `test_project_event_service.py` (a second connection hears the release); and
 `backend/tests/engine/record/` (`TestRecordServiceRelease`,
 `TestRecordServiceRetryWriteBacks`, `TestResumeMessage`, `TestRecordServiceReleaseLocks`,
@@ -473,7 +473,7 @@ each move's own test (`TestHandedAt` in `session_start/test_session_start_servic
 (`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`session_start/test_session_start_stops_update.py`),
 `TestItemServiceTakeOver` (`item_service/test_item_service_take_over.py`) and `TestTakeOver` (`tests/api/test_items.py`);
 the refusals while Pilot works in `TestItemServiceWhilePilotWorks` and `TestWhilePilotWorks`; and
-the Cancel in `TestItemServiceCancel`, `TestCancel` and `test_environment_service.py`. Both
+the Cancel in `TestItemServiceCancel`, `TestCancel` and `environment_service/`. Both
 services take their waits as
 `refusal_wait_seconds` and `refusal_retry_seconds`, which the tests set small, a continuation's
 through the container's `write_back_service` (`_write_backs_waiting`), and `RoundsHandle`
