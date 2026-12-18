@@ -23,6 +23,11 @@ export function patchOpenChat(queryClient: QueryClient, chatId: string, patch: P
   patchQueryData<OpenChat>(queryClient, [KEY, chatId], (chat) => (chat === undefined ? undefined : { ...chat, ...patch }));
 }
 
+/** The chat as a write answered it, read now: the chat a new chat's first Send made. */
+export function knowOpenChat(queryClient: QueryClient, chat: OpenChat): void {
+  queryClient.setQueryData([KEY, chat.id], chat);
+}
+
 export function useOpenChat(chatId: string): { chat: OpenChat | undefined; failed: boolean } {
   const queryClient = useQueryClient();
   const { isConnected, addEventListener } = useSseContext();

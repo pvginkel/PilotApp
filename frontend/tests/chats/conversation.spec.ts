@@ -255,7 +255,8 @@ test.describe("A conversation of Chat's", () => {
     expect(await parts(view.lines)).toEqual(history);
     // Opened afresh, it reads the whole history from its first message.
     await chatScreen.open();
-    await expect(view.root).toHaveCount(0);
+    await expect(chatScreen.picker.root).toBeVisible();
+    await expect(view.messages).toHaveCount(0);
     await chatScreen.list.row(chat.id).click();
     await expect(view.replyEnds).toHaveCount(2);
     expect(await parts(view.lines)).toEqual(history);

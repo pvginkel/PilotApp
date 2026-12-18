@@ -77,11 +77,9 @@
   /* The two at the size the mockup's list head draws them (chat.css, `.cl-head .btn-icon .icon`). */
   .chats .cv-new .icon { width: 18px; height: 18px; }
 
-  /* The column, the timeline's width; a new chat's picker in it, 90 % of its text width, centred
-     both ways by its margins, so that a column shorter than it overflows at its foot alone. */
-  .chats .cv-feed { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-gutter: stable; }
-  .chats .cv-inner { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; max-width: var(--column); margin: 0 auto; padding: 20px 24px; }
-  .chats .cn { display: flex; flex-direction: column; align-items: center; width: 90%; margin: auto; }
+  /* A new chat's picker in the column (new-chat.tsx), 90 % of its text width, centred both ways by
+     its margins over the composer, so that a column shorter than it overflows at its foot alone. */
+  .chats .cn { flex: none; display: flex; flex-direction: column; align-items: center; width: 90%; margin: auto; }
 
   /* On a phone a view over the home: the head a view's, the arrow back at its left; the picker
      across the column at its top. */
@@ -90,7 +88,6 @@
     .chats .cv-new + .ek-open { margin-left: 4px; }
     .chats .cv-back { --h: 36px; flex: none; }
     .chats .cv-back .icon { width: 20px; height: 20px; }
-    .chats .cv-inner { padding: 12px; }
     .chats .cn { width: 100%; margin: 0 auto auto; }
   }
 }

@@ -268,7 +268,7 @@ class ChatListPage {
  * line a pick puts under it and that line's parts, or an open chat's title over its line, and on a
  * phone its arrow back, New chat and KubeCoder's icon; the picker's page form in its column, the
  * modal New chat opens, and the Environments popup KubeCoder's icon opens; an open chat's
- * transcript in its column, in the project chat's forms (`chat`).
+ * transcript in its column, in the project chat's forms, or a new chat's, and its composer (`chat`).
  */
 export class ChatScreenPage {
   readonly root: Locator;
@@ -291,7 +291,7 @@ export class ChatScreenPage {
   /** The picker's modal, New chat's. */
   readonly modal: EnvPickerPage;
   readonly popup: EnvPopupPage;
-  /** The open chat's transcript. */
+  /** The column: the open chat's transcript, or a new chat's, and its composer. */
   readonly chat: ChatPage;
 
   constructor(private readonly page: Page) {

@@ -14,6 +14,11 @@
  * Its use gives the key its words and its stand-ins are kept by, the send and the stop, the model
  * and effort, and the party, whom the field and Stop name. It lies over the chat's foot with no
  * divider, the chat scrolling under its frosted glass (mockup M3; `ChatColumn`, panel.css).
+ *
+ * Its box takes a use's menu at the foot's left (F184.6), and stands disabled whole where its use
+ * has nowhere to send to (F179.2): the field taking no text and no focus, the menu and Send
+ * disabled, Send's tooltip saying why, the box on the muted tint, its hint and the model and effort
+ * faded.
  */
 
 import type { MouseEvent, ReactNode, RefObject } from 'react';
@@ -121,6 +126,10 @@ interface ComposerBoxProps {
   disabled?: boolean;
   /** Stop in Send's place, while the party answers. */
   stop?: { pending: boolean; onStop: () => void } | null;
+  /** Nowhere to send to: the box disabled whole, Send's tooltip these words. */
+  off?: string;
+  /** The use's menu, at the foot's left, which its use disables with the box. */
+  menu?: ReactNode;
   /** What stands over the field. */
   children?: ReactNode;
 }
@@ -138,8 +147,11 @@ export function ComposerBox({
   waiting = false,
   disabled = false,
   stop = null,
+  off,
+  menu,
   children,
 }: ComposerBoxProps) {
+  const nowhere = off !== undefined;
   return (
     <div className="composer" data-testid="chat.composer">
       {/* In the timeline's column as the transcript is, its glass the column's width. */}
@@ -151,7 +163,7 @@ export function ComposerBox({
           <b />
         </div>
         {children}
-        <div className="composer-box" data-testid="chat.composer.box">
+        <div className={cn('composer-box', nowhere && 'off')} aria-disabled={nowhere || undefined} data-testid="chat.composer.box">
           <ChatField
             ref={field}
             value={text}
@@ -159,7 +171,7 @@ export function ComposerBox({
             onSend={onSend}
             label={party.field}
             placeholder={HINT}
-            disabled={disabled}
+            disabled={disabled || nowhere}
             readOnly={waiting}
             testId="chat.composer.field"
           />
@@ -167,6 +179,7 @@ export function ComposerBox({
             {HINT} <PilotIcon salute />
           </div>
           <div className="composer-foot" data-testid="chat.composer.foot">
+            {menu}
             <span
               className="composer-run"
               title={runsOn === undefined ? undefined : 'The model and effort of your next message'}
@@ -191,10 +204,10 @@ export function ComposerBox({
               <button
                 type="button"
                 className="btn btn-primary btn-icon composer-btn"
-                disabled={!sendable}
+                disabled={!sendable || nowhere}
                 onMouseDown={keepFocus}
                 onClick={onSend}
-                title="Send (Ctrl+Enter)"
+                title={off ?? 'Send (Ctrl+Enter)'}
                 aria-label="Send"
                 data-testid="chat.composer.send"
               >

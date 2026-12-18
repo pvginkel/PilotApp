@@ -13,8 +13,9 @@
  * turns. Whose face answers: Claude in a chat in an environment, its replies closing on Claude's
  * mark, Pilot in a chat with Pilot, on Pilot's avatar (F181.7). Every viewer streams it, another
  * person's message and the reply to it coming to them as to the sender, and the column sticks to
- * its end while a reply grows (use-sticky-bottom.ts). Nothing stands in it until the chat and its
- * transcript are first read, and "The chat did not load." while the latest read of either failed.
+ * its end while a reply grows (use-sticky-bottom.ts). Nothing but this page's messages on their way
+ * stands in it until the chat and its transcript are first read, a new chat's first among them
+ * (new-chat.tsx), and "The chat did not load." while the latest read of either failed.
  *
  * Its composer (`ChatComposer`, F178.6) lies over the column's foot once the chat is read. A
  * message sent from it stands at the transcript's end from its Send, in the latest run while that
@@ -95,8 +96,10 @@ export function ChatConversation({ chatId }: { chatId: string }) {
         <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
           The chat did not load.
         </p>
+      ) : chat !== undefined && transcript.read ? (
+        <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />
       ) : (
-        chat !== undefined && transcript.read && <Runs chat={chat} transcript={transcript} people={people} standIns={standIns} />
+        <StandIns standIns={standIns} people={people} after={null} />
       )}
     </ChatColumn>
   );

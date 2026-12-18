@@ -4,13 +4,15 @@
  * the start"), with no `…` menu. Its message goes to the chat whoever started it, a stopped chat's
  * resuming it (F180.3). While its party answers Stop stands in Send's place in every viewer's
  * composer, whoever sent the message (F182.11); the field takes typing meanwhile, and nothing is
- * sent until the answer ends. Its words are kept by the chat (use-chat-acts.ts).
+ * sent until the answer ends. Its words are kept by the chat (use-chat-acts.ts). Drawn for the chat
+ * a new chat's first Send made, it takes the focus from that field.
  */
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { focusField } from '@/components/chat/chat-field';
 import { Composer } from '@/components/chat/composer';
 import { CLAUDE, PILOT } from '@/components/chat/party';
-import { chatComposerKey, useChatSend, useChatStop } from '@/hooks/use-chat-acts';
+import { chatComposerKey, focusAsked, useChatSend, useChatStop } from '@/hooks/use-chat-acts';
 import type { OpenChat } from '@/hooks/use-open-chat';
 
 interface ChatComposerProps {
@@ -23,6 +25,9 @@ export function ChatComposer({ chat, onSent }: ChatComposerProps) {
   const sending = useChatSend(chat.id);
   const stopping = useChatStop(chat.id);
   const field = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusAsked(chat.id)) focusField(field.current!);
+  }, [chat.id]);
   return (
     <Composer
       chatKey={chatComposerKey(chat.id)}

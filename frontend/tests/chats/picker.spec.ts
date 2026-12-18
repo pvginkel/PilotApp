@@ -66,7 +66,7 @@ test.describe("A new chat's page", () => {
     await expect(picker.managed).toContainText('Managed environments');
 
     // 90 % of the column's text width, 560 px high, centred across the column.
-    const column = await box(chatScreen.conversation.locator('.cv-inner'));
+    const column = await box(chatScreen.chat.root.getByTestId('chat'));
     const frame = await box(picker.root);
     expect(frame.height).toBe(560);
     expect(Math.abs(frame.width - (column.width - 48) * 0.9)).toBeLessThan(1);
@@ -155,11 +155,11 @@ test.describe("A new chat's page", () => {
     await chatScreen.list.newChat.click();
     await expect(modal.root).toHaveCount(0);
 
-    // A press outside it closes it and does what it does: on the page form's swap row, under it.
+    // A press outside it closes it and does what it does: on the list's find field, which takes the focus.
     await chatScreen.list.newChat.click();
-    await chatScreen.picker.managed.click();
+    await chatScreen.list.find.click();
     await expect(modal.root).toHaveCount(0);
-    await expect(chatScreen.picker.title).toHaveText('Managed environments');
+    await expect(chatScreen.list.find).toBeFocused();
 
     // Closed but by a pick, it changed nothing.
     await chatScreen.picker.find.fill('kept');
@@ -428,7 +428,7 @@ test.describe("A new chat's page on a phone", () => {
 
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.back).toBeVisible();
-    const column = await box(chatScreen.conversation.locator('.cv-inner'));
+    const column = await box(chatScreen.chat.root.getByTestId('chat'));
     const frame = await box(chatScreen.picker.root);
     expect(Math.abs(frame.width - (column.width - 24))).toBeLessThan(1);
     expect(frame.y).toBeGreaterThan((await box(chatScreen.head)).y);

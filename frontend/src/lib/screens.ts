@@ -40,3 +40,6 @@ export function chatNamed(hash: string): string | null {
 export function chatHref(href: string, chatId: string): string {
   return `${href.slice(0, href.length - hashOf(href).length)}${CHAT}${chatId}`;
 }
+
+/** A new chat's address at the app's path in `href`, `#chat/new`. */
+export const newChatHref = (href: string): string => chatHref(href, NEW);

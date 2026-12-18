@@ -12,8 +12,9 @@ import { waitTestEvent } from '../helpers';
  * before its record shows (R21); and over the transcript's foot the
  * composer (F44) and its glass: its box, the field over a foot (F44.2); the field, its words and
  * its chips, each the link of a thing of Pilot's, with its name and its cross (F44.1); the hint
- * over the empty field; at the foot's right the model and effort and Send or Stop in its place; and
- * why an archived project's takes no message. The tab
+ * over the empty field; at the foot's right the model and effort and Send or Stop in its place; on
+ * a new chat of Chat's, at the foot's left, the `…` menu of the model and the effort; and why an
+ * archived project's takes no message. The tab
  * carries the unread dot (F43). A draft's definition chat is the same, standing in the timeline's place (`feed`, F46.1),
  * its empty state "Tell Pilot what to manage" (F113) and no tab, and at its end, once the project
  * can be created, Create project's box, its button and its line (F48; D119). A chat of Chat's is
@@ -67,6 +68,11 @@ export class ChatPage {
   readonly chipRemoves: Locator;
   readonly send: Locator;
   readonly stop: Locator;
+  /** A new chat's `…` at the foot's left, and the menu it opens: its model's and its effort's radio items, each its value in `data-value`. */
+  readonly menuButton: Locator;
+  readonly menu: Locator;
+  readonly models: Locator;
+  readonly efforts: Locator;
   readonly archived: Locator;
   readonly createReady: Locator;
   readonly createButton: Locator;
@@ -122,6 +128,10 @@ export class ChatPage {
     this.chipRemoves = this.chips.getByTestId('chat.composer.chip.remove');
     this.send = this.composer.getByTestId('chat.composer.send');
     this.stop = this.composer.getByTestId('chat.composer.stop');
+    this.menuButton = this.foot.getByTestId('chat.composer.menu.button');
+    this.menu = this.composer.getByTestId('chat.composer.menu');
+    this.models = this.menu.getByTestId('chat.composer.menu.model.item');
+    this.efforts = this.menu.getByTestId('chat.composer.menu.effort.item');
     this.archived = this.composer.getByTestId('chat.composer.archived');
     this.createReady = this.root.getByTestId('project.create-ready');
     this.createButton = this.createReady.getByTestId('project.create');
@@ -184,13 +194,13 @@ export class ChatPage {
     await done;
   }
 
-  /** The server's next answer taking the composer's `send` or `stop`, or the chat marked seen at its end (`read`), as the browser has it. */
-  acted(act: 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
+  /** The server's next answer taking the composer's `send` or `stop`, a new chat's first Send (`start`), or the chat marked seen at its end (`read`), as the browser has it. */
+  acted(act: 'start' | 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
     return waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === `${this.forms}.${act}` && event.phase === 'success');
   }
 
-  /** The server's next refusal of the composer's `send` or `stop`, or of the chat's mark seen (`read`), as the browser has it. */
-  refused(act: 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
+  /** The server's next refusal of the composer's `send` or `stop`, of a new chat's first Send (`start`), or of the chat's mark seen (`read`), as the browser has it. */
+  refused(act: 'start' | 'send' | 'stop' | 'read'): Promise<FormTestEvent> {
     return waitTestEvent<FormTestEvent>(this.page, 'form', (event) => event.formId === `${this.forms}.${act}` && event.phase === 'error');
   }
 
