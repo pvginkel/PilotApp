@@ -107,8 +107,11 @@ class EnvironmentStartFailed(ExternalServiceException):
     """The controller refused the start, or the environment settled other than
     `running`: a session start fails on it (F125)."""
 
-    def __init__(self, env_id: str, cause: str) -> None:
+    def __init__(self, env_id: str, cause: str, *, words: str = "") -> None:
+        """`words` are the controller's alone for it (F183.4): a refusal's
+        title, the newest error issue's; empty where it gave none."""
         self.env_id = env_id
+        self.words = words
         super().__init__(f"start environment {env_id}", cause)
 
 
@@ -508,12 +511,14 @@ class ClaimedStart(StartUse):
 
     def refused(self, env_id: str, problem: ControllerProblem) -> Exception:
         return EnvironmentStartFailed(
-            env_id, f"the controller refused it: {problem.title}"
+            env_id, f"the controller refused it: {problem.title}", words=problem.title
         )
 
     def reset_refused(self, env_id: str, problem: ControllerProblem) -> Exception:
         return EnvironmentStartFailed(
-            env_id, f"the controller refused its reset: {problem.title}"
+            env_id,
+            f"the controller refused its reset: {problem.title}",
+            words=problem.title,
         )
 
     def stop_failed(self, env_id: str, stopped: ControllerEnvironment) -> Exception:
@@ -522,7 +527,19 @@ class ClaimedStart(StartUse):
         )
 
     def failed(self, env_id: str, settled: ControllerEnvironment) -> Exception:
-        return EnvironmentStartFailed(env_id, f"it settled {settled.status}")
+        return EnvironmentStartFailed(
+            env_id,
+            f"it settled {settled.status}",
+            words=newest_error(settled) or "",
+        )
+
+
+def newest_error(environment: ControllerEnvironment) -> str | None:
+    """The title of the environment's newest error issue; None where it has
+    none."""
+    errors = [issue for issue in environment.issues if issue.severity == "error"]
+    # The list is in the order KubeCoder recorded each: the last is the newest.
+    return errors[-1].title if errors else None
 
 
 def lock_environment(db: Session, env_id: str) -> Environment:

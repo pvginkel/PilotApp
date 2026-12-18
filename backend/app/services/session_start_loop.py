@@ -25,7 +25,8 @@ from app.services.controller_shapes import (
     HeadlessCreateRequest,
     SessionSnapshot,
 )
-from app.services.environment_person_start import PersonStartFailed
+from app.services.environment_person_start import FAILED, PersonStartFailed
+from app.services.environment_service import EnvironmentStartFailed
 from app.services.environment_store import NO_STORE
 from app.services.relay_send import SESSION_GONE
 from app.services.session_record_service import read_records
@@ -183,6 +184,7 @@ class StartLoopLayer(HeldLayer):
                     str(error),
                     recorded=False,
                     refusal=_refusal(error),
+                    words=_words(error),
                 )
             return None
         if lost is None:
@@ -236,6 +238,7 @@ class StartLoopLayer(HeldLayer):
                     str(error),
                     recorded=False,
                     refusal=_refusal(error),
+                    words=_words(error),
                 )
             return None
         if created is not None:
@@ -663,6 +666,19 @@ def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending 
 def _refusal(error: ExternalServiceException) -> ControllerProblem | None:
     """The controller's refusal a start's failure is, where it is one."""
     return error if isinstance(error, ControllerProblem) else None
+
+
+def _words(error: ExternalServiceException) -> str:
+    """The controller's words alone for a start's failure (F183.4): the
+    environment start's reason, a refusal's title; empty where it gave
+    none."""
+    if isinstance(error, PersonStartFailed):
+        return "" if error.reason == FAILED else error.reason
+    if isinstance(error, EnvironmentStartFailed):
+        return error.words
+    if isinstance(error, ControllerProblem):
+        return error.title
+    return ""
 
 
 def _carried(db: Session, session_id: uuid.UUID) -> list[uuid.UUID]:

@@ -196,6 +196,7 @@ class JobUse(SessionUse):
         self,
         db: Session,
         session: AgentSession,
+        reason: str,
         refusal: ControllerProblem | None,
     ) -> FollowUp:
         """Its run's end (`_run_ended`): its first turn's start failed, or its

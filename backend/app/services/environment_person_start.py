@@ -70,6 +70,7 @@ from app.services.environment_service import (
     StartUse,
     holding_there,
     in_use_now,
+    newest_error,
 )
 from app.services.every_person import tell_every_person
 from app.services.sse_connection_manager import SSEConnectionManager
@@ -384,9 +385,7 @@ def _came_to_rest(env_id: str, environment: ControllerEnvironment) -> PersonStar
     """The failure of a bring-up that came to rest other than `running`."""
     if environment.status == "deleting":
         return PersonStartFailed(env_id, DELETED, status=environment.status)
-    errors = [issue for issue in environment.issues if issue.severity == "error"]
-    # The list is in the order KubeCoder recorded each: the last is the newest.
-    reason = errors[-1].title if errors else FAILED
+    reason = newest_error(environment) or FAILED
     return PersonStartFailed(env_id, reason, status=environment.status)
 
 

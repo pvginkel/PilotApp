@@ -48,7 +48,8 @@ it to another of its repository (`StandaloneChatService.bind`). A restart
 under a turn closes nothing: the relay carries the turn on in a new
 controller session once the environment is back, as it carries a project
 chat's (DB 675). A failed start closes it in the failure's transaction, at
-its failed Turn's end, that Turn failed with the start's reason (F180.4); and
+its failed Turn's end, that Turn and the failure's record saying the
+controller's words alone, none where it gave none (F180.4, F183.4); and
 a person's Stop before its Session came up closes it at the stopped Turn's
 end (`StandaloneChatService.stop`; F180.1). Those two end in their Turn and
 write no close's record: the chat shows no divider for them. A start whose
@@ -82,7 +83,7 @@ from app.schemas.standalone_chats import (
 from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
 from app.services.controller_shapes import ControllerProblem, ControllerProblemType
-from app.services.environment_person_start import DELETED
+from app.services.environment_person_start import DELETED, FAILED
 from app.services.every_person import tell_every_person
 from app.services.session_scope import reading_scope
 from app.services.session_use import (
@@ -171,21 +172,31 @@ class StandaloneChatUse(SessionUse):
         """Its chat's row (`lock_chat`)."""
         lock_chat(db, run_chat_id(db, session.id))
 
+    def start_reason(self, reason: str, words: str) -> str:
+        """The controller's words alone, empty where it gave none, so that
+        the turn reads failed with no reason (F180.4, F183.4)."""
+        return words
+
     def start_failed(
         self,
         db: Session,
         session: AgentSession,
+        reason: str,
         refusal: ControllerProblem | None,
     ) -> None:
         """Its run closed at its failed Turn's end, that Turn failed with the
-        start's reason where its send wrote none (DB 675; F180.4). A create
+        start's reason, `start_reason`'s, or "Failed" where the controller
+        gave no words, where its send wrote none (DB 675; F180.4, F183.4). A
+        create
         KubeCoder refused `422 validation-error` binds its chat back
         (`_bind_back`; DB 676): the create of a chat in an environment is
         unboxed and sets no `env`, so KubeCoder refuses it so for its folder
         missing from the environment alone."""
         turn = _latest_turn(db, session.id)
         if turn.error is None:
-            turn.error = session.error
+            # Its error is what marks it failed, and an empty one is written
+            # as none.
+            turn.error = reason or FAILED
         # The failure ended the Turn.
         assert turn.ended_at is not None
         close_run(self._container, db, session.id, turn.ended_at)

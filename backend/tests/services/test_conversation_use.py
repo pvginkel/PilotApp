@@ -109,7 +109,7 @@ class TestItsStart:
 
         assert (
             ConversationUse(container).sides(session, run),
-            ConversationUse(container).start_failed(session, run, None),
+            ConversationUse(container).start_failed(session, run, "Failed", None),
         ) == (
             None,
             None,

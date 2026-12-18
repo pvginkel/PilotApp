@@ -105,8 +105,8 @@ class TestWhatAUseLeavesOut:
     """A use that answers its kind, its gate, where it starts and its scope
     alone, as a use on no project does: no pause and no slot hold it, the
     pool places it nowhere, its release locks nothing first, it writes no
-    brief, a move of it hands no Block, its failed start asks for nothing,
-    and the report of its environment stopped reaches none of its Sessions
+    brief, a move of it hands no Block, its failed start says its sentence
+    and asks for nothing, and the report of its environment stopped reaches none of its Sessions
     between their turns (F184.7)."""
 
     def test_the_shared_steps_find_no_project_in_its_answers(
@@ -124,7 +124,8 @@ class TestWhatAUseLeavesOut:
         assert probe_use.filled(session, run, slots) is None
         assert probe_use.pool(session, run) is None
         assert probe_use.sides(session, run) is None
-        assert probe_use.start_failed(session, run, None) is None
+        assert probe_use.start_failed(session, run, "Failed", None) is None
+        assert probe_use.start_reason("The sentence", "words") == "The sentence"
         assert probe_use.stop_reaches() is None
         assert (
             session.scalars(select(Turn).where(Turn.session_id == run.id)).all() == []

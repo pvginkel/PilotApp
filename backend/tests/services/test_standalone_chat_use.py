@@ -362,6 +362,15 @@ class TestWhatItTells:
         assert _told() == []
 
 
+POD_FAILED = "The environment's pod cannot start"
+
+SENTENCE = (
+    "Cannot start environment example-camp-1a2b3c for a person because "
+    f"external service failed: {POD_FAILED}"
+)
+"""The session start's sentence for an environment's start that failed."""
+
+
 class TestAFailedStart:
     """A turn that cannot start ends as a failed Turn with its reason, and
     closes its run at that Turn's end (DB 675; F180.4)."""
@@ -371,13 +380,13 @@ class TestAFailedStart:
     ) -> None:
         run = _run(session, state=SessionState.FAILED)
         turn = _turn(session, run)
-        run.error = "The environment's pod cannot start"
+        run.error = SENTENCE
         session.flush()
 
-        follows = _use(container).start_failed(session, run, None)
+        follows = _use(container).start_failed(session, run, POD_FAILED, None)
 
         assert follows is None
-        assert turn.error == "The environment's pod cannot start"
+        assert turn.error == POD_FAILED
         assert _closed_at(session, run) == turn.ended_at
         assert _told() == [(_chat(session, run).id, "closed")]
 
@@ -389,9 +398,32 @@ class TestAFailedStart:
         run.error = "the controller refused the message"
         session.flush()
 
-        _use(container).start_failed(session, run, None)
+        _use(container).start_failed(session, run, "Failed", None)
 
         assert turn.error == "the controller refused the message"
+
+    def test_with_no_words_its_turn_fails_failed(
+        self, container: ServiceContainer, session: DbSession
+    ) -> None:
+        """F183.4: "Failed" alone where the controller gave none."""
+        run = _run(session, state=SessionState.FAILED)
+        turn = _turn(session, run)
+        run.error = SENTENCE
+        session.flush()
+
+        _use(container).start_failed(session, run, "", None)
+
+        assert turn.error == "Failed"
+
+    def test_its_record_says_the_controllers_words_alone(
+        self, container: ServiceContainer
+    ) -> None:
+        """F183.4: none where the controller gave none, the turn reading
+        "· Failed" alone."""
+        use = _use(container)
+
+        assert use.start_reason(SENTENCE, POD_FAILED) == POD_FAILED
+        assert use.start_reason(SENTENCE, "") == ""
 
 
 class TestItsClose:

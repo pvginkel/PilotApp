@@ -401,31 +401,37 @@ class HeldLayer:
         *,
         recorded: bool,
         refusal: ControllerProblem | None = None,
+        words: str = "",
     ) -> None:
         """The Session `failed` with `reason`, the Turn `turn_id` its start
         sends ended, and a `server` record saying so unless that Turn's failed
-        send `recorded` one. Then its environment is handed to the shutdown
-        timer (`_hand_to_timer`), and a work item's slot opens once this
-        commits. A Block the failure leaves to a person is handed at it
+        send `recorded` one, in its use's words, of `reason` and the
+        controller's words alone, `words`, empty where it gave none
+        (`SessionUse.start_reason`). Then its environment is handed to the
+        shutdown timer (`_hand_to_timer`), and a work item's slot opens once
+        this commits. A Block the failure leaves to a person is handed at it
         (`SessionUse.sides`). Its use writes what the failure owes, told of
-        the controller's `refusal` that failed it, where one did, and what it
-        has follow the failure runs on a loop of its own once this commits
-        (`SessionUse.start_failed`). A
+        what its record says and of the controller's `refusal` that failed
+        it, where one did, and what it has follow the failure runs on a loop
+        of its own once this commits (`SessionUse.start_failed`). A
         Session no longer `starting` to send that Turn is left as it is. The
         rows its use takes before its Session's are held first, a project's
         row shared (the lock order, `SessionRecordService.lock_ahead`)."""
         records = self._records(db)
         records.lock_ahead(session_id)
-        if not _sends(db, records.lock_session(session_id), turn_id):
+        session = records.lock_session(session_id)
+        if not _sends(db, session, turn_id):
             return
+        use = self._uses().of(session)
+        said = reason
         if not recorded:
+            said = use.start_reason(reason, words)
             records.append(
                 session_id,
                 RecordKind.SERVER,
-                payload={"type": START_FAILED, "reason": reason},
+                payload={"type": START_FAILED, "reason": said},
             )
         session = records.lock_session(session_id)
-        use = self._uses().of(session)
         handing = use.sides(db, session)
         turn = _latest_turn(db, session_id)
         if turn.ended_at is None:
@@ -439,7 +445,7 @@ class HeldLayer:
         self._moved(db, session, state=True)
         self._hand_to_timer(db, session)
         self._slots.left(session, SessionState.STARTING, use.gate(db, session))
-        follow_up = use.start_failed(db, session, refusal)
+        follow_up = use.start_failed(db, session, said, refusal)
         if follow_up is not None:
             after_commit(_StartFailed(self, session_id, follow_up))
         logger.warning("Session %s failed to start: %s", session_id, reason)

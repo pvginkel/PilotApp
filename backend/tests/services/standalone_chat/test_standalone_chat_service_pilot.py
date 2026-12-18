@@ -19,9 +19,11 @@ from app.models.reference import (
     StandaloneChatKind,
 )
 from app.services.chat_close_service import ChatCloseService
+from app.services.fake_controller_records import Issue
 from app.services.container import ServiceContainer
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_service import RelayService
+from app.services.session_start_held import START_FAILED
 from app.services.session_start_service import SessionStartService
 from app.services.standalone_chat_service import StandaloneChatService
 from app.services.standalone_chat_title import StandaloneChatTitles
@@ -30,6 +32,7 @@ from tests.services.standalone_chat.support import (
     ASKED,
     ENV,
     ENV_NAME,
+    POD_FAILED,
     STORE_ROOT,
     THREAD,
     _answered,
@@ -43,6 +46,7 @@ from tests.services.standalone_chat.support import (
     _first,
     _idle,
     _in_the_fleet,
+    _last,
     _read,
     _title,
     _to_pilot,
@@ -273,6 +277,28 @@ class TestChatWithPilot:
         ]
         assert fake.sent == [turn.message]
         assert run.token_hash != unheld_token_hash()
+
+    def test_a_store_that_cannot_start_fails_its_turn_in_the_controllers_words(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+        the_store: Environment,
+    ) -> None:
+        """F180.4, F183.4: the title of the store's newest error issue."""
+        fake.settle_starts(
+            the_store.id, "error", Issue(severity="error", title=POD_FAILED)
+        )
+        turn = _to_pilot(chats, person)
+        clear_after_commit_callbacks()
+
+        run = _up(services, session, turn.session_id)
+
+        assert run.state_code == SessionState.FAILED
+        assert session.get_one(Turn, turn.id).error == POD_FAILED
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": POD_FAILED}
 
     def test_anyone_sends_in_it(
         self,

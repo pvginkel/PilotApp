@@ -23,6 +23,7 @@ from app.models.reference import (
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_shapes import ControllerUnreachable
+from app.services.environment_person_start import FAILED
 from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_start_held import START_FAILED
@@ -560,8 +561,8 @@ class TestTheResume:
         run = _up(services, session, turn.session_id)
 
         assert run.state_code == SessionState.FAILED
-        error = session.get_one(Turn, turn.id).error
-        assert error is not None and NO_FOLDER in error
+        assert session.get_one(Turn, turn.id).error == NO_FOLDER
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": NO_FOLDER}
         assert _closed_at(session, run.id) is not None
         assert [body.get("resume") for body in fake.create_bodies] == [THREAD]
 
@@ -670,11 +671,35 @@ class TestATurnThatCannotStart:
 
         failed = session.get_one(Turn, turn.id)
         assert run.state_code == SessionState.FAILED
-        assert failed.error is not None and POD_FAILED in failed.error
-        assert (failed.words, failed.ended_at) == (WORDS, run.turn_ended_at)
+        assert (failed.error, failed.words) == (POD_FAILED, WORDS)
+        assert failed.ended_at == run.turn_ended_at
         assert _closed_at(session, run.id) == failed.ended_at
-        assert _last(session, run.id)["type"] == START_FAILED
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": POD_FAILED}
         assert session.get(StandaloneChat, chat_id) is not None
+
+    def test_a_start_the_controller_gives_no_words_for_fails_it_with_none(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        person: User,
+    ) -> None:
+        """F183.4: an environment that settles in error with no error issue.
+        Its record says nothing, so the turn reads "· Failed" alone; its Turn
+        failed, "Failed"; the Session keeps the start's sentence."""
+        fake.settle_starts(ENV, "error")
+        turn = _first(chats, person)
+        clear_after_commit_callbacks()
+
+        run = _up(services, session, turn.session_id)
+
+        assert run.state_code == SessionState.FAILED
+        assert session.get_one(Turn, turn.id).error == FAILED
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": ""}
+        assert run.error is not None and run.error.startswith(
+            f"Cannot start environment {ENV}"
+        )
 
     def test_a_create_kubecoder_refuses_fails_it_with_kubecoders_reason(
         self,
@@ -694,8 +719,8 @@ class TestATurnThatCannotStart:
 
         run = _up(services, session, turn.session_id)
 
-        error = session.get_one(Turn, turn.id).error
-        assert error is not None and NO_FOLDER in error
+        assert session.get_one(Turn, turn.id).error == NO_FOLDER
+        assert _last(session, run.id) == {"type": START_FAILED, "reason": NO_FOLDER}
         assert _closed_at(session, run.id) is not None
         assert len(fake.create_bodies) == 1
         assert _changes(connection) == [

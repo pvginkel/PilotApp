@@ -124,7 +124,7 @@ class TestItsStart:
 
         assert (
             _use(container).sides(session, run),
-            _use(container).start_failed(session, run, None),
+            _use(container).start_failed(session, run, "Failed", None),
         ) == (
             None,
             None,

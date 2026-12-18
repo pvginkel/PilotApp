@@ -236,19 +236,29 @@ class SessionUse(ABC):
         hold no Block."""
         return None
 
+    def start_reason(self, reason: str, words: str) -> str:
+        """What the record of the failed start of a Session of the use says,
+        of the session start's own sentence, `reason`, and the controller's
+        words alone, `words` (F183.4): the environment start's reason or a
+        refusal's title, empty where the controller gave none. The sentence
+        by default."""
+        return reason
+
     def start_failed(
         self,
         db: Session,
         session: AgentSession,
+        reason: str,
         refusal: ControllerProblem | None,
     ) -> FollowUp | None:
         """What the failed start of `session` writes, in the failure's
         transaction, its Session locked after the rows its use locks before
         it, its Turn ended; and what follows it once the failure commits,
-        None for nothing. `refusal` is the controller's refusal that failed
-        it, of its environment's bring-up or of its controller session's
-        create; None for a start that failed otherwise. Nothing by
-        default."""
+        None for nothing. `reason` is what its record of the failure says
+        (`start_reason`), or its failed send's error where the send wrote
+        its own; `refusal` is the controller's refusal that failed it, of
+        its environment's bring-up or of its controller session's create;
+        None for a start that failed otherwise. Nothing by default."""
         return None
 
     @abstractmethod
