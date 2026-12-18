@@ -707,12 +707,12 @@ the image in `Build pilot-collector image`
 are pinned in `reader/` and `appended/`, the carry and its bound in `test_carry.py`,
 the home in `test_home.py`, the walk's plan in `test_walk.py`, the reading in `test_reading.py`,
 its route in `test_serve.py`, the process in `test_main.py`, which asks the running process for
-a reading, the labeller's calls in `test_labeller.py`, the clones in `test_mirror.py` and the
+a reading, the labeller's calls in `labeller/`, the clones in `test_mirror.py` and the
 settings in `test_settings.py`. `tests/support.py` builds a file's lines for one rule and
 `settings()` the settings, inventing the three that have no default. `reader/test_reader.py` also reads
 the invented scenario's files, and two of its own, a resumed thread and a nested sub-agent, each as
 the builder's whole publication of it but for the `labelling` and the `group`, which the reader
-reads none of; `test_labeller.py` labels the scenario's files under the stub labeller as the
+reads none of; `labeller/test_labeller_labels.py` labels the scenario's files under the stub labeller as the
 builder labels them.
 
 The walk against Pilot's routes is the backend suite's, `backend/tests/collector/test_walk.py`. The
