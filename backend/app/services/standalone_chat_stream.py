@@ -15,7 +15,11 @@ and `seq`.
 
 Only the process that holds a connection delivers to it, so each process
 keeps its own connections' chat views. A connection that goes, or is
-replaced, drops them.
+replaced, drops them. A view's close and a follow of a new run exclude each
+other: the close drops the view and reads its runs in one step, and a follow
+that took the run before it looks again once it has subscribed, leaving the
+run's hub where the view went meanwhile, so that a closed view follows
+nothing.
 """
 
 import logging
@@ -119,8 +123,9 @@ class StandaloneChatStreams:
     def unsubscribe(
         self, chat_id: uuid.UUID, request_id: str, view: str, subject: str | None
     ) -> None:
-        """Drop the view of the chat: the connection leaves each of its runs'
-        channels where it holds no other view of the run. Idempotent.
+        """Drop the view of the chat, its runs read as it goes: the
+        connection leaves each of its runs' channels where it holds no other
+        view of the run. Idempotent.
 
         Args:
             subject: The caller's subject
@@ -128,12 +133,9 @@ class StandaloneChatStreams:
         Raises:
             AuthorizationException: The connection is another user's (SSE-6)
         """
-        with self._lock:
-            chat = self._chats.get(chat_id)
-            runs = set() if chat is None else set(chat.runs)
-        for run_id in runs:
+        self._streams.check_owner(request_id, subject)
+        for run_id in self._forget(chat_id, request_id, view):
             self._streams.unsubscribe(run_id, request_id, _key(chat_id, view), subject)
-        self._forget(chat_id, request_id, view)
 
     def follow(self, chat_id: uuid.UUID, run_id: uuid.UUID) -> None:
         """Every open view of the chat takes its run `run_id`, made by a
@@ -158,22 +160,44 @@ class StandaloneChatStreams:
         subject: str | None,
     ) -> None:
         """The view takes the run, a view of its Session on its hub, while
-        it is open: its connection may go meanwhile."""
+        it is open: its connection may go meanwhile, and the view may close
+        between the two. A close that read the view's runs before the hub's
+        subscribe has left it there, so the hub's view is let go again once
+        the view is found gone; one still open keeps the run among its
+        chat's, which its close reads."""
         with self._lock:
-            chat = self._chats.get(chat_id)
-            if chat is None or (request_id, view) not in chat.views:
+            if not self._takes(chat_id, run_id, request_id, view):
                 return
-            chat.runs.add(run_id)
         self._streams.subscribe(run_id, request_id, _key(chat_id, view), subject)
+        with self._lock:
+            kept = self._takes(chat_id, run_id, request_id, view)
+        if not kept:
+            self._streams.unsubscribe(run_id, request_id, _key(chat_id, view), subject)
 
-    def _forget(self, chat_id: uuid.UUID, request_id: str, view: str) -> None:
+    def _takes(
+        self, chat_id: uuid.UUID, run_id: uuid.UUID, request_id: str, view: str
+    ) -> bool:
+        """Whether the view is open, the run then among its chat's. Under the
+        lock."""
+        chat = self._chats.get(chat_id)
+        if chat is None or (request_id, view) not in chat.views:
+            return False
+        chat.runs.add(run_id)
+        return True
+
+    def _forget(
+        self, chat_id: uuid.UUID, request_id: str, view: str
+    ) -> set[uuid.UUID]:
+        """Drop the view; the runs its chat's views took, as they stood
+        then."""
         with self._lock:
             chat = self._chats.get(chat_id)
             if chat is None:
-                return
+                return set()
             chat.views.pop((request_id, view), None)
             if not chat.views:
                 del self._chats[chat_id]
+            return set(chat.runs)
 
     def _drop_connection(self, request_id: str) -> None:
         with self._lock:

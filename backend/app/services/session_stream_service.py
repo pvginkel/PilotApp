@@ -204,9 +204,7 @@ class SessionStreamService:
         Raises:
             AuthorizationException: The connection is another user's (SSE-6)
         """
-        info = self._manager.get_connection_info(request_id)
-        if info is not None:
-            self._check_owner(request_id, info.subject, info.local_admin, subject)
+        self.check_owner(request_id, subject)
         with self._lock:
             self._discard(session_id, request_id, view)
             hub = self._hubs.get(session_id)
@@ -359,6 +357,18 @@ class SessionStreamService:
         if info is None:
             raise _not_connected(request_id)
         self._check_owner(request_id, info.subject, info.local_admin, subject)
+
+    def check_owner(self, request_id: str, subject: str | None) -> None:
+        """Refuse the connection under `request_id` where it is not the
+        caller's, signed in as `subject`; one this process does not hold
+        passes, as a view's close of a connection gone does.
+
+        Raises:
+            AuthorizationException: The connection is another user's (SSE-6)
+        """
+        info = self._manager.get_connection_info(request_id)
+        if info is not None:
+            self._check_owner(request_id, info.subject, info.local_admin, subject)
 
     @staticmethod
     def _check_owner(
