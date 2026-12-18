@@ -654,7 +654,7 @@ opened document's head and a run's log's, in `frontend/tests/timeline/jobs.spec.
 job, shown nowhere, in `frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in
 `session-log/`, and what the log shows a turn was sent there too. The debrief's read and its
 sections are pinned in `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
-(`backend/tests/api/test_items.py`), its brief in `brief/`; the Debrief on the line
+(`backend/tests/api/items/test_items_answers.py`), its brief in `brief/`; the Debrief on the line
 in `timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (it never moves as the actions
 show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log/scroll-and-popover.spec.ts`. The
 debrief's notice, its placing and what it carries, its Read and Undo, is pinned in
