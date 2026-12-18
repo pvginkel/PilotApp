@@ -314,7 +314,7 @@ outside the popup, the menu or any other `PopSheet`.
 ## Tests
 
 The backend's are `backend/tests/api/test_environments.py`, and in `backend/tests/services/`
-`test_fleet_view.py`, `test_environment_person_start.py`, `test_environment_folders.py`,
+`test_fleet_view.py`, `environment_person_start/`, `test_environment_folders.py`,
 `test_environment_acts.py` and `test_environment_warnings.py`. The browser's are in
 `frontend/tests/chats/`: `picker.spec.ts`, `folders.spec.ts`, `popup.spec.ts`,
 `popup-buttons.spec.ts`, `popup-menu.spec.ts`, `popup-warnings.spec.ts`, `popup-create.spec.ts` and
