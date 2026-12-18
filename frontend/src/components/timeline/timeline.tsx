@@ -169,12 +169,6 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
     flushSync(() => sections.open(blockKey(item, block)));
     goTo({ item, block }, smoothly());
   };
-  // The address last gone to: each is gone to once, when the timeline is read, or when it is opened
-  // with the timeline on screen, and again at a later press (`use-reached.ts`).
-  const reached = useReached();
-  // The read an address asked for, its item lacking from the timeline as read, and the last that landed.
-  const asked = useRef<Ask | null>(null);
-  const [landed, setLanded] = useState<Ask | null>(null);
 
   useLayoutEffect(() => {
     if (atEnd.current) toEnd();
@@ -182,26 +176,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   }, [data]);
 
   // After the pin to the end above, on every render.
-  useLayoutEffect(() => {
-    if (address === null) {
-      reached.set(null, undefined);
-      asked.current = null;
-      return;
-    }
-    const key = address.block === null ? address.item : blockKey(address.item, address.block);
-    if (data === undefined || reached.has(key, address.press)) return;
-    if (!data.items.some((item) => item.id === address.item)) {
-      if (asked.current?.key !== key) {
-        const ask = { key };
-        asked.current = ask;
-        // Over a read under way, which may predate the item.
-        void refetch({ cancelRefetch: true }).then(() => setLanded(ask));
-      }
-      if (landed !== asked.current || isFetching) return;
-    }
-    reached.set(key, address.press);
-    goTo(address);
-  });
+  useGoToAddress(address, data, refetch, isFetching, goTo);
 
   // The timeline's own height changes, as when the head above it is drawn or the window is
   // resized, and nothing scrolls it: at its end, it stays there. Its content grows or shrinks: an
@@ -289,6 +264,45 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
       <ScrollBar view={feed} testId="timeline.scrollbar" />
     </div>
   );
+}
+
+type TimelineRead = ReturnType<typeof useTimeline>;
+
+/** Goes to the address the timeline is opened at, with `goTo`, on every render, once the timeline as read draws its item. */
+function useGoToAddress(
+  address: Address | null,
+  data: TimelineRead['data'],
+  refetch: TimelineRead['refetch'],
+  isFetching: boolean,
+  goTo: (address: Address) => void,
+) {
+  // The address last gone to: each is gone to once, when the timeline is read, or when it is opened
+  // with the timeline on screen, and again at a later press (`use-reached.ts`).
+  const reached = useReached();
+  // The read an address asked for, its item lacking from the timeline as read, and the last that landed.
+  const asked = useRef<Ask | null>(null);
+  const [landed, setLanded] = useState<Ask | null>(null);
+
+  useLayoutEffect(() => {
+    if (address === null) {
+      reached.set(null, undefined);
+      asked.current = null;
+      return;
+    }
+    const key = address.block === null ? address.item : blockKey(address.item, address.block);
+    if (data === undefined || reached.has(key, address.press)) return;
+    if (!data.items.some((item) => item.id === address.item)) {
+      if (asked.current?.key !== key) {
+        const ask = { key };
+        asked.current = ask;
+        // Over a read under way, which may predate the item.
+        void refetch({ cancelRefetch: true }).then(() => setLanded(ask));
+      }
+      if (landed !== asked.current || isFetching) return;
+    }
+    reached.set(key, address.press);
+    goTo(address);
+  });
 }
 
 interface UrgentBannerProps {

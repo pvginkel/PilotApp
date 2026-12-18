@@ -115,24 +115,7 @@ export function DecisionOptions({ field, block, chosen, saving, closed, live, se
   // A row's press is the answer where no Send is: the row being saved has the spinner at its end.
   const rowBusy = saving && choice === null;
 
-  if (closed) {
-    const row = rows[picked];
-    return (
-      <div className="options">
-        <button
-          type="button"
-          className={cn('option chosen closed', single && 'single', row === undefined && 'other')}
-          onClick={onOpen ?? undefined}
-          disabled={onOpen === null}
-          title={onOpen === null ? undefined : EXPAND}
-          data-testid="timeline.block.option"
-        >
-          <RowWords label={row?.label ?? 'Other'} text={row === undefined ? words : row.text} />
-          {note !== null && <Note text={note} nested />}
-        </button>
-      </div>
-    );
-  }
+  if (closed) return <ClosedOption row={rows[picked]} single={single} words={words} note={note} onOpen={onOpen} />;
 
   return (
     <>
@@ -219,6 +202,34 @@ export function DecisionOptions({ field, block, chosen, saving, closed, live, se
         </>
       )}
     </>
+  );
+}
+
+interface ClosedOptionProps {
+  /** The row chosen; none where the answer is Other's, in `words`. */
+  row: Row | undefined;
+  single: boolean;
+  words: string | null;
+  note: string | null;
+  onOpen: (() => void) | null;
+}
+
+/** A closed block's chosen row, standing alone: it opens its block, or, read only, nothing. */
+function ClosedOption({ row, single, words, note, onOpen }: ClosedOptionProps) {
+  return (
+    <div className="options">
+      <button
+        type="button"
+        className={cn('option chosen closed', single && 'single', row === undefined && 'other')}
+        onClick={onOpen ?? undefined}
+        disabled={onOpen === null}
+        title={onOpen === null ? undefined : EXPAND}
+        data-testid="timeline.block.option"
+      >
+        <RowWords label={row?.label ?? 'Other'} text={row === undefined ? words : row.text} />
+        {note !== null && <Note text={note} nested />}
+      </button>
+    </div>
   );
 }
 

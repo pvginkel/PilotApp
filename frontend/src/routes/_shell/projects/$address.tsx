@@ -164,15 +164,7 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
       {projectDocument && <ProjectDocumentOverlay projectId={projectId} project={data} />}
     </>
   );
-  const full = logRoute === '/_shell/projects/$address/sessions/$sessionId/debrief/full';
-  const log =
-    conversationId !== undefined ? (
-      <ConversationOverlay projectId={projectId} conversationId={conversationId} />
-    ) : sessionId === undefined ? null : full || logRoute === '/_shell/projects/$address/sessions/$sessionId/debrief' ? (
-      <DebriefOverlay projectId={projectId} sessionId={sessionId} full={full} />
-    ) : (
-      <SessionLogOverlay projectId={projectId} sessionId={sessionId} />
-    );
+  const log = logAt(projectId, logRoute, sessionId, conversationId);
   // A link waits for the read of what it names, a block's address for the timeline's, which says
   // whether its item is a card, and an ask of the draft's for the head, which says whether it is one.
   const overlaid =
@@ -193,27 +185,8 @@ function ProjectAt({ projectId, address }: { projectId: string; address: string 
       </ShownProjectContext.Provider>
     );
   }
-  // A document's tab shows it again at its own address, not at a block's or its box's.
-  const documentTab = (id: string): DocTab => ({
-    key: `document ${id}`,
-    kind: 'document',
-    id,
-    path: pathWithin(router.buildLocation({ to: '/projects/$address/documents/$documentId', params: { address, documentId: id } }).pathname),
-  });
   const path = pathWithin(pathname);
-  const tab: DocTab | null =
-    opened !== null && opened.attachment === null
-      ? documentTab(opened.documentId)
-      : attachmentId !== undefined
-        ? { key: `attachment ${attachmentId}`, kind: 'attachment', id: attachmentId, documentId, path }
-        : handbook
-          ? { key: 'handbook', kind: 'handbook', id: null, path }
-          : journal
-            ? { key: 'journal', kind: 'journal', id: null, path }
-            : projectDocument
-              ? // Its tab shows it again at its own link, not at an ask's.
-                { key: 'project-document', kind: 'project-document', id: null, path: route === DRAFT_BLOCK ? 'project' : path }
-              : null;
+  const tab = tabAt({ router, address, route, path, opened, attachmentId, documentId, handbook, journal, projectDocument });
   return (
     <ShownProjectContext.Provider value={shown}>
       <Estimates projectId={projectId} />
@@ -334,6 +307,57 @@ function shownAt(router: ReturnType<typeof useRouter>, pathname: string) {
   const params = matched as Partial<Record<string, string>>;
   const { documentId, sessionId, conversationId } = params;
   return { route: routes.at(-1)!.id, documentId, sessionId, conversationId, params };
+}
+
+/** An address off a phone and what it opens, which its tab is made of. */
+interface AddressTab {
+  router: ReturnType<typeof useRouter>;
+  address: string;
+  route: string;
+  /** The address's path within the project. */
+  path: string;
+  /** The document it opens, at its attachment where it opens one. */
+  opened: { documentId: string; attachment: string | null } | null;
+  attachmentId: string | undefined;
+  documentId: string | undefined;
+  handbook: boolean;
+  journal: boolean;
+  projectDocument: boolean;
+}
+
+/** The tab the address shows off a phone, none for the timeline. */
+function tabAt({ router, address, route, path, opened, attachmentId, documentId, handbook, journal, projectDocument }: AddressTab): DocTab | null {
+  // A document's tab shows it again at its own address, not at a block's or its box's.
+  const documentTab = (id: string): DocTab => ({
+    key: `document ${id}`,
+    kind: 'document',
+    id,
+    path: pathWithin(router.buildLocation({ to: '/projects/$address/documents/$documentId', params: { address, documentId: id } }).pathname),
+  });
+  return opened !== null && opened.attachment === null
+    ? documentTab(opened.documentId)
+    : attachmentId !== undefined
+      ? { key: `attachment ${attachmentId}`, kind: 'attachment', id: attachmentId, documentId, path }
+      : handbook
+        ? { key: 'handbook', kind: 'handbook', id: null, path }
+        : journal
+          ? { key: 'journal', kind: 'journal', id: null, path }
+          : projectDocument
+            ? // Its tab shows it again at its own link, not at an ask's.
+              { key: 'project-document', kind: 'project-document', id: null, path: route === DRAFT_BLOCK ? 'project' : path }
+            : null;
+}
+
+/** The session log, a done work item's debrief, its full debrief or a conversation's transcript, that the address at `route` opens in its popover, or none. */
+function logAt(projectId: string, route: string, sessionId: string | undefined, conversationId: string | undefined): ReactNode | null {
+  const full = route === '/_shell/projects/$address/sessions/$sessionId/debrief/full';
+  return conversationId !== undefined ? (
+    <ConversationOverlay projectId={projectId} conversationId={conversationId} />
+  ) : sessionId === undefined ? null : full || route === '/_shell/projects/$address/sessions/$sessionId/debrief' ? (
+    <DebriefOverlay projectId={projectId} sessionId={sessionId} full={full} />
+  ) : (
+    <SessionLogOverlay projectId={projectId} sessionId={sessionId} />
+  );
 }
 
 /** The document a block's address opens, at the block, at its entry's press: its item, where it is a card. */

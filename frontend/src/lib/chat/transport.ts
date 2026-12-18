@@ -64,73 +64,93 @@ function fresh(frames: ChatFrame[], lastRead: number): ChatFrame[] {
   return frames.filter((frame, index) => frame.type !== 'partial' || index > stale);
 }
 
+/**
+ * Reads a Session's records after `afterSeq` by page, each to `onFrame`: the last one's `seq` and
+ * whether the Session has ended, or null where the stream closed during the read.
+ */
+async function readRecords(
+  sessionId: string,
+  afterSeq: number,
+  onFrame: ChatStreamHandlers['onFrame'],
+  closed: () => boolean,
+): Promise<{ after: number; ended: boolean } | null> {
+  const path = { session_id: sessionId };
+  let after = afterSeq;
+  for (;;) {
+    const { data, error } = await api.GET('/api/sessions/{session_id}/records', {
+      params: { path, query: { after, limit: PAGE } },
+    });
+    if (closed()) return null;
+    if (data === undefined) throw new Error(`The session's records did not load: ${JSON.stringify(error)}`);
+    const records = data.records as ChatRecord[];
+    for (const record of records) onFrame({ type: 'record', record });
+    after = records.at(-1)?.seq ?? after;
+    if (records.length < PAGE) return { after, ended: data.ended };
+  }
+}
+
+/** A Session's records after `afterSeq`, then what is written live, on the browser's SSE connection `requestId`. */
+function openStream(
+  requestId: string | null,
+  addEventListener: SseContextValue['addEventListener'],
+  sessionId: string,
+  afterSeq: number,
+  { onFrame, onDrop }: ChatStreamHandlers,
+): ChatSubscription {
+  const path = { session_id: sessionId };
+  const view = { request_id: requestId ?? '', view: makeUniqueToken(16) };
+  let closed = false;
+  let subscribed = false;
+  let waiting: ChatFrame[] | null = [];
+  const unlisten =
+    requestId === null
+      ? () => {}
+      : addEventListener(EVENT, (data) => {
+          const event = data as SessionEvent;
+          if (closed || event.session !== sessionId) return;
+          const frame = frameOf(event);
+          if (waiting === null) onFrame(frame);
+          else waiting.push(frame);
+        });
+
+  // A view the DELETE misses goes with its connection.
+  const unsubscribe = () => void api.DELETE('/api/sessions/{session_id}/stream', { params: { path }, body: view }).catch(() => {});
+  const close = () => {
+    closed = true;
+    unlisten();
+    if (subscribed) unsubscribe();
+  };
+
+  const run = async () => {
+    if (requestId !== null) {
+      const { response } = await api.POST('/api/sessions/{session_id}/stream', { params: { path }, body: view });
+      if (!response.ok) throw new Error(`The session stream refused the view: ${response.status}`);
+      if (closed) {
+        unsubscribe();
+        return;
+      }
+      subscribed = true;
+    }
+    const read = await readRecords(sessionId, afterSeq, onFrame, () => closed);
+    if (read === null) return;
+    onFrame({ type: 'caught-up' });
+    if (read.ended) onFrame({ type: 'end' });
+    const live = fresh(waiting ?? [], read.after);
+    waiting = null;
+    for (const frame of live) onFrame(frame);
+  };
+
+  run().catch(() => {
+    if (closed) return;
+    close();
+    onDrop();
+  });
+  return { close };
+}
+
 /** `requestId`: the browser's SSE connection, none while it is down. */
 export function sessionTransport(requestId: string | null, addEventListener: SseContextValue['addEventListener']): ChatTransport {
   return {
-    openStream(sessionId, afterSeq, { onFrame, onDrop }) {
-      const path = { session_id: sessionId };
-      const view = { request_id: requestId ?? '', view: makeUniqueToken(16) };
-      let closed = false;
-      let subscribed = false;
-      let waiting: ChatFrame[] | null = [];
-      const unlisten =
-        requestId === null
-          ? () => {}
-          : addEventListener(EVENT, (data) => {
-              const event = data as SessionEvent;
-              if (closed || event.session !== sessionId) return;
-              const frame = frameOf(event);
-              if (waiting === null) onFrame(frame);
-              else waiting.push(frame);
-            });
-
-      // A view the DELETE misses goes with its connection.
-      const unsubscribe = () => void api.DELETE('/api/sessions/{session_id}/stream', { params: { path }, body: view }).catch(() => {});
-      const close = () => {
-        closed = true;
-        unlisten();
-        if (subscribed) unsubscribe();
-      };
-
-      const run = async () => {
-        if (requestId !== null) {
-          const { response } = await api.POST('/api/sessions/{session_id}/stream', { params: { path }, body: view });
-          if (!response.ok) throw new Error(`The session stream refused the view: ${response.status}`);
-          if (closed) {
-            unsubscribe();
-            return;
-          }
-          subscribed = true;
-        }
-        let after = afterSeq;
-        let ended = false;
-        for (;;) {
-          const { data, error } = await api.GET('/api/sessions/{session_id}/records', {
-            params: { path, query: { after, limit: PAGE } },
-          });
-          if (closed) return;
-          if (data === undefined) throw new Error(`The session's records did not load: ${JSON.stringify(error)}`);
-          const records = data.records as ChatRecord[];
-          for (const record of records) onFrame({ type: 'record', record });
-          after = records.at(-1)?.seq ?? after;
-          if (records.length < PAGE) {
-            ended = data.ended;
-            break;
-          }
-        }
-        onFrame({ type: 'caught-up' });
-        if (ended) onFrame({ type: 'end' });
-        const live = fresh(waiting ?? [], after);
-        waiting = null;
-        for (const frame of live) onFrame(frame);
-      };
-
-      run().catch(() => {
-        if (closed) return;
-        close();
-        onDrop();
-      });
-      return { close };
-    },
+    openStream: (sessionId, afterSeq, handlers) => openStream(requestId, addEventListener, sessionId, afterSeq, handlers),
   };
 }

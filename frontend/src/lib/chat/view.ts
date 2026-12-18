@@ -23,7 +23,7 @@
  */
 
 import type { ChatRecord, CloseCause, Effect, SendRecord, ServerRecord } from './records';
-import { isAssistant, isMainThread, isSystem, isUser, resultText, type AssistantLine, type SystemLine } from './claude-lines';
+import { isAssistant, isMainThread, isSystem, isUser, resultText, type AssistantLine, type ClaudeLine, type SystemLine } from './claude-lines';
 
 interface ToolResultView {
   text: string;
@@ -125,46 +125,61 @@ const textOf = (line: AssistantLine) =>
  * leave open ended unrecorded, at its last record.
  */
 export function buildChatView(chatId: string, records: readonly ChatRecord[], { running = true } = {}): ChatItem[] {
-  const items: ChatItem[] = [];
-  const calls = new Map<string, ToolCallView>();
-  const called = calledIds(records);
-  /** The effects whose call's line comes after them. */
-  const early = new Map<string, Effect[]>();
-  const turnCalls = new Map<number, ToolCallView[]>();
-  const turns = new Map<number, TurnView>();
-  /** The main thread's tasks that run, by their id, in the order they started. */
-  const tasks = new Map<string, Task>();
-  let turn: TurnView | null = null;
+  const view = new ChatView(chatId, calledIds(records));
+  for (const r of records) view.add(r);
+  const latest = view.items.at(-1);
+  if (!running && latest?.kind === 'turn' && latest.turn.state === 'running') view.end(latest.turn, 'done', latest.turn.lastAt);
+  return view.items;
+}
 
-  const end = (t: TurnView, state: TurnState, at: string) => {
+/** The view as the records build it, one record at a time. */
+class ChatView {
+  readonly items: ChatItem[] = [];
+  private readonly chatId: string;
+  private readonly calls = new Map<string, ToolCallView>();
+  private readonly called: Set<string>;
+  /** The effects whose call's line comes after them. */
+  private readonly early = new Map<string, Effect[]>();
+  private readonly turnCalls = new Map<number, ToolCallView[]>();
+  private readonly turns = new Map<number, TurnView>();
+  /** The main thread's tasks that run, by their id, in the order they started. */
+  private readonly tasks = new Map<string, Task>();
+  private turn: TurnView | null = null;
+
+  constructor(chatId: string, called: Set<string>) {
+    this.chatId = chatId;
+    this.called = called;
+  }
+
+  end(t: TurnView, state: TurnState, at: string): void {
     t.state = state;
     t.endedAt = at;
     t.background = null;
-    tasks.clear();
-    for (const call of turnCalls.get(t.turn) ?? []) {
+    this.tasks.clear();
+    for (const call of this.turnCalls.get(t.turn) ?? []) {
       if (!call.result) call.stopped = true;
       if (call.agent?.status === 'running') call.agent.status = 'stopped';
       if (call.background === 'running') call.background = 'stopped';
     }
-  };
+  }
 
   /** The wait on the background task started last of those that run, counted from `since`; null when none runs. */
-  const waitFrom = (since: string): BackgroundWait | null => {
-    const task = [...tasks.values()].filter((each) => each.backgrounded).at(-1);
+  private waitFrom(since: string): BackgroundWait | null {
+    const task = [...this.tasks.values()].filter((each) => each.backgrounded).at(-1);
     return task ? { type: task.type, description: task.description, since } : null;
-  };
+  }
 
-  const toBackground = (task: Task) => {
+  private toBackground(task: Task): void {
     task.backgrounded = true;
     if (task.call && !task.call.agent) task.call.background = 'running';
-  };
+  }
 
-  const open = (r: ChatRecord): TurnView => {
-    const number = r.turn ?? (turn === null ? 1 : turn.state === 'running' ? turn.turn : turn.turn + 1);
-    const seen = turns.get(number);
+  private open(r: ChatRecord): TurnView {
+    const number = r.turn ?? (this.turn === null ? 1 : this.turn.state === 'running' ? this.turn.turn : this.turn.turn + 1);
+    const seen = this.turns.get(number);
     if (seen) return seen;
-    if (turn?.state === 'running') end(turn, 'done', turn.lastAt);
-    turn = {
+    if (this.turn?.state === 'running') this.end(this.turn, 'done', this.turn.lastAt);
+    this.turn = {
       turn: number,
       steps: [],
       comingUp: null,
@@ -175,35 +190,147 @@ export function buildChatView(chatId: string, records: readonly ChatRecord[], { 
       startedAt: r.at,
       lastAt: r.at,
     };
-    turns.set(number, turn);
-    items.push({ kind: 'turn', key: `${chatId}:${number}`, turn });
-    return turn;
-  };
+    this.turns.set(number, this.turn);
+    this.items.push({ kind: 'turn', key: `${this.chatId}:${number}`, turn: this.turn });
+    return this.turn;
+  }
 
   /** Where a line's steps go: the main thread's reply, or its sub-agent's steps. */
-  const stepsFor = (t: TurnView, parent: string | null | undefined): Step[] => {
+  private stepsFor(t: TurnView, parent: string | null | undefined): Step[] {
     if (!parent) return t.steps;
-    const call = calls.get(parent);
+    const call = this.calls.get(parent);
     if (!call) return t.steps;
     call.agent ??= { type: 'Sub', description: '', status: 'running', steps: [] };
     return call.agent.steps;
-  };
+  }
 
-  const onSystem = (t: TurnView, line: SystemLine) => {
-    const call = line.tool_use_id ? calls.get(line.tool_use_id) : undefined;
-    const task = line.task_id ? tasks.get(line.task_id) : undefined;
+  /** The next record: a person's message, the chat's close, the server's word, the Turn's result or a line of `claude`'s. */
+  add(r: ChatRecord): void {
+    if (r.kind === 'send') {
+      const t = this.open(r);
+      t.person = r;
+      return;
+    }
+    if (r.kind === 'server' && r.payload.type === 'closed') {
+      this.items.push({ kind: 'closed', key: `${this.chatId}:closed`, at: r.at, seq: r.seq, cause: r.payload.cause });
+      this.turn = null;
+      return;
+    }
+    if (r.kind === 'server' && (r.payload.type === 'read-failed' || r.payload.type === 'write-back-refused')) {
+      (this.turn ?? this.open(r)).steps.push({ kind: 'notice', seq: r.seq, text: fileNotice(r.payload) });
+      return;
+    }
+    const t = this.open(r);
+    t.lastSeq = r.seq;
+    t.lastAt = r.at;
+
+    if (r.kind === 'result') {
+      const { isError, interrupted, result } = r.payload;
+      if (isError && !t.failure) t.failure = result || 'The turn failed.';
+      this.end(t, interrupted ? 'interrupted' : isError ? 'failed' : 'done', r.at);
+      return;
+    }
+    if (r.kind === 'server') {
+      this.onServer(t, r);
+      return;
+    }
+    const line = r.payload;
+    if (typeof line !== 'string') this.onLine(t, line, r.seq, r.at);
+  }
+
+  private onServer(t: TurnView, r: ServerRecord): void {
+    const ev = r.payload;
+    switch (ev.type) {
+      case 'starting':
+      case 'restarting':
+        t.comingUp = r;
+        break;
+      case 'start-failed':
+      case 'send-failed':
+        t.failure = ev.reason;
+        this.end(t, 'failed', r.at);
+        break;
+      case 'environment-stopped':
+      case 'stopped-unsent':
+        this.end(t, 'interrupted', r.at);
+        break;
+      case 'effect': {
+        const id = ev.toolUseId;
+        if (id === null || !this.called.has(id)) t.steps.push({ kind: 'effect', seq: r.seq, effect: ev.effect });
+        else if (this.calls.has(id)) this.calls.get(id)!.effects.push(ev.effect);
+        else this.early.set(id, [...(this.early.get(id) ?? []), ev.effect]);
+        break;
+      }
+      case 'session-gone':
+        break;
+    }
+  }
+
+  private onLine(t: TurnView, line: ClaudeLine, seq: number, at: string): void {
+    if (isAssistant(line)) {
+      this.onAssistant(t, line, seq);
+    } else if (isUser(line) && Array.isArray(line.message.content)) {
+      t.comingUp = null;
+      for (const block of line.message.content) {
+        if (block.type !== 'tool_result') continue;
+        const call = this.calls.get(block.tool_use_id);
+        if (call) call.result = { text: resultText(block), isError: !!block.is_error, seq };
+      }
+    } else if (isSystem(line)) {
+      this.onSystem(t, line);
+    } else if (line.type === 'result') {
+      t.background = this.waitFrom(t.background?.since ?? at);
+    }
+  }
+
+  private onAssistant(t: TurnView, line: AssistantLine, seq: number): void {
+    t.comingUp = null;
+    const steps = this.stepsFor(t, line.parent_tool_use_id);
+    if (line.is_api_error_message || line.error) {
+      // The main thread's error is the turn's failure, shown once; a sub-agent's is its step.
+      const text = textOf(line);
+      if (isMainThread(line)) t.failure = text;
+      else steps.push({ kind: 'error', seq, text });
+      return;
+    }
+    for (const block of line.message.content) {
+      if (block.type === 'text') {
+        if (block.text.trim()) steps.push({ kind: 'text', seq, text: block.text });
+      } else if (block.type === 'thinking') {
+        steps.push({ kind: 'thinking', seq, text: block.thinking, durationMs: line.thinking_duration_ms });
+      } else if (block.type === 'tool_use') {
+        const call: ToolCallView = { id: block.id, name: block.name, input: block.input, effects: this.early.get(block.id) ?? [] };
+        if (block.name === 'Agent' || block.name === 'Task') {
+          call.agent = {
+            type: typeof block.input.subagent_type === 'string' ? block.input.subagent_type : 'Sub',
+            description: typeof block.input.description === 'string' ? block.input.description : '',
+            status: 'running',
+            steps: [],
+          };
+        }
+        this.calls.set(block.id, call);
+        this.turnCalls.set(t.turn, [...(this.turnCalls.get(t.turn) ?? []), call]);
+        steps.push({ kind: 'tool', seq, call });
+        if (isMainThread(line)) t.background = null;
+      }
+    }
+  }
+
+  private onSystem(t: TurnView, line: SystemLine): void {
+    const call = line.tool_use_id ? this.calls.get(line.tool_use_id) : undefined;
+    const task = line.task_id ? this.tasks.get(line.task_id) : undefined;
     switch (line.subtype) {
       case 'task_started':
         if (call?.agent) call.agent.status = 'running';
         if (line.task_id && !line.owned_by_subagent) {
           const started: Task = { call, type: line.task_type ?? '', description: line.description ?? '', backgrounded: false };
-          tasks.delete(line.task_id);
-          tasks.set(line.task_id, started);
-          if (line.is_backgrounded === true) toBackground(started);
+          this.tasks.delete(line.task_id);
+          this.tasks.set(line.task_id, started);
+          if (line.is_backgrounded === true) this.toBackground(started);
         }
         return;
       case 'task_updated':
-        if (task && line.patch?.is_backgrounded === true) toBackground(task);
+        if (task && line.patch?.is_backgrounded === true) this.toBackground(task);
         return;
       case 'task_progress':
         if (call?.agent && line.description) call.agent.progress = line.description;
@@ -216,120 +343,14 @@ export function buildChatView(chatId: string, records: readonly ChatRecord[], { 
           call.agent.progress = undefined;
         }
         if (task) {
-          tasks.delete(line.task_id!);
+          this.tasks.delete(line.task_id!);
           if (task.call?.background) task.call.background = status;
-          if (t.background) t.background = waitFrom(t.background.since);
+          if (t.background) t.background = this.waitFrom(t.background.since);
         }
         return;
       }
     }
-  };
-
-  for (const r of records) {
-    if (r.kind === 'send') {
-      const t = open(r);
-      t.person = r;
-      continue;
-    }
-    if (r.kind === 'server' && r.payload.type === 'closed') {
-      items.push({ kind: 'closed', key: `${chatId}:closed`, at: r.at, seq: r.seq, cause: r.payload.cause });
-      turn = null;
-      continue;
-    }
-    if (r.kind === 'server' && (r.payload.type === 'read-failed' || r.payload.type === 'write-back-refused')) {
-      (turn ?? open(r)).steps.push({ kind: 'notice', seq: r.seq, text: fileNotice(r.payload) });
-      continue;
-    }
-    const t = open(r);
-    t.lastSeq = r.seq;
-    t.lastAt = r.at;
-
-    if (r.kind === 'result') {
-      const { isError, interrupted, result } = r.payload;
-      if (isError && !t.failure) t.failure = result || 'The turn failed.';
-      end(t, interrupted ? 'interrupted' : isError ? 'failed' : 'done', r.at);
-      continue;
-    }
-
-    if (r.kind === 'server') {
-      const ev = r.payload;
-      switch (ev.type) {
-        case 'starting':
-        case 'restarting':
-          t.comingUp = r;
-          break;
-        case 'start-failed':
-        case 'send-failed':
-          t.failure = ev.reason;
-          end(t, 'failed', r.at);
-          break;
-        case 'environment-stopped':
-        case 'stopped-unsent':
-          end(t, 'interrupted', r.at);
-          break;
-        case 'effect': {
-          const id = ev.toolUseId;
-          if (id === null || !called.has(id)) t.steps.push({ kind: 'effect', seq: r.seq, effect: ev.effect });
-          else if (calls.has(id)) calls.get(id)!.effects.push(ev.effect);
-          else early.set(id, [...(early.get(id) ?? []), ev.effect]);
-          break;
-        }
-        case 'session-gone':
-          break;
-      }
-      continue;
-    }
-
-    const line = r.payload;
-    if (typeof line === 'string') continue;
-    if (isAssistant(line)) {
-      t.comingUp = null;
-      const steps = stepsFor(t, line.parent_tool_use_id);
-      if (line.is_api_error_message || line.error) {
-        // The main thread's error is the turn's failure, shown once; a sub-agent's is its step.
-        const text = textOf(line);
-        if (isMainThread(line)) t.failure = text;
-        else steps.push({ kind: 'error', seq: r.seq, text });
-        continue;
-      }
-      for (const block of line.message.content) {
-        if (block.type === 'text') {
-          if (block.text.trim()) steps.push({ kind: 'text', seq: r.seq, text: block.text });
-        } else if (block.type === 'thinking') {
-          steps.push({ kind: 'thinking', seq: r.seq, text: block.thinking, durationMs: line.thinking_duration_ms });
-        } else if (block.type === 'tool_use') {
-          const call: ToolCallView = { id: block.id, name: block.name, input: block.input, effects: early.get(block.id) ?? [] };
-          if (block.name === 'Agent' || block.name === 'Task') {
-            call.agent = {
-              type: typeof block.input.subagent_type === 'string' ? block.input.subagent_type : 'Sub',
-              description: typeof block.input.description === 'string' ? block.input.description : '',
-              status: 'running',
-              steps: [],
-            };
-          }
-          calls.set(block.id, call);
-          turnCalls.set(t.turn, [...(turnCalls.get(t.turn) ?? []), call]);
-          steps.push({ kind: 'tool', seq: r.seq, call });
-          if (isMainThread(line)) t.background = null;
-        }
-      }
-    } else if (isUser(line) && Array.isArray(line.message.content)) {
-      t.comingUp = null;
-      for (const block of line.message.content) {
-        if (block.type !== 'tool_result') continue;
-        const call = calls.get(block.tool_use_id);
-        if (call) call.result = { text: resultText(block), isError: !!block.is_error, seq: r.seq };
-      }
-    } else if (isSystem(line)) {
-      onSystem(t, line);
-    } else if (line.type === 'result') {
-      t.background = waitFrom(t.background?.since ?? r.at);
-    }
   }
-
-  const latest = items.at(-1);
-  if (!running && latest?.kind === 'turn' && latest.turn.state === 'running') end(latest.turn, 'done', latest.turn.lastAt);
-  return items;
 }
 
 /** The ids of the tool calls the records' `assistant` lines make. */

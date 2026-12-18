@@ -66,84 +66,87 @@ type HNode = HText | HElement | { type: 'root' | 'comment' | 'doctype' | 'raw'; 
 
 export function rehypeDeltas(marks: DeltaMarks) {
   return (tree: HNode, file: { value?: unknown }) => {
-    const source = typeof file.value === 'string' ? file.value : '';
-    const { starts } = marks;
-
-    // The delta a source offset is in: the last to start at or before it; -1 before the first.
-    const deltaAt = (offset: number) => {
-      let lo = 0;
-      let hi = starts.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (starts[mid]! <= offset) lo = mid + 1;
-        else hi = mid;
-      }
-      return lo - 1;
-    };
-    const span = (d: number, children: HNode[]): HElement => ({
-      type: 'element',
-      tagName: 'span',
-      properties: marks.fresh[d] ? { className: ['delta-fresh'] } : {},
-      children,
-    });
-    const whole = (node: HNode, offset: number | undefined): HNode => {
-      const d = offset == null ? -1 : deltaAt(offset);
-      return d < 0 ? node : span(d, [node]);
-    };
-
-    // Where the text's first character is in the source. A fenced block's text has no position
-    // of its own, so its `code` element's stands in, and ends in a newline its source may not
-    // have yet; inline code's sits between its backticks. The newlines between blocks have none,
-    // and stay as they are.
-    const startOf = (node: HText, parent: HNode): number | null => {
-      const pos = node.position ?? (parent.type === 'element' && parent.tagName === 'code' ? parent.position : undefined);
-      const s = pos?.start.offset;
-      const e = pos?.end.offset;
-      if (s == null || e == null) return null;
-      if (e - s === node.value.length) return s;
-      const slice = source.slice(s, e);
-      const i = slice.indexOf(node.value);
-      if (i >= 0) return s + i;
-      const bare = node.value.replace(/\n$/, '');
-      const j = bare ? slice.indexOf(bare) : -1;
-      return j >= 0 ? s + j : null;
-    };
-
-    const split = (node: HText, parent: HNode): HNode[] => {
-      const k = startOf(node, parent);
-      if (k == null) return [whole(node, node.position?.start.offset)];
-      const v = node.value;
-      const pieces: HNode[] = [];
-      let d = deltaAt(k);
-      let i = 0;
-      while (i < v.length) {
-        const next = starts[d + 1];
-        const end = next === undefined ? v.length : Math.min(v.length, Math.max(i, next - k));
-        if (end > i) {
-          const text: HText = { type: 'text', value: v.slice(i, end) };
-          pieces.push(d < 0 ? text : span(d, [text]));
-        }
-        i = end;
-        d++;
-      }
-      return pieces;
-    };
-
-    const walk = (parent: HNode) => {
-      if (parent.type === 'text' || !parent.children) return;
-      parent.children = parent.children.flatMap((node): HNode[] => {
-        if (node.type === 'text') return split(node, parent);
-        if (node.type === 'element') {
-          const href = node.properties.href;
-          if (node.tagName === 'a' && typeof href === 'string' && href.startsWith(QUOTE_SCHEME)) {
-            const end = node.position?.end.offset;
-            return [whole(node, end == null ? undefined : end - 1)];
-          }
-        }
-        walk(node);
-        return [node];
-      });
-    };
-    walk(tree);
+    walk(marks, typeof file.value === 'string' ? file.value : '', tree);
   };
+}
+
+// The delta a source offset is in: the last to start at or before it; -1 before the first.
+function deltaAt(starts: number[], offset: number): number {
+  let lo = 0;
+  let hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid]! <= offset) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
+
+function span(marks: DeltaMarks, d: number, children: HNode[]): HElement {
+  return {
+    type: 'element',
+    tagName: 'span',
+    properties: marks.fresh[d] ? { className: ['delta-fresh'] } : {},
+    children,
+  };
+}
+
+function whole(marks: DeltaMarks, node: HNode, offset: number | undefined): HNode {
+  const d = offset == null ? -1 : deltaAt(marks.starts, offset);
+  return d < 0 ? node : span(marks, d, [node]);
+}
+
+// Where the text's first character is in the source. A fenced block's text has no position
+// of its own, so its `code` element's stands in, and ends in a newline its source may not
+// have yet; inline code's sits between its backticks. The newlines between blocks have none,
+// and stay as they are.
+function startOf(source: string, node: HText, parent: HNode): number | null {
+  const pos = node.position ?? (parent.type === 'element' && parent.tagName === 'code' ? parent.position : undefined);
+  const s = pos?.start.offset;
+  const e = pos?.end.offset;
+  if (s == null || e == null) return null;
+  if (e - s === node.value.length) return s;
+  const slice = source.slice(s, e);
+  const i = slice.indexOf(node.value);
+  if (i >= 0) return s + i;
+  const bare = node.value.replace(/\n$/, '');
+  const j = bare ? slice.indexOf(bare) : -1;
+  return j >= 0 ? s + j : null;
+}
+
+function split(marks: DeltaMarks, source: string, node: HText, parent: HNode): HNode[] {
+  const { starts } = marks;
+  const k = startOf(source, node, parent);
+  if (k == null) return [whole(marks, node, node.position?.start.offset)];
+  const v = node.value;
+  const pieces: HNode[] = [];
+  let d = deltaAt(starts, k);
+  let i = 0;
+  while (i < v.length) {
+    const next = starts[d + 1];
+    const end = next === undefined ? v.length : Math.min(v.length, Math.max(i, next - k));
+    if (end > i) {
+      const text: HText = { type: 'text', value: v.slice(i, end) };
+      pieces.push(d < 0 ? text : span(marks, d, [text]));
+    }
+    i = end;
+    d++;
+  }
+  return pieces;
+}
+
+function walk(marks: DeltaMarks, source: string, parent: HNode): void {
+  if (parent.type === 'text' || !parent.children) return;
+  parent.children = parent.children.flatMap((node): HNode[] => {
+    if (node.type === 'text') return split(marks, source, node, parent);
+    if (node.type === 'element') {
+      const href = node.properties.href;
+      if (node.tagName === 'a' && typeof href === 'string' && href.startsWith(QUOTE_SCHEME)) {
+        const end = node.position?.end.offset;
+        return [whole(marks, node, end == null ? undefined : end - 1)];
+      }
+    }
+    walk(marks, source, node);
+    return [node];
+  });
 }
