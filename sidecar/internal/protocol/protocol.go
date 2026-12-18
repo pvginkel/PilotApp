@@ -1,7 +1,7 @@
 // Package protocol is the sidecar's end of the sync protocol (design 1 §5.1):
 // the routes under /api/sync, each call with the store's bearer, its
 // environment's id and the protocol version, and their answers checked as
-// the server pins them (backend/tests/api/test_sync.py).
+// the server pins them (backend/tests/api/sync/).
 package protocol
 
 import (

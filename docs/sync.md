@@ -6,7 +6,7 @@ backend's sync routes under `/api/sync`. An agent's save of a file goes up throu
 ingest ([`engine.md`](engine.md)), and a file whose tree hash moves in the record is written down.
 This page is the protocol and the sidecar as built: the routes in `backend/app/api/sync.py`, with
 `SyncService` and `SyncStreamService` behind them, and the Go module in `sidecar/`.
-`backend/tests/api/test_sync.py` pins every route's shapes and statuses beside the protocol's
+`backend/tests/api/sync/` pins every route's shapes and statuses beside the protocol's
 version, and the sidecar's own tests pin its client against those shapes.
 
 ## The gate
@@ -365,7 +365,7 @@ production's store.
 
 ## Testing it
 
-- **The backend.** `backend/tests/api/test_sync.py` drives every route. The fixture `fake_sidecar`
+- **The backend.** `backend/tests/api/sync/` drives every route. The fixture `fake_sidecar`
   (`backend/tests/support/fake_sidecar.py`) plays `pilot-sync` against the real routes through
   Flask's test client, with the bearer and the environment id the suite's app is configured with,
   and needs the `environment` fixture, the store's. Its `tree` and `shadow` are dicts of path to
