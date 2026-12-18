@@ -717,7 +717,7 @@ the walks' testing route in `tests/api/testing_record/test_testing_record_scenar
 `tests/test_package.py` pins that it stands without the app, and the builder is pinned in
 `pilot-scenario`'s `tests/test_builder*.py`, its files in `tests/test_transcript*.py`, the tally and
 the history in `tests/test_tally.py` and `tests/test_history.py`, and the stub labeller in
-`tests/test_labeller*.py`. A collector's walk against these routes is `tests/collector/test_walk.py`
+`tests/test_labeller*.py`. A collector's walk against these routes is `tests/collector/walk/`
 ([`collector.md`](collector.md#testing-it)). `tests/support/publications.py` makes a call
 (`whole()`, `sub_agent()`, `appended()`, `labels_alone()`, `collector_headers()`),
 `tests/support/transcripts.py` the rows, `tests/support/vocabularies.py` and `labels.py` a

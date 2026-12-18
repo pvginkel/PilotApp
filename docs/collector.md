@@ -715,7 +715,7 @@ the builder's whole publication of it but for the `labelling` and the `group`, w
 reads none of; `labeller/test_labeller_labels.py` labels the scenario's files under the stub labeller as the
 builder labels them.
 
-The walk against Pilot's routes is the backend suite's, `backend/tests/collector/test_walk.py`. The
+The walk against Pilot's routes is the backend suite's, `backend/tests/collector/walk/`. The
 backend's dev group takes the collector by path, so that a walk publishes into a database of its own
 per test. Pilot is served by werkzeug's `make_server` on `committed_app`, and the walk runs over the
 invented scenario's files written to a home of the test's
