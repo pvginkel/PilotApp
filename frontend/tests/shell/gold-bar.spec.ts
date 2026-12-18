@@ -367,6 +367,47 @@ test.describe('The gold bar', () => {
     await expect(fiveHour).toBeVisible();
   });
 
+  test('gives way first where the top bar is too short for the tabs and every badge: each badge its icon alone, its words in its title and popover; its words again where the bar has room', async ({
+    page,
+    people,
+    shell,
+    controller,
+  }) => {
+    await people.signIn();
+    await controller.usage({ seven_day: 0.92, five_hour: 0.8 });
+    // At the narrow width the drawer's toggle stands in the bar too.
+    await page.setViewportSize({ width: 1199, height: 800 });
+    await shell.open('/profile');
+    const [week, fiveHour] = [shell.goldBadge('week_halt'), shell.goldBadge('five_hour_halt')];
+    await expect(fiveHour).toBeVisible();
+    await expect(week).toBeVisible();
+    await expect(shell.drawerToggle).toBeVisible();
+    const words = shell.goldBadges.getByTestId('shell.gold-badges.badge.words');
+    const widths = () => words.evaluateAll((each) => each.map((element) => element.getBoundingClientRect().width));
+    for (const width of await widths()) expect(width).toBeGreaterThan(100);
+    // The width the bar needs with the words: the window's, less what its spacer takes.
+    const need = 1199 - (await shell.topBar.locator('.spacer').evaluate((spacer) => spacer.getBoundingClientRect().width));
+    expect(need).toBeGreaterThan(920);
+    const tabs = await shell.screens.boundingBox();
+
+    // Too short: each badge its icon alone, its words its title's and its popover's; the tabs as they were.
+    await page.setViewportSize({ width: Math.floor(need) - 10, height: 800 });
+    await expect.poll(widths).toEqual([1, 1]);
+    for (const badge of [week, fiveHour]) expect((await badge.boundingBox())!.width).toBeLessThan(60);
+    await expect(fiveHour).toHaveAttribute('title', FIVE_HOUR_LINE);
+    await expect(fiveHour).toHaveText(/^Halted at the five-hour limit since \d\d:\d\d$/);
+    expect(await shell.screens.boundingBox()).toEqual(tabs);
+    const right = await shell.topBar.evaluate((bar) => bar.lastElementChild!.getBoundingClientRect().right);
+    expect(right).toBeLessThanOrEqual(Math.floor(need) - 10 - 20);
+    await week.click();
+    await expect(shell.goldText(shell.goldPopover)).toHaveText(WEEK_LINE);
+    await page.keyboard.press('Escape');
+
+    // Room again: the words.
+    await page.setViewportSize({ width: Math.ceil(need) + 10, height: 800 });
+    await expect.poll(async () => (await widths()).every((width) => width > 100)).toBe(true);
+  });
+
   test('stays away while the controller answers about one environment alone', async ({
     page,
     people,

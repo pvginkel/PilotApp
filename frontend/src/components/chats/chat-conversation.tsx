@@ -15,7 +15,8 @@
  * person's message and the reply to it coming to them as to the sender, and the column sticks to
  * its end while a reply grows (use-sticky-bottom.ts). Nothing but this page's messages on their way
  * stands in it until the chat and its transcript are first read, a new chat's first among them
- * (new-chat.tsx), and "The chat did not load." while the latest read of either failed.
+ * (new-chat.tsx), and "The chat did not load." while the latest read of either failed. A chat
+ * Pilot does not hold shows nothing, the screen reading its address as `#chat/` (chat-screen.tsx).
  *
  * Its composer (`ChatComposer`, F178.6) lies over the column's foot once the chat is read. A
  * message sent from it stands at the transcript's end from its Send, in the latest run while that
@@ -74,11 +75,17 @@ interface ChatConversationProps {
   picking: boolean;
   /** Opens that picker, or closes it. */
   onPicking: (picking: boolean) => void;
+  /** Told once the chat's read says whether Pilot holds it. */
+  onHeld: (chatId: string, held: boolean) => void;
 }
 
 /** The open chat's transcript, under its head. */
-export function ChatConversation({ chatId, picking, onPicking }: ChatConversationProps) {
-  const { chat, failed } = useOpenChat(chatId);
+export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatConversationProps) {
+  const { chat, failed, notHeld } = useOpenChat(chatId);
+  const held = notHeld ? false : chat !== undefined ? true : null;
+  useEffect(() => {
+    if (held !== null) onHeld(chatId, held);
+  }, [chatId, held, onHeld]);
   const gone = chat === undefined ? null : goneEnvironment(chat);
   const pickButton = useRef<HTMLButtonElement>(null);
   const transcript = useChatTranscript(chatId);
@@ -112,7 +119,7 @@ export function ChatConversation({ chatId, picking, onPicking }: ChatConversatio
         composer={chat === undefined ? null : <ChatComposer chat={chat} onSent={stick} picking={picking} onPick={() => onPicking(true)} pickButton={pickButton} />}
         testId="chats.chat"
       >
-        {failed || transcript.failed ? (
+        {notHeld ? null : failed || transcript.failed ? (
           <p className="mx-2 my-auto text-center text-base/[1.6] text-muted-foreground" data-testid="chat.failed">
             The chat did not load.
           </p>

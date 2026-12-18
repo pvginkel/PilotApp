@@ -2,9 +2,10 @@
  * Which of the screens shows (F160.1, F160.2, F175), from the address (`screens.ts`): Chat where its
  * hash names it, on a phone as off one; off a phone the dashboard where its hash names it; else
  * Projects. Once the app is open and it has shown, Chat or the dashboard is drawn for as long as the
- * page. Projects' tab goes to the path at hand without its hash, the Dashboard's to the path at hand
- * with the hash the dashboard was left on, `#dash` before it has shown; Chat has no tab. On a phone
- * a dashboard address shows the app, its hash taken off in place, on Back into such an entry too
+ * page. Projects' tab goes to the path at hand without its hash, Chat's to the path at hand with
+ * `#chat/`, which off a phone Chat takes to the chat last open (F175.2), and the Dashboard's to the
+ * path at hand with the hash the dashboard was left on, `#dash` before it has shown. On a phone a
+ * dashboard address shows the app, its hash taken off in place, on Back into such an entry too
  * (F160.9).
  *
  * The screen out of sight shows nothing to what reads "this page shows" (F160.5): each screen says
@@ -14,10 +15,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { DASH, hashOf, screenOf, type Screen } from '@/lib/screens';
-
-/** The screens a tab of the top bar shows. */
-export type TabScreen = Exclude<Screen, 'chat'>;
+import { chatScreenHref, DASH, hashOf, screenOf, type Screen } from '@/lib/screens';
 
 export interface Screens {
   /** The screen showing. */
@@ -25,7 +23,7 @@ export interface Screens {
   /** Whether each screen drawn beside the frame has shown in this page, and so stays drawn. */
   drawn: Record<Exclude<Screen, 'projects'>, boolean>;
   /** Where each screen's tab goes. */
-  href: Record<TabScreen, string>;
+  href: Record<Screen, string>;
 }
 
 /** The screens on a `phone` or off one, Chat and the dashboard drawn only once the app is `open`. */
@@ -47,7 +45,7 @@ export function useScreens(phone: boolean, open: boolean): Screens {
     if (screenOf(named) === 'dashboard') router.history.replace(at.slice(0, at.length - named.length), state);
   }, [phone, href, router]);
   const path = href.slice(0, href.length - hash.length);
-  return { shown, drawn, href: { projects: path, dashboard: path + left } };
+  return { shown, drawn, href: { projects: path, chat: chatScreenHref(path), dashboard: path + left } };
 }
 
 const ScreenInViewContext = createContext(true);

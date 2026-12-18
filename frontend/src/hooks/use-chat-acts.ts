@@ -125,8 +125,8 @@ export function useBindChat(chatId: string) {
   return { act };
 }
 
-/** The chats this page shows at their end now. */
-const CHATS_AT_END = shownAtEnd();
+/** The chats this page shows at their end now, which Chat's tab's dot reads too (use-chat-tab-dot.ts). */
+export const CHATS_AT_END = shownAtEnd();
 
 /** Whether the unread dot stands on the chat's row: the server says it unread, and this page does not show it at its end. */
 export function useChatRowDot(chatId: string, unread: boolean): boolean {

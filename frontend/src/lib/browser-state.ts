@@ -108,6 +108,8 @@ interface BrowserState {
   panelWidths: PanelWidths;
   /** The one width of the project list and Chat's list off a phone, in pixels, as the person last set it (F175.7). */
   listWidth: number;
+  /** The chat last open in Chat, by its id, which `#chat/` opens off a phone (F175.2); none where it was a new chat, or none was. */
+  lastChat: string | null;
   /** Each project's tab line, by the project's id, while a tab of it is open (F1.6, F28.8). */
   lines: Record<string, KeptLine>;
   /** The dashboard's view tabs, written whole by the window that changed them, never merged with another's. */
@@ -135,6 +137,7 @@ function load(): BrowserState {
     panels: loadPanels(saved.panels),
     panelWidths: loadPanelWidths(saved.panelWidths),
     listWidth: typeof saved.listWidth === 'number' && saved.listWidth > 0 ? saved.listWidth : LIST_WIDTH,
+    lastChat: typeof saved.lastChat === 'string' ? saved.lastChat : null,
     lines: loadLines(saved.lines),
     viewTabs: loadViewTabs(saved.viewTabs),
     notificationsOffered: saved.notificationsOffered === true,

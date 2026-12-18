@@ -262,8 +262,11 @@ class ChatListPage {
   }
 }
 
+/** The widest window that is a phone's (`use-phone.ts`). */
+const PHONE_WIDTH = 900;
+
 /**
- * The Chat screen (F175) at a new chat's address, `#chat/new`: off a phone Chat's list beside the
+ * The Chat screen (F175), opened as a person opens it: off a phone Chat's list beside the
  * conversation, whose head holds New chat and KubeCoder's icon; the page's head, "New chat" over the
  * line a pick puts under it and that line's parts, or an open chat's title over its line, and on a
  * phone its arrow back, New chat and KubeCoder's icon; the picker's page form in its column, the
@@ -338,9 +341,17 @@ export class ChatScreenPage {
     await this.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
   }
 
-  /** Opens a new chat's page by its address, the app's path with `#chat/new` after it. */
-  async open(path = '/'): Promise<void> {
-    await this.page.goto(`${path}#chat/new`);
+  /**
+   * Opens Chat as a person does: off a phone by its tab in the top bar from the app's bare address,
+   * which enters where `#chat/` does, a new chat's page in a browser that has opened none; on a
+   * phone, which has no Chat tab yet, by a new chat's address, `#chat/new`.
+   */
+  async open(): Promise<void> {
+    if (this.page.viewportSize()!.width <= PHONE_WIDTH) await this.page.goto('/#chat/new');
+    else {
+      await this.page.goto('/');
+      await this.page.getByTestId('shell.screens.chat').click();
+    }
     await this.root.waitFor();
   }
 }

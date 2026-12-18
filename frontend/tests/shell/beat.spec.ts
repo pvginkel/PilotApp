@@ -2,7 +2,7 @@
  * A page's beat (F147; DB 312): while the page is visible and has had a key,
  * a pointer, a touch or a scroll in the last two minutes, it beats every thirty seconds and at once
  * when the project it shows changes, the project whose route it is on, by its id at each of its
- * addresses, none elsewhere and none while the dashboard shows (F160.5); hidden, or two minutes
+ * addresses, none elsewhere and none while the dashboard or Chat shows (F160.5, F175.3); hidden, or two minutes
  * without input, it sends its away, and a page the server ended beats afresh. A person at the
  * handle step beats nothing. The page's clock is the spec's; its input waits for the page
  * to hear it (`shell.listening()`).
@@ -173,6 +173,27 @@ test.describe("A page's beat", () => {
     const behind = nextBeatOf(page, id, null);
     await shell.dashboardTab.click();
     expect((await behind).status()).toBe(204);
+  });
+
+  test('shows no project while Chat shows, and the project at once as Projects shows it', async ({ page, people, projects, shell, timeline, chatScreen }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
+    await timeline.open(project);
+    const first = firstBeat(page);
+    await shell.listening();
+    await input(page);
+    const answered = await first;
+    expect(answered.request().postDataJSON()).toEqual({ project_id: project });
+    const id = await idOf(answered);
+
+    const behind = nextBeatOf(page, id, null);
+    await shell.chatTab.click();
+    await expect(chatScreen.root).toBeVisible();
+    expect((await behind).status()).toBe(204);
+
+    const shown = nextBeatOf(page, id, project);
+    await shell.projectsTab.click();
+    expect((await shown).status()).toBe(204);
   });
 
   test('shows no project on a page of none', async ({ page, people, shell }) => {

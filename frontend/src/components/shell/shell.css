@@ -22,26 +22,26 @@
     background: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
   }
-  /* Large text (bold, over 18.66px), for which the header's 3.4:1 passes. */
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-2xl); }
+  /* Large text (bold, over 18.66px), for which the header's 3.4:1 passes. It never shrinks: the
+     badges give way first (top-bar.tsx). */
+  .brand { flex: none; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-2xl); }
   .logo { width: 32px; height: 32px; }
   .topbar .spacer { flex: 1; }
-  /* The screens' tabs after the name (screen-nav.tsx; F160.1), FieldnotesApp's: text alone, the one
-     showing underlined in white, a hover in a fainter line. Large text, as FieldnotesApp's, for
-     which the header's 3.4:1 passes. */
-  .screens { display: flex; align-self: stretch; gap: 4px; margin-left: -4px; }
-  .screens a {
-    display: flex;
-    align-items: center;
-    padding: 3px 12px 0;
-    border-bottom: 3px solid transparent;
-    color: #fff;
-    font-size: 19px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .screens a:hover { border-bottom-color: rgb(255 255 255 / 0.4); text-decoration: none; }
-  .screens a.active { border-bottom-color: #fff; }
+  /* The screens' tabs after the name (screen-nav.tsx; F160.1, D347): an icon each, white, 22 px,
+     in a tab 40 px wide that fills the bar's height, side by side; under the one showing a white
+     marker, 28 by 3 px with square ends, centred under the icon and 10 px off the bar's bottom, and
+     under a hovered one the faint one (the mockup's `.screens`). They never shrink: the badges give
+     way first (top-bar.tsx). */
+  .screens { display: flex; align-self: stretch; margin-left: -4px; }
+  .screens a { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; color: #fff; }
+  .screens a::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 28px; height: 3px; transform: translateX(-50%); }
+  .screens a:hover { text-decoration: none; }
+  .screens a:hover::after { background: rgb(255 255 255 / 0.4); }
+  .screens a.active::after { background: #fff; }
+  .screen-ico { position: relative; display: grid; place-items: center; }
+  .screen-ico > .icon { width: 22px; height: 22px; }
+  /* Chat's dot on its icon's corner (F175.4): white, ringed in the bar's blue. */
+  .screens .unread { position: absolute; top: -1px; right: -3px; background: #fff; box-shadow: 0 0 0 2px hsl(var(--primary)); }
   /* The gold bar off a phone: a badge per condition after Pilot's name, its full line its title,
      or, where the condition has a button, its popover. The light theme's gold in both themes
      (app-theme.css), the top bar being the same blue in both. */
@@ -70,6 +70,17 @@
   button.gold-badge:hover, button.gold-badge[aria-expanded="true"] { background: hsl(45 93% 56%); }
   .gold-badge .chev { margin-left: -2px; }
   .gold-badge-wrap { display: flex; }
+  /* Where the top bar is too short for the tabs and every badge (top-bar.tsx), each its icon alone,
+     its words out of sight but for a screen reader. */
+  .gold-badges.icons .gold-badge { padding: 0 6px; }
+  .gold-badges.icons .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   /* Its popover: the condition's line, as a phone shows it, with its button, in the theme's gold;
      its rule parts it from the page under it, which the dark theme's gold is close to. */
   .popover.gold-pop {

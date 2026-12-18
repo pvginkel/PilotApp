@@ -1,12 +1,16 @@
 /**
  * The Chat screen (F175), a module of its own, which the shell loads as an address first names it:
  * off a phone Chat's list of chats at the left (`ChatList`, F178.1), the divider that sets its width
- * (`ListDivider`, F175.7), and the conversation's column, reached by its address with no tab in the
- * top bar. The column holds the chat its address names, `#chat/<id>`, which a row of the list
- * opens, its row selected (`ChatConversation`, F178.3, F178.4), and every other Chat address a new
- * chat's page. The chat open stays while another screen's address shows. Out of sight it lies under
- * the screen that shows, its visibility off and inert, and what lies under it is out of view
- * (`ScreenInView`).
+ * (`ListDivider`, F175.7), and the conversation's column. The column holds the chat its address
+ * names, `#chat/<id>`, which a row of the list opens, its row selected (`ChatConversation`, F178.3,
+ * F178.4), and at `#chat/new` a new chat's page. Off a phone `#chat/` alone, where Chat's tab in the
+ * top bar enters, is the chat last open in this browser, else a new chat, the entry replaced by
+ * that address (F175.2); on a phone it is a new chat's page. The chat last open is the one this
+ * screen last showed, a new chat's page among them, kept in the browser once Pilot is known to hold
+ * it. An address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no
+ * message. The chat open stays while another screen's address shows, and out of sight the screen
+ * lies under the one that shows, its visibility off and inert, never rebuilt, so that it is found as
+ * it was left (F175.3), and what lies under it is out of view (`ScreenInView`).
  *
  * A new chat's page has its head on the side's tint, "New chat" over the line a pick puts under it,
  * which keeps its height while nothing is picked (F179.2). New chat, in the list's head, opens the
@@ -58,10 +62,11 @@ import { usePhone } from '@/hooks/use-phone';
 import { putHomeUnder } from '@/hooks/use-phone-home';
 import { ScreenInView } from '@/hooks/use-screens';
 import { putUnsentText } from '@/hooks/use-unsent-text';
+import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { DEFAULTS, type RunsOnPick } from '@/lib/chat/runs-on';
 import { whereText } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
-import { chatHref, chatNamed, hashOf, newChatHref, screenOf } from '@/lib/screens';
+import { chatHref, chatNamed, chatScreenHref, hashOf, namesNoChat, newChatHref, screenOf } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import './chats.css';
 
@@ -77,16 +82,25 @@ declare module '@tanstack/react-router' {
 /** Off a phone the modal over the column: New chat's, or the picker of the chat whose environment is gone. */
 type DeskModal = 'new' | { gone: string } | null;
 
+/** Keeps the chat last open in this browser, by its id; none for a new chat's page. */
+function rememberChat(lastChat: string | null): void {
+  if (browserState().lastChat !== lastChat) rememberInBrowser({ lastChat });
+}
+
 export function ChatScreen({ shown }: { shown: boolean }) {
   const phone = usePhone();
   const router = useRouter();
-  // The chat a Chat address names, kept while another screen's address shows.
-  const named = useRouterState({
+  // The Chat address showing, none while another screen's shows.
+  const address = useRouterState({
     select: (state) => {
       const hash = hashOf(state.location.href);
-      return screenOf(hash) === 'chat' ? chatNamed(hash) : undefined;
+      return screenOf(hash) === 'chat' ? hash : undefined;
     },
   });
+  // Off a phone `#chat/` alone opens the chat last open, else a new chat.
+  const bare = address !== undefined && !phone && namesNoChat(address);
+  // The chat a Chat address names, kept while another screen's address shows.
+  const named = address === undefined ? undefined : bare ? browserState().lastChat : chatNamed(address);
   const [open, setOpen] = useState(named ?? null);
   if (named !== undefined && named !== open) setOpen(named);
   const [picked, setPicked] = useState<Pick | null>(null);
@@ -110,6 +124,33 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   const popup = phone ? viewPopup : deskPopup;
   const environments = useRef<HTMLButtonElement>(null);
   const [columns, setColumns] = useState<HTMLDivElement | null>(null);
+
+  // `#chat/` alone takes the address of what it opens, in its place.
+  useLayoutEffect(() => {
+    if (!bare) return;
+    const { href, state } = router.history.location;
+    if (namesNoChat(hashOf(href))) router.history.replace(open === null ? newChatHref(href) : chatHref(href, open), state);
+  }, [bare, open, router]);
+  // A new chat's page is the chat last open, and a chat once Pilot is known to hold it (`chatHeld`).
+  const newChatShown = address !== undefined && !namesNoChat(address) && chatNamed(address) === null;
+  useEffect(() => {
+    if (newChatShown) rememberChat(null);
+  }, [newChatShown]);
+  // The chat's read says whether Pilot holds it: a chat it does not hold is forgotten, its address
+  // reading as `#chat/`.
+  const chatHeld = useCallback(
+    (chatId: string, isHeld: boolean) => {
+      if (isHeld) {
+        rememberChat(chatId);
+        return;
+      }
+      if (browserState().lastChat === chatId) rememberChat(null);
+      const { href, state } = router.history.location;
+      const hash = hashOf(href);
+      if (screenOf(hash) === 'chat' && chatNamed(hash) === chatId) router.history.replace(chatScreenHref(href), state);
+    },
+    [router],
+  );
 
   useLayoutEffect(() => {
     if (!phone || !shown) return;
@@ -253,6 +294,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
                 chatId={open}
                 picking={deskModal !== null && deskModal !== 'new'}
                 onPicking={(on) => goneModal(open, on)}
+                onHeld={chatHeld}
               />
             )}
             {modal && <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={close} opener={opener} testId="chats.new.picker" />}

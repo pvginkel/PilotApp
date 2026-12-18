@@ -253,11 +253,9 @@ test.describe("A conversation of Chat's", () => {
 
     const history = ['chat.day', 'chat.person', 'chat.answer', 'chat.closed', 'chat.person', 'chat.resumed', 'chat.answer'];
     expect(await parts(view.lines)).toEqual(history);
-    // Opened afresh, it reads the whole history from its first message.
+    // Opened afresh, by Chat's tab, which enters the chat last open, it reads the whole history from its first message.
     await chatScreen.open();
-    await expect(chatScreen.picker.root).toBeVisible();
-    await expect(view.messages).toHaveCount(0);
-    await chatScreen.list.row(chat.id).click();
+    await expect(chatScreen.list.selected()).toHaveAttribute('data-chat-id', chat.id);
     await expect(view.replyEnds).toHaveCount(2);
     expect(await parts(view.lines)).toEqual(history);
   });

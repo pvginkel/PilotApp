@@ -19,9 +19,11 @@ export class ShellPage {
   readonly offerNotNow: Locator;
   readonly topBar: Locator;
   readonly brand: Locator;
-  /** The two screens' tabs after the name (F160.1), and each. */
+  /** The three screens' tabs after the name (F160.1, F175.1), and each; Chat's dot (F175.4). */
   readonly screens: Locator;
   readonly projectsTab: Locator;
+  readonly chatTab: Locator;
+  readonly chatDot: Locator;
   readonly dashboardTab: Locator;
   /** At the narrow width, the drawer's toggle, in the top bar. */
   readonly drawerToggle: Locator;
@@ -68,6 +70,8 @@ export class ShellPage {
     this.brand = this.topBar.locator('.brand');
     this.screens = page.getByTestId('shell.screens');
     this.projectsTab = page.getByTestId('shell.screens.projects');
+    this.chatTab = page.getByTestId('shell.screens.chat');
+    this.chatDot = page.getByTestId('shell.screens.chat.unread');
     this.dashboardTab = page.getByTestId('shell.screens.dashboard');
     this.drawerToggle = page.getByTestId('shell.drawer-toggle');
     this.home = page.getByTestId('home');

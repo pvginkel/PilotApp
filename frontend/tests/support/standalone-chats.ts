@@ -8,8 +8,9 @@
  * the chat as the server made it and its session's name in its environment once the session works
  * on its first turn, which the spec plays through `controller`; `post()` makes one and waits on
  * nothing. A message goes to a chat as a person sends it (POST /api/standalone-chats/<id>/messages),
- * `close()` stops a chat as its close timer does, `get()` reads a chat as the signed-in person
- * does, and `records()` reads its transcript across its runs.
+ * `close()` stops a chat as its close timer does, `read()` marks it seen as a device of the
+ * signed-in person's does, `get()` reads a chat as the signed-in person does, and `records()` reads
+ * its transcript across its runs.
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -66,6 +67,12 @@ export class StandaloneChats {
   async close(chatId: string): Promise<void> {
     const response = await this.page.request.post(`${this.backendUrl}/api/testing/standalone-chats/${chatId}/close`);
     expect(response.status(), await response.text()).toBe(204);
+  }
+
+  /** The chat seen to its end by the signed-in person, as a device of theirs marks it. */
+  async read(chatId: string): Promise<void> {
+    const response = await this.page.request.put(`${this.backendUrl}/api/standalone-chats/${chatId}/read`);
+    expect(response.status(), await response.text()).toBe(200);
   }
 
   /** The chat as the signed-in person reads it, whether it is unread for them among it. */

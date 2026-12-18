@@ -252,7 +252,7 @@ test.describe("Chat's list", () => {
 
     const restore = await slowNetwork(page, 1_000);
     const read = waitForListLoading(page, 'chats.list', 'ready', 30_000);
-    await chatScreen.open();
+    await shell.chatTab.click();
     await expect(chatScreen.list.root).toBeVisible();
     await expect(chatScreen.list.rows).toHaveCount(0);
     await expect(chatScreen.list.failed).toHaveCount(0);

@@ -3,7 +3,8 @@
  * controller unreachable, the week's usage halt, the five-hour one. Off a phone a badge per
  * condition in the top bar, after Pilot's name, its full line its title; the week's halt's, which
  * carries its overrule (F135.2), a button opening a popover that holds its line and the overrule,
- * so that a stray click on the top bar spends no quota. On a phone a line per condition across the
+ * so that a stray click on the top bar spends no quota; where the top bar is too short for them, each
+ * its icon alone, its words kept for a screen reader (top-bar.tsx). On a phone a line per condition across the
  * page's top, over the screen's head, the home's too: the badge's icon and words on
  * one line, without the time, cut where they do not fit, a button that opens a flyout holding the
  * condition's whole line and the overrule it offers. Each stands while its condition holds and goes when it ends;
@@ -49,7 +50,9 @@ function GoldBadge({ condition, today }: { condition: Condition; today: string }
   const words = (
     <>
       <Icon className="icon" aria-hidden="true" />
-      {badge} since {since}
+      <span className="words" data-testid="shell.gold-badges.badge.words">
+        {badge} since {since}
+      </span>
     </>
   );
   if (condition.offer === null) {

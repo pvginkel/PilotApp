@@ -1,6 +1,6 @@
 /**
- * A new chat's page and the environment picker's lists (F176, F179.2): `#chat/new`, reached by its
- * address with no Chat tab in the top bar, holds "New chat" over the line a pick puts under it and
+ * A new chat's page and the environment picker's lists (F176, F179.2): `#chat/new`, where Chat's tab
+ * enters in a browser that has opened no chat, holds "New chat" over the line a pick puts under it and
  * the picker's page form in its column, and off a phone New chat in the head of Chat's list opens
  * the picker as a modal. The picker's head and its find field, your environments and the managed
  * ones behind the swap row, live and in KubeCoder's order, "Chat with Pilot" first and its pick
@@ -40,18 +40,19 @@ async function mine(controller: Controller, id: string, name: string | null, sta
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 test.describe("A new chat's page", () => {
-  test('is reached by its address alone: no Chat tab, "New chat" and the picker on the page', async ({ people, chatScreen, page }) => {
+  test('is where Chat’s tab enters in a browser that has opened no chat: "New chat" and the picker on the page', async ({ people, chatScreen, shell, page }) => {
     await people.signIn();
     await chatScreen.open();
 
+    await expect(page).toHaveURL(/#chat\/new$/);
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.line).toBeEmpty();
     await expect(chatScreen.list.newChat).toHaveAttribute('title', 'New chat');
     await expect(chatScreen.newChat).toHaveCount(0);
     await expect(chatScreen.envs).toHaveCount(0);
-    await expect(page.getByTestId('shell.screens').locator('a')).toHaveText(['Projects', 'Dashboard']);
-    await expect(page.getByTestId('shell.screens').locator('a.active')).toHaveCount(0);
-    await expect(page.getByTestId('shell.app')).toBeHidden();
+    await expect(shell.chatTab).toHaveAttribute('aria-current', 'page');
+    await expect(shell.screens.locator('a.active')).toHaveCount(1);
+    await expect(shell.app).toBeHidden();
 
     // The page form: the session log's frame with no cross, "Environment", the Pilot row first.
     const picker = chatScreen.picker;
@@ -77,9 +78,9 @@ test.describe("A new chat's page", () => {
     expect(head.height).toBeGreaterThanOrEqual(60);
 
     // Projects' tab leaves it, and Back comes to it again.
-    await page.getByTestId('shell.screens.projects').click();
+    await shell.projectsTab.click();
     await expect(chatScreen.root).toBeHidden();
-    await expect(page.getByTestId('shell.app')).toBeVisible();
+    await expect(shell.app).toBeVisible();
     await page.goBack();
     await expect(chatScreen.root).toBeVisible();
     await expect(picker.root).toBeVisible();

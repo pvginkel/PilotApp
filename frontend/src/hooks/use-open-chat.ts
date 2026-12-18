@@ -3,7 +3,8 @@
  * its title, where it runs, whether its party answers and its people. Read again as it moves
  * (`standalone_chat_changed` naming it), as an environment is renamed or goes (`fleet_changed`), as
  * the stream comes up, so that nothing missed while it was down stays missed, and when the window
- * regains the focus. `failed` while its latest read failed.
+ * regains the focus. `failed` while its latest read failed, `notHeld` where it failed for Pilot
+ * holding no such chat.
  */
 
 import { useEffect } from 'react';
@@ -13,6 +14,7 @@ import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import type { components } from '@/lib/api/generated/types';
 import { patchQueryData } from '@/lib/patch-query';
+import { is404Error } from '@/lib/utils/error-parsing';
 
 export type OpenChat = components['schemas']['StandaloneChatSchema.10cbd67'];
 /** A chat in an environment's environment, as the chat names it (F182.7). */
@@ -35,7 +37,7 @@ export function knowOpenChat(queryClient: QueryClient, chat: OpenChat): void {
   queryClient.setQueryData([KEY, chat.id], chat);
 }
 
-export function useOpenChat(chatId: string): { chat: OpenChat | undefined; failed: boolean } {
+export function useOpenChat(chatId: string): { chat: OpenChat | undefined; failed: boolean; notHeld: boolean } {
   const queryClient = useQueryClient();
   const { isConnected, addEventListener } = useSseContext();
   const query = useQuery({
@@ -63,5 +65,5 @@ export function useOpenChat(chatId: string): { chat: OpenChat | undefined; faile
     if (isConnected) void queryClient.invalidateQueries({ queryKey: [KEY, chatId] }, { cancelRefetch: false });
   }, [isConnected, queryClient, chatId]);
 
-  return { chat: query.data, failed: query.error !== null };
+  return { chat: query.data, failed: query.error !== null, notHeld: is404Error(query.error) };
 }
