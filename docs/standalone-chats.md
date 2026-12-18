@@ -328,7 +328,7 @@ the chat because it is stopped" or "… because a turn is in flight", `404` for 
 for a controller that does not answer, or fails, the session's end, and `400` on `prd`.
 
 The tests are `backend/tests/services/standalone_chat/`,
-`test_standalone_chat_use.py` and `test_environment_stops.py`, `backend/tests/api/test_standalone_chats.py`,
+`test_standalone_chat_use.py` and `test_environment_stops.py`, `backend/tests/api/standalone_chats/`,
 and `backend/tests/models/test_standalone_chat.py` with the revision's
 `backend/tests/migrations/test_0074_standalone_chats.py`, on the fake controller
 ([`controller.md`](controller.md#the-fake)), which titles a session as the worker does.
