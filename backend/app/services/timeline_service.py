@@ -6,6 +6,7 @@ F94.5)."""
 
 import uuid
 from collections.abc import Collection, Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
 from operator import attrgetter
@@ -16,7 +17,7 @@ import pilot_dsl as dsl
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
-from app.engine.documents import ARCHIVE_QUESTION, OPENING, awaits_read
+from app.engine.documents import ARCHIVE_QUESTION, OPENING, awaiting_read, awaits_read
 from app.engine.paths import tree_path
 from app.engine.permalinks import ROLE_PATHS, UNTITLED, item_path, project_link
 from app.engine.pilot_notes import StandingAlert, standing_alerts, standing_notes
@@ -64,7 +65,12 @@ from app.schemas.timeline import (
     WaitSchema,
     WriterQuestionSchema,
 )
-from app.schemas.timeline_parts import AwaitedAskSchema, SendAlertSchema, StepSchema
+from app.schemas.timeline_parts import (
+    AwaitedAskSchema,
+    PilotsWorkSchema,
+    SendAlertSchema,
+    StepSchema,
+)
 from app.schemas.timeline_work import JobSchema, WorkSchema
 from app.services.clarification_service import Clarification, on_documents
 from app.services.conversation_timeline import on_timeline
@@ -126,6 +132,16 @@ def writer_asked(
     return asked
 
 
+@dataclass(frozen=True)
+class ItemMarks:
+    """What an item's entry on the timeline says of it that its row of
+    `timeline.json` does not, read as the entry reads it."""
+
+    folded: bool
+    awaiting_read: bool
+    pilots_work: PilotsWorkSchema | None
+
+
 class TimelineService(ReadsLayer):
     def badges(
         self, person: User | None, project_ids: Iterable[uuid.UUID], reading: Reading
@@ -142,6 +158,36 @@ class TimelineService(ReadsLayer):
             .group_by(Item.project_id)
         ).all()
         return {row.project_id: Badge(row.waiting, row.urgent) for row in rows}
+
+    def marks(self, project_id: uuid.UUID) -> dict[int, ItemMarks]:
+        """Each of the project's items' fold, whether it awaits its read and
+        what Pilot's own work does on it, by its `seq`, read from the record
+        at this read as its timeline entry reads them (F12.3, F85.1, F13.7):
+        false, false and none once it is done. The store's tree holds none
+        of them."""
+        rows = self.db.execute(
+            select(
+                Item.id,
+                Item.seq,
+                Item.folded,
+                Document.id.label("document_id"),
+                awaiting_read().label("awaiting_read"),
+            )
+            .outerjoin(Document, Document.id == Item.id)
+            .where(Item.project_id == project_id)
+        ).all()
+        doing = self._pilots_work(
+            Reading(self.db),
+            [row.document_id for row in rows if row.document_id is not None],
+        )
+        return {
+            row.seq: ItemMarks(
+                folded=row.folded,
+                awaiting_read=row.awaiting_read,
+                pilots_work=doing.get(row.id),
+            )
+            for row in rows
+        }
 
     def work(self, item_id: uuid.UUID) -> WorkSchema:
         """The work item's status, as its line and head show it.

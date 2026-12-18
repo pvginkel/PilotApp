@@ -19,6 +19,7 @@ from tests.api.projects.support import (
     _run,
     _sign_in,
 )
+from tests.support.working_on import Camp
 
 HEAD = f"{PROJECTS}/head"
 
@@ -212,6 +213,9 @@ class TestListItemsAtAddress:
                     "done_cause": None,
                     "for_handle": None,
                     "urgent": False,
+                    "folded": False,
+                    "awaiting_read": False,
+                    "pilots_work": None,
                 },
                 {
                     "seq": 2,
@@ -222,6 +226,9 @@ class TestListItemsAtAddress:
                     "done_cause": None,
                     "for_handle": "ada",
                     "urgent": True,
+                    "folded": False,
+                    "awaiting_read": False,
+                    "pilots_work": None,
                 },
             ]
         }
@@ -274,6 +281,45 @@ class TestListItemsAtAddress:
 
         assert [item["seq"] for item in notices.get_json()["items"]] == [2, 3]
         assert (waits.status_code, waits.get_json()) == (200, {"items": []})
+
+    def test_each_row_says_its_fold_read_and_pilots_work_as_the_timeline_does(
+        self, client: FlaskClient, container: ServiceContainer, session: Session
+    ) -> None:
+        """F12.3, F85.1, F13.7: at the same moment as the timeline's entry,
+        so that a client picks what asks something of a person from the
+        index alone."""
+        camp = Camp(container, session)
+        run = camp.worker()
+        survey = camp.registered(run, read=False)
+        lake = camp.own("notice", "The lake", "# The lake\n\nIt froze over.\n")
+        container.record_service().fold(camp.project, lake, True)
+        _sign_in(client)
+
+        index = client.get(
+            ITEMS, query_string={"address": camp.project.slug, "open": "false"}
+        ).get_json()["items"]
+        timeline = client.get(f"{PROJECTS}/{camp.project.id}/timeline").get_json()
+
+        assert {
+            row["seq"]: (row["folded"], row["awaiting_read"], row["pilots_work"])
+            for row in index
+        } == {
+            entry["seq"]: (
+                entry["folded"],
+                entry["awaiting_read"],
+                entry["pilots_work"],
+            )
+            for entry in timeline["items"]
+        }
+        rows = {row["seq"]: row for row in index}
+        assert (rows[lake.seq]["folded"], rows[lake.seq]["pilots_work"]) == (True, None)
+        assert rows[survey.seq]["awaiting_read"] is True
+        assert rows[survey.seq]["pilots_work"] == {
+            "doing": "awaiting_run",
+            "work": {"id": str(run.id), "title": "Building the camp"},
+            "pulse": False,
+            "asked_in": None,
+        }
 
     def test_a_drafts_folder_names_it_and_starts_its_paths(
         self,

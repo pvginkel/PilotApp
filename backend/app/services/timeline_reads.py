@@ -322,9 +322,10 @@ class ReadsLayer:
         body_ids: list[uuid.UUID],
     ) -> "_Pilots":
         """What Pilot does on each of the documents `document_ids` that is
-        Pilot's, and on the held blocks of those of `body_ids`, and the
-        Cancel each of `document_ids` offers, as `working_on` reads them."""
-        doing = pilots_work(working_on, document_ids)
+        Pilot's (`_pilots_work`), and on the held blocks of those of
+        `body_ids`, and the Cancel each of `document_ids` offers, as
+        `working_on` reads them."""
+        items = self._pilots_work(working_on, document_ids)
         reading = holds(working_on, body_ids)
         offered = {
             item_id: cancel
@@ -346,27 +347,11 @@ class ReadsLayer:
             if named
             else {}
         )
-        linked = {each.work_id for each in doing.values() if each.work_id} | {
-            hold.work_id for hold in reading.held.values()
-        }
-        linked_documents = (
-            {each.asked_in for each in doing.values() if each.asked_in}
+        linked = self._linked(
+            {hold.work_id for hold in reading.held.values()}
             | {hold.asked_in for hold in reading.held.values() if hold.asked_in}
             | {each.document_id for each in taken}
             | {each for documents in closed.values() for each in documents}
-        )
-        linked_items = linked | linked_documents
-        titles = (
-            {
-                item_id: (title, source_path)
-                for item_id, title, source_path in self.db.execute(
-                    select(Item.id, Item.title, Document.source_path)
-                    .outerjoin(Document, Document.id == Item.id)
-                    .where(Item.id.in_(linked_items))
-                )
-            }
-            if linked_items
-            else {}
         )
         sections: dict[tuple[uuid.UUID, str], dsl.Block] = {}
         taken_documents = {each.document_id for each in taken}
@@ -385,31 +370,10 @@ class ReadsLayer:
             for block in dsl.parse(text).blocks:
                 sections[(document_id, block.local_id)] = block
 
-        def work(work_id: uuid.UUID) -> WorkLinkSchema:
-            title, _ = titles[work_id]
-            # A work item is born titled (DB decision 50).
-            assert title is not None
-            return WorkLinkSchema(id=work_id, title=title)
-
-        def link(item_id: uuid.UUID) -> DocumentLinkSchema:
-            title, source_path = titles[item_id]
-            if title is None:
-                # An untitled document is a registered one, named by its file
-                # (F35): `asked_in` names a registered document alone
-                # (`working_on`), a Cancel closes registered documents alone
-                # (DB 298), and a claim's other document, an item of Pilot's
-                # own, is born titled and saved titled (`dsl.validate`).
-                assert source_path is not None
-                title = PurePosixPath(source_path).name
-            return DocumentLinkSchema(id=item_id, title=title)
-
-        def document(item_id: uuid.UUID | None) -> DocumentLinkSchema | None:
-            return None if item_id is None else link(item_id)
-
         def taken_back(each: TakenBack) -> TakenBackSchema:
             block = sections[blocks[each.block_id]]
             return TakenBackSchema(
-                document=link(each.document_id),
+                document=linked.link(each.document_id),
                 block=block.local_id,
                 heading=None if block.section is None else block.section.heading,
                 kind=BlockKind(block.kind.value),
@@ -417,21 +381,13 @@ class ReadsLayer:
             )
 
         return _Pilots(
-            items={
-                item_id: PilotsWorkSchema(
-                    doing=each.doing,
-                    work=None if each.work_id is None else work(each.work_id),
-                    pulse=each.pulse,
-                    asked_in=document(each.asked_in),
-                )
-                for item_id, each in doing.items()
-            },
+            items=items,
             held={
                 blocks[block_id]: HoldSchema(
                     doing=hold.doing,
-                    work=work(hold.work_id),
+                    work=linked.work(hold.work_id),
                     pulse=hold.pulse,
-                    asked_in=document(hold.asked_in),
+                    asked_in=linked.document(hold.asked_in),
                 )
                 for block_id, hold in reading.held.items()
             },
@@ -440,11 +396,50 @@ class ReadsLayer:
                 item_id: CancelSchema(
                     takes_back=[taken_back(each) for each in cancel.takes_back],
                     also_closes=[
-                        link(each) for each in closed[cancel.run_id] if each != item_id
+                        linked.link(each)
+                        for each in closed[cancel.run_id]
+                        if each != item_id
                     ],
                 )
                 for item_id, cancel in offered.items()
             },
+        )
+
+    def _pilots_work(
+        self, working_on: Reading, item_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, PilotsWorkSchema]:
+        """What Pilot does on each of the items `item_ids` that is Pilot's
+        (F13.7; DB 296), by its id, as `working_on` reads it; an item that
+        is the person's is left out. The one read of it, a timeline's
+        entries' and the index's of its items alike."""
+        doing = pilots_work(working_on, item_ids)
+        linked = self._linked(
+            {each.work_id for each in doing.values() if each.work_id}
+            | {each.asked_in for each in doing.values() if each.asked_in}
+        )
+        return {
+            item_id: PilotsWorkSchema(
+                doing=each.doing,
+                work=None if each.work_id is None else linked.work(each.work_id),
+                pulse=each.pulse,
+                asked_in=linked.document(each.asked_in),
+            )
+            for item_id, each in doing.items()
+        }
+
+    def _linked(self, item_ids: Collection[uuid.UUID]) -> "_Linked":
+        """The items `item_ids` as what Pilot does links them."""
+        if not item_ids:
+            return _Linked({})
+        return _Linked(
+            {
+                item_id: (title, source_path)
+                for item_id, title, source_path in self.db.execute(
+                    select(Item.id, Item.title, Document.source_path)
+                    .outerjoin(Document, Document.id == Item.id)
+                    .where(Item.id.in_(item_ids))
+                )
+            }
         )
 
     def _handed(
@@ -555,6 +550,35 @@ class _Pilots:
     cancels: dict[uuid.UUID, CancelSchema]
     """The Cancel each open registered document of a run offers, by its
     id."""
+
+
+@dataclass(frozen=True)
+class _Linked:
+    """The items what Pilot does links, each by its title and its
+    document's source path, by its id."""
+
+    titles: Mapping[uuid.UUID, tuple[str | None, str | None]]
+
+    def work(self, work_id: uuid.UUID) -> WorkLinkSchema:
+        title, _ = self.titles[work_id]
+        # A work item is born titled (DB decision 50).
+        assert title is not None
+        return WorkLinkSchema(id=work_id, title=title)
+
+    def link(self, item_id: uuid.UUID) -> DocumentLinkSchema:
+        title, source_path = self.titles[item_id]
+        if title is None:
+            # An untitled document is a registered one, named by its file
+            # (F35): `asked_in` names a registered document alone
+            # (`working_on`), a Cancel closes registered documents alone
+            # (DB 298), and a claim's other document, an item of Pilot's
+            # own, is born titled and saved titled (`dsl.validate`).
+            assert source_path is not None
+            title = PurePosixPath(source_path).name
+        return DocumentLinkSchema(id=item_id, title=title)
+
+    def document(self, item_id: uuid.UUID | None) -> DocumentLinkSchema | None:
+        return None if item_id is None else self.link(item_id)
 
 
 @dataclass(frozen=True)

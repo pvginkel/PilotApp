@@ -11800,9 +11800,52 @@
         "title": "ItemIndexSchema",
         "type": "object"
       },
-      "ItemIndexSchema.1fdd8ae.IndexedItemSchema": {
-        "description": "An item as its project's `timeline.json` indexes it (F150.8).",
+      "ItemIndexSchema.1fdd8ae.DocumentLinkSchema": {
+        "description": "A document a line links, a registered document or, where it holds a\nclaimed action, an item of Pilot's own: its id and its title.",
         "properties": {
+          "id": {
+            "description": "The item's id, its document's address",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "description": "Its line's title: its text's, else its file's name (F35)",
+            "examples": [
+              "refinement.md"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "DocumentLinkSchema",
+        "type": "object"
+      },
+      "ItemIndexSchema.1fdd8ae.Doing": {
+        "description": "What Pilot does on an item that is Pilot's, or on a held block (F13.7,\nF31.7; DB 295, 296). Read at display, never stored.",
+        "enum": [
+          "awaiting_run",
+          "pre_ruling",
+          "asking_writer",
+          "doing",
+          "researching",
+          "waiting_on_answer"
+        ],
+        "title": "Doing",
+        "type": "string"
+      },
+      "ItemIndexSchema.1fdd8ae.IndexedItemSchema": {
+        "description": "An item as its project's `timeline.json` indexes it (F150.8), with\nwhat its timeline entry says beside it: its fold, its read and Pilot's\nwork on it.",
+        "properties": {
+          "awaiting_read": {
+            "description": "Whether it is a registered document whose file has not been read yet, as its timeline entry's `awaiting_read` reads (F85.1); false once done",
+            "title": "Awaiting Read",
+            "type": "boolean"
+          },
           "created_at": {
             "description": "When it was made, to the second",
             "format": "date-time",
@@ -11829,6 +11872,11 @@
             ],
             "description": "How it came to be done; null while it is open",
             "title": "Done Cause"
+          },
+          "folded": {
+            "description": "Whether the open item is folded on the timeline, as its timeline entry's `folded` reads (F12.3); false once done. `timeline.json` holds no fold",
+            "title": "Folded",
+            "type": "boolean"
           },
           "for_handle": {
             "anyOf": [
@@ -11877,6 +11925,17 @@
             ],
             "title": "Path"
           },
+          "pilots_work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemIndexSchema.1fdd8ae.PilotsWorkSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Pilot does on it while it is Pilot's, as its timeline entry's `pilots_work` reads (F13.7; DB 296); it waits on no person. Null while it is the person's or done, and for every other item"
+          },
           "seq": {
             "description": "Its number among its project's items",
             "title": "Seq",
@@ -11908,9 +11967,81 @@
           "created_at",
           "done_cause",
           "for_handle",
-          "urgent"
+          "urgent",
+          "folded",
+          "awaiting_read",
+          "pilots_work"
         ],
         "title": "IndexedItemSchema",
+        "type": "object"
+      },
+      "ItemIndexSchema.1fdd8ae.PilotsWorkSchema": {
+        "description": "What Pilot does on an item that is Pilot's (F13.7; DB 296), which its\nline shows in its kind's place and its strip says once opened (F28.9):\nread at every read, never stored.",
+        "properties": {
+          "asked_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemIndexSchema.1fdd8ae.DocumentLinkSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While `waiting_on_answer`: the run's open document the person answers, the first on the timeline that is theirs with no block held, else the run's first, which the strip links; null otherwise"
+          },
+          "doing": {
+            "$ref": "#/components/schemas/ItemIndexSchema.1fdd8ae.Doing",
+            "description": "What Pilot does on it: `awaiting_run`, it or another document of the run that registered it awaiting its read; `pre_ruling`, its pass in flight, or the pass after the writer's reply; `asking_writer`, its pass asked the writer, the clarification run in flight; with every open block held, `doing` or `researching` while something of the run holding them is in flight, and `waiting_on_answer` while that run waits on the person's answer to a document it registered"
+          },
+          "pulse": {
+            "description": "Whether the line's dot pulses: the session doing Pilot's work on it queued or held, starting or running; never while `awaiting_run` or `waiting_on_answer` (F13.7)",
+            "title": "Pulse",
+            "type": "boolean"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemIndexSchema.1fdd8ae.WorkLinkSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The work its line's button goes to: the work item that registered it, while `awaiting_run`; the pass's job, whose session log it opens, while `pre_ruling`; the work item the standing claim or research of its first held block names, while `doing`, `researching` or `waiting_on_answer`; null while `asking_writer`, the words standing still"
+          }
+        },
+        "required": [
+          "doing",
+          "work",
+          "pulse",
+          "asked_in"
+        ],
+        "title": "PilotsWorkSchema",
+        "type": "object"
+      },
+      "ItemIndexSchema.1fdd8ae.WorkLinkSchema": {
+        "description": "A work item a line goes to, a job among them: its id and its title.",
+        "properties": {
+          "id": {
+            "description": "The work item's id, its line's address",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "description": "The work item's title, as its line shows it",
+            "examples": [
+              "Rotating the CI token"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "WorkLinkSchema",
         "type": "object"
       },
       "ItemsResponseSchema.ac264a0": {
@@ -43603,7 +43734,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Read the index of the items of the project an address names, as its `timeline.json` holds it: the open items, or with `open` false every one, and with `kind` those of that kind alone. No screen reads it: the timeline's own route carries each item's body and no path.",
+        "summary": "Read the index of the items of the project an address names, as its `timeline.json` holds it, each row with the item's fold, its read and Pilot's work on it as the timeline reads them now: the open items, or with `open` false every one, and with `kind` those of that kind alone. No screen reads it: the timeline's own route carries each item's body and no path.",
         "tags": [],
         "x-required-role": "editor"
       }

@@ -391,9 +391,11 @@ def list_items_at_address(
     tree_read_service: TreeReadService = Provide[ServiceContainer.tree_read_service],
 ) -> Any:
     """Read the index of the items of the project an address names, as its
-    `timeline.json` holds it: the open items, or with `open` false every one,
-    and with `kind` those of that kind alone. No screen reads it: the
-    timeline's own route carries each item's body and no path.
+    `timeline.json` holds it, each row with the item's fold, its read and
+    Pilot's work on it as the timeline reads them now: the open items, or
+    with `open` false every one, and with `kind` those of that kind alone.
+    No screen reads it: the timeline's own route carries each item's body
+    and no path.
 
     Returns:
         200: The items, in `seq` order

@@ -24,6 +24,7 @@ from tests.support.pilot_mcp import (
     error_text,
     running_session,
 )
+from tests.support.working_on import Camp
 
 pytestmark = pytest.mark.usefixtures("store")
 
@@ -178,6 +179,47 @@ class TestListItems:
             "limitHit": False,
         }
         assert DEBRIEF not in json.dumps(result.structuredContent)
+
+    async def test_the_fold_the_read_and_pilots_work_are_not_listed(
+        self,
+        projects_app: Starlette,
+        gated_routes: ApiRoutes,
+        container: ServiceContainer,
+        session: DbSession,
+    ) -> None:
+        """F12.3: the route's rows carry them; the brain does not see the
+        fold, and the tool answers the fields it answered before them."""
+        camp = Camp(container, session)
+        run = camp.worker()
+        survey = camp.registered(run, read=False)
+        lake = camp.own("notice", "The lake", "# The lake\n\nIt froze over.\n")
+        container.record_service().fold(camp.project, lake, True)
+        session.commit()
+
+        result = await _ask(projects_app, "list_items", {"project": camp.project.slug})
+
+        [(_, answer)] = gated_routes.calls
+        routed = {row["seq"]: row for row in answer.json()["items"]}
+        assert routed[lake.seq]["folded"] is True
+        assert routed[survey.seq]["awaiting_read"] is True
+        assert routed[survey.seq]["pilots_work"] is not None
+        listed = {item["seq"]: item for item in result.structuredContent["items"]}
+        assert listed[lake.seq] == {
+            "seq": lake.seq,
+            "kind": "notice",
+            "title": "The lake",
+            "path": f"{camp.project.slug}/items/{lake.seq}-the-lake.md",
+            "created_at": utc_time(lake.created_at),
+        }
+        assert listed[survey.seq] == {
+            "seq": survey.seq,
+            "kind": "review",
+            "created_at": utc_time(survey.created_at),
+        }
+        assert [
+            item.keys() & {"folded", "awaiting_read", "pilots_work"}
+            for item in result.structuredContent["items"]
+        ] == [set()] * len(routed)
 
     @pytest.mark.parametrize(
         ("page", "seqs", "more"),

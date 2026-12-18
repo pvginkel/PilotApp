@@ -144,12 +144,6 @@ class ServiceContainer(ProcessLayer):
     )
     # The hold a spec puts on the reads of links (app/utils/read_hold.py)
     permalink_read_hold = providers.Singleton(ReadHold)
-    tree_read_service = providers.Factory(
-        TreeReadService,
-        tree_service=every_tree_service,
-        view_service=view_service,
-        permalink_service=permalink_service,
-    )
     attach_service = providers.Factory(
         AttachService,
         db=ProcessLayer.db_session,
@@ -515,6 +509,13 @@ class ServiceContainer(ProcessLayer):
         step_estimates=ProcessLayer.step_estimates,
         session_uses=ProcessLayer.session_uses,
         base_url=ProcessLayer.config.provided.baseurl,
+    )
+    tree_read_service = providers.Factory(
+        TreeReadService,
+        tree_service=every_tree_service,
+        view_service=view_service,
+        permalink_service=permalink_service,
+        timeline_service=timeline_service,
     )
     # The notifications each member of a project should see, one per item
     # that waits on them (F94.1, F94.2), their links on the stage's public

@@ -701,7 +701,9 @@ class ItemIndexQuerySchema(BaseModel):
 
 
 class IndexedItemSchema(BaseModel):
-    """An item as its project's `timeline.json` indexes it (F150.8)."""
+    """An item as its project's `timeline.json` indexes it (F150.8), with
+    what its timeline entry says beside it: its fold, its read and Pilot's
+    work on it."""
 
     seq: int = Field(description="Its number among its project's items")
     kind: ItemKindCode = Field(description="The item's kind")
@@ -722,6 +724,27 @@ class IndexedItemSchema(BaseModel):
         description="The handle of the person it is for; null for an item for no one"
     )
     urgent: bool = Field(description="Whether it is urgent")
+    folded: bool = Field(
+        description=(
+            "Whether the open item is folded on the timeline, as its timeline "
+            "entry's `folded` reads (F12.3); false once done. `timeline.json` "
+            "holds no fold"
+        )
+    )
+    awaiting_read: bool = Field(
+        description=(
+            "Whether it is a registered document whose file has not been read "
+            "yet, as its timeline entry's `awaiting_read` reads (F85.1); false "
+            "once done"
+        )
+    )
+    pilots_work: PilotsWorkSchema | None = Field(
+        description=(
+            "What Pilot does on it while it is Pilot's, as its timeline entry's "
+            "`pilots_work` reads (F13.7; DB 296); it waits on no person. Null "
+            "while it is the person's or done, and for every other item"
+        )
+    )
 
 
 class ItemIndexSchema(BaseModel):

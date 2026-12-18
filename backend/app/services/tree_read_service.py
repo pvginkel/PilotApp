@@ -3,7 +3,10 @@ of a project's `timeline.json`, and the tree's files, listed, found and read
 as text, a file read by its path or by a link of Pilot's (F185.5).
 
 Both are the tree as the record renders it (`TreeService`, `ViewService`),
-never the store's disk, so a read is answered whether the store runs or not.
+never the store's disk, so a read is answered whether the store runs or not;
+each of the index's rows carries beside it what the tree does not hold, the
+item's fold, its read and Pilot's work on it, as its timeline entry reads
+them (`TimelineService.marks`).
 Their tree holds every project's folder whatever its state, an archived
 project's, which the store does not sync, included. The file reads are
 KubeCoder's fleet adapter's, one for one: its listing's order, its glob, its
@@ -27,7 +30,9 @@ from app.exceptions import (
 )
 from app.models import Project
 from app.schemas.permalinks import ThingKind
+from app.schemas.timeline_parts import PilotsWorkSchema
 from app.services.permalink_service import PermalinkService, Thing
+from app.services.timeline_service import TimelineService
 from app.utils.path_glob import GlobSyntaxError, PathGlob
 
 READ_MAX_BYTES = 128 * 1024
@@ -40,7 +45,9 @@ READ_MAX_LINES = 2000
 @dataclass(frozen=True)
 class IndexedItem:
     """An item as `timeline.json`'s index holds it, its `path` from the
-    tree's root; `created_at` is the file's own stamp."""
+    tree's root; `created_at` is the file's own stamp. Its fold, whether it
+    awaits its read and what Pilot's own work does on it are its timeline
+    entry's, which `timeline.json` does not hold."""
 
     seq: int
     kind: str
@@ -50,6 +57,9 @@ class IndexedItem:
     done_cause: str | None
     for_handle: str | None
     urgent: bool
+    folded: bool
+    awaiting_read: bool
+    pilots_work: PilotsWorkSchema | None
 
 
 @dataclass(frozen=True)
@@ -79,18 +89,23 @@ class TreeReadService:
         tree_service: TreeService,
         view_service: ViewService,
         permalink_service: PermalinkService,
+        timeline_service: TimelineService,
     ) -> None:
         self.tree_service = tree_service
         self.view_service = view_service
         self.permalink_service = permalink_service
+        self.timeline_service = timeline_service
 
     def items(
         self, project: Project, open_only: bool, kind: str | None
     ) -> list[IndexedItem]:
         """The index of the project's `timeline.json` as it is rendered now,
-        a row per item in `seq` order: the open items alone with `open_only`,
-        and those of `kind` alone where one is given."""
+        a row per item in `seq` order, each with its fold, its read and
+        Pilot's work on it as its timeline entry reads them now: the open
+        items alone with `open_only`, and those of `kind` alone where one is
+        given."""
         index = json.loads(self.view_service.timeline(project).text)["items"]
+        marks = self.timeline_service.marks(project.id)
         return [
             IndexedItem(
                 seq=item["seq"],
@@ -101,6 +116,9 @@ class TreeReadService:
                 done_cause=None if item["done"] is None else item["done"]["cause"],
                 for_handle=item["for"],
                 urgent=item["urgent"],
+                folded=marks[item["seq"]].folded,
+                awaiting_read=marks[item["seq"]].awaiting_read,
+                pilots_work=marks[item["seq"]].pilots_work,
             )
             for item in index
             if (item["done"] is None or not open_only)

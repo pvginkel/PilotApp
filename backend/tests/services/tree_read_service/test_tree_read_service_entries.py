@@ -1,5 +1,6 @@
 """What `pilot-projects` reads that no screen does (F150.5, F150.8): the index of a project's `timeline.json`, and the tree's files listed and found."""
 
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -18,6 +19,7 @@ from app.services.container import ServiceContainer
 from app.services.tree_read_service import IndexedItem, TreeEntry
 from tests.services.tree_read_service.support import _keep
 from tests.support.debriefs import placed_notice
+from tests.support.working_on import Camp
 
 
 def _items(session: DbSession, project: Project) -> list[Item]:
@@ -51,6 +53,9 @@ class TestTreeReadServiceItems:
                 done_cause=None,
                 for_handle=None,
                 urgent=False,
+                folded=False,
+                awaiting_read=False,
+                pilots_work=None,
             ),
             IndexedItem(
                 seq=2,
@@ -61,6 +66,9 @@ class TestTreeReadServiceItems:
                 done_cause=None,
                 for_handle="ada",
                 urgent=True,
+                folded=False,
+                awaiting_read=False,
+                pilots_work=None,
             ),
             IndexedItem(
                 seq=3,
@@ -71,6 +79,9 @@ class TestTreeReadServiceItems:
                 done_cause=None,
                 for_handle=None,
                 urgent=False,
+                folded=False,
+                awaiting_read=False,
+                pilots_work=None,
             ),
         ]
 
@@ -123,6 +134,9 @@ class TestTreeReadServiceItems:
                 done_cause=None,
                 for_handle=None,
                 urgent=False,
+                folded=False,
+                awaiting_read=False,
+                pilots_work=None,
             )
         ]
 
@@ -146,13 +160,56 @@ class TestTreeReadServiceItems:
         project: Project,
         project_session: models.Session,
     ) -> None:
+        container.record_service().place_work(project, project_session, "Refine it")
         container.document_service().register(
             project, project_session, "/work/Example/refinement.md"
         )
 
-        [item] = container.tree_read_service().items(project, True, None)
+        [item] = container.tree_read_service().items(project, True, "review")
 
         assert (item.kind, item.path) == ("review", None)
+
+    def test_each_row_carries_its_entrys_fold_read_and_pilots_work(
+        self, session: DbSession, container: ServiceContainer, person: User
+    ) -> None:
+        """F150.8, F12.3: as the timeline's entry reads each at the same
+        moment, though `timeline.json` holds none of them."""
+        camp = Camp(container, session)
+        run = camp.worker()
+        survey = camp.registered(run, read=False)
+        lake = camp.own("notice", "The lake", "# The lake\n\nIt froze over.\n")
+        ice = camp.own("notice", "The ice", "# The ice\n\nIt held.\n")
+        records = container.record_service()
+        records.fold(camp.project, lake, True)
+        records.fold(camp.project, ice, True)
+        ice.done_at = datetime.now(UTC)
+        ice.done_cause_code = "marked"
+        ice.done_by_user_id = person.id
+        session.flush()
+        entries = container.timeline_service().timeline(camp.project.id).items
+
+        index = container.tree_read_service().items(camp.project, False, None)
+
+        assert {
+            row.seq: (row.folded, row.awaiting_read, row.pilots_work) for row in index
+        } == {
+            entry.seq: (entry.folded, entry.awaiting_read, entry.pilots_work)
+            for entry in entries
+        }
+        assert {
+            row.seq: (row.folded, row.awaiting_read, row.pilots_work is not None)
+            for row in index
+            if row.seq in (survey.seq, lake.seq, ice.seq)
+        } == {
+            survey.seq: (False, True, True),
+            lake.seq: (True, False, False),
+            ice.seq: (False, False, False),
+        }
+        rendered = json.loads(container.view_service().timeline(camp.project).text)
+        assert [
+            row.keys() & {"folded", "awaiting_read", "pilots_work"}
+            for row in rendered["items"]
+        ] == [set()] * len(index)
 
     def test_an_archived_projects_index_is_read_and_its_paths_with_it(
         self, session: DbSession, container: ServiceContainer, badges: Project
