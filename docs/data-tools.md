@@ -291,7 +291,7 @@ the figures, each from its last.
 ## Testing it
 
 The engine's side is `backend/tests/dashboard/`: `test_things.py` the peers' rule, `test_words.py`
-a view in words, `test_master_data.py`, `test_search.py` and `test_digest.py` the other three
+a view in words, `test_master_data.py`, `test_search.py` and `digest/` the other three
 answers, `test_drill.py` each drill read back by the engine as written, and `test_cap.py`; the
 routes are `TestGetViewInWords`, `TestGetMasterData`, `TestFindThings` and `TestDigest` in
 `tests/api/dashboard/`, whose `test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted`
