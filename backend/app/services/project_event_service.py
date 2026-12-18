@@ -7,7 +7,10 @@ commit.
 
 Every person sees every project (F105), so the event names every person by
 their subject (SSE-2). A person is a user who has chosen a handle; before
-that, the app shows no project.
+that, the app shows no project. A service user reads every project as a
+person does, and a client outside the browser follows them on the stream
+under its token, so the event names every service user's subject too; the
+other events every person hears stay theirs.
 
 Only the process that holds a connection delivers to it: an event sent from
 another pod reaches nobody there (design 2 §8.1).
@@ -50,8 +53,9 @@ class ProjectEventService:
 
     def deliver(self, event: EngineEvent) -> None:
         """Send a `ProjectChanged`, or a `WorkMoved` with the work item's
-        status as it reads now, to every person's connections. A `WorkMoved`
-        of a Session with no work item sends nothing."""
+        status as it reads now, to every person's and every service user's
+        connections. A `WorkMoved` of a Session with no work item sends
+        nothing."""
         if not isinstance(event, ProjectChanged | WorkMoved):
             return
         name = EVENT_NAME
@@ -77,7 +81,14 @@ class ProjectEventService:
                 name = WORK_EVENT_NAME
                 payload["item_id"] = str(event.work_id)
                 payload["work"] = work.model_dump(mode="json")
-        tell_every_person(self._container, self._manager, payload, name, "project")
+        tell_every_person(
+            self._container,
+            self._manager,
+            payload,
+            name,
+            "project",
+            service_users=True,
+        )
 
     def _open_session(self) -> Session:
         # Not `scoped_session`, which is not for use inside a request: the bus

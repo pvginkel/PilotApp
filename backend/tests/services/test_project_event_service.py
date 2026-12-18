@@ -1,7 +1,8 @@
 """A project's live events on the browsers' SSE connections (F80.2): once a
 change to what its timeline, head or tab shows commits, every person's
 connections hear of it, as one event naming the project; once a work item's
-status moves, as one event carrying it. Read off test connections' queues."""
+status moves, as one event carrying it. Every service user's connections hear
+both as a person's do. Read off test connections' queues."""
 
 import json
 import uuid
@@ -122,6 +123,42 @@ class TestProjectEventService:
         assert [frames(tab) for tab in (ada_tab, ada_other_tab, ben_tab)] == [
             [changed(project.id)]
         ] * 3
+
+    def test_every_service_users_connections_hear_every_projects_change_and_move(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        connect: Connect,
+        project: Project,
+        project_session: models.Session,
+        person: User,
+        service_user: User,
+    ) -> None:
+        """A service user is a member of no project, and hears each one's
+        two events as a person does."""
+        container.record_service().place_work(project, project_session, "Camp")
+        other = Project(created_by_user_id=person.id)
+        session.add(other)
+        session.flush()
+        clear_after_commit_callbacks()
+        ada_tab = connect("ada-1", person.subject)
+        fleet_tabs = (
+            connect("fleet-1", service_user.subject),
+            connect("fleet-2", service_user.subject),
+        )
+
+        with scoped_session(container):
+            container.engine_bus().emit(ProjectChanged(project.id))
+            container.engine_bus().emit(ProjectChanged(other.id))
+            container.engine_bus().emit(WorkMoved(project.id, project_session.id))
+
+        heard = frames(ada_tab)
+        assert [event["type"] for event in heard] == [
+            "project_changed",
+            "project_changed",
+            "work_moved",
+        ]
+        assert [frames(tab) for tab in fleet_tabs] == [heard, heard]
 
     def test_a_connection_of_no_person_hears_nothing(
         self,
