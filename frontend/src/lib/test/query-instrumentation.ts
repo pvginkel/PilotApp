@@ -10,6 +10,54 @@ import { TestEventKind, type QueryErrorTestEvent, type ListLoadingTestEvent } fr
 import { isTestMode } from '@/lib/config/test-mode';
 
 /**
+ * Emit a query-error test event for a failed query or mutation, with the HTTP status and
+ * correlation ID its error carries.
+ */
+function emitQueryError(queryKey: string, error: unknown): void {
+  // Extract HTTP status and correlation ID from error object
+  let status: number | undefined;
+  let correlationId: string | undefined;
+
+  if (error && typeof error === 'object') {
+    // Check for status
+    if ('status' in error && typeof error.status === 'number') {
+      status = error.status;
+    } else if ('response' in error && error.response && typeof error.response === 'object' && 'status' in error.response) {
+      status = (error.response as { status: number }).status;
+    }
+
+    // Check for correlation ID
+    if ('correlationId' in error && typeof error.correlationId === 'string') {
+      correlationId = error.correlationId;
+    } else if ('headers' in error && error.headers && typeof error.headers === 'object') {
+      const headers = error.headers as Record<string, string>;
+      correlationId = headers['x-correlation-id'] || headers['X-Correlation-Id'];
+    }
+  }
+
+  // Prepare metadata for conflict errors
+  const metadata: Record<string, unknown> = {};
+  if (status === 409) {
+    metadata.isConflict = true;
+    if (error && typeof error === 'object' && 'data' in error) {
+      metadata.conflictDetails = error.data;
+    }
+  }
+
+  // Create and emit query error event
+  const queryErrorEvent: Omit<QueryErrorTestEvent, 'timestamp'> = {
+    kind: TestEventKind.QUERY_ERROR,
+    queryKey,
+    status,
+    message: error instanceof Error ? error.message : String(error),
+    correlationId,
+    ...(Object.keys(metadata).length > 0 && { metadata }),
+  };
+
+  emitTestEvent(queryErrorEvent);
+}
+
+/**
  * Setup query error instrumentation to emit query-error test-event payloads
  */
 export function setupQueryInstrumentation(queryClient: QueryClient): void {
@@ -29,48 +77,7 @@ export function setupQueryInstrumentation(queryClient: QueryClient): void {
         ? query.queryKey.join(':')
         : String(query.queryKey);
 
-      // Extract HTTP status and correlation ID from error object
-      let status: number | undefined;
-      let correlationId: string | undefined;
-      const error = query.state.error;
-
-      if (error && typeof error === 'object') {
-        // Check for status
-        if ('status' in error && typeof error.status === 'number') {
-          status = error.status;
-        } else if ('response' in error && error.response && typeof error.response === 'object' && 'status' in error.response) {
-          status = (error.response as { status: number }).status;
-        }
-
-        // Check for correlation ID
-        if ('correlationId' in error && typeof error.correlationId === 'string') {
-          correlationId = error.correlationId;
-        } else if ('headers' in error && error.headers && typeof error.headers === 'object') {
-          const headers = error.headers as Record<string, string>;
-          correlationId = headers['x-correlation-id'] || headers['X-Correlation-Id'];
-        }
-      }
-
-      // Prepare metadata for conflict errors
-      const metadata: Record<string, unknown> = {};
-      if (status === 409) {
-        metadata.isConflict = true;
-        if (error && typeof error === 'object' && 'data' in error) {
-          metadata.conflictDetails = error.data;
-        }
-      }
-
-      // Create and emit query error event
-      const queryErrorEvent: Omit<QueryErrorTestEvent, 'timestamp'> = {
-        kind: TestEventKind.QUERY_ERROR,
-        queryKey,
-        status,
-        message: error instanceof Error ? error.message : String(error),
-        correlationId,
-        ...(Object.keys(metadata).length > 0 && { metadata }),
-      };
-
-      emitTestEvent(queryErrorEvent);
+      emitQueryError(queryKey, query.state.error);
     }
   });
 
@@ -83,48 +90,7 @@ export function setupQueryInstrumentation(queryClient: QueryClient): void {
       // Extract mutation information
       const queryKey = `mutation:${mutation.options.mutationKey?.join(':') || 'unknown'}`;
 
-      // Extract HTTP status and correlation ID from error object
-      let status: number | undefined;
-      let correlationId: string | undefined;
-      const error = mutation.state.error;
-
-      if (error && typeof error === 'object') {
-        // Check for status
-        if ('status' in error && typeof error.status === 'number') {
-          status = error.status;
-        } else if ('response' in error && error.response && typeof error.response === 'object' && 'status' in error.response) {
-          status = (error.response as { status: number }).status;
-        }
-
-        // Check for correlation ID
-        if ('correlationId' in error && typeof error.correlationId === 'string') {
-          correlationId = error.correlationId;
-        } else if ('headers' in error && error.headers && typeof error.headers === 'object') {
-          const headers = error.headers as Record<string, string>;
-          correlationId = headers['x-correlation-id'] || headers['X-Correlation-Id'];
-        }
-      }
-
-      // Prepare metadata for conflict errors
-      const metadata: Record<string, unknown> = {};
-      if (status === 409) {
-        metadata.isConflict = true;
-        if (error && typeof error === 'object' && 'data' in error) {
-          metadata.conflictDetails = error.data;
-        }
-      }
-
-      // Create and emit query error event for mutations
-      const queryErrorEvent: Omit<QueryErrorTestEvent, 'timestamp'> = {
-        kind: TestEventKind.QUERY_ERROR,
-        queryKey,
-        status,
-        message: error instanceof Error ? error.message : String(error),
-        correlationId,
-        ...(Object.keys(metadata).length > 0 && { metadata }),
-      };
-
-      emitTestEvent(queryErrorEvent);
+      emitQueryError(queryKey, mutation.state.error);
     }
   });
 }
@@ -137,6 +103,31 @@ interface ListLoadingInstrumentationOptions {
   getReadyMetadata?: () => Record<string, unknown> | undefined;
   getErrorMetadata?: (error: unknown) => Record<string, unknown> | undefined;
   getAbortedMetadata?: () => Record<string, unknown> | undefined;
+}
+
+/**
+ * Emit the list's completion: `error` where the load failed, else `ready`, with the metadata the
+ * component gives for it.
+ */
+function emitListCompletion(
+  scope: string,
+  error: unknown,
+  getReadyMetadata: ListLoadingInstrumentationOptions['getReadyMetadata'],
+  getErrorMetadata: ListLoadingInstrumentationOptions['getErrorMetadata'],
+): void {
+  const hasError = Boolean(error);
+  const metadata = hasError
+    ? getErrorMetadata?.(error)
+    : getReadyMetadata?.();
+
+  const completionPayload: Omit<ListLoadingTestEvent, 'timestamp'> = {
+    kind: TestEventKind.LIST_LOADING,
+    scope,
+    phase: hasError ? 'error' : 'ready',
+    ...(metadata ? { metadata } : {}),
+  };
+
+  emitTestEvent(completionPayload);
 }
 
 /**
@@ -196,39 +187,14 @@ export function useListLoadingInstrumentation(options: ListLoadingInstrumentatio
 
     if (!inFlight && instrumentationActiveRef.current) {
       instrumentationActiveRef.current = false;
-
-      const hasError = Boolean(error);
-      const metadata = hasError
-        ? errorMetadataRef.current?.(error)
-        : readyMetadataRef.current?.();
-
-      const completionPayload: Omit<ListLoadingTestEvent, 'timestamp'> = {
-        kind: TestEventKind.LIST_LOADING,
-        scope,
-        phase: hasError ? 'error' : 'ready',
-        ...(metadata ? { metadata } : {}),
-      };
-
-      emitTestEvent(completionPayload);
+      emitListCompletion(scope, error, readyMetadataRef.current, errorMetadataRef.current);
       return;
     }
 
     // Data was already available on mount (cached query) — emit ready immediately
     // so Playwright waiters don't hang waiting for a loading→ready transition.
     if (isFirstRun && !inFlight) {
-      const hasError = Boolean(error);
-      const metadata = hasError
-        ? errorMetadataRef.current?.(error)
-        : readyMetadataRef.current?.();
-
-      const completionPayload: Omit<ListLoadingTestEvent, 'timestamp'> = {
-        kind: TestEventKind.LIST_LOADING,
-        scope,
-        phase: hasError ? 'error' : 'ready',
-        ...(metadata ? { metadata } : {}),
-      };
-
-      emitTestEvent(completionPayload);
+      emitListCompletion(scope, error, readyMetadataRef.current, errorMetadataRef.current);
     }
   }, [error, isFetching, isLoading, scope, testMode]);
 
