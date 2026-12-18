@@ -644,7 +644,7 @@ and the minute's read in `project/test_project_service_head.py` and `backend/tes
 estimate publishes a kind's steps pending, then running, then done: a step first published running
 on a work item's first list leaves a timing whose listing is unknown, which counts in nothing.
 Pilot's jobs are pinned in
-`backend/tests/services/test_job_service.py` (their placement, the queue, the triggers, the
+`backend/tests/services/job/` (their placement, the queue, the triggers, the
 withdrawal and Retry), `test_start_gate.py`, `brief/` and
 `backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
 (`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its queue's and Retry's, and the

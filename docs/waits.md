@@ -262,7 +262,7 @@ The backend's tests are `tests/services/wait_service/`, `test_wait_timer.py`,
 `test_wait_batcher.py` (on the fake controller: the burst, the window, a firing while the run is
 queued and during it, the resume and its follow-up, past the TTL, a refused resume, a wait closed
 while its run is queued, two backends), `test_tracker_event_service.py`, `brief/test_brief_jobs.py`'s
-and `test_job_service.py`'s `TestWaitFired`, and `tests/models/test_wait.py`. The routes are tested
+and `job/test_job_service_wait_fired.py`'s `TestWaitFired`, and `tests/models/test_wait.py`. The routes are tested
 in `tests/api/test_tracker_events.py`, the OIDC gate included, `tests/api/test_items.py`'s
 `TestRequest` and `tests/api/testing_record/test_testing_record_pilot_waits.py`. The deliveries are invented, in
 `tests/support/youtrack.py`.

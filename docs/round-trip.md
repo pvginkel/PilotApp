@@ -467,7 +467,7 @@ Pilot's is pinned in `backend/tests/services/working_on/` (the hold, its hand-ba
 end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on records built by `Camp`
 (`backend/tests/support/working_on.py`); when an ask became the person's in `test_handing.py`, at
 each move's own test (`TestHandedAt` in `session_start/test_session_start_service_timeline.py`, and in
-`relay/`, `item_service/`, `test_job_service.py`,
+`relay/`, `item_service/`, `job/`,
 `pilot_store/`, `project/` and `store_updater/`) and in
 `backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields in `TestPilotsWork`
 (`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`session_start/test_session_start_stops_update.py`),
