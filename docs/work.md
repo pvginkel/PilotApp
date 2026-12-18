@@ -666,7 +666,7 @@ and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
 `TestDebriefNoticeAtAStopMadeElsewhere` and `TestDebriefNoticeAfterARestart`
 (`relay/test_relay_service_pass_end.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
 test (`test_session_start_service.py`), `test_clarification_service.py` and
-`test_store_updater.py`; the pass's brief, the full debrief and the journal, in
+`store_updater/`; the pass's brief, the full debrief and the journal, in
 `test_brief_service.py`. Its box, the stages' times, Pilot's lines and Details, its links, its
 Read, Undo and line, its fold and Discuss, the badge and the status leaving it out, and its phone
 views are in `frontend/tests/timeline/debrief-notice.spec.ts`, whose specs run the pass after each

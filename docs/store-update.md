@@ -289,6 +289,6 @@ cases are `tests/shell/gold-bar.spec.ts` (the condition before the week's halt),
 `tests/chat/composer.spec.ts` (a message refused, its words kept) and
 `tests/work/store-update.spec.ts` (a held job's button and its log's cue, a stopped job's and its log's tail, its retry in its place
 at the lift). The backend's are
-`tests/services/test_store_updater.py`, `test_store_update_service.py`,
+`tests/services/store_updater/`, `test_store_update_service.py`,
 `test_environment_store_refresh.py`, `tests/test_cli.py`
 `TestUpdateStore` and `tests/api/test_testing_record.py` `TestCreateStoreUpdate`.

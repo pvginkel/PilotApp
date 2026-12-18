@@ -468,7 +468,7 @@ end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on record
 (`backend/tests/support/working_on.py`); when an ask became the person's in `test_handing.py`, at
 each move's own test (`TestHandedAt` in `test_session_start_service.py`, and in
 `relay/`, `test_item_service.py`, `test_job_service.py`,
-`pilot_store/`, `project/` and `test_store_updater.py`) and in
+`pilot_store/`, `project/` and `store_updater/`) and in
 `backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields in `TestPilotsWork`
 (`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`test_session_start_service.py`),
 `TestItemServiceTakeOver` (`test_item_service.py`) and `TestTakeOver` (`tests/api/test_items.py`);

@@ -1,7 +1,7 @@
 """The store's refresh, the upkeep sweep's rule for the store (design 6
 decision 8; F172.1, F172.2; DB 648): its image drift read hourly, and a Store
 Update of act `restart` made when an image is stale and the store at rest.
-The sequence the update then runs is `test_store_updater.py`'s."""
+The sequence the update then runs is `store_updater/`'s."""
 
 from datetime import UTC, datetime, timedelta
 
