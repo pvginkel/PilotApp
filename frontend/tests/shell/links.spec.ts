@@ -4,7 +4,7 @@
  * KubeCoder's Open; in the colour of the text around them, underlined under the mouse; unlinked
  * while a setting is unset. A project's tab is the first text they show in: an <a> itself, so each
  * is a span that opens it, and its ticket ids, as a step button's name's, are plain text (the step
- * button's in tests/projects/project-head/head.spec.ts).
+ * button's in tests/projects/project-head/project-head.spec.ts).
  *
  * The ticket and KubeCoder addresses are the backend's own, so a link opened in a popup loads.
  */
