@@ -431,7 +431,7 @@ come back as that project left them.
 ## Testing it
 
 The reads are pinned in `TestItemDocument`, `TestProjectDocument` and `TestPilotsWork`
-(`backend/tests/services/test_timeline_service.py`), `TestGetItemDocument`
+(`backend/tests/services/timeline/`), `TestGetItemDocument`
 (`tests/api/test_items.py`) and `TestGetProjectDocuments` (`tests/api/test_projects.py`); the store
 and the stream in `tests/engine/test_attachments.py`, `tests/services/test_attachment_service.py`
 and `tests/api/test_attachments.py`; a draft's answers in `tests/services/test_draft_service.py`.

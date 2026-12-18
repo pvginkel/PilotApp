@@ -277,7 +277,7 @@ interrupt, the end, the transitions and a message meeting one, the transcript, a
 `tests/services/test_conversation_read_service.py` (whose it is, the caller's list, one of the
 project's, the reply), `tests/services/test_conversation_timeline.py` (the title's every step, the
 place's edges, whether Pilot answers, the title's moves), `TestConversations` in
-`test_timeline_service.py`, `TestConversation` in `test_brief_service.py`,
+`timeline/test_timeline_service_work.py`, `TestConversation` in `test_brief_service.py`,
 `TestCloseConversations` in `test_chat_close_service.py`, its use's `test_conversation_use.py`,
 `tests/api/test_conversations.py` and
 `tests/api/test_project_conversations.py` (the Stop), `tests/models/test_conversation.py` and the

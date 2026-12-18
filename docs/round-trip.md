@@ -470,7 +470,7 @@ each move's own test (`TestHandedAt` in `test_session_start_service.py`, and in
 `test_relay_service.py`, `test_item_service.py`, `test_job_service.py`,
 `pilot_store/`, `test_project_service.py` and `test_store_updater.py`) and in
 `backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields in `TestPilotsWork`
-(`test_timeline_service.py`); the take-over in `TestTakeOver` (`test_session_start_service.py`),
+(`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`test_session_start_service.py`),
 `TestItemServiceTakeOver` (`test_item_service.py`) and `TestTakeOver` (`tests/api/test_items.py`);
 the refusals while Pilot works in `TestItemServiceWhilePilotWorks` and `TestWhilePilotWorks`; and
 the Cancel in `TestItemServiceCancel`, `TestCancel` and `test_environment_service.py`. Both

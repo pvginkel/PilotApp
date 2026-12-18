@@ -627,7 +627,7 @@ Markdown is the app's one renderer ([`ui.md`](ui.md)).
 ## Testing it
 
 The status, its event and the routes are pinned in `backend/tests/services/test_work_status.py`,
-`test_timeline_service.py`, `test_project_event_service.py`, the work item's and the job's uses'
+`timeline/`, `test_project_event_service.py`, the work item's and the job's uses'
 `test_work_item_use.py` and `test_job_use.py`, and
 `backend/tests/api/test_sessions.py` and `test_testing_record.py`. The browser suites are
 `frontend/tests/work/`: `harness.spec.ts`, `timeline.spec.ts`, `stop-resume.spec.ts`,
@@ -638,7 +638,7 @@ registered document ([`round-trip.md`](round-trip.md)), with `clarification.spec
 clarification run and its reply, `claimed.spec.ts`, a claimed action, and `estimate.spec.ts`, the
 badge of the time it still takes, on the work item and the head, its figures, its alert and its
 read each minute. The estimate's rules and its figures are pinned in
-`backend/tests/services/test_step_estimate.py`, a step's timing in `test_pilot_work_service.py`, the status's `estimate` in `test_timeline_service.py`
+`backend/tests/services/test_step_estimate.py`, a step's timing in `test_pilot_work_service.py`, the status's `estimate` in `timeline/test_timeline_status.py`
 and the minute's read in `test_project_service.py` and `backend/tests/api/test_projects.py`, on
 `backend/tests/support/estimates.py`'s `ESTIMATES`, `timed` and `listed`. A spec that needs an
 estimate publishes a kind's steps pending, then running, then done: a step first published running
@@ -653,7 +653,7 @@ from, its forms, its Retry, an open card's head, the phone's row and a wait menu
 opened document's head and a run's log's, in `frontend/tests/timeline/jobs.spec.ts`; and a withdrawn
 job, shown nowhere, in `frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in
 `session-log.spec.ts`, and what the log shows a turn was sent there too. The debrief's read and its
-sections are pinned in `TestDebrief` (`test_timeline_service.py`) and `TestGetItemDebrief`
+sections are pinned in `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
 (`backend/tests/api/test_items.py`), its brief in `test_brief_service.py`; the Debrief on the line
 in `timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (it never moves as the actions
 show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log.spec.ts`. The
@@ -661,7 +661,7 @@ debrief's notice, its placing and what it carries, its Read and Undo, is pinned 
 `TestRecordServiceDebriefNotice` and `TestRecordServiceDebriefNoticeRead`
 (`backend/tests/engine/test_record.py`), Pilot's lines in `TestRecordServiceWriteNotable` there, the
 work items it carries and their stages' times in `TestOfNotice` and `TestStageTimes`
-(`backend/tests/engine/test_debriefs.py`), its read in `TestDebriefNotice` (`test_timeline_service.py`),
+(`backend/tests/engine/test_debriefs.py`), its read in `TestDebriefNotice` (`timeline/test_timeline_service_debrief.py`),
 and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
 `TestDebriefNoticeAtAStopMadeElsewhere` and `TestDebriefNoticeAfterARestart`
 (`test_relay_service.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
