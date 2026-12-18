@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { api } from '@/lib/api/generated/client';
 import { isTestMode } from '@/lib/config/test-mode';
 import { emitTestEvent } from '@/lib/test/event-emitter';
@@ -123,33 +123,11 @@ function shouldUseSharedWorker(): boolean {
 const USE_SHARED_WORKER = shouldUseSharedWorker();
 
 /**
- * SSE context provider that manages a unified SSE connection.
- *
- * Exposes a generic addEventListener interface. Consumer hooks subscribe to
- * named SSE events and handle their own DTO parsing.
- *
- * The backend sends all domain events as unnamed data-only messages with a
- * {type, payload} envelope. Both the SharedWorker and the direct EventSource
- * path unwrap the envelope and dispatch to local listeners by event name.
- *
- * Three control signals are named events. `ready` means the backend accepted
- * the stream, its data the heartbeat's cadence; only then is the connection
- * `isConnected`, since a refused stream opens too. `heartbeat` comes after each
- * cadence the stream was idle: a stream silent for SILENT_BEATS cadences has
- * died without saying so, and is closed and opened again at once. `rejected`
- * means the backend refused it (401/403): both paths close the stream instead
- * of retrying it, check the session, and open a new stream once the session is
- * valid again, or, where the check failed, after a backoff.
- *
- * A stream that fails is opened again after a backoff that grows to at most
- * MAX_RETRY_MS, and at once when the browser comes back online; it is retried
- * for as long as it takes. `retrying` says that an attempt has failed since it
- * last stood. The page says the connection is down; nothing asks for a reload.
- *
- * Uses SharedWorker in production for cross-tab connection sharing, falls back to
- * direct EventSource in dev/test/iOS environments.
+ * Whether the stream stands, with the request id it stood with, and whether an
+ * attempt to open it has failed since; the backoff of those attempts, and the
+ * recovery from a refused stream.
  */
-export function SseContextProvider({ children }: SseContextProviderProps) {
+function useConnectionState() {
   const [isConnected, setIsConnected] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
@@ -160,23 +138,6 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     count: 0,
     timer: null,
   });
-  // The direct path's silence: the cadence its stream's `ready` named, when it
-  // last heard a frame, and the timer that looks again.
-  const silenceRef = useRef<{ heartbeatMs: number | null; lastFrameAt: number; timer: ReturnType<typeof setTimeout> | null }>({
-    heartbeatMs: null,
-    lastFrameAt: 0,
-    timer: null,
-  });
-
-  const eventSourceRef = useRef<EventSource | null>(null);
-  const sharedWorkerRef = useRef<SharedWorker | null>(null);
-  const useSharedWorker = useRef<boolean>(USE_SHARED_WORKER);
-  // The direct path's recovery reopens through this ref, since
-  // createDirectConnection can't refer to itself.
-  const createDirectConnectionRef = useRef<(() => void) | null>(null);
-
-  // Internal listener registry: Map<eventName, Set<handler>>
-  const listenersRef = useRef(new Map<string, Set<(data: unknown) => void>>());
 
   const markConnected = useCallback((id: string) => {
     connectedRef.current = true;
@@ -186,18 +147,23 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     setRequestId(id);
   }, []);
 
+  /** The stream no longer stands. */
+  const markClosed = useCallback(() => {
+    connectedRef.current = false;
+    setIsConnected(false);
+  }, []);
+
   /**
    * The stream is down: dropped where it stood, else an attempt to open it
    * failed.
    */
   const markDown = useCallback(() => {
     if (connectedRef.current) {
-      connectedRef.current = false;
-      setIsConnected(false);
+      markClosed();
     } else {
       setRetrying(true);
     }
-  }, []);
+  }, [markClosed]);
 
   const clearRetry = useCallback(() => {
     if (retryRef.current.timer) {
@@ -227,8 +193,7 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
   const recoverFromRejection = useCallback((status: number, reopen: () => void) => {
     // Only the status: the message comes from the backend's response.
     console.debug(`SSE stream rejected: status=${status}`);
-    connectedRef.current = false;
-    setIsConnected(false);
+    markClosed();
 
     void probeSession().then(outcome => {
       if (outcome === 'valid') {
@@ -238,7 +203,84 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
         scheduleRetry(reopen);
       }
     });
-  }, [scheduleRetry]);
+  }, [markClosed, scheduleRetry]);
+
+  return {
+    isConnected,
+    retrying,
+    requestId,
+    connectedRef,
+    retryRef,
+    markConnected,
+    markDown,
+    markClosed,
+    clearRetry,
+    scheduleRetry,
+    recoverFromRejection,
+  };
+}
+
+/** What a message from the SharedWorker does to the provider. */
+interface WorkerMessageCallbacks {
+  markConnected: (id: string) => void;
+  dispatchEvent: (eventName: string, data: unknown) => void;
+  markDown: () => void;
+  markClosed: () => void;
+  recoverFromRejection: (status: number, reopen: () => void) => void;
+  /** Ask the SharedWorker to open its stream again. */
+  reconnectWorker: () => void;
+}
+
+/**
+ * Apply a message from the SharedWorker: forward its test event, then dispatch
+ * its event to the listeners or follow the connection it reports.
+ */
+function applyWorkerMessage(message: WorkerMessage, callbacks: WorkerMessageCallbacks): void {
+  const { markConnected, dispatchEvent, markDown, markClosed, recoverFromRejection, reconnectWorker } = callbacks;
+
+  // Forward test events if present
+  if (message.__testEvent && isTestMode()) {
+    emitTestEvent(message.__testEvent);
+  }
+
+  switch (message.type) {
+    case 'connected':
+      markConnected(message.requestId);
+      break;
+
+    case 'event':
+      dispatchEvent(message.event, message.data);
+      break;
+
+    case 'error':
+      console.error('SSE connection error:', message.error);
+      markDown();
+      break;
+
+    case 'disconnected':
+      console.debug('SSE disconnected:', message.reason);
+      markClosed();
+      break;
+
+    case 'rejected':
+      // The worker has closed the stream and won't retry it until told to.
+      // Post to the worker directly, not through reconnect(), so the
+      // recovery doesn't depend on the isConnected guard or render timing.
+      recoverFromRejection(message.status, reconnectWorker);
+      break;
+
+    default:
+      console.warn('Unknown worker message:', message);
+  }
+}
+
+/**
+ * The listener registry: the handlers of each named event, which consumers add
+ * and remove, and the dispatch of an event to them.
+ */
+function useSseListeners() {
+  // Internal listener registry: Map<eventName, Set<handler>>
+  const listenersRef = useRef(new Map<string, Set<(data: unknown) => void>>());
 
   /**
    * Dispatch an event to all registered handlers for a given event name
@@ -282,48 +324,268 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     []
   );
 
+  return { addEventListener, dispatchEvent };
+}
+
+/** What the direct path's silence watch keeps of its stream. */
+interface Silence {
+  heartbeatMs: number | null;
+  lastFrameAt: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+/** What the direct stream's listeners do to the provider. */
+interface DirectStreamCallbacks {
+  markConnected: (id: string) => void;
+  markDown: () => void;
+  stopSilenceWatch: () => void;
+  recoverFromRejection: (status: number, reopen: () => void) => void;
+  dispatchEvent: (eventName: string, data: unknown) => void;
+  scheduleRetry: (open: () => void) => void;
+  /** Open a new direct stream. */
+  open: () => void;
+}
+
+/**
+ * Listen to a direct EventSource: its `ready`, its heartbeat and the silence
+ * between frames, its refusal, the {type, payload} envelope of its unnamed
+ * messages, and its failure.
+ */
+function listenToDirectStream(
+  eventSource: EventSource,
+  tabRequestId: string,
+  silence: Silence,
+  eventSourceRef: RefObject<EventSource | null>,
+  callbacks: DirectStreamCallbacks,
+): void {
+  const { markConnected, markDown, stopSilenceWatch, recoverFromRejection, dispatchEvent, scheduleRetry, open } =
+    callbacks;
+
+  const heard = () => {
+    silence.lastFrameAt = performance.now();
+  };
+
+  // Once SILENT_BEATS cadences have passed with no frame, the stream died
+  // without saying so: close it and open another at once.
+  const watchSilence = () => {
+    if (silence.heartbeatMs === null) {
+      return;
+    }
+    const left = silence.lastFrameAt + silence.heartbeatMs * SILENT_BEATS - performance.now();
+    if (left > 0) {
+      silence.timer = setTimeout(watchSilence, left);
+      return;
+    }
+    console.debug('SSE: stream silent, reconnecting');
+    eventSource.close();
+    markDown();
+    if (isTestMode()) {
+      emitTestEvent({ kind: 'sse', streamId: 'connection', phase: 'close', event: 'silent' });
+    }
+    open();
+  };
+
+  // Open is not connected: the backend may still refuse the stream. The
+  // connection counts from the `ready` event, whose data names the
+  // heartbeat's cadence, from which on the stream is timed.
+  eventSource.addEventListener('ready', (event) => {
+    heard();
+    silence.heartbeatMs = heartbeatOf((event as MessageEvent).data);
+    watchSilence();
+    markConnected(tabRequestId);
+
+    if (isTestMode()) {
+      const payload: Omit<SseTestEvent, 'timestamp'> = {
+        kind: 'sse',
+        streamId: 'connection',
+        phase: 'open',
+        event: 'connected',
+        data: { requestId: tabRequestId },
+      };
+      emitTestEvent(payload);
+    }
+  });
+
+  eventSource.addEventListener('heartbeat', () => {
+    heard();
+    if (isTestMode()) {
+      emitTestEvent({ kind: 'sse', streamId: 'connection', phase: 'message', event: 'heartbeat' });
+    }
+  });
+
+  // The backend refused the stream and is ending it. Close it before the
+  // browser retries it, and open a new one only once the session is valid,
+  // unless this stream was replaced or disconnected meanwhile.
+  eventSource.addEventListener('rejected', (event) => {
+    const { status, message } = parseRejection((event as MessageEvent).data);
+    eventSource.close();
+    stopSilenceWatch();
+
+    if (isTestMode()) {
+      emitTestEvent({
+        kind: 'sse',
+        streamId: 'connection',
+        phase: 'message',
+        event: 'rejected',
+        data: { status, message },
+      });
+    }
+
+    recoverFromRejection(status, () => {
+      if (eventSourceRef.current === eventSource) {
+        open();
+      }
+    });
+  });
+
+  // Single onmessage handler unwraps the {type, payload} envelope
+  // and dispatches to local listeners — mirrors the SharedWorker logic.
+  eventSource.onmessage = (e: MessageEvent) => {
+    heard();
+
+    let envelope: { type: string; payload: unknown };
+    try {
+      envelope = JSON.parse(e.data);
+    } catch {
+      // Non-JSON data on the unnamed channel; ignore
+      return;
+    }
+
+    if (!envelope.type) {
+      return;
+    }
+
+    const eventName = envelope.type;
+    const eventData = envelope.payload;
+
+    if (isTestMode()) {
+      emitTestEvent({
+        kind: 'sse',
+        streamId: eventName,
+        phase: 'message',
+        event: eventName,
+        data: eventData,
+      });
+    }
+
+    dispatchEvent(eventName, eventData);
+  };
+
+  // Closed, so that the browser does not reconnect it on its own: the
+  // backoff is the one retry.
+  eventSource.onerror = (event) => {
+    if (isTestMode()) {
+      console.debug('EventSource error (test mode):', event);
+    } else {
+      console.error('EventSource error:', event);
+    }
+    eventSource.close();
+    stopSilenceWatch();
+    markDown();
+    scheduleRetry(open);
+  };
+}
+
+/**
+ * Test-only bridge: `window.__sseForceReconnect()` opens a new stream even
+ * while the connection is healthy, which reconnect() refuses to do, so a spec
+ * can make the next connect meet a refusal it has armed. It posts `reconnect`
+ * to the SharedWorker, or replaces the direct EventSource. It isn't part of
+ * SseContextValue, and it doesn't exist outside test mode.
+ */
+function useForceReconnectBridge(reopen: () => void) {
+  useEffect(() => {
+    if (!isTestMode()) {
+      return;
+    }
+
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    window.__sseForceReconnect = reopen;
+
+    return () => {
+      if (window.__sseForceReconnect === reopen) {
+        delete window.__sseForceReconnect;
+      }
+    };
+  }, [reopen]);
+}
+
+/**
+ * SSE context provider that manages a unified SSE connection.
+ *
+ * Exposes a generic addEventListener interface. Consumer hooks subscribe to
+ * named SSE events and handle their own DTO parsing.
+ *
+ * The backend sends all domain events as unnamed data-only messages with a
+ * {type, payload} envelope. Both the SharedWorker and the direct EventSource
+ * path unwrap the envelope and dispatch to local listeners by event name.
+ *
+ * Three control signals are named events. `ready` means the backend accepted
+ * the stream, its data the heartbeat's cadence; only then is the connection
+ * `isConnected`, since a refused stream opens too. `heartbeat` comes after each
+ * cadence the stream was idle: a stream silent for SILENT_BEATS cadences has
+ * died without saying so, and is closed and opened again at once. `rejected`
+ * means the backend refused it (401/403): both paths close the stream instead
+ * of retrying it, check the session, and open a new stream once the session is
+ * valid again, or, where the check failed, after a backoff.
+ *
+ * A stream that fails is opened again after a backoff that grows to at most
+ * MAX_RETRY_MS, and at once when the browser comes back online; it is retried
+ * for as long as it takes. `retrying` says that an attempt has failed since it
+ * last stood. The page says the connection is down; nothing asks for a reload.
+ *
+ * Uses SharedWorker in production for cross-tab connection sharing, falls back to
+ * direct EventSource in dev/test/iOS environments.
+ */
+export function SseContextProvider({ children }: SseContextProviderProps) {
+  const {
+    isConnected,
+    retrying,
+    requestId,
+    connectedRef,
+    retryRef,
+    markConnected,
+    markDown,
+    markClosed,
+    clearRetry,
+    scheduleRetry,
+    recoverFromRejection,
+  } = useConnectionState();
+  // The direct path's silence: the cadence its stream's `ready` named, when it
+  // last heard a frame, and the timer that looks again.
+  const silenceRef = useRef<Silence>({
+    heartbeatMs: null,
+    lastFrameAt: 0,
+    timer: null,
+  });
+
+  const eventSourceRef = useRef<EventSource | null>(null);
+  const sharedWorkerRef = useRef<SharedWorker | null>(null);
+  const useSharedWorker = useRef<boolean>(USE_SHARED_WORKER);
+  // The direct path's recovery reopens through this ref, since
+  // createDirectConnection can't refer to itself.
+  const createDirectConnectionRef = useRef<(() => void) | null>(null);
+
+  const { addEventListener, dispatchEvent } = useSseListeners();
+
   /**
    * Handle worker messages and dispatch to listeners
    */
   const handleWorkerMessage = useCallback((message: WorkerMessage) => {
-    // Forward test events if present
-    if (message.__testEvent && isTestMode()) {
-      emitTestEvent(message.__testEvent);
-    }
-
-    switch (message.type) {
-      case 'connected':
-        markConnected(message.requestId);
-        break;
-
-      case 'event':
-        dispatchEvent(message.event, message.data);
-        break;
-
-      case 'error':
-        console.error('SSE connection error:', message.error);
-        markDown();
-        break;
-
-      case 'disconnected':
-        console.debug('SSE disconnected:', message.reason);
-        connectedRef.current = false;
-        setIsConnected(false);
-        break;
-
-      case 'rejected':
-        // The worker has closed the stream and won't retry it until told to.
-        // Post to the worker directly, not through reconnect(), so the
-        // recovery doesn't depend on the isConnected guard or render timing.
-        recoverFromRejection(message.status, () => {
-          sharedWorkerRef.current?.port.postMessage({ type: 'reconnect' });
-        });
-        break;
-
-      default:
-        console.warn('Unknown worker message:', message);
-    }
-  }, [dispatchEvent, markConnected, markDown, recoverFromRejection]);
+    applyWorkerMessage(message, {
+      markConnected,
+      dispatchEvent,
+      markDown,
+      markClosed,
+      recoverFromRejection,
+      reconnectWorker: () => {
+        sharedWorkerRef.current?.port.postMessage({ type: 'reconnect' });
+      },
+    });
+  }, [dispatchEvent, markClosed, markConnected, markDown, recoverFromRejection]);
 
   /**
    * Create SharedWorker connection
@@ -351,10 +613,9 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     } catch (error) {
       console.error('Failed to create SharedWorker, falling back to direct connection:', error);
       useSharedWorker.current = false;
-      connectedRef.current = false;
-      setIsConnected(false);
+      markClosed();
     }
-  }, [handleWorkerMessage]);
+  }, [handleWorkerMessage, markClosed]);
 
   const stopSilenceWatch = useCallback(() => {
     const silence = silenceRef.current;
@@ -379,131 +640,15 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
 
     const eventSource = new EventSource(url);
     eventSourceRef.current = eventSource;
-    const silence = silenceRef.current;
-
-    const heard = () => {
-      silence.lastFrameAt = performance.now();
-    };
-
-    // Once SILENT_BEATS cadences have passed with no frame, the stream died
-    // without saying so: close it and open another at once.
-    const watchSilence = () => {
-      if (silence.heartbeatMs === null) {
-        return;
-      }
-      const left = silence.lastFrameAt + silence.heartbeatMs * SILENT_BEATS - performance.now();
-      if (left > 0) {
-        silence.timer = setTimeout(watchSilence, left);
-        return;
-      }
-      console.debug('SSE: stream silent, reconnecting');
-      eventSource.close();
-      markDown();
-      if (isTestMode()) {
-        emitTestEvent({ kind: 'sse', streamId: 'connection', phase: 'close', event: 'silent' });
-      }
-      createDirectConnectionRef.current?.();
-    };
-
-    // Open is not connected: the backend may still refuse the stream. The
-    // connection counts from the `ready` event, whose data names the
-    // heartbeat's cadence, from which on the stream is timed.
-    eventSource.addEventListener('ready', (event) => {
-      heard();
-      silence.heartbeatMs = heartbeatOf((event as MessageEvent).data);
-      watchSilence();
-      markConnected(tabRequestId);
-
-      if (isTestMode()) {
-        const payload: Omit<SseTestEvent, 'timestamp'> = {
-          kind: 'sse',
-          streamId: 'connection',
-          phase: 'open',
-          event: 'connected',
-          data: { requestId: tabRequestId },
-        };
-        emitTestEvent(payload);
-      }
+    listenToDirectStream(eventSource, tabRequestId, silenceRef.current, eventSourceRef, {
+      markConnected,
+      markDown,
+      stopSilenceWatch,
+      recoverFromRejection,
+      dispatchEvent,
+      scheduleRetry,
+      open: () => createDirectConnectionRef.current?.(),
     });
-
-    eventSource.addEventListener('heartbeat', () => {
-      heard();
-      if (isTestMode()) {
-        emitTestEvent({ kind: 'sse', streamId: 'connection', phase: 'message', event: 'heartbeat' });
-      }
-    });
-
-    // The backend refused the stream and is ending it. Close it before the
-    // browser retries it, and open a new one only once the session is valid,
-    // unless this stream was replaced or disconnected meanwhile.
-    eventSource.addEventListener('rejected', (event) => {
-      const { status, message } = parseRejection((event as MessageEvent).data);
-      eventSource.close();
-      stopSilenceWatch();
-
-      if (isTestMode()) {
-        emitTestEvent({
-          kind: 'sse',
-          streamId: 'connection',
-          phase: 'message',
-          event: 'rejected',
-          data: { status, message },
-        });
-      }
-
-      recoverFromRejection(status, () => {
-        if (eventSourceRef.current === eventSource) {
-          createDirectConnectionRef.current?.();
-        }
-      });
-    });
-
-    // Single onmessage handler unwraps the {type, payload} envelope
-    // and dispatches to local listeners — mirrors the SharedWorker logic.
-    eventSource.onmessage = (e: MessageEvent) => {
-      heard();
-
-      let envelope: { type: string; payload: unknown };
-      try {
-        envelope = JSON.parse(e.data);
-      } catch {
-        // Non-JSON data on the unnamed channel; ignore
-        return;
-      }
-
-      if (!envelope.type) {
-        return;
-      }
-
-      const eventName = envelope.type;
-      const eventData = envelope.payload;
-
-      if (isTestMode()) {
-        emitTestEvent({
-          kind: 'sse',
-          streamId: eventName,
-          phase: 'message',
-          event: eventName,
-          data: eventData,
-        });
-      }
-
-      dispatchEvent(eventName, eventData);
-    };
-
-    // Closed, so that the browser does not reconnect it on its own: the
-    // backoff is the one retry.
-    eventSource.onerror = (event) => {
-      if (isTestMode()) {
-        console.debug('EventSource error (test mode):', event);
-      } else {
-        console.error('EventSource error:', event);
-      }
-      eventSource.close();
-      stopSilenceWatch();
-      markDown();
-      scheduleRetry(() => createDirectConnectionRef.current?.());
-    };
   }, [clearRetry, dispatchEvent, markConnected, markDown, recoverFromRejection, scheduleRetry, stopSilenceWatch]);
 
   useEffect(() => {
@@ -531,9 +676,8 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     clearRetry();
     stopSilenceWatch();
 
-    connectedRef.current = false;
-    setIsConnected(false);
-  }, [clearRetry, stopSilenceWatch]);
+    markClosed();
+  }, [clearRetry, markClosed, stopSilenceWatch]);
 
   /**
    * Reconnect SSE (for focus-based reconnection).
@@ -564,6 +708,19 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     createDirectConnection();
   }, [isConnected, createSharedWorkerConnection, createDirectConnection]);
 
+  /**
+   * Open a new stream at once, even while the connection is healthy: post
+   * `reconnect` to the SharedWorker, or replace the direct EventSource.
+   */
+  const reopen = useCallback(() => {
+    if (useSharedWorker.current) {
+      sharedWorkerRef.current?.port.postMessage({ type: 'reconnect' });
+      return;
+    }
+    eventSourceRef.current?.close();
+    createDirectConnection();
+  }, [createDirectConnection]);
+
   // Back online, a stream that is down is tried at once, its backoff begun
   // again.
   useEffect(() => {
@@ -572,16 +729,11 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
         return;
       }
       retryRef.current.count = 0;
-      if (useSharedWorker.current) {
-        sharedWorkerRef.current?.port.postMessage({ type: 'reconnect' });
-        return;
-      }
-      eventSourceRef.current?.close();
-      createDirectConnection();
+      reopen();
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [createDirectConnection]);
+  }, [connectedRef, reopen, retryRef]);
 
   // Establish connection on mount
   useEffect(() => {
@@ -596,37 +748,7 @@ export function SseContextProvider({ children }: SseContextProviderProps) {
     };
   }, [createSharedWorkerConnection, createDirectConnection, disconnect]);
 
-  // Test-only bridge: `window.__sseForceReconnect()` opens a new stream even
-  // while the connection is healthy, which reconnect() refuses to do, so a spec
-  // can make the next connect meet a refusal it has armed. It posts `reconnect`
-  // to the SharedWorker, or replaces the direct EventSource. It isn't part of
-  // SseContextValue, and it doesn't exist outside test mode.
-  useEffect(() => {
-    if (!isTestMode()) {
-      return;
-    }
-
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    const bridge = () => {
-      if (useSharedWorker.current) {
-        sharedWorkerRef.current?.port.postMessage({ type: 'reconnect' });
-        return;
-      }
-      eventSourceRef.current?.close();
-      createDirectConnection();
-    };
-
-    window.__sseForceReconnect = bridge;
-
-    return () => {
-      if (window.__sseForceReconnect === bridge) {
-        delete window.__sseForceReconnect;
-      }
-    };
-  }, [createDirectConnection]);
+  useForceReconnectBridge(reopen);
 
   const contextValue: SseContextValue = {
     isConnected,
