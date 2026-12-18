@@ -651,7 +651,7 @@ starts sub-agents where it wants another model. Each stage's values set the firs
 ## Testing it
 
 The tests are in `backend/tests/services/` (`chat_service/`, `test_chat_close_service.py`,
-`test_chat_read_service.py`, `test_brief_service.py`, `test_session_scope.py`, the chat's use's
+`test_chat_read_service.py`, `brief/`, `test_session_scope.py`, the chat's use's
 `test_project_chat_use.py` and what the project's uses share `test_project_uses.py`, and the brain's
 start and the chat's Stop in `session_start/`, its follow-up turn in
 `relay/test_relay_service_turn_end.py`), `backend/tests/api/test_chats.py` and `backend/tests/engine/views/test_views_chat.py`

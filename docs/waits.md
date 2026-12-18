@@ -261,7 +261,7 @@ Five of the record's testing routes, open on every stage but `prd` (D027,
 The backend's tests are `tests/services/wait_service/`, `test_wait_timer.py`,
 `test_wait_batcher.py` (on the fake controller: the burst, the window, a firing while the run is
 queued and during it, the resume and its follow-up, past the TTL, a refused resume, a wait closed
-while its run is queued, two backends), `test_tracker_event_service.py`, `test_brief_service.py`'s
+while its run is queued, two backends), `test_tracker_event_service.py`, `brief/test_brief_jobs.py`'s
 and `test_job_service.py`'s `TestWaitFired`, and `tests/models/test_wait.py`. The routes are tested
 in `tests/api/test_tracker_events.py`, the OIDC gate included, `tests/api/test_items.py`'s
 `TestRequest` and `tests/api/test_testing_record.py`. The deliveries are invented, in

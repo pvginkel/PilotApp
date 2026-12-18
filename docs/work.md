@@ -645,7 +645,7 @@ estimate publishes a kind's steps pending, then running, then done: a step first
 on a work item's first list leaves a timing whose listing is unknown, which counts in nothing.
 Pilot's jobs are pinned in
 `backend/tests/services/test_job_service.py` (their placement, the queue, the triggers, the
-withdrawal and Retry), `test_start_gate.py`, `test_brief_service.py` and
+withdrawal and Retry), `test_start_gate.py`, `brief/` and
 `backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
 (`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its queue's and Retry's, and the
 pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the item it follows
@@ -654,7 +654,7 @@ opened document's head and a run's log's, in `frontend/tests/timeline/jobs.spec.
 job, shown nowhere, in `frontend/tests/timeline/undo.spec.ts`. The session log's popover is pinned in
 `session-log/`, and what the log shows a turn was sent there too. The debrief's read and its
 sections are pinned in `TestDebrief` (`timeline/test_timeline_service_debrief.py`) and `TestGetItemDebrief`
-(`backend/tests/api/test_items.py`), its brief in `test_brief_service.py`; the Debrief on the line
+(`backend/tests/api/test_items.py`), its brief in `brief/`; the Debrief on the line
 in `timeline.spec.ts`, `frontend/tests/timeline/line-actions.spec.ts` (it never moves as the actions
 show) and `phone-items.spec.ts`, and the debrief in the log's popover in `session-log/scroll-and-popover.spec.ts`. The
 debrief's notice, its placing and what it carries, its Read and Undo, is pinned in
@@ -667,7 +667,7 @@ and each end of the pass that places it in `TestDebriefNoticeAtThePassEnd`,
 (`relay/test_relay_service_pass_end.py`), `TestPassEndsOffItsTurnsEnd`, `TestQuotaWallsPass` and the take-over's
 test (`session_start/`), `test_clarification_service.py` and
 `store_updater/`; the pass's brief, the full debrief and the journal, in
-`test_brief_service.py`. Its box, the stages' times, Pilot's lines and Details, its links, its
+`brief/`. Its box, the stages' times, Pilot's lines and Details, its links, its
 Read, Undo and line, its fold and Discuss, the badge and the status leaving it out, and its phone
 views are in `frontend/tests/timeline/debrief-notice.spec.ts`, whose specs run the pass after each
 work item to its end in the store (`chats.passing`), or hold it open (`chats.pass(project)`),
