@@ -646,7 +646,7 @@ on a work item's first list leaves a timing whose listing is unknown, which coun
 Pilot's jobs are pinned in
 `backend/tests/services/test_job_service.py` (their placement, the queue, the triggers, the
 withdrawal and Retry), `test_start_gate.py`, `test_brief_service.py` and
-`backend/tests/models/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
+`backend/tests/models/work/test_work.py` (`retried_by`), and where each shows in `TestJobsOn`
 (`backend/tests/services/working_on/test_working_on_cancel.py`); the setup's line, its queue's and Retry's, and the
 pause at Create, in `frontend/tests/projects/create-project.spec.ts`; a job on the item it follows
 from, its forms, its Retry, an open card's head, the phone's row and a wait menu's, and the job in an
