@@ -6,9 +6,9 @@
  * mark and a Pilot chat's on Pilot's avatar, each party's cue before its first step, the start's
  * line in it; "· Stopped", and "· Failed" with the reason, a failed start's the controller's words;
  * the whole history across the chat's runs, the Stopped and Resumed dividers where they closed and
- * resumed; another person's message and the reply to it streaming to every viewer, the column
- * sticking to its end while the reply grows; nothing while the transcript's read is under way, and
- * "The chat did not load." while a read fails.
+ * resumed, a resumed run's reply streaming; another person's message and the reply to it streaming
+ * to every viewer, the column sticking to its end while the reply grows; nothing while the
+ * transcript's read is under way, and "The chat did not load." while a read fails.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec names its
  * chats uniquely and reads the rows it made, which stand first, being the newest.
@@ -213,7 +213,7 @@ test.describe("A conversation of Chat's", () => {
     await expect(view.closed).toHaveCount(0);
   });
 
-  test('its whole history across its runs: the Stopped divider where one closed, the Resumed divider under the message that resumed it, one date divider for the day', async ({
+  test('its whole history across its runs: the Stopped divider where one closed, the Resumed divider under the message that resumed it, the resumed run\'s reply streaming as it comes, one date divider for the day', async ({
     people,
     controller,
     chatScreen,
@@ -247,8 +247,15 @@ test.describe("A conversation of Chat's", () => {
     const { runs } = await standaloneChats.records(chat.id);
     expect(runs.map((run) => run.resumes)).toEqual([false, true]);
     await expect(view.root.getByTestId('chat.resumed')).toHaveText(`Resumed · ${clock(runs[1]!.opened_at)}`);
-    await controller.play(env, resumed, [text('more', 'Two more by the river.')]);
+    // Its reply streams as it comes, the turn still under way: the phantom and the cue, then its text.
+    await controller.play(env, resumed, [blockStart(), delta('Two more ')]);
+    await expect(view.phantom).toHaveText('Two more');
+    await expect(view.cue).toHaveText('Writing');
+    await controller.play(env, resumed, [delta('by the river.'), text('more', 'Two more by the river.')]);
+    await expect(view.texts).toHaveText(['Three sites so far.', 'Two more by the river.']);
+    await expect(view.replyEnds).toHaveCount(1);
     await controller.finish(env, resumed, 'success', 'Two more by the river.');
+    await expect(view.replyEnds).toHaveCount(2);
     await expect(view.texts).toHaveText(['Three sites so far.', 'Two more by the river.']);
 
     const history = ['chat.day', 'chat.person', 'chat.answer', 'chat.closed', 'chat.person', 'chat.resumed', 'chat.answer'];
