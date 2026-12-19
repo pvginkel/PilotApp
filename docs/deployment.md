@@ -223,8 +223,8 @@ objects into each stage's namespace:
   ([`chats.md`](chats.md)), and Create project starts the setup's there ([`work.md`](work.md)), on
   production as on dev. On either stage a controller that does not answer shows on the gold bar,
   a badge in the top bar or a line on a phone ([`ui.md`](ui.md)), as does the store's update
-  ([`store-update.md`](store-update.md)); `kubecoder-dev` is on the dev
-  cluster, which is often powered off, and the dev stage's bar then says so. The idle stop's
+  ([`store-update.md`](store-update.md)); `kubecoder-dev` runs on the prd
+  cluster beside `pilot-dev`, as `kubecoder-prd` does beside `pilot-prd`. The idle stop's
   threshold comes from `environments` in the values, `idleStopAfterSeconds` as
   `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS`, 7200 on both stages: the backend stops a running
   environment of its fleet that no other client manages and that Pilot does not hold once it has

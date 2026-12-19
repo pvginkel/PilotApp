@@ -45,8 +45,8 @@ real turns against `kubecoder-dev` (§2, the fleet's live check), and `pilot-dev
 backend reaches that controller (step 4.3). A check that needs a work item on the dev stage places
 one by repository through the record's testing route `POST /api/testing/projects/<id>/work`
 ([`projects.md`](projects.md)), whose start makes or takes an environment of Pilot's own on
-`kubecoder-dev`, which needs the dev cluster up; with it powered off, the dev stage's gold bar reads
-the controller unreachable, and what the check would prove is *not verified*.
+`kubecoder-dev`, which needs that controller up; where it does not answer, the dev stage's gold bar
+reads the controller unreachable, and what the check would prove is *not verified*.
 
 ## 0. Preconditions
 
