@@ -5,7 +5,8 @@
  * environment and the folder, or Pilot, the head growing to its two lines; a new chat's head with no
  * mark. A chat whose environment is gone has its bar over the composer at the view's foot, its button
  * opening the picker as a view of its own over the chat's, an entry Back takes off, the chat under it
- * out of sight and keeping its scroll; a pick closes the view and binds the chat.
+ * out of sight and keeping its scroll; a pick closes the view and binds the chat; a reload of the
+ * view keeps it.
  *
  * The worker's backend holds every chat its earlier specs made, and its fleet their environments, so
  * a spec names its environments and their repositories uniquely.
@@ -196,5 +197,37 @@ test.describe("A conversation's view on a phone", () => {
     expect(await hashOf(page)).toBe(`#chat/${chat.id}`);
     await page.goBack();
     await expect(chatScreen.list.root).toBeVisible();
+  });
+
+  test("a reload of the gone environment's picker view finds it standing over the chat, while the chat is read again", async ({
+    people,
+    controller,
+    chatScreen,
+    standaloneChats,
+    page,
+  }) => {
+    await people.signIn();
+    const repo = `example/${stem()}`;
+    const ran = await environment(controller, repo);
+    const stopped = await environment(controller, repo, 'stopped');
+    const { chat, session } = await standaloneChats.inEnvironment(ran, '/work/Camp', makeUnique('Plan the route.'));
+    await reply(controller, ran, session, 'By the lake.');
+    await controller.removeEnvironment(ran);
+    await chatScreen.open();
+    await chatScreen.list.row(chat.id).click();
+    await chatScreen.gonePick.click();
+    const picker = chatScreen.gonePicker;
+    await expect(picker.root).toBeVisible();
+
+    await page.reload();
+    await expect(picker.root).toBeVisible();
+    expect(await picker.ids()).toEqual([stopped]);
+    await expect(chatScreen.chat.root).toBeHidden();
+
+    // Its entry still the picker's: Back takes it off, the chat under it.
+    await page.goBack();
+    await expect(picker.root).toHaveCount(0);
+    await expect(chatScreen.chat.root).toBeVisible();
+    await expect(chatScreen.gone).toBeVisible();
   });
 });

@@ -111,8 +111,9 @@ export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatCon
     isLoading: transcript.status !== 'open',
     getReadyMetadata: () => ({ chat: chatId, live: isConnected, runs: transcript.runs.length }),
   });
-  // Bound meanwhile, by this page's pick or another's: the picker goes with the bar.
-  const bound = picking && gone === null;
+  // Bound meanwhile, by this page's pick or another's: the picker goes with the bar. A chat still
+  // loading is not bound, so that a reload of the picker's view keeps it.
+  const bound = picking && gone === null && (chat !== undefined || failed);
   useEffect(() => {
     if (bound) onPicking(false);
   }, [bound, onPicking]);
