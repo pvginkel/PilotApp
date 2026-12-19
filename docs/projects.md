@@ -57,10 +57,13 @@ projects too.
   behind `pilot-projects`' `get_project` and `list_items` ([`mcp.md`](mcp.md#the-projects-surface)),
   whose `project` is an id or a folder, and which hand back only the fields listed there.
 - **`GET /api/projects/<id>`** answers the project's head: `{id, address, name, ticket, repo, state,
-  archived, autopilot, unattended, finished_with, status, member, members, progress, tasks, notes,
-  running_work, stopped_work, estimate, open_items, autopilot_may_take, create_refusal, url}`. A member is `{handle, name, initials, avatar_slot}`, in
-  the order they joined; a task is a step, `{id, title, status, notes}`, with its open notes; `notes`
-  are the plan's own; a note is `{id, summary, content}`. `running_work` is `[{id, seq, title,
+  archived, autopilot, unattended, finished_with, status, member, members, creator, progress, tasks,
+  notes, running_work, stopped_work, estimate, open_items, autopilot_may_take, create_refusal, url}`.
+  A member is `{handle, name, initials, avatar_slot}`, in the order they joined, `avatar_slot` the
+  person's own. `creator` is the person who created the project, drawn as a member is, whether or
+  not they are a member still, and null where no person did: a service user creates a call's draft
+  and an adopted project (D357). No screen shows it. A task is a step, `{id, title, status, notes}`,
+  with its open notes; `notes` are the plan's own; a note is `{id, summary, content}`. `running_work` is `[{id, seq, title,
   environment, state, pilots_own, in_progress, steps_done, steps_total, eta}]`, in timeline order,
   the work items whose session runs, starts or is held, which Finish and Archive stop, `environment`
   the name of its Session's environment, null while it has none, `state` its Session's, `held`,
