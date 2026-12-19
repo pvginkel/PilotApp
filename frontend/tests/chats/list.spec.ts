@@ -295,6 +295,13 @@ test.describe("Chat's list", () => {
     const made = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
     await page.goto('/');
     await expect(shell.topBar).toBeVisible();
+    // The dev server serves Chat's code module by module, each slowed below, past the wait for
+    // the list; loaded first, only the list's read is slow. The preview's build has it in one file.
+    if (process.env.PLAYWRIGHT_PREVIEW_MODE !== 'true') {
+      await page.evaluate(async (module) => {
+        await import(module);
+      }, '/src/components/chats/chat-screen.tsx');
+    }
 
     const restore = await slowNetwork(page, 1_000);
     const read = waitForListLoading(page, 'chats.list', 'ready', 30_000);
