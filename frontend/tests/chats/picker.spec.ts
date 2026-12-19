@@ -5,8 +5,8 @@
  * the picker as a modal. The picker's head and its find field, your environments and the managed
  * ones behind the swap row, live and in KubeCoder's order, "Chat with Pilot" first and its pick
  * taken at once; its keys, its two forms and how each closes; on a phone New chat in the head of
- * Chat's list, a page of the home, opens the modal as a view of its own, and a new chat is a view
- * over the list.
+ * Chat's list, a page of the home, opens the modal as a view of its own, which closes as the window
+ * leaves a phone's width, and a new chat is a view over the list.
  *
  * The worker's fleet holds what its earlier specs left there, so a spec names its environments
  * uniquely and reads their order among the rows, and the managed ones' count by its change.
@@ -523,5 +523,20 @@ test.describe("A new chat's page on a phone", () => {
     await expect(chatScreen.list.root).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('home')).toBeVisible();
+  });
+
+  test("New chat's view closes as the window leaves a phone's width", async ({ people, chatScreen, page }) => {
+    await people.signIn();
+    await chatScreen.open();
+
+    await chatScreen.list.newChat.click();
+    await expect(chatScreen.modal.root).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(chatScreen.modal.root).toHaveCount(0);
+    // Its view's entry taken off, `#chat/` off a phone a new chat, beside the list.
+    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(chatScreen.title).toHaveText('New chat');
+    await expect(chatScreen.title).toBeVisible();
+    await expect(chatScreen.list.root).toBeVisible();
   });
 });
