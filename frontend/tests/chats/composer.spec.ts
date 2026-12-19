@@ -159,6 +159,7 @@ test.describe("Writing in a chat of Chat's", () => {
     standaloneChats,
     storeUpdate,
     toastHelper,
+    backendUrl,
   }) => {
     await people.signIn();
     const one = await standaloneChats.pilot(makeUnique('Which stove?'));
@@ -191,6 +192,15 @@ test.describe("Writing in a chat of Chat's", () => {
     expect(await kept()).toEqual({});
     await chats.working(one.session);
     await controller.finish(chats.store, one.session, 'success', 'In the box.');
+    // The page shows no end for this answer to wait on, and a read of the chat that began while the turn was in flight puts Stop in Send's place as it lands: wait for the server to have ended the turn, then reload so that the page has its read from after the end.
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(`${backendUrl}/api/standalone-chats/${one.chat.id}`);
+        expect(response.status(), await response.text()).toBe(200);
+        return ((await response.json()) as { answering: boolean }).answering;
+      })
+      .toBe(false);
+    await page.reload();
     await expect(view.send).toBeVisible();
 
     // While Pilot updates its store the server refuses the message, two seconds after the Send.
