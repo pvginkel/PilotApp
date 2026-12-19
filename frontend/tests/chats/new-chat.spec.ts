@@ -419,24 +419,27 @@ test.describe("A pick the page form completes while New chat's modal stands", ()
     await expect(chatScreen.chat.field).toBeFocused();
   });
 
-  test("lands under \"New chat\" as the modal closes by its cross or Esc, as it would have with no modal open", async ({ people, controller, chatScreen, page, deploymentSse }) => {
-    await people.signIn();
-    await chatScreen.open();
-    await deploymentSse.ensureConnected();
-    const env = await waitingPick(controller, chatScreen, 'Kept');
+  for (const by of ['its cross', 'Esc'] as const) {
+    test(`lands under "New chat" as the modal closes by ${by}, as it would have with no modal open`, async ({ people, controller, chatScreen, page, deploymentSse }) => {
+      await people.signIn();
+      await chatScreen.open();
+      await deploymentSse.ensureConnected();
+      const env = await waitingPick(controller, chatScreen, 'Kept');
 
-    await chatScreen.list.newChat.click();
-    const landed = waitForUiState(page, 'env-picker.folders', 'ready');
-    await controller.setStatus(env, 'running');
-    await landed;
-    await expect(chatScreen.modal.root).toBeVisible();
-    await expect(chatScreen.line).toBeEmpty();
+      await chatScreen.list.newChat.click();
+      const landed = waitForUiState(page, 'env-picker.folders', 'ready');
+      await controller.setStatus(env, 'running');
+      await landed;
+      await expect(chatScreen.modal.root).toBeVisible();
+      await expect(chatScreen.line).toBeEmpty();
 
-    await page.keyboard.press('Escape');
-    await expect(chatScreen.modal.root).toHaveCount(0);
-    await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
-    await expect(chatScreen.lineFolder).toHaveText('Kept');
-    await expect(chatScreen.picker.root).toHaveCount(0);
-    await expect(chatScreen.chat.field).toBeFocused();
-  });
+      if (by === 'Esc') await page.keyboard.press('Escape');
+      else await chatScreen.modal.close.click();
+      await expect(chatScreen.modal.root).toHaveCount(0);
+      await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
+      await expect(chatScreen.lineFolder).toHaveText('Kept');
+      await expect(chatScreen.picker.root).toHaveCount(0);
+      await expect(chatScreen.chat.field).toBeFocused();
+    });
+  }
 });
