@@ -114,6 +114,12 @@ and commits what they change in it. Nothing needs to run here after a change.
 **This repo is public; the spec repo is private.** No secret or token, and no excerpt of a real
 project, chat or decision document, goes into a commit here. Test fixtures are invented.
 
+**The frontend has no formatter, and Prettier is never run there.** It has no Prettier config:
+`pnpm check` (eslint, tsc and knip), run through `kc project lint`, judges its style, and code is
+formatted by hand in the style of the code beside it. Neither `prettier --write` nor
+`prettier --check` is run: the first rewrites whole files to Prettier's defaults (double quotes,
+80 columns), and the second's warnings are no lint failure, since files untouched at HEAD fail it.
+
 **A change to the plan starts as a proposal**, for as long as version 1 is built. The plan is the
 design record in `../PilotAppSpecs/design/`, the implementation plan included, and it is not
 updated ad hoc: the change is first written up as a proposal in `design/proposals/`, and
