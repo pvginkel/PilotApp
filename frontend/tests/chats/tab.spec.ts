@@ -241,6 +241,7 @@ test.describe("Chat's tab's dot", () => {
     shell,
     profile,
     timeline,
+    panel,
     chat,
     chatScreen,
     standaloneChats,
@@ -262,12 +263,15 @@ test.describe("Chat's tab's dot", () => {
     await projectSeen;
     await expect(chat.tabDot).toHaveCount(0);
 
-    // A Chat reply: Chat's dot, and the project's chat, shown at its end, stays seen.
+    // A Chat reply, the project's chat out of view on the Documents tab, where its dot would show:
+    // Chat's dot, and none on the project's chat, which stays seen.
+    await panel.documentsTab.click();
     const mine = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
     await reply(controller, chats.store, mine.session, 'It is.');
     await expect(shell.chatDot).toBeVisible();
     await expect(chat.tabDot).toHaveCount(0);
     await expect.poll(async () => (await chats.list(project)).unread).toBe(false);
+    await chat.tab.click();
 
     // Chat shows, its chat seen: no dot.
     const seen = chatScreen.chat.acted('read');
