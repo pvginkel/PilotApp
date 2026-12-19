@@ -4,11 +4,11 @@
  * Chat's list, Projects and Chat each its icon over its name, Chat's dot on its icon's corner in the
  * primary, out of view wherever a view lies over them; Chat's list a page of the home, its head in
  * the home's form standing while the rows scroll, the find field scrolling with them, the rows across
- * the page on its background, at most two avatars a row; Chat's history over the home's, Chat's tab
- * a new entry, Projects' tab Back to the home and Back from the home leaving the app; a Chat address
- * opened cold lying on the home, one typed into a page already open on that page; a chat's view an
- * entry over the list; and a reply marking its row while the list shows, nothing in sight while a
- * view shows.
+ * the page on its background, at most two avatars a row, keeping its scroll while a view lies over
+ * it (F175.3); Chat's history over the home's, Chat's tab a new entry, Projects' tab Back to the home
+ * and Back from the home leaving the app; a Chat address opened cold lying on the home, one typed
+ * into a page already open on that page; a chat's view an entry over the list; and a reply marking
+ * its row while the list shows, nothing in sight while a view shows.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec reads the rows
  * it made, which stand first, being the newest.
@@ -237,6 +237,60 @@ test.describe("Chat's list on a phone", () => {
     await chatScreen.back.click();
     await expect(chatScreen.list.root).toBeVisible();
     expect(await historyLength(page)).toBe(length + 1);
+  });
+
+  test("keeps its scroll while a view lies over it: a chat's, the picker's, a new chat's and the popup's screen", async ({
+    people,
+    chats,
+    chatScreen,
+    standaloneChats,
+    page,
+  }) => {
+    await people.signIn();
+    await chats.stock();
+    const ids: string[] = [];
+    for (let n = 1; n <= 14; n++) ids.push((await standaloneChats.post({ kind: 'pilot', words: makeUnique(`Row ${n}`) })).id);
+    await chatScreen.open();
+    const list = chatScreen.list;
+
+    // The list scrolled to a row of its middle, in view to be pressed where it stands.
+    const row = list.row(ids[6]!);
+    const pane = list.root.locator('.cl-scroll');
+    await row.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    await expect(row).toBeInViewport();
+    const scrolled = await pane.evaluate((view) => view.scrollTop);
+    expect(scrolled).toBeGreaterThan(0);
+    const kept = async () => {
+      await expect(list.root).toBeVisible();
+      expect(await pane.evaluate((view) => view.scrollTop)).toBe(scrolled);
+    };
+
+    // A chat's view, Back taking it off.
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`#chat/${ids[6]!}$`));
+    await expect(list.root).toBeHidden();
+    await page.goBack();
+    await kept();
+
+    // The picker's view, Back taking it off; a new chat's view its pick opens, its arrow showing the list.
+    await list.newChat.click();
+    await expect(chatScreen.modal.root).toBeVisible();
+    await expect(list.root).toBeHidden();
+    await page.goBack();
+    await kept();
+    await list.newChat.click();
+    await chatScreen.modal.pilot.click();
+    await expect(chatScreen.title).toHaveText('New chat');
+    await expect(list.root).toBeHidden();
+    await chatScreen.back.click();
+    await kept();
+
+    // The Environments popup's screen, Back taking it off.
+    await list.envs.click();
+    await expect(chatScreen.popup.root).toBeVisible();
+    await expect(list.root).toBeHidden();
+    await page.goBack();
+    await kept();
   });
 });
 

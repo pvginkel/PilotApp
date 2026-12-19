@@ -121,6 +121,53 @@ test.describe("Chat's list", () => {
     await expect(part('mark')).toHaveClass(/\bstopped\b/);
   });
 
+  test("a row's time on a later day: the weekday within the week, the day and the month beyond, the full stamp its tooltip", async ({
+    people,
+    chatScreen,
+    standaloneChats,
+    page,
+  }) => {
+    await people.signIn();
+    const { chat } = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
+    // The page's clock runs from now, for the spec to put it forward to a later day.
+    await page.clock.install();
+    await chatScreen.open();
+    const time = chatScreen.list.part(chat.id, 'time');
+    await expect(time).toBeVisible();
+    const at = (await time.getAttribute('datetime'))!;
+    const full = (await time.getAttribute('title'))!;
+
+    // The last message's weekday, and its day and month, in the browser's words.
+    const { weekday, day } = await page.evaluate((at) => {
+      const sent = new Date(at);
+      return {
+        weekday: new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(sent),
+        day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(sent),
+      };
+    }, at);
+    /** How long from the page's now to noon `days` days after the last message's day, by the browser's calendar. */
+    const toNoon = (days: number) =>
+      page.evaluate(
+        ({ at, days }) => {
+          const sent = new Date(at);
+          // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to put it forward.
+          return new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + days, 12).getTime() - Date.now();
+        },
+        { at, days },
+      );
+
+    // The next day and the sixth after the message's: the weekday; the seventh: the day and the month.
+    for (const [days, words] of [
+      [1, weekday],
+      [6, weekday],
+      [7, day],
+    ] as const) {
+      await page.clock.fastForward(await toNoon(days));
+      await expect(time).toHaveText(words);
+      await expect(time).toHaveAttribute('title', full);
+    }
+  });
+
   test('newest first, twenty at a time, "<n> more" showing the next twenty; the find over every chat, paged alike; no match; Esc clears it', async ({
     people,
     controller,
