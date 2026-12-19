@@ -8,8 +8,9 @@ more runs, each a Session of Session Kind `standalone` on no project, one open a
 is the server as built: the records, Chat's use on the session seam, a message and its sender's
 line, Stop, the close and the resume, the title, what happens to a chat's environment, the store
 over the chats in it, the routes, a chat's transcript and live frames across its runs, and each
-person's read mark. A project's chat and a draft's definition chat are [`chats.md`](chats.md)'s; the
-picker and the Environments popup [`environments.md`](environments.md)'s.
+person's read mark. Chat's screen, which draws them, is [`chat-screen.md`](chat-screen.md)'s; a
+project's chat and a draft's definition chat are [`chats.md`](chats.md)'s; the picker and the
+Environments popup [`environments.md`](environments.md)'s.
 
 | Service | Does |
 |---|---|
@@ -48,7 +49,10 @@ reading its chat's kind where the two differ ([`sessions.md`](sessions.md#a-sess
   which takes no claim and stamps the environment's `started_for_person_at`
   ([`controller.md`](controller.md#the-start-for-a-person)), joining a start of it under way; a
   call there the controller does not answer holds the run at the gate as the outage, and a start
-  that fails fails the run with the controller's words. A chat with Pilot's run takes the store as
+  that fails fails the run with the controller's words. Before each create of its session the
+  start lists the chat's folder in that environment, a stopped one's too, a folder missing there
+  failing the start ([`sessions.md`](sessions.md#the-session-start)): KubeCoder leaves an unboxed
+  create's folder unchecked and would fail its first turn instead. A chat with Pilot's run takes the store as
   the record names it at its start, started where it is stopped, its cwd the store repo's root,
   `/work/PilotProjects`, as a project chat's start takes it ([`chats.md`](chats.md#the-start-in-the-store)).
   Where no store is configured, a chat with Pilot is refused and a chat in an environment goes on.
@@ -162,8 +166,12 @@ run. A run closes at five things:
 - **The store's update** of act `reset` or `create`, at its `stopped_at`: every open run in the store
   not `held` (below).
 - **Its environment stopped or gone** under it (below).
-- **A failed start**, at its failed Turn's end, in the failure's transaction, that Turn failed with
-  the start's reason, its Session `failed`.
+- **A failed start**, at its failed Turn's end, in the failure's transaction, its Session `failed`.
+  Its `start-failed` record's reason and its Turn's error are the controller's words alone, the
+  environment start's reason or a refusal's title, a folder's listing's among them
+  (`StandaloneChatUse.start_reason`); where the controller gave none, the reason is empty and the
+  Turn's error "Failed", so that the turn reads failed with no reason. The Session's error keeps
+  the start's own sentence.
 - **A Stop before its Session came up** (above).
 
 The first three write the close's `server` record, `{"type": "closed", "cause": <cause>}`, its
@@ -232,11 +240,12 @@ running", "<name> is deleting" or "<name> is gone", and "<name> is not of the ch
 a `404` for an unknown chat or an environment the controller does not have, and a `502` for a
 controller that does not answer, or fails, the touch.
 
-**The bind back.** A run whose controller session's create KubeCoder refuses `422 validation-error`,
-the unboxed create's refusal of a folder missing from the environment, fails as any start does and
-binds its chat back, in that transaction, to the environment it ran in before, where that is
-another, told `bound`: the environment of the chat's latest earlier run that came up, else of its
-first run.
+**The bind back.** A run whose start finds the chat's folder missing from its environment, by the
+listing before its create (`MissingFolder`, above), fails as any start does and binds its chat back,
+in that transaction, to the environment it ran in before, where that is another, told `bound`: the
+environment of the chat's latest earlier run that came up, else of its first run. A failure of any
+other kind, a create's refusal among them, keeps the chat where it is bound. A chat whose picks
+failed one after another is bound back to its gone environment each time.
 
 ## The store over the chats in it
 
@@ -266,6 +275,9 @@ gone}` as above, null for a chat with Pilot.
 
 **Unread and the read mark.** A chat is unread for a person only while they are among its people
 and a Turn of it ended after their read mark, or, with none, after their first message to it.
+**`GET /api/standalone-chats/unread`** answers `{unread}`, whether any chat is unread for the
+signed-in person, over every chat by that rule, whatever page of the list a browser holds, for
+Chat's tab; false for a caller with no handle.
 **`PUT /api/standalone-chats/<id>/read`**, no body, writes their mark, one per person and chat, at
 now, and answers `{read_at, unread}`; their own connections alone are told `read`, so that their
 other devices drop the dot at once. It is a `409` for a caller with no handle, `404` for an unknown
@@ -292,7 +304,11 @@ hear of the turn it began. They travel as every Session's frames do, the SSE eve
 came before by the records route, again from its position when it hears `made` or `turn_began`, and a
 record it gets both ways is the same run and `seq`. It answers `204`, `409` `NOT_CONNECTED` where
 this process holds no connection under `request_id`, `403` for another user's connection and `404`
-for an unknown chat. **`DELETE`** on the same path closes the view, `204`.
+for an unknown chat. **`DELETE`** on the same path closes the view, `204`, `403` for another user's
+connection. A view's close and the follow of a new run exclude each other: the close drops the view
+and reads its runs in one step, and a follow that took the run before it looks again once it has
+subscribed, letting the run's hub go where the view went meanwhile, so that a closed view follows
+nothing.
 
 ## Chat's event
 

@@ -189,8 +189,8 @@ heard in the capture phase; not `scroll`, which the app's own scrolling fires to
 page goes active, every thirty seconds after, and at once when the project the route shows changes.
 The project it beats with is the route's, by the id its address resolves to, whichever of the
 project's addresses the route is at ([`projects.md`](projects.md)), while the Projects screen
-shows: behind the dashboard, whose address keeps the project's path, a page shows none and beats
-with none ([`ui.md`](ui.md#the-shell)). Hidden, or two minutes without input, it sends its away by
+shows: behind the dashboard or Chat, whose addresses keep the project's path, a page shows none and
+beats with none ([`ui.md`](ui.md#the-shell)). Hidden, or two minutes without input, it sends its away by
 beacon, at once, or once a beat in flight is answered, so that it gets out as the page hides. A beat
 the network lost is a beat missed, and the next goes at its time.
 

@@ -410,10 +410,14 @@ open and its close move `chat.md` and raise `ProjectChanged` ([`engine.md`](engi
 
 ## The chats read
 
-**`GET /api/projects/<id>/chats`** answers `{chats, read_at, unread}`: the project's chats, the
+**`GET /api/projects/<id>/chats`** answers `{chats, runs_on, read_at, unread}`: the project's chats, the
 definition chats first, where the project has had any, then its other chats, each in the order they
 opened, each `{id, kind, opened_at, closed_at, close_cause, answering}`, open or closed with its
-cause; and the caller's place in them, `read_at` null for a caller with no handle. `answering` is
+cause; `runs_on`, `{model, reasoning_effort}`, what a message to the project's chat runs on, its open
+chat's, fixed when it opened, else the brain's as deployed, which the chat the message opens takes;
+and the caller's place in them, `read_at` null for a caller with no handle.
+**`GET /api/projects/chat-model`** answers the brain's `{model, reasoning_effort}` as deployed, what a
+new project's first message runs on. `answering` is
 whether Pilot is answering in the chat, its Session `held`, `starting` or `running`, the states the
 Stop ends: false once that ends, however it ends, and for a closed chat; each move of it raises
 `ProjectChanged`, as every move of a chat's Session's state does ([`work.md`](work.md)). A chat's
@@ -524,9 +528,9 @@ closed.
   over it (`leadQuotes`), the rest where they stand. Under it the time and the avatar, another
   person's name before the time. The definition chat and a conversation's transcript draw a
   person's message so too.
-- **Pilot's reply** (`PilotReply`, `pilot-reply.tsx`) is a reply's body as the session log draws
-  it, bare in the column, the cue under it while its turn runs; an ended turn closes on Pilot's
-  avatar and its time, " · Stopped" after an interrupted one or one stopped before it was sent, as
+- **Pilot's reply** (`Reply`, `reply.tsx`, the reply of whichever party answers) is a reply's body
+  as the session log draws it, bare in the column, the cue under it while its turn runs; an ended
+  turn closes on the party's mark, here Pilot's avatar, and its time, " · Stopped" after an interrupted one or one stopped before it was sent, as
   a Stop while its chat came up leaves it, and " · Failed" after a failed one. After the time stands
   a copy button, "Copy the reply" (`CopyButton`, [`ui.md`](ui.md)): what Pilot said in the turn, its
   texts as written, a blank line apart; a running reply has none, nor one that said nothing, and
@@ -552,15 +556,24 @@ head and the tabs ([`projects.md`](projects.md)).
 **The composer** (`ProjectComposer`, `project-composer.tsx`) is the shared one (`Composer`,
 `composer.tsx`) with the project chat's own part over it, the archived line:
 the shared one has no project in it, and takes from its use the key its words and its stand-ins are
-kept by, the send, the stop and the party, who answers, whom its field and Stop name and whose
-avatar a reply ends on (`PILOT`, `party.ts`: "Message Pilot", "Stop Pilot’s answer" and "Waiting
-for Pilot", the cue before a reply's first step). It lies over the transcript's foot, across it, with no divider, the
+kept by, the send, the stop, what the chat runs on, and the party, who answers, whom its field and
+Stop name and whose mark a reply ends on (`PILOT`, `party.ts`: the field "Message Pilot" to a screen
+reader, "Stop Pilot’s answer" and "Waiting for Pilot", the cue before a reply's first step). It is
+the box every chat takes, Chat's included ([`chat-screen.md`](chat-screen.md)) (D353): the field
+over a foot inside one border (`ComposerBox`, `.composer-box`), the field's placeholder "At your
+service" with Pilot's mark in salute over the empty field whoever answers (`.composer-hint`), and
+at the foot's right the model and effort the chat runs on, "Opus · Extra" (`runsOnName`,
+`lib/chat/runs-on.ts`: a model by its family, an effort by the name claude.ai gives it, `xhigh`
+"Extra", one with no name there shown as it is set), its tooltip "The model and effort of your
+next message", then Send, "Send (Ctrl+Enter)", or Stop in its place. The project chat's and the
+definition chat's foot reads the chats read's `runs_on`, a new project's `GET
+/api/projects/chat-model`; nothing stands at the foot's left, the project chat having no menu. It lies over the transcript's foot, across it, with no divider, the
 transcript's drawn scrollbar ([`ui.md`](ui.md)) ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a
 band, over a tint, the glass the composer's box, in a draft the column's width alone (`ChatColumn`,
 `.composer .glass` in `panel.css`). The transcript is padded at its foot by the composer's height
 as measured, `--composer-h`, which a scroll into view keeps clear of too. Its field (`ChatField`,
-`chat-field.tsx`), the same in every composer, the project chat's, the definition chat's and a new
-project's, is plain text and Markdown, a `contenteditable="plaintext-only"` box and no rich text
+`chat-field.tsx`), the same in every composer, the project chat's, the definition chat's, a new
+project's and Chat's, is plain text and Markdown, a `contenteditable="plaintext-only"` box and no rich text
 editor, holding the words and, inline, a chip per thing of Pilot's it names: the thing's icon and
 its name cut at 40 characters, and its cross, *Leave it out*, which drops the chip and the space
 after it, the chip held inside the field's width, its label's end cut short where a long name
@@ -571,7 +584,7 @@ the field from outside, the words kept in the browser or a link Discuss puts, is
 link of the stage's as a chip; a link typed by hand stays words until the field is drawn again from
 its kept text. A chip whose link names nothing or what is gone turns back into its words. A copy or
 a cut from the field gives its text, a chip its link. It grows to five lines, Enter breaking the
-line and Ctrl+Enter, Cmd+Enter on a Mac, sending, and Send beside it, disabled while the field is
+line and Ctrl+Enter, Cmd+Enter on a Mac, sending, and Send at the foot, disabled while the field is
 empty and while a message is on its way.
 A message with no chat open starts one, which the tab shows where it opens.
 
@@ -617,7 +630,9 @@ unsent words, which the browser keeps by the project (`chat/<project id>` in `pi
 Chat tab at the bottom, while the list's `unread` says Pilot replied after the person last saw the
 chat to its end, and this page does not show it at its end. At its end means the Chat tab shown, on a
 phone no view over it, its transcript pinned to its end, and the page visible; there, while
-the list says a reply is unread, `useChatSeen` marks the chat seen (`PUT …/chat/read`) and writes
+the list says a reply is unread, `useChatSeen` marks the chat seen (`PUT …/chat/read`), by the
+seen rule a project's chat shares with Chat's chats (`useSeen`, `hooks/use-seen.ts`, keyed here by
+the project), and writes
 the answer into the list, so a reply watched as it arrives leaves no dot. A failed mark is made
 again once the chat is shown again. No other browser hears of the mark: each drops its dot at its
 next read of the list.
@@ -660,7 +675,8 @@ start and the chat's Stop in `session_start/`, its follow-up turn in
 environment's tree, so a chat's start in the store needs a file under `/work/PilotProjects` and one
 under the project's folder (`put_file`), or its create is `422`.
 
-The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`,
+The browser suites are `frontend/tests/chat/` (`chat-tab/`, `composer.spec.ts`, `composer-box.spec.ts`
+for the box, its hint and the model and effort at its foot,
 `discuss.spec.ts`, `in-chat.spec.ts`, `steps.spec.ts`, a step line's colour, words and hold),
 `tests/timeline/quotes.spec.ts` for the chips, and
 `tests/projects/new-project.spec.ts` and `create-project.spec.ts` for the definition chat. The
@@ -681,6 +697,7 @@ value, handle, {note, toolUseId})` records a person's answer as the chat's brain
 of the open chat is in flight, through the record's testing route ([`projects.md`](projects.md)),
 the place *In the chat* goes to, a draft's ask by `project.md/<local id>`. The `chat` page object
 (`tests/support/page-objects/chat-page.ts`) reads the tab, its dot, the transcript and the composer,
+its `box`, `hint`, `foot` and `runsOn`,
 the field's chips (`chips`, `chipLabels`, `chipRemoves`) and its text as Send writes it (`words()`,
 `expectWords()`; `fill()` replaces the chips too, so a spec types after a Discuss with
 `pressSequentially`), the stand-ins (`standIns`, `standInTexts`) and, with `watchMessages()`, the messages and the

@@ -21,8 +21,8 @@
  * `waits` adds the brain's waits, fires them, places their runs and closes them. `dashboard` is the
  * dashboard, the screen beside Projects, `dashboardBounds` sets its engine's timeout and
  * `savedViews` saves and removes its views through the API, `customRatios` makes its ratios and
- * loads the workflow's. `chatScreen` is the Chat screen at a new chat's address, with the
- * environment picker's page form and its modal.
+ * loads the workflow's. `chatScreen` is the Chat screen: its head, its list, the open chat's column
+ * and the pickers and the Environments popup it opens.
  * `conditions`, the worker's, reads what the gold bar reads, `store` puts the store on the worker's
  * backend before its first test, and `warmFrontend` has the worker's dev server serve the app once
  * before the worker's first test. `poolGuard` fails a test where a thread of

@@ -318,7 +318,9 @@ that carries the auto pilot switch that Pilot finishes and archives the project 
 ## The project list
 
 The side column (`project-column.tsx`), at the narrow width the drawer and on a phone the home
-([`ui.md`](ui.md), below). Its head reads
+([`ui.md`](ui.md), below). Off a phone it stands at the width it shares with Chat's list, which
+Chat's divider sets and the browser keeps, 300px until set ([`chat-screen.md`](chat-screen.md#the-list)),
+one pane in the drawn scrollbar with 16px at its foot. Its head reads
 "Projects", at the base size, with the plus ("New project") and the overflow menu ("More"), which
 holds *Archived*, at its right, their icons 16px. The plus is a link to `/projects/draft-new`, a
 new project's definition chat with nothing behind it on the server (D174; `NewProject`,
@@ -341,8 +343,8 @@ focused and taking words.
   open and close on their chevrons and show their counts. The browser remembers each chevron as
   last set, closed by default. Off a phone a group also stands open while the project on screen is
   in it, until the person closes it.
-- **A tab** (`project-tab.tsx`) is a link to the project: its name ("New project" for a draft
-  without a title) with its status icon after its last word (below), its ticket, on one line, the
+- **A tab** (`project-tab.tsx`) is a link to the project, on Chat's list's grid (below): its status
+  icon, then its name ("New project" for a draft without a title) and its ticket, on one line, the
   name giving way to it, and its status line, at most two lines, ellipsized, its whole text
   its tooltip: "Draft"; "Finished" and the day it finished; "Adopted" for an adopted project, which is
   listed with the archived ones; else every step in progress, in the
@@ -355,9 +357,13 @@ focused and taking words.
   the tracker (D182); the plan popover's steps link theirs. While `badge.count` is above 0, the
   status line ends in it, "N waiting on you" as its tooltip, orange while `badge.urgent`; a finished
   tab's too.
-- **The status icon** (`status-icon.tsx`) stands after the name's last word (D195), on that word's line
-  however the name wraps and never on a line alone, the name ending in the icon's room and the icon
-  standing back into it; the status line holds the step and the badge. It shows where the project
+- **The grid** is Chat's list's: a tile's status icon centred 21.5px in, on the column of a chat
+  row's status mark, on the name's first line however the name wraps, and the name and the status
+  line 34px in, where a chat's title starts; a draft's text, which has no icon, 34px in too, and a
+  finished tile's, which has none either, 21px in; the groups' chevrons centred 21.5px in and their
+  names 34px in.
+- **The status icon** (`status-icon.tsx`) stands before the name; the status line holds the step and
+  the badge. It shows where the project
   has a `status`, its label in its tooltip: running, a filled dot, green and pulsing; waiting on you, a
   person; waiting on an event, an hourglass; done, a check in a circle; idle, a dashed circle;
   pausing and paused, the pause glyph, pausing pulsing. It is the pause: a click, a tap, Enter or
@@ -584,7 +590,8 @@ comes back as the request's error, the query client's toast.
 **The home** (`PhoneHome`, `components/projects/phone-home.tsx`) is the bare address at 900px and
 below: under the gold bar its head ([`ui.md`](ui.md)), and under it the project list as the side
 column has it, the plus and the menu at its head, each group closed until opened and no row marked
-as on screen. A row opens its project's Timeline over the home, never the tab it was left on. The
+as on screen; at its foot the home's tab line, Projects and Chat, whose Chat tab opens Chat's list
+over the home ([`chat-screen.md`](chat-screen.md#on-a-phone)). A row opens its project's Timeline over the home, never the tab it was left on. The
 home's entry lies under every other screen a phone shows (`use-phone-home.ts`): what opens from the
 home says so in its entry's state (`overHome`, `OVER_HOME`), and a screen's first entry that does
 not — its address reached cold, a notification's link among them, a link from another project, a
@@ -599,8 +606,9 @@ At 900px and below, a project's screen is `PhoneProject` (`components/projects/p
 the head in one line (above), the tab showing, and under it the tabs at the bottom: Timeline, Chat,
 Plan and Documents for a project (`PROJECT_TABS`, `hooks/use-phone-tab.ts`), and for a draft its
 Chat, the definition chat in the timeline's place with Create project at its end, then Draft and
-Documents (`DRAFT_TABS`). The tabs share the row alike, each its icon over its name, the one
-showing in the primary's tint, its icon on a pill. Chat carries the unread dot, its name then
+Documents (`DRAFT_TABS`). The tabs are the shared tab line (`TabLine`, [`ui.md`](ui.md#the-shared-pieces)),
+sharing the row alike, each its icon over its name, the one showing in the primary's tint, its icon
+on a pill. Chat carries the unread dot, its name then
 "Chat, a reply unread" ([`chats.md`](chats.md)), and Documents its count on the icon's corner.
 
 - **Chat, Documents and Draft** are the side panel's tabs, drawn without the panel's head
@@ -615,7 +623,8 @@ showing in the primary's tint, its icon on a pill. Chat carries the unread dot, 
   it keeps its scroll.
 
 **The tab is the history entry's** (`usePhoneTab`, `hooks/use-phone-tab.ts`, the entry's state), and
-nothing of it is in the browser's storage, so that Back and a reload find it. A project's Timeline's
+nothing of it is in the browser's storage, so that Back and a reload find it. An entry whose address
+names Chat over the project's path is Chat's own, and the tab leaves it alone. A project's Timeline's
 entry, at the project's own address or at an item's or a block's the Timeline goes to (below), lies
 on the home's. Such an address followed on the project's screen, from any tab or view (a reference
 in the chat or in a view, an old message's quote chip, a claimed action's link), goes back to the

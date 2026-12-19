@@ -42,6 +42,7 @@ against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust o
 | `write_file(env_id, path, data)` | `PUT /environments/<id>/file?path=<path>`, the raw body, `204`: the file overwritten whole, or created with the folders it needs, and the SHA-256 of what was written; it sends no `expectedSha256` |
 | `delete_file(env_id, path)` | `DELETE /environments/<id>/file?path=<path>`, `204`; nothing at the path, or no such environment, answered `404`, is deleted |
 | `list_folder_files(env_id, path)` | `GET /environments/<id>/files?path=…&offset=…&limit=1000`, page by page and folder by folder: every file under the folder, its subfolders' included, in path order, each named through the folder as given, so a link under it is followed as a read follows it |
+| `check_folder(env_id, path)` | `GET /environments/<id>/files?path=…&offset=0&limit=1`: whether a folder is at the path, its listing's first entry read and dropped; `404 not-found` where nothing is there or the environment is not, `409 not-a-directory` where the path is no folder; an environment chat's start asks it of the chat's folder before each create ([`sessions.md`](sessions.md#the-session-start)) |
 | `create_headless_session(env_id, HeadlessCreateRequest)` | `POST /environments/<id>/sessions/headless`; a field left None is not sent, its box among them (below) |
 | `send_message(env_id, name, message)` | `POST /environments/<id>/sessions/headless/<name>/messages`, `202`: the session is busy with the turn |
 | `interrupt(env_id, name)` | `POST /environments/<id>/sessions/headless/<name>/interrupt` |
@@ -102,7 +103,7 @@ sandbox profile, until the environment is restarted) or `502 worker-unreachable`
 of that type, raises `ControllerProblem`, whose `problem_type` its callers switch on; so do the file
 routes' `503 environment-unreadable` (the controller cannot read the environment off its share, its
 "try again"), `403 path-outside-work`, `409 not-a-file` (a folder given to `read_file`, a FIFO or a
-socket), `409 not-a-directory` (a file given to `list_folder_files`) and `413 file-too-large` (past
+socket), `409 not-a-directory` (a file given to `list_folder_files` or `check_folder`) and `413 file-too-large` (past
 `FILE_SIZE_CAP`, 16 MiB each way), and the repository search's `502 github-unreachable`, GitHub not
 answering, which turns no outage on. Its `cause` reads `the controller answered <status> <type>:
 <title>; <detail>`, the controller's reason whole. The file routes answer from the environment's

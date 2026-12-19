@@ -193,6 +193,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/round-trip.md`](docs/round-trip.md): a registered document's round trip.
 - [`docs/chats.md`](docs/chats.md): a project's chat and a draft's definition chat.
 - [`docs/standalone-chats.md`](docs/standalone-chats.md): Chat's chats on no project, in an environment or with Pilot.
+- [`docs/chat-screen.md`](docs/chat-screen.md): Chat's screen: its tab, its list, a conversation, a new chat and the phone.
 - [`docs/conversations.md`](docs/conversations.md): a conversation with Pilot from outside it.
 - [`docs/notifications.md`](docs/notifications.md): the notifications through web push.
 - [`docs/usage.md`](docs/usage.md): the usage limits and each turn's tokens and cost.

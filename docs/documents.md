@@ -328,8 +328,8 @@ so a panel on the Draft tab at Create project shows the Chat tab after it, and a
 the panel no longer has reads as Chat, or Draft for a draft.
 
 **Its width** is dragged at the divider at its left (`PanelDivider`,
-`components/panel/panel-divider.tsx`, a `separator`), in a project and a draft alike, or moved 16px
-by an arrow key while the divider has the focus. The browser keeps one width for every project's
+`components/panel/panel-divider.tsx`, a drag line, [`ui.md`](ui.md#the-shared-pieces)), in a project
+and a draft alike, or moved 16px by an arrow key while the divider has the focus, ← widening it. The browser keeps one width for every project's
 panel, in pixels, 420 until dragged, and one for every draft's, as a share of the window, half until
 dragged, so that it stays half on another screen; dragging one leaves the other (`panelWidths`,
 D148). Whatever is kept, the panel stands at least 320px wide and leaves at least 440px to its left,

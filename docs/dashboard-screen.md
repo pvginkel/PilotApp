@@ -1,6 +1,6 @@
 # The dashboard screen
 
-The analysis dashboard is the app's second screen, beside Projects, off a phone: view tabs, each
+The analysis dashboard is a screen of the app beside Projects and Chat, off a phone: view tabs, each
 holding one view whole, a view's scope above its chart, and the chart in a card whose head is the
 view's toolbar. Every figure on it is the engine's answer ([`dashboard.md`](dashboard.md)): the
 page reads a view's state, writes it, and draws what the server answers, computing no figure. Its
@@ -11,10 +11,10 @@ the charts' geometry.
 
 ## The screen in the shell
 
-The top bar's tabs, Projects and Dashboard, say which screen shows, and the address's hash says it
-too: the dashboard shows where the hash is `#dash` or begins `#dash/`, over the app's path at hand,
-so that the project behind stays matched by the router. The two screens share one box, the one out
-of sight laid out of the flow, its visibility off and inert, and the dashboard, no route, is
+The top bar's tabs, Projects, Chat and Dashboard, say which screen shows, and the address's hash
+says it too: the dashboard shows where the hash is `#dash` or begins `#dash/`, over the app's path at
+hand, so that the project behind stays matched by the router. The screens share one box, those out
+of sight laid out of the flow, their visibility off and inert, and the dashboard, no route, is
 loaded at its first opening and never taken down, so that each keeps its place, its scroll and what
 it has read; behind the dashboard the Projects screen shows nothing to what reads "this page shows
 a project", and on a phone there is no dashboard ([`ui.md`](ui.md#the-shell)). The bare address

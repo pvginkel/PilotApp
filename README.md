@@ -9,7 +9,8 @@ store environment's repository in `pvginkel/PilotProjects`.
 
 One append-only timeline per managed project shows its work, its decision documents and their asks,
 and a side chat talks to Pilot's brain, a headless Claude Code session in the store environment;
-beside the projects, a dashboard reads what the fleet's Claude Code work cost from its transcripts.
+beside the projects, Chat holds chats on no project, with Claude in a fleet environment or with
+Pilot, and a dashboard reads what the fleet's Claude Code work cost from its transcripts.
 The app is a Flask backend with Pilot's MCP server beside it, a React + Vite frontend,
 `pilot-sync`, the store environment's sync sidecar, and the collector, which reads the fleet's
 Claude Code transcripts. It is built on the ModernAppTemplate stack (Flask on PostgreSQL,

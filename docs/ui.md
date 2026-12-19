@@ -41,32 +41,41 @@ handle step stands in place of the side column and the centre, under the top bar
 under the home's head; a screen under the shell reads the person with
 `usePerson()`, whose handle, name and avatar slot are never null.
 
-Off a phone the app has three screens, Projects, the frame and its routes; Chat, which the
-address's hash names, every address under `#chat/`, a new chat's page alone so far, reached by its
-address with no tab in the top bar ([`environments.md`](environments.md#the-bare-chat-page)); and
-the dashboard ([`dashboard-screen.md`](dashboard-screen.md)), `#dash` and every address under
-`#dash/` (`src/lib/screens.ts`, `useScreens`). Under the offer and the top bar they share one cell
-of `.screen-stack`'s grid: the one out of sight is `.away`, laid out of the flow in the same box,
-its visibility off and `inert`, so that it keeps its place, its scroll and its answers. Chat and the
-dashboard are no routes: `_shell.tsx` loads each one's module (`lazy`) and draws it the first time
-an address names it with the app open, and never takes it down; a window crossing a phone's width
-leaves the dashboard drawn and draws Chat afresh. Each screen says under it
+Off a phone the app has three screens, each a tab of the top bar: Projects, the frame and its
+routes; Chat, which the address's hash names, every address under `#chat/`
+([`chat-screen.md`](chat-screen.md)); and the dashboard ([`dashboard-screen.md`](dashboard-screen.md)),
+`#dash` and every address under `#dash/` (`src/lib/screens.ts`, `useScreens`). Under the offer and
+the top bar they share one cell of `.screen-stack`'s grid: the one out of sight is `.away`, laid out
+of the flow in the same box, its visibility off and `inert`, so that it keeps its place, its scroll
+and its answers. Chat and the dashboard are no routes: `_shell.tsx` loads each one's module (`lazy`)
+and draws it beside the frame the first time an address names it with the app open, Chat for a
+person alone, and never takes it down; a window crossing a phone's width leaves both drawn as they
+were, Chat taking the new width's layout. Each screen says under it
 whether it is in view (`ScreenInView`, `useScreenInView()`), and what stands outside both, the top
 bar and what the shell opens over everything, is in view always. Behind the dashboard the Projects
 screen shows nothing to what reads "this page shows a project": the page's beat names no project
 ([`notifications.md`](notifications.md)), the keys pass over
 what is open in it (below), and the chat behind marks no reply seen and takes no key that would move it off its end; its
-events and reads go on. On a phone there is no dashboard: an address naming it has its hash taken off in
+events and reads go on; and so behind Chat. On a phone there is no dashboard: an address naming it has its hash taken off in
 place, on Back into such an entry too, and the module is never loaded. Chat shows on a phone too,
-in the phone frame's `.app`, in the centre's place under the gold bar, the centre `.away` and inert
-under it.
+a view over the home in the centre's place, the phone frame's gold bar and loading bar standing over
+both in the screens' box, the centre `.away` and inert under it.
 
 - **The top bar** (`components/shell/top-bar.tsx`), off a phone: at the narrow width the drawer's
-  toggle first (below), gone while the dashboard shows; the logo and the name; the screens' tabs,
-  Projects and Dashboard (`screen-nav.tsx`), text alone and the one showing marked, Projects going
-  to the path at hand without its hash and Dashboard to it with the hash the dashboard was left on
-  in this page, `#dash` before, each press a new entry carrying none of the app's state; the gold
-  bar's badges after them; no tab and no badge at the handle step; and the person's avatar, which opens the profile
+  toggle first (below), while the Projects screen shows; the logo and the name; the screens' tabs,
+  Projects, Chat and Dashboard (`screen-nav.tsx`), each an icon alone, white, 22px in a tab 40px wide
+  (D347): the project glyph (`ProjectGlyph`, `project-glyph.tsx`, the Projects screen's mark, not
+  `ProjectIcon`), message-square-text and chart-column, the name each tab's tooltip and accessible
+  name, the open one's too. A white line under its icon marks the one showing, and the faint line a
+  hovered one; Chat's dot stands on its icon's corner, white ringed in the bar's blue
+  ([`chat-screen.md`](chat-screen.md#the-tab-and-its-dot)). Projects goes to the path at hand without
+  its hash, Chat to it with `#chat/`, and Dashboard to it with the hash the dashboard was left on in
+  this page, `#dash` before, each press on one not showing a new entry carrying none of the app's
+  state; a press with a key held or the middle button is the browser's own. Then the gold bar's
+  badges; where the bar is too short for the tabs and every badge, measured with the words, each
+  badge shows its icon alone, its words in its tooltip and popover and to a screen reader
+  (`useBadgesFirst`, `.gold-badges.icons`): the tabs and the brand never shrink. No tab and no badge
+  at the handle step; and the person's avatar, which opens the profile
   menu (`profile-menu.tsx`). The menu holds the person's name, Theme (System, Light, Dark), Profile
   once the handle is chosen, and Sign out, which for a person deletes this browser's push
   subscription first ([`notifications.md`](notifications.md)); at its foot the short hash of the
@@ -140,8 +149,8 @@ under it.
   stream's `isConnected`. The overrule posts `POST /api/quota-overrules` `{kind: offer}`
   ([`usage.md`](usage.md)).
 - **The drawer**, at the narrow width alone: the side column over the centre, under the top bar,
-  300px wide, at most 85% of the window, on the project list's tint (`--side`) with no rule at its
-  right edge. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
+  at the lists' width, `--tabs` ([`chat-screen.md`](chat-screen.md#the-list)), on the project list's
+  tint (`--side`) with no rule at its right edge. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
   `shell.drawer-toggle`), the top bar's first part, in the bar's white, opens and closes it. Its
   scrim closes it, and so does any change of address, so that coming back finds it closed. Behind it, the
   scrim darkens the page, `--scrim`, 30% black in the light theme and 80% in the dark, its opacity
@@ -153,7 +162,8 @@ under it.
   at the bare address: under the gold bar its head (`HomeHead`, `components/shell/home-head.tsx`),
   the top bar's block of colour at a project head's height, Pilot's icon on its white tile and its
   name, white on the primary, and the avatar with the profile menu; under it the project list as
-  the side column has it, on the page's colour ([`projects.md`](projects.md)). Every other screen a
+  the side column has it, on the page's colour ([`projects.md`](projects.md)), and at its foot the
+  home's tab line, Projects and Chat ([`chat-screen.md`](chat-screen.md#on-a-phone)). Every other screen a
   phone shows lies over the home's entry in the browser's history (`hooks/use-phone-home.ts`), and
   the arrow to the home, "All projects" (`HomeButton`, test id `shell.home-button`), is the first
   part of a screen's head; on a screen with no head, the profile page, it stands alone at the
@@ -393,10 +403,13 @@ In `src/components/shared/`:
 - `EmptyState({icon, title, testId})`.
 - `Time({at, format?})`: a time in the browser's time zone, with the full stamp as its tooltip: by
   `format`, the day and the month ("19 Oct", the default), `clock`, the hour and the minute
-  ("14:05"), `dated`, the day, the month and the clock ("29 Oct, 14:05"), or `stamp`, the date and
-  the time ("22 Oct 2026, 14:05"). The formats are `formatTime(at, format)`'s
+  ("14:05"), `dated`, the day, the month and the clock ("29 Oct, 14:05"), `weekday` ("Thu"),
+  `weekdated`, the weekday, the day, the month and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
+  date and the time ("22 Oct 2026, 14:05"). The formats are `formatTime(at, format)`'s
   (`src/lib/utils/time-format.ts`), for a string such as a `title`, and `clockFormat(at, today)`
-  picks `clock` for a time on the viewer's `today` and `dated` for an earlier day's. The record and
+  picks `clock` for a time on the viewer's `today` and `dated` for an earlier day's;
+  `dividerFormat` picks `clock` or `weekdated` so, and `rowFormat`, a chat row's, `clock` today,
+  `weekday` within six days and `day` beyond. The record and
   the API hold times in UTC.
 - `EnvironmentChip({name, testId})` (`environment-chip.tsx`): the env chip, a work item's on the
   timeline and its session log's head, and a conversation's on its box and its transcript's head
@@ -457,9 +470,23 @@ In `src/components/shared/`:
   breaks the line; Ctrl+Enter, Cmd+Enter on a Mac, calls its `onSend` where the field has one Send,
   and Esc its `onEscape` where something holds it. While it has the focus, its parent, the row
   holding what sends it, is kept in view.
+- `TabLine({label, tabs, shown, onTab, testId})` (`tab-line.tsx`): a tab line at the foot of a
+  phone's page, each tab its icon over its name, the one showing in the primary's tint, its icon on
+  a pill, a tab's dot and its count on the icon's corner; a use gives its tabs, each a key, a name,
+  an icon, a dot and a count, the one showing and what a press does: a project's tabs
+  ([`projects.md`](projects.md)) and the home's ([`chat-screen.md`](chat-screen.md#on-a-phone)).
+- **A drag line** (`.drag-line` in `shared.css`, `useDragLine`, `src/hooks/use-drag-line.ts`): the
+  divider over the edge of what it sizes, a `separator`, which, dragged or moved 16px a press by
+  the arrow keys while it has the focus, sets that width between its bounds; its use gives the
+  width kept, the bounds, which side of the line stands what it sizes and how a width is kept, and
+  draws the line with its own name and test id. A width outside the bounds is held in to them as it
+  is drawn and stays kept as it was, and a press that moved nothing keeps nothing. The side panel's
+  divider ([`documents.md`](documents.md)) and the lists' ([`chat-screen.md`](chat-screen.md#the-list))
+  are its uses.
 - `BusyIcon({busy, starts?, children?})` (`busy-icon.tsx`), `StartsWork` (`job-glyph.tsx`),
-  `ReadyBox({stuck?, testId, children})` (`ready-box.tsx`, Create project's box and the ready
-  box, [`timeline.md`](timeline.md)) and `ScrollBar({view, testId})` (`scroll-bar.tsx`): below.
+  `ReadyBox({stuck?, className?, testId, children})` (`ready-box.tsx`, Create project's box, the
+  ready box, [`timeline.md`](timeline.md), and a chat's gone environment's bar) and
+  `ScrollBar({view, testId})` (`scroll-bar.tsx`): below.
 
 **Buttons that write or start work.** A press that writes goes through `usePress()`'s `run`
 (`src/hooks/use-press.ts`), the app's one press that writes: from the press until its write's
@@ -586,7 +613,9 @@ that has one Send (`TextField`).
 ## What the browser remembers
 
 `src/lib/browser-state.ts`, one localStorage entry, `pilot`: the theme, the current project (which
-the bare address opens off a phone), the chevrons of *Other projects* and *Finished*, and, off a phone
+the bare address opens off a phone), the chevrons of *Other projects* and *Finished*, the chat last
+open in Chat, `lastChat`, which `#chat/` opens off a phone, and the lists' one width, `listWidth`,
+in pixels ([`chat-screen.md`](chat-screen.md#what-the-browser-keeps)), and, off a phone
 ([`documents.md`](documents.md)): each project's side panel's tab, `panels`, `{tab}` by the project's
 id, `chat`, `draft` or `documents`, once the person set it, a kept tab the panel no longer has read as `chat`; the panel's two widths, `panelWidths`, `{project, draft}`, every
 project's in pixels and every draft's as a share of the window; and each project's tab line,
@@ -604,7 +633,8 @@ The unsent text of every answer's field and of the chat's composer is a second e
 decision's or question's note, which its Send carries, and a one-ask
 item's choice before its Send, `<item>/<block>/choice`, `{answer, typing}`, the option chosen and
 whether its field is open, whose words are then the choice ([`timeline.md`](timeline.md)), a draft's ask's under `<project>/project.md/<block>` the same way
-([`documents.md`](documents.md)), and `chat/<project>` ([`chats.md`](chats.md)).
+([`documents.md`](documents.md)), `chat/<project>` ([`chats.md`](chats.md)), and a chat of
+Chat's `chats/<chat id>`, a new chat's `chats/new` ([`chat-screen.md`](chat-screen.md)).
 `useUnsentText(field, initial)` (`src/hooks/use-unsent-text.ts`) reads it when the field opens, so a
 field opened again, after a reload or in another tab, starts from what was left in it, and writes it
 on every keystroke over what the storage holds; every field showing under one key at once, as a
@@ -732,8 +762,11 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
   its open flyout, `goldText(line)` a whole line's words without its button, in the popover or the
   flyout, and `goldOverrule(line)` its overrule's button; `browserBarColour()` the browser's bar's
   colour as the browser computes it, of the first `theme-color` whose `media` holds; `drawerToggle` is the drawer's button
-  at the narrow width and `scrim` its scrim; `home`, `homeHead`, `homeList` and `homeButton` the
-  phone's home, its head, its list and the arrow to it; `connection` and `connectionBadge` the
+  at the narrow width and `scrim` its scrim; `projectsTab`, `chatTab`, `chatDot` and `dashboardTab`
+  the top bar's tabs and Chat's dot; `home`, `homeHead`, `homeList` and `homeButton` the
+  phone's home, its head, its list and the arrow to it, and `homeTabs`, `homeProjectsTab`,
+  `homeChatTab` and `homeChatDot` the home's tab line, the one showing, since the home and Chat's
+  list each draw one; `connection` and `connectionBadge` the
   dropped connection's tint and its badge; `offer`,
   `offerOn` and `offerNotNow` are the notifications' offer and its two buttons, `loading` the
   loading bar, `profileVersion` the profile menu's commit, and `listening()`

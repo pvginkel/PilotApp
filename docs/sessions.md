@@ -65,10 +65,10 @@ Sessions differently, as Chat's does a chat in an environment's run and a chat w
 |---|---|---|
 | `gate` | the gate's reasons that can hold its start; the gate keeps their order (below) | a chat's and a conversation's the store's update and the outage; a job's the pause, the store's update, the outage and the queue; a work item's the usage halts, the pause, the outage, the slot and the conversation |
 | `paused`, `setup`, `filled` | the facts of its own the gate reads: whether a pause holds its start, whether it is a setup's, which the pause lets through, and the running work items that leave it no slot | a job's and a work item's paused with their project; a job's setup a setup's; a work item's slot counted for its project |
-| `in_store`, `pool`, `for_person` | where its start goes: the store, or the pool's environment made from a repository; neither for one placed by name, whose environment its start brings up under Pilot's claim, or by Pilot's start for a person with no claim where `for_person` says so ([`controller.md`](controller.md#the-start-for-a-person)) | the chat, the conversation and the job the store; a work item its Work's repository, its environment named after its project's slug, or one placed by name under the claim |
+| `in_store`, `pool`, `for_person`, `checks_folder` | where its start goes: the store, or the pool's environment made from a repository; neither for one placed by name, whose environment its start brings up under Pilot's claim, or by Pilot's start for a person with no claim where `for_person` says so ([`controller.md`](controller.md#the-start-for-a-person)); and whether its start lists its cwd before each create (below) | the chat, the conversation and the job the store; a work item its Work's repository, its environment named after its project's slug, or one placed by name under the claim; none checks its cwd |
 | `takes_store` | the condition by which the store's acts find a Session of it that holds no Environment yet and whose start takes the store ([`store-update.md`](store-update.md#the-sequence)) | the chat's, the conversation's and the job's every Session of their kind; a work item's none |
 | `brief`, `lock_release` | the first Turn its release writes for a Session placed with none, and the rows the release locks before its Session's | a job's brief, its project's row shared |
-| `sides`, `start_failed` | the Blocks a move of it may hand to a person; and what its failed start writes, in the failure's transaction, given the controller's refusal that failed it where one did, and what follows it once that commits | a job's and a work item's their project's Blocks; a job's run ended |
+| `sides`, `start_reason`, `start_failed` | the Blocks a move of it may hand to a person; what its failed start's record says, of the start's own sentence and the controller's words alone; and what its failed start writes, in the failure's transaction, given that and the controller's refusal that failed it where one did, and what follows it once that commits | a job's and a work item's their project's Blocks; the start's sentence; a job's run ended |
 | `scope` | its create's box and the surface Pilot's server hands it | the brain's three boxed to the project's folder, `pilot-store`; a work item unboxed, `pilot-work` (below) |
 | `lock`, `lock_turn_end` | the rows a send, a resume, a stop, a failed start and a tool call take before its Session's, and those its turn's end takes | the project's row (below) |
 | `moved`, `run_moved`, `recorded`, `send_failed` | what the browsers are told when what it shows moves, when its run's row does, when a record of it is written, and when a send to it fails | a job's and a work item's work status and timeline; a chat's and a conversation's project and `chat.md` ([`chats.md`](chats.md)) |
@@ -305,8 +305,11 @@ start, of the headless session's create (a boxed one's `422 validation-error` fo
 disk, which a create with a folder to write first meets again for 60 s, [`chats.md`](chats.md), or
 `409 capability-unavailable`), the environment settling other than `stopped` after its stop or
 other than `running` after its bring-up, a wait running out, a `5xx` the controller answers with its
-own problem+json. In one
-transaction: the `server` record `{"type": "start-failed", "reason": <error>}` in no Turn, the Turn
+own problem+json, and a cwd its use lists before the create that is no folder (below). In one
+transaction: the `server` record `{"type": "start-failed", "reason": <reason>}` in no Turn, its
+reason the use's (`start_reason`): the start's own sentence, `error`, but for a chat on no
+project's, the controller's words alone, the environment start's reason or a refusal's title, empty
+where the controller gave none ([`standalone-chats.md`](standalone-chats.md#the-close)); the Turn
 it sends ended, the Session `failed` with `error`, its current line cleared, its slot given back,
 and its environment, when it has one, handed to the shutdown timer: armed, so that the claim's stop
 stops an environment Pilot started for it, one whose reset was still to make claimed first, so that
@@ -317,8 +320,18 @@ continuation's, ends its run once that commits, on the loop `start:start-failed:
 a pre-ruling pass's end, which places the debrief's notice of the run it followed and puts the
 questions it asked to the writer ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice),
 [`round-trip.md`](round-trip.md)). A chat on no project's failed start closes its run in the
-failure's own transaction, and a controller session's create refused `422 validation-error` binds
-its chat back to the environment it ran in before ([`standalone-chats.md`](standalone-chats.md)).
+failure's own transaction, and one that found its chat's folder missing binds its chat back to the
+environment it ran in before ([`standalone-chats.md`](standalone-chats.md#a-chats-environment)).
+
+**The cwd's check.** A Session whose use says so (`checks_folder`), a chat in an environment's run,
+has its cwd listed off its environment's share (`ControllerClient.check_folder`,
+[`controller.md`](controller.md)) before each create of its controller session, a Resume's new one
+included (`_check_folder`, `session_start_loop.py`): KubeCoder checks the cwd of a boxed create
+alone, and an unboxed one with a cwd missing fails its first turn at the spawn instead. The listing
+reads a stopped environment's share too. Refused `404 not-found` or `409 not-a-directory`, it fails
+the start as `MissingFolder` (`session_use.py`), in the listing's title; a cwd outside `/work`,
+`403 path-outside-work`, goes unchecked; a call the controller does not answer holds the start as
+the outage, and any other refusal fails it.
 
 **A run's continuation.** `continue_run(db, project, run_id, released, message)` places the work
 item that continues the conversation of the work item `run_id`, in the caller's transaction, the

@@ -4,10 +4,11 @@ A person reaches the fleet's environments in two places: the **environment picke
 where a chat runs, and the **Environments popup**, KubeCoder's VS Code environment list in Pilot,
 for upkeep alone. Both show the fleet live, every environment of it, the operator's and the managed
 ones alike, as KubeCoder's controller reports it, and act on it only through the controller. This
-page is what the browser reads of the fleet, the routes behind both, the bare Chat page that holds
-them, the picker and the popup. The start a pick and the popup's Start make, Pilot's start for a
-person, is [`controller.md`](controller.md#the-start-for-a-person)'s, and the one question every
-act that asks first takes is [`ui.md`](ui.md#the-one-question)'s.
+page is what the browser reads of the fleet, the routes behind both, the picker and the popup.
+Chat's screen, which holds them, is [`chat-screen.md`](chat-screen.md)'s; the start a pick and the
+popup's Start make, Pilot's start for a person, is
+[`controller.md`](controller.md#the-start-for-a-person)'s, and the one question every act that asks
+first takes is [`ui.md`](ui.md#the-one-question)'s.
 
 ## The fleet in the browser
 
@@ -103,49 +104,19 @@ open), a work item in one list at most, each list in the order the items were pl
 true for the store the record names, or the setting's while the record names none; the hand-made
 store a create replaced is an ordinary environment. A chat answering there is in neither list.
 
-## The bare Chat page
-
-Chat's new-chat address, `#chat/new`, and every address under `#chat/`, shows a new chat's page,
-reached by its address alone: the top bar has no Chat tab (D325). It holds the picker as a new chat
-draws it, a New chat button that opens the picker as a modal, and KubeCoder's icon, which opens the
-Environments popup. The Chat screen is a module of its own, `frontend/src/components/chats/chat-screen.tsx`,
-which the shell loads as an address first names it and keeps, as it keeps the dashboard
-([`ui.md`](ui.md)).
-
-Its head, on the side's tint, is "New chat" over the line a pick puts under it, which keeps its
-height while nothing is picked; at the head's right New chat, and 4 px from it KubeCoder's icon,
-its activity-bar icon, pressed while the popup is open. Under it the column holds the picker's page
-form, centred both ways, 90 % of the column's text width and 560 px high, until a pick takes it
-away. A pick on either form puts what it chose on the line (D330): the environment and the folder in
-their one form, the environment's name as the fleet has it now, so that a rename reaches it at once,
-or Pilot's mark and "Pilot"; another pick is New chat's. The pick lives in the page alone: a reload,
-and a window crossing a phone's width, which mounts the screen afresh, show nothing picked.
-
-The one form (`EnvWhere` and `PilotWhere`, `frontend/src/components/environments/env-where.tsx`)
-is the server icon and the environment's name, or its id in mono where it has none, then the folder
-icon and the folder by the cwd rule, in the face and size of the line they stand in, with no `·`
-between them, each part cut with an ellipsis where the line is short; Pilot's is its mark and
-"Pilot", with no folder. The line's tooltip is the two as text (`whereText()`). **The cwd rule**
-(`cwdLabel()`) is KubeCoder's display: a folder under `/work/` shows without it, `/work/PilotApp` as
-`PilotApp`; any other path, `/work` itself included, in full.
-
-On a phone the page is a view over the home: its entry lies on the home's, put under it where it
-does not, its head a view's with the arrow back at its left and the pick's line under "New chat",
-the page form across the view under the head. The picker's modal and the popup are each a view of
-their own over it, an entry in the history (`envPicker` and `envPopup` on the entry's state), which
-their arrow, Esc and Back take off; a window crossing a phone's width takes the entry off.
-
 ## The environment picker
 
-`EnvPicker({form, pilot, onPick, onClose?, opener?, testId})`
+`EnvPicker({form, pilot, folders, repo?, onPick, onClose?, opener?, testId})`
 (`frontend/src/components/environments/env-picker.tsx`) picks where a chat runs, in the session
 log's frame (`PopSheet`, [`ui.md`](ui.md)), in two forms. The **modal** stands over the
 conversation column, 420 by 440 px and centred in it, with no backdrop; its cross, Esc, a press
-outside it and a press on New chat again close it, the focus back on New chat where it is lost
-then, and so does the screen going out of sight; closed but by a pick it changes nothing. The **page form** is the same
-frame standing on the page with no cross, closing on nothing. Each opens on your environments with
-no text, and the page form stays as it was left. `pilot` is its switch for the Pilot row, New
-chat's.
+outside it and a press on what opened it again close it, the focus back on what opened it where it
+is lost then, and so does Chat's screen going out of sight; closed but by a pick it changes nothing.
+The **page form** is the same frame standing on the page with no cross, closing on nothing. Each
+opens on your environments with no text, and the page form stays as it was left. Its switches are
+set where it opens, one of two sets: New chat's, `pilot` and `folders`, the Pilot row and the
+folder screen; or a chat whose environment is gone's, `repo`, its repository's environments alone,
+with no Pilot row and no folder screen ([`chat-screen.md`](chat-screen.md#a-chat-whose-environment-is-gone)).
 
 - **The head**: "Environment" on your environments and while text is typed; on the managed ones the
   arrow back and "Managed environments".
@@ -155,6 +126,8 @@ chat's.
 - **Your environments**, those no client manages, under no heading, in KubeCoder's order; under the
   list, always in view while no text is typed, the row that swaps them for the managed ones, their
   count and a chevron. The store, `pilot-store`, is a managed one of Pilot's, among the managed ones.
+  With `repo` the lists hold that repository's environments alone, the swap row's count theirs, and
+  where it has none left, one muted line, "No environment of <owner/Name>".
 - **A row** is the glyph (`EnvGlyph`, `env-glyph.tsx`: the env chip's server with a play at its
   lower right where the environment runs and a square where it does not, hollow and cut out of the
   server) and the name, or the id in mono, the id the tooltip of a named row. The rows follow the
@@ -193,8 +166,18 @@ the read's detail its tooltip, with no Retry: "Failed" alone where the controlle
 A start that left the environment `stopped`, one someone stopped meanwhile, takes the screen back
 to the list.
 
-**What a pick yields** (`Pick`): `{pilot: true}`, or `{env, folder}`, the environment as the fleet
-had it at the pick and the folder as an absolute path.
+**What a pick yields**: with New chat's switches (`Pick`) `{pilot: true}`, or `{env, folder}`, the
+environment as the fleet had it at the pick and the folder as an absolute path; with `repo`
+(`EnvPick`) `{env}`, an environment's pick taken at once, whether it runs or not, with no start
+and no folder screen.
+
+The one form (`EnvWhere` and `PilotWhere`, `frontend/src/components/environments/env-where.tsx`)
+is the server icon and the environment's name, or its id in mono where it has none, then the folder
+icon and the folder by the cwd rule, in the face and size of the line they stand in, with no `·`
+between them, each part cut with an ellipsis where the line is short; Pilot's is its mark and
+"Pilot", with no folder. The line's tooltip is the two as text (`whereText()`). **The cwd rule**
+(`cwdLabel()`) is KubeCoder's display: a folder under `/work/` shows without it, `/work/PilotApp` as
+`PilotApp`; any other path, `/work` itself included, in full.
 
 ## The Environments popup
 
@@ -319,9 +302,10 @@ The backend's are `backend/tests/api/test_environments.py`, and in `backend/test
 `test_environment_acts.py` and `test_environment_warnings.py`. The browser's are in
 `frontend/tests/chats/`: `picker.spec.ts`, `folders.spec.ts`, `popup.spec.ts`,
 `popup-buttons.spec.ts`, `popup-menu.spec.ts`, `popup-warnings.spec.ts`, `popup-create.spec.ts` and
-`popup-rename.spec.ts`. The fixture `chatScreen` (`frontend/tests/support/page-objects/chat-screen-page.ts`)
-opens the page (`open()`) and reads `picker` and `modal`, each an `EnvPickerPage`, `envs`, KubeCoder's
-icon, and `popup`, an `EnvPopupPage`. The `controller` fixture drives the fake's environments
+`popup-rename.spec.ts`, with the one repository's picker in `gone.spec.ts`. The fixture `chatScreen`
+(`frontend/tests/support/page-objects/chat-screen-page.ts`, [`chat-screen.md`](chat-screen.md#testing-it))
+opens Chat (`open()`) and reads `picker`, `modal` and `gonePicker`, each an `EnvPickerPage`, the list's
+`newChat` and `envs`, KubeCoder's icon, and `popup`, an `EnvPopupPage`. The `controller` fixture drives the fake's environments
 ([`controller.md`](controller.md#the-fake)): `addEnvironment`, `rename`, `settleStarts`, `setFolders`,
 `addIssue`, `setMode`, `setReason`, `setupSteps`, `setPorts`, `repositories`, `recentRepositories`,
 `githubUnreachable`, `notWhitelisted`, `holdSearch`, `noLimit`, and `restore()`, which releases what
