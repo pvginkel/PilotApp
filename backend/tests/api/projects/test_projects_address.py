@@ -38,6 +38,7 @@ class TestGetProjectAtAddress:
         assert response.status_code == 200
         assert response.get_json() == client.get(f"{PROJECTS}/{recipes.id}").get_json()
         assert response.get_json()["url"] == f"{BASE_URL}/projects/{recipes.slug}"
+        assert response.get_json()["creator"]["handle"] == "ada"
 
     def test_an_id_reads_its_projects_head(
         self, client: FlaskClient, container: ServiceContainer
@@ -109,6 +110,7 @@ class TestGetProjectAtAddress:
             "The first menus",
         )
         assert (body["status"], body["members"], body["member"]) == (None, [], False)
+        assert body["creator"] is None
 
     def test_an_archived_projects_head_is_read(
         self, client: FlaskClient, container: ServiceContainer, session: Session

@@ -88,6 +88,7 @@ class TestHead:
 
         assert (adopted.state_code, adopted.archived) == (ProjectState.ADOPTED, True)
         assert (head.status, head.member, head.members) == (None, False, ())
+        assert head.creator is None
         assert (head.steps, head.running_work, head.open_items) == ((), (), 0)
         assert head.finished_with is None
         assert head.create_refusal == ADOPTED_REFUSAL
@@ -177,6 +178,58 @@ class TestHead:
         assert service.head(ADA, mine.id).member is True
         assert service.head(ADA, theirs.id).member is False
         assert service.head(NEWCOMER, mine.id).member is False
+
+    def test_the_plus_names_the_person_who_pressed_it_its_creator(
+        self, container: ServiceContainer, person: User
+    ) -> None:
+        service = container.project_service()
+        draft = service.create(ADA)
+
+        head = service.head(ADA, draft.id)
+
+        assert head.creator is person
+        assert head.members == (person,)
+
+    def test_a_creator_who_left_is_still_named(
+        self, container: ServiceContainer, session: DbSession, person: User
+    ) -> None:
+        ben = _ben(container)
+        made = _make(container, name="Shared", members=["ada", "ben"])
+        session.scalars(
+            select(ProjectMember).where(
+                ProjectMember.project_id == made.id,
+                ProjectMember.user_id == person.id,
+            )
+        ).one().left_at = made.created_at + timedelta(hours=1)
+        session.flush()
+
+        head = container.project_service().head(ADA, made.id)
+
+        assert (head.creator, head.members, head.member) == (person, (ben,), False)
+
+    def test_a_calls_draft_names_no_creator_whoever_its_members_are(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        person: User,
+        service_user: User,
+    ) -> None:
+        service = container.project_service()
+        draft = service.create_by_call(service_user, None, "ada")
+        ben = _ben(container)
+        session.add(
+            ProjectMember(
+                project_id=draft.id,
+                user_id=ben.id,
+                joined_at=draft.created_at + timedelta(hours=1),
+            )
+        )
+        session.flush()
+
+        head = service.head(ADA, draft.id)
+
+        assert draft.created_by_user_id == service_user.id
+        assert (head.creator, head.members) == (None, (person, ben))
 
     def test_the_steps_in_order_with_their_open_notes(
         self, container: ServiceContainer, session: DbSession

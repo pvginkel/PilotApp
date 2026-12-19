@@ -18681,6 +18681,17 @@
             ],
             "title": "Create Refusal"
           },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectHeadSchema.e86ccd6.MemberSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who created the project, from the plus, as an avatar draws them, whether or not they are still a member; null where a service user created it: a call's draft and an adopted project"
+          },
           "estimate": {
             "anyOf": [
               {
@@ -18853,6 +18864,7 @@
           "status",
           "member",
           "members",
+          "creator",
           "progress",
           "tasks",
           "notes",

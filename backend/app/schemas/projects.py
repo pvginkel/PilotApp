@@ -380,6 +380,13 @@ class ProjectHeadSchema(BaseModel):
     members: list[MemberSchema] = Field(
         description="The members, in the order they joined"
     )
+    creator: MemberSchema | None = Field(
+        description=(
+            "The person who created the project, from the plus, as an avatar "
+            "draws them, whether or not they are still a member; null where a "
+            "service user created it: a call's draft and an adopted project"
+        )
+    )
     progress: PlanProgressSchema
     tasks: list[PlanTaskSchema] = Field(description="The plan's steps, in order")
     notes: list[PlanNoteSchema] = Field(description="The plan's own open notes")

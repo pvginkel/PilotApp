@@ -129,6 +129,7 @@ class TestAddTransition:
             body["member"],
             body["open_items"],
         ) == ("finished", False, False, True, 1)
+        assert body["creator"]["handle"] == "ada"
         assert [
             (transition.kind_code, transition.by_user_id)
             for transition in session.scalars(

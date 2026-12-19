@@ -36,6 +36,7 @@ from app.models.reference import (
     SessionState,
     TaskStatus,
     TransitionKind,
+    UserKind,
 )
 from app.schemas.projects import ProjectStatus
 from app.services.auth_service import AuthContext
@@ -132,6 +133,9 @@ class ProjectHead:
     status: ProjectStatus | None
     member: bool
     members: tuple[User, ...]
+    creator: User | None
+    """The person who created the project, member or not; none where a
+    service user did: a call's draft and an adopted project."""
     progress: PlanProgress
     steps: tuple[PlanStep, ...]
     notes: tuple[PlanNote, ...]
@@ -307,6 +311,7 @@ class ProjectService(StandingLayer):
                 .order_by(ProjectMember.joined_at, ProjectMember.id)
             )
         )
+        creator = self.db.get_one(User, project.created_by_user_id)
         tasks = self._steps([project.id])
         notes: dict[str | None, list[PlanNote]] = {}
         for note in self.db.scalars(
@@ -378,6 +383,7 @@ class ProjectService(StandingLayer):
             ),
             member=project.id in self._memberships(auth, [project.id]),
             members=members,
+            creator=creator if creator.kind_code is UserKind.PERSON else None,
             progress=progress,
             steps=tuple(
                 PlanStep(task, tuple(notes.get(task.task_id, []))) for task in tasks

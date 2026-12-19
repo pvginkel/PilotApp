@@ -95,8 +95,8 @@ def _note(note: PlanNote, base: str) -> PlanNoteSchema:
 
 
 def _member(person: User) -> MemberSchema:
-    # Members are people, Pilot never one (F127), and a person's row has a
-    # slot (`ck_users_person`).
+    # Members and the head's creator are people, Pilot never one (F127), and a
+    # person's row has a slot (`ck_users_person`).
     assert person.avatar_slot is not None
     return MemberSchema(
         handle=person.handle,
@@ -161,6 +161,7 @@ def _head(head: ProjectHead) -> dict[str, Any]:
         status=head.status,
         member=head.member,
         members=[_member(person) for person in head.members],
+        creator=None if head.creator is None else _member(head.creator),
         progress=_progress(head.progress),
         tasks=[
             PlanTaskSchema(

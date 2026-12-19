@@ -43,6 +43,7 @@ class TestJoinProject:
         body = response.get_json()
         assert body["member"] is True
         assert [member["handle"] for member in body["members"]] == ["ben", "ada"]
+        assert body["creator"]["handle"] == "ben"
         assert _open_memberships(session, recipes, person) == 1
 
     def test_a_member_joining_again_is_a_conflict(
@@ -137,7 +138,27 @@ class TestLeaveProject:
         body = response.get_json()
         assert body["member"] is False
         assert [member["handle"] for member in body["members"]] == ["ben"]
+        assert body["creator"]["handle"] == "ben"
         assert _open_memberships(session, recipes, person) == 0
+
+    def test_the_creator_leaving_is_still_named_with_their_own_slot(
+        self, client: FlaskClient, container: ServiceContainer
+    ) -> None:
+        container.test_data_service().person("ben", "Ben Example")
+        recipes = _make(container, name="Recipe box", members=["ada", "ben"])
+        _sign_in(client)
+
+        response = client.delete(f"{PROJECTS}/{recipes}/membership")
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert [member["handle"] for member in body["members"]] == ["ben"]
+        assert body["creator"] == {
+            "handle": "ada",
+            "name": "Ada Example",
+            "initials": "AE",
+            "avatar_slot": 1,
+        }
 
     def test_a_person_who_is_no_member_leaving_is_a_conflict(
         self, client: FlaskClient, container: ServiceContainer

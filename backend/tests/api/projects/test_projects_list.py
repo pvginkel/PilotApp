@@ -464,6 +464,12 @@ class TestGetProject:
                     "avatar_slot": 1,
                 },
             ],
+            "creator": {
+                "handle": "ben",
+                "name": "ben",
+                "initials": "B",
+                "avatar_slot": 2,
+            },
             "progress": {"done": 1, "total": 3, "in_progress": ["Build the card page"]},
             "tasks": [
                 {

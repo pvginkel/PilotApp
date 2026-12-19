@@ -77,6 +77,12 @@ class TestCreateProject:
                     "avatar_slot": 1,
                 }
             ],
+            "creator": {
+                "handle": "ada",
+                "name": "Ada Example",
+                "initials": "AE",
+                "avatar_slot": 1,
+            },
             "progress": {"done": 0, "total": 0, "in_progress": []},
             "tasks": [],
             "notes": [],
@@ -281,6 +287,7 @@ class TestCreateProjectByCall:
                     "avatar_slot": 1,
                 }
             ],
+            "creator": None,
             "progress": {"done": 0, "total": 0, "in_progress": []},
             "tasks": [],
             "notes": [],
@@ -340,7 +347,7 @@ class TestCreateProjectByCall:
             200,
             200,
         )
-        assert head.get_json()["member"] is True
+        assert (head.get_json()["member"], head.get_json()["creator"]) == (True, None)
         (chat,) = chats.get_json()["chats"]
         assert chat["kind"] == "definition"
 
