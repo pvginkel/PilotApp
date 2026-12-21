@@ -17,6 +17,7 @@ import { makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN } from '../support/landing';
 import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 const AT = 'at: 2026-10-20T09:00:00Z';
 const LONG_NOTE = 'Lake Garda has the shortest drive of the three, a shop at the gate and room for the van. '.repeat(4).trim();
@@ -263,7 +264,7 @@ test.describe('A section Pilot settled', () => {
   });
 
   test('opens on a segment, which goes to its block and flashes it', async ({ page, people, projects, timeline }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Segment'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
@@ -353,7 +354,7 @@ test.describe('A section Pilot settled', () => {
 
 test.describe('A section Pilot settled in the overlay', () => {
   test('is its line in the body, and a segment in the head opens it and goes to the block', async ({ page, people, projects, overlay }) => {
-    await page.setViewportSize({ width: 1280, height: 420 });
+    await setDesktopViewport(page, { width: 1280, height: 420 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Overlay'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
@@ -414,7 +415,7 @@ test.describe('A section Pilot settled in the overlay', () => {
 
 test.describe('A settled section’s block address', () => {
   test('of an inline document goes to the block on the timeline, its section open', async ({ page, people, projects, timeline }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Inline address'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
@@ -441,7 +442,7 @@ test.describe('A settled section’s block address', () => {
     overlay,
     docTabs,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Card address'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The long trip', text: LONG_TRIP });

@@ -16,6 +16,7 @@ import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import { projectAddress, type Projects } from '../support/projects';
 import type { Collection } from '../support/collection';
 import type { People } from '../support/people';
+import { setDesktopViewport } from '../support/screen';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -198,7 +199,7 @@ test.describe('A view', () => {
   });
 
   test('keeps its card’s scroll through Projects and back, nothing read again', async ({ page, people, projects, collection, shell, dashboard }) => {
-    await page.setViewportSize({ width: 1280, height: 500 });
+    await setDesktopViewport(page, { width: 1280, height: 500 });
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await expect(dashboard.rows).toHaveCount(TALLY.calls);

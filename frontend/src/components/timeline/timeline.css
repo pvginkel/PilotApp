@@ -146,7 +146,7 @@
      (F187.2): hidden, it takes no room, the icons after it taking its push, and its buttons stay
      boxes of no size that can take the focus, which shows them; shown while a work item's badge
      measures its row (`eta-fit`, work.tsx). */
-  @media (hover: hover) and (min-width: 901px) {
+  @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
     .item:not(:hover):not(:focus-within) .item-head:not(.eta-fit) > .item-pair,
     .item:not(:hover):not(:focus-within) .item-head:not(.eta-fit) > .item-pair > .btn { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
     .item:not(:hover):not(:focus-within) .item-head:not(.eta-fit) > .item-pair + .btn-icon { margin-left: auto; }
@@ -232,7 +232,7 @@
      block's hover or keyboard focus, taking no width until then, clipped, their height and
      baseline kept, so that the head's line stands as high either way (F187.2). */
   .block-head .block-pair { position: relative; top: calc(0.5em - 0.5cap); }
-  @media (hover: hover) and (min-width: 901px) {
+  @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
     .block:not(:hover):not(:focus-within) > .block-head > .block-pair > .btn { width: 0; border-inline-width: 0; clip-path: inset(50%); }
   }
   /* An answer given in the chat: a small button to its message (F42.3), in a block's head before
@@ -420,7 +420,7 @@
   .settled-row > .settled { flex: 1; min-width: 0; }
   .settled-row > .settled:hover { background: none; }
   .settled-pair { margin: 1px 4px 0 0; }
-  @media (hover: hover) and (min-width: 901px) {
+  @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
     .settled-row:not(:hover):not(:focus-within) > .settled-pair,
     .settled-row:not(:hover):not(:focus-within) > .settled-pair > .btn { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
   }
@@ -539,7 +539,7 @@
   .doc-alert > .toggle { --h: 20px; flex: none; color: inherit; }
   .doc-alert > .toggle .icon { width: 12px; height: 12px; margin-top: 0; stroke-width: 2.2; }
   .inline-doc > .doc-alert { margin: 12px 0 0; }
-  @media (max-width: 900px) {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
     .gold-line.doc-alert { padding: 8px 12px; cursor: pointer; }
     .doc-alert:not(.open) .da-text > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .doc-alert:not(.open) :is(.da-text > :not(:first-child), .gold-actions) { display: none; }
@@ -679,7 +679,7 @@
   .job-btn .job-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .job-btn.halted, .job-btn.halted:hover:not(:disabled) { color: hsl(var(--destructive-text)); }
   .line:has(.job-btn) .title { min-width: 6ch; }
-  @media (min-width: 901px) {
+  @media not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px)) {
     .line .job-btn, .line .job-retry { margin-block: -4px; }
   }
 
@@ -720,7 +720,7 @@
   .line-acts { display: contents; }
   .line .line-acts .btn { margin-block: -4px; }
   .line .line-acts:not(:empty) + :is(.btn-icon, .menu-anchor) { margin-left: -10px; }
-  @media (hover: hover) and (min-width: 901px) {
+  @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
     .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts > :not(:has(.spinner)),
     .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts > .pair > .btn { position: absolute; width: 0; height: 0; border: 0; overflow: hidden; }
     .line:not(:hover):not(:focus-within):not(:has(.asking)) .line-acts + :is(.btn-icon, .menu-anchor) { margin-left: 0; }
@@ -780,7 +780,7 @@
   .prompt .who b { color: hsl(var(--foreground)); }
   .prompt .said { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-  @media (max-width: 900px) {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
     .feed-inner { padding: 12px 12px; }
     /* On the Timeline tab an open item's option rows are a thumb's height. */
     .feed .option { min-height: 48px; align-content: center; }

@@ -18,6 +18,7 @@ import { expectConsoleError, makeUnique } from '../support/helpers';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 const SCRATCH = 't=qw&by=project&m=cost.sum&col=none';
 
@@ -443,7 +444,7 @@ test.describe('The view tabs', () => {
     shell,
     dashboard,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 500 });
+    await setDesktopViewport(page, { width: 1280, height: 500 });
     const { first, chip } = await fourProjects(people, projects, collection);
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj')}`);
     await expect(dashboard.rows).toHaveCount(2);

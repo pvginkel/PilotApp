@@ -15,6 +15,7 @@ import { makeUnique } from '../support/helpers';
 import { BLOCK_MARGIN } from '../support/landing';
 import type { Projects } from '../support/projects';
 import type { components } from '@/lib/api/generated/types';
+import { setDesktopViewport } from '../support/screen';
 
 type Block = components['schemas']['TimelineSchema.1fdd8ae.BlockSchema'];
 type TimelineItem = components['schemas']['TimelineSchema.1fdd8ae.TimelineItemSchema'];
@@ -272,7 +273,7 @@ test.describe('A short document', () => {
   });
 
   test('a segment goes to its block, its section’s heading at the top of the view, and flashes the block', async ({ page, people, projects, timeline }) => {
-    await page.setViewportSize({ width: 1280, height: 420 });
+    await setDesktopViewport(page, { width: 1280, height: 420 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Segments'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });

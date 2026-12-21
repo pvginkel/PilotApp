@@ -24,6 +24,7 @@ import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
 import { headingOf, scaleOf } from '../support/prose';
 import { clarificationAddress, documentAddress } from '../support/page-objects/overlay-page';
+import { setDesktopViewport } from '../support/screen';
 
 const ZONE = 'Europe/Amsterdam';
 test.use({ timezoneId: ZONE });
@@ -112,6 +113,8 @@ test.describe('Pilot asking the writer', () => {
     overlay,
     page,
   }) => {
+    // Short enough a window that the kit's summary and the route's text run past the overlay's body.
+    await setDesktopViewport(page, { width: 1280, height: 480 });
     const {
       project,
       documents: [kit, route],
@@ -138,8 +141,6 @@ test.describe('Pilot asking the writer', () => {
     await expect(inline.root).not.toContainText('Pilot asked the writer about');
 
     const [asked] = (await projects.item(project, kit)).clarifications;
-    // Short enough a window that the kit's summary and the route's text run past the overlay's body.
-    await page.setViewportSize({ width: 1280, height: 480 });
     await inline.blockAt('D4').writerAsked.click();
     // Gone to the box, the bar holds the item's link.
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(project, kit)));
@@ -202,7 +203,7 @@ test.describe('Pilot asking the writer', () => {
     await projects.clarify(kit, SPLIT);
     const link = await projects.linkAt(documentAddress(project, kit));
     // Short enough a window that the kit's summary runs past the overlay's body, the box under it.
-    await page.setViewportSize({ width: 1280, height: 480 });
+    await setDesktopViewport(page, { width: 1280, height: 480 });
     await page.goto('/profile');
 
     await page.goto(clarificationAddress(project, kit));

@@ -223,7 +223,7 @@
   .doc-batch > ul { padding-left: 24px; }
 
   /* A phone: the tab showing between the project's head and the tabs at the bottom (F98.3). */
-  @media (max-width: 900px) {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
     .panel { position: absolute; inset: 0; z-index: 21; width: auto; border-left: 0; }
   }
 

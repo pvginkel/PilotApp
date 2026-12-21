@@ -1,8 +1,8 @@
 /**
- * Not on a phone (F160.9): no screens' tabs and no dashboard, its module never read; a dashboard
- * address shows the app, its hash taken off in place, on Back into such an entry too; a window
- * narrowed to a phone's width keeps a dashboard drawn, out of sight and inert; a dashboard link in a
- * reply of Pilot's stands as its words, with no link.
+ * Not on a phone (F160.9), on its side too: no screens' tabs and no dashboard, its module never
+ * read; a dashboard address shows the app, its hash taken off in place, on Back into such an entry
+ * too; a window narrowed to a phone's width keeps a dashboard drawn, out of sight and inert; a
+ * dashboard link in a reply of Pilot's stands as its words, with no link.
  */
 
 import { test, expect } from '../support/fixtures';
@@ -10,6 +10,7 @@ import { makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 
 const PHONE = { width: 390, height: 844 };
+const SIDEWAYS = { width: 915, height: 412 };
 /** A dashboard address of a tab and its view's state, as a link names one. */
 const VIEW = '#dash/t1/t=qw&by=project&m=cost.sum&col=none';
 
@@ -79,6 +80,29 @@ test.describe('On a phone', () => {
     await expect(chat.texts.locator('a')).toHaveCount(1);
     await expect(chat.texts.locator('a')).toHaveText('the guide');
     await expect(chat.texts.locator('a')).toHaveAttribute('href', 'https://example.com/guide');
+  });
+});
+
+test.describe('On a phone on its side', () => {
+  test.use({ viewport: SIDEWAYS, hasTouch: true });
+
+  test('a dashboard address shows the app at its path, its hash taken off in place, with no screens’ tabs and no dashboard, its module never read', async ({
+    page,
+    people,
+    projects,
+    shell,
+    phoneTabs,
+    dashboard,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Sideways'), members: [me.handle!] });
+    const moduleReads = dashboard.moduleReads();
+    await shell.open(`${projectAddress(project)}${VIEW}`);
+    await expect(page).toHaveURL(projectAddress(project));
+    await expect(phoneTabs.root).toBeVisible();
+    await expect(shell.screens).toHaveCount(0);
+    await expect(dashboard.screen).toHaveCount(0);
+    expect(moduleReads()).toBe(0);
   });
 });
 

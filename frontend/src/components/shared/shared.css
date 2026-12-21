@@ -257,10 +257,10 @@
   /* The last-child rule above weighs no more than the block's margin, which comes after it. */
   .prose > .code-block:last-child { margin-bottom: 0; }
   .prose .code-copy { position: absolute; top: 4px; right: 4px; background: hsl(var(--muted)); }
-  @media (hover: hover) and (min-width: 901px) {
+  @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
     .prose .code-block:not(:hover) .code-copy:not(:focus-visible) { opacity: 0; }
   }
-  @media (max-width: 900px) {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
     .prose .code-block pre { padding-right: 36px; }
   }
 
@@ -618,7 +618,7 @@
   .row-pair .btn, .note-pair .btn { --h: 24px; margin-block: -4px; }
   .row-pair .btn .icon, .note-pair .btn .icon { width: 14px; height: 14px; }
   .plan-page .plan-step:not(:has(> .step-notes))::after { content: ''; flex: none; width: 1em; }
-  @media (hover: hover) and (min-width: 901px) {
+  @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
     .plan-step:not(:hover):not(:focus-within) > .step-title > .row-pair,
     .plan-step:has(> .note-list:hover) > .step-title > .row-pair,
     .note-list > li:not(:hover):not(:focus-within) > .note-pair { opacity: 0; }

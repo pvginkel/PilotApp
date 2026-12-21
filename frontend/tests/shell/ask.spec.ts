@@ -18,6 +18,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 import { heardClicks } from '../support/steps';
 
 interface Fixtures {
@@ -119,7 +120,7 @@ test.describe('The one question', () => {
 
   test('stands over its button where the room under it is short, its pointer on its foot', async ({ people, projects, timeline, page }) => {
     // A stopped item's Close at the foot of a timeline that runs past the window.
-    await page.setViewportSize({ width: 1280, height: 420 });
+    await setDesktopViewport(page, { width: 1280, height: 420 });
     const { project, works } = await running({ people, projects });
     await projects.stop(works[0]);
     await timeline.open(project);
@@ -173,7 +174,7 @@ test.describe('The one question', () => {
     timeline,
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const { project, works } = await running({ people, projects }, 4);
     await timeline.open(project);
     const item = timeline.item(works[3]).work;
@@ -205,7 +206,7 @@ test.describe('The one question', () => {
   });
 
   test('drops when its button leaves the sight, moving no focus', async ({ people, projects, timeline, page }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const { project, works } = await running({ people, projects }, 4);
     await timeline.open(project);
     const item = timeline.item(works[3]).work;

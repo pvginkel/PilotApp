@@ -191,10 +191,11 @@ test.describe('A work item’s session log', () => {
     await expect(sessionLog.texts).toHaveCount(1);
     const view = () => sessionLog.body.evaluate((body) => ({ height: body.clientHeight, top: body.scrollTop, fromBottom: body.scrollHeight - body.scrollTop - body.clientHeight }));
     await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
+    // Made shorter, the window stays 600 px high or more, a desktop's.
     const { width, height } = page.viewportSize()!;
     const tall = (await view()).height;
 
-    await page.setViewportSize({ width, height: height - 200 });
+    await page.setViewportSize({ width, height: height - 100 });
     await expect.poll(async () => (await view()).height).toBeLessThan(tall);
     await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width, height });
@@ -206,7 +207,7 @@ test.describe('A work item’s session log', () => {
     await page.mouse.wheel(0, -600);
     await unstuck;
     const before = await view();
-    await page.setViewportSize({ width, height: height - 200 });
+    await page.setViewportSize({ width, height: height - 100 });
     await expect.poll(async () => (await view()).height).toBeLessThan(tall);
     await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
     const after = await view();

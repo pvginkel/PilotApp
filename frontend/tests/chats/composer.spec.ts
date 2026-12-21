@@ -24,6 +24,7 @@ import { slowNetwork } from '../support/network';
 import { ChatScreenPage } from '../support/page-objects/chat-screen-page';
 import type { Controller } from '../support/controller';
 import { LONG, text } from '../chat/chat-tab/support';
+import { setDesktopViewport } from '../support/screen';
 
 const UNSENT_KEY = 'pilot.unsent';
 
@@ -347,7 +348,7 @@ test.describe("Reading a chat of Chat's", () => {
     chatScreen,
     standaloneChats,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 480 });
+    await setDesktopViewport(page, { width: 1280, height: 480 });
     await people.signIn();
     const env = stem();
     await controller.addEnvironment(env, 'example/Camp');

@@ -22,6 +22,7 @@ import { makeUnique } from '../support/helpers';
 import { documentAddress } from '../support/page-objects/overlay-page';
 import { projectAddress, type Projects } from '../support/projects';
 import type { components } from '@/lib/api/generated/types';
+import { setDesktopViewport } from '../support/screen';
 
 type TimelineItem = components['schemas']['TimelineSchema.1fdd8ae.TimelineItemSchema'];
 
@@ -201,7 +202,7 @@ test.describe('A document in its tab', () => {
     timeline,
     overlay,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 420 });
+    await setDesktopViewport(page, { width: 1280, height: 420 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Answer'), members: [me.handle!] });
     const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: TRIP });
@@ -290,7 +291,7 @@ test.describe('A document in its tab', () => {
     overlay,
     deploymentSse,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Live'), members: [me.handle!] });
     const paragraphs = Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1} of the trip.`).join('\n\n');

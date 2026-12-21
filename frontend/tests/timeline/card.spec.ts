@@ -20,6 +20,7 @@ import { addressOf, type TimelinePage } from '../support/page-objects/timeline-p
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
 import type { components } from '@/lib/api/generated/types';
+import { setDesktopViewport } from '../support/screen';
 
 type TimelineItem = components['schemas']['TimelineSchema.1fdd8ae.TimelineItemSchema'];
 
@@ -193,7 +194,7 @@ test.describe('A larger document', () => {
     timeline,
     overlay,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Segment'), members: [me.handle!] });
     // Its last heading's section runs to the text's end and holds the pitch alone: the pitch's own.

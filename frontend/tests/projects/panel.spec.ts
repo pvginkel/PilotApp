@@ -12,7 +12,7 @@
  * bottom (tests/projects/phone-tabs.spec.ts). Off a phone its divider is dragged, or moved by the
  * arrow keys, the width kept in the browser, every project's in pixels from 420 px and every
  * draft's as a share of the window from half, the one apart from the other, and held within its
- * bounds at every width, 901 px included (R12). The tab's lists wait on its read, the timeline's and
+ * bounds at every width, 744 px included, where they meet (R12). The tab's lists wait on its read, the timeline's and
  * the project document's: nothing under the headings while it is on its way, the project
  * document's row "Project document" until its title is read, and "The documents did not load" in
  * the lists' place where a read fails (F113).
@@ -355,7 +355,7 @@ test.describe('The Documents tab’s read', () => {
 test.describe('The side panel at the narrow width', () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
-  test('stands open from the start beside the timeline, at 901 px and 1199 px too, its head lined up with the project’s; a row opens in its tab to its left, nothing over the panel, Esc closing neither, nor going to an item', async ({
+  test('stands open from the start beside the timeline, at 744 px, held in to 320 px there, and 1199 px too, its head lined up with the project’s; a row opens in its tab to its left, nothing over the panel, Esc closing neither, nor going to an item', async ({
     page,
     people,
     projects,
@@ -368,11 +368,11 @@ test.describe('The side panel at the narrow width', () => {
     const p = await placed(people, projects);
     await timeline.open(p.id);
     await expect(panel.root).toBeVisible();
-    const beside = async (width: number) => {
+    const beside = async (width: number, wide = 420) => {
       const [side, feed, head, panelHead] = await Promise.all(
         [panel.root, timeline.root, projectHead.root, panel.head].map(async (locator) => (await locator.boundingBox())!),
       );
-      expect(side.width).toBeCloseTo(420, 0);
+      expect(side.width).toBeCloseTo(wide, 0);
       expect(side.x + side.width).toBeCloseTo(width, 0);
       expect(feed.x + feed.width).toBeLessThanOrEqual(side.x + 1);
       expect(head.x + head.width).toBeLessThanOrEqual(side.x + 1);
@@ -403,10 +403,15 @@ test.describe('The side panel at the narrow width', () => {
     await timeline.openAt(p.id, p.notice);
     await expect(page).toHaveURL(await projects.linkAt(addressOf(p.id, p.notice)));
     await expect(panel.root).toBeVisible();
-    for (const width of [901, 1199]) {
+    for (const [width, wide] of [
+      [744, 320],
+      [1199, 420],
+    ] as const) {
       await page.setViewportSize({ width, height: 800 });
-      await expect.poll(async () => (await panel.root.boundingBox())!.x).toBeCloseTo(width - 420, 0);
-      await beside(width);
+      await expect.poll(async () => (await panel.root.boundingBox())!.x).toBeCloseTo(width - wide, 0);
+      await beside(width, wide);
+      // Nothing runs past the window.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
   });
 });
@@ -469,7 +474,7 @@ test.describe('The side panel’s width', () => {
     await besideIt(timeline.root, 480, 1240);
   });
 
-  test('stands no narrower than 320 px and leaves 440 px to its left at every width off a phone, 901 px included, a width held in for want of room kept as it was; the arrow keys move it; a phone has no divider', async ({
+  test('stands no narrower than 320 px and leaves 424 px to its left at every width off a phone, the two meeting at 744 px, a width held in for want of room kept as it was; the arrow keys move it; a phone has no divider', async ({
     page,
     people,
     projects,
@@ -489,28 +494,29 @@ test.describe('The side panel’s width', () => {
     expect(await panel.width()).toBeCloseTo(320, 0);
     // The centre is the window less the project list's 300 px, the lists' width until set.
     await panel.drag(-700);
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
-    await expect(panel.divider).toHaveAttribute('aria-valuemax', '560');
-    expect(await left()).toBeCloseTo(440, 0);
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
+    await expect(panel.divider).toHaveAttribute('aria-valuemax', '576');
+    expect(await left()).toBeCloseTo(424, 0);
 
-    // The narrow width gives the centre the whole window.
-    await page.setViewportSize({ width: 901, height: 800 });
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '461');
-    expect(await left()).toBeCloseTo(440, 0);
+    // The narrow width gives the centre the whole window; at 744 px the two bounds meet.
+    await page.setViewportSize({ width: 744, height: 800 });
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '320');
+    await expect(panel.divider).toHaveAttribute('aria-valuemax', '320');
+    expect(await left()).toBeCloseTo(424, 0);
     await panel.drag(0);
     await page.setViewportSize({ width: 1600, height: 800 });
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
-    expect(await panel.width()).toBeCloseTo(560, 0);
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
+    expect(await panel.width()).toBeCloseTo(576, 0);
 
     await panel.divider.focus();
     await page.keyboard.press('ArrowLeft');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '592');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '544');
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
     await page.reload();
     await waitForUiState(page, 'project.head', 'ready');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '544');
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
 
     await page.setViewportSize({ width: 400, height: 800 });
     await expect(panel.divider).toHaveCount(0);

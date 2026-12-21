@@ -24,6 +24,7 @@ import type { LinkReads } from '../support/link-reads';
 import type { OverlayPage } from '../support/page-objects/overlay-page';
 import { attachmentAddress, addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile, type Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const NOTICE = 'A notice that takes\n\na few lines\n\nof the timeline.\n';
@@ -253,7 +254,7 @@ test.describe('A link of Pilot’s', () => {
     docTabs,
     linkReads,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Kept'), members: [me.handle!] });
 

@@ -216,9 +216,9 @@ test.describe('A question', () => {
       return lines();
     };
 
-    // A window made narrower, at the widths that leave the panel out.
+    // A window made narrower, at the widths that leave the panel out: a phone's, under 744 px.
     const { height } = page.viewportSize()!;
-    await page.setViewportSize({ width: 800, height });
+    await page.setViewportSize({ width: 700, height });
     await block.answerField.fill('The lake with the shortest drive of the three, a shop at the gate, room for the van and a pier.');
     const wide = await lines();
     expect(wide.cut).toBe(0);

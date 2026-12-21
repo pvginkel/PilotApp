@@ -58,7 +58,7 @@ export function ChatColumn({ home, covered, container, wrapper, composer, childr
             className={cn(
               'flex min-h-full flex-col gap-4',
               home === 'feed'
-                ? 'mx-auto w-full max-w-(--column) px-6 pt-5 pb-[calc(20px_+_var(--composer-h,0px))] text-base/[1.6] [--person-width:75%] max-[900px]:px-3'
+                ? 'mx-auto w-full max-w-(--column) px-6 pt-5 pb-[calc(20px_+_var(--composer-h,0px))] text-base/[1.6] [--person-width:75%] phone:px-3'
                 : 'px-3.5 pt-2 pb-[calc(16px_+_var(--composer-h,0px))] text-base/[1.6]',
             )}
             data-testid="chat"

@@ -17,6 +17,7 @@ import { slowNetwork } from '../support/network';
 import { BLOCK_MARGIN, ITEM_MARGIN } from '../support/landing';
 import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress, type Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 // An invented line in `claude`'s shape (backend/tests/fixtures/raw/), naming its conversation.
 const CONVERSATION = '6a1d3f9e-2c4b-4e7a-8f05-b3c9d2e1a746';
@@ -79,7 +80,7 @@ test.describe('An item’s address', () => {
   });
 
   test('of an item taller than the view puts its top at the top of the view, not its middle', async ({ page, people, projects, timeline }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Tall'), members: [me.handle!] });
     const tall = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: TALL });

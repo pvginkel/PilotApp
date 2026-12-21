@@ -527,7 +527,7 @@ test.describe('Create project on a phone', () => {
     expect((await projects.head(id)).state).toBe('open');
   });
 
-  test('at exactly 900 px wide, where the page is the phone’s, the button stands above its line', async ({
+  test('at 743 px wide, where the page is the phone’s, the button stands above its line', async ({
     page,
     people,
     projects,
@@ -537,7 +537,7 @@ test.describe('Create project on a phone', () => {
     definitionChat,
     phoneTabs,
   }) => {
-    await page.setViewportSize({ width: 900, height: 844 });
+    await page.setViewportSize({ width: 743, height: 844 });
     const me = await people.signIn();
     await drafted({ page, projects, projectHead, controller, chats, definitionChat }, me.handle!);
     await expect(phoneTabs.root).toBeVisible();

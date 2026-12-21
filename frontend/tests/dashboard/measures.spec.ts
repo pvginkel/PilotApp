@@ -20,6 +20,7 @@ import { makeUnique } from '../support/helpers';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 /**
  * The tally loaded on two projects of the person's, and the chip that keeps them; `beside()` makes two
@@ -307,7 +308,7 @@ test.describe('A measure’s heading', () => {
   });
 
   test('stays in sight while the rows scroll', async ({ page, people, shell, dashboard }) => {
-    await page.setViewportSize({ width: 1280, height: 560 });
+    await setDesktopViewport(page, { width: 1280, height: 560 });
     await people.signIn();
     // The seed's history holds thousands of Calls.
     await shell.open(`/${dashboardAddress('t=all&by=call&m=cost.sum&m=calls.count')}`);

@@ -17,6 +17,7 @@ import { slowNetwork } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 /** Four projects of the person's under one chip, the tally loaded on the first two: `more()` loads it on the other two, beside it. */
 async function fourProjects(people: People, projects: Projects, collection: Collection) {
@@ -48,7 +49,7 @@ test.describe('The dashboard kept current', () => {
     dashboard,
     deploymentSse,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 500 });
+    await setDesktopViewport(page, { width: 1280, height: 500 });
     const { first, chip, more } = await fourProjects(people, projects, collection);
     await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
     await deploymentSse.ensureConnected();

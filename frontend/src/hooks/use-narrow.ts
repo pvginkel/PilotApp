@@ -1,11 +1,14 @@
 /**
- * The narrow width, above the phone's 900px and below 1200px (F98.2): the wide layout, but for the
- * project list, a drawer opened from the top bar. The widths are the mockup's and `use-phone.ts`'s.
+ * The narrow width (F98.2): a window from 744 px and below 1200 px on a screen that is no phone's
+ * (use-phone.ts), the wide layout but for the project list, a drawer opened from the top bar. A
+ * phone, on its side too, is never at the narrow width.
  */
 
 import { useSyncExternalStore } from 'react';
 
-const narrow = window.matchMedia('(width > 900px) and (width < 1200px)');
+const narrow = window.matchMedia(
+  '(not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) and (width < 1200px)',
+);
 
 function subscribe(listener: () => void): () => void {
   narrow.addEventListener('change', listener);

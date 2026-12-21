@@ -266,8 +266,8 @@ class ChatListPage {
   }
 }
 
-/** The widest window that is a phone's (`use-phone.ts`). */
-const PHONE_WIDTH = 900;
+/** The widest window that is a phone's on a desktop's screen (`use-phone.ts`). */
+const PHONE_WIDTH = 743;
 
 /**
  * The Chat screen (F175), opened as a person opens it: Chat's list, whose head holds New chat and

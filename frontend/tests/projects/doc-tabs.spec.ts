@@ -27,6 +27,7 @@ import { makeUnique } from '../support/helpers';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
 import { addressOf, attachmentAddress } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 const WORDS = (count: number) => Array.from({ length: count }, (_, index) => `word${index}`).join(' ');
 const TENT = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
@@ -252,7 +253,7 @@ test.describe('Documents in tabs', () => {
     docTabs,
     panel,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Scroll'), members: [me.handle!] });
     const items: string[] = [];
@@ -299,7 +300,7 @@ test.describe('Documents in tabs', () => {
     overlay,
     docTabs,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Reach'), members: [me.handle!] });
     const paragraphs = (count: number) => Array.from({ length: count }, (_, index) => `Paragraph ${index + 1} of the handbook.`).join('\n\n');
@@ -334,7 +335,7 @@ test.describe('Documents in tabs', () => {
     overlay,
     docTabs,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 520 });
+    await setDesktopViewport(page, { width: 1280, height: 520 });
     await page.clock.install();
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Kept'), members: [me.handle!] });

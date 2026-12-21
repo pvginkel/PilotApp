@@ -25,6 +25,7 @@ import { extractSseData, waitForSseEvent } from '../support/helpers/test-events'
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them; `more()` loads it on two more of theirs, outside the chip. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -525,7 +526,7 @@ test.describe('The table', () => {
     shell,
     dashboard,
   }) => {
-    await page.setViewportSize({ width: 1000, height: 560 });
+    await setDesktopViewport(page, { width: 1000, height: 560 });
     const { recipeBox, chip } = await tally(people, projects, collection);
     const measures = 'm=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&m=calls.count&m=cost.median.call&m=r:overhead';
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&p=table&${measures}&${chip}&col=psession`)}`);

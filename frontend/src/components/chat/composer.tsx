@@ -161,7 +161,7 @@ export function ComposerBox({
   return (
     <div className="composer" data-testid="chat.composer">
       {/* In the timeline's column as the transcript is, its glass the column's width. */}
-      <div className={cn('composer-column', home === 'feed' ? 'mx-auto max-w-(--column) px-6 max-[900px]:px-3' : 'px-3.5')}>
+      <div className={cn('composer-column', home === 'feed' ? 'mx-auto max-w-(--column) px-6 phone:px-3' : 'px-3.5')}>
         <div className="glass" aria-hidden="true" data-testid="chat.composer.glass">
           <i />
           <i />

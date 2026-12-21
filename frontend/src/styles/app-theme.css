@@ -21,6 +21,18 @@
 /* Tailwind's `dark:` variant follows the page's theme, not the system's. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* `phone:` on a phone, its query use-phone.ts's, and `off-phone:` off one, the query's negation. */
+@custom-variant phone {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
+    @slot;
+  }
+}
+@custom-variant off-phone {
+  @media not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px)) {
+    @slot;
+  }
+}
+
 /* The tokens index.css does not map to Tailwind colours, and the type scale. */
 @theme {
   /* The mockup's type scale, six sizes in Tailwind's names, so its text-* classes take them: the
@@ -74,8 +86,8 @@
   --head: 52px;
 }
 
-/* Off the phone, above 900px, the scale a pixel down. */
-@media (min-width: 901px) {
+/* Off a phone, the scale a pixel down. */
+@media not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px)) {
   :root {
     --text-xs: 12px;
     --text-sm: 13.5px;

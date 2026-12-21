@@ -89,7 +89,7 @@
      "Chat" and the two buttons white on it, standing over the pane; the home's tabs at its foot. A
      view lies in its place, the list under it out of sight, keeping its scroll; the view's head
      a view's, the arrow back at its left; the picker across the column at its top. */
-  @media (max-width: 900px) {
+  @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
     .chats .cs { position: relative; }
     .chats .cl-page { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
     .chats .cl-page.under { position: absolute; inset: 0; }

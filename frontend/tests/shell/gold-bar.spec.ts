@@ -2,7 +2,7 @@
  * The gold bar (F125; UC *The gold bar*): with the controller unreachable, it shows in every open
  * browser, at once and with no reload. Off a phone it is a badge in the top bar, left-aligned after
  * Pilot's name and the screens' tabs, the buttons' corner radius, its full line its title, the light theme's gold in both
- * themes at 4.5:1 or better; at 900px and below, with no top bar, it is a line across the page's
+ * themes at 4.5:1 or better; on a phone, with no top bar, it is a line across the page's
  * top, in gold tokens of its own, light and dark, the home under it as every screen: the badge's words on
  * one line, without the time, cut where they do not fit, a tap opening a flyout with the
  * condition's whole line and the overrule it offers (R26). It goes when the controller answers again, and nothing dismisses it. The time it began carries its date once that is an

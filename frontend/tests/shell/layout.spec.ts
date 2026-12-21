@@ -1,8 +1,11 @@
 /**
- * The frame every screen sits in. Off a phone the top bar over the side column, which stands
- * beside the centre; at the narrow width, above 900 px and below 1200 px (F98.2, F111), the side
- * column is a drawer, opened from the top bar's toggle, its first part, and lying under the top bar
- * over the centre, behind its scrim, with no head of its own; switching projects closes it. It
+ * The frame every screen sits in. A phone is a window under 744 px, or a screen under 600 px
+ * either way (F98.3): on its side it stays one, never at the narrow width, and a desktop window
+ * takes its frame only below 744 px, however short. Off a phone the top bar over the side column,
+ * which stands beside the centre; at the narrow width, from 744 px and below 1200 px on a screen
+ * that is no phone's (F98.2, F111), the side column is a drawer, opened from the top bar's toggle,
+ * its first part, and lying under the top bar over the centre, behind its scrim, with no head of
+ * its own; switching projects closes it. It
  * stands on the project list's tint with no rule at its edge, and the page behind it darkens as it
  * slides in, 30% black in the light theme and 80% in the dark, the scrim's opacity the share of its
  * way the drawer has come; under reduced motion it comes and goes at once. On a phone (F98.3, F111)
@@ -21,6 +24,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { ShellPage } from '../support/page-objects/shell-page';
 import { projectAddress } from '../support/projects';
+import { setDesktopViewport } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 /** The top bar's blue, #568ed2, as the browser computes it. */
@@ -166,7 +170,7 @@ test.describe('The frame at the narrow width', () => {
     await expect(shell.scrim).toHaveCount(0);
     await expect(shell.side).toBeVisible();
     expect((await shell.side.boundingBox())!.width).toBe(300);
-    await page.setViewportSize({ width: 901, height: 800 });
+    await page.setViewportSize({ width: 744, height: 800 });
     await expect(shell.drawerToggle).toBeVisible();
     await expect(shell.side).toBeHidden();
   });
@@ -381,6 +385,48 @@ test.describe('The frame on a phone', () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
       expect(await barColour(page, served)).toBe(TOP_BAR_COLOUR);
     }
+  });
+});
+
+test.describe('A phone on its side', () => {
+  const SIDEWAYS = { width: 915, height: 412 };
+  test.use({ viewport: SIDEWAYS, hasTouch: true });
+
+  test('is a phone, as it is upright, and never at the narrow width', async ({ page, people, shell }) => {
+    await people.signIn();
+    await shell.open('/profile');
+    await expect(shell.homeButton).toBeVisible();
+    await expect(shell.topBar).toHaveCount(0);
+    await expect(shell.drawerToggle).toHaveCount(0);
+
+    // Turned upright and back, the screen turning with the window.
+    await page.setViewportSize({ width: SIDEWAYS.height, height: SIDEWAYS.width });
+    await expect(shell.homeButton).toBeVisible();
+    await expect(shell.topBar).toHaveCount(0);
+    await page.setViewportSize(SIDEWAYS);
+    await expect(shell.homeButton).toBeVisible();
+    await expect(shell.topBar).toHaveCount(0);
+    await expect(shell.drawerToggle).toHaveCount(0);
+  });
+});
+
+test.describe('A desktop window', () => {
+  test('takes the phone’s frame below 744 px and the narrow width’s from 744 px, and none of the phone’s however short', async ({ page, people, shell }) => {
+    await people.signIn();
+    await setDesktopViewport(page, { width: 743, height: 800 });
+    await shell.open('/profile');
+    await expect(shell.homeButton).toBeVisible();
+    await expect(shell.topBar).toHaveCount(0);
+
+    await setDesktopViewport(page, { width: 744, height: 800 });
+    await expect(shell.drawerToggle).toBeVisible();
+    await expect(shell.homeButton).toHaveCount(0);
+
+    await setDesktopViewport(page, { width: 1280, height: 420 });
+    await expect(shell.topBar).toBeVisible();
+    await expect(shell.side).toBeVisible();
+    await expect(shell.drawerToggle).toHaveCount(0);
+    await expect(shell.homeButton).toHaveCount(0);
   });
 });
 
