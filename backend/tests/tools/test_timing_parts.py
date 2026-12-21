@@ -34,14 +34,28 @@ from tools.timing.parts import (
 
 
 def _latest_day_with_work() -> date:
-    """The latest day, yesterday or before, whose draw has a session of
-    Pilot's: the draw gives some weekdays none, and the inventory's
-    conversations are those sessions."""
+    """The latest day, yesterday or before, whose draw has a unit in a role
+    that a collected session of Pilot's carried out: `Timing.words` reads
+    the kind most often in a role, and a unit reaches the record only in
+    the publication of the conversation that carried it out, which a
+    session standing in has none of. The draw gives a Wednesday no session
+    of Pilot's, some days none of Pilot's work, and some days only work
+    standing in; such a session is also one of the inventory's
+    conversations."""
     for back in range(1, 15):
         day = datetime.now(UTC).date() - timedelta(days=back)
-        if any(s.ran is not None for s in draw(day, 400).scenario.sessions):
+        drawn = draw(day, 400)
+        carried = {
+            s.unit
+            for s in drawn.scenario.sessions
+            if s.unit is not None and s.name not in drawn.standing
+        }
+        if any(u.role is not None and u.name in carried for u in drawn.scenario.units):
             return day
-    raise AssertionError("no day of the last fortnight draws a session of Pilot's")
+    raise AssertionError(
+        "no day of the last fortnight draws a unit in a role that a collected"
+        " session of Pilot's carried out"
+    )
 
 
 YESTERDAY = _latest_day_with_work()
@@ -50,8 +64,9 @@ YESTERDAY = _latest_day_with_work()
 @pytest.fixture
 def written(session: DbSession, container: ServiceContainer) -> str:
     """A day of the history ending on the latest day, yesterday or before,
-    whose draw has a session of Pilot's, with the each-item quick filter;
-    the transcript with the most Calls."""
+    whose draw has a unit in a role that a collected session of Pilot's
+    carried out, with the each-item quick filter; the transcript with the
+    most Calls."""
     _Writer(container, session).write(draw(YESTERDAY, 400))
     container.dashboard_store_service().add_quick_filter(
         "Costly conversations", EACH_ITEM, "cost", None
