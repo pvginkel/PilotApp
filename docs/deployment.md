@@ -38,22 +38,30 @@ A push to PilotApp's `main` starts two Jenkins jobs, each triggered by GitHub's 
 
 - **`PilotApp/Build-Main`** runs the `Jenkinsfile`: the backend and frontend suites through the
   pipeline library's `modernApp.test`, the frontend's once on a test-mode build under `vite preview`
-  ([`ui.md`](ui.md#testing-it)), then `Test sidecar`, `go vet` and `go test -race` of
-  `sidecar/` in a `golang` container on the image this environment's `go` tool runs, and `Test
-  collector`, the collector's tests in the pod's `modern-app-toolchain` container, the validation
-  Job's image ([`collector.md`](collector.md#testing-it)). A red collector test fails that stage
-  and shows in its console alone: it is no JUnit suite of the build. Then the images
-  `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
-  `registry:5000/pilot-sync` (the store's sync sidecar) and `registry:5000/pilot-collector` (the
-  collector, built from the repository's root, [`collector.md`](collector.md#its-image)), each
-  tagged `dev-<n>` and `dev-latest`, `<n>` the build number. Last, one commit to PilotDeploy's
-  `main` pins the backend, the UI and the collector for both stages, as `images.pilot`,
-  `images.pilotUI` and `images.collector`: `:dev-<n>` in `config/dev/values.yaml` and `:prd-<n>` in
-  `config/prd/values.yaml`, tags that exist only once a promotion has made them (below). The pin
-  step edits those lines in place and never creates a key, so the six keys stay in their files. A new build aborts one still running. Its `Checkout` stage writes the commit to
+  ([`ui.md`](ui.md#testing-it)), in its stage `Test`, and while that validation Job runs, beside
+  it in `Test and build images`, the build's other tests and its images: `Test sidecar`, `go vet`
+  and `go test -race` of `sidecar/` in a `golang` container on the image this environment's `go`
+  tool runs; `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container,
+  the validation Job's image ([`collector.md`](collector.md#testing-it)), whose red fails that
+  stage and shows in its console alone, since it is no JUnit suite of the build; and, one after
+  another in the pod's one kaniko container, the images `registry:5000/pilot` (the backend),
+  `registry:5000/pilot-ui` (the UI), `registry:5000/pilot-sync` (the store's sync sidecar) and
+  `registry:5000/pilot-collector` (the collector, built from the repository's root,
+  [`collector.md`](collector.md#its-image)), each pushed as `dev-<n>`, `<n>` the build number. None
+  of them writes into the checked-out tree, which `modernApp.test` tars as it starts. Only once all
+  of it is green, `Move dev-latest tags` moves each image's `dev-latest` to its `dev-<n>`, and last,
+  one commit to PilotDeploy's `main` pins the backend, the UI and the collector for both stages, as
+  `images.pilot`, `images.pilotUI` and `images.collector`: `:dev-<n>` in `config/dev/values.yaml`
+  and `:prd-<n>` in `config/prd/values.yaml`, tags that exist only once a promotion has made them
+  (below). The pin step edits those lines in place and never creates a key, so the six keys stay in
+  their files. A build that is not green leaves its `dev-<n>` images behind and moves no
+  `dev-latest` and writes no pin, so the dev store's `pilot-sync:dev-latest` (below) stays the last
+  green build's. A new build aborts one still running. Its `Checkout` stage writes the commit to
   `frontend/git-rev`, which the suites' tree, which holds no `.git`, and the UI's image read, so
   that the profile menu names the commit the page is built from ([`ui.md`](ui.md)); production's
-  images being retagged from dev's, its menu names the commit of the build it promoted.
+  images being retagged from dev's, its menu names the commit of the build it promoted. The same
+  stage copies `backend/openapi-cache` over the `frontend/openapi-cache` link, which would dangle in
+  the UI's build context.
 - **`AaC/PilotApp`** runs `Jenkinsfile.architecture` (below).
 
 The build job and the promotion job (below) sit together in the Jenkins folder `PilotApp`, named
@@ -300,9 +308,9 @@ which needs the store's pod composed with KubeCoder's sandbox profile: one start
 had the profile answers a boxed create `409 capability-unavailable` until it is restarted
 ([`controller.md`](controller.md)).
 
-**The image floats per stage and is pinned nowhere** (D029). Each build tags it `dev-<n>` and
-`dev-latest`, and a promotion tags it `prd-<n>` with the pinned images and then moves
-`prd-latest` to it (above). The catalog entry names `registry:5000/pilot-sync:dev-latest` in
+**The image floats per stage and is pinned nowhere** (D029). Each build tags it `dev-<n>`, and
+moves `dev-latest` to it once the build is green, and a promotion tags it `prd-<n>` with the pinned
+images and then moves `prd-latest` to it (above). The catalog entry names `registry:5000/pilot-sync:dev-latest` in
 KubeCoderDeploy's `config/dev/values.yaml` and `:prd-latest` in its `config/prd/values.yaml`, with
 no pull policy: `registry:5000` is one of KubeCoder's digest registries, so each start of the store
 composes the sidecar at the digest its tag names then. A new build reaches the dev store at its next
