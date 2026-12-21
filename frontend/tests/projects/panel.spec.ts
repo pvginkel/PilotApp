@@ -474,7 +474,7 @@ test.describe('The side panel’s width', () => {
     await besideIt(timeline.root, 480, 1240);
   });
 
-  test('stands no narrower than 320 px and leaves 424 px to its left at every width off a phone, the two meeting at 744 px, a width held in for want of room kept as it was; the arrow keys move it; a phone has no divider', async ({
+  test('stands no narrower than 320 px and leaves 440 px to its left at every width off a phone that holds both, held at 320 px where one does not, 744 px included, a width held in for want of room kept as it was; the arrow keys move it; a phone has no divider', async ({
     page,
     people,
     projects,
@@ -494,29 +494,30 @@ test.describe('The side panel’s width', () => {
     expect(await panel.width()).toBeCloseTo(320, 0);
     // The centre is the window less the project list's 300 px, the lists' width until set.
     await panel.drag(-700);
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
-    await expect(panel.divider).toHaveAttribute('aria-valuemax', '576');
-    expect(await left()).toBeCloseTo(424, 0);
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
+    await expect(panel.divider).toHaveAttribute('aria-valuemax', '560');
+    expect(await left()).toBeCloseTo(440, 0);
 
-    // The narrow width gives the centre the whole window; at 744 px the two bounds meet.
+    // The narrow width gives the centre the whole window; at 744 px it holds no 440 px beside the
+    // panel's 320, and the panel stands at its least, its bounds meeting there.
     await page.setViewportSize({ width: 744, height: 800 });
     await expect(panel.divider).toHaveAttribute('aria-valuenow', '320');
     await expect(panel.divider).toHaveAttribute('aria-valuemax', '320');
     expect(await left()).toBeCloseTo(424, 0);
     await panel.drag(0);
     await page.setViewportSize({ width: 1600, height: 800 });
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
-    expect(await panel.width()).toBeCloseTo(576, 0);
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
+    expect(await panel.width()).toBeCloseTo(560, 0);
 
     await panel.divider.focus();
     await page.keyboard.press('ArrowLeft');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '592');
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '576');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '544');
     await page.reload();
     await waitForUiState(page, 'project.head', 'ready');
-    await expect(panel.divider).toHaveAttribute('aria-valuenow', '560');
+    await expect(panel.divider).toHaveAttribute('aria-valuenow', '544');
 
     await page.setViewportSize({ width: 400, height: 800 });
     await expect(panel.divider).toHaveCount(0);
