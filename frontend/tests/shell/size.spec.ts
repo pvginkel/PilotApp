@@ -1,10 +1,12 @@
 /**
  * The UI's size: a zoom on the page's root, `--zoom` beside it, its slider under the profile
- * menu's Theme between a small A and a large one. Five steps a thirtieth apart, 97, 100, 103, 107
- * and 110 %, the second until one is picked; a tap on the track and the arrows zoom the page at
- * once, a drag once let go, and the pick is kept in the browser through a reload. At every step
- * the page fills the window, with no scroll and no gap, the sign-in gate's screens too, and a
- * width in `vw` takes the share of the window it takes at 100 %.
+ * menu's Theme between a small A and a large one, and one type scale, the desktop's. Five steps a
+ * thirtieth apart, 97, 100, 103, 107 and 110 %, until one is picked the second off a phone and the
+ * fourth on one, a window that crosses the phone's query taking the other; a tap on the track and
+ * the arrows zoom the page at once, a drag once let go, and the pick is kept in the browser through
+ * a reload, on either side of the query. At every step the page fills the window, with no scroll
+ * and no gap, the sign-in gate's screens too, and a width in `vw` takes the share of the window it
+ * takes at 100 %.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -13,6 +15,9 @@ import { makeUnique } from '../support/helpers';
 
 const STEPS = [29 / 30, 1, 31 / 30, 32 / 30, 33 / 30];
 const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 800 };
+/** The type scale, xs to 2xl. */
+const SCALE = ['12px', '13.5px', '15px', '16px', '17.5px', '20px'];
 
 const zoomOf = async (page: Page) => {
   const [zoom, property] = await page.evaluate(() => [
@@ -23,6 +28,20 @@ const zoomOf = async (page: Page) => {
   expect(Number(zoom)).toBeCloseTo(Number(property), 5);
   return Number(property);
 };
+
+const scaleOf = (page: Page) =>
+  page.evaluate(() => ['xs', 'sm', 'base', 'lg', 'xl', '2xl'].map((size) => getComputedStyle(document.documentElement).getPropertyValue(`--text-${size}`).trim()));
+
+/** The body's size, `--text-base`, in the window's pixels. */
+const bodyInTheWindow = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: absolute; height: var(--text-base)';
+    document.body.append(probe);
+    const { height } = probe.getBoundingClientRect();
+    probe.remove();
+    return height;
+  });
 
 const keptSize = (page: Page) =>
   page.evaluate(() => (JSON.parse(localStorage.getItem('pilot') ?? '{}') as { size?: number }).size ?? null);
@@ -93,6 +112,47 @@ test.describe('The UI’s size', () => {
     expect(await zoomOf(page)).toBeCloseTo(STEPS[3], 6);
     await shell.user.click();
     await expect(shell.size).toHaveValue('3');
+  });
+
+  test('has one type scale, the desktop’s, which a phone takes at 107 % until a step is picked, its body reading 16 px; a window that crosses the phone’s query takes the other default, and a pick stands on either side', async ({
+    page,
+    people,
+    shell,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await people.signIn();
+    await shell.open();
+    await expect(shell.homeTabs).toBeVisible();
+    expect(await zoomOf(page)).toBeCloseTo(STEPS[3], 6);
+    expect(await scaleOf(page)).toEqual(SCALE);
+    expect(await bodyInTheWindow(page)).toBeCloseTo(16, 1);
+
+    await page.setViewportSize(DESKTOP);
+    await expect(shell.topBar).toBeVisible();
+    expect(await zoomOf(page)).toBe(1);
+    expect(await scaleOf(page)).toEqual(SCALE);
+    expect(await bodyInTheWindow(page)).toBeCloseTo(15, 1);
+    await page.setViewportSize(PHONE);
+    await expect(shell.topBar).toHaveCount(0);
+    expect(await zoomOf(page)).toBeCloseTo(STEPS[3], 6);
+    expect(await keptSize(page)).toBeNull();
+
+    // Picked on a phone, a step stands off one, and back on one.
+    await shell.open();
+    await expect(shell.homeTabs).toBeVisible();
+    await shell.user.click();
+    await expect(shell.size).toHaveValue('3');
+    await expect(shell.size).toHaveAttribute('aria-valuetext', '107%');
+    await shell.size.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(shell.size).toHaveAttribute('aria-valuetext', '103%');
+    expect(await keptSize(page)).toBe(2);
+    await page.setViewportSize(DESKTOP);
+    await expect(shell.topBar).toBeVisible();
+    expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
+    await page.setViewportSize(PHONE);
+    await expect(shell.topBar).toHaveCount(0);
+    expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
   });
 
   test('moves its thumb alone under a drag, and zooms the page once it is let go', async ({ page, people, shell }) => {

@@ -18,7 +18,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
-import { setDesktopViewport } from '../support/screen';
+import { PHONE_ZOOM, setDesktopViewport } from '../support/screen';
 import { heardClicks } from '../support/steps';
 
 interface Fixtures {
@@ -62,10 +62,12 @@ async function placed(pop: Locator, button: Locator): Promise<Placed> {
   return pop.evaluate((element, button) => {
     const box = element.getBoundingClientRect();
     const tip = getComputedStyle(element, '::before');
+    // The pointer's place in the popover is the page's, which the page's zoom takes to the window's.
+    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom'));
     return {
       pop: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, middle: box.left + box.width / 2 },
       button,
-      pointer: box.left + element.clientLeft + parseFloat(tip.left) + parseFloat(tip.width) / 2,
+      pointer: box.left + (element.clientLeft + parseFloat(tip.left) + parseFloat(tip.width) / 2) * zoom,
       above: element.classList.contains('above'),
       width: document.documentElement.clientWidth,
     };
@@ -260,7 +262,7 @@ test.describe('The one question on a phone', () => {
     await item.stop.tap();
     await expect(item.stopAsk.cancel).toBeFocused();
     const at = await placed(item.stopAsk.root, item.stop);
-    expect(at.width - at.pop.right).toBeCloseTo(8, 0);
+    expect(at.width - at.pop.right).toBeCloseTo(8 * PHONE_ZOOM, 0);
     expect(at.pointer).toBeCloseTo(at.button.middle, 0);
 
     // The session log's link under the layer.

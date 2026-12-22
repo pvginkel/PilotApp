@@ -27,6 +27,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import type { ProgressStep, Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import type { etaPopParts } from '../support/page-objects/timeline-page';
 
 const TITLE = 'Running slice 049';
@@ -584,7 +585,7 @@ test.describe('The time a running work item still takes, on a phone', () => {
 
     // The head's one line: the badge after the name.
     const [bar, name, headEta] = await Promise.all([projectHead.root, projectHead.name, projectHead.eta].map(box));
-    expect(bar.height).toBe(52);
+    expect(bar.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
     expect(headEta.x).toBeGreaterThanOrEqual(name.x + name.width);
     expect(headEta.y).toBeGreaterThan(bar.y);
     expect(headEta.y + headEta.height).toBeLessThan(bar.y + bar.height);
@@ -596,8 +597,8 @@ test.describe('The time a running work item still takes, on a phone', () => {
     expect(eta.x).toBeCloseTo(head.x, 0);
     expect(await item.work.eta.evaluate((badge) => badge.closest('.work-eta')!.childElementCount)).toBe(1);
 
-    // A press opens the head's: the page's width under the head, 8px in from each side, the title
-    // first, the table whole within it, the long kind wrapping in its row.
+    // A press opens the head's: the page's width under the head, 8px of the page's in from each side,
+    // the title first, the table whole within it, the long kind wrapping in its row.
     await expect(projectHead.etaPop.root).toBeHidden();
     await projectHead.eta.tap();
     await expect(projectHead.etaPop.root).toBeVisible();
@@ -606,8 +607,8 @@ test.describe('The time a running work item still takes, on a phone', () => {
     await expect(cells(projectHead.etaPop.run)).toHaveText(['The run', /^5\d min$/, '1 h 10 min', '1 h 50 min']);
     const fits = async (pop: EtaPop) => {
       const [whole, table, kindCell] = await Promise.all([pop.root, pop.table, pop.steps.locator('th')].map(box));
-      expect(whole.x).toBe(8);
-      expect(whole.width).toBe(PHONE.width - 16);
+      expect(Math.abs(whole.x - 8 * PHONE_ZOOM)).toBeLessThanOrEqual(1);
+      expect(Math.abs(whole.x + whole.width - (PHONE.width - 8 * PHONE_ZOOM))).toBeLessThanOrEqual(1);
       expect(table.x).toBeGreaterThan(whole.x);
       expect(table.x + table.width).toBeLessThan(whole.x + whole.width);
       expect(kindCell.height).toBeGreaterThan(30);
@@ -648,7 +649,7 @@ test.describe('The time a running work item still takes, on a phone', () => {
     await expect(projectHead.eta).toHaveText('—');
   });
 
-  test('at 107 % its figures span the page under the badge as at 100 %, 8 px of the page’s in from each side, the head’s and a work item’s', async ({
+  test('at a step picked, 110 %, its figures span the page under the badge as at the default, 8 px of the page’s in from each side, the head’s and a work item’s', async ({
     page,
     people,
     projects,
@@ -658,8 +659,8 @@ test.describe('The time a running work item still takes, on a phone', () => {
   }) => {
     const kind = makeUnique('code-writer');
     const { project, work } = await running({ people, projects }, [{ kind, seconds: 600 }]);
-    const zoom = 32 / 30;
-    await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 3 })));
+    const zoom = 33 / 30;
+    await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 4 })));
     await timeline.open(project);
     await deploymentSse.ensureConnected();
     const item = timeline.item(work);

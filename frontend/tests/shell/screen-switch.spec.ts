@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitForUiState } from '../support/helpers';
 import { slowNetwork } from '../support/network';
+import { PHONE_ZOOM } from '../support/screen';
 
 const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' ');
 /** A document long enough to be a card on the timeline, whose Open opens it. */
@@ -278,7 +279,8 @@ test.describe('A switch of screens on a phone', () => {
     await expect(shell.home).toBeVisible();
     const bar = (await shell.loading.boundingBox())!;
     const app = (await shell.app.boundingBox())!;
-    expect([bar.x, bar.width, bar.height]).toEqual([0, PHONE.width, 3]);
+    expect([bar.x, bar.width]).toEqual([0, PHONE.width]);
+    expect(bar.height).toBeCloseTo(3 * PHONE_ZOOM, 1);
     expect(bar.y).toBeCloseTo(app.y, 0);
     await expect(projectHead.name).toHaveText(c);
     await expect(shell.loading).toHaveCount(0);

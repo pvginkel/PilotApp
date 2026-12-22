@@ -12,6 +12,7 @@ import type { ProjectHeadPage } from '../../support/page-objects/project-head-pa
 import { cssColour } from '../../support/contrast';
 import { test, expect } from '../../support/fixtures';
 import { makeUnique } from '../../support/helpers';
+import { PHONE_ZOOM } from '../../support/screen';
 import { note, UNATTENDED, step, draftChipAgainstShared, boxOf } from './support';
 
 test.describe('A tight head beside the side panel', () => {
@@ -488,7 +489,7 @@ test.describe('The head on a phone', () => {
     await expect(projectHead.membersMore).toHaveCount(0);
 
     const head = await boxOf(projectHead.root);
-    expect(head.height).toBe(52);
+    expect(head.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
     const parts = [
       shell.homeButton,
       projectHead.name,
@@ -542,7 +543,7 @@ test.describe('The head on a phone', () => {
     await expect(projectHead.membersMore).toHaveAttribute('title', 'Ada Example, Ben Example');
     await expect(projectHead.membersMore).toHaveAccessibleName('2 more: Ada Example, Ben Example');
     const [first, more] = [await boxOf(projectHead.memberAvatars.first()), await boxOf(projectHead.membersMore)];
-    expect(more.x).toBeCloseTo(first.x + first.width - 2, 1);
+    expect(more.x).toBeCloseTo(first.x + first.width - 2 * PHONE_ZOOM, 1);
     expect(more.width).toBe(first.width);
     expect([more.y, more.height]).toEqual([first.y, first.height]);
 
@@ -591,7 +592,7 @@ test.describe('The head on a phone', () => {
     const kept = [shell.homeButton, projectHead.autopilot, projectHead.donut, projectHead.members, projectHead.notesButton, projectHead.menuButton];
     const widths = async () => Promise.all(kept.map(async (locator) => (await boxOf(locator)).width));
     const whole = await widths();
-    expect(whole[0]).toBe(36);
+    expect(whole[0]).toBeCloseTo(36 * PHONE_ZOOM, 1);
     expect(await projectHead.name.evaluate((name) => name.scrollWidth > name.clientWidth)).toBe(true);
     const wide = await boxOf(projectHead.name);
 
@@ -602,7 +603,7 @@ test.describe('The head on a phone', () => {
     expect(await widths()).toEqual(whole);
     const menu = await boxOf(projectHead.menuButton);
     expect(menu.x + menu.width).toBeLessThanOrEqual(rest);
-    expect((await boxOf(projectHead.root)).height).toBe(52);
+    expect((await boxOf(projectHead.root)).height).toBeCloseTo(52 * PHONE_ZOOM, 1);
   });
 
   test('its Draft chip’s word stands a pixel higher in its pill than a shared chip’s, the pill as high', async ({ people, projects, projectHead, timeline }) => {
@@ -628,7 +629,7 @@ test.describe('The head on a phone', () => {
       await expect(projectHead.unattended).toHaveAccessibleName(UNATTENDED);
       await expect(projectHead.unattended).toHaveCSS('color', await cssColour(page, 'hsl(var(--primary))'));
       const head = await boxOf(projectHead.root);
-      expect(head.height).toBe(52);
+      expect(head.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
       const [left, icon, right, menu] = await Promise.all([before, projectHead.unattended, after, projectHead.menuButton].map(boxOf));
       expect(icon.x).toBeGreaterThanOrEqual(left.x + left.width);
       expect(right.x).toBeGreaterThanOrEqual(icon.x + icon.width);
@@ -696,7 +697,7 @@ test.describe('The head on a phone', () => {
       await expect(projectHead.menuButton).toBeVisible();
       await expect(projectHead.notesButton).toBeVisible();
       const head = await boxOf(projectHead.root);
-      expect(head.height).toBe(52);
+      expect(head.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
       const menu = await boxOf(projectHead.menuButton);
       expect(menu.x + menu.width).toBeLessThanOrEqual(390);
       expect(menu.y + menu.height / 2).toBeCloseTo(head.y + head.height / 2, -1);

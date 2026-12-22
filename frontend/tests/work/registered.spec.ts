@@ -27,6 +27,7 @@ import type { Controller } from '../support/controller';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import { clarificationAddress, documentAddress } from '../support/page-objects/overlay-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { addressOf } from '../support/page-objects/timeline-page';
@@ -569,7 +570,7 @@ test.describe('A registered document on a phone', () => {
     expect(strip.x).toBe(head.x);
     expect(strip.width).toBe(head.width);
     expect(stop.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
-    expect(stop.x + stop.width).toBeCloseTo(strip.x + strip.width - 14, 0);
+    expect(stop.x + stop.width).toBeCloseTo(strip.x + strip.width - 14 * PHONE_ZOOM, 0);
     await pass.end();
   });
 });

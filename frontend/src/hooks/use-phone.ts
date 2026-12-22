@@ -11,7 +11,8 @@ import { useSyncExternalStore } from 'react';
 
 const phone = window.matchMedia('(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)');
 
-function subscribe(listener: () => void): () => void {
+/** Calls `listener` whenever a window crosses the query, either way; returns its removal. */
+export function onPhoneChange(listener: () => void): () => void {
   phone.addEventListener('change', listener);
   return () => phone.removeEventListener('change', listener);
 }
@@ -19,5 +20,5 @@ function subscribe(listener: () => void): () => void {
 export const isPhone = (): boolean => phone.matches;
 
 export function usePhone(): boolean {
-  return useSyncExternalStore(subscribe, isPhone);
+  return useSyncExternalStore(onPhoneChange, isPhone);
 }

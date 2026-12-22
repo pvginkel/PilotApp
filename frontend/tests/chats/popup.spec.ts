@@ -16,6 +16,7 @@ import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { EnvPopupPage } from '../support/page-objects/chat-screen-page';
+import { PHONE_ZOOM } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -423,7 +424,7 @@ test.describe('The Environments popup on a phone', () => {
     await expect(popup.title).toHaveCSS('font-size', await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-lg').trim()));
 
     // A row 40 px with no tooltip; the hidden list's Back beside the title.
-    expect((await box(popup.env(id))).height).toBe(40);
+    expect((await box(popup.env(id))).height).toBeCloseTo(40 * PHONE_ZOOM, 1);
     await expect(popup.env(id)).not.toHaveAttribute('title');
     await popup.swap.click();
     await expect(popup.description).toHaveText('hidden');

@@ -9,6 +9,12 @@
 
 import type { Page } from '@playwright/test';
 
+/**
+ * A phone's zoom until a step is picked, 107 % (src/lib/zoom.ts): a length of the page's stands
+ * this many of the window's pixels, in a box and at a pointer.
+ */
+export const PHONE_ZOOM = 32 / 30;
+
 /** A desktop's screen, Desktop Chrome's. */
 const DESKTOP = { screenWidth: 1920, screenHeight: 1080 };
 

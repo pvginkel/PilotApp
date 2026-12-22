@@ -18,6 +18,7 @@ import type { Controller } from '../../support/controller';
 import { slowNetwork } from '../../support/network';
 import { DrawnBar } from '../../support/scroll-bar';
 import { projectAddress, type Projects } from '../../support/projects';
+import { PHONE_ZOOM } from '../../support/screen';
 import { ZONE, clock, text, linkTo, saidAsMarkdown, expectMarkdown, EMPTY, LONG } from './support';
 
 test.use({ timezoneId: ZONE });
@@ -458,7 +459,7 @@ test.describe('The Chat tab on a phone', () => {
     // The composer over its foot, across the column, over the tabs.
     const [composer, tabs] = await Promise.all([chat.composer.boundingBox(), phoneTabs.root.boundingBox()]);
     expect(composer!.x).toBe(0);
-    expect(composer!.width).toBeCloseTo(await chat.body.evaluate((body) => body.clientWidth), 0);
+    expect(composer!.width).toBeCloseTo(side.width, 0);
     expect(composer!.y + composer!.height).toBeCloseTo(side.y + side.height, 0);
     expect(side.y + side.height).toBeCloseTo(tabs!.y, 0);
   });
@@ -512,9 +513,9 @@ test.describe('The Chat tab on a phone', () => {
     await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
     const tall = (await view()).height;
 
-    // The keyboard opens: the page, and the chat's view with it, is 300 px shorter.
+    // The keyboard opens: the page, and the chat's view with it, is 300 px of the window's shorter.
     await page.setViewportSize({ width: 390, height: 544 });
-    await expect.poll(async () => (await view()).height).toBe(tall - 300);
+    await expect.poll(async () => Math.abs((await view()).height - (tall - 300 / PHONE_ZOOM))).toBeLessThanOrEqual(1);
     await expect.poll(async () => (await view()).fromBottom).toBeLessThanOrEqual(1);
     await expect(chat.replyEnds.last()).toBeInViewport({ ratio: 1 });
     // It closes: the view, taller again, is at its end still.
@@ -530,10 +531,10 @@ test.describe('The Chat tab on a phone', () => {
     const before = await view();
     expect(before.fromBottom).toBeGreaterThan(300);
     await page.setViewportSize({ width: 390, height: 544 });
-    await expect.poll(async () => (await view()).height).toBe(tall - 300);
+    await expect.poll(async () => Math.abs((await view()).height - (tall - 300 / PHONE_ZOOM))).toBeLessThanOrEqual(1);
     await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
     const after = await view();
     expect(after.top).toBe(before.top);
-    expect(after.fromBottom).toBe(before.fromBottom + 300);
+    expect(Math.abs(after.fromBottom - (before.fromBottom + 300 / PHONE_ZOOM))).toBeLessThanOrEqual(1);
   });
 });

@@ -20,6 +20,7 @@ import { test, expect } from '../support/fixtures';
 import { pressAsItMoves } from '../support/fleet';
 import { makeUnique, waitTestEvent } from '../support/helpers';
 import { slowNetwork } from '../support/network';
+import { PHONE_ZOOM } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 const SPINNER = '.lucide-loader-circle';
@@ -157,7 +158,7 @@ test.describe("The popup's row buttons", () => {
     await chatScreen.back.click();
     await chatScreen.list.envs.click();
     await expect(popup.root).toBeVisible();
-    await expect.poll(() => width(popup.acts(id))).toBe(32 + 2 + 32);
+    await expect.poll(() => width(popup.acts(id))).toBeCloseTo((32 + 2 + 32) * PHONE_ZOOM, 1);
   });
 
   test('Start on one of yours on the hidden list starts it and takes the view back to the default list; a managed one stays hidden', async ({

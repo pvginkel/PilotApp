@@ -29,6 +29,7 @@ import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { addressOf, attachmentAddress, dotsEndingARow, type TimelinePage } from '../support/page-objects/timeline-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import type { Waits } from '../support/waits';
 import type { components } from '@/lib/api/generated/types';
 
@@ -94,7 +95,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(overlay.root).toHaveCount(0);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(item.root).toHaveClass(/\bflash\b/);
-    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
     await expect(item.root).toHaveAttribute('data-state', 'open');
     await expect(item.block.options).toHaveCount(SHELTERS.length);
     for (const row of [...(await item.block.options.all()), item.block.other]) {
@@ -156,7 +157,7 @@ test.describe('An item’s address on a phone', () => {
     await notices(projects, id);
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
-    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
 
     await item.block.other.tap();
     await expect(item.block.field).toBeFocused();
@@ -194,7 +195,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(pitch.root).toHaveClass(/\bflash\b/);
     await expect(item.settledLine('Q1').root).toHaveCount(0);
     await expect(item.settledLine('D1').root).toHaveCount(1);
-    await expect.poll(() => timeline.topOf(item.settledHead('Q1').root)).toBe(BLOCK_MARGIN);
+    await expect.poll(async () => Math.abs((await timeline.topOf(item.settledHead('Q1').root)) - BLOCK_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
 
     await page.goto(addressOf(id, trip, 'A1'));
     await expect(overlay.document).toBeVisible();
@@ -231,7 +232,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     const item = timeline.item(decision);
     await expect(item.root).toHaveClass(/\bflash\b/);
-    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
     await page.goBack();
     await expect(page).toHaveURL('/');
   });
@@ -431,9 +432,10 @@ test.describe('An item’s head on a phone', () => {
       const [kind, triangle] = await Promise.all([box(item.kind.locator('.icon')), box(item.urgent.locator('.icon'))]);
       // Level with the kind's icon, a whole number of the head's 28 px rows under it where the head wraps.
       const under = triangle.y + triangle.height / 2 - (kind.y + kind.height / 2);
-      expect(Math.abs(under - 28 * Math.round(under / 28))).toBeLessThan(0.1);
-      expect(triangle.height).toBe(13);
-      expect(triangle.width).toBe(13);
+      const row = 28 * PHONE_ZOOM;
+      expect(Math.abs(under - row * Math.round(under / row))).toBeLessThan(0.1);
+      expect(triangle.height).toBeCloseTo(12 * PHONE_ZOOM, 1);
+      expect(triangle.width).toBeCloseTo(12 * PHONE_ZOOM, 1);
     }
   });
 

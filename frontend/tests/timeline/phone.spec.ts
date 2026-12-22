@@ -14,6 +14,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 
 const OPTIONS = 'options:\n  - Dome: up in five minutes, and light enough to carry on the bike\n  - Tunnel\n';
@@ -100,8 +101,8 @@ test.describe('On a phone', () => {
     await expect(answered.locator('.icon')).toBeVisible();
     await expect(answered).toHaveText('Answered');
     const word = (await answered.locator('.chip-label').boundingBox())!;
-    expect(word.width).toBeLessThanOrEqual(1);
-    expect(word.height).toBeLessThanOrEqual(1);
+    expect(word.width).toBeLessThanOrEqual(PHONE_ZOOM);
+    expect(word.height).toBeLessThanOrEqual(PHONE_ZOOM);
   });
 });
 
@@ -123,11 +124,11 @@ test.describe('On a phone’s Chrome', () => {
     await expect(doc.kind).toHaveText('Document · 2');
     await expect(doc.urgent.locator('.icon')).toBeVisible();
     await expect(doc.urgent).toHaveText('Urgent');
-    expect((await doc.urgent.locator('.chip-label').boundingBox())!.width).toBeLessThanOrEqual(1);
+    expect((await doc.urgent.locator('.chip-label').boundingBox())!.width).toBeLessThanOrEqual(PHONE_ZOOM);
     await expect(doc.edited.locator('.avatar')).toBeVisible();
     await expect(doc.edited.locator('.edited-icon')).toBeVisible();
     await expect(doc.edited).toHaveText(/^Edited \d\d:\d\d$/);
-    expect((await doc.edited.locator('.edited-label').boundingBox())!.width).toBeLessThanOrEqual(1);
+    expect((await doc.edited.locator('.edited-label').boundingBox())!.width).toBeLessThanOrEqual(PHONE_ZOOM);
 
     // The link icon and Discuss at the end of its first line take the room that kept a document's
     // head this crowded on one line (F187.2): its last parts wrap.

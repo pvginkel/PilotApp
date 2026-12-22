@@ -35,17 +35,18 @@
 
 /* The tokens index.css does not map to Tailwind colours, and the type scale. */
 @theme {
-  /* The mockup's type scale, six sizes in Tailwind's names, so its text-* classes take them: the
-     phone's here, a pixel down off it (below). base is the body; sm a work item's line, a head's
-     or status line, a section's label and a small button; xs a timestamp, a card id, a divider, a
-     pill; lg to 2xl the titles. Text sized to its shape (an avatar, a count, a key) and mono keep
-     sizes of their own. Tailwind's line heights, ratios, follow the size. */
-  --text-xs: 13px;
-  --text-sm: 14.5px;
-  --text-base: 16px;
-  --text-lg: 17.5px;
-  --text-xl: 19px;
-  --text-2xl: 22px;
+  /* The mockup's type scale, six sizes in Tailwind's names, so its text-* classes take them: one
+     scale, which a phone takes a step up through the page's zoom, the UI's size (src/lib/zoom.ts).
+     base is the body; sm a work item's line, a head's or status line, a section's label and a small
+     button; xs a timestamp, a card id, a divider, a pill; lg to 2xl the titles. Text sized to its
+     shape (an avatar, a count, a key) and mono keep sizes of their own. Tailwind's line heights,
+     ratios, follow the size. */
+  --text-xs: 12px;
+  --text-sm: 13.5px;
+  --text-base: 15px;
+  --text-lg: 16px;
+  --text-xl: 17.5px;
+  --text-2xl: 20px;
 
   --color-primary-strong: hsl(var(--primary-strong));
   --color-primary-edge: hsl(var(--primary-edge));
@@ -92,18 +93,6 @@
    app's frame divides it by the zoom to fill the window. */
 @utility h-window {
   height: calc(100dvh / var(--zoom));
-}
-
-/* Off a phone, the scale a pixel down. */
-@media not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px)) {
-  :root {
-    --text-xs: 12px;
-    --text-sm: 13.5px;
-    --text-base: 15px;
-    --text-lg: 16px;
-    --text-xl: 17.5px;
-    --text-2xl: 20px;
-  }
 }
 
 /* The mockup's light tokens: the template's, with a soft blue as the primary colour. */

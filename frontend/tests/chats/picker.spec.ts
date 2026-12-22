@@ -17,6 +17,7 @@ import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { EnvPickerPage } from '../support/page-objects/chat-screen-page';
+import { PHONE_ZOOM } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -442,7 +443,7 @@ test.describe("A new chat's page on a phone", () => {
     await expect(chatScreen.back).toBeVisible();
     const column = await box(chatScreen.chat.root.getByTestId('chat'));
     const frame = await box(chatScreen.picker.root);
-    expect(Math.abs(frame.width - (column.width - 24))).toBeLessThan(1);
+    expect(Math.abs(frame.width - (column.width - 24 * PHONE_ZOOM))).toBeLessThan(1);
     expect(frame.y).toBeGreaterThan((await box(chatScreen.head)).y);
     await expect(chatScreen.picker.back).toHaveCount(0);
     expect(await box(chatScreen.conversation)).toEqual(await box(chatScreen.root));

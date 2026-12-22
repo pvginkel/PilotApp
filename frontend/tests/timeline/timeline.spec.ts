@@ -10,6 +10,7 @@
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { projectAddress, type Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import type { components } from '@/lib/api/generated/types';
 
 type TimelineItem = components['schemas']['TimelineSchema.1fdd8ae.TimelineItemSchema'];
@@ -409,15 +410,18 @@ test.describe('On a phone', () => {
       const [row, cut] = [element.getBoundingClientRect(), element.querySelector('.name')!.getBoundingClientRect()];
       const line = (pseudo: string) => {
         const { width, height, backgroundColor } = getComputedStyle(element, pseudo);
-        return { width, height, drawn: backgroundColor !== 'rgba(0, 0, 0, 0)' };
+        return { width: parseFloat(width), height: parseFloat(height), drawn: backgroundColor !== 'rgba(0, 0, 0, 0)' };
       };
       return { before: line('::before'), after: line('::after'), left: cut.left - row.left, right: row.right - cut.right };
     });
-    expect(lines.before).toEqual({ width: '24px', height: '1px', drawn: true });
+    // 24 by 1 px, as the page draws them at its zoom.
+    expect(lines.before.width).toBeCloseTo(24, 1);
+    expect(lines.before.height).toBeCloseTo(1, 1);
+    expect(lines.before.drawn).toBe(true);
     expect(lines.after).toEqual(lines.before);
     // Each line and its gap beside the name.
-    expect(lines.left).toBeCloseTo(36, 0);
-    expect(lines.right).toBeCloseTo(36, 0);
+    expect(lines.left).toBeCloseTo(36 * PHONE_ZOOM, 0);
+    expect(lines.right).toBeCloseTo(36 * PHONE_ZOOM, 0);
     expect(await divider.evaluate((element) => getComputedStyle(element).fontFamily === getComputedStyle(document.body).fontFamily)).toBe(true);
     await expect(divider).not.toHaveCSS('font-family', /monospace/);
     expect(await timeline.root.evaluate((feed) => feed.scrollWidth - feed.clientWidth)).toBeLessThanOrEqual(0);

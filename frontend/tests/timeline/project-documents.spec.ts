@@ -734,7 +734,7 @@ test.describe('On a phone', () => {
     const end = await overlay.body.evaluate((body) => body.scrollHeight - body.clientHeight);
     expect(end).toBeGreaterThan(0);
     expect(end).toBeLessThan(read);
-    await expect.poll(() => overlay.scrollTop()).toBe(end);
+    await expect.poll(() => overlay.scrollTop()).toBeCloseTo(end, 0);
   });
 
   test('the Documents tab lists the handbook by its title right under the project document, opening it as a view, the whole screen with no maximize or cross; neither the head nor the project’s menu has it, nor a draft’s Documents', async ({

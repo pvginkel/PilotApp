@@ -78,10 +78,12 @@ async function whyLook(stepRow: Locator) {
     const why = element.querySelector('.why')!;
     const [own, under] = [title.getBoundingClientRect(), why.getBoundingClientRect()];
     const [titleStyle, whyStyle] = [getComputedStyle(title), getComputedStyle(why)];
+    // A line's height is the page's, which its zoom takes to the window's, the boxes'.
+    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom'));
     return {
-      under: under.top - own.top - parseFloat(titleStyle.lineHeight),
+      under: under.top - own.top - parseFloat(titleStyle.lineHeight) * zoom,
       left: under.left - own.left,
-      lines: Math.round(under.height / parseFloat(whyStyle.lineHeight)),
+      lines: Math.round(under.height / (parseFloat(whyStyle.lineHeight) * zoom)),
       size: parseFloat(whyStyle.fontSize),
       labelSize: parseFloat(titleStyle.fontSize),
       weight: whyStyle.fontWeight,

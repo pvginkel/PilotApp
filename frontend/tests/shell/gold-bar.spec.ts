@@ -17,6 +17,7 @@ import { test, expect } from '../support/fixtures';
 import { coloursOf, hue } from '../support/contrast';
 import { makeUnique, waitForUiState } from '../support/helpers';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
+import { PHONE_ZOOM } from '../support/screen';
 import { ShellPage } from '../support/page-objects/shell-page';
 import { TICKS_MS } from '../support/store-update';
 
@@ -313,8 +314,8 @@ test.describe('The gold bar', () => {
     };
     for (const box of await lineBoxes()) {
       expect(box).toMatchObject({ x: 0, width: PHONE.width });
-      // The words' one line, the line's 8px above and under it and its rule.
-      expect(box.height).toBeCloseTo(oneLine + 17, 0);
+      // The words' one line, the line's 8px above and under it and its rule, at the phone's zoom.
+      expect(box.height).toBeCloseTo((oneLine + 17) * PHONE_ZOOM, 0);
     }
     const [first, second] = await lineBoxes();
     expect(second.y).toBeCloseTo(first.y + first.height, 0);

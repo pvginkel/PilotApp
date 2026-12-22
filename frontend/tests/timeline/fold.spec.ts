@@ -13,6 +13,7 @@ import type { FormTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
 import { ITEM_MARGIN } from '../support/landing';
+import { PHONE_ZOOM } from '../support/screen';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
@@ -363,7 +364,7 @@ test.describe('An open item’s fold on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(item.root).toHaveAttribute('data-folded', 'true');
     await expect(item.root).toHaveClass(/\bflash\b/);
-    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
     expect((await projects.item(id, decision)).folded).toBe(true);
   });
 });

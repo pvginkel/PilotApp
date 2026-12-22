@@ -39,6 +39,7 @@ import type { ChatPage } from '../support/page-objects/chat-page';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import type { Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import type { FormTestEvent } from '@/lib/test/test-events';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
@@ -133,22 +134,25 @@ async function expectReady(page: Page, definitionChat: ChatPage) {
   await expect(definitionChat.lines.last()).toHaveAttribute('data-testid', 'project.create-ready');
   await expect(definitionChat.body.getByTestId('project.create-ready')).toHaveCount(1);
   await expect(definitionChat.createReady).toHaveCSS('border-top-style', 'solid');
-  await expect(definitionChat.createReady).toHaveCSS('border-top-width', '1px');
-  const { muted, small } = await page.evaluate(() => {
+  // A pixel's border as the page draws one at its zoom.
+  const { hairline, muted, small } = await page.evaluate(() => {
     const probe = document.createElement('span');
     probe.style.color = 'hsl(var(--muted-foreground))';
+    probe.style.border = '1px solid';
     document.body.append(probe);
-    const color = getComputedStyle(probe).color;
+    const { borderTopWidth, color } = getComputedStyle(probe);
     probe.remove();
-    return { muted: color, small: getComputedStyle(document.documentElement).getPropertyValue('--text-sm').trim() };
+    return { hairline: borderTopWidth, muted: color, small: getComputedStyle(document.documentElement).getPropertyValue('--text-sm').trim() };
   });
+  await expect(definitionChat.createReady).toHaveCSS('border-top-width', hairline);
   await expect(definitionChat.createLine).toHaveCSS('color', muted);
   await expect(definitionChat.createLine).toHaveCSS('font-size', small);
   const { box, button, line, column } = await boxes(definitionChat);
   expect(Math.abs(box.x + box.width / 2 - (column.x + column.width / 2))).toBeLessThan(1);
-  // As wide as what it holds: its padding around the button and the line, and no more.
+  // As wide as what it holds: its padding around the button and the line, and no more, at the page's zoom.
   const held = Math.max(button.x + button.width, line.x + line.width) - Math.min(button.x, line.x);
-  expect(box.width).toBeLessThan(held + 40);
+  const zoom = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')));
+  expect(box.width).toBeLessThan(held + 40 * zoom);
   expect(box.width).toBeLessThan(column.width);
 }
 
@@ -918,7 +922,7 @@ test.describe('The pause at Create', () => {
     await expect.poll(async () => {
       const now = await readyBoxes(timeline);
       return now.feed.y + now.feed.height - (now.box.y + now.box.height);
-    }).toBeCloseTo(12, 0);
+    }).toBeCloseTo(12 * PHONE_ZOOM, 0);
     const phone = await readyBoxes(timeline);
     expect(phone.button.y + phone.button.height).toBeLessThanOrEqual(phone.line.y);
     await timeline.root.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
@@ -926,6 +930,6 @@ test.describe('The pause at Create', () => {
     ({ box, feed } = await readyBoxes(timeline));
     under = (await last.root.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(under.y + under.height);
-    expect(Math.abs(feed.y + feed.height - (box.y + box.height) - 12)).toBeLessThan(1.5);
+    expect(Math.abs(feed.y + feed.height - (box.y + box.height) - 12 * PHONE_ZOOM)).toBeLessThan(1.5);
   });
 });

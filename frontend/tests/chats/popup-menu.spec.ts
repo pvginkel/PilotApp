@@ -17,6 +17,7 @@ import { askOf } from '../support/ask';
 import { test, expect } from '../support/fixtures';
 import { pressAsItMoves } from '../support/fleet';
 import { makeUnique, waitTestEvent } from '../support/helpers';
+import { PHONE_ZOOM } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 const TEXTS = {
@@ -441,8 +442,8 @@ test.describe("The popup's row menu", () => {
     await name(first).click();
     await expect(popup.menu).toBeVisible();
     const [row, menu] = [await box(popup.env(first)), await box(popup.menu)];
-    expect(menu.right).toBe(Math.min(row.right, PHONE.width - 8));
-    expectPlaced(page, menu, row, 4);
+    expect(Math.abs(menu.right - Math.min(row.right, PHONE.width - 8 * PHONE_ZOOM))).toBeLessThanOrEqual(1);
+    expectPlaced(page, menu, row, 4 * PHONE_ZOOM);
     await expect(popup.env(first)).toHaveClass(/\bmenu-on\b/);
 
     await name(second).click();

@@ -19,6 +19,7 @@ import type { Controller } from '../support/controller';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import { projectAddress, type DebriefEntry, type Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import { debriefAddress, fullDebriefAddress, type DebriefPage } from '../support/page-objects/debrief-page';
 
 const TITLE = 'Surveying the stylesheets';
@@ -311,7 +312,7 @@ test.describe('On a phone, the full debrief', () => {
     expect(table!.x + table!.width).toBeLessThanOrEqual(body!.x + body!.width);
     expect(await debrief.rowNames.nth(1).evaluate((name) => name.scrollWidth > name.clientWidth)).toBe(true);
     await debrief.rows.nth(1).tap();
-    await expect.poll(() => offsetIn(debrief, debrief.sections.nth(1))).toBeCloseTo(8, 0);
+    await expect.poll(async () => Math.abs((await offsetIn(debrief, debrief.sections.nth(1))) - 8 * PHONE_ZOOM)).toBeLessThanOrEqual(1);
 
     await debrief.back.tap();
     await expect(page).toHaveURL(debriefAddress(project, work));

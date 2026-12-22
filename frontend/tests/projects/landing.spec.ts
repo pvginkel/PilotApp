@@ -24,7 +24,7 @@ import type { LinkReads } from '../support/link-reads';
 import type { OverlayPage } from '../support/page-objects/overlay-page';
 import { attachmentAddress, addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile, type Projects } from '../support/projects';
-import { setDesktopViewport } from '../support/screen';
+import { PHONE_ZOOM, setDesktopViewport } from '../support/screen';
 
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const NOTICE = 'A notice that takes\n\na few lines\n\nof the timeline.\n';
@@ -77,7 +77,7 @@ async function keptAsTheBarTakesItsLink(
   await timeline.item(notice).attachment(map!).click();
   await expect(overlay.attachment.root).toContainText('Paragraph 80 of the map.');
   await overlay.body.evaluate((body) => body.scrollTo({ top: 300 }));
-  await expect.poll(() => overlay.scrollTop()).toBe(300);
+  await expect.poll(() => overlay.scrollTop()).toBeCloseTo(300, 0);
   await overlay.discuss.focus();
   const body = await overlay.body.elementHandle();
   await expect(page).toHaveURL(attachmentAddress(id, notice, map!));
@@ -87,7 +87,7 @@ async function keptAsTheBarTakesItsLink(
   await drawn;
   await expect(page).toHaveURL(link);
   expect(await overlay.body.evaluate((shown, held) => shown === held, body)).toBe(true);
-  expect(await overlay.scrollTop()).toBe(300);
+  expect(await overlay.scrollTop()).toBeCloseTo(300, 0);
   await expect(overlay.discuss).toBeFocused();
 }
 
@@ -532,7 +532,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(overlay.root).toHaveCount(0);
     await expect(item.root).toHaveClass(/\bflash\b/);
-    await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+    await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
     await expect(page).toHaveURL(`${projectAddress(id)}/items/${seq}-which-tent`);
 
     const link = `${projectAddress(id)}/attachments/${attachments[0]!.batch}/tent-notes.md`;
@@ -608,7 +608,7 @@ test.describe('A link of Pilot’s on a phone', () => {
       if (press > 0) await scrolledAway(timeline, item.root);
       await references.first().tap();
       await expect(item.root).toHaveClass(/\bflash\b/);
-      await expect.poll(() => timeline.topOf(item.root)).toBe(ITEM_MARGIN);
+      await expect.poll(async () => Math.abs((await timeline.topOf(item.root)) - ITEM_MARGIN * PHONE_ZOOM)).toBeLessThanOrEqual(1);
       await expect(page).toHaveURL(link);
     }
 

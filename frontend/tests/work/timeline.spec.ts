@@ -22,6 +22,7 @@ import { makeUnique } from '../support/helpers';
 import { heightOf, iconOf } from '../support/lines';
 import type { People } from '../support/people';
 import { projectAddress, slugOf, type Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 import { debriefAddress } from '../support/page-objects/debrief-page';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
 import { modelTurns } from '../support/controller';
@@ -461,7 +462,7 @@ test.describe('An open work item on a phone', () => {
     expect(Math.abs((await middle(icon.locator('svg'))) - kind)).toBeLessThan(1);
     // The pulse stands 8px from the chip, as off a phone.
     const [box, dot] = await Promise.all([chip.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
-    expect(dot!.x - (box!.x + box!.width)).toBeCloseTo(8, 0);
+    expect(dot!.x - (box!.x + box!.width)).toBeCloseTo(8 * PHONE_ZOOM, 0);
 
     await expect(popover).toHaveCount(0);
     await icon.click();
@@ -513,7 +514,7 @@ test.describe('An open work item on a phone', () => {
     const cue = (await item.work.cue.boundingBox())!;
     expect((await item.work.detail.boundingBox())!.y).toBeGreaterThanOrEqual(cue.y + cue.height - 1);
     const textAt = await item.work.detail.evaluate(
-      (element) => element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft),
+      (element) => element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft) * Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')),
     );
     expect(Math.abs(textAt - (await phase.boundingBox())!.x)).toBeLessThan(1);
 

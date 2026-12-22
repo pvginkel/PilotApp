@@ -10,6 +10,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique, makeUniqueToken } from '../support/helpers';
 import { ITEM_MARGIN } from '../support/landing';
 import type { Projects } from '../support/projects';
+import { PHONE_ZOOM } from '../support/screen';
 
 const QUESTION = '```question id=Q1\n```\n';
 const URGENT_QUESTION = `---\nurgent: true\n---\n\n${QUESTION}`;
@@ -213,7 +214,7 @@ test.describe('An urgent item’s banner on a phone', () => {
     expect(show.x - (more!.x + more!.width)).toBeGreaterThanOrEqual(16);
     expect(show.x + show.width).toBeLessThan(whole.x + whole.width);
     // The word is a screen reader's alone, and the title takes more of the banner than everything else in it.
-    expect((await banner.getByText('Urgent', { exact: true }).boundingBox())!.width).toBeLessThanOrEqual(1);
+    expect((await banner.getByText('Urgent', { exact: true }).boundingBox())!.width).toBeLessThanOrEqual(PHONE_ZOOM);
     expect(cut.width).toBeGreaterThan(whole.width / 2);
   });
 });

@@ -24,7 +24,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { ShellPage } from '../support/page-objects/shell-page';
 import { projectAddress } from '../support/projects';
-import { setDesktopViewport } from '../support/screen';
+import { PHONE_ZOOM, setDesktopViewport } from '../support/screen';
 
 const PHONE = { width: 390, height: 844 };
 /** The top bar's blue, #568ed2, as the browser computes it. */
@@ -42,12 +42,14 @@ function colourOf(page: Page, colour: string): Promise<string> {
   }, colour);
 }
 
-/** The project list's head at base size and its plus's and menu's icons at 16px. */
-async function expectListHead(head: Locator, base: string): Promise<void> {
-  await expect(head).toHaveCSS('font-size', base);
+/** The project list's head at base size, the one scale's 15px on a phone too, and its plus's and menu's icons at 16px. */
+async function expectListHead(head: Locator): Promise<void> {
+  await expect(head).toHaveCSS('font-size', '15px');
+  // 16px as the page draws it at its zoom.
   for (const icon of await head.locator('.btn-icon svg.icon').all()) {
-    await expect(icon).toHaveCSS('width', '16px');
-    await expect(icon).toHaveCSS('height', '16px');
+    const { width, height } = await icon.evaluate((svg) => getComputedStyle(svg));
+    expect(parseFloat(width)).toBeCloseTo(16, 1);
+    expect(parseFloat(height)).toBeCloseTo(16, 1);
   }
   await expect(head.locator('.btn-icon svg.icon')).toHaveCount(2);
 }
@@ -106,8 +108,7 @@ test.describe('The frame off a phone', () => {
     expect(centre.x).toBeGreaterThanOrEqual(side.x + side.width);
     expect(await shell.browserBarColour()).toBe(TOP_BAR_COLOUR);
 
-    // The scale a pixel down off a phone: base is 15px.
-    await expectListHead(projectList.head, '15px');
+    await expectListHead(projectList.head);
   });
 });
 
@@ -297,7 +298,7 @@ test.describe('The frame on a phone', () => {
     expect(first).toBe('shell.home-button');
     const inHead = (await shell.homeButton.boundingBox())!;
     expect(inHead.x + inHead.width).toBeLessThanOrEqual((await projectHead.name.boundingBox())!.x);
-    expect(inHead.width).toBe(36);
+    expect(inHead.width).toBeCloseTo(36 * PHONE_ZOOM, 1);
 
     await shell.open('/profile');
     await expect(profile.root).toBeVisible();
@@ -319,13 +320,14 @@ test.describe('The frame on a phone', () => {
     await shell.open('/');
     await expect(shell.home).toBeVisible();
 
-    expect(await shell.homeHead.boundingBox()).toMatchObject({ x: 0, y: 0, width: PHONE.width, height: 52 });
+    expect(await shell.homeHead.boundingBox()).toMatchObject({ x: 0, y: 0, width: PHONE.width });
+    expect((await shell.homeHead.boundingBox())!.height).toBeCloseTo(52 * PHONE_ZOOM, 1);
     await expect(shell.homeHead).toHaveCSS('background-color', await colourOf(page, 'hsl(var(--primary))'));
     await expect(shell.homeBrand).toHaveText('Pilot');
     await expect(shell.homeBrand).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(shell.homeBrand.locator('img.logo')).toHaveAttribute('src', '/logo.png');
     await expect(shell.avatar).toHaveText('AE');
-    await expectListHead(projectList.head, '16px');
+    await expectListHead(projectList.head);
 
     await shell.user.click();
     await expect(shell.profileName).toHaveText('Ada Example');

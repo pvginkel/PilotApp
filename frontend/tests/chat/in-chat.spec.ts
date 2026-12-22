@@ -12,6 +12,7 @@ import { test, expect } from '../support/fixtures';
 import type { Chats } from '../support/chats';
 import type { Controller } from '../support/controller';
 import { makeUnique } from '../support/helpers';
+import { PHONE_ZOOM } from '../support/screen';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '4c8e1a72-9d3b-4f60-a5e2-7b1d6c9f0e34';
@@ -175,8 +176,8 @@ test.describe('In the chat on a phone', () => {
     await expect(stove.answered.locator('.icon')).toBeVisible();
     for (const word of [stove.inChat.locator('.in-chat-label'), stove.answered.locator('.chip-label')]) {
       const box = (await word.boundingBox())!;
-      expect(box.width).toBeLessThanOrEqual(1);
-      expect(box.height).toBeLessThanOrEqual(1);
+      expect(box.width).toBeLessThanOrEqual(PHONE_ZOOM);
+      expect(box.height).toBeLessThanOrEqual(PHONE_ZOOM);
     }
     await expect(stove.discuss).toBeVisible();
     const [head, discuss] = await Promise.all([stove.head.boundingBox(), stove.discuss.boundingBox()]);
