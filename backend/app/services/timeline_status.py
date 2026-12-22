@@ -77,10 +77,12 @@ the week's first: none once both lifted (decision 66)."""
 
 @dataclass(frozen=True)
 class Badge:
-    """The items waiting on a person in one project, and whether one is urgent."""
+    """The items waiting on a person in one project, whether one is urgent,
+    and how many of them are folded on the timeline (F1.4, F12.3)."""
 
     count: int
     urgent: bool
+    folded: int
 
 
 def waiting_on(person: User | None, reading: Reading) -> ColumnElement[bool]:

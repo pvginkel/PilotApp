@@ -41,6 +41,9 @@
   .pin-banner .more { flex: none; font-size: var(--text-sm); font-weight: 600; }
   .pin-banner .go { flex: none; margin-left: 6px; font-size: var(--text-sm); }
   .open-above { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); box-shadow: var(--shadow-md); }
+  /* While the project's badge is a ring, the chip is a plain button in the muted colour (F11). */
+  .open-above.muted { color: hsl(var(--muted-foreground)); }
+  .open-above.muted:is(:hover, .asking):not(:disabled) { color: hsl(var(--foreground)); }
 
   /* ---- Dividers ------------------------------------------------------------------------- */
 

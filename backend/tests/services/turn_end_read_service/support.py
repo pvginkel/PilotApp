@@ -158,6 +158,25 @@ def _jobs_after(db: DbSession, run: models.Session) -> list[str]:
     )
 
 
+def _pass_ends(db: DbSession, container: ServiceContainer, job: Item) -> None:
+    """The job `job`, the pass after a run's turn, ended well: its work item
+    done and its end's hook run."""
+    container.record_service().work_done(job.id, datetime.now(UTC))
+    container.clarification_service().pass_ended(db.get_one(models.Session, job.id))
+
+
+def _job_after(db: DbSession, run: models.Session) -> Item:
+    """The job placed after the run's turn."""
+    return db.scalars(
+        select(Item)
+        .join(Work, Work.id == Item.id)
+        .where(
+            Work.trigger_code == WorkTrigger.WORKER_TURN_ENDED,
+            Work.trigger_item_id == run.id,
+        )
+    ).one()
+
+
 def _place(item: Item, path: str) -> str:
     """A registered document's place, as a title names it (DB Item sample)."""
     return f"{path.rsplit('/', 1)[0]}/{item.seq}"

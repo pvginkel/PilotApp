@@ -267,7 +267,7 @@ class ProjectService(StandingLayer):
                 ),
                 member=project.id in memberships,
                 progress=progress[project.id],
-                badge=badges.get(project.id, Badge(0, False)),
+                badge=badges.get(project.id, Badge(0, False, 0)),
             )
             for project in projects
         ]

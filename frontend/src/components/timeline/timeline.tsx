@@ -9,7 +9,8 @@
  * The first open urgent item that is not Pilot's has a banner pinned to the top, whose Show goes to
  * the item and flashes it, with "+<n>" for the other such items; a finished project's has none
  * (F10.2). While items that can be acted on (use-timeline.ts `isActionable`) are scrolled out
- * above, a chip under the banner counts them and scrolls to the nearest (F11). A finished project's timeline ends in
+ * above, a chip under the banner counts them and scrolls to the nearest, muted while the project's
+ * badge is a ring (F11, F1.4). A finished project's timeline ends in
  * "Finished · <stamp>", every item but the opening done by Finish (F5.3), and under it the archive
  * question its latest finish put, open or as its done line (F5.6). Each conversation with Pilot
  * stands among the rows where it opened, never moving, and one opened after a finish under the
@@ -50,9 +51,11 @@ import { placedOf, rowsOf, type Row } from '@/components/timeline/rows';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
 import { GONE, useSayGone } from '@/hooks/use-landing';
 import { useOwnGrowth } from '@/hooks/use-own-growth';
+import { useBadgeRing } from '@/hooks/use-projects';
 import { useReached } from '@/hooks/use-reached';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
 import { smoothly } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 import { cssPx, pageZoom } from '@/lib/zoom';
 
 /** How far from the end, in pixels, still reads as at the end. */
@@ -92,6 +95,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   const { fresh, flashing, flashed, flash } = useFresh(drawn);
   const sayGone = useSayGone();
   const folds = useTimelineFolds(projectId);
+  const muted = useBadgeRing(projectId);
   const sections = useSections(address === null || address.block === null ? null : blockKey(address.item, address.block));
   const feed = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -222,9 +226,10 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
           {above.length > 0 && (
             <button
               type="button"
-              className="btn btn-soft btn-sm open-above"
+              className={cn('btn btn-sm open-above', muted ? 'muted' : 'btn-soft')}
               onClick={() => scrollTo(articleOf(above[above.length - 1])!)}
               data-testid="timeline.open-above"
+              data-muted={muted}
             >
               <ArrowUp className="icon" aria-hidden="true" />
               {above.length} open above

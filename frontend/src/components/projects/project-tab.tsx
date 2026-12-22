@@ -3,8 +3,8 @@
  * name its tooltip, and under it its status line, a step smaller, at most two lines; it names no
  * ticket. It opens the project at its own address, which off a phone moves on to the tab it was
  * left on (F1.6). Its status icon before its name, the pause (F1.3, F141); at the name line's end
- * the badge counting the items waiting on the person, orange when one of them is urgent (F1.4),
- * then the plan's donut, none on a draft or on a plan with no steps, the badge first so that the
+ * the badge counting the items waiting on the person, orange when one of them is urgent, and a blue
+ * ring while the only one it counts is folded on the timeline (F1.4, F12.3), then the plan's donut, none on a draft or on a plan with no steps, the badge first so that the
  * donut keeps its place as the badge comes and goes (the mockup's "The plan's donut on a project's
  * tile"). It stands on Chat's list's grid (F175.7; projects.css). The tab of the project on screen,
  * at its own address or an item's under it, is the current page's, and it takes the place of the
@@ -23,7 +23,7 @@ import { Time } from '@/components/shared/time';
 import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
-import type { ProjectTab as Project } from '@/hooks/use-projects';
+import { isRing, type ProjectTab as Project } from '@/hooks/use-projects';
 import { projectStatusLine } from '@/lib/utils/status-labels';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +35,7 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
   const name = project.name ?? 'New project';
   const { badge, progress } = project;
   const ring = project.state !== 'draft' && progress.total > 0;
+  const ringed = isRing(badge);
   return (
     <Link
       to="/projects/$address"
@@ -54,10 +55,11 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
           <span className="tab-marks" data-testid="projects.tab.marks">
             {badge.count > 0 && (
               <span
-                className={cn('count-badge', badge.urgent && 'urgent')}
+                className={cn('count-badge', ringed ? 'ringed' : badge.urgent && 'urgent')}
                 title={`${badge.count} waiting on you`}
                 data-testid="projects.tab.badge"
                 data-urgent={badge.urgent}
+                data-ring={ringed}
               >
                 {badge.count}
               </span>

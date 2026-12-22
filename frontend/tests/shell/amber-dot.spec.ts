@@ -3,7 +3,8 @@
  * (F1.4), a dot in the badge's tint on the icon's corner, on a phone on every arrow to the home, a
  * project's head's, a new project's and the profile page's, and at the narrow width on the top
  * bar's drawer toggle. It comes with the first tinted badge, in any project, and goes with the
- * last, without a reload; a badge that is not tinted brings none.
+ * last, without a reload; a badge that is not tinted brings none, a ring among them, blue though its
+ * item is urgent.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -106,7 +107,20 @@ test.describe('The amber dot', () => {
       try {
         await timeline.open(calm);
         await expect(shell.drawerToggle).toBeVisible();
-        await expectDotFollowsTint(page, deploymentSse, shell.drawerToggle.getByTestId('shell.drawer-toggle.dot'), { projects, calm, other });
+        const dot = shell.drawerToggle.getByTestId('shell.drawer-toggle.dot');
+        await expectDotFollowsTint(page, deploymentSse, dot, { projects, calm, other });
+
+        // The only item a badge counts folded, the badge is a blue ring, urgent or not (F1.4).
+        const gale = await projects.place(other, { kind: 'question', title: 'Gale coming?', text: URGENT });
+        await expect(dot).toBeVisible();
+        await timeline.open(other);
+        const item = timeline.item(gale);
+        await item.kind.click();
+        await expect(item.root).toHaveAttribute('data-folded', 'true');
+        await expect(dot).toHaveCount(0);
+        await item.root.click();
+        await expect(item.root).toHaveAttribute('data-folded', 'false');
+        await expect(dot).toBeVisible();
       } finally {
         await projects.bringBack(archived);
       }

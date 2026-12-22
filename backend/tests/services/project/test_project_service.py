@@ -232,7 +232,7 @@ class TestTabs:
             "The first menus",
         )
         assert (tab.status, tab.member, tab.finished_at) == (None, False, None)
-        assert tab.badge == Badge(0, False)
+        assert tab.badge == Badge(0, False, 0)
         assert [
             listed.project.name
             for listed in container.project_service().tabs(ADA, archived=False)
@@ -356,8 +356,8 @@ class TestTabs:
         tabs = container.project_service().tabs(ADA, archived=False)
 
         assert {tab.project.id: tab.badge for tab in tabs} == {
-            waiting.id: Badge(1, True),
-            quiet.id: Badge(0, False),
+            waiting.id: Badge(1, True, 0),
+            quiet.id: Badge(0, False, 0),
         }
 
     def test_a_tab_has_the_projects_status_read_from_the_record(

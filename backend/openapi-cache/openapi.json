@@ -19518,6 +19518,14 @@
             "title": "Count",
             "type": "integer"
           },
+          "folded": {
+            "description": "How many of them are folded on the timeline: while it counts one and that one is folded, the badge is a ring",
+            "examples": [
+              0
+            ],
+            "title": "Folded",
+            "type": "integer"
+          },
           "urgent": {
             "description": "Whether one of them is urgent",
             "title": "Urgent",
@@ -19526,7 +19534,8 @@
         },
         "required": [
           "count",
-          "urgent"
+          "urgent",
+          "folded"
         ],
         "title": "BadgeSchema",
         "type": "object"

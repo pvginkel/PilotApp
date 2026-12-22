@@ -220,7 +220,11 @@ def list_projects(
                 status=tab.status,
                 member=tab.member,
                 progress=_progress(tab.progress),
-                badge=BadgeSchema(count=tab.badge.count, urgent=tab.badge.urgent),
+                badge=BadgeSchema(
+                    count=tab.badge.count,
+                    urgent=tab.badge.urgent,
+                    folded=tab.badge.folded,
+                ),
             )
             for tab in project_service.tabs(caller(), query.archived)
         ]

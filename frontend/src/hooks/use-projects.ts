@@ -25,13 +25,32 @@ export function useArchivedProjects() {
   return useProjects(true, 'projects.archived');
 }
 
+type Badge = ProjectTab['badge'];
+
+/** Whether a tile's badge is a ring: the only item it counts folded on the timeline (F1.4, F12.3). */
+export const isRing = (badge: Badge): boolean => badge.count === 1 && badge.folded === 1;
+
+/** Whether a tile's badge is tinted: one of its items urgent, and the badge no ring, which is blue (F1.4). */
+const isTinted = (badge: Badge): boolean => badge.urgent && !isRing(badge);
+
 /**
  * Whether any project's tile in the list has its badge tinted (F1.4), from the list's own read: the
  * amber dot on the way back to the list (F98.7).
  */
 export function useListTinted(): boolean {
   const { data } = useGetProjects({ query: { archived: false } }, { refetchOnWindowFocus: 'always' });
-  return data?.projects.some(({ badge }) => badge.count > 0 && badge.urgent) ?? false;
+  return data?.projects.some(({ badge }) => isTinted(badge)) ?? false;
+}
+
+/**
+ * Whether the project's badge is a ring, from the read of the list its tile stands in, the archived
+ * projects' for an archived one: the timeline's "N open above" is muted then (F11).
+ */
+export function useBadgeRing(projectId: string): boolean {
+  const archived = useArchived(projectId);
+  const { data } = useGetProjects({ query: { archived } }, { refetchOnWindowFocus: 'always' });
+  const tab = data?.projects.find((project) => project.id === projectId);
+  return tab !== undefined && isRing(tab.badge);
 }
 
 interface Groups {

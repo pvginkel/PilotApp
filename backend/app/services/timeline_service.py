@@ -147,17 +147,21 @@ class TimelineService(ReadsLayer):
         self, person: User | None, project_ids: Iterable[uuid.UUID], reading: Reading
     ) -> dict[uuid.UUID, Badge]:
         """Each project's badge for `person` (F1.4), Pilot's items as
-        `reading` reads them; a project nothing waits on is left out."""
+        `reading` reads them, with the ones folded among them (F12.3); a
+        project nothing waits on is left out."""
         rows = self.db.execute(
             select(
                 Item.project_id,
                 func.count().label("waiting"),
                 func.bool_or(Item.urgent).label("urgent"),
+                func.count().filter(Item.folded).label("folded"),
             )
             .where(Item.project_id.in_(list(project_ids)), waiting_on(person, reading))
             .group_by(Item.project_id)
         ).all()
-        return {row.project_id: Badge(row.waiting, row.urgent) for row in rows}
+        return {
+            row.project_id: Badge(row.waiting, row.urgent, row.folded) for row in rows
+        }
 
     def marks(self, project_id: uuid.UUID) -> dict[int, ItemMarks]:
         """Each of the project's items' fold, whether it awaits its read and

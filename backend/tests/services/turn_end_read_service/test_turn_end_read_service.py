@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.engine.documents import awaits_read
-from app.models import Block, DocumentVersion, Item, Project, Turn, User, Work
-from app.models.reference import SessionState, TurnCause, VersionCause, WorkTrigger
+from app.models import Block, DocumentVersion, Item, Project, Turn, User
+from app.models.reference import SessionState, TurnCause, VersionCause
 from app.services.container import ServiceContainer
 from app.services.controller_client import FILE_SIZE_CAP
 from app.services.controller_outage import ControllerOutage
@@ -39,7 +39,9 @@ from tests.services.turn_end_read_service.support import (
     _end,
     _failed,
     _file_reads,
+    _job_after,
     _jobs_after,
+    _pass_ends,
     _place,
     _read,
     _register,
@@ -456,25 +458,6 @@ def _notices(db: DbSession, project: Project) -> list[Item]:
             )
         )
     )
-
-
-def _pass_ends(db: DbSession, container: ServiceContainer, job: Item) -> None:
-    """The job `job`, the pass after a run's turn, ended well: its work item
-    done and its end's hook run."""
-    container.record_service().work_done(job.id, datetime.now(UTC))
-    container.clarification_service().pass_ended(db.get_one(models.Session, job.id))
-
-
-def _job_after(db: DbSession, run: models.Session) -> Item:
-    """The job placed after the run's turn."""
-    return db.scalars(
-        select(Item)
-        .join(Work, Work.id == Item.id)
-        .where(
-            Work.trigger_code == WorkTrigger.WORKER_TURN_ENDED,
-            Work.trigger_item_id == run.id,
-        )
-    ).one()
 
 
 def _close(

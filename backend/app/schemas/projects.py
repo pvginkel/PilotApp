@@ -148,6 +148,13 @@ class BadgeSchema(BaseModel):
         examples=[2],
     )
     urgent: bool = Field(description="Whether one of them is urgent")
+    folded: int = Field(
+        description=(
+            "How many of them are folded on the timeline: while it counts one "
+            "and that one is folded, the badge is a ring"
+        ),
+        examples=[0],
+    )
 
 
 class ProjectTabSchema(BaseModel):

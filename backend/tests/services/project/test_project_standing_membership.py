@@ -104,7 +104,7 @@ class TestArchiveQuestion:
         service.transition(ADA, made.id, TransitionKind.FINISHED)
 
         (tab,) = service.tabs(ADA, archived=False)
-        assert tab.badge == Badge(1, False)
+        assert tab.badge == Badge(1, False, 0)
 
     def test_reopen_closes_it_as_its_keep_by_the_caller_with_no_undo(
         self, container: ServiceContainer, session: DbSession, person: User

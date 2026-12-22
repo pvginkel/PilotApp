@@ -111,7 +111,7 @@ class TestListProjects:
                     "status": None,
                     "member": True,
                     "progress": {"done": 0, "total": 0, "in_progress": []},
-                    "badge": {"count": 0, "urgent": False},
+                    "badge": {"count": 0, "urgent": False, "folded": 0},
                 },
                 {
                     "id": str(recipes),
@@ -127,7 +127,7 @@ class TestListProjects:
                         "total": 3,
                         "in_progress": ["Build the card page"],
                     },
-                    "badge": {"count": 0, "urgent": False},
+                    "badge": {"count": 0, "urgent": False, "folded": 0},
                 },
                 {
                     "id": str(finished),
@@ -139,7 +139,7 @@ class TestListProjects:
                     "status": None,
                     "member": True,
                     "progress": {"done": 0, "total": 0, "in_progress": []},
-                    "badge": {"count": 0, "urgent": False},
+                    "badge": {"count": 0, "urgent": False, "folded": 0},
                 },
             ]
         }
@@ -171,7 +171,44 @@ class TestListProjects:
 
         (tab,) = client.get(PROJECTS).get_json()["projects"]
 
-        assert tab["badge"] == {"count": 2, "urgent": True}
+        assert tab["badge"] == {"count": 2, "urgent": True, "folded": 0}
+
+    def test_a_tabs_badge_has_how_many_of_its_items_are_folded(
+        self,
+        client: FlaskClient,
+        container: ServiceContainer,
+        session: Session,
+        environment: Environment,
+    ) -> None:
+        """F1.4, F12.3: the ring's, read again after each fold and unfold; a
+        folded item the badge does not count is none of them."""
+        camp = session.get_one(Project, _make(container, name="Camp"))
+        run = _run(session, camp, environment)
+        where, boots, news = (
+            container.document_service().bear_item(
+                camp, kind, title, run, f"---\ntitle: {title}\n---\n"
+            )
+            for kind, title in (
+                ("question", "Where?"),
+                ("question", "Boots?"),
+                ("notice", "Opens in May"),
+            )
+        )
+        _sign_in(client)
+
+        def badge() -> dict[str, Any]:
+            (tab,) = client.get(PROJECTS).get_json()["projects"]
+            return tab["badge"]
+
+        for item in (where, news):
+            assert client.post(f"/api/items/{item.id}/fold").status_code == 204
+        assert badge() == {"count": 2, "urgent": False, "folded": 1}
+
+        assert client.post(f"/api/items/{boots.id}/fold").status_code == 204
+        assert badge() == {"count": 2, "urgent": False, "folded": 2}
+
+        assert client.post(f"/api/items/{where.id}/unfold").status_code == 204
+        assert badge() == {"count": 2, "urgent": False, "folded": 1}
 
     def test_archived_reads_the_archived_projects(
         self, client: FlaskClient, container: ServiceContainer

@@ -134,7 +134,9 @@ class TestBadges:
         _bear(container, project, run, "document", "Camp plan", TWO_ASKS)
         _bear(container, project, run, "review", "Refinement", "Read me.\n")
 
-        assert self._badges(container, person, project) == {project.id: Badge(6, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(6, False, 0)
+        }
 
     def test_a_registered_document_waits_only_once_every_read_of_its_run_is_made(
         self,
@@ -161,7 +163,9 @@ class TestBadges:
 
         documents.publish_read(_document(session, awaiting), "Read me.\n", run.id)
 
-        assert self._badges(container, person, project) == {project.id: Badge(3, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(3, False, 0)
+        }
 
     def test_a_done_item_waits_on_no_one(
         self,
@@ -200,7 +204,9 @@ class TestBadges:
             "---\ntitle: Storm\nurgent: true\n---\n\nA storm comes.\n",
         )
 
-        assert self._badges(container, person, project) == {project.id: Badge(1, True)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(1, True, 0)
+        }
 
     def test_an_item_for_another_person_waits_on_them_alone(
         self,
@@ -229,8 +235,10 @@ class TestBadges:
             "---\ntitle: Your tent?\nfor: ada\n---\n```question id=Q1\n```\n",
         )
 
-        assert self._badges(container, person, project) == {project.id: Badge(1, False)}
-        assert self._badges(container, ben, project) == {project.id: Badge(1, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(1, False, 0)
+        }
+        assert self._badges(container, ben, project) == {project.id: Badge(1, False, 0)}
 
     def test_before_the_handle_an_item_for_anyone_waits_on_others(
         self,
@@ -250,7 +258,9 @@ class TestBadges:
             "---\ntitle: Your tent?\nfor: ada\n---\n```question id=Q1\n```\n",
         )
 
-        assert self._badges(container, None, project) == {project.id: Badge(1, False)}
+        assert self._badges(container, None, project) == {
+            project.id: Badge(1, False, 0)
+        }
 
     def test_a_stopped_or_failed_work_item_waits_and_a_running_or_held_one_does_not(
         self,
@@ -279,7 +289,9 @@ class TestBadges:
             done_cause_code="finished",
         )
 
-        assert self._badges(container, person, project) == {project.id: Badge(2, True)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, True, 0)
+        }
 
     def test_a_work_item_the_hard_stop_stopped_waits_on_no_one(
         self,
@@ -297,7 +309,9 @@ class TestBadges:
         tooled = _hard_stopped(session, project, environment)
         session.get_one(models.Session, tooled.id).nudge_owed_at = None
         session.flush()
-        assert self._badges(container, person, project) == {project.id: Badge(1, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(1, False, 0)
+        }
 
     def test_a_work_item_or_a_job_dead_at_the_quota_wall_waits_on_no_one(
         self,
@@ -335,7 +349,9 @@ class TestBadges:
         for item in walled:
             session.get_one(models.Session, item.id).nudge_owed_at = None
         session.flush()
-        assert self._badges(container, person, project) == {project.id: Badge(2, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, False, 0)
+        }
 
     def test_a_work_item_ended_under_a_halt_or_the_pause_waits_on_no_one(
         self,
@@ -363,15 +379,21 @@ class TestBadges:
         project = _make(container)
         failed = _job(session, project, environment, SessionState.FAILED)
         _job(session, project, environment, SessionState.STOPPED)
-        assert self._badges(container, person, project) == {project.id: Badge(2, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, False, 0)
+        }
 
         retry = _job(session, project, environment, SessionState.HELD)
         _retried(session, failed, retry)
-        assert self._badges(container, person, project) == {project.id: Badge(1, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(1, False, 0)
+        }
 
         session.get_one(models.Session, retry.id).state_code = SessionState.FAILED
         session.flush()
-        assert self._badges(container, person, project) == {project.id: Badge(2, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, False, 0)
+        }
 
     def test_a_wait_waits_on_no_one(
         self,
@@ -415,7 +437,9 @@ class TestBadges:
         )
         session.flush()
 
-        assert self._badges(container, person, project) == {project.id: Badge(3, False)}
+        assert self._badges(container, person, project) == {
+            project.id: Badge(3, False, 0)
+        }
 
     def test_each_project_counts_its_own(
         self,
@@ -440,6 +464,40 @@ class TestBadges:
         )
 
         assert self._badges(container, person, camp, hike, quiet) == {
-            camp.id: Badge(2, False),
-            hike.id: Badge(1, True),
+            camp.id: Badge(2, False, 0),
+            hike.id: Badge(1, True, 0),
+        }
+
+    def test_it_has_how_many_of_the_items_it_counts_are_folded(
+        self,
+        container: ServiceContainer,
+        session: DbSession,
+        environment: Environment,
+        person: User,
+    ) -> None:
+        """F1.4, F12.3: the ring's; a folded item it does not count, a calm
+        notice, is none of them."""
+        project = _make(container)
+        run = _run(session, project, environment)
+        where = _bear(container, project, run, "question", "Where?", QUESTION)
+        stove = _bear(container, project, run, "action", "Pack the stove", ACTION)
+        news = _bear(container, project, run, "notice", "Opens in May", NOTICE)
+        records = container.record_service()
+        records.fold(project, where, True)
+        records.fold(project, news, True)
+
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, False, 1)
+        }
+
+        records.fold(project, stove, True)
+
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, False, 2)
+        }
+
+        records.fold(project, where, False)
+
+        assert self._badges(container, person, project) == {
+            project.id: Badge(2, False, 1)
         }

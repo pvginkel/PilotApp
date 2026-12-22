@@ -353,7 +353,7 @@ class TestWhatWaits:
 
         assert ProjectChanged(camp.project.id) in engine_events
         assert self._waits(camp, person) == (
-            Badge(1, False),
+            Badge(1, False, 0),
             ProjectStatus.WAITING_ON_YOU,
             True,
         )
@@ -383,7 +383,7 @@ class TestWhatWaits:
         camp.ended(job)
 
         assert self._waits(camp, person) == (
-            Badge(2, False),
+            Badge(2, False, 0),
             ProjectStatus.WAITING_ON_YOU,
             True,
         )
@@ -409,7 +409,7 @@ class TestWhatWaits:
 
         # The failed work item waits too (F125).
         assert self._waits(camp, person) == (
-            Badge(2, False),
+            Badge(2, False, 0),
             ProjectStatus.WAITING_ON_YOU,
             True,
         )
