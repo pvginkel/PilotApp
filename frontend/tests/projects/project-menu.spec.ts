@@ -320,6 +320,12 @@ test.describe('Archive', () => {
       const id = await projects.make({ name, state, members: [me.handle!] });
       await projectList.open(id);
       const dialog = projectHead.dialog('archive');
+      // A finished project's tab is drawn in the Finished view alone, which a press on its row opens.
+      const finished = projectList.view('finished');
+      if (state === 'finished') {
+        await projectList.row('finished').root.click();
+        await expect(projectList.tab(name, finished.root)).toBeVisible();
+      }
 
       await projectHead.choose('archive');
       await expect(dialog.title).toHaveText(`Archive ${name}?`);
@@ -336,6 +342,7 @@ test.describe('Archive', () => {
       await projectHead.confirm('archive');
       await expect(dialog.root).toHaveCount(0);
       await expect(projectHead.archived).toHaveText('Archived');
+      if (state === 'finished') await expect(finished.root).toBeVisible();
       await expect(projectList.tab(name)).toHaveCount(0);
       const head = await projects.head(id);
       expect([head.archived, head.state]).toEqual([true, state]);
@@ -345,6 +352,7 @@ test.describe('Archive', () => {
     }
 
     await page.keyboard.press('Escape');
+    await projectList.view('finished').back.click();
     await projectList.row('archived').root.click();
     for (const name of names) await expect(projectList.tab(name, projectList.view('archived').root)).toBeVisible();
   });
