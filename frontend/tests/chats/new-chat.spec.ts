@@ -9,14 +9,17 @@
  * message at the column's end from the press, the chat the list's first row, its address in the new
  * chat's entry, the environment's start in the cue, then the session's, then the reply; a Send the
  * server refuses makes nothing and puts the words back; a start that fails ends the turn with its
- * reason, the chat staying, stopped. A pick the page form completes while the modal stands waits:
- * the modal's pick replaces it, and the modal closed but by a pick lets it land.
+ * reason, the chat staying, stopped. The environment's start, which a folder's pick asks as it
+ * lands, goes on in the background: a Send before it is up joins it, and one that failed shows
+ * nothing before the Send, which starts the environment again. A pick the page form completes
+ * while the modal stands waits, asking no start: the modal's pick replaces it, asking none for it,
+ * and the modal closed but by a pick lets it land, its start asked then.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, and its fleet their
  * environments, so a spec names its chats and environments uniquely.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { cssColour } from '../support/contrast';
 import { makeUnique, waitForUiState } from '../support/helpers';
@@ -29,6 +32,22 @@ const UNSENT_KEY = 'pilot.unsent';
 
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();
+
+/** The environments whose start the page asks from now on, in order. */
+function starts(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('request', (request: Request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && /^\/api\/environments\/[^/]+\/start$/.test(path)) asked.push(path.split('/')[3]);
+  });
+  return asked;
+}
+
+/** The answer to the environment's start, once the page asks it. */
+const startAnswer = (page: Page, id: string): Promise<{ env_id: string; state: string }> =>
+  page
+    .waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/environments/${id}/start`)
+    .then((response) => response.json() as Promise<{ env_id: string; state: string }>);
 
 /** The box of `locator`, in the window's pixels. */
 const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -271,8 +290,11 @@ test.describe('Send on a new chat', () => {
     const view = chatScreen.chat;
     await list.row(before.id).click();
     await list.newChat.click();
+    const answered = startAnswer(page, env);
     await chatScreen.modal.env(env).click();
     await expect(chatScreen.lineFolder).toHaveText('Camp');
+    // The pick's start, of an environment found running.
+    expect(await answered).toMatchObject({ env_id: env, state: 'running' });
 
     // The environment stops meanwhile, its next start held, so that the cue shows it.
     await controller.setStatus(env, 'stopped');
@@ -383,32 +405,119 @@ test.describe('Send on a new chat', () => {
     await expect(chatScreen.list.part(chatId, 'mark')).toHaveAttribute('title', 'Stopped');
     await expect(view.send).toBeVisible();
   });
+
+  test("before the environment the folder's pick started is up joins that start: the cue the environment's start, the turn going on once it runs", async ({
+    people,
+    controller,
+    chatScreen,
+    page,
+  }) => {
+    await people.signIn();
+    const env = stem();
+    await controller.addEnvironment(env, 'example/Camp', { name: `${env}-name`, status: 'stopped' });
+    await controller.settleStarts(env, null);
+    await controller.putFile(env, '/work/Camp/README.md', '# Invented\n');
+    await chatScreen.open();
+    const view = chatScreen.chat;
+    const asked = starts(page);
+
+    // The one folder taken at once: the pick's start accepted, the environment coming up.
+    const answered = startAnswer(page, env);
+    await chatScreen.picker.env(env).click();
+    await expect(chatScreen.lineFolder).toHaveText('Camp');
+    expect(await answered).toMatchObject({ env_id: env, state: 'accepted' });
+    await expect(view.send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
+    expect(await controller.status(env)).toBe('starting');
+
+    const words = makeUnique('Which stove?');
+    await view.field.pressSequentially(words);
+    const started = view.acted('start');
+    await view.send.click();
+    const chatId = (await started).fields!.chat as string;
+    await chatScreen.live(chatId);
+    await expect(view.cue).toHaveText(`Starting ${env}-name`);
+    await controller.setStatus(env, 'running');
+    await expect(view.cue).toHaveText('Creating the session');
+    const session = await working(controller, env);
+    await controller.play(env, session, [text('one', 'The gas one.')]);
+    await controller.finish(env, session, 'success', 'The gas one.');
+    await expect(view.texts).toHaveText(['The gas one.']);
+    expect(asked).toEqual([env]);
+  });
+
+  test("after a start the folder's pick began fails, shows nothing of it; the Send starts the environment again, a failure then ending the turn with its reason, the chat made and stopped", async ({
+    people,
+    controller,
+    chatScreen,
+    page,
+  }) => {
+    await people.signIn();
+    const env = stem();
+    await controller.addEnvironment(env, 'example/Camp', { name: `${env}-name`, status: 'stopped' });
+    await controller.settleStarts(env, 'error', { severity: 'error', title: 'The pod cannot start', detail: 'Its image is missing' });
+    await chatScreen.open();
+    const view = chatScreen.chat;
+    const asked = starts(page);
+
+    const answered = startAnswer(page, env);
+    await chatScreen.picker.env(env).click();
+    await answered;
+    await expect.poll(() => controller.status(env)).toBe('error');
+
+    // Its line and its composer as after any pick.
+    await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
+    await expect(chatScreen.lineFolder).toHaveText('Camp');
+    await expect(view.box).not.toHaveClass(/\boff\b/);
+    await expect(view.field).toBeFocused();
+    await expect(view.send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
+    await expect(view.failures).toHaveCount(0);
+
+    const words = makeUnique('Pitch the tent.');
+    await view.field.pressSequentially(words);
+    const started = view.acted('start');
+    await view.send.click();
+    const chatId = (await started).fields!.chat as string;
+    await expect.poll(() => hashOf(page)).toBe(`#chat/${chatId}`);
+    await expect(view.failures).toHaveText(['The pod cannot start']);
+    await expect(view.replyEnds.last()).toContainText('· Failed');
+    await expect(chatScreen.list.part(chatId, 'mark')).toHaveAttribute('title', 'Stopped');
+    expect(asked).toEqual([env]);
+  });
 });
 
 test.describe("A pick the page form completes while New chat's modal stands", () => {
-  /** A stopped environment's pick on the page form, its start held: the folder screen waits on it. */
+  /** A stopped environment's pick on the page form, its folder read held: the folder screen waits on it. */
   async function waitingPick(controller: Controller, chatScreen: ChatScreenPage, name: string): Promise<string> {
     const id = stem();
     await controller.addEnvironment(id, `example/${name}`, { name: `${id}-name`, status: 'stopped' });
-    await controller.settleStarts(id, null);
+    await controller.holdFolders(id);
     await chatScreen.picker.env(id).click();
     await expect(chatScreen.picker.skeleton).toHaveCount(2);
     return id;
   }
 
-  test("neither closes the modal nor lands under \"New chat\"; the modal's pick replaces it", async ({ people, controller, chatScreen, page, deploymentSse }) => {
-    await people.signIn();
-    await chatScreen.open();
-    await deploymentSse.ensureConnected();
-    const env = await waitingPick(controller, chatScreen, 'Held');
-
+  /** The page form's held pick completed while the modal stands: its read released and the one folder taken. */
+  async function completedUnderTheModal(controller: Controller, chatScreen: ChatScreenPage, page: Page, env: string): Promise<void> {
     await chatScreen.list.newChat.click();
     await expect(chatScreen.modal.root).toBeVisible();
     const landed = waitForUiState(page, 'env-picker.folders', 'ready');
-    await controller.setStatus(env, 'running');
+    await controller.holdFolders(env, false);
     expect((await landed).metadata).toEqual({ env_id: env, outcome: 'picked' });
     await expect(chatScreen.modal.root).toBeVisible();
     await expect(chatScreen.line).toBeEmpty();
+  }
+
+  test("neither closes the modal, lands under \"New chat\" nor starts; the modal's pick of Pilot replaces it, asking no start", async ({
+    people,
+    controller,
+    chatScreen,
+    page,
+  }) => {
+    await people.signIn();
+    await chatScreen.open();
+    const asked = starts(page);
+    const env = await waitingPick(controller, chatScreen, 'Held');
+    await completedUnderTheModal(controller, chatScreen, page, env);
 
     // The later act wins.
     await chatScreen.modal.pilot.click();
@@ -417,22 +526,50 @@ test.describe("A pick the page form completes while New chat's modal stands", ()
     await expect(chatScreen.lineEnv).toHaveCount(0);
     await expect(chatScreen.picker.root).toHaveCount(0);
     await expect(chatScreen.chat.field).toBeFocused();
+
+    // A later pick of an environment asks its own start, and the only one.
+    const other = await environment(controller, 'Later');
+    await chatScreen.list.newChat.click();
+    const answered = startAnswer(page, other);
+    await chatScreen.modal.env(other).click();
+    await answered;
+    await expect(chatScreen.lineFolder).toHaveText('Later');
+    expect(asked).toEqual([other]);
+    expect(await controller.status(env)).toBe('stopped');
+  });
+
+  test("the modal's pick of another environment replaces it, asking that one's start alone", async ({ people, controller, chatScreen, page }) => {
+    await people.signIn();
+    await chatScreen.open();
+    const asked = starts(page);
+    const env = await waitingPick(controller, chatScreen, 'Held');
+    const other = await environment(controller, 'Taken');
+    await completedUnderTheModal(controller, chatScreen, page, env);
+
+    const answered = startAnswer(page, other);
+    await chatScreen.modal.env(other).click();
+    await answered;
+    await expect(chatScreen.modal.root).toHaveCount(0);
+    await expect(chatScreen.lineEnv).toHaveText(`${other}-name`);
+    await expect(chatScreen.lineFolder).toHaveText('Taken');
+    expect(asked).toEqual([other]);
+    expect(await controller.status(env)).toBe('stopped');
   });
 
   for (const by of ['its cross', 'Esc'] as const) {
-    test(`lands under "New chat" as the modal closes by ${by}, as it would have with no modal open`, async ({ people, controller, chatScreen, page, deploymentSse }) => {
+    test(`lands under "New chat" as the modal closes by ${by}, as it would have with no modal open, its start asked then`, async ({
+      people,
+      controller,
+      chatScreen,
+      page,
+    }) => {
       await people.signIn();
       await chatScreen.open();
-      await deploymentSse.ensureConnected();
+      const asked = starts(page);
       const env = await waitingPick(controller, chatScreen, 'Kept');
+      await completedUnderTheModal(controller, chatScreen, page, env);
 
-      await chatScreen.list.newChat.click();
-      const landed = waitForUiState(page, 'env-picker.folders', 'ready');
-      await controller.setStatus(env, 'running');
-      await landed;
-      await expect(chatScreen.modal.root).toBeVisible();
-      await expect(chatScreen.line).toBeEmpty();
-
+      const answered = startAnswer(page, env);
       if (by === 'Esc') await page.keyboard.press('Escape');
       else await chatScreen.modal.close.click();
       await expect(chatScreen.modal.root).toHaveCount(0);
@@ -440,6 +577,8 @@ test.describe("A pick the page form completes while New chat's modal stands", ()
       await expect(chatScreen.lineFolder).toHaveText('Kept');
       await expect(chatScreen.picker.root).toHaveCount(0);
       await expect(chatScreen.chat.field).toBeFocused();
+      expect(await answered).toMatchObject({ env_id: env });
+      expect(asked).toEqual([env]);
     });
   }
 });

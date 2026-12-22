@@ -21,14 +21,18 @@
  * column's text width and 560 px high, until a pick takes it away (F176.1), and the new chat's
  * composer at its foot (`NewChat`). A pick on either form puts what it chose on the line: the
  * environment and the folder in their one form (F176.14), the environment's name as the fleet has
- * it now, or Pilot's mark and "Pilot". The modal's pick opens a new chat on it, at `#chat/new`, a
- * new entry where a chat was open, the text typed for a new chat before cleared. The pick and the
- * model and effort picked live in the page alone until the first Send makes the chat: a reload
- * shows nothing picked. The modal closes on a pick, on its cross, Esc, a press outside it or on New
- * chat again, and as the screen goes out of sight; closed but by a pick it changes nothing. A pick
- * the page form completes while the modal stands, its folders read, waits: the later act wins, so a
- * pick in the modal replaces it, and the modal closed but by a pick lets it land as it would have
- * with no modal open. The first Send's chat takes the new chat's place in the history, `#chat/<id>`,
+ * it now, or Pilot's mark and "Pilot". An environment and a folder landing there ask Pilot's start
+ * for a person of the environment, whatever its status, POST /api/environments/<env_id>/start,
+ * which goes on in the background: the new chat waits on nothing of it and shows nothing of it,
+ * and its first Send joins it or starts the environment again (F176.7, F183.1). The modal's pick
+ * opens a new chat on it, at `#chat/new`, a new entry where a chat was open, the text typed for a
+ * new chat before cleared. The pick and the model and effort picked live in the page alone until
+ * the first Send makes the chat: a reload shows nothing picked. The modal closes on a pick, on its
+ * cross, Esc, a press outside it or on New chat again, and as the screen goes out of sight; closed
+ * but by a pick it changes nothing. A pick the page form completes while the modal stands, its
+ * folders read, waits, asking no start: the later act wins, so a pick in the modal replaces it,
+ * and the modal closed but by a pick lets it land as it would have with no modal open, its start
+ * asked then. The first Send's chat takes the new chat's place in the history, `#chat/<id>`,
  * where the page still shows the new chat, the focus going on in its field. The open chat's
  * environment gone, the bar over its composer opens the picker on its repository's environments as
  * the modal over the column (F180.5; chat-conversation.tsx). One modal stands at a time, New
@@ -78,6 +82,7 @@ import { usePhone } from '@/hooks/use-phone';
 import { putHomeUnder } from '@/hooks/use-phone-home';
 import { ScreenInView } from '@/hooks/use-screens';
 import { putUnsentText } from '@/hooks/use-unsent-text';
+import { usePostEnvironmentsStartByEnvId } from '@/lib/api/generated/hooks';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
 import { DEFAULTS, type RunsOnPick } from '@/lib/chat/runs-on';
 import { whereText } from '@/lib/fleet';
@@ -288,10 +293,11 @@ function useEnvironmentsPopup(phone: boolean, shown: boolean) {
 /**
  * A new chat up to its first Send: its pick, the pick the page form completed while New chat's
  * modal stood, and the model and effort picked; the page form's pick, the modal's, and the chat its
- * first Send made.
+ * first Send made. An environment and a folder landing as the pick ask the environment's start.
  */
 function useNewChat(phone: boolean, open: string | null, modal: boolean, closePicker: () => void) {
   const router = useRouter();
+  const { mutate: start } = usePostEnvironmentsStartByEnvId();
   const [picked, setPicked] = useState<Pick | null>(null);
   // A pick the page form completed while the modal stood, which lands once the modal is gone.
   const [held, setHeld] = useState<Pick | null>(null);
@@ -300,6 +306,10 @@ function useNewChat(phone: boolean, open: string | null, modal: boolean, closePi
     setHeld(null);
     setPicked(held);
   }
+  // Each pick that lands, a held one as it lands and never one the modal's pick replaced.
+  useEffect(() => {
+    if (picked !== null && 'env' in picked) start({ path: { env_id: picked.env.env_id } });
+  }, [picked, start]);
 
   const pickOnPage = (chosen: Pick) => {
     if (modal) setHeld(chosen);

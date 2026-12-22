@@ -26,17 +26,17 @@
  * the text, then goes back from the managed ones to yours.
  *
  * With the folder step's switch, New chat's, a pick of an environment opens the folder screen in
- * the same frame, KubeCoder's launch-folder pick (F176.6, F176.7; `use-folder-pick.ts`): Pilot's
- * start for a person, whether it runs or not, then its folders read. Its head the arrow back and the environment's name, or its id in mono, the id
+ * the same frame, KubeCoder's launch-folder pick (F176.6; `use-folder-pick.ts`): its folders read
+ * at once, whatever its status, with no start, which New chat asks as the folder's pick opens the
+ * new chat (F176.7). Its head the arrow back and the environment's name, or its id in mono, the id
  * the title's tooltip; KubeCoder's line, "Pick the folder to launch in", over two skeleton rows,
- * production's Skeleton, pulsing under reduced motion too, until the start and the read answer;
- * then each folder by the cwd rule in mono, its full path the tooltip, a press picking the
- * environment with it; one folder taken at once. A failed start or read is one line, "Failed:
- * <reason>", with no Retry (F176.8); one stopped meanwhile takes the screen back to the list. ↓, ↑
- * and Enter work over the folders, the first highlighted once they show where Enter picked the
- * environment; Esc and the arrow go back to the list, which stands as it was left. With no folder
- * step, a pick of an environment is taken at once, the environment alone, whether it runs or not,
- * with no start (F176.9).
+ * production's Skeleton, pulsing under reduced motion too, until the read answers; then each
+ * folder by the cwd rule in mono, its full path the tooltip, a press picking the environment with
+ * it; one folder taken at once. A failed read is one line, "Failed: <reason>", with no Retry
+ * (F176.8). ↓, ↑ and Enter work over the folders, the first highlighted once they show where Enter
+ * picked the environment; Esc and the arrow go back to the list, which stands as it was left. With
+ * no folder step, a pick of an environment is taken at once, the environment alone, whether it
+ * runs or not, with no start (F176.9).
  *
  * On a phone the modal is a view of its own (F176.12): the whole screen with no edge, shadow or
  * cross, its head a view's, the arrow back at its left going back a level and on your environments
@@ -81,7 +81,7 @@ type FolderPick = ReturnType<typeof useFolderPick>;
 
 /**
  * Its switches, set where it opens (F176.13): New chat's, "Chat with Pilot" first and the folder
- * step with its start, its pick a Pilot chat or an environment and a folder; or a gone
+ * step, its pick a Pilot chat or an environment and a folder, which New chat starts; or a gone
  * environment's chat's (F176.10), the one repository's environments alone, its pick the environment
  * alone.
  */

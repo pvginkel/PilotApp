@@ -576,9 +576,11 @@ class TestFakeController:
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             held = pool.submit(
-                lambda: Client(fake)
-                .get("/environments/env-1/sessions/cwds", headers=BEARER)
-                .get_json()
+                lambda: (
+                    Client(fake)
+                    .get("/environments/env-1/sessions/cwds", headers=BEARER)
+                    .get_json()
+                )
             )
             other = (
                 Client(fake)
@@ -599,9 +601,11 @@ class TestFakeController:
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             held = pool.submit(
-                lambda: Client(fake)
-                .get("/environments/env-1/sessions/cwds", headers=BEARER)
-                .status_code
+                lambda: (
+                    Client(fake)
+                    .get("/environments/env-1/sessions/cwds", headers=BEARER)
+                    .status_code
+                )
             )
             fake.close()
             status = held.result(timeout=5)
@@ -615,9 +619,11 @@ class TestFakeController:
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             held = pool.submit(
-                lambda: Client(fake)
-                .get("/environments/env-1/sessions/cwds", headers=BEARER)
-                .status_code
+                lambda: (
+                    Client(fake)
+                    .get("/environments/env-1/sessions/cwds", headers=BEARER)
+                    .status_code
+                )
             )
             fake.reset()
             status = held.result(timeout=5)

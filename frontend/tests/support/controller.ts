@@ -17,7 +17,7 @@
  * verbs that act on every environment, and the reading the backend recorded last, hold across the
  * worker's specs, so the fixture restores the controller after a spec that changed it
  * (`restore()`): every spec starts with the controller answering, the node under its cap and its limit configured, a create
- * settling `running`, GitHub answering, no search held and the usage under the limits. The fake's own reset leaves the backend's
+ * settling `running`, GitHub answering, no search or folder read held and the usage under the limits. The fake's own reset leaves the backend's
  * reading as it is: its `no-reading-yet` changes no reading recorded.
  */
 
@@ -177,6 +177,7 @@ export class Controller {
   private createsHeld = false;
   private githubDown = false;
   private heldSearches = new Set<string>();
+  private heldFolders = new Set<string>();
   private usageMoved = false;
 
   constructor(
@@ -219,6 +220,15 @@ export class Controller {
     });
     expect(response.status(), await response.text()).toBe(200);
     return ((await response.json()) as { sessions: { name: string; working: boolean }[] }).sessions;
+  }
+
+  /** The environment's status, as the controller has it now. */
+  async status(envId: string): Promise<EnvironmentStatus> {
+    const response = await this.page.request.get(`${this.backendUrl}/api/testing/controller/environments/${envId}`, {
+      headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    return ((await response.json()) as { status: EnvironmentStatus }).status;
   }
 
   /** The names of the environment's sessions. */
@@ -353,6 +363,13 @@ export class Controller {
     else this.heldSearches.delete(query);
   }
 
+  /** The environment's folder read answers only once `on` false releases it. */
+  async holdFolders(envId: string, on = true): Promise<void> {
+    await this.verb('hold-folders', { env_id: envId, on });
+    if (on) this.heldFolders.add(envId);
+    else this.heldFolders.delete(envId);
+  }
+
   /** The owner is not a namespace the controller takes, or (`on` false) is again: a create of its repository is `403 namespace-not-whitelisted`. */
   async notWhitelisted(owner: string, on = true): Promise<void> {
     await this.verb('not-whitelisted', { owner, on });
@@ -386,6 +403,11 @@ export class Controller {
   /** The environment's worker unreachable, or (`on` false) reached again: its calls are `502 worker-unreachable`. */
   async unreachable(envId: string, on = true): Promise<void> {
     await this.verb('unreachable', { env_id: envId, on });
+  }
+
+  /** The controller cannot read the environment's record, or (`on` false) can again: its folder read is `404 not-found`. */
+  async unreadable(envId: string, on = true): Promise<void> {
+    await this.verb('unreadable', { env_id: envId, on });
   }
 
   /**
@@ -426,6 +448,7 @@ export class Controller {
     if (this.createsHeld) await this.settleCreates('running');
     if (this.githubDown) await this.githubUnreachable(false);
     for (const query of this.heldSearches) await this.holdSearch(query, false);
+    for (const envId of this.heldFolders) await this.holdFolders(envId, false);
     if (this.usageMoved) await this.usage(UNDER_THE_LIMITS);
     this.usageMoved = false;
   }
