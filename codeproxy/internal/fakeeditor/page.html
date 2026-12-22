@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>{{.Environment}} - Fake editor</title>
+<h1>Fake editor</h1>
+<p>Environment <b data-testid="fake-editor.environment">{{.Environment}}</b></p>
+<p>WebSocket <b data-testid="fake-editor.socket">connecting</b></p>
+<form data-testid="fake-editor.form">
+  <input name="message" aria-label="Message" data-testid="fake-editor.message">
+  <button data-testid="fake-editor.send">Send</button>
+</form>
+<ol data-testid="fake-editor.echoes"></ol>
+<script src="{{.Base}}/{{.Version}}/static/workbench.js"></script>
