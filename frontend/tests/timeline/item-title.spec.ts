@@ -2,9 +2,9 @@
  * An item's title on the timeline: one line on every kind that draws one, a decision's, a
  * question's, an action's, a notice's, a confirmation's, a document's inline and on its card, a work
  * item's, a wait's, the archive question's, a debrief's notice's and a conversation's box's, on a
- * phone too; cut with an ellipsis where it is longer, the whole title its tooltip. A folded item's cut
- * is measured against the one-line title, so that a long title's fold cuts its text where a short
- * one's does.
+ * phone too; cut with an ellipsis where it is longer, the whole title its tooltip, a card's Did not
+ * load staying in its line. A folded item's cut is measured against the one-line title, so that a
+ * long title's fold cuts its text where a short one's does.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -20,6 +20,8 @@ const TRIP = `## Which tent?\n\n${DECISION}\n## Where do we pitch?\n\n${QUESTION
 const LONG = Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1}: tie the tent down before the wind turns.`).join('\n\n') + '\n';
 /** A title past any row's width, the kind's name before it, within a debrief's subject's 120 characters. */
 const long = (what: string) => `${what}: the three campsites along the northern shore of the lake, the ferry times and the shade at each`;
+/** A registered document's file, its name the card's title while its text gives none. */
+const FILE = 'the-three-campsites-along-the-northern-shore-the-ferry-times-and-the-shade-at-each.md';
 const HOUR = 60 * 60 * 1000;
 // eslint-disable-next-line no-restricted-properties -- A wait's times are real ones, counted from now.
 const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
@@ -110,6 +112,32 @@ test.describe('An item’s title on the timeline', () => {
     await timeline.open(id);
 
     await expectOneLine(timeline.item(notice.id).title, `Debrief · ${long('subject')}`);
+  });
+
+  test('a document’s card whose read failed keeps Did not load in its title’s line, the file’s name cut before it', async ({ people, projects, controller, chats, timeline }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Unread'), members: [me.handle!] });
+    const work = await projects.startWork(id, { title: 'Surveying the camp', brief: 'Survey the camp.', cwd: '/work/Example' });
+    await expect.poll(async () => (await projects.work(id, work)).state).toBe('running');
+    const { id: environment } = await projects.environment(id, work);
+    await controller.putFile(environment, `/work/Example/${FILE}`, '# The survey\n\nNine of ten want the lake.\n');
+    const survey = await projects.register(work, `/work/Example/${FILE}`);
+    // The file is moved after it was registered, so that its read at the run's end fails.
+    await controller.removeFile(environment, `/work/Example/${FILE}`);
+    const passed = await chats.passing(id);
+    await controller.finish(environment, 'claude-1');
+    await passed();
+    await expect.poll(async () => (await projects.item(id, survey)).awaiting_read).toBe(false);
+    await timeline.open(id);
+
+    const item = timeline.item(survey);
+    await expect(item.card.didNotLoad).toHaveText('Did not load');
+    await expectOneLine(item.title, FILE);
+    const [title, chip, card] = await Promise.all([item.title.boundingBox(), item.card.didNotLoad.boundingBox(), item.card.root.boundingBox()]);
+    expect(chip!.y).toBeGreaterThanOrEqual(title!.y);
+    expect(chip!.y + chip!.height).toBeLessThanOrEqual(title!.y + title!.height);
+    expect(chip!.x).toBeGreaterThan(title!.x + title!.width);
+    expect(chip!.x + chip!.width).toBeLessThanOrEqual(card!.x + card!.width);
   });
 
   test('folded, a long title’s item cuts its text where a short title’s does', async ({ page, people, projects, timeline }) => {
