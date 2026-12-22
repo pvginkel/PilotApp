@@ -1,9 +1,11 @@
-// Tests PilotApp's backend and frontend in a Kubernetes Job and its pilot-sync sidecar and its
-// collector in the pod, then builds the pilot, pilot-ui, pilot-sync and pilot-collector images, each
-// tagged dev-<n> and dev-latest, and pins pilot, pilot-ui and pilot-collector into PilotDeploy's
-// main, which Argo CD syncs to pilot-dev. The prd pins it writes there take effect when
-// PilotApp/Promote-PRD retags the four images prd-<n> and advances prd. pilot-sync, the store
-// environment's sync sidecar, runs in no pod of PilotDeploy's.
+// Tests PilotApp's backend and frontend in a Kubernetes Job and its pilot-sync sidecar, its
+// editors' proxy and its collector in the pod, then builds the pilot, pilot-ui, pilot-sync,
+// pilot-collector and pilot-codeproxy images, each tagged dev-<n> and dev-latest, and pins all but
+// pilot-sync into PilotDeploy's main, which Argo CD syncs to pilot-dev.
+//
+// The prd pins it writes there take effect when PilotApp/Promote-PRD retags the five images prd-<n>
+// and advances prd. pilot-sync, the store environment's sync sidecar, runs in no pod of
+// PilotDeploy's.
 //
 // Controller config:
 //   - Job: PilotApp/Build-Main
@@ -18,8 +20,8 @@ pipeline {
             inheritFrom 'jenkins-agent kaniko'
             yamlMergeStrategy merge()
             // golang runs the image this environment's `go` tool runs (.kubecoder/config.yaml), so a
-            // failure of the sidecar's tests here is one there too. modern-app-toolchain, the
-            // validation Job's image, runs the collector's.
+            // failure of the sidecar's or the editors' proxy's tests here is one there too.
+            // modern-app-toolchain, the validation Job's image, runs the collector's.
             yaml podYaml(templates: ['k8s', 'modern-app-toolchain'], images: [
                 [image: 'registry:5000/kube-coder-go-toolchain:latest', name: 'golang'],
             ])
@@ -101,6 +103,18 @@ pipeline {
             steps {
                 container('golang') {
                     dir('sidecar') {
+                        sh 'go vet ./...'
+                        sh 'go test -race ./...'
+                    }
+                }
+            }
+        }
+
+        // The editors' proxy's tests need Go too: the browser suite only runs the program they test.
+        stage('Test codeproxy') {
+            steps {
+                container('golang') {
+                    dir('codeproxy') {
                         sh 'go vet ./...'
                         sh 'go test -race ./...'
                     }
@@ -200,6 +214,23 @@ pipeline {
             }
         }
 
+        stage('Build pilot-codeproxy image') {
+            steps {
+                container('kaniko') {
+                    script {
+                        helmCharts.kaniko2(
+                            dockerfile: 'codeproxy/Dockerfile',
+                            context: 'codeproxy',
+                            destinations: [
+                                "registry:5000/pilot-codeproxy:dev-${currentBuild.number}",
+                                'registry:5000/pilot-codeproxy:dev-latest',
+                            ]
+                        )
+                    }
+                }
+            }
+        }
+
         // One commit on PilotDeploy's main pins both stages: Argo CD syncs pilot-dev from main, so
         // the commit rolls dev, and pilot-prd follows prd, which only PilotApp/Promote-PRD moves to a
         // commit of main, so the prd pins are written now for the promotion to release.
@@ -213,11 +244,13 @@ pipeline {
                                 'images.pilot': ":dev-${n}",
                                 'images.pilotUI': ":dev-${n}",
                                 'images.collector': ":dev-${n}",
+                                'images.codeproxy': ":dev-${n}",
                             ],
                             'config/prd/values.yaml': [
                                 'images.pilot': ":prd-${n}",
                                 'images.pilotUI': ":prd-${n}",
                                 'images.collector': ":prd-${n}",
+                                'images.codeproxy': ":prd-${n}",
                             ],
                         ])
                     }
