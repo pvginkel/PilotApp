@@ -53,6 +53,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -198,6 +199,92 @@ def _track(sha: str) -> subprocess.Popen[str] | None:
             return None
 
 
+def _old_pod(pods: list[str] | None) -> str | None:
+    """The one pod the first listing names, or None, with the reason printed."""
+    if pods is None or len(pods) != 1:
+        if pods is None:
+            print("roll-check: no check: the pod listing failed three times")
+        else:
+            print(f"roll-check: no check: {len(pods)} pods, not one")
+            print("\n".join(pods))
+        print("roll-check: the push was not run")
+        return None
+    old = pods[0].split()[0]
+    (OUT / "old").write_text(f"{old}\n")
+    print(f"roll-check: the old pod is {old}")
+    return old
+
+
+def _red(tracker: subprocess.Popen[str]) -> str:
+    """The summary of an ended build that is not green; empty for a green one and
+    for one that was not followed, which is printed."""
+    summary = tracker.communicate()[0].strip()
+    if tracker.returncode == 1 and summary:
+        return summary
+    if tracker.returncode != 0:
+        print("roll-check: the build is not followed (tmp/roll/build)")
+    return ""
+
+
+@dataclass
+class Roll:
+    """What the watch saw: the last listing of the pods, whether the old pod is
+    gone from it, and the summary of a build that ended other than green."""
+
+    pods: list[str]
+    gone: bool = False
+    red: str = ""
+
+
+def _watch(
+    pods: list[str], old: str, tracker: subprocess.Popen[str] | None, timeout: int
+) -> Roll:
+    """Lists the pods until the old one is gone, the build has ended other than
+    green or the window has passed."""
+    deadline = time.monotonic() + timeout
+    roll = Roll(pods)
+    with (OUT / "pods").open("a", buffering=1) as log:
+        while time.monotonic() < deadline:
+            listed = _pods()
+            if listed is not None:
+                roll.pods = listed
+                at = datetime.now(UTC).strftime("%H:%M:%S")
+                log.writelines(f"{at} {line}\n" for line in listed)
+                if not any(line.split()[0] == old for line in listed):
+                    roll.gone = True
+                    break
+            if tracker is not None and tracker.poll() is not None:
+                roll.red = _red(tracker)
+                if roll.red:
+                    break
+                tracker = None
+            time.sleep(LIST_INTERVAL)
+    return roll
+
+
+def _report(old: str, roll: Roll, probes: Probes, timeout: int) -> int:
+    """Prints what the reads and the roll came to; the check's exit status."""
+    new = [line.split()[0] for line in roll.pods if line.split()[0] != old]
+    (OUT / "new").write_text("".join(f"{name}\n" for name in new))
+    print("roll-check: the reads, by URL and status:")
+    print("\n".join(probes.tally()))
+    failed = probes.failed()
+    if failed:
+        print(
+            f"roll-check: {len(failed)} reads failed,"
+            f" the first at {failed[0][0]}, the last at {failed[-1][0]}"
+            " (tmp/roll/probes and tmp/roll/pods have each)"
+        )
+    if roll.gone:
+        print(f"roll-check: the old pod {old} is gone; the new pod: {' '.join(new)}")
+    elif roll.red:
+        print(roll.red)
+        print("roll-check: the build ended other than green: no roll to wait for")
+    else:
+        print(f"roll-check: the old pod {old} outlived the check ({timeout} s)")
+    return (1 if failed else 0) | (0 if roll.gone else 6 if roll.red else 2)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -214,17 +301,9 @@ def main() -> int:
         stale.unlink()
 
     pods = _first_listing()
-    if pods is None or len(pods) != 1:
-        if pods is None:
-            print("roll-check: no check: the pod listing failed three times")
-        else:
-            print(f"roll-check: no check: {len(pods)} pods, not one")
-            print("\n".join(pods))
-        print("roll-check: the push was not run")
+    old = _old_pod(pods)
+    if pods is None or old is None:
         return 4
-    old = pods[0].split()[0]
-    (OUT / "old").write_text(f"{old}\n")
-    print(f"roll-check: the old pod is {old}")
 
     probes = Probes()
     probes.start()
@@ -240,54 +319,12 @@ def main() -> int:
         pushed = _origin_main()
         if pushed != before:
             tracker = _track(pushed)
-
-        deadline = time.monotonic() + args.timeout
-        now: list[str] = pods
-        gone = False
-        red = ""
-        with (OUT / "pods").open("a", buffering=1) as log:
-            while time.monotonic() < deadline:
-                listed = _pods()
-                if listed is not None:
-                    now = listed
-                    at = datetime.now(UTC).strftime("%H:%M:%S")
-                    log.writelines(f"{at} {line}\n" for line in listed)
-                    if not any(line.split()[0] == old for line in listed):
-                        gone = True
-                        break
-                if tracker is not None and tracker.poll() is not None:
-                    summary = tracker.communicate()[0].strip()
-                    if tracker.returncode == 1 and summary:
-                        red = summary
-                        break
-                    if tracker.returncode != 0:
-                        print("roll-check: the build is not followed (tmp/roll/build)")
-                    tracker = None
-                time.sleep(LIST_INTERVAL)
+        roll = _watch(pods, old, tracker, args.timeout)
     finally:
         if tracker is not None:
             tracker.kill()
         probes.end()
-
-    new = [line.split()[0] for line in now if line.split()[0] != old]
-    (OUT / "new").write_text("".join(f"{name}\n" for name in new))
-    print("roll-check: the reads, by URL and status:")
-    print("\n".join(probes.tally()))
-    failed = probes.failed()
-    if failed:
-        print(
-            f"roll-check: {len(failed)} reads failed,"
-            f" the first at {failed[0][0]}, the last at {failed[-1][0]}"
-            " (tmp/roll/probes and tmp/roll/pods have each)"
-        )
-    if gone:
-        print(f"roll-check: the old pod {old} is gone; the new pod: {' '.join(new)}")
-    elif red:
-        print(red)
-        print("roll-check: the build ended other than green: no roll to wait for")
-    else:
-        print(f"roll-check: the old pod {old} outlived the check ({args.timeout} s)")
-    return (1 if failed else 0) | (0 if gone else 6 if red else 2)
+    return _report(old, roll, probes, args.timeout)
 
 
 if __name__ == "__main__":
