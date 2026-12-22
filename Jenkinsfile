@@ -7,7 +7,8 @@
 // A push that changed only docs or environment configuration since the last green build has none of
 // that to do: its build skips all of it and ends green, and its page says since which build.
 //
-// A build that is not green moves no dev-latest and writes no pin, so nothing of it reaches a stage.
+// Unless every test and every image is green, no dev-latest moves and no pin is written, so nothing
+// of the build reaches a stage. One that fails later, as it writes its pins, has moved dev-latest.
 // The prd pins take effect when PilotApp/Promote-PRD retags the four images prd-<n> and advances prd.
 // pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's: the dev store
 // runs registry:5000/pilot-sync:dev-latest.
