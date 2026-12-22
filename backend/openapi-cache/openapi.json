@@ -15191,7 +15191,7 @@
         "type": "object"
       },
       "LaunchFoldersSchema.ccd2dc9": {
-        "description": "The folders a session of the running environment may launch in, as\nKubeCoder reads them now, or the read's failure.",
+        "description": "The folders a session of the environment may launch in, whatever its\nstatus, as KubeCoder reads them now, or the read's failure.",
         "properties": {
           "detail": {
             "anyOf": [

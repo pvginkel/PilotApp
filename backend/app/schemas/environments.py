@@ -1,6 +1,7 @@
 """Schemas for the fleet's environments as the browser reads them, live; for
-what the environment picker asks of one: Pilot's start of it for a person and
-its folders; and for what the Environments popup asks: its acts, Create's
+what Chat asks of one: its folders, at a pick of it on the environment picker,
+and Pilot's start of it for a person, at New chat's pick of a folder; and for
+what the Environments popup asks: Start and Retry, its acts, Create's
 repositories and the facts of Pilot's warnings (F176.3, F176.6 to F176.8,
 F177.5, F177.6 to F177.13, F183.1, F183.4; F88 as changed)."""
 
@@ -213,8 +214,8 @@ class PersonStartSchema(BaseModel):
 
 
 class LaunchFoldersSchema(BaseModel):
-    """The folders a session of the running environment may launch in, as
-    KubeCoder reads them now, or the read's failure."""
+    """The folders a session of the environment may launch in, whatever its
+    status, as KubeCoder reads them now, or the read's failure."""
 
     folders: list[str] | None = Field(
         description=(
