@@ -127,13 +127,18 @@ and starts at once (D321). A backend run on xdist's workers, as `kc project test
 same lock before its workers start and holds it until it ends
 (`backend/tests/support/suite_lock.py`, D152); a run on one process, a targeted `uv run pytest`,
 takes none. So `kc project test` takes the lock twice, once per suite, and so do the direct runs
-after a rebase. Each run waits for it without a bound, saying whose run holds it, so a run can take
-its suite's time and another's: size the command's timeout for both, up to the Bash tool's hour.
-On taking it, each run says how long it waited, in the same words in both suites and `0 s`
-included, so that a run's time splits into the wait for the lock and the run:
+after a rebase. Each run waits for it without a bound, so a run can take its suite's time and
+another's: size the command's timeout for both, up to the Bash tool's hour.
+
+A run that waits says so after a second and then every 30 s, in the same words in both suites. The
+line names the run that holds the lock then, says how long this run has waited, and says that a
+targeted run on one worker takes no lock:
+`⏳ Waiting for the test suite lock, held by the run in <environment> (pid 101 on <host>, running for 12 min). This run has waited 3 min 1 s. …`.
+On taking the lock, each run says how long it waited, in the same words in both suites too and
+`0 s` included, so that a run's time splits into the wait for the lock and the run:
 `🔒 Holding the test suite lock after waiting 3 min 12 s (<file>)`.
 `kc project test` prints nothing while it waits, nor when a timeout kills it; the newest
-`/tmp/kc/project/test-*.log` has the waiting line from the start. With
+`/tmp/kc/project/test-*.log` has the waiting lines from the start. With
 `PLAYWRIGHT_SUITE_LOCK_WAIT`, or the backend's `PYTEST_SUITE_LOCK_WAIT`, seconds set, a run that
 gives up exits with 75 having run no test: that is no failure of the slice, and the suite runs again
 once the other run is done.

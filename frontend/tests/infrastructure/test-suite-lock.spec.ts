@@ -6,7 +6,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,7 @@ import {
   readHolderNote,
   testSuiteLockFile,
   TestSuiteLockTimeout,
+  waitingLine,
 } from '../support/test-suite-lock';
 
 const MODULE = resolve(dirname(fileURLToPath(import.meta.url)), '../support/test-suite-lock.ts');
@@ -27,6 +28,7 @@ const MODULE = resolve(dirname(fileURLToPath(import.meta.url)), '../support/test
 // Invented holders.
 const FIRST: HolderNote = { environment: 'playwright-first', host: 'first-host', pid: '101', started: '2026-01-01T10:00:00.000Z' };
 const SECOND: HolderNote = { environment: 'playwright-second', host: 'second-host', pid: '202', started: '2026-01-01T10:20:00.000Z' };
+const THIRD: HolderNote = { environment: 'playwright-third', host: 'third-host', pid: '303', started: '2026-01-01T10:10:00.000Z' };
 
 function isLocked(file: string): boolean {
   return spawnSync('flock', ['--nonblock', file, 'true']).status !== 0;
@@ -125,6 +127,32 @@ test.describe('The test suite lock', () => {
     }
   });
 
+  test('says again and again that it waits, and for whom', async () => {
+    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+    const heard: { holder: HolderNote; waitedMs: number }[] = [];
+    const waiting = acquireTestSuiteLock(file, {
+      waitSeconds: null,
+      holder: SECOND,
+      onWait: (holder, waitedMs) => heard.push({ holder, waitedMs }),
+      repeatMs: 50,
+    });
+
+    await expect.poll(() => heard.length, { timeout: 5000 }).toBeGreaterThanOrEqual(3);
+    expect(heard.slice(0, 3).map(({ holder }) => holder)).toEqual([FIRST, FIRST, FIRST]);
+    // Another run's note, as one that took the lock meanwhile writes it.
+    writeFileSync(file, Object.entries(THIRD).map(([key, value]) => `${key}: ${value}\n`).join(''));
+    await expect.poll(() => heard.at(-1)?.holder, { timeout: 5000 }).toEqual(THIRD);
+
+    first.release();
+    (await waiting).release();
+    const waits = heard.map(({ waitedMs }) => waitedMs);
+    expect(waits[0]).toBeGreaterThanOrEqual(900);
+    expect(waits).toEqual([...waits].sort((a, b) => a - b));
+    // The lock is taken, so nothing says any more that the run waits.
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 200));
+    expect(heard).toHaveLength(waits.length);
+  });
+
   test('dies with a holder that is killed', async () => {
     // A runner of its own, holding the lock until it is killed: Node strips the module's types.
     const script = `
@@ -201,6 +229,19 @@ test.describe('The test suite lock', () => {
     expect(formatWait(59_900)).toBe('59 s');
     expect(formatWait(192_400)).toBe('3 min 12 s');
     expect(formatWait(3_600_000)).toBe('60 min 0 s');
+  });
+
+  test('says that it waits in the words a backend run does', () => {
+    // suite_lock.py's waiting_line.
+    const holder: HolderNote = { environment: 'a-run', host: 'a-host', pid: '101' };
+    expect(waitingLine(holder, 181_200)).toBe(
+      '⏳ Waiting for the test suite lock, held by the run in a-run (pid 101 on a-host). ' +
+        'This run has waited 3 min 1 s. A targeted run on one worker takes no lock: ' +
+        'the backend without -n, Playwright at --workers 1.'
+    );
+    expect(waitingLine({}, 1000, '2 min')).toMatch(
+      /^⏳ Waiting up to 2 min for the test suite lock, held by a run that left no note\. This run has waited 1 s\. /
+    );
   });
 
   test('is held by this run, taken in its runner', () => {

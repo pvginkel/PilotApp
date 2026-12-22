@@ -14,8 +14,10 @@ the kernel closes however the process ends, and the lock goes with it.
 
 import fcntl
 import os
+import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from socket import gethostname
@@ -33,6 +35,9 @@ LOCK_FILE = SPEC_REPO / ".locks" / "test-suite.lock"
 
 # How long a run tries for the lock before it says that it waits.
 WAIT_NOTICE_SECONDS = 1.0
+
+# How often a run that still waits says so again.
+WAIT_REPEAT_SECONDS = 30.0
 
 # How often a bounded wait tries for the lock again.
 RETRY_SECONDS = 0.1
@@ -89,24 +94,54 @@ def acquire_suite_lock(
     *,
     wait_seconds: float | None,
     holder: HolderNote,
-    on_wait: Callable[[HolderNote], None] | None = None,
+    on_wait: Callable[[HolderNote, float], None] | None = None,
 ) -> HeldLock:
     """Take the lock on ``file``, waiting at most ``wait_seconds``, or without
     a bound when it is None, and write ``holder`` into it once taken.
-    ``on_wait`` hears the holder's note if the lock is not taken within
-    WAIT_NOTICE_SECONDS. Raises SuiteLockTimeout when the wait runs out."""
+    ``on_wait`` hears the holder's note and the seconds waited if the lock is
+    not taken within WAIT_NOTICE_SECONDS, and again every WAIT_REPEAT_SECONDS
+    until the wait ends. Raises SuiteLockTimeout when the wait runs out."""
     file.parent.mkdir(parents=True, exist_ok=True)
     handle = file.open("a")
-    deadline = None if wait_seconds is None else time.monotonic() + wait_seconds
-    notice = time.monotonic() + WAIT_NOTICE_SECONDS
-    if not _take(handle, notice if deadline is None else min(notice, deadline)):
+    asked = time.monotonic()
+    deadline = None if wait_seconds is None else asked + wait_seconds
+    notice = asked + WAIT_NOTICE_SECONDS
+
+    def say_waiting() -> None:
         if on_wait is not None and (deadline is None or deadline > notice):
-            on_wait(read_holder_note(file))
-        if not _take(handle, deadline):
+            on_wait(read_holder_note(file), time.monotonic() - asked)
+
+    if not _take(handle, notice if deadline is None else min(notice, deadline)):
+        with _repeating(say_waiting):
+            taken = _take(handle, deadline)
+        if not taken:
             handle.close()
             raise SuiteLockTimeout(read_holder_note(file))
     file.write_text("".join(f"{key}: {value}\n" for key, value in holder.items()))
     return HeldLock(handle)
+
+
+@contextmanager
+def _repeating(say: Callable[[], None]) -> Generator[None]:
+    """Call ``say`` now and every WAIT_REPEAT_SECONDS until the block ends, on
+    a thread of its own: the wait inside the block is one blocking flock, which
+    keeps the run's turn where a run that polls could lose it again and
+    again."""
+    ended = threading.Event()
+
+    def repeat() -> None:
+        while not ended.wait(WAIT_REPEAT_SECONDS):
+            say()
+
+    say()
+    thread = threading.Thread(target=repeat, name="suite-lock-wait", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        ended.set()
+        # So that no line comes after what the run says next.
+        thread.join()
 
 
 def _take(handle: IO[str], until: float | None) -> bool:
@@ -128,9 +163,10 @@ def _take(handle: IO[str], until: float | None) -> bool:
 
 def hold_suite_lock() -> HeldLock | None:
     """Take the test suite lock for this run, or none where none is taken.
-    The run holds it for as long as it references the lock it is handed, and
-    says on taking it how long it waited. PYTEST_SUITE_LOCK_WAIT bounds the wait in seconds; a run that gives up
-    ends here with LOCK_TIMEOUT_EXIT_CODE, having run nothing."""
+    The run holds it for as long as it references the lock it is handed. It
+    says that it waits every WAIT_REPEAT_SECONDS, and on taking the lock how
+    long it waited. PYTEST_SUITE_LOCK_WAIT bounds the wait in seconds; a run
+    that gives up ends here with LOCK_TIMEOUT_EXIT_CODE, having run nothing."""
     file = suite_lock_file()
     if file is None:
         return None
@@ -140,12 +176,8 @@ def hold_suite_lock() -> HeldLock | None:
     # Only a bounded wait gives up.
     limit = "" if wait_seconds is None else _format_seconds(wait_seconds)
 
-    def say_waiting(holder: HolderNote) -> None:
-        print(
-            f"⏳ Waiting{limit and f' up to {limit}'} for the test suite lock, "
-            f"held by {describe_holder(holder)}",
-            flush=True,
-        )
+    def say_waiting(holder: HolderNote, waited: float) -> None:
+        print(waiting_line(holder, waited, limit), flush=True)
 
     asked = time.monotonic()
     try:
@@ -175,6 +207,18 @@ def hold_suite_lock() -> HeldLock | None:
     waited = format_wait(time.monotonic() - asked)
     print(f"🔒 Holding the test suite lock after waiting {waited} ({file})", flush=True)
     return lock
+
+
+def waiting_line(holder: HolderNote, waited: float, limit: str = "") -> str:
+    """What a run says while it waits, in test-suite-lock.ts's waitingLine
+    words. ``limit`` is the bound of a wait that has one."""
+    return (
+        f"⏳ Waiting{limit and f' up to {limit}'} for the test suite lock, "
+        f"held by {describe_holder(holder)}. "
+        f"This run has waited {format_wait(waited)}. "
+        "A targeted run on one worker takes no lock: "
+        "the backend without -n, Playwright at --workers 1."
+    )
 
 
 def describe_holder(holder: HolderNote, now: datetime | None = None) -> str:

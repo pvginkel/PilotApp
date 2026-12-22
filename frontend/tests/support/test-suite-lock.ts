@@ -34,6 +34,9 @@ const DEFAULT_WAIT_SECONDS = null;
 // How long a run takes the lock before it says that it waits.
 const WAIT_NOTICE_MS = 1000;
 
+// How often a run that still waits says so again.
+const WAIT_REPEAT_MS = 30_000;
+
 // The exit code of a run that gave up waiting: EX_TEMPFAIL, try again later.
 const LOCK_TIMEOUT_EXIT_CODE = 75;
 
@@ -84,14 +87,21 @@ export function readHolderNote(file: string): HolderNote {
 
 /**
  * Take the lock on `file`, waiting at most `waitSeconds`, or without a bound when it is null, and
- * write `holder` into it once taken. `onWait` hears the holder's note if the lock is not taken at
- * once. Rejects with TestSuiteLockTimeout when the wait runs out.
+ * write `holder` into it once taken. `onWait` hears the holder's note and the milliseconds waited
+ * if the lock is not taken at once, and again every `repeatMs` until the wait ends. Rejects with
+ * TestSuiteLockTimeout when the wait runs out.
  */
 export async function acquireTestSuiteLock(
   file: string,
-  options: { waitSeconds: number | null; holder: HolderNote; onWait?: (holder: HolderNote) => void }
+  options: {
+    waitSeconds: number | null;
+    holder: HolderNote;
+    onWait?: (holder: HolderNote, waitedMs: number) => void;
+    repeatMs?: number;
+  }
 ): Promise<HeldLock> {
   mkdirSync(dirname(file), { recursive: true });
+  const asked = performance.now();
   const wait =
     options.waitSeconds === null
       ? []
@@ -107,7 +117,11 @@ export async function acquireTestSuiteLock(
   const stdout = child.stdout as Socket;
 
   return await new Promise<HeldLock>((resolvePromise, rejectPromise) => {
-    const notice = setTimeout(() => options.onWait?.(readHolderNote(file)), WAIT_NOTICE_MS);
+    const sayWaiting = () => {
+      notice = setTimeout(sayWaiting, options.repeatMs ?? WAIT_REPEAT_MS);
+      options.onWait?.(readHolderNote(file), performance.now() - asked);
+    };
+    let notice = setTimeout(sayWaiting, WAIT_NOTICE_MS);
 
     const onExit = (code: number | null) => {
       clearTimeout(notice);
@@ -143,10 +157,11 @@ export async function acquireTestSuiteLock(
 
 /**
  * Take the test suite lock for this run, in the runner's process (global setup), hold it until
- * the runner ends, and say on taking it how long the run waited. `workers` is the run's resolved
- * count; a run on one worker takes none and says nothing. PLAYWRIGHT_SUITE_LOCK_WAIT bounds the
- * wait in seconds; a run that gives up ends here with LOCK_TIMEOUT_EXIT_CODE, having run nothing.
- * `file` is the lock's file, null where none is taken; a test hands it one of its own.
+ * the runner ends, and say that the run waits every WAIT_REPEAT_MS, and on taking it how long it
+ * waited. `workers` is the run's resolved count; a run on one worker takes none and says nothing.
+ * PLAYWRIGHT_SUITE_LOCK_WAIT bounds the wait in seconds; a run that gives up ends here with
+ * LOCK_TIMEOUT_EXIT_CODE, having run nothing. `file` is the lock's file, null where none is taken;
+ * a test hands it one of its own.
  */
 export async function holdTestSuiteLock(
   workers: number,
@@ -175,10 +190,7 @@ export async function holdTestSuiteLock(
         pid: String(process.pid),
         started: new Date().toISOString(),
       },
-      onWait: holder =>
-        console.log(
-          `⏳ Waiting${limit && ` up to ${limit}`} for the test suite lock, held by ${describeHolder(holder)}`
-        ),
+      onWait: (holder, waitedMs) => console.log(waitingLine(holder, waitedMs, limit)),
     });
   } catch (error) {
     if (!(error instanceof TestSuiteLockTimeout)) {
@@ -201,6 +213,18 @@ export function formatWait(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   const minutes = Math.floor(seconds / 60);
   return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
+}
+
+/**
+ * What a run says while it waits, in suite_lock.py's waiting_line words. `limit` is the bound of a
+ * wait that has one.
+ */
+export function waitingLine(holder: HolderNote, waitedMs: number, limit = ''): string {
+  return (
+    `⏳ Waiting${limit && ` up to ${limit}`} for the test suite lock, held by ${describeHolder(holder)}. ` +
+    `This run has waited ${formatWait(waitedMs)}. A targeted run on one worker takes no lock: ` +
+    'the backend without -n, Playwright at --workers 1.'
+  );
 }
 
 export function describeHolder(holder: HolderNote, now: Date = new Date()): string {

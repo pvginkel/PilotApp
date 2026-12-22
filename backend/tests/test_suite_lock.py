@@ -26,6 +26,7 @@ from tests.support.suite_lock import (
     hold_suite_lock,
     read_holder_note,
     suite_lock_file,
+    waiting_line,
 )
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -42,6 +43,12 @@ SECOND: HolderNote = {
     "host": "second-host",
     "pid": "202",
     "started": "2026-01-01T10:20:00.000Z",
+}
+THIRD: HolderNote = {
+    "environment": "pytest-third",
+    "host": "third-host",
+    "pid": "303",
+    "started": "2026-01-01T10:10:00.000Z",
 }
 
 
@@ -66,7 +73,10 @@ class TestSuiteLock:
             heard: list[HolderNote] = []
             with pytest.raises(SuiteLockTimeout) as gave_up:
                 acquire_suite_lock(
-                    lock_file, wait_seconds=2, holder=SECOND, on_wait=heard.append
+                    lock_file,
+                    wait_seconds=2,
+                    holder=SECOND,
+                    on_wait=lambda holder, waited: heard.append(holder),
                 )
 
             assert gave_up.value.holder == FIRST
@@ -97,7 +107,7 @@ class TestSuiteLock:
         heard: list[HolderNote] = []
         noticed = threading.Event()
 
-        def on_wait(holder: HolderNote) -> None:
+        def on_wait(holder: HolderNote, waited: float) -> None:
             heard.append(holder)
             noticed.set()
 
@@ -121,6 +131,45 @@ class TestSuiteLock:
             assert read_holder_note(lock_file) == SECOND
         finally:
             second.release()
+
+    def test_says_again_and_again_that_it_waits_and_for_whom(
+        self, lock_file: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(suite_lock, "WAIT_REPEAT_SECONDS", 0.05)
+        first = acquire_suite_lock(lock_file, wait_seconds=1, holder=FIRST)
+        heard: list[tuple[HolderNote, float]] = []
+        repeated = threading.Event()
+        next_holder = threading.Event()
+
+        def on_wait(holder: HolderNote, waited: float) -> None:
+            heard.append((holder, waited))
+            if len(heard) >= 3:
+                repeated.set()
+            if holder == THIRD:
+                next_holder.set()
+
+        waiting = in_thread(
+            lambda: acquire_suite_lock(
+                lock_file, wait_seconds=None, holder=SECOND, on_wait=on_wait
+            )
+        )
+        try:
+            assert repeated.wait(5)
+            # Another run's note, as one that took the lock meanwhile writes it.
+            lock_file.write_text("".join(f"{k}: {v}\n" for k, v in THIRD.items()))
+            assert next_holder.wait(5)
+        finally:
+            first.release()
+        waiting.result().release()
+
+        holders = [holder for holder, _ in heard]
+        assert holders[:3] == [FIRST, FIRST, FIRST]
+        assert holders[-1] == THIRD
+        waits = [waited for _, waited in heard]
+        assert waits[0] >= suite_lock.WAIT_NOTICE_SECONDS
+        assert waits == sorted(waits)
+        # The lock is taken, so nothing says any more that the run waits.
+        assert not [t for t in threading.enumerate() if t.name == "suite-lock-wait"]
 
     def test_waits_for_a_playwright_run_and_keeps_one_waiting(
         self, lock_file: Path
@@ -259,6 +308,20 @@ class TestHoldSuiteLock:
         assert format_wait(59.9) == "59 s"
         assert format_wait(192.4) == "3 min 12 s"
         assert format_wait(3600) == "60 min 0 s"
+
+    def test_says_that_it_waits_in_the_words_a_playwright_run_does(self) -> None:
+        # test-suite-lock.ts's waitingLine.
+        holder = {"environment": "a-run", "host": "a-host", "pid": "101"}
+        assert waiting_line(holder, 181.2) == (
+            "⏳ Waiting for the test suite lock, held by the run in a-run "
+            "(pid 101 on a-host). This run has waited 3 min 1 s. A targeted run on "
+            "one worker takes no lock: the backend without -n, Playwright at "
+            "--workers 1."
+        )
+        assert waiting_line({}, 1.0, "2 min").startswith(
+            "⏳ Waiting up to 2 min for the test suite lock, held by a run that left "
+            "no note. This run has waited 1 s. "
+        )
 
     def test_gives_up_after_its_bound_having_run_nothing(
         self,
