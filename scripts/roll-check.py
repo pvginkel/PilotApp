@@ -24,9 +24,11 @@ check rides the roll a push causes, and holds the push until it is measuring:
 5. Beside that, where the push moved this checkout's origin/main, a
    `track_build.py` of its own follows the PilotApp/Build-Main build of the
    commit, its progress in tmp/roll/build, and the check ends as soon as that
-   build has ended other than green, since nothing will roll. A build another
-   one superseded is followed into that one, which carries the commit. With no
-   build to follow, a PilotDeploy push's among them, only step 4 ends the check.
+   build has ended and rolls nothing: other than green, or green with no pin
+   line in the console Jenkins gives of it, as a build that skips its work ends
+   (scripts/skip-build.py). A build another one superseded is followed into that
+   one, which carries the commit. With no build to follow, a PilotDeploy push's
+   among them, only step 4 ends the check.
 6. It prints how often each URL gave each status, the failed reads' first and
    last times, and the pod the roll produced, also in tmp/roll/new.
 
@@ -41,11 +43,18 @@ Exit status:
     6  the build the push started ended other than green, so nothing rolled;
        every read as expected
     7  both: a read failed and the build ended other than green
+    8  the build the push started ended green and wrote no pin, so nothing
+       rolled; every read as expected
+    9  both: a read failed and the build wrote no pin
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import http.client
+import os
+import re
 import subprocess
 import sys
 import threading
@@ -84,8 +93,19 @@ TRACK_BUILD = [
     "track_build.py", "PilotApp/Build-Main", "--appear-timeout", "120",
     "--no-wait-downstream", "--no-follow-argocd", "--log-dir", str(OUT),
 ]  # fmt: skip
-"""Follows the pushed commit's build to its own end: 0 is green, 1 any other
-result with a summary on stdout, and anything else a build not followed."""
+"""Follows the pushed commit's build to its own end, with a summary on stdout: 0
+is green, 1 any other result, and anything else a build not followed."""
+
+GREEN_BUILD = re.compile(r"^PilotApp/Build-Main\s+#(\d+)\s+SUCCESS\s", re.MULTILINE)
+"""A green build's row in that summary."""
+
+PINS = re.compile(
+    r"^(?:\[\S+\] )?pvginkel/PilotDeploy [0-9a-f]{40} pins ", re.MULTILINE
+)
+"""The line on which a build's console names the commit it wrote its pins in
+(JenkinsPipelineUtils' cicd.writeVersionPins)."""
+
+CONSOLE_TIMEOUT = 30
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -215,32 +235,61 @@ def _old_pod(pods: list[str] | None) -> str | None:
     return old
 
 
-def _red(tracker: subprocess.Popen[str]) -> str:
-    """The summary of an ended build that is not green; empty for a green one and
-    for one that was not followed, which is printed."""
+def _wrote_pins(number: str) -> bool:
+    """Whether the build's console has the line of a pin commit."""
+    url = f"{os.environ['JENKINS_URL']}/job/PilotApp/job/Build-Main/{number}"
+    account = f"{os.environ['JENKINS_USER']}:{os.environ['JENKINS_TOKEN']}"
+    basic = base64.b64encode(account.encode()).decode()
+    request = urllib.request.Request(
+        f"{url}/consoleText", headers={"Authorization": f"Basic {basic}"}
+    )
+    with _opener.open(request, timeout=CONSOLE_TIMEOUT) as response:
+        return PINS.search(response.read().decode("utf-8", "replace")) is not None
+
+
+@dataclass
+class NoRoll:
+    """A build that ended and rolls nothing: how it ended, its summary and the
+    check's exit status for it."""
+
+    ended: str
+    summary: str
+    status: int
+
+
+def _no_roll(tracker: subprocess.Popen[str]) -> NoRoll | None:
+    """What an ended build that rolls nothing came to; None for one that wrote
+    pins, and for one that was not followed, which is printed."""
     summary = tracker.communicate()[0].strip()
     if tracker.returncode == 1 and summary:
-        return summary
-    if tracker.returncode != 0:
+        return NoRoll("other than green", summary, 6)
+    green = GREEN_BUILD.findall(summary)
+    if tracker.returncode != 0 or not green:
         print("roll-check: the build is not followed (tmp/roll/build)")
-    return ""
+        return None
+    try:
+        pinned = any(_wrote_pins(number) for number in green)
+    except (OSError, http.client.HTTPException) as error:
+        print(f"roll-check: the green build's console is not read: {error}")
+        return None
+    return None if pinned else NoRoll("green and wrote no pin", summary, 8)
 
 
 @dataclass
 class Roll:
     """What the watch saw: the last listing of the pods, whether the old pod is
-    gone from it, and the summary of a build that ended other than green."""
+    gone from it, and a build that ended and rolls nothing."""
 
     pods: list[str]
     gone: bool = False
-    red: str = ""
+    no_roll: NoRoll | None = None
 
 
 def _watch(
     pods: list[str], old: str, tracker: subprocess.Popen[str] | None, timeout: int
 ) -> Roll:
-    """Lists the pods until the old one is gone, the build has ended other than
-    green or the window has passed."""
+    """Lists the pods until the old one is gone, the build has ended and rolls
+    nothing or the window has passed."""
     deadline = time.monotonic() + timeout
     roll = Roll(pods)
     with (OUT / "pods").open("a", buffering=1) as log:
@@ -254,8 +303,8 @@ def _watch(
                     roll.gone = True
                     break
             if tracker is not None and tracker.poll() is not None:
-                roll.red = _red(tracker)
-                if roll.red:
+                roll.no_roll = _no_roll(tracker)
+                if roll.no_roll is not None:
                     break
                 tracker = None
             time.sleep(LIST_INTERVAL)
@@ -277,12 +326,15 @@ def _report(old: str, roll: Roll, probes: Probes, timeout: int) -> int:
         )
     if roll.gone:
         print(f"roll-check: the old pod {old} is gone; the new pod: {' '.join(new)}")
-    elif roll.red:
-        print(roll.red)
-        print("roll-check: the build ended other than green: no roll to wait for")
+        status = 0
+    elif roll.no_roll is not None:
+        print(roll.no_roll.summary)
+        print(f"roll-check: the build ended {roll.no_roll.ended}: no roll to wait for")
+        status = roll.no_roll.status
     else:
         print(f"roll-check: the old pod {old} outlived the check ({timeout} s)")
-    return (1 if failed else 0) | (0 if roll.gone else 6 if roll.red else 2)
+        status = 2
+    return status | (1 if failed else 0)
 
 
 def main() -> int:
