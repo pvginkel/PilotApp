@@ -85,7 +85,7 @@ function question(ask: Ask, project: Project): Question {
       return {
         kind: 'archived',
         verb: 'Archive',
-        lines: [...runningLines(project), 'It leaves the project list for Archived, in the menu beside the list’s head.'],
+        lines: [...runningLines(project), 'It leaves the project list for Archived, at the list’s foot.'],
         note: 'Nothing is deleted: Bring back returns it where it was.',
         act: { label: 'Archive project', icon: Archive },
       };

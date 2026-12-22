@@ -16,7 +16,7 @@ import { projectAddress, type Projects } from '../support/projects';
 type Spec = Omit<Parameters<Projects['make']>[0], 'name'>;
 
 const PILOT_LINE = 'Pilot starts nothing more, and auto pilot’s permissions end with the project.';
-const ARCHIVE_LINE = 'It leaves the project list for Archived, in the menu beside the list’s head.';
+const ARCHIVE_LINE = 'It leaves the project list for Archived, at the list’s foot.';
 const TAKE_OVER = 'Take the project over';
 
 test.describe('The menu', () => {

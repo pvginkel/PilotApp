@@ -718,7 +718,7 @@ standing, and no toast follows it.
 | Finish | the running sessions' line (below); "N open items close unanswered." (only while there are any); "Pilot starts nothing more, and auto pilot’s permissions end with the project." | "The timeline and the chat stay, and the project can be reopened." | Finish project |
 | Reopen | "Pilot takes the plan up where it stood."; "Auto pilot stays off until you turn it on." | | Reopen project |
 | Take over | "From now on you create, finish and archive it; Pilot no longer does." | | Take it over |
-| Archive | the running sessions' line; "It leaves the project list for Archived, in the menu beside the list’s head." | "Nothing is deleted: Bring back returns it where it was." | Archive project |
+| Archive | the running sessions' line; "It leaves the project list for Archived, at the list’s foot." | "Nothing is deleted: Bring back returns it where it was." | Archive project |
 | Bring back | "It returns to the project list, where it was." | | Bring back |
 
 The running sessions' line names the head's `running_work`, only while there is any: "The running
