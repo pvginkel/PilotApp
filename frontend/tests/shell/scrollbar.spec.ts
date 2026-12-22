@@ -269,7 +269,7 @@ test.describe('On a phone’s Chrome', () => {
     await expect(bar.root).toHaveCSS('opacity', '0');
 
     const cdp = await page.context().newCDPSession(page);
-    const touchMove = async (from: { x: number; y: number }, by: { x: number; y: number }) => {
+    const touchMove = async (from: { x: number; y: number }, by: { x: number; y: number }, { hold = false } = {}) => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
       for (let step = 1; step <= 10; step += 1) {
         await cdp.send('Input.dispatchTouchEvent', {
@@ -277,15 +277,17 @@ test.describe('On a phone’s Chrome', () => {
           touchPoints: [{ x: from.x + (by.x * step) / 10, y: from.y + (by.y * step) / 10 }],
         });
       }
+      // A finger held still before it lifts leaves no fling.
+      if (hold) await page.waitForTimeout(100);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     await timeline.root.evaluate((feed) => {
       feed.addEventListener('scrollbar-press', () => (feed.dataset.pressed = ''));
     });
 
-    // A finger pans the timeline down.
+    // A finger pans the timeline down, and no fling runs on into the next pan's measure.
     const top = await timeline.scrollTop();
-    await touchMove({ x: text.x + 4, y: text.y - 200 }, { x: 0, y: 300 });
+    await touchMove({ x: text.x + 4, y: text.y - 200 }, { x: 0, y: 300 }, { hold: true });
     await expect.poll(() => timeline.scrollTop()).toBeLessThan(top);
     await expect(bar.root).toHaveAttribute('data-scrolled', '');
     await expect(bar.root).toHaveCSS('opacity', '1');
