@@ -18,8 +18,8 @@ a debrief carries the stage's full debrief and the project's journal whole,
 which no other brief carries (`BriefService._debriefed`; F52.4, F169.3). A
 project chat's message that quotes an item or a
 block carries the item as it then stands (`BriefService.quoted`), and its
-opening brief what changed in the record since the project's previous chat
-closed (`BriefService._changed`). A worker's carries the grants text its
+opening brief what changed in the record since the last message of the chat
+before (`what_changed`). A worker's carries the grants text its
 project's switch selects, as the store's grants file holds it at the add
 (`switch_grants`), and the handbook verbatim, the worker having no tree
 (F129.5).
@@ -33,7 +33,6 @@ from datetime import datetime
 
 import pilot_dsl as dsl
 from sqlalchemy import func, literal, select
-from sqlalchemy.orm import aliased
 
 from app.engine.paths import folder
 from app.engine.views import caller_named, utc_time
@@ -45,11 +44,9 @@ from app.models import (
     Document,
     Environment,
     Item,
-    PlanNote,
     PlanTask,
     Project,
     ProjectMember,
-    ProjectTransition,
     SaveError,
     Turn,
     User,
@@ -59,7 +56,6 @@ from app.models.reference import (
     DocumentRole,
     ErrorKind,
     ProjectState,
-    TransitionKind,
     UserKind,
 )
 from app.services.brief_frame import (
@@ -73,9 +69,9 @@ from app.services.brief_frame import (
 )
 from app.services.brief_jobs import JobsLayer
 from app.services.brief_worker_turn import _files
+from app.services.what_changed import what_changed
 from app.services.working_on import run_of
 
-CHANGED_HEADING = "What changed in the record since it closed, oldest first:"
 QUOTED_HEADING = "The item the message quotes, as it stands now:"
 QUOTED_BLOCK_HEADING = (
     "The item whose block {block} the message quotes, as it stands now:"
@@ -157,12 +153,12 @@ class BriefService(JobsLayer):
     ) -> str:
         """The first Turn of a project's chat (§5.3), sent at `at`: `/chat`,
         the switch, the pause while the project is paused, the project's
-        state and the handbook (`_state`), the latest closed chat and what
-        changed in the record since it closed (`_changed`), the item the
-        words quote by `quote_item_id` or `quote_block_id` as it stands
-        (`quoted`), then `person`'s `words` verbatim, which it ends with (DB
-        assertion 251). A finished project's has the finish line in place of
-        the switch (F5.5)."""
+        state and the handbook (`_state`), the latest closed chat, what
+        changed in the record since the last message of the project's chats
+        that reached the brain (`what_changed`), the item the words quote by
+        `quote_item_id` or `quote_block_id` as it stands (`quoted`), then
+        `person`'s `words` verbatim, which it ends with (DB assertion 251). A
+        finished project's has the finish line in place of the switch (F5.5)."""
         closed = self.db.scalar(
             select(func.max(Chat.closed_at)).where(Chat.project_id == project.id)
         )
@@ -182,7 +178,7 @@ class BriefService(JobsLayer):
             standing,
             *self._state(project),
             [_earlier_chats(closed)],
-            self._changed(project, closed),
+            what_changed(self.db, project),
             self.quoted(quote_item_id, quote_block_id),
             [self.message_from(project, person), words],
         )
@@ -485,116 +481,6 @@ class BriefService(JobsLayer):
                 )
                 for block in blocks
             ),
-        ]
-
-    def _changed(self, project: Project, closed: datetime | None) -> list[str]:
-        """What changed in the record since the project's chat that closed at
-        `closed`, oldest first, each by the time the record keeps for it, as
-        no log of it is kept: an item added and one closed, a block of an
-        item answered or done, a plan note added and one struck, and the
-        project paused or resumed. A task's status move is none of them: no
-        time dates one. Nothing with no chat closed before, or nothing
-        changed since."""
-        if closed is None:
-            return []
-        changes: list[tuple[datetime, int, str]] = []
-        closer = aliased(User)
-        for item, done_by in self.db.execute(
-            select(Item, closer.handle)
-            .outerjoin(closer, closer.id == Item.done_by_user_id)
-            .where(
-                Item.project_id == project.id,
-                (Item.created_at > closed) | (Item.done_at > closed),
-            )
-            .order_by(Item.seq)
-        ):
-            named = f"{item.kind_code} · {item.title or '(no title)'}"
-            if item.created_at > closed:
-                changes.append((item.created_at, 0, f"item {item.seq} added · {named}"))
-            if item.done_at is not None and item.done_at > closed:
-                by = "" if done_by is None else f" by {done_by}"
-                changes.append(
-                    (
-                        item.done_at,
-                        2,
-                        f"item {item.seq} closed ({item.done_cause_code}{by})"
-                        f" · {named}",
-                    )
-                )
-        for block, seq, kind, title, by in self.db.execute(
-            select(Block, Item.seq, Item.kind_code, Item.title, User.handle)
-            .join(Item, Item.id == Block.document_id)
-            .outerjoin(User, User.id == Block.answered_by_user_id)
-            .where(
-                Item.project_id == project.id,
-                (Block.answered_at > closed) | (Block.done_at > closed),
-            )
-            .order_by(Item.seq, Block.position)
-        ):
-            named = f"{kind} · {title or '(no title)'}"
-            given = "" if by is None else f" by {by}"
-            if block.answered_at is not None and block.answered_at > closed:
-                changes.append(
-                    (
-                        block.answered_at,
-                        1,
-                        f"item {seq}'s {block.local_id} answered{given} · {named}",
-                    )
-                )
-            if block.done_at is not None and block.done_at > closed:
-                changes.append(
-                    (
-                        block.done_at,
-                        1,
-                        f"item {seq}'s {block.local_id} done{given} · {named}",
-                    )
-                )
-        for note in self.db.scalars(
-            select(PlanNote)
-            .where(
-                PlanNote.project_id == project.id,
-                (PlanNote.created_at > closed) | (PlanNote.deleted_at > closed),
-            )
-            .order_by(PlanNote.id)
-        ):
-            on = (
-                "the plan" if note.plan_task_id is None else f"task {note.plan_task_id}"
-            )
-            if note.created_at > closed:
-                changes.append(
-                    (
-                        note.created_at,
-                        3,
-                        f"note {note.note_id} added on {on} · {note.summary}",
-                    )
-                )
-            if note.deleted_at is not None and note.deleted_at > closed:
-                changes.append(
-                    (
-                        note.deleted_at,
-                        4,
-                        f"note {note.note_id} struck on {on} · {note.summary}",
-                    )
-                )
-        for transition, at, by in self.db.execute(
-            select(ProjectTransition.kind_code, ProjectTransition.at, User.handle)
-            .join(User, User.id == ProjectTransition.by_user_id)
-            .where(
-                ProjectTransition.project_id == project.id,
-                ProjectTransition.kind_code.in_(
-                    [TransitionKind.PAUSED, TransitionKind.RESUMED]
-                ),
-                ProjectTransition.at > closed,
-            )
-            .order_by(ProjectTransition.id)
-        ):
-            changes.append((at, 5, f"the project {transition} by {by}"))
-        if not changes:
-            return []
-        changes.sort(key=lambda change: change[:2])
-        return [
-            CHANGED_HEADING,
-            *(f"{utc_time(at)} · {what}" for at, _, what in changes),
         ]
 
     def _standing(self, project: Project, person: User) -> str:

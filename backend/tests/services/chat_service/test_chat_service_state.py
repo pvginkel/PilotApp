@@ -580,7 +580,9 @@ class TestDefinitionChat:
         draft: Project,
         person: User,
     ) -> None:
-        """A quoted item rides in a project's chat alone."""
+        """A quoted item rides in a project's chat alone, and so does what
+        changed in the record, the item added since the message before
+        (F38.5)."""
         _on_disk(fake, draft)
         run = _idle_chat(services, chats, session, fake, draft, person)
         quoted = Item(

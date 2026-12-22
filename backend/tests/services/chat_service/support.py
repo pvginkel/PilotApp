@@ -3,6 +3,7 @@
 import json
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dependency_injector import providers
@@ -253,6 +254,14 @@ def _idle_chat(
     fake.sent.clear()
     fake.reached.clear()
     return run
+
+
+def _before_the_chat(db: DbSession, item: Item) -> None:
+    """The item dated before the project's first message, so that no later
+    message lists it as added: a test's rows all date from the start of its
+    one transaction, its messages among them."""
+    item.created_at = datetime.now(UTC) - timedelta(days=1)
+    db.flush()
 
 
 def _badge(item: Item) -> str:

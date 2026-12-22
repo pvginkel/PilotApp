@@ -21,7 +21,14 @@ from app.services.session_record_service import SessionRecordService
 from app.services.session_start_service import SessionStartService
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.services.chat_service.support import _badge, _idle_chat, _send, _sends, _Sent
+from tests.services.chat_service.support import (
+    _badge,
+    _before_the_chat,
+    _idle_chat,
+    _send,
+    _sends,
+    _Sent,
+)
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import metric_value
 
@@ -505,6 +512,7 @@ class TestNamedMessage:
         item: Item,
     ) -> None:
         """The naming line heads the words, which the message ends with."""
+        _before_the_chat(session, item)
         _idle_chat(services, chats, session, fake, opened, person)
         container.document_service().bear_handbook(opened, "# Handbook\n")
         words = f'<quoted_item id="{item.id}">Badge</quoted_item id="{item.id}"> Blue.'
