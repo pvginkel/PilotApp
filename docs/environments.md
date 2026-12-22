@@ -5,8 +5,8 @@ where a chat runs, and the **Environments popup**, KubeCoder's VS Code environme
 for upkeep alone. Both show the fleet live, every environment of it, the operator's and the managed
 ones alike, as KubeCoder's controller reports it, and act on it only through the controller. This
 page is what the browser reads of the fleet, the routes behind both, the picker and the popup.
-Chat's screen, which holds them, is [`chat-screen.md`](chat-screen.md)'s; the start a pick and the
-popup's Start make, Pilot's start for a person, is
+Chat's screen, which holds them, is [`chat-screen.md`](chat-screen.md)'s; the start a new chat's
+pick of a folder and the popup's Start make, Pilot's start for a person, is
 [`controller.md`](controller.md#the-start-for-a-person)'s, and the one question every act that asks
 first takes is [`ui.md`](ui.md#the-one-question)'s.
 
@@ -73,7 +73,8 @@ which the browser says as "Failed" alone; `status` is where a failed start left 
 `title` and `detail` are the controller's refusal, null where no refusal failed it.
 
 **The folders.** `EnvironmentFolders` (`backend/app/services/environment_folders.py`) reads
-KubeCoder's launch folders, which it answers only while the environment runs. KubeCoder gives a
+KubeCoder's launch folders, which the controller answers itself in every status, with no call to the
+environment's worker, and `404 not-found` for an environment it does not have. KubeCoder gives a
 folder under `/work` relative to it, and `/work/` is put before it, so that each is an absolute
 path; they come in KubeCoder's order, the configured one put first where the read leaves it out, so
 that a read finding none, or only it, gives one. A failed read is `folders` null, `reason` the
@@ -145,26 +146,22 @@ does.
 
 ### The folder screen
 
-A pick of an environment, running or not, is Pilot's start for a person
-(`frontend/src/hooks/use-folder-pick.ts`), so every pick counts as its use
-([`controller.md`](controller.md#the-start-for-a-person)). The folder screen opens at once in the
+A pick of an environment, whatever its status, reads its folders at once and starts nothing
+(`frontend/src/hooks/use-folder-pick.ts`, D360): the start is the pick of a folder's, which New
+chat asks ([`chat-screen.md`](chat-screen.md#a-new-chat)). The folder screen opens at once in the
 same frame: in its head the arrow back and the environment's name, or its id in mono, the id the
 title's tooltip; KubeCoder's line, "Pick the folder to launch in", over two skeleton rows,
 production's Skeleton, each a 16 px square and a bar 55 % or 40 % of the row, pulsing under reduced
-motion too (D328), until the start and the folder read after it answer. The screen listens for the
-start's end before it posts, keeps an end heard before an `accepted` or `waiting` answer, and asks
-again as the stream comes up while it waits, which joins the start under way or answers the end it
-missed. Once the environment runs its folders are read: several are a list, each folder icon and
-its path in mono by the cwd rule, the full path its tooltip, a press picking the environment with
-it; one is the pick, taken at once. ↓, ↑ and Enter work over the folders, the first highlighted once
-they show where Enter picked the environment; Esc and the arrow go back to the list, which stands as
-it was left. The start carries on when the screen is left, and a second pick of the same environment
-joins it.
+motion too (D328), which stand for the folder read alone, until it answers. Several folders are a
+list, each folder icon and its path in mono by the cwd rule, the full path its tooltip, a press
+picking the environment with it; one is the pick, taken at once. ↓, ↑ and Enter work over the
+folders, the first highlighted once they show where Enter picked the environment; Esc and the arrow
+go back to the list, which stands as it was left, and a second pick of the environment reads its
+folders again. The screen says nothing of the environment's status or its start.
 
-A failed start or read is one line in the destructive text with the alert icon, "Failed: <reason>",
-the read's detail its tooltip, with no Retry: "Failed" alone where the controller gives no reason.
-A start that left the environment `stopped`, one someone stopped meanwhile, takes the screen back
-to the list.
+A failed read is one line in the destructive text with the alert icon, "Failed: <reason>", its
+detail the tooltip, with no Retry: the controller's title, "the controller does not answer" while
+it does not, and "Failed" alone where the controller gives no reason.
 
 **What a pick yields**: with New chat's switches (`Pick`) `{pilot: true}`, or `{env, folder}`, the
 environment as the fleet had it at the pick and the folder as an absolute path; with `repo`
@@ -308,9 +305,10 @@ opens Chat (`open()`) and reads `picker`, `modal` and `gonePicker`, each an `Env
 `newChat` and `envs`, KubeCoder's icon, and `popup`, an `EnvPopupPage`. The `controller` fixture drives the fake's environments
 ([`controller.md`](controller.md#the-fake)): `addEnvironment`, `rename`, `settleStarts`, `setFolders`,
 `addIssue`, `setMode`, `setReason`, `setupSteps`, `setPorts`, `repositories`, `recentRepositories`,
-`githubUnreachable`, `notWhitelisted`, `holdSearch`, `noLimit`, and `restore()`, which releases what
-a spec left held. A worker's fleet holds what its earlier specs left, so a spec names its
+`githubUnreachable`, `notWhitelisted`, `holdSearch`, `holdFolders`, `unreadable`, `noLimit`, and
+`restore()`, which releases what a spec left held; `status()` reads an environment's status as the
+fake has it. A worker's fleet holds what its earlier specs left, so a spec names its
 environments uniquely and reads their order among the rows. The folder screen emits test events
 under `env-picker.folders`, `loading` at the pick and `ready` as it lands, its outcome `picked`,
-`folders`, `failed` or `stopped`; Create's reads under `envs.create.repositories`; and each act its
+`folders` or `failed`; Create's reads under `envs.create.repositories`; and each act its
 form event, `envs.<verb>`.

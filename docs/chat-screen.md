@@ -164,8 +164,20 @@ as a modal over the conversation's column, a chat open or not, its Pilot row fir
 chose on the line; picked, the page form is gone, the composer enabled, its party Claude for an
 environment and Pilot for Pilot, and the focus in its field. The modal's pick opens a new chat on
 it, the text typed for a new chat before cleared, and a new `#chat/new` entry where a chat was open.
-A pick the page form completes while the modal stands, its folders read, waits: the later act wins,
-so a pick in the modal replaces it, and the modal closed but by a pick lets it land.
+A pick the page form completes while the modal stands, its folders read, waits, asking no start:
+the later act wins, so a pick in the modal replaces it, and the modal closed but by a pick lets it
+land, its start asked then.
+
+**The start.** An environment and a folder landing on the line, the one folder a read takes at
+once among them, ask Pilot's start for a person of the environment, whatever its status (`POST
+/api/environments/<env_id>/start`, [`controller.md`](controller.md#the-start-for-a-person)), so
+that it comes up while the first message is written (D360). The start goes on in the background and
+the new chat shows nothing of it (D361): nothing waits on its answer, a start that fails shows
+nothing, and only a request that fails is the query client's toast. Nothing else is recorded at the
+pick but the start's own stamp. The first Send's turn joins the start under way, or, the
+environment stopped meanwhile or the start failed, starts it again, a failure then ending the turn
+with its reason, the chat made and stopped
+([`standalone-chats.md`](standalone-chats.md#chats-use)).
 
 **The model and effort.** At the foot's left the `…` menu (`RunsOnMenu`, `runs-on-menu.tsx`, "The
 chat’s menu"), from `GET /api/standalone-chats/offer`: *Model* (Sonnet, Opus, Fable) and *Effort*
@@ -266,7 +278,8 @@ the gone bar (`gone`, `gonePick`, `goneLine`) and the pickers; `live(chatId)` wa
 `chats.chat` ui_state, and `chat.acted('start' | 'send' | 'stop' | 'read' | 'bind')` on the
 `chats.*` form events. The fixture `standaloneChats` (`frontend/tests/support/standalone-chats.ts`)
 makes chats through Chat's own routes: `pilot()` and `inEnvironment()` answer the chat and its
-session's name once it works, `inEnvironment()` first putting the chat's folder on the fake
+session's name once it works, the new session whose first message ends with the chat's words, since
+another chat's run may make one there meanwhile (`controller.prompts()`), `inEnvironment()` first putting the chat's folder on the fake
 environment's tree, since the fake holds a folder only while a file is in it; `post()` makes one
 and waits on nothing; `send()`, `close()`, `read()`, `get()` and `records()` do what they say.
 Another person starts, messages and binds a chat through `OtherPerson`'s `startChat()`,

@@ -50,7 +50,7 @@ against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust o
 | `get_session(env_id, name)` | `GET /environments/<id>/sessions/<name>`: the status snapshot, its `status`, `turn` and `session_id`, and `title`, the worker's display title, never empty, which a chat on no project takes ([`standalone-chats.md`](standalone-chats.md#the-title)) |
 | `get_session_holding(env_id, name, conversation_id)` | `get_session`, answered only while the name holds a headless session of the conversation `conversation_id`, any headless one for None; one holding another conversation or none, or an interactive session, raises `ControllerProblem` `not-found`, as a session gone does: KubeCoder gives a name its session's end or its environment's restart freed to the next create, and a send names no conversation |
 | `list_sessions(env_id)` | `GET /environments/<id>/sessions` |
-| `list_launch_folders(env_id)` | `GET /environments/<id>/sessions/cwds`: a `LaunchFolders(cwds, configured_cwd)`, the folders a session there may launch in, in KubeCoder's order and its display form, relative to `/work` under it, and where a session given no folder launches; answered only while the environment runs, `409 conflict` otherwise, `502 worker-unreachable` where its worker does not answer |
+| `list_launch_folders(env_id)` | `GET /environments/<id>/sessions/cwds`: a `LaunchFolders(cwds, configured_cwd)`, the folders a session there may launch in, in KubeCoder's order and its display form, relative to `/work` under it, and where a session given no folder launches; the controller reads it itself in every status, with no call to the worker, `404 not-found` for an environment it does not have |
 | `read_log(env_id, name, head=None, tail=None)` | `GET /environments/<id>/sessions/headless/<name>/log`: the condensed log's lines |
 | `open_response_stream(env_id, name, offset, wait_ms=None)` | `GET /environments/<id>/sessions/headless/<name>/response?format=raw&offset=<n>` |
 | `open_fleet_stream()` | `GET /stream` |
@@ -344,9 +344,10 @@ Only the core writes the claim; the fleet consumer never writes `server_started_
 
 `PersonStart` (`backend/app/services/environment_person_start.py`), the container's
 `environment_person_start`, starts any environment of the fleet for a person, the operator's and the
-managed ones alike: the environment picker's pick and the Environments popup's Start and Retry
-([`environments.md`](environments.md)), and the start of a chat in an environment's run, which
-joins it as a pick does, a failure the controller did not answer holding the run at the gate as the
+managed ones alike: a new chat's pick of a folder on the environment picker and the Environments
+popup's Start and Retry ([`environments.md`](environments.md), [`chat-screen.md`](chat-screen.md#a-new-chat)),
+and the start of a chat in an environment's run, which joins a start under way, the one a folder's
+pick began among them, a failure the controller did not answer holding the run at the gate as the
 outage rather than failing it ([`standalone-chats.md`](standalone-chats.md#chats-use)). It is the
 core's start for a use of its own, `ForPerson`,
 and it takes no claim: it sets none of `server_started_at`, `started_pod_at` and `stop_due_at`, so
@@ -390,8 +391,8 @@ start that failed at the ask, while the outage holds or for an environment the c
 have, has ended already. `ask(env_id)`, the route's ([`environments.md`](environments.md#the-routes)),
 waits for the acceptance up to `ACCEPTANCE_WAIT_SECONDS`, 10 s, and answers the start as it stands,
 `running`, `failed`, `accepted` or `waiting`. Every start's end is told to every person's
-connections as `environment_start_ended`, before its askers learn it, since a pick waits on it
-longer than a request is held.
+connections as `environment_start_ended`, before its askers learn it, since the popup's Start
+waits on it longer than a request is held; a folder's pick waits on nothing of it.
 
 ## The upkeep sweep
 
@@ -673,8 +674,9 @@ filtered by `managedBy`, `repo` and `status`. It serves an environment's reason,
 setup's steps and its ports as a test sets them, each start, reset or restart clearing its issues
 as it begins and a stop or a kill dropping its errors, as KubeCoder does; its reason is the newest
 error issue's detail, else the phrase a test gave while it is `provisioning` or `starting`. It
-answers the folders a session may launch in, which only a running environment's worker reads
-(`409 conflict` otherwise), and the repositories: the recent ones, a create putting its own first,
+answers the folders a session may launch in, which it reads itself in every status, as the
+controller does, with no worker behind it, `404 not-found` for an environment it does not have or
+whose record it cannot read, and the repositories: the recent ones, a create putting its own first,
 ten at most, and those its search matches, where each word of the query begins the owner or the
 name, with no typo allowed; it serves the search alone, never the owners' whole list. Each environment's `repos` lists its own repository
 first, `<CLONE_HOST>/<owner>/<Name>.git` (`CLONE_HOST`, `https://clone.example`) at
@@ -773,6 +775,7 @@ folders its launch-folder read answers, in KubeCoder's display form, and the con
 repository's folder where none is given), `repositories` (the repositories of the owners it takes,
 which its search matches over in this order), `recent_repositories`, `github_unreachable` (its
 search `502 github-unreachable`), `hold_search` (the search for a query, as given, answers only once
+`on=False` releases it), `hold_folders` (the environment's launch-folder read answers only once
 `on=False` releases it),
 `no_sandbox_profile` (with `env_id`, `on`: that environment's boxed creates are `409
 capability-unavailable` until `on=False`),
@@ -781,7 +784,7 @@ its list, its reads and its `state` frames, one of which announces it; None its 
 `serve_session` (the session's view reported in a `state` and a `mode` Pilot may not know, in its
 list and its `sessions` frames, one of which announces it), `session_env` (the variables the session's create gave its process, by name, a
 work item's `PILOT_MCP_URL` and `PILOT_TOKEN` among them, so that a check calls Pilot's MCP server as
-the session does), `busy`, `title_session` (the session's title as Claude Code set or generated
+the session does), `session_prompts` (the messages the session was sent, in order), `busy`, `title_session` (the session's title as Claude Code set or generated
 it, None clearing it, told in a `sessions` frame), `play` (the lines `claude` prints, answered with their offsets), `finish`
 (the turn's outcome: `success`, `error`, `interrupted`, `spawn-failure` or `ended`), `write_log`,
 `publish_state`, `publish_sessions`, `drop_streams`, `usage` (the poll answered, taken at
@@ -795,9 +798,9 @@ not know among them: the last answer's figures, stale),
 another; a window's reset is kept), `put_file` (a process in the environment
 writes the file, whatever its status; over HTTP its `content` is text), `remove_file`, `file_text`
 (the file's text, None when there is none: over HTTP a `204`), `unreadable` (the environment's read
-and its file routes `503 environment-unreadable`) and `reset`, which forgets everything, an
+and its file routes `503 environment-unreadable`, its launch-folder read `404 not-found`) and `reset`, which forgets everything, an
 outage, the node's cap and a limit left unconfigured, the refused owners, the exempt repositories,
-the repositories and the recent ones, every search held, the timers, how creates settle and the
+the repositories and the recent ones, every search and folder read held, the timers, how creates settle and the
 usage reading included; it is not the controller's reset route. `environment()` (its `resets` counting the resets that cleared its
 folder, its `files` the bytes by path), `session()`, `sessions()` and `calls` read its state.
 
