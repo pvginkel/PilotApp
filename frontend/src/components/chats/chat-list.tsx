@@ -32,13 +32,14 @@
  * move.
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useRouterState } from '@tanstack/react-router';
-import { ChevronDown, MessageSquarePlus, Search } from 'lucide-react';
+import { ChevronDown, MessageSquarePlus } from 'lucide-react';
 import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { KubeCoderIcon } from '@/components/environments/env-icons';
 import { Avatar } from '@/components/shared/avatar';
+import { FindField } from '@/components/shared/find-field';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { Time } from '@/components/shared/time';
 import { useChatRowDot } from '@/hooks/use-chat-acts';
@@ -46,6 +47,7 @@ import { useChatList, type ChatList as Chats, type ListedChat } from '@/hooks/us
 import { useFleet } from '@/hooks/use-fleet';
 import { useToday } from '@/hooks/use-today';
 import type { Fleet } from '@/lib/fleet';
+import { escapeClears } from '@/lib/keys';
 import { chatHref } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import { rowFormat } from '@/lib/utils/time-format';
@@ -72,13 +74,6 @@ export function ChatList({ phone, open, newChat, environments, picking, popup, o
   const [find, setFind] = useState('');
   const list = useChatList(find);
   const pane = useRef<HTMLDivElement>(null);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Escape' || find === '') return;
-    event.preventDefault();
-    event.stopPropagation();
-    setFind('');
-  };
 
   const buttons = (
     <>
@@ -123,20 +118,13 @@ export function ChatList({ phone, open, newChat, environments, picking, popup, o
       <div className="scroll-frame">
         <div ref={pane} className="cl-scroll scroll-view">
           <div className="cl-head">
-            <label className="find">
-              <Search className="icon" aria-hidden="true" />
-              <input
-                type="text"
-                placeholder="Find a chat"
-                aria-label="Find a chat"
-                autoComplete="off"
-                spellCheck={false}
-                value={find}
-                onChange={(event) => setFind(event.target.value)}
-                onKeyDown={onKeyDown}
-                data-testid="chats.list.find"
-              />
-            </label>
+            <FindField
+              value={find}
+              onChange={setFind}
+              placeholder="Find a chat"
+              onKeyDown={escapeClears(find, () => setFind(''))}
+              testId="chats.list.find"
+            />
             {!phone && buttons}
           </div>
           <Rows list={list} phone={phone} open={open} pane={pane} onOpen={onOpen} />

@@ -20,8 +20,9 @@
  */
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, Plus, Search } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { AskPop } from '@/components/shared/ask';
+import { FindField } from '@/components/shared/find-field';
 import { useAsk } from '@/hooks/use-ask';
 import { causeOf } from '@/hooks/use-env-acts';
 import { usePress } from '@/hooks/use-press';
@@ -118,25 +119,19 @@ export function CreateView({ onBack, onCreated, testId }: CreateViewProps) {
         </button>
         <span>Create an environment</span>
       </div>
-      <label className="find">
-        <Search className="icon" aria-hidden="true" />
-        <input
-          ref={field}
-          type="text"
-          placeholder="Pick a recent repository, or type to search"
-          aria-label="Create an environment"
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setChosen({ of: listing, at: 0 });
-            query(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          data-testid={`${id}.find`}
-        />
-      </label>
+      <FindField
+        ref={field}
+        value={text}
+        onChange={(typed) => {
+          setText(typed);
+          setChosen({ of: listing, at: 0 });
+          query(typed);
+        }}
+        placeholder="Pick a recent repository, or type to search"
+        label="Create an environment"
+        onKeyDown={onKeyDown}
+        testId={`${id}.find`}
+      />
       <div ref={list} className="ek-repos" role="listbox" aria-label="Repositories" data-testid={`${id}.list`}>
         {listing !== null && listing.repositories === null && (
           <div className="ek-notice" data-testid={`${id}.failed`}>

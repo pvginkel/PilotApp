@@ -9,13 +9,14 @@
 
 import { useLayoutEffect } from 'react';
 import { useRouter, type HistoryState, type RouterHistory } from '@tanstack/react-router';
+import type { ListView } from '@/hooks/use-projects';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The entry lies on the phone's home's, which Back shows. */
     overHome?: boolean;
-    /** At the home's address, the view pushed over the home: the archived projects (F128.2). */
-    homeView?: 'archived';
+    /** At the home's address, the view pushed over the home: Finished's or Archived's (F128.2). */
+    homeView?: ListView;
   }
 }
 

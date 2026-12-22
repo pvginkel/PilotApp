@@ -138,7 +138,7 @@ test.describe('Join and Leave', () => {
     await expect(projectHead.menuItems.first()).toHaveText('Join the project');
   });
 
-  test('Leave on a finished project only says the person left, the project staying under Finished', async ({
+  test('Leave on a finished project only says the person left, the project staying in Finished', async ({
     page,
     people,
     projects,
@@ -149,7 +149,8 @@ test.describe('Join and Leave', () => {
     const name = makeUnique('Leaving');
     const id = await projects.make({ name, state: 'finished', members: [me.handle!, 'ada'] });
     await projectList.open(id);
-    const finished = projectList.group('finished').root;
+    await projectList.row('finished').root.click();
+    const finished = projectList.view('finished').root;
     await expect(projectList.tab(name, finished)).toBeVisible();
 
     await projectHead.choose('leave');
@@ -240,11 +241,12 @@ test.describe('Finish', () => {
 
     const finishedAt = (await projects.list()).find((project) => project.id === id)!.finished_at!;
     const day = await page.evaluate((at) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(at)), finishedAt);
-    const finished = projectList.group('finished').root;
+    await expect(projectList.tab(name, projectList.mine)).toHaveCount(0);
+    await projectList.row('finished').root.click();
+    const finished = projectList.view('finished').root;
     // The tab's badge counts the archive question, its one open item.
     await expect(projectList.tab(name, finished).getByTestId('projects.tab.status')).toHaveText(`Finished ${day}`);
     await expect(projectList.badge(name)).toHaveText('1');
-    await expect(projectList.tab(name, projectList.mine)).toHaveCount(0);
     await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
   });
 
@@ -343,9 +345,8 @@ test.describe('Archive', () => {
     }
 
     await page.keyboard.press('Escape');
-    await projectList.menuButton.click();
-    await projectList.archivedItem.click();
-    for (const name of names) await expect(projectList.tab(name, projectList.archived)).toBeVisible();
+    await projectList.row('archived').root.click();
+    for (const name of names) await expect(projectList.tab(name, projectList.view('archived').root)).toBeVisible();
   });
 });
 
@@ -480,9 +481,8 @@ test.describe('Bring back', () => {
     const mine = projectList.mine.getByTestId('projects.tab.name');
     await expect(mine).toHaveText([first, last]);
 
-    await projectList.menuButton.click();
-    await projectList.archivedItem.click();
-    await projectList.tab(middle, projectList.archived).click();
+    await projectList.row('archived').root.click();
+    await projectList.tab(middle, projectList.view('archived').root).click();
     await expect(projectHead.archived).toBeVisible();
     const dialog = projectHead.dialog('bring-back');
 
@@ -501,11 +501,11 @@ test.describe('Bring back', () => {
     await projectHead.confirm('bring-back');
     await expect(dialog.root).toHaveCount(0);
     await expect(projectHead.archived).toHaveCount(0);
-    await expect(projectList.tab(middle, projectList.archived)).toHaveCount(0);
+    await expect(projectList.tab(middle, projectList.view('archived').root)).toHaveCount(0);
     expect((await projects.head(ids[1])).archived).toBe(false);
     await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
 
-    await projectList.archivedBack.click();
+    await projectList.view('archived').back.click();
     await expect(mine).toHaveText([first, middle, last]);
   });
 });

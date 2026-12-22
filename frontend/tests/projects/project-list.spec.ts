@@ -1,11 +1,11 @@
 /**
- * The project list (F1): the person's projects, then Other projects and Finished, each group with
- * its count and a remembered chevron; a tab's name on one line, cut with an ellipsis, its status
+ * The project list (F1): the person's projects, then Other projects, with its count and a
+ * remembered chevron, then the rows at its foot, Finished with its count and Archived; a tab's name on one line, cut with an ellipsis, its status
  * icon before it and its marks after it, no ticket, and its status line, every step in progress in
- * it, at most two lines (its marks in tile.spec.ts); the tabs, the groups' chevrons and a draft's
- * text on Chat's list's grid, beside a chat row's columns (F175.7); each
+ * it, at most two lines (its marks in tile.spec.ts); the tabs, the group's chevron, the foot rows'
+ * icons and a draft's text on Chat's list's grid, beside a chat row's columns (F175.7); each
  * project at its own address, the bare address opening the one the browser remembers; the archived
- * projects (D012).
+ * projects (D012), their view's find field in list-views.spec.ts with Finished's.
  */
 
 import type { Locator } from '@playwright/test';
@@ -16,7 +16,7 @@ import { projectAddress } from '../support/projects';
 const step = (id: string, status: 'pending' | 'in_progress' | 'done') => ({ id, title: `Step ${id}`, status });
 
 test.describe('The project list', () => {
-  test('lists the person’s projects first, then Other projects and Finished, each with its count', async ({
+  test('lists the person’s projects first, then Other projects with its count, then Finished with its count and Archived at its foot, the head holding no menu', async ({
     people,
     projects,
     projectList,
@@ -33,25 +33,31 @@ test.describe('The project list', () => {
     await projectList.open(mine);
 
     await expect(projectList.head).toHaveText('Projects');
+    await expect(projectList.head.getByRole('button')).toHaveCount(0);
     await expect(projectList.mine.getByTestId('projects.tab.name')).toHaveText([listed.find((p) => p.id === mine)!.name!, draft]);
     const others = projectList.group('others');
-    const finished = projectList.group('finished');
     await expect(others.toggle).toHaveText(`Other projects${listed.filter((p) => !p.member && p.state !== 'finished').length}`);
-    await expect(finished.toggle).toHaveText(`Finished${listed.filter((p) => p.state === 'finished').length}`);
-    // Closed while the project on screen is in neither.
+    // Closed while the project on screen is not in it.
     await expect(others.toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(others.root.getByTestId('projects.tab')).toHaveCount(0);
-    await expect(finished.toggle).toHaveAttribute('aria-expanded', 'false');
+    // Finished is no group: at the list's foot, under the last group, Finished with its count, then
+    // Archived with none.
+    await expect(projectList.foot.getByRole('button')).toHaveText([
+      `Finished${listed.filter((p) => p.state === 'finished').length}`,
+      'Archived',
+    ]);
+    await expect(projectList.row('archived').count).toHaveCount(0);
+    const [group, foot] = await Promise.all([others.root.boundingBox(), projectList.foot.boundingBox()]);
+    expect(foot!.y).toBeGreaterThanOrEqual(group!.y + group!.height);
 
     await others.toggle.click();
     await expect(others.toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(projectList.tab(other, others.root)).toBeVisible();
     await expect(projectList.tab('Recipe box', others.root)).toBeVisible();
-    await finished.toggle.click();
-    await expect(projectList.tab(done, finished.root)).toBeVisible();
-    await expect(projectList.tab('Bike repair log', finished.root)).toBeVisible();
-    // The archived project is not in the list.
-    await expect(projectList.tab('Photo album')).toHaveCount(0);
+    // Neither the finished projects nor the archived one are in the list.
+    for (const name of [done, 'Bike repair log', 'Photo album']) await expect(projectList.tab(name)).toHaveCount(0);
+    const [lastGroup, lastFoot] = await Promise.all([others.root.boundingBox(), projectList.foot.boundingBox()]);
+    expect(lastFoot!.y).toBeGreaterThanOrEqual(lastGroup!.y + lastGroup!.height);
   });
 
   test('a tab shows the name and the status line, and names no ticket', async ({ people, projects, projectList }) => {
@@ -183,7 +189,7 @@ test.describe('The project list', () => {
     await expect(projectList.tabName(short)).toHaveAttribute('title', short);
   });
 
-  test('the groups’ chevrons and a draft’s text stand on the same grid, a finished tab’s text 21 px in, on the columns of a chat row’s status mark and title, in Chat’s list’s margins', async ({
+  test('the group’s chevron, the foot rows’ icons and a draft’s text stand on the same grid, a finished tab’s text 21 px in, on the columns of a chat row’s status mark and title, in Chat’s list’s margins; no rule over the group or the rows, which take a tile’s name in size and colour', async ({
     people,
     projects,
     projectList,
@@ -199,15 +205,14 @@ test.describe('The project list', () => {
     await projects.make({ name: done, state: 'finished', members: [me.handle!] });
     const chat = await standaloneChats.pilot(makeUnique('Is the stove packed?'));
     await projectList.open(mine);
-    await projectList.group('finished').toggle.click();
-    await expect(projectList.tab(done)).toBeVisible();
+    await projectList.group('others').toggle.click();
 
     /** How far in from the side column's left `locator`'s middle and its start stand. */
     const inSide = async (locator: Locator) => {
       const [side, box] = [(await shell.side.boundingBox())!, (await locator.boundingBox())!];
       return { centre: box.x + box.width / 2 - side.x, start: box.x - side.x };
     };
-    /** How far in from the side column's left the text of the group's toggle starts. */
+    /** How far in from the side column's left the text of the group's toggle or a foot row starts. */
     const groupText = (toggle: Locator) =>
       toggle.evaluate((button) => {
         const text = Array.from(button.childNodes).find((node) => node.nodeType === Node.TEXT_NODE)!;
@@ -216,13 +221,26 @@ test.describe('The project list', () => {
         return range.getBoundingClientRect().left - button.closest('[data-testid="shell.side"]')!.getBoundingClientRect().left;
       });
 
-    for (const group of ['others', 'finished'] as const) {
-      const toggle = projectList.group(group).toggle;
-      expect((await inSide(toggle.locator('svg.icon'))).centre).toBeCloseTo(21.5, 1);
-      expect(await groupText(toggle)).toBeCloseTo(34, 0);
+    const rows = [projectList.group('others').toggle, projectList.row('finished').root, projectList.row('archived').root];
+    for (const row of rows) {
+      expect((await inSide(row.locator('svg.icon'))).centre).toBeCloseTo(21.5, 1);
+      expect(await groupText(row)).toBeCloseTo(34, 0);
+      expect(await row.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
     }
+    for (const view of ['finished', 'archived'] as const) {
+      expect(await projectList.row(view).root.locator('svg.icon').evaluate((icon) => icon.getBoundingClientRect().width)).toBeCloseTo(15, 1);
+    }
+    // In a tile's name's size, weight and colour.
+    const font = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.fontSize, style.fontWeight, style.color];
+      });
+    const name = await font(projectList.tabName(draft));
+    for (const view of ['finished', 'archived'] as const) expect(await font(projectList.row(view).root)).toEqual(name);
     const tabText = (name: string) => [projectList.tabName(name), projectList.tab(name).getByTestId('projects.tab.step')];
     for (const part of tabText(draft)) expect((await inSide(part)).start).toBeCloseTo(34, 0);
+    await projectList.row('finished').root.click();
     for (const part of tabText(done)) expect((await inSide(part)).start).toBeCloseTo(21, 0);
     const paneMargin = await shell.side.locator('.tabs-view').evaluate((pane) => getComputedStyle(pane).paddingBottom);
 
@@ -275,6 +293,7 @@ test.describe('A finished project’s tab', () => {
         new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'long', timeZone }).format(new Date(at)),
       ];
     }, finishedAt);
+    await projectList.row('finished').root.click();
     const time = projectList.tab(name).locator('time');
     await expect(projectList.tab(name).getByTestId('projects.tab.status')).toHaveText(`Finished ${day}`);
     await expect(time).toHaveAttribute('title', stamp);
@@ -289,22 +308,16 @@ test.describe('The groups’ chevrons', () => {
     const mine = await projects.make({ name: makeUnique('Mine'), members: [me.handle!] });
     await projectList.open(mine);
     const others = projectList.group('others');
-    const finished = projectList.group('finished');
 
     await others.toggle.click();
     await page.reload();
     await expect(others.toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(finished.toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pilot')!).chevrons)).toEqual({
-      others: true,
-      finished: false,
-    });
+    // Finished is no group, and the browser keeps no chevron of it.
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pilot')!).chevrons)).toEqual({ others: true });
 
     await others.toggle.click();
-    await finished.toggle.click();
     await page.reload();
     await expect(others.toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(finished.toggle).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('a group opens by itself while the project on screen is in it, and falls back when it leaves', async ({
@@ -402,7 +415,7 @@ test.describe('A project’s address', () => {
 });
 
 test.describe('The archived projects', () => {
-  test('open from the list’s menu, drawn as tabs, with a back arrow to the list', async ({
+  test('open from the row at the list’s foot, drawn as tabs, with a back arrow to the list', async ({
     page,
     people,
     projects,
@@ -416,22 +429,20 @@ test.describe('The archived projects', () => {
     await projectList.open(mineId);
     await expect(projectList.tab(archived)).toHaveCount(0);
 
-    await projectList.menuButton.click();
-    await expect(projectList.menu).toBeVisible();
-    await projectList.archivedItem.click();
+    const view = projectList.view('archived');
+    await projectList.row('archived').root.click();
 
-    await expect(projectList.menu).toBeHidden();
-    await expect(projectList.archived).toContainText('Archived');
+    await expect(view.root).toContainText('Archived');
     await expect(projectList.tab(mine)).toHaveCount(0);
-    await expect(projectList.tab('Photo album', projectList.archived)).toBeVisible();
-    await expect(projectList.tab(archived, projectList.archived).getByTestId('projects.tab.status')).toHaveText('Step a');
+    await expect(projectList.tab('Photo album', view.root)).toBeVisible();
+    await expect(projectList.tab(archived, view.root).getByTestId('projects.tab.status')).toHaveText('Step a');
 
     await projectList.tab(archived).click();
     await expect(page).toHaveURL(projectAddress(archivedId));
     await expect(projectList.tab(archived)).toHaveAttribute('aria-current', 'page');
 
-    await projectList.archivedBack.click();
-    await expect(projectList.archived).toBeHidden();
+    await view.back.click();
+    await expect(view.root).toBeHidden();
     await expect(projectList.head).toHaveText('Projects');
     await expect(projectList.tab(mine, projectList.mine)).toBeVisible();
   });

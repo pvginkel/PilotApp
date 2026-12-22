@@ -15,7 +15,7 @@ export type Theme = (typeof THEMES)[number];
 export const SIZE_STEPS = 5;
 
 /** The project list's collapsible groups (F1.5, F1.7). */
-export const GROUPS = ['others', 'finished'] as const;
+export const GROUPS = ['others'] as const;
 export type Group = (typeof GROUPS)[number];
 
 /**
@@ -139,7 +139,7 @@ function load(): BrowserState {
     theme: THEMES.find((theme) => theme === saved.theme) ?? 'system',
     size: typeof saved.size === 'number' && Number.isInteger(saved.size) && saved.size >= 0 && saved.size < SIZE_STEPS ? saved.size : null,
     project: typeof saved.project === 'string' ? saved.project : null,
-    chevrons: { others: chevrons.others === true, finished: chevrons.finished === true },
+    chevrons: { others: chevrons.others === true },
     panels: loadPanels(saved.panels),
     panelWidths: loadPanelWidths(saved.panelWidths),
     listWidth: typeof saved.listWidth === 'number' && saved.listWidth > 0 ? saved.listWidth : LIST_WIDTH,

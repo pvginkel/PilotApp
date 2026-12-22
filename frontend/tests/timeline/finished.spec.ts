@@ -58,7 +58,7 @@ test.describe('A finished project’s timeline', () => {
     await expect(timeline.finishedTime).toHaveAttribute('title', fullStamp(finished_at!));
   });
 
-  test('reaches an open timeline when the project is finished elsewhere, its tab moving under Finished', async ({
+  test('reaches an open timeline when the project is finished elsewhere, its tab moving to Finished, which opens by itself no more than the list marks it', async ({
     people,
     projects,
     projectHead,
@@ -79,8 +79,12 @@ test.describe('A finished project’s timeline', () => {
     await expect(timeline.item(ask).line).toBeVisible();
     await expect(timeline.finishedEnd).toBeVisible();
     await expect(projectHead.finished).toBeVisible();
-    await expect(projectList.tab(name, projectList.group('finished').root)).toBeVisible();
     await expect(projectList.tab(name, projectList.mine)).toHaveCount(0);
+    await expect(projectList.row('finished').count).toHaveText(String((await projects.list()).filter((tab) => tab.state === 'finished').length));
+    await expect(projectList.view('finished').root).toHaveCount(0);
+    await expect(projectList.foot.locator('[aria-current]')).toHaveCount(0);
+    await projectList.row('finished').root.click();
+    await expect(projectList.tab(name, projectList.view('finished').root)).toHaveAttribute('aria-current', 'page');
   });
 
   test('pins no banner, not even over an urgent item placed after Finish', async ({ people, projects, timeline }) => {

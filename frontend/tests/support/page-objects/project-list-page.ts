@@ -5,24 +5,23 @@ import { dragLine } from '../drag-line';
 import { waitForUiState, waitTestEvent } from '../helpers';
 import { projectAddress } from '../projects';
 
-type Group = 'others' | 'finished';
+type Group = 'others';
+type ListView = 'finished' | 'archived';
 
 /**
  * The project list in the side column (F1), or on a phone in the home (F98.6), a tab's status icon,
- * the pause and its question (F1.3, F141), the plus that starts a new project (F46.1), and the archived projects it
- * opens (D012, F128.2); off a phone and the narrow width's drawer, the divider at the side column's
- * right edge, which sets the lists' width (F175.7).
+ * the pause and its question (F1.3, F141), the plus that starts a new project (F46.1), and the rows
+ * at its foot, Finished and Archived, and the views they open (D012, F128.2); off a phone and the
+ * narrow width's drawer, the divider at the side column's right edge, which sets the lists' width
+ * (F175.7).
  */
 export class ProjectListPage {
   readonly head: Locator;
   readonly newProject: Locator;
-  readonly menuButton: Locator;
-  readonly menu: Locator;
-  readonly archivedItem: Locator;
   readonly mine: Locator;
   readonly tabs: Locator;
-  readonly archived: Locator;
-  readonly archivedBack: Locator;
+  /** The rows at the list's foot. */
+  readonly foot: Locator;
   readonly empty: Locator;
   /** The divider at the side column's right edge: the width in `aria-valuenow`, its bounds in `aria-valuemin` and `aria-valuemax`. */
   readonly divider: Locator;
@@ -32,13 +31,9 @@ export class ProjectListPage {
   constructor(private readonly page: Page) {
     this.head = page.getByTestId('projects.head');
     this.newProject = page.getByTestId('projects.new');
-    this.menuButton = page.getByTestId('projects.menu.button');
-    this.menu = page.getByTestId('projects.menu');
-    this.archivedItem = page.getByTestId('projects.menu.archived');
     this.mine = page.getByTestId('projects.mine');
     this.tabs = page.getByTestId('projects.tab');
-    this.archived = page.getByTestId('projects.archived');
-    this.archivedBack = page.getByTestId('projects.archived.back');
+    this.foot = page.getByTestId('projects.foot');
     this.empty = page.getByTestId('projects.empty');
     this.divider = page.getByTestId('shell.side.divider');
     this.pauseAsk = askOf(page, 'projects.tab.pause-ask');
@@ -98,6 +93,21 @@ export class ProjectListPage {
       'form',
       (event) => event.formId === 'projects.tab.pause' && event.phase === 'success' && event.fields?.project === id && event.fields.kind === kind,
     );
+  }
+
+  /** The row at the list's foot that opens `view`, and its count. */
+  row(view: ListView): { root: Locator; count: Locator } {
+    return { root: this.page.getByTestId(`projects.row.${view}`), count: this.page.getByTestId(`projects.row.${view}.count`) };
+  }
+
+  /** The view a row at the list's foot opens: its back arrow, its find field and the line that says none is listed or matches. */
+  view(view: ListView): { root: Locator; back: Locator; find: Locator; none: Locator } {
+    return {
+      root: this.page.getByTestId(`projects.${view}`),
+      back: this.page.getByTestId(`projects.${view}.back`),
+      find: this.page.getByTestId(`projects.${view}.find`),
+      none: this.page.getByTestId(`projects.${view}.none`),
+    };
   }
 
   group(group: Group): { root: Locator; toggle: Locator; count: Locator } {

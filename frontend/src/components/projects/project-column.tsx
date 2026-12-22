@@ -1,30 +1,44 @@
 /**
- * The side column (F1): the project list, the person's projects first, then Other projects and
- * Finished, under its head's plus, which opens a new project's chat (F46.1); or the archived projects,
- * opened from the list's menu, in its place under a back arrow (D012). The list and the archived
- * projects are the phone's home's too (`phone-home.tsx`), where the plus opens the new project's
- * chat over the home (F98.5).
+ * The side column (F1): the project list, the person's projects first, then Other projects, under
+ * its head's plus, which opens a new project's chat (F46.1), and at its foot Finished, with its
+ * count, and Archived (F1.5, F128.2); or the view one of them opens, in the list's place under a
+ * back arrow, the browser keeping none (D012). Each view has the list's find field at its head,
+ * "Find a project", which filters that view's projects on the name as it is typed, one muted line
+ * where none matches, Esc clearing it. A finished project on screen opens no view and marks no row.
+ * The list and the views are the phone's home's too (`phone-home.tsx`), where the plus opens the
+ * new project's chat over the home (F98.5) and a view is pushed over the home.
  */
 
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Archive, ArrowLeft, ChevronDown, ChevronRight, Ellipsis, Plus } from 'lucide-react';
+import { Archive, ArrowLeft, ChevronDown, ChevronRight, Flag, Plus, type LucideIcon } from 'lucide-react';
 import { ProjectTab } from '@/components/projects/project-tab';
-import { Menu, MenuItem } from '@/components/shared/menu';
+import { FindField } from '@/components/shared/find-field';
 import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
-import { groupProjects, useArchivedProjects, useProjectList, type ProjectTab as Project } from '@/hooks/use-projects';
+import {
+  findProjects,
+  groupProjects,
+  LIST_VIEWS,
+  useArchivedProjects,
+  useProjectList,
+  type ListView,
+  type ProjectTab as Project,
+} from '@/hooks/use-projects';
 import { rememberInBrowser, useBrowserState, type Group } from '@/lib/browser-state';
+import { escapeClears } from '@/lib/keys';
 
 export function ProjectColumn() {
-  const [archived, setArchived] = useState(false);
-  return archived ? <ArchivedList onBack={() => setArchived(false)} /> : <ProjectList onArchived={() => setArchived(true)} />;
+  const [view, setView] = useState<ListView | null>(null);
+  return view === null ? <ProjectList onView={setView} /> : <ColumnView view={view} onBack={() => setView(null)} />;
 }
 
-const GROUP_NAMES: Record<Group, string> = { others: 'Other projects', finished: 'Finished' };
+const GROUP_NAMES: Record<Group, string> = { others: 'Other projects' };
 
-export function ProjectList({ onArchived }: { onArchived: () => void }) {
+const VIEW_ICONS: Record<ListView, LucideIcon> = { finished: Flag, archived: Archive };
+
+export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
   const { data } = useProjectList();
   const onScreen = useProjectOnScreen();
   const { chevrons } = useBrowserState();
@@ -51,38 +65,34 @@ export function ProjectList({ onArchived }: { onArchived: () => void }) {
         Projects
         <span className="grow" />
         <NewProjectButton />
-        <Menu
-          label="The project list's menu"
-          testId="projects.menu"
-          trigger={({ open, toggle: toggleMenu }) => (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm btn-icon"
-              title="More"
-              aria-label="More"
-              aria-haspopup="menu"
-              aria-expanded={open}
-              onClick={toggleMenu}
-              data-testid="projects.menu.button"
-            >
-              <Ellipsis className="icon" aria-hidden="true" />
-            </button>
-          )}
-        >
-          <MenuItem icon={Archive} onSelect={onArchived} testId="projects.menu.archived">
-            Archived
-          </MenuItem>
-        </Menu>
       </div>
       <div data-testid="projects.mine">
         {groups.mine.map((project) => (
           <ProjectTab key={project.id} project={project} />
         ))}
       </div>
-      {(['others', 'finished'] as const).map((group) => (
-        <TabsGroup key={group} group={group} projects={groups[group]} open={isOpen(group)} onToggle={() => toggle(group)} />
-      ))}
+      <TabsGroup group="others" projects={groups.others} open={isOpen('others')} onToggle={() => toggle('others')} />
+      <div className="tabs-foot" data-testid="projects.foot">
+        <ViewRow view="finished" count={groups.finished.length} onView={onView} />
+        <ViewRow view="archived" onView={onView} />
+      </div>
     </>
+  );
+}
+
+/** A row at the list's foot, a tile's name in size and colour after its icon, which opens its view (F128.2). */
+function ViewRow({ view, count, onView }: { view: ListView; count?: number; onView: (view: ListView) => void }) {
+  const Icon = VIEW_ICONS[view];
+  return (
+    <button type="button" className="tabs-nav" onClick={() => onView(view)} data-testid={`projects.row.${view}`}>
+      <Icon className="icon" aria-hidden="true" />
+      {LIST_VIEWS[view]}
+      {count !== undefined && count > 0 && (
+        <span className="ptab-count" data-testid={`projects.row.${view}.count`}>
+          {count}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -133,34 +143,64 @@ function TabsGroup({ group, projects, open, onToggle }: TabsGroupProps) {
   );
 }
 
-function ArchivedList({ onBack }: { onBack: () => void }) {
+/** A view off a phone, in the list's place: the back arrow and its name, then its projects. */
+function ColumnView({ view, onBack }: { view: ListView; onBack: () => void }) {
   return (
-    <div data-testid="projects.archived">
-      <div className="tabs-head archived">
+    <div data-testid={`projects.${view}`}>
+      <div className="tabs-head sub">
         <button
           type="button"
           className="btn btn-ghost btn-sm btn-icon"
           title="Back to the projects"
           aria-label="Back to the projects"
           onClick={onBack}
-          data-testid="projects.archived.back"
+          data-testid={`projects.${view}.back`}
         >
           <ArrowLeft className="icon" aria-hidden="true" />
         </button>
-        Archived
+        {LIST_VIEWS[view]}
       </div>
-      <ArchivedRows />
+      <ViewProjects view={view} />
     </div>
   );
 }
 
-/** The archived projects' tabs, or that there are none. */
-export function ArchivedRows() {
+/** A view's projects under its find field: the list's finished ones, or the archived ones. */
+export function ViewProjects({ view }: { view: ListView }) {
+  return view === 'finished' ? <FinishedProjects /> : <ArchivedProjects />;
+}
+
+function FinishedProjects() {
+  const { data } = useProjectList();
+  return <FoundProjects view="finished" projects={data && groupProjects(data.projects).finished} />;
+}
+
+function ArchivedProjects() {
   const { data } = useArchivedProjects();
+  return <FoundProjects view="archived" projects={data?.projects} />;
+}
+
+/** The find field, then the tabs of the projects it finds, once read; or that there are none, or that none matches. */
+function FoundProjects({ view, projects }: { view: ListView; projects: Project[] | undefined }) {
+  const [find, setFind] = useState('');
+  const found = projects && findProjects(projects, find);
   return (
     <>
-      {data?.projects.length === 0 && <p className="tabs-none">None yet</p>}
-      {data?.projects.map((project) => <ProjectTab key={project.id} project={project} archived />)}
+      <div className="tabs-find">
+        <FindField
+          value={find}
+          onChange={setFind}
+          placeholder="Find a project"
+          onKeyDown={escapeClears(find, () => setFind(''))}
+          testId={`projects.${view}.find`}
+        />
+      </div>
+      {found?.length === 0 && (
+        <p className="tabs-none" data-testid={`projects.${view}.none`}>
+          {find.trim() === '' ? 'None yet' : `No project matches “${find.trim()}”`}
+        </p>
+      )}
+      {found?.map((project) => <ProjectTab key={project.id} project={project} archived={view === 'archived'} />)}
     </>
   );
 }

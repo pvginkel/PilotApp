@@ -1,5 +1,5 @@
 /* The project list in the side column (PilotAppSpecs design/mockup/style.css, "Layout: the
-   project tabs" and "Finished projects"). */
+   project tabs" and "Finished projects"), and the views at its foot. */
 
 @layer components {
   /* Projects, and the plus and its menu at the right. */
@@ -14,8 +14,11 @@
   }
   .tabs-head .btn-icon .icon { width: 16px; height: 16px; }
   .tabs-head .grow { flex: 1; }
-  /* The archived projects' head: the back arrow, then its name. */
-  .tabs-head.archived { justify-content: flex-start; gap: 6px; padding-left: 10px; }
+  /* A view's head, Finished's or Archived's: the back arrow, then its name. */
+  .tabs-head.sub { justify-content: flex-start; gap: 6px; padding-left: 10px; }
+  /* A view's find field, as Chat's list's head lays out its own: 14 px in, 8 px from the right. */
+  .tabs-find { display: flex; padding: 12px 8px 6px 14px; }
+  .tabs-find .find { flex: 1; min-width: 0; }
 
   /* A tile, a flat row (the mockup's "The project list's tiles"), on Chat's list's grid (F175.7;
      the mockup's "The list's grid"): the status icon centred 21.5 px in, on the column of a chat
@@ -108,8 +111,8 @@
   /* Dark's badge blue on the list's background misses 4.5:1: its lighter blue there. */
   :root[data-theme="dark"] .count-badge.ringed { color: hsl(var(--primary-muted-foreground)); }
 
-  /* Other projects and Finished: a group each, opened and closed on its chevron, centred in the
-     tiles' icon column, 21.5 px in, the group's name 34 px in (the list's grid). */
+  /* Other projects: a group, opened and closed on its chevron, centred in the tiles' icon column,
+     21.5 px in, the group's name 34 px in (the list's grid); 10 px above it and no rule. */
   .tabs-group {
     display: flex;
     align-items: baseline;
@@ -118,7 +121,6 @@
     margin-top: 10px;
     padding: 10px 10px 10px 11.5px;
     border: 0;
-    border-top: 1px solid hsl(var(--border));
     background: none;
     color: hsl(var(--muted-foreground));
     font: inherit;
@@ -129,6 +131,30 @@
   }
   .tabs-group .icon { position: relative; top: calc(0.5em - 0.5cap); width: 12px; height: 12px; margin: 0 3.5px 0 4px; }
   .tabs-group .ptab-count { margin-left: 2px; }
+
+  /* Finished and Archived, rows at the list's foot with no rule (F128.2; the mockup's "Finished and
+     Archived, at the list's foot"): a tile's name in size and colour, its 15 px icon centred in the
+     tiles' icon column, 21.5 px in, the name 34 px in. */
+  .tabs-foot { margin: 6px 0 8px; }
+  .tabs-nav {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+    padding: 10px 16px 10px 11.5px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+  }
+  .tabs-nav:hover { background: hsl(var(--accent)); }
+  .tabs-nav .icon { width: 15px; height: 15px; margin: 0 2px 0 2.5px; }
+  .tabs-nav .ptab-count { margin-left: 2px; }
   .tab.finished .tab-name { font-weight: 500; color: hsl(var(--muted-foreground)); }
   .tab.finished[aria-current="page"] .tab-name { color: hsl(var(--foreground)); }
 

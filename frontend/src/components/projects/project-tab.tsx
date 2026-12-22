@@ -23,7 +23,7 @@ import { Time } from '@/components/shared/time';
 import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
-import { isRing, type ProjectTab as Project } from '@/hooks/use-projects';
+import { isRing, shownName, type ProjectTab as Project } from '@/hooks/use-projects';
 import { projectStatusLine } from '@/lib/utils/status-labels';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +32,7 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
   // The tab of the project on screen is no switch (F1.6): it goes to the project's own address.
   const onScreen = useProjectOnScreen() === project.id;
   const phone = usePhone();
-  const name = project.name ?? 'New project';
+  const name = shownName(project);
   const { badge, progress } = project;
   const ring = project.state !== 'draft' && progress.total > 0;
   const ringed = isRing(badge);

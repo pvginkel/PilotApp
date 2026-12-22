@@ -7,9 +7,10 @@
  * from the Timeline shows the home, never the project before, so that one project leads to another
  * through it alone, and the head's arrow shows it from any tab, a new project's too. A reload keeps
  * where you were. A project's address reached cold lies over the home, the home's entry put under
- * it, and the profile page lies over it too. Archived opens from the list head's menu as a view of
- * its own pushed over the home and its head, an entry that a reload keeps, its arrow back, Esc and
- * Back taking it off. A dropped connection's tint lies over the home. Off a phone the bare address
+ * it, and the profile page lies over it too. Finished and Archived open from their rows at the
+ * list's foot, each a view of its own pushed over the home and its head, an entry that a reload
+ * keeps and Back from a project opened there returns to, its arrow back, Esc and Back taking it
+ * off. A dropped connection's tint lies over the home. Off a phone the bare address
  * still opens the project the browser remembers, and a window narrowed to a phone's width puts the
  * home under the project it shows.
  */
@@ -168,55 +169,60 @@ test.describe('The phone’s home', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('Archived opens from the list head’s menu as a view over the home and its head, a reload keeping it; its arrow, Esc and Back take it off, and its row opens the archived project over it', async ({
-    page,
-    people,
-    projects,
-    projectList,
-    projectHead,
-    shell,
-  }) => {
-    const me = await people.signIn();
-    const mine = makeUnique('Mine');
-    await projects.make({ name: mine, members: [me.handle!] });
-    const archived = makeUnique('Archived');
-    const archivedId = await projects.make({ name: archived, archived: true, members: [me.handle!] });
-    await shell.open('/');
-    await expect(projectList.tab(archived)).toHaveCount(0);
+  for (const [kind, name] of [['finished', 'Finished'], ['archived', 'Archived']] as const) {
+    test(`${name} opens from its row at the list’s foot as a view over the home and its head, a reload keeping it; its arrow, Esc and Back take it off, and its row opens the project over it, Back returning to it`, async ({
+      page,
+      people,
+      projects,
+      projectList,
+      projectHead,
+      shell,
+    }) => {
+      const me = await people.signIn();
+      const mine = makeUnique('Mine');
+      await projects.make({ name: mine, members: [me.handle!] });
+      const ended = makeUnique(name);
+      const endedId = await projects.make({ name: ended, ...(kind === 'archived' ? { archived: true } : { state: 'finished' }), members: [me.handle!] });
+      await shell.open('/');
+      await expect(projectList.tab(ended)).toHaveCount(0);
 
-    await projectList.menuButton.tap();
-    await projectList.archivedItem.tap();
-    await expect(projectList.archived).toBeVisible();
-    await expect(page).toHaveURL('/');
-    await expect(shell.homeHead).toHaveCount(0);
-    expect((await projectList.archived.boundingBox())!).toMatchObject({ x: 0, y: 0, width: PHONE.width });
-    await expect(projectList.tab(archived, projectList.archived)).toBeVisible();
-    await expect(projectList.tab(mine)).toHaveCount(0);
-    await page.reload();
-    await expect(projectList.tab(archived, projectList.archived)).toBeVisible();
+      const view = projectList.view(kind);
+      await projectList.row(kind).root.tap();
+      await expect(view.root).toBeVisible();
+      await expect(page).toHaveURL('/');
+      await expect(shell.homeHead).toHaveCount(0);
+      expect((await view.root.boundingBox())!).toMatchObject({ x: 0, y: 0, width: PHONE.width });
+      await expect(view.root.getByRole('heading')).toHaveText(name);
+      await expect(projectList.tab(ended, view.root)).toBeVisible();
+      await expect(projectList.tab(mine)).toHaveCount(0);
+      await page.reload();
+      await expect(projectList.tab(ended, view.root)).toBeVisible();
 
-    await projectList.archivedBack.tap();
-    await expect(projectList.archived).toHaveCount(0);
-    await expect(shell.homeHead).toBeVisible();
-    await expect(projectList.tab(mine)).toBeVisible();
-    await page.goForward();
-    await expect(projectList.archived).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(projectList.archived).toHaveCount(0);
-    await expect(shell.home).toBeVisible();
-    await page.goForward();
-    await expect(projectList.archived).toBeVisible();
-    await page.goBack();
-    await expect(projectList.archived).toHaveCount(0);
-    await expect(shell.home).toBeVisible();
+      await view.back.tap();
+      await expect(view.root).toHaveCount(0);
+      await expect(shell.homeHead).toBeVisible();
+      await expect(projectList.tab(mine)).toBeVisible();
+      await page.goForward();
+      await expect(view.root).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(view.root).toHaveCount(0);
+      await expect(shell.home).toBeVisible();
+      await page.goForward();
+      await expect(view.root).toBeVisible();
+      await page.goBack();
+      await expect(view.root).toHaveCount(0);
+      await expect(shell.home).toBeVisible();
 
-    await page.goForward();
-    await projectList.tabName(archived).tap();
-    await expect(page).toHaveURL(projectAddress(archivedId));
-    await expect(projectHead.archived).toBeVisible();
-    await shell.homeButton.tap();
-    await expect(projectList.archived).toBeVisible();
-  });
+      await page.goForward();
+      await projectList.tabName(ended).tap();
+      await expect(page).toHaveURL(projectAddress(endedId));
+      await expect(kind === 'archived' ? projectHead.archived : projectHead.finished).toBeVisible();
+      await shell.homeButton.tap();
+      await expect(view.root).toBeVisible();
+      await page.goBack();
+      await expect(shell.home).toBeVisible();
+    });
+  }
 
   test('a dropped connection’s tint lies over the home', async ({ page, people, shell, outage, deploymentSse }) => {
     await people.signIn();

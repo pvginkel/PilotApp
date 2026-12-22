@@ -57,10 +57,11 @@ interface Groups {
   /** The person's projects, under the list's head. */
   mine: ProjectTab[];
   others: ProjectTab[];
+  /** Finished's, a view of its own at the list's foot. */
   finished: ProjectTab[];
 }
 
-/** The list's groups (F1.5, F1.7): finished projects under Finished, member or not. */
+/** The list's groups (F1.5, F1.7), and the finished projects, member or not, which Finished shows (F128.2). */
 export function groupProjects(projects: ProjectTab[]): Groups {
   const active = projects.filter((project) => project.state !== 'finished');
   return {
@@ -68,6 +69,19 @@ export function groupProjects(projects: ProjectTab[]): Groups {
     others: active.filter((project) => !project.member),
     finished: projects.filter((project) => project.state === 'finished'),
   };
+}
+
+/** The views at the list's foot, each a list of its own (F1.5, F128.2), by their names. */
+export const LIST_VIEWS = { finished: 'Finished', archived: 'Archived' } as const;
+export type ListView = keyof typeof LIST_VIEWS;
+
+/** The name a project's tab shows: a draft with none yet is "New project". */
+export const shownName = (project: ProjectTab): string => project.name ?? 'New project';
+
+/** The projects whose shown name holds what the find field holds, in any case; all of them while it holds nothing. */
+export function findProjects(projects: ProjectTab[], text: string): ProjectTab[] {
+  const finding = text.trim().toLowerCase();
+  return finding === '' ? projects : projects.filter((project) => shownName(project).toLowerCase().includes(finding));
 }
 
 export type ProjectHead = components['schemas']['ProjectHeadSchema.e86ccd6'];

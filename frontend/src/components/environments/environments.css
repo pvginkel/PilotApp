@@ -1,5 +1,5 @@
-/* The environment picker (env-picker.tsx; PilotAppSpecs design/mockup/shared/shared.css, its find
-   field and `.env-picker`) and the Environments popup (env-popup.tsx; the mockup's `.envpop` and
+/* The environment picker (env-picker.tsx; PilotAppSpecs design/mockup/shared/shared.css,
+   `.env-picker`) and the Environments popup (env-popup.tsx; the mockup's `.envpop` and
    `.ek-*`), loaded with the screen that holds them, on the popover frame's chrome (shared.css,
    `.pop-sheet`); and an environment and a folder in one form (env-where.tsx, `.env-where`). */
 
@@ -11,35 +11,6 @@
   .env-where .ew-part { display: inline-flex; align-items: center; gap: 0.3em; min-width: 0; }
   .env-where .ew-part > .icon { flex: none; width: 1.15em; height: 1.15em; color: hsl(var(--muted-foreground)); }
   .env-where .ew-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  /* ---- The find field: one line, the search icon inside its left edge ------------------------ */
-
-  .find {
-    position: relative;
-    display: flex;
-    align-items: center;
-    height: 38px;
-    border: 1px solid hsl(var(--input));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    cursor: text;
-  }
-  .find:focus-within { border-color: hsl(var(--ring)); box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2); }
-  .find > .icon { position: absolute; left: 11px; width: 16px; height: 16px; color: hsl(var(--muted-foreground)); pointer-events: none; }
-  .find > input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0 12px 0 35px;
-    border: 0;
-    border-radius: inherit;
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-size: var(--text-base);
-    outline: none;
-  }
-  .find > input::placeholder { color: hsl(var(--muted-foreground)); }
 
   /* ---- The picker: the modal over its host, 420 by 440 px and never more than the host less 16 px
      each side, centred in it with no backdrop; the page form the block's width, 560 px high. On a

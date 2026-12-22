@@ -2,7 +2,7 @@
  * The archive question (F5.6, D061): after a finish, one question of the server's under the end
  * divider, "Archive the project?", with Archive and Keep, each chosen first and then sent, as in
  * every one-ask item (F32.3). Archive archives the project as the
- * menu's Archive does, its tab leaving the list for Archived (F128.1); Keep closes it, the project
+ * menu's Archive does, its tab leaving Finished for Archived (F128.1); Keep closes it, the project
  * staying finished. Either way its done line stays under the divider, with no Undo. Opened at its
  * address, the overlay draws the open question's Archive and Keep in its block's place. Pilot's
  * Finish and archive places none (F5.4): the divider ends the timeline, and the question of a finish
@@ -44,6 +44,7 @@ test.describe('The archive question', () => {
     expect(send.x + send.width).toBeCloseTo(row.x + row.width, 0);
     const rows = await timeline.rowsRead();
     expect(rows.slice(-2).map(([testId]) => testId)).toEqual(['timeline.divider.finished', 'timeline.item']);
+    await projectList.row('finished').root.click();
     await expect(projectList.badge(name)).toHaveText('1');
   });
 
@@ -104,7 +105,7 @@ test.describe('The archive question', () => {
     await expect(overlay.blocks).toHaveCount(1);
   });
 
-  test('Archive, chosen and then sent, takes the project off the list for Archived, as the menu’s Archive does', async ({
+  test('Archive, chosen and then sent, takes the project out of Finished for Archived, as the menu’s Archive does', async ({
     people,
     projects,
     projectHead,
@@ -117,7 +118,8 @@ test.describe('The archive question', () => {
     await projects.transition(id, 'finished');
     const question = (await projects.timeline(id)).items.at(-1)!;
     await timeline.open(id);
-    const finished = projectList.group('finished').root;
+    await projectList.row('finished').root.click();
+    const finished = projectList.view('finished').root;
     await expect(projectList.tab(name, finished)).toBeVisible();
     const item = timeline.item(question.id);
 

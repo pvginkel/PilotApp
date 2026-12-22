@@ -84,7 +84,7 @@ test.describe('A tab’s status icon', () => {
     await expect(projectList.tab(idle).getByTestId('projects.tab.status')).toHaveText('1 of 2 done');
 
     await expect(projectList.statusIcon(draft).root).toHaveCount(0);
-    await projectList.group('finished').toggle.click();
+    await projectList.row('finished').root.click();
     await expect(projectList.tab(finished)).toBeVisible();
     await expect(projectList.statusIcon(finished).root).toHaveCount(0);
     expect(statusOf(draft)).toBeNull();
@@ -305,10 +305,9 @@ test.describe('A tab’s status icon', () => {
     await projects.make({ name, members: [me.handle!], archived: true, paused: true });
     const shownId = await projects.make({ name: makeUnique('Shown'), members: [me.handle!] });
     await projectList.open(shownId);
-    await projectList.menuButton.click();
-    await projectList.archivedItem.click();
+    await projectList.row('archived').root.click();
 
-    const icon = projectList.statusIcon(name, projectList.archived);
+    const icon = projectList.statusIcon(name, projectList.view('archived').root);
     await expect(icon.root).toHaveAttribute('data-status', 'paused');
     await expect(icon.root).toHaveAttribute('role', 'img');
     await expect(icon.root).toHaveAttribute('aria-label', 'Paused');

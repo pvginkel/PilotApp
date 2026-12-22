@@ -44,8 +44,9 @@
  */
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { ArrowLeft, ChevronRight, Folder, FolderCog, Search, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Folder, FolderCog, TriangleAlert } from 'lucide-react';
 import { EnvGlyph } from '@/components/environments/env-glyph';
+import { FindField } from '@/components/shared/find-field';
 import { PilotIcon } from '@/components/shared/pilot-icon';
 import { focusLost, PopSheet } from '@/components/shared/pop-sheet';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -423,21 +424,7 @@ function FindList({ testId, hidden, frame, field, list, text, shown, managed, no
 
   return (
     <div ref={frame} className="ep-main" hidden={hidden}>
-      <label className="find">
-        <Search className="icon" aria-hidden="true" />
-        <input
-          ref={field}
-          type="text"
-          placeholder="Find an environment"
-          aria-label="Find an environment"
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          onChange={(event) => onText(event.target.value)}
-          onKeyDown={onKeyDown}
-          data-testid={`${testId}.find`}
-        />
-      </label>
+      <FindField ref={field} value={text} onChange={onText} placeholder="Find an environment" onKeyDown={onKeyDown} testId={`${testId}.find`} />
       <div ref={list} className="ep-list" role="listbox" aria-label="Environments" data-testid={`${testId}.list`}>
         {pilotShown && (
           <button

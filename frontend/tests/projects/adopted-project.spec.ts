@@ -28,10 +28,9 @@ test.describe('An adopted project', () => {
     await projectList.open(recipeBox);
     await expect(projectList.tab(adopted.name)).toHaveCount(0);
 
-    await projectList.menuButton.click();
-    await projectList.archivedItem.click();
+    await projectList.row('archived').root.click();
 
-    const row = projectList.tab(adopted.name, projectList.archived);
+    const row = projectList.tab(adopted.name, projectList.view('archived').root);
     await expect(row).toHaveCount(1);
     await expect(row.getByTestId('projects.tab.status')).toHaveText('Adopted');
 
@@ -52,9 +51,8 @@ test.describe('An adopted project', () => {
 
     expect(second).toEqual(first);
     await projectList.open(recipeBox);
-    await projectList.menuButton.click();
-    await projectList.archivedItem.click();
-    await expect(projectList.tab(first.name, projectList.archived)).toHaveCount(1);
+    await projectList.row('archived').root.click();
+    await expect(projectList.tab(first.name, projectList.view('archived').root)).toHaveCount(1);
   });
 
   test.describe('on a phone', () => {
@@ -75,10 +73,9 @@ test.describe('An adopted project', () => {
       await shell.open('/');
       await expect(projectList.tab(adopted.name)).toHaveCount(0);
 
-      await projectList.menuButton.tap();
-      await projectList.archivedItem.tap();
+      await projectList.row('archived').root.tap();
 
-      const row = projectList.tab(adopted.name, projectList.archived);
+      const row = projectList.tab(adopted.name, projectList.view('archived').root);
       await expect(row).toHaveCount(1);
       await expect(row.getByTestId('projects.tab.status')).toHaveText('Adopted');
 

@@ -3,10 +3,10 @@
  * per press, in ui-conventions.md's order ("Keys"). Neither acts in a text field, nor with a
  * modifier held: Esc in Other's field is the field's own (text-field.tsx). What is open in the
  * screen out of sight is not Esc's while it is (F160.5), but a dialog, which stands over the page
- * whichever screen shows.
+ * whichever screen shows. A find field whose Esc clears it hears the key first (`escapeClears`).
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useScreenInView } from '@/hooks/use-screens';
 
 // Each layer's rank, bottom to top: Esc closes the highest ranked open, and within a rank the one
@@ -57,6 +57,16 @@ function topMost(): OpenThing | undefined {
   }
   return top;
 }
+
+/** The keys of a find field whose Esc clears its text while it has any, before anything behind it hears the key. */
+export const escapeClears =
+  (text: string, clear: () => void) =>
+  (event: ReactKeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== 'Escape' || text === '') return;
+    event.preventDefault();
+    event.stopPropagation();
+    clear();
+  };
 
 function inTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea') !== null);
