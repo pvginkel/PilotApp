@@ -43,7 +43,7 @@ func (x *exchange) carry(r *http.Request) {
 	ctx, end := context.WithCancelCause(browser)
 	defer end(nil)
 	x.end = end
-	x.limit = time.AfterFunc(x.proxy.limit, func() {
+	x.limit = time.AfterFunc(time.Until(x.began.Add(x.proxy.limit)), func() {
 		end(fmt.Errorf("no answer within %s", x.proxy.limit))
 	})
 	defer x.limit.Stop()
@@ -175,8 +175,12 @@ func (x *exchange) answered(answer *http.Response) error {
 	if answer.StatusCode == http.StatusSwitchingProtocols {
 		x.endWithProxy(answer.Request.Context())
 	}
-	x.proxy.logger.Info("answered", "environment", x.id, "status", answer.StatusCode, "took", time.Since(x.began))
+	x.logAnswer(answer.StatusCode)
 	return nil
+}
+
+func (x *exchange) logAnswer(status int) {
+	x.proxy.logger.Info("answered", "environment", x.id, "status", status, "took", time.Since(x.began))
 }
 
 // endWithProxy ends the exchange, a WebSocket's, once the proxy stops.

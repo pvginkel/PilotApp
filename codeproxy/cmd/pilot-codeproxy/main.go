@@ -40,6 +40,9 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if cfg.SignInOff {
+		logger.Warn("the editors are open to anyone: " + config.SignInVar + " is off")
+	}
 	logger.Info("pilot-codeproxy is publishing the editors", "controller", cfg.ControllerURL, "port", cfg.Port)
 	return editors.Serve(ctx, listener)
 }

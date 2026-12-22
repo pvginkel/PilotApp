@@ -42,6 +42,9 @@ const (
 
 // Proxy answers under /code/ with the editors of its stage's fleet.
 type Proxy struct {
+	// signIn is who gets in; nil lets everyone in.
+	signIn  *signIn
+	minter  minter
 	fleet   *fleet
 	editors http.RoundTripper
 	logger  *slog.Logger
@@ -54,16 +57,24 @@ type Proxy struct {
 	endSockets context.CancelFunc
 }
 
-// New readies the proxy cfg configures. It asks the controller nothing until
-// it is asked for an editor.
+// New readies the proxy cfg configures. It asks the controller and Keycloak
+// nothing until it is asked for an editor.
 func New(cfg config.Config, logger *slog.Logger) (*Proxy, error) {
 	controller, err := newController(cfg)
 	if err != nil {
 		return nil, err
 	}
+	var checked *signIn
+	if !cfg.SignInOff {
+		if checked, err = newSignIn(cfg, logger); err != nil {
+			return nil, err
+		}
+	}
 	sockets, endSockets := context.WithCancel(context.Background())
 	return &Proxy{
-		fleet: newFleet(controller),
+		signIn: checked,
+		minter: newMinter(cfg),
+		fleet:  newFleet(controller),
 		editors: &http.Transport{
 			DialContext: (&net.Dialer{Timeout: dialLimit}).DialContext,
 			// An answer is never decompressed on the way.
@@ -114,8 +125,18 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	x := &exchange{proxy: p, w: w, id: id, name: id, page: isPageLoad(r), began: time.Now()}
+	if p.signIn != nil {
+		if err := p.signIn.check(r); err != nil {
+			x.refuse(notSignedIn, err)
+			return
+		}
+	}
 	if !isID(id) {
 		x.refuse(notInFleet(id), errors.New("not an environment's id"))
+		return
+	}
+	if r.URL.Path == prefix+id+mintPath {
+		x.mint(r)
 		return
 	}
 	x.carry(r)

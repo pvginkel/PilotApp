@@ -309,8 +309,9 @@ func TestTheControllersCAIsTheOneGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 	for file, shown := range map[string]string{ca: "Example One", "": one} {
-		proxy, err := New(config.Config{ControllerURL: server.URL, ControllerToken: credential, ControllerCAFile: file},
-			slog.New(slog.DiscardHandler))
+		proxy, err := New(config.Config{
+			ControllerURL: server.URL, ControllerToken: credential, ControllerCAFile: file, SignInOff: true,
+		}, slog.New(slog.DiscardHandler))
 		if err != nil {
 			t.Fatal(err)
 		}

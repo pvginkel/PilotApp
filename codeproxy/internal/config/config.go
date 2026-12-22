@@ -15,6 +15,11 @@ const (
 	ControllerURLVar    = "CONTROLLER_URL"
 	ControllerTokenVar  = "CONTROLLER_TOKEN"
 	ControllerCAFileVar = "CONTROLLER_CA_FILE"
+	SignInVar           = "OIDC_ENABLED"
+	IssuerURLVar        = "OIDC_ISSUER_URL"
+	ClientIDVar         = "OIDC_CLIENT_ID"
+	SiteURLVar          = "BASEURL"
+	KeySecretVar        = "EXTENSIONS_KEY_SECRET"
 	PortVar             = "PORT"
 )
 
@@ -31,6 +36,19 @@ type Config struct {
 	// ControllerCAFile is a PEM file of the CAs that verify the controller's
 	// certificate; empty leaves it to the system's.
 	ControllerCAFile string
+	// SignInOff leaves every request unchecked, as the backend does with its
+	// own sign-in off. Unlike the backend's, the check is on unless told so.
+	SignInOff bool
+	// IssuerURL is Keycloak's realm, as its tokens name it.
+	IssuerURL string
+	// ClientID is Pilot's client at Keycloak, whom a token must be meant for.
+	ClientID string
+	// SiteURL is Pilot's own address.
+	SiteURL string
+	// KeySecret is the proxy's half of the key each browser's extensions'
+	// secrets are encrypted with. Another secret is another key, which loses
+	// what every browser stored.
+	KeySecret string
 	// Port is the port the proxy listens on.
 	Port int
 }
@@ -46,6 +64,10 @@ func FromEnv(lookup func(string) (string, bool)) (Config, error) {
 		ControllerURL:    strings.TrimRight(read(ControllerURLVar), "/"),
 		ControllerToken:  read(ControllerTokenVar),
 		ControllerCAFile: read(ControllerCAFileVar),
+		IssuerURL:        read(IssuerURLVar),
+		ClientID:         read(ClientIDVar),
+		SiteURL:          read(SiteURLVar),
+		KeySecret:        read(KeySecretVar),
 		Port:             DefaultPort,
 	}
 	var problems []error
@@ -54,6 +76,27 @@ func FromEnv(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.ControllerToken == "" {
 		problems = append(problems, fmt.Errorf("%s is not set", ControllerTokenVar))
+	}
+	if signIn := read(SignInVar); signIn != "" {
+		on, err := strconv.ParseBool(signIn)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s must be true or false, not %q", SignInVar, signIn))
+		}
+		cfg.SignInOff = err == nil && !on
+	}
+	if !cfg.SignInOff {
+		if err := checkURL(cfg.IssuerURL); err != nil {
+			problems = append(problems, fmt.Errorf("%s %w", IssuerURLVar, err))
+		}
+		if cfg.ClientID == "" {
+			problems = append(problems, fmt.Errorf("%s is not set", ClientIDVar))
+		}
+		if err := checkURL(cfg.SiteURL); err != nil {
+			problems = append(problems, fmt.Errorf("%s %w", SiteURLVar, err))
+		}
+	}
+	if cfg.KeySecret == "" {
+		problems = append(problems, fmt.Errorf("%s is not set", KeySecretVar))
 	}
 	if port := read(PortVar); port != "" {
 		number, err := strconv.ParseUint(port, 10, 16)

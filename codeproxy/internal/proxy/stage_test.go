@@ -24,6 +24,7 @@ const (
 	one         = "example-one-0a1b2c"
 	two         = "example-two-3d4e5f"
 	editorToken = "example-token-of-one"
+	keySecret   = "example-key-secret"
 )
 
 // placed is an environment as the controller holds it.
@@ -134,6 +135,7 @@ type stage struct {
 	url        string
 }
 
+// newStage is a stage that checks no sign-in, as the dev stack does.
 func newStage(t *testing.T) *stage {
 	t.Helper()
 	controller := &fakeController{placed: map[string]placed{}}
@@ -142,9 +144,14 @@ func newStage(t *testing.T) *stage {
 
 func newStageAt(t *testing.T, controller *fakeController, controllerURL string) *stage {
 	t.Helper()
+	return newStageOf(t, controller, config.Config{ControllerURL: controllerURL, SignInOff: true})
+}
+
+func newStageOf(t *testing.T, controller *fakeController, cfg config.Config) *stage {
+	t.Helper()
 	log := &logged{}
-	proxy, err := New(config.Config{ControllerURL: controllerURL, ControllerToken: credential},
-		slog.New(slog.NewTextHandler(log, nil)))
+	cfg.ControllerToken, cfg.KeySecret = credential, keySecret
+	proxy, err := New(cfg, slog.New(slog.NewTextHandler(log, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
