@@ -1,11 +1,9 @@
 """The fake controller served over real HTTP, as the client meets the real one."""
 
 import json
-import threading
 from pathlib import Path
 
 from dependency_injector import providers
-from werkzeug.serving import make_server
 from werkzeug.wrappers import Request, Response
 
 from app.services.container import ServiceContainer
@@ -13,6 +11,7 @@ from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller import FakeController
 from app.services.health_service import HealthService
+from tests.support.serving import Serving
 from tests.support.tls import InventedCa
 
 FAKE_CONTROLLER_TOKEN = "fake-controller-token"
@@ -36,21 +35,12 @@ class ServedFakeController(FakeController):
         ssl_context = None
         if tls is not None:
             ssl_context = (str(tls.cert_file), str(tls.key_file))
-        self._server = make_server(
-            "127.0.0.1", 0, self, threaded=True, ssl_context=ssl_context
-        )
-        scheme = "http" if tls is None else "https"
-        self.url = f"{scheme}://127.0.0.1:{self._server.server_port}"
-        self._thread = threading.Thread(
-            target=self._server.serve_forever, name="fake-controller", daemon=True
-        )
-        self._thread.start()
+        self._serving = Serving(self, ssl_context)
+        self.url = self._serving.url
 
     def close(self) -> None:
         super().close()
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
+        self._serving.close()
 
 
 class SlowStop(ServedFakeController):

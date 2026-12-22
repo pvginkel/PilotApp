@@ -1,15 +1,13 @@
 """The helpers the controller's client's tests share."""
 
 import json
-import threading
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from werkzeug.serving import make_server
-
 from app.services.fake_controller_records import Issue
+from tests.support.serving import Serving
 
 ENV = "example-env-1"
 
@@ -63,15 +61,11 @@ def _scripted(
         start_response(status, headers)
         return body
 
-    server = make_server("127.0.0.1", 0, application, threaded=True)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    serving = Serving(application)
     try:
-        yield f"http://127.0.0.1:{server.server_port}"
+        yield serving.url
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+        serving.close()
 
 
 def _problem(
