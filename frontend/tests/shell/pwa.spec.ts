@@ -2,7 +2,7 @@
  * The PWA shell (F95): the page's title; the manifest the page head names and its icons, with no
  * colour for the browser's bar, the page head's own (layout.spec.ts); and the service worker that
  * caches nothing, answers a navigation the network does not with one line, and never answers a
- * request under /api/.
+ * request under /api/, or under /code/, the environments' editors (F194.7).
  */
 
 import type { BrowserContext, Page } from '@playwright/test';
@@ -122,5 +122,18 @@ test.describe('The PWA shell', () => {
 
     await goOffline(page, context);
     await expect(page.goto('/api/people/self')).rejects.toThrow('net::ERR_INTERNET_DISCONNECTED');
+  });
+
+  test('never answers a request under /code/, an editor’s page load or its frame’s', async ({ context, editors, page }) => {
+    await controlled(page);
+    const { path } = await editors.running();
+
+    const framed = page.waitForResponse((response) => new URL(response.url()).pathname === path);
+    await page.evaluate((src) => document.body.append(Object.assign(document.createElement('iframe'), { src })), path);
+    expect((await framed).fromServiceWorker()).toBe(false);
+    expect((await page.goto(path))!.fromServiceWorker()).toBe(false);
+
+    await goOffline(page, context);
+    await expect(page.goto(path)).rejects.toThrow('net::ERR_INTERNET_DISCONNECTED');
   });
 });

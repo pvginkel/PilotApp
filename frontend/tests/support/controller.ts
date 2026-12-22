@@ -330,6 +330,14 @@ export class Controller {
   }
 
   /**
+   * The environment's VS Code runs at `address`, behind a gate that admits `token`, until the
+   * environment leaves `running`; a `state` frame announces it.
+   */
+  async setEditor(envId: string, { address, token }: { address: string; token: string }): Promise<void> {
+    await this.verb('set-editor', { env_id: envId, state: 'running', address, token });
+  }
+
+  /**
    * The folders the environment's launch-folder read answers, in KubeCoder's display form, relative
    * to /work under it, and the configured one, its own repository's folder where none is given.
    */
