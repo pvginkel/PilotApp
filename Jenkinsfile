@@ -48,6 +48,16 @@ pipeline {
             }
         }
 
+        // Every worker of the browser suite runs the editors' proxy and the fake editor, and the
+        // validation Job's image has no Go to build them with: they go to it with the workspace.
+        stage('Build codeproxy') {
+            steps {
+                container('golang') {
+                    sh 'codeproxy/scripts/build.sh'
+                }
+            }
+        }
+
         stage('Test') {
             steps {
                 script {

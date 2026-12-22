@@ -7,6 +7,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"log"
 	"net"
 	"net/http"
@@ -22,7 +23,11 @@ func main() {
 		log.Fatal("FAKE_EDITOR_TOKEN is not set")
 	}
 	address := net.JoinHostPort("127.0.0.1", cmp.Or(os.Getenv("PORT"), "3505"))
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", address)
+	if err != nil {
+		log.Fatal(err)
+	}
 	log.Printf("the fake editor is at %s", address)
-	server := &http.Server{Addr: address, Handler: fakeeditor.New(token), ReadHeaderTimeout: 30 * time.Second}
-	log.Fatal(server.ListenAndServe())
+	server := &http.Server{Handler: fakeeditor.New(token), ReadHeaderTimeout: 30 * time.Second}
+	log.Fatal(server.Serve(listener))
 }
