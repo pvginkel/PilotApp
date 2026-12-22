@@ -51,7 +51,8 @@ async function expectListHead(head: Locator): Promise<void> {
     expect(parseFloat(width)).toBeCloseTo(16, 1);
     expect(parseFloat(height)).toBeCloseTo(16, 1);
   }
-  await expect(head.locator('.btn-icon svg.icon')).toHaveCount(2);
+  // The plus alone: Archived is a row at the list's foot.
+  await expect(head.locator('.btn-icon svg.icon')).toHaveCount(1);
 }
 
 interface Frame {
