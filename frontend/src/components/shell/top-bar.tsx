@@ -17,6 +17,7 @@ import { ScreenNav } from '@/components/shell/screen-nav';
 import type { Condition } from '@/hooks/use-conditions';
 import type { Screens } from '@/hooks/use-screens';
 import type { Self } from '@/hooks/use-self';
+import { cssPx } from '@/lib/zoom';
 
 interface TopBarProps {
   self: Self | undefined;
@@ -57,8 +58,8 @@ function useBadgesFirst(bar: RefObject<HTMLElement | null>): void {
     // React writes `className` only when it changes, so the class set here stays.
     const fit = () => {
       badges.classList.remove('icons');
-      const end = element.getBoundingClientRect().right - parseFloat(getComputedStyle(element).paddingRight);
-      badges.classList.toggle('icons', element.lastElementChild!.getBoundingClientRect().right > end + 0.5);
+      const end = cssPx(element.getBoundingClientRect().right) - parseFloat(getComputedStyle(element).paddingRight);
+      badges.classList.toggle('icons', cssPx(element.lastElementChild!.getBoundingClientRect().right) > end + 0.5);
     };
     // Its height stays as the badges change form, so an observer of the bar hears only its width.
     const resized = new ResizeObserver(fit);

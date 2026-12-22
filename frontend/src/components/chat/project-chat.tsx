@@ -37,6 +37,7 @@ import { usePerson } from '@/hooks/use-self';
 import { useStandIns } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import type { components } from '@/lib/api/generated/types';
+import { cssPx } from '@/lib/zoom';
 import { ChatColumn } from './chat-column';
 import { ChatEmptyState, type ChatHome } from './chat-empty-state';
 import { ChatSection, messageKey } from './chat-section';
@@ -91,7 +92,7 @@ export function ProjectChat({ projectId, members, home, covered, end }: ProjectC
       if (place === null || gone.current === place) return;
       gone.current = place;
       const box = container.current!;
-      const offset = () => message.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      const offset = () => cssPx(message.getBoundingClientRect().top - box.getBoundingClientRect().top);
       unstick();
       box.scrollTop += offset() - Math.max(0, (box.clientHeight - message.offsetHeight) / 2);
       keep(message);

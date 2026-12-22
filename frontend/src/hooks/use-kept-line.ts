@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { BAR_PRESS } from '@/lib/scroll-bar';
+import { cssPx } from '@/lib/zoom';
 
 /** The reader's own input, a press on the drawn bar among it. */
 const READER = ['wheel', 'touchstart', 'pointerdown', 'keydown', BAR_PRESS] as const;
@@ -32,7 +33,7 @@ export function useKeptLine(containerRef: RefObject<HTMLDivElement | null>, wrap
         kept.current = null;
         return;
       }
-      const moved = held.element.getBoundingClientRect().top - box.getBoundingClientRect().top - held.top;
+      const moved = cssPx(held.element.getBoundingClientRect().top - box.getBoundingClientRect().top) - held.top;
       if (Math.abs(moved) >= 1) box.scrollTop += moved;
     });
     observer.observe(wrapperRef.current!);
@@ -53,7 +54,8 @@ export function useKeptLine(containerRef: RefObject<HTMLDivElement | null>, wrap
   const keep = useCallback(
     (element: Element | null) => {
       const box = containerRef.current;
-      kept.current = element === null || box === null ? null : { element, top: element.getBoundingClientRect().top - box.getBoundingClientRect().top };
+      kept.current =
+        element === null || box === null ? null : { element, top: cssPx(element.getBoundingClientRect().top - box.getBoundingClientRect().top) };
     },
     [containerRef],
   );

@@ -4,8 +4,12 @@
  * alike. Five steps a thirtieth apart, half a pixel on the 15 px body: 97, 100, 103, 107 and
  * 110 %. Until the person picks one, the second; the pick is kept in the browser.
  *
- * A viewport unit is zoomed as any length is, so a length of one divides by `--zoom`, and the
- * app's frame is `h-window` (app-theme.css).
+ * Under the zoom the page measures in two units. `getBoundingClientRect`, a pointer's `clientX` and
+ * `clientY`, `innerWidth` and `innerHeight`, and the root's `clientWidth` and `clientHeight`, the
+ * window's own, are the window's pixels, zoomed; a CSS length, `scrollTop`, `scrollHeight`, any other
+ * element's `clientHeight`, `offset*` and a ResizeObserver's sizes are the page's own. A measure written back as a length or a scroll position goes through `cssPx`. A viewport
+ * unit is zoomed as any length is, so a length of one divides by `--zoom`, and the app's frame is
+ * `h-window` (app-theme.css).
  */
 
 import { browserState, rememberInBrowser, SIZE_STEPS, useBrowserState } from '@/lib/browser-state';
@@ -18,11 +22,22 @@ const DEFAULT_STEP = 1;
 
 const stepOf = (chosen: number | null): number => chosen ?? DEFAULT_STEP;
 
+let zoom = 1;
+
+/** The page's zoom. */
+export const pageZoom = (): number => zoom;
+
+/**
+ * A measure in the window's pixels as a length in the page's: to a thousandth of a pixel, so that a
+ * whole width measured at a zoom is whole again.
+ */
+export const cssPx = (px: number): number => Math.round((px / zoom) * 1000) / 1000;
+
 function applySize(step: number): void {
-  const zoom = String(SIZES[step]);
+  zoom = SIZES[step];
   const root = document.documentElement;
-  root.style.zoom = zoom;
-  root.style.setProperty('--zoom', zoom);
+  root.style.zoom = String(zoom);
+  root.style.setProperty('--zoom', String(zoom));
 }
 
 /** Sets the kept size on the page, the default while none is picked; runs once, before the first render. */
@@ -32,8 +47,8 @@ export function startSize(): void {
 
 /** The person's pick of a step, kept in the browser, which zooms the page at once. */
 function pick(step: number): void {
-  rememberInBrowser({ size: step });
   applySize(step);
+  rememberInBrowser({ size: step });
 }
 
 /** The step the page stands at, and the person's pick of one. */

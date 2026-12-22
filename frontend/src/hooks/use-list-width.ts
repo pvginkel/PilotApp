@@ -9,6 +9,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { heldWidth } from '@/hooks/use-drag-line';
 import { useBrowserState } from '@/lib/browser-state';
+import { SIZES, useSize } from '@/lib/zoom';
 
 export const LIST_LEAST = 240;
 
@@ -17,9 +18,11 @@ function subscribe(listener: () => void): () => void {
   return () => window.removeEventListener('resize', listener);
 }
 
-/** The widest the lists stand: half the window. */
+/** The widest the lists stand: half the window, in the page's pixels at the step it stands at, which a pick changes with no `resize`. */
 export function useListMost(): number {
-  return useSyncExternalStore(subscribe, () => Math.floor(window.innerWidth / 2));
+  const [step] = useSize();
+  const room = useSyncExternalStore(subscribe, () => window.innerWidth);
+  return Math.floor(room / SIZES[step] / 2);
 }
 
 /** Puts the lists' width on the page, as `--tabs`. */

@@ -26,6 +26,7 @@ import { BusyIcon } from '@/components/shared/busy-icon';
 import type { Ask } from '@/hooks/use-ask';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 
 interface AskPopProps<T extends HTMLElement> {
   ask: Ask<T>;
@@ -200,13 +201,15 @@ function Question<T extends HTMLElement>({
  * the room under it is short; its pointer at the button's middle, kept inside its corners.
  */
 function place(pop: HTMLElement, anchor: HTMLElement): void {
+  // The button measured in the window's pixels, placed in the page's.
   const box = anchor.getBoundingClientRect();
-  const { clientWidth: width, clientHeight: height } = document.documentElement;
-  const below = box.bottom + GAP + pop.offsetHeight <= height - EDGE;
-  const middle = box.left + box.width / 2;
+  const [top, bottom] = [cssPx(box.top), cssPx(box.bottom)];
+  const [width, height] = [cssPx(document.documentElement.clientWidth), cssPx(document.documentElement.clientHeight)];
+  const below = bottom + GAP + pop.offsetHeight <= height - EDGE;
+  const middle = cssPx(box.left + box.width / 2);
   const left = Math.max(EDGE, Math.min(width - pop.offsetWidth - EDGE, middle - pop.offsetWidth / 2));
   pop.style.left = `${left}px`;
-  pop.style.top = `${below ? box.bottom + GAP : box.top - GAP - pop.offsetHeight}px`;
+  pop.style.top = `${below ? bottom + GAP : top - GAP - pop.offsetHeight}px`;
   pop.style.setProperty('--arrow-x', `${Math.max(CORNER, Math.min(pop.offsetWidth - CORNER, middle - left))}px`);
   pop.classList.toggle('above', !below);
 }

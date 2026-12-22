@@ -35,6 +35,7 @@ import { chipDoes, chipText, chipWords, pathWords, quickFilterName, upTo, type L
 import type { Chip, ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '@/lib/utils/debounce';
+import { cssPx } from '@/lib/zoom';
 import { QuickFilterName, QuickFilters } from './quick-filters';
 import { Segmented } from './segmented';
 import { ThresholdPane } from './threshold-pane';
@@ -54,7 +55,7 @@ const GROUPS = [
 function keepInside(body: HTMLElement): void {
   const pop = body.parentElement!;
   const main = pop.closest('.dash-main')!;
-  const over = pop.getBoundingClientRect().right - (main.getBoundingClientRect().left + main.clientWidth - 12);
+  const over = cssPx(pop.getBoundingClientRect().right - main.getBoundingClientRect().left) - (main.clientWidth - 12);
   if (over > 0) pop.style.left = `${-over}px`;
 }
 

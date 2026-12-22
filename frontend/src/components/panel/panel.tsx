@@ -18,6 +18,7 @@ import { usePanelDocuments, type PanelDocuments } from '@/hooks/use-panel';
 import type { components } from '@/lib/api/generated/types';
 import type { PanelTab } from '@/lib/browser-state';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 
 type Member = components['schemas']['ProjectHeadSchema.e86ccd6.MemberSchema'];
 
@@ -204,12 +205,12 @@ function useAlignedHead(head: HTMLElement | null): RefObject<HTMLDivElement | nu
       // padding its top's, and its rule the panel head's.
       const box = getComputedStyle(head);
       const ruled = parseFloat(getComputedStyle(own).borderBottomWidth) - parseFloat(box.borderBottomWidth);
-      own.style.height = `${head.getBoundingClientRect().height + parseFloat(box.paddingTop) - parseFloat(box.paddingBottom) + ruled}px`;
+      own.style.height = `${cssPx(head.getBoundingClientRect().height) + parseFloat(box.paddingTop) - parseFloat(box.paddingBottom) + ruled}px`;
       const tab = own.querySelector<HTMLElement>('.ptab')!;
       const want = baselineOf(head.querySelector('h1')!) - head.getBoundingClientRect().top;
       const now = baselineOf(tab) - own.getBoundingClientRect().top;
       const pad = parseFloat(getComputedStyle(tab).paddingTop);
-      own.style.setProperty('--tab-top', `${Math.max(0, pad + want - now)}px`);
+      own.style.setProperty('--tab-top', `${Math.max(0, pad + cssPx(want - now))}px`);
     };
     align();
     const observer = new ResizeObserver(align);

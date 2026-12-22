@@ -36,6 +36,7 @@ import type { ProjectHead as Project } from '@/hooks/use-projects';
 import { STOPPABLE } from '@/hooks/use-work-acts';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
+import { cssPx } from '@/lib/zoom';
 
 interface ProjectHeadProps {
   project: Project;
@@ -279,7 +280,7 @@ function useNameFloor(name: string) {
     // Its content's width, unpressed, read before the browser paints it so.
     element.style.flex = 'none';
     element.style.width = 'max-content';
-    const whole = Math.ceil(element.getBoundingClientRect().width);
+    const whole = Math.ceil(cssPx(element.getBoundingClientRect().width));
     element.style.removeProperty('flex');
     element.style.removeProperty('width');
     element.style.setProperty('--name-floor', `${Math.min(NAME_FLOOR, whole)}px`);

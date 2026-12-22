@@ -53,6 +53,7 @@ import { useOwnGrowth } from '@/hooks/use-own-growth';
 import { useReached } from '@/hooks/use-reached';
 import { isLine, titleOf, useTimeline, type TimelineItem } from '@/hooks/use-timeline';
 import { smoothly } from '@/lib/motion';
+import { cssPx, pageZoom } from '@/lib/zoom';
 
 /** How far from the end, in pixels, still reads as at the end. */
 const END_SLACK = 48;
@@ -111,9 +112,11 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   };
   const countAbove = () => {
     const element = feed.current!;
-    const top = element.getBoundingClientRect().top + pins.current!.offsetHeight;
+    // In the window's pixels, the page's lengths zoomed to them.
+    const zoom = pageZoom();
+    const top = element.getBoundingClientRect().top + pins.current!.offsetHeight * zoom;
     const ids = [...element.querySelectorAll<HTMLElement>('.feed-inner > .item[data-actionable="true"]')]
-      .filter((article) => article.getBoundingClientRect().bottom < top + ABOVE_SLACK)
+      .filter((article) => article.getBoundingClientRect().bottom < top + ABOVE_SLACK * zoom)
       .map((article) => article.dataset.itemId!);
     setAbove((current) => (same(current, ids) ? current : ids));
   };
@@ -134,7 +137,7 @@ export function Timeline({ projectId, address, inert }: TimelineProps) {
   // there; one that would not move it fires none, and leaves following as it stands.
   const scrollTo = (goal: HTMLElement, behavior: ScrollBehavior = smoothly(), start: HTMLElement = goal) => {
     const element = feed.current!;
-    const top = start.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop + element.scrollTop;
+    const top = cssPx(start.getBoundingClientRect().top - element.getBoundingClientRect().top) - element.clientTop + element.scrollTop;
     const wanted = top - parseFloat(getComputedStyle(goal).scrollMarginTop);
     const target = Math.min(Math.max(wanted, 0), element.scrollHeight - element.clientHeight);
     if (Math.abs(target - element.scrollTop) < 1) return;

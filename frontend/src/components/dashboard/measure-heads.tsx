@@ -37,6 +37,7 @@ import { added, aggregatesOf, grainOf, grainsOf, measureMenu, overGrain, RATIOS 
 import { catalogueQuery, type CustomRatio } from '@/lib/dashboard/queries';
 import { measureKey, readState, withoutLook, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 import { RatioForm } from './ratio-form';
 import { Segmented } from './segmented';
 import { ThresholdPane } from './threshold-pane';
@@ -125,8 +126,8 @@ function usePlacedUnder(anchor: RefObject<HTMLDivElement | null>): RefObject<HTM
       const at = anchor.current?.getBoundingClientRect();
       const own = box.current;
       if (at === undefined || own === null) return;
-      own.style.top = `${at.bottom + 6}px`;
-      own.style.left = `${Math.max(12, Math.min(at.left, window.innerWidth - own.offsetWidth - 12))}px`;
+      own.style.top = `${cssPx(at.bottom) + 6}px`;
+      own.style.left = `${Math.max(12, Math.min(cssPx(at.left), cssPx(window.innerWidth) - own.offsetWidth - 12))}px`;
     };
     place();
     window.addEventListener('scroll', place, true);

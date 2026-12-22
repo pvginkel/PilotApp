@@ -32,6 +32,7 @@ import { pressed } from '@/hooks/use-reached';
 import { sizeOf } from '@/lib/file-size';
 import { useEscape } from '@/lib/keys';
 import { cutName, folderOf, NAME, pathOf, wordsAreLink } from '@/lib/permalinks';
+import { cssPx } from '@/lib/zoom';
 
 /** How the popover shown hides, one at a time: the link under the mouse takes it from the one with the focus. */
 let popped: (() => void) | null = null;
@@ -233,10 +234,12 @@ function place(pop: HTMLElement, under: HTMLElement): void {
   const first = lines[0]!;
   const last = lines[lines.length - 1]!;
   const longest = lines.reduce((widest, line) => (line.width > widest.width ? line : widest));
-  const left = Math.max(EDGE, Math.min(window.innerWidth - pop.offsetWidth - EDGE, longest.left));
-  const below = last.bottom + GAP + pop.offsetHeight <= window.innerHeight - EDGE;
+  // The link and the window measured in the window's pixels, placed in the page's.
+  const [width, height] = [cssPx(window.innerWidth), cssPx(window.innerHeight)];
+  const left = Math.max(EDGE, Math.min(width - pop.offsetWidth - EDGE, cssPx(longest.left)));
+  const below = cssPx(last.bottom) + GAP + pop.offsetHeight <= height - EDGE;
   pop.style.left = `${left}px`;
-  pop.style.top = `${below ? last.bottom + GAP : first.top - GAP - pop.offsetHeight}px`;
+  pop.style.top = `${below ? cssPx(last.bottom) + GAP : cssPx(first.top) - GAP - pop.offsetHeight}px`;
 }
 
 /** The link's lines in the window, top to bottom: its rects joined where they share a line, which a browser may give several. */

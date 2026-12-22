@@ -15,6 +15,7 @@ import { Clock, ClockAlert } from 'lucide-react';
 import { useDismiss } from '@/hooks/use-dismiss';
 import type { components } from '@/lib/api/generated/types';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 import { estimateAlertSentence, estimateBadge, estimateLeftLabel, estimateRedLine, minutesWords } from '@/lib/utils/status-labels';
 
 type Estimate = components['schemas']['TimelineSchema.1fdd8ae.EstimateSchema'];
@@ -134,7 +135,8 @@ function place(wrap: HTMLDivElement): void {
   wrap.style.setProperty('--eta-shift', '0px');
   pop.style.display = 'block';
   pop.style.visibility = 'hidden';
-  const at = pop.getBoundingClientRect();
+  const box = pop.getBoundingClientRect();
+  const at = { left: cssPx(box.left), right: cssPx(box.right) };
   const own = paddingBox(pop.offsetParent ?? document.documentElement);
   pop.style.removeProperty('display');
   pop.style.removeProperty('visibility');
@@ -152,10 +154,15 @@ function place(wrap: HTMLDivElement): void {
   wrap.style.setProperty('--eta-right', `${own.right - right}px`);
 }
 
-/** An element's padding box in the viewport, its scrollbar left out: what clips its content, and what places what it contains. */
+/**
+ * An element's padding box in the viewport, its scrollbar left out, in the page's pixels: what clips
+ * its content, and what places what it contains. The root's client width is the window's, in its
+ * pixels.
+ */
 function paddingBox(element: Element): { left: number; right: number } {
-  const left = element.getBoundingClientRect().left + element.clientLeft;
-  return { left, right: left + element.clientWidth };
+  const left = cssPx(element.getBoundingClientRect().left) + element.clientLeft;
+  const width = element === document.documentElement ? cssPx(element.clientWidth) : element.clientWidth;
+  return { left, right: left + width };
 }
 
 interface RowFigures {

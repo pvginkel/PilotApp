@@ -25,6 +25,7 @@ import { describe, type Words } from '@/lib/dashboard/describe';
 import { catalogueQuery, favouritesQuery, stateOf, type SavedView } from '@/lib/dashboard/queries';
 import { readState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 import { Banner, type Wrote } from './banner';
 import { ViewIcon } from './view-tabs';
 
@@ -52,7 +53,7 @@ export function ViewsPanel({ tab, moves, wrote }: ViewsPanelProps) {
     // The block is centred in the panel's height: the lists keep the height they had as the find
     // began, so that the field does not move under the words typed into it.
     const element = cols.current!;
-    element.style.height = value === '' ? '' : element.style.height || `${element.getBoundingClientRect().height}px`;
+    element.style.height = value === '' ? '' : element.style.height || `${cssPx(element.getBoundingClientRect().height)}px`;
     for (const each of [...lists.current, element]) if (each) each.scrollTop = 0;
     setFind(value);
   };

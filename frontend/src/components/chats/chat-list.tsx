@@ -49,6 +49,7 @@ import type { Fleet } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import { rowFormat } from '@/lib/utils/time-format';
+import { cssPx } from '@/lib/zoom';
 
 interface ChatListProps {
   /** On a phone, a page of the home. */
@@ -215,8 +216,8 @@ function useOpenRowInView(list: Chats, open: string | null, pane: RefObject<HTML
     const view = pane.current!;
     const row = view.querySelector(`[data-chat-id="${open}"]`)!.getBoundingClientRect();
     const frame = view.getBoundingClientRect();
-    if (row.top < frame.top) view.scrollBy({ top: row.top - frame.top });
-    else if (row.bottom > frame.bottom) view.scrollBy({ top: row.bottom - frame.bottom });
+    if (row.top < frame.top) view.scrollBy({ top: cssPx(row.top - frame.top) });
+    else if (row.bottom > frame.bottom) view.scrollBy({ top: cssPx(row.bottom - frame.bottom) });
   }, [open, list.found, at, pane]);
 }
 

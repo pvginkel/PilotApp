@@ -647,4 +647,36 @@ test.describe('The time a running work item still takes, on a phone', () => {
     await expect(phoneTabs.plan.root.locator('.eta-badge')).toHaveCount(0);
     await expect(projectHead.eta).toHaveText('—');
   });
+
+  test('at 107 % its figures span the page under the badge as at 100 %, 8 px of the page’s in from each side, the head’s and a work item’s', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    projectHead,
+    deploymentSse,
+  }) => {
+    const kind = makeUnique('code-writer');
+    const { project, work } = await running({ people, projects }, [{ kind, seconds: 600 }]);
+    const zoom = 32 / 30;
+    await page.addInitScript(() => localStorage.setItem('pilot', JSON.stringify({ ...JSON.parse(localStorage.getItem('pilot') ?? '{}'), size: 3 })));
+    await timeline.open(project);
+    await deploymentSse.ensureConnected();
+    const item = timeline.item(work);
+    await publish(projects, work, { kind, ahead: 1 });
+    await expect(projectHead.eta).toHaveText('20 min');
+
+    for (const [eta, pop] of [
+      [projectHead.eta, projectHead.etaPop],
+      [item.work.eta, item.work.etaPop],
+    ] as const) {
+      await eta.tap();
+      await expect(pop.root).toBeVisible();
+      const whole = await box(pop.root);
+      expect(Math.abs(whole.x - 8 * zoom)).toBeLessThanOrEqual(1);
+      expect(Math.abs(whole.x + whole.width - (PHONE.width - 8 * zoom))).toBeLessThanOrEqual(1);
+      await projectHead.name.tap();
+      await expect(pop.root).toBeHidden();
+    }
+  });
 });

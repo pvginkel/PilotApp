@@ -36,8 +36,9 @@ import { CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-action
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 
-/** Where a row's menu opens: under what was pressed, at its right end, or at a point. */
+/** Where a row's menu opens: under what was pressed, at its right end, or at a point in the page's pixels. */
 export type MenuAt = { anchor: HTMLElement } | { x: number; y: number };
 
 /** The menu's distance from what it opens under, and the least it keeps from the window's edge, in pixels. */
@@ -224,14 +225,20 @@ function Verb({ verb, environment, name, check, acts, send, onClose, testId }: V
   );
 }
 
+/** An element's box in the window, in the page's pixels. */
+function pageBox(element: Element): { left: number; right: number; top: number; bottom: number } {
+  const { left, right, top, bottom } = element.getBoundingClientRect();
+  return { left: cssPx(left), right: cssPx(right), top: cssPx(top), bottom: cssPx(bottom) };
+}
+
 /**
  * The menu under what it opens under, at its right end, or at the point, kept inside the window;
  * over it, or over the point, where the room under it is short.
  */
 function place(menu: HTMLElement, at: MenuAt): void {
-  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  const [width, height] = [cssPx(document.documentElement.clientWidth), cssPx(document.documentElement.clientHeight)];
   const anchored = 'anchor' in at;
-  const box = anchored ? at.anchor.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
+  const box = anchored ? pageBox(at.anchor) : { left: at.x, right: at.x, top: at.y, bottom: at.y };
   const gap = anchored ? GAP : 0;
   const left = anchored ? box.right - menu.offsetWidth : box.left;
   const top = box.bottom + gap;

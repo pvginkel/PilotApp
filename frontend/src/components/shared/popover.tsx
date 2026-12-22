@@ -10,6 +10,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 
 interface PopoverProps {
   /** The popover's accessible name. */
@@ -50,8 +51,8 @@ export function Popover({ label, anchorClassName, className, testId, trigger, on
     const own = pop.current;
     if (!open || !own) return;
     const bounds = boundsOf(own);
-    const below = bounds.bottom - own.getBoundingClientRect().top - EDGE;
-    const above = own.parentElement!.getBoundingClientRect().top - GAP - bounds.top - EDGE;
+    const below = cssPx(bounds.bottom - own.getBoundingClientRect().top) - EDGE;
+    const above = cssPx(own.parentElement!.getBoundingClientRect().top - bounds.top) - GAP - EDGE;
     const up = own.scrollHeight > below && above > below;
     if (up) {
       own.style.top = 'auto';
@@ -61,7 +62,7 @@ export function Popover({ label, anchorClassName, className, testId, trigger, on
     // It keeps 12px short of the window's right edge, as one whose button stands at a line's end
     // would not, never moving past its left.
     const { left, right } = own.getBoundingClientRect();
-    const past = Math.min(right - (window.innerWidth - EDGE), left - EDGE);
+    const past = Math.min(cssPx(right - window.innerWidth) + EDGE, cssPx(left) - EDGE);
     if (past > 0) own.style.transform = `translateX(-${past}px)`;
     opened.current?.(body.current!);
   }, [open]);

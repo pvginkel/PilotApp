@@ -24,6 +24,7 @@ import type { PlanPlace } from '@/hooks/use-plan-place';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { cn } from '@/lib/utils';
 import { stepMarkLabel, stepReading, type StepMark } from '@/lib/utils/status-labels';
+import { cssPx } from '@/lib/zoom';
 
 type Note = ProjectHead['notes'][number];
 
@@ -74,8 +75,8 @@ export function StepsButton({ steps, name, anchorClassName, testId, popoverTestI
     const own = button.current!;
     const anchor = own.parentElement!;
     anchor.style.minWidth = '';
-    const width = own.querySelector('.step-name')!.getBoundingClientRect().width;
-    anchor.style.minWidth = `${own.getBoundingClientRect().width - width + Math.min(NAME_FLOOR, width)}px`;
+    const width = cssPx(own.querySelector('.step-name')!.getBoundingClientRect().width);
+    anchor.style.minWidth = `${cssPx(own.getBoundingClientRect().width) - width + Math.min(NAME_FLOOR, width)}px`;
   }, [reading.text, reading.more]);
   const tooltip = stepsTooltip(done, steps.length, going);
   return (

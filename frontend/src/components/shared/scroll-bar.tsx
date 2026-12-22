@@ -14,6 +14,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { smoothly } from '@/lib/motion';
 import { BAR_PRESS } from '@/lib/scroll-bar';
+import { cssPx, pageZoom } from '@/lib/zoom';
 
 /** The thumb's least length, in pixels. */
 const MIN_THUMB = 32;
@@ -55,7 +56,8 @@ function forwardWheel(pane: HTMLElement, event: WheelEvent) {
     metaKey,
   });
   if (!pane.dispatchEvent(forwarded)) return;
-  const unit = deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : pane.clientHeight;
+  // A delta in pixels is the window's, a line the page's.
+  const unit = deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 / pageZoom() : deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : pane.clientHeight;
   pane.scrollBy({ top: deltaY * unit });
 }
 
@@ -111,7 +113,7 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
       if (drag === null) return;
       const room = track.clientHeight - grip.offsetHeight;
       if (room <= 0) return;
-      pane.scrollTop = drag.top + ((event.clientY - drag.from) * (pane.scrollHeight - pane.clientHeight)) / room;
+      pane.scrollTop = drag.top + (cssPx(event.clientY - drag.from) * (pane.scrollHeight - pane.clientHeight)) / room;
     };
     const onRelease = () => {
       drag = null;

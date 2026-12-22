@@ -26,6 +26,7 @@ import { stateOf } from '@/lib/dashboard/queries';
 import type { Rows } from '@/lib/dashboard/rows-layout';
 import { sortedBy } from '@/lib/dashboard/sorts';
 import { measureKey, readState, type Chip, type ViewState } from '@/lib/dashboard/state';
+import { cssPx } from '@/lib/zoom';
 
 type Measure = ViewState['measures'][number];
 
@@ -157,8 +158,9 @@ class HeadDrag {
       this.hook.layer.current!.append(this.ghost);
       if (this.head.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     }
-    this.ghost.style.left = `${moving.clientX - (this.start.x - this.grip.left)}px`;
-    this.ghost.style.top = `${moving.clientY - (this.start.y - this.grip.top)}px`;
+    // The pointer and the boxes are the window's pixels; the ghost and the line stand in the page's.
+    this.ghost.style.left = `${cssPx(moving.clientX - (this.start.x - this.grip.left))}px`;
+    this.ghost.style.top = `${cssPx(moving.clientY - (this.start.y - this.grip.top))}px`;
     // The drop's place: the number of columns whose middle the pointer is past.
     const k = slots.filter((slot) => (slot.left + slot.right) / 2 < moving.clientX).length;
     this.at = k === this.j || k === this.j + 1 ? null : k;
@@ -171,7 +173,7 @@ class HeadDrag {
       const top = Math.max(Math.min(...slots.map((slot) => slot.top)), main.top, bounds.top);
       const bottom = Math.min(bounds.bottom, main.bottom);
       const x = edges[this.at];
-      if (x >= Math.max(main.left, bounds.left) && x <= Math.min(main.right, bounds.right)) line = { left: x - 1, top, height: Math.max(0, bottom - top) };
+      if (x >= Math.max(main.left, bounds.left) && x <= Math.min(main.right, bounds.right)) line = { left: cssPx(x) - 1, top: cssPx(top), height: cssPx(Math.max(0, bottom - top)) };
     }
     if (line === null) {
       this.mark.remove();

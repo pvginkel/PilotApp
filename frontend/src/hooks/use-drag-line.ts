@@ -9,6 +9,7 @@
  */
 
 import { useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent } from 'react';
+import { cssPx } from '@/lib/zoom';
 
 /** How far an arrow key moves a drag line. */
 const STEP = 16;
@@ -49,7 +50,7 @@ export function useDragLine({ kept, least, most, sizes, keep }: DragLineUse): Dr
   const held = (width: number) => heldWidth(width, least, most!);
   const width = kept === null || most === null ? null : held(dragged ?? kept);
 
-  const asked = (event: PointerEvent) => drag.current!.width + wider * (event.clientX - drag.current!.x);
+  const asked = (event: PointerEvent) => drag.current!.width + wider * cssPx(event.clientX - drag.current!.x);
   const start = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || width === null) return;
     event.preventDefault();

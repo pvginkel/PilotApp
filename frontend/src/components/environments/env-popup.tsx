@@ -61,6 +61,7 @@ import { environmentTooltip } from '@/lib/env-row';
 import { labelOf, named, type FleetEnvironment } from '@/lib/fleet';
 import { useEscape } from '@/lib/keys';
 import { cn } from '@/lib/utils';
+import { cssPx } from '@/lib/zoom';
 import './environments.css';
 
 /** KubeCoder's manual. */
@@ -279,7 +280,7 @@ const onRow = (event: SyntheticEvent) => event.currentTarget.contains(event.targ
 /** Where a menu the keyboard opens stands: under the row, from its left. */
 const keyed = (row: Element): MenuAt => {
   const box = row.getBoundingClientRect();
-  return { x: box.left + 40, y: box.bottom };
+  return { x: cssPx(box.left) + 40, y: cssPx(box.bottom) };
 };
 
 function Row({
@@ -321,7 +322,7 @@ function Row({
         if (!onRow(event) || (event.target as Element).closest('input') !== null) return;
         event.preventDefault();
         // A menu key's comes as the main button's.
-        if (offered) onMenu(event.button === 2 ? { x: event.clientX, y: event.clientY } : keyed(event.currentTarget));
+        if (offered) onMenu(event.button === 2 ? { x: cssPx(event.clientX), y: cssPx(event.clientY) } : keyed(event.currentTarget));
       }}
       onKeyDown={(event) => {
         if (!onRow(event) || !(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) return;

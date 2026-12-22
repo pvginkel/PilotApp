@@ -13,6 +13,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { useDragLine } from '@/hooks/use-drag-line';
 import { rememberPanelWidth, useBrowserState } from '@/lib/browser-state';
+import { cssPx } from '@/lib/zoom';
 
 const PANEL_LEAST = 320;
 const BESIDE_LEAST = 440;
@@ -30,7 +31,7 @@ export function PanelDivider({ project, draft }: PanelDividerProps) {
 
   useLayoutEffect(() => {
     if (project === null) return undefined;
-    const measure = () => setRoom({ page: project.getBoundingClientRect().width, window: window.innerWidth });
+    const measure = () => setRoom({ page: cssPx(project.getBoundingClientRect().width), window: cssPx(window.innerWidth) });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(project);
