@@ -731,7 +731,8 @@
 
   /* ---- Work: a running session, updated in place ---------------------------------------- */
 
-  .work-live { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  /* The running time 4px from its dot. */
+  .work-live { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
   /* The dot has no text, so its baseline is its bottom edge; it is lowered to centre on the capitals. */
   .pulse {
     position: relative;
@@ -743,11 +744,11 @@
     background: hsl(var(--success));
     animation: live-pulse 1.4s ease-in-out infinite;
   }
-  /* The time it still takes (work.tsx): the badge after its running time, and nothing after it.
-     Where the head's row would cut it, and always on a phone, it stands on a line of its own under
-     the row, the row as it was, the line as high as the head's, the badge centred in it. */
-  .work-eta { display: inline-flex; align-items: center; min-width: 0; min-height: 28px; align-self: stretch; }
-  .item-head.eta-below .work-eta { order: 1; flex-basis: 100%; }
+  /* The time it still takes (work.tsx): the badge after its running time, 4px further from it in
+     the row, and nothing after it. Where the head's row would cut it, it stands on a line of its own
+     under the row, the row as it was, the line as high as the head's, the badge centred in it. */
+  .work-eta { display: inline-flex; align-items: center; min-width: 0; min-height: 28px; align-self: stretch; margin-left: 4px; }
+  .item-head.eta-below .work-eta { order: 1; flex-basis: 100%; margin-left: 0; }
   /* Its one line: the working cue, a sub-agent's description after it past a " · ", in the cue's
      one colour, cut short where long, the description under the cue on a phone, its " · "
      gone; a stop or a failure in the stopped chip's colour, an error wrapping whole. The " · "
@@ -793,10 +794,11 @@
     .pinned { padding: 8px 12px 0; }
     /* A tap on a done line opens its view, or the menu of a line with nothing behind it, its
        actions in a row under the line (F13.9). */
-    /* A work item's badge stands under its head, and its figures span the page under it, 8px in
-       from each side (eta-badge.tsx), as the project head's do. */
+    /* A work item's badge stands in its head's row, the kind its icon alone where only that keeps
+       it there (`kind-tight`, work.tsx), its word left to a screen reader; its figures span the
+       page under it, 8px in from each side (eta-badge.tsx), as the project head's do. */
     .item-head { position: relative; }
-    .item-head .work-eta { order: 1; flex-basis: 100%; }
+    .item-head.kind-tight .kind-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .work-eta .eta-wrap { position: static; }
     .work-eta .eta-pop { top: calc(100% + 2px); left: var(--eta-left, 0px); right: var(--eta-right, 0px); width: auto; max-width: 420px; }
     .item.collapsed .line { cursor: pointer; }
@@ -830,13 +832,15 @@
     .item-head .kind, .item-head .edited { gap: 4px; }
     .item-head .chip.urgent { padding: 0; background: none; font-size: inherit; }
     .item-head .chip.urgent .icon { width: var(--text-xs); height: var(--text-xs); top: calc(0.5 * var(--text-xs) - 0.5cap); }
-    /* The running time's dot stands 8px from what comes before it, as off a phone. */
+    /* The running time's dot stands 8px from what comes before it, as off a phone; a work item's
+       head has no env chip, which would be its icon alone (F26.1). */
     .item-head .work-live { margin-left: 4px; }
+    .item[data-kind="work"] .item-head .chip.env { display: none; }
     /* A work item's line puts a sub-agent's description on a line of its own under the phase,
-       indented to its text past the cue's icon and gap, so that each is cut at most once. */
+       starting at the cue's icon, so that each is cut at most once. */
     .work-line:not(.ended) { flex-wrap: wrap; row-gap: 0; }
     .work-line .sep { display: none; }
-    .work-line .detail { flex-basis: 100%; padding-left: 24px; }
+    .work-line .detail { flex-basis: 100%; }
     /* The banner's triangle says Urgent alone, as an item's head does, its title taking the word's room. */
     .block-head .chip-label, .block-head .in-chat-label, .item-head .chip-label, .edited .edited-label, .pin-banner .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .edited .edited-icon { display: inline-block; }

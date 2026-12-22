@@ -40,8 +40,15 @@ class TestWorkEstimatesStepFigures:
 
         [row] = _estimates(session, [run])[run].step_figures
 
-        assert (row.kind, row.so_far_seconds, row.longest_seconds, row.timings) == (
+        assert (
+            row.kind,
+            row.label,
+            row.so_far_seconds,
+            row.longest_seconds,
+            row.timings,
+        ) == (
             "write",
+            "Step 1",
             7 * MINUTE,
             60 * MINUTE,
             10,
@@ -78,18 +85,25 @@ class TestWorkEstimatesStepFigures:
             3,
         )
 
-    def test_several_running_steps_have_a_row_each_in_the_lists_order(
+    def test_several_running_steps_have_a_row_each_in_the_lists_order_by_its_label(
         self, session: DbSession, run: uuid.UUID, past: uuid.UUID
     ) -> None:
         _timed(session, past, "write", [30] * 10)
         _timed(session, past, "review", [8] * 10)
-        _list(session, run, [_active("review", 2), _active("write", 10)])
+        _list(
+            session,
+            run,
+            [_done("write", 30), _active("review", 2), _active("write", 10)],
+        )
 
         rows = _estimates(session, [run])[run].step_figures
 
-        assert [(row.kind, row.so_far_minutes, row.normal_minutes) for row in rows] == [
-            ("review", 2, 8),
-            ("write", 10, 30),
+        assert [
+            (row.kind, row.label, row.so_far_minutes, row.normal_minutes)
+            for row in rows
+        ] == [
+            ("review", "Step 2", 2, 8),
+            ("write", "Step 3", 10, 30),
         ]
 
     def test_a_step_with_no_kind_or_too_few_timings_has_no_row_and_the_rest_stand(
@@ -149,6 +163,7 @@ class TestWorkEstimatesStepFigures:
 def _row(seconds: float) -> StepFigures:
     return StepFigures(
         kind="write",
+        label="Write",
         so_far_seconds=seconds,
         normal_seconds=seconds,
         slow_seconds=seconds,

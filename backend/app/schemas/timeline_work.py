@@ -161,6 +161,13 @@ class StepFiguresSchema(BaseModel):
         description="The step's kind, as its run published it",
         examples=["code-writer"],
     )
+    label: str = Field(
+        description=(
+            "The step's words on the tile, as the progress button lists it, "
+            "which names the row where several steps run"
+        ),
+        examples=["P3 · second review"],
+    )
     so_far_minutes: int = Field(
         description=(
             "So far: the time it has run, from the later of its start and "

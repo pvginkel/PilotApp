@@ -303,7 +303,7 @@ test.describe('A conversation on a short timeline', () => {
 test.describe('A conversation on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('open, its box shows the environment as a work item’s env chip does: its icon alone, a button named after the environment that links nowhere, whose tap shows the full name in a popover under it, closed by Esc', async ({
+  test('open, its box shows the environment as its icon alone, a button named after the environment that links nowhere, sitting on the head’s text as the kind’s icon does, whose tap shows the full name in a popover under it, closed by a tap outside it, Esc and the icon', async ({
     page,
     people,
     projects,
@@ -317,7 +317,7 @@ test.describe('A conversation on a phone', () => {
     const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');
     const { conversation: id } = await caller.start(project, 'How is the fix going?');
     await timeline.open(project);
-    const { head, environment: chip, environmentIcon: icon, environmentPopover: popover } = timeline.conversation(id);
+    const { head, kind, environment: chip, environmentIcon: icon, environmentPopover: popover } = timeline.conversation(id);
 
     await expect(icon.locator('svg')).toBeVisible();
     await expect(icon).toHaveAccessibleName('RecipeBox-2');
@@ -325,6 +325,12 @@ test.describe('A conversation on a phone', () => {
     await expect(head.locator('a, [role="link"]')).toHaveCount(0);
     await expect(chip.locator('.chip-label')).toBeHidden();
     expect((await chip.boundingBox())!.width).toBeLessThan(30);
+    // Its icon sits on the head's text as the kind's does, lowered once and not twice.
+    const middle = async (svg: Locator) => {
+      const box = (await svg.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    expect(Math.abs((await middle(icon.locator('svg'))) - (await middle(kind.locator('svg'))))).toBeLessThan(1);
 
     await expect(popover).toHaveCount(0);
     await icon.tap();
@@ -339,6 +345,14 @@ test.describe('A conversation on a phone', () => {
     expect(page.context().pages()).toHaveLength(1);
 
     await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+    await icon.tap();
+    await expect(popover).toBeVisible();
+    await icon.tap();
+    await expect(popover).toHaveCount(0);
+    await icon.tap();
+    await expect(popover).toBeVisible();
+    await kind.tap();
     await expect(popover).toHaveCount(0);
   });
 

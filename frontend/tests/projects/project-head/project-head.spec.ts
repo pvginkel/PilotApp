@@ -81,6 +81,21 @@ test.describe('The head', () => {
     expect(menu.x).toBeCloseTo(notes.x + notes.width, 0);
   });
 
+  test('stands 10 px above and below its tallest part, the step button, its name at the scale’s large size', async ({ page, people, projects, projectHead }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Size'), members: [me.handle!], tasks: [step('a', 'in_progress')] });
+    await projectHead.open(id);
+
+    // The step button, 32 px, the head's rule 1 px under its padding.
+    const [head, button] = await Promise.all([projectHead.root, projectHead.step].map(boxOf));
+    expect(button.height).toBe(32);
+    expect(button.y - head.y).toBe(10);
+    expect(head.y + head.height - 1 - (button.y + button.height)).toBe(10);
+    const large = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-lg').trim());
+    expect(large).toBe('16px');
+    await expect(projectHead.name).toHaveCSS('font-size', large);
+  });
+
   test('reads the record again when the window comes back into focus', async ({ page, people, projects, projectHead }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Focus'), members: [me.handle!] });

@@ -701,7 +701,7 @@ export function estimateAlertSentence(estimate: Estimate, title: string | null):
     : `${ran}, longer than such work usually takes: it may be stuck.`;
 }
 
-/** The line under the figures' table for a running step (F156.13): its longest, past which the badge turns red. */
+/** The line under the figures' table for a running step (F156.13): its longest, past which the badge turns red, naming no kind. */
 export function estimateRedLine(step: StepFigures): string {
-  return `Red past ${minutesWords(step.longest_minutes)}: no ${step.kind} step of the last ${step.timings} ran longer.`;
+  return `Red past ${minutesWords(step.longest_minutes)}: none of the last ${step.timings} such steps ran longer.`;
 }

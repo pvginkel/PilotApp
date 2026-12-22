@@ -6,8 +6,9 @@
  * Every form is a button that opens its figures under it (F156.13), on hover off a phone and on a
  * press, closed by a press elsewhere, Esc or the badge: a red badge's sentence first (F156.14), else
  * in a project's head the work item's title, then the table of the running steps and the run, as
- * the server gives them, and under it each step's longest. A badge at rest with no row to show is
- * words alone, with no hover and no press.
+ * the server gives them, naming no kind: the step's row *This step*, several a row each by its
+ * label, and under it each step's longest. A badge at rest with no row to show is words alone, with
+ * no hover and no press.
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
@@ -108,7 +109,7 @@ function Figures({ estimate, alert, text, name, testId, children }: FiguresProps
             </thead>
             <tbody>
               {steps.map((step, index) => (
-                <Row key={index} name={step.kind} figures={step} of="step" testId={testId} />
+                <Row key={index} name={steps.length > 1 ? step.label : 'This step'} figures={step} of="step" testId={testId} />
               ))}
               {run !== null && <Row name="The run" figures={run} of="run" testId={testId} />}
             </tbody>

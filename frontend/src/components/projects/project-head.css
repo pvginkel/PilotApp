@@ -9,12 +9,12 @@
     align-items: baseline;
     gap: 12px;
     min-height: 52px;
-    padding: 11.5px 24px;
+    padding: 10px 24px;
     border-bottom: 1px solid hsl(var(--border));
     background: hsl(var(--side));
   }
   .feed-head .head-row { display: contents; }
-  .feed-head h1 { min-width: var(--name-floor, 0px); margin: 0; overflow: hidden; font-size: var(--text-xl); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+  .feed-head h1 { min-width: var(--name-floor, 0px); margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
   .feed-head .ticket, .feed-head .repo { font-size: var(--text-sm); color: hsl(var(--muted-foreground)); white-space: nowrap; }
   .feed-head .repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* The spacer before auto pilot takes back the gap after it, and the repo carries the gap before

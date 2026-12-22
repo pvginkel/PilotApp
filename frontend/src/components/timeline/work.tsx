@@ -1,13 +1,13 @@
 /**
  * An open work item on the timeline (F26): a session Pilot started, updated in place as the
  * server's `work_moved` carries it (F80.2). Its head has the env chip once its start has one, the
- * environment's name in words that go nowhere, its full name their tooltip; on a phone its icon
- * alone, a button that shows the full name in a popover under it; a pulse while its run is under
- * way, from its start, and the running time, "17m", beside it once its run began (F26.1, F12),
- * the tile's one motion, its line standing still (D167); after the time, the badge of the time it
- * still takes and the running step's kind as its run published it (F156.8), both on a line of their
- * own under the head where its row would cut them, as on a phone; then Session log and Stop as icons, their
- * names their tooltips, after the head's link icon and Discuss (F26.8, F187.2). Under its title is its one line
+ * environment's name in words that go nowhere, its full name their tooltip; on a phone none up to
+ * 600 px wide, its name from 600 px (F26.1); a pulse while its run is under way, from its start, and
+ * the running time, "17m", 4 px from it once its run began (F26.1, F12), the tile's one motion, its
+ * line standing still (D167); after the time, the badge of the time it still takes (F156.8), on a
+ * line of its own under the head where its row would cut it, on a phone as off one; then Session log
+ * and Stop as icons, their names their tooltips, after the head's link icon and Discuss (F26.8,
+ * F187.2). Under its title is its one line
  * (F26.2): the server's own words while its session comes up, or comes back while its environment
  * restarts; the call it runs alone, "Reading …/chat/tools.ts", Thinking or Writing alone, the
  * sub-agent it waits for and that one's description, while it runs; why the gate holds its start;
@@ -53,6 +53,7 @@ import { ItemHead } from '@/components/timeline/item-head';
 import { useAsk, type Ask } from '@/hooks/use-ask';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useNow } from '@/hooks/use-now';
+import { isPhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import { useArchived } from '@/hooks/use-projects';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
@@ -404,26 +405,24 @@ function Running({ since, testId }: { since: string; testId: string }) {
 }
 
 /**
- * The badge of the time the work item still takes, alone, the running step's kind standing in its
- * figures. In the head's row it stands after the running time; where that row wraps with it in it,
- * it takes a line of its own under it (`eta-below`, timeline.css), the row as it was. The row is
- * measured with the link icon and Discuss shown (`eta-fit`), so that the mouse showing them moves
- * nothing.
+ * The badge of the time the work item still takes, alone. In the head's row it stands after the
+ * running time, 4 px past the head's gap; where that row wraps with it in it, it takes a line of its own under
+ * it (`eta-below`, timeline.css), the row as it was. On a phone the kind's word gives way first
+ * (`kind-tight`), where that alone keeps the badge in the row, and stays where it does not, unless
+ * the row's buttons wrap even with the badge under it. The row is measured with the link icon and
+ * Discuss shown (`eta-fit`), so that the mouse showing them moves nothing.
  */
 function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (box === null) return undefined;
     const head = box.closest<HTMLElement>('.item-head')!;
-    // React writes `className` only when it changes, so the class set here stays.
+    // React writes `className` only when it changes, so the classes set here stay.
     const fit = () => {
-      head.classList.remove('eta-below');
+      head.classList.remove('eta-below', 'kind-tight');
       head.classList.add('eta-fit');
-      const row = head.firstElementChild!.getBoundingClientRect().bottom;
-      const under = (part: Element) => part.getBoundingClientRect().top >= row - 1;
-      const below = under(box) || under(head.lastElementChild!);
+      settle(head, box, isPhone());
       head.classList.remove('eta-fit');
-      head.classList.toggle('eta-below', below);
     };
     fit();
     // The line it takes changes the head's height, never its width.
@@ -439,7 +438,7 @@ function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
     return () => {
       resized.disconnect();
       changed.disconnect();
-      head.classList.remove('eta-below');
+      head.classList.remove('eta-below', 'kind-tight');
     };
   }, [box]);
   return (
@@ -447,6 +446,24 @@ function Eta({ estimate }: { estimate: NonNullable<Work['estimate']> }) {
       <EtaBadge estimate={estimate} testId="timeline.work.eta" />
     </div>
   );
+}
+
+/** Places the badge `box` in the `head`'s row or under it, on a `phone` the kind's word giving way where that keeps it in the row. */
+function settle(head: HTMLElement, box: HTMLElement, phone: boolean): void {
+  const last = head.lastElementChild!;
+  // Cut where the badge or the head's last part wraps under the row.
+  const cut = (parts: Element[]) => {
+    const row = head.firstElementChild!.getBoundingClientRect().bottom;
+    return parts.some((part) => part.getBoundingClientRect().top >= row - 1);
+  };
+  if (!cut([box, last])) return;
+  if (phone) {
+    head.classList.add('kind-tight');
+    if (!cut([box, last])) return;
+    head.classList.remove('kind-tight');
+  }
+  head.classList.add('eta-below');
+  if (phone && cut([last])) head.classList.add('kind-tight');
 }
 
 /** A run's length as the head counts it: "0m", "12m", "1h 5m", past six hours "7h", past two days "2d". */

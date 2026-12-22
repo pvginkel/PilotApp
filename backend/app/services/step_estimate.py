@@ -67,6 +67,8 @@ class StepFigures:
 
     kind: str
     """Its kind, as published."""
+    label: str
+    """Its words on the tile, which name its row where several run."""
     so_far_seconds: float
     """The time it has run, as the time left counts it (F156.5)."""
     normal_seconds: float
@@ -443,6 +445,7 @@ def _row(
     durations = [timing.duration for timing in against]
     return StepFigures(
         kind=step.kind_code,
+        label=step.label,
         so_far_seconds=run.ran(step, now),
         normal_seconds=median(durations),
         slow_seconds=quantiles(durations, n=10, method="inclusive")[-1],

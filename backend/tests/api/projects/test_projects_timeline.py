@@ -619,6 +619,7 @@ class TestGetEstimates:
             "step_figures": [
                 {
                     "kind": "code-writer",
+                    "label": "The step that runs",
                     "so_far_minutes": 30,
                     "normal_minutes": 20,
                     "slow_minutes": 20,

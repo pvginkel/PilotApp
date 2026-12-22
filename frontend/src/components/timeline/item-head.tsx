@@ -9,7 +9,8 @@
  * copy, its prose as Pilot wrote it. Off a phone the pair shows on the item's hover or keyboard
  * focus, taking no room until then (F187.2). A document Pilot changed in a turn after the text it was first
  * shown with says so, *Edited <time>* beside Pilot's mark (F28.7). On a phone Urgent is its
- * triangle and *Edited* a pencil, their words left to a screen reader; the kind never wraps, and
+ * triangle and *Edited* a pencil, their words left to a screen reader, and a running work item's kind
+ * its icon alone where only that keeps its ETA badge in the row (work.tsx); the kind never wraps, and
  * the head wraps where its parts still do not fit, so that none leaves the card, the pair and the
  * copy staying at the end of its first line; the "for" chip takes a line of its own under it, led by its icon. A
  * dot goes with the part after it, so that no row of a wrapping head ends on one. On the timeline
@@ -94,7 +95,7 @@ export function ItemHead({ item, because = null, mayTake = false, asked = false,
       <BusyIcon busy={folds?.busy(item.id) ?? false}>
         <Icon className="icon" aria-hidden="true" />
       </BusyIcon>
-      {label}
+      <span className="kind-label">{label}</span>
     </>
   );
   return (

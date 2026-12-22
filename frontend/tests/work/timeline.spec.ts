@@ -431,7 +431,7 @@ test.describe('An open work item', () => {
 test.describe('An open work item on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('shows its env chip as its icon alone, a button named after the environment that links nowhere, whose tap shows the full name in a popover under it, closed by a tap outside it, Esc and the icon; the running time’s dot 8px from it', async ({
+  test('shows no env chip up to 600 px wide, where it would be its icon alone, and its name from 600 px, linking nowhere; the running time’s dot 8px from what comes before it', async ({
     page,
     people,
     projects,
@@ -444,51 +444,25 @@ test.describe('An open work item on a phone', () => {
     const { name } = await projects.environment(project, work);
     await timeline.open(project);
     const item = timeline.item(work);
-    const { environment: chip, environmentIcon: icon, environmentPopover: popover } = item.work;
+    const { environment: chip, environmentIcon: icon } = item.work;
 
-    await expect(icon.locator('svg')).toBeVisible();
-    await expect(icon).toHaveAccessibleName(name);
-    await expect(icon).toHaveAttribute('aria-expanded', 'false');
+    await expect(item.work.live).toBeVisible();
+    await expect(chip).toBeHidden();
+    // The pulse stands 8px from the time before it.
+    const [time, dot] = await Promise.all([item.time.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
+    expect(dot!.x - (time!.x + time!.width)).toBeCloseTo(8 * PHONE_ZOOM, 0);
+
+    // A phone on its side, past 600 px: the name, going nowhere, the pulse 8px from it.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(chip).toBeVisible();
+    await expect(chip.locator('.chip-label')).toHaveText(name);
+    await expect(icon).toBeHidden();
     await expect(chip.locator('a, [role="link"]')).toHaveCount(0);
-    // The name is drawn nowhere, the button alone giving it to a screen reader: the chip is its icon in its pill.
-    await expect(chip.locator('.chip-label')).toBeHidden();
-    expect((await chip.boundingBox())!.width).toBeLessThan(30);
-    // Its icon sits on the head's text as the kind's does, lowered once and not twice.
-    const middle = async (svg: Locator) => {
-      const box = (await svg.boundingBox())!;
-      return box.y + box.height / 2;
-    };
-    const kind = await middle(item.kind.locator('svg'));
-    expect(Math.abs((await middle(icon.locator('svg'))) - kind)).toBeLessThan(1);
-    // The pulse stands 8px from the chip, as off a phone.
-    const [box, dot] = await Promise.all([chip.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
-    expect(dot!.x - (box!.x + box!.width)).toBeCloseTo(8 * PHONE_ZOOM, 0);
-
-    await expect(popover).toHaveCount(0);
-    await icon.click();
-    await expect(popover).toHaveText(name);
-    await expect(popover).toHaveAccessibleName(name);
-    await expect(icon).toHaveAttribute('aria-expanded', 'true');
-    // Under the icon, and on the screen.
-    const [under, pop] = await Promise.all([icon.boundingBox(), popover.boundingBox()]);
-    expect(pop!.y).toBeGreaterThan(under!.y + under!.height);
-    expect(pop!.x).toBeGreaterThanOrEqual(0);
-    expect(pop!.x + pop!.width).toBeLessThanOrEqual(390);
-    expect(page.context().pages()).toHaveLength(1);
-
-    await page.keyboard.press('Escape');
-    await expect(popover).toHaveCount(0);
-    await icon.click();
-    await expect(popover).toBeVisible();
-    await icon.click();
-    await expect(popover).toHaveCount(0);
-    await icon.click();
-    await expect(popover).toBeVisible();
-    await item.kind.click();
-    await expect(popover).toHaveCount(0);
+    const [named, after] = await Promise.all([chip.boundingBox(), item.work.live.locator('.pulse').boundingBox()]);
+    expect(after!.x - (named!.x + named!.width)).toBeCloseTo(8 * PHONE_ZOOM, 0);
   });
 
-  test('puts a sub-agent’s description on a line of its own under the phase, indented to its text, its “ · ” gone, the phase whole and each cut at most once; the call it runs is cut once in the phase’s place', async ({
+  test('puts a sub-agent’s description on a line of its own under the phase, starting at the cue’s icon, its “ · ” gone, the phase whole and each cut at most once; the call it runs is cut once in the phase’s place', async ({
     people,
     projects,
     controller,
@@ -516,7 +490,7 @@ test.describe('An open work item on a phone', () => {
     const textAt = await item.work.detail.evaluate(
       (element) => element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft) * Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')),
     );
-    expect(Math.abs(textAt - (await phase.boundingBox())!.x)).toBeLessThan(1);
+    expect(Math.abs(textAt - (await item.work.cue.locator('> span').first().boundingBox())!.x)).toBeLessThan(1);
 
     // A command's description stands alone, without the verb (C4), in the phase's place.
     await controller.play(environment, 'claude-1', [

@@ -11078,6 +11078,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "description": "The step's words on the tile, as the progress button lists it, which names the row where several steps run",
+            "examples": [
+              "P3 · second review"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "longest_minutes": {
             "description": "The longest of them, to the nearest minute: past it the badge turns red, `longer_than_usual` `outrun`",
             "examples": [
@@ -11121,6 +11129,7 @@
         },
         "required": [
           "kind",
+          "label",
           "so_far_minutes",
           "normal_minutes",
           "slow_minutes",
@@ -18564,6 +18573,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "description": "The step's words on the tile, as the progress button lists it, which names the row where several steps run",
+            "examples": [
+              "P3 · second review"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "longest_minutes": {
             "description": "The longest of them, to the nearest minute: past it the badge turns red, `longer_than_usual` `outrun`",
             "examples": [
@@ -18607,6 +18624,7 @@
         },
         "required": [
           "kind",
+          "label",
           "so_far_minutes",
           "normal_minutes",
           "slow_minutes",
@@ -19416,6 +19434,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "description": "The step's words on the tile, as the progress button lists it, which names the row where several steps run",
+            "examples": [
+              "P3 · second review"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "longest_minutes": {
             "description": "The longest of them, to the nearest minute: past it the badge turns red, `longer_than_usual` `outrun`",
             "examples": [
@@ -19459,6 +19485,7 @@
         },
         "required": [
           "kind",
+          "label",
           "so_far_minutes",
           "normal_minutes",
           "slow_minutes",
@@ -32018,6 +32045,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "description": "The step's words on the tile, as the progress button lists it, which names the row where several steps run",
+            "examples": [
+              "P3 · second review"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "longest_minutes": {
             "description": "The longest of them, to the nearest minute: past it the badge turns red, `longer_than_usual` `outrun`",
             "examples": [
@@ -32061,6 +32096,7 @@
         },
         "required": [
           "kind",
+          "label",
           "so_far_minutes",
           "normal_minutes",
           "slow_minutes",
@@ -35751,6 +35787,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "label": {
+            "description": "The step's words on the tile, as the progress button lists it, which names the row where several steps run",
+            "examples": [
+              "P3 · second review"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "longest_minutes": {
             "description": "The longest of them, to the nearest minute: past it the badge turns red, `longer_than_usual` `outrun`",
             "examples": [
@@ -35794,6 +35838,7 @@
         },
         "required": [
           "kind",
+          "label",
           "so_far_minutes",
           "normal_minutes",
           "slow_minutes",

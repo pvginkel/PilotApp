@@ -39,6 +39,7 @@ class _Step:
     """A step of a run's list, as the estimate reads it."""
 
     code: str
+    label: str
     state_code: ProgressState
     kind_code: str | None
     started_at: datetime | None
@@ -221,7 +222,7 @@ _Timings = dict[_Read, tuple[_Timing, ...]]
 listed ahead and the `last` that were not."""
 
 
-_READ_LENGTH = 5_700
+_READ_LENGTH = 5_800
 """The longest `_read()` compiles to for PostgreSQL: one statement over 2,000
 characters, kept whole so that an estimate reads one snapshot of the
 record."""
@@ -292,6 +293,7 @@ def _read(
         select(
             ProgressStep.work_id,
             ProgressStep.code,
+            ProgressStep.label,
             ProgressStep.position,
             ProgressStep.state_code,
             ProgressStep.kind_code,
@@ -329,6 +331,7 @@ def _read(
         select(
             steps.c.work_id,
             steps.c.code,
+            steps.c.label,
             steps.c.state_code,
             steps.c.kind_code,
             steps.c.started_at,
@@ -372,6 +375,7 @@ def _read(
             continue
         step = _Step(
             row.code,
+            row.label,
             row.state_code,
             row.kind_code,
             row.started_at,
@@ -485,6 +489,7 @@ _NO_STEP = tuple(
     for name in (
         "work_id",
         "code",
+        "label",
         "state_code",
         "kind_code",
         "started_at",

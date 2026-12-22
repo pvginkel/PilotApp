@@ -8,15 +8,16 @@
  * opens its figures (F156.13) on hover off a phone and on a press, closed by Esc, a press elsewhere
  * or the badge: a red badge's sentence first (F156.14), naming the work item in the head and "It"
  * on the work item, the marked one on a step its run marks, outrun or not; else in the head the
- * work item's title; then *So far*, *Normal* and *Slow* for each running step by its kind and for
- * the run, as the server gives them, and under them each step's longest; a badge at rest with no
- * row to show opens nothing. A step's move reaches the work item's badge through the live event,
+ * work item's title; then *So far*, *Normal* and *Slow* for the running step, *This step*, several
+ * a row each by its label, and for the run, as the server gives them, and under them each step's
+ * longest, naming no kind; a badge at rest with no row to show opens nothing. A step's move reaches the work item's badge through the live event,
  * with no read of the timeline, and the head's follows it; nothing shows, and nothing in its place,
  * where the server gives no estimate, or once the work item stops. While a badge shows, the page
- * reads the estimates again each minute. Where the head's row would cut it, the badge stands on a
- * line of its own under it, as it always does on a phone, where the head's badge stands after the
- * name in its one line, the figures span the page under the head and under a work item's badge,
- * and the Plan tab shows none.
+ * reads the estimates again each minute. A work item's badge stands in its head's row after the
+ * running time, 4 px further from it; where the row would cut it, it stands on a line of its own
+ * under it, on a phone as off one, where "Work" gives way first if that alone keeps it in the row.
+ * On a phone the head's badge stands after the name in its one line, the figures span the page
+ * under the head and under a work item's badge, and the Plan tab shows none.
  *
  * Each test's steps are of a kind of its own: a kind's timings count across every project, and a
  * worker's specs share one database.
@@ -113,7 +114,7 @@ type EtaPop = ReturnType<typeof etaPopParts>;
 
 /** A row of the figures as its cells read: its name, *So far*, *Normal* and *Slow*. */
 const cells = (row: Locator) => row.locator('th, td');
-const redLine = (minutes: string, kind: string, timings: number) => `Red past ${minutes}: no ${kind} step of the last ${timings} ran longer.`;
+const redLine = (minutes: string, timings: number) => `Red past ${minutes}: none of the last ${timings} such steps ran longer.`;
 /** What the pop holds, in order, by the class of each part: the sentence, the title, the table, the lines under it. */
 const partsOf = (pop: EtaPop) => pop.root.evaluate((root) => Array.from(root.children, (part) => part.className));
 
@@ -215,7 +216,7 @@ test.describe('The time a running work item still takes', () => {
     await expect(projectHead.eta).toHaveCount(0);
   });
 
-  test('opens its figures at rest, on hover and on a press, closed by Esc, a press elsewhere and the badge: in the head the work item’s title first, then So far, Normal and Slow for each running step by its kind and for the run, in minutes under an hour and hours and minutes from one, and each step’s longest under them; inside the timeline', async ({
+  test('opens its figures at rest, on hover and on a press, closed by Esc, a press elsewhere and the badge: in the head the work item’s title first, then So far, Normal and Slow for the running step, This step, several a row each by its label, and for the run, in minutes under an hour and hours and minutes from one, and each step’s longest under them, naming no kind; inside the timeline', async ({
     page,
     people,
     projects,
@@ -252,9 +253,10 @@ test.describe('The time a running work item still takes', () => {
       // longest ten minutes. The run's seven steps at the kind's price, its slow 1.6 times that, to
       // the nearest five from an hour; its so far its five steps and the running one's time.
       await expect(pop.steps).toHaveCount(1);
-      await expect(cells(pop.steps)).toHaveText([kind, /^\d+ min$/, '10 min', '10 min']);
+      await expect(cells(pop.steps)).toHaveText(['This step', /^\d+ min$/, '10 min', '10 min']);
       await expect(cells(pop.run)).toHaveText(['The run', /^5\d min$/, '1 h 10 min', '1 h 50 min']);
-      await expect(pop.red).toHaveText([redLine('10 min', kind, 10)]);
+      await expect(pop.red).toHaveText([redLine('10 min', 10)]);
+      await expect(pop.root).not.toContainText(kind);
     }
     // On the work item the table first; in the head the work item's title.
     await expect(item.work.etaPop.title).toHaveCount(0);
@@ -297,8 +299,9 @@ test.describe('The time a running work item still takes', () => {
     await expect(projectHead.eta).toHaveAttribute('aria-expanded', 'false');
     await expect(projectHead.etaPop.root).toBeHidden();
 
-    // Two steps running: a row each and a line each, in the list's order, the other kind's at its
-    // five minutes; the run's steps each at its kind's price, its so far the ten steps done.
+    // Two steps running: a row each by its label and a line each, in the list's order, the other
+    // kind's at its five minutes; the run's steps each at its kind's price, its so far the ten steps
+    // done. The head's names them alike.
     await publishList(projects, work, [
       ...listOf({ kind, tag: 'two-' }).slice(0, 5),
       step('two-running', kind, { state: 'active' }),
@@ -306,10 +309,13 @@ test.describe('The time a running work item still takes', () => {
       step('two-ahead', kind),
     ]);
     await expect(item.work.etaPop.steps).toHaveCount(2);
-    await expect(cells(item.work.etaPop.steps.nth(0))).toHaveText([kind, /^\d+ min$/, '10 min', '10 min']);
-    await expect(cells(item.work.etaPop.steps.nth(1))).toHaveText([other, /^\d+ min$/, '5 min', '5 min']);
-    await expect(cells(item.work.etaPop.run)).toHaveText(['The run', /^1 h 4\d min$/, '1 h 15 min', '2 h']);
-    await expect(item.work.etaPop.red).toHaveText([redLine('10 min', kind, 15), redLine('5 min', other, 5)]);
+    for (const pop of [item.work.etaPop, projectHead.etaPop]) {
+      await expect(pop.steps).toHaveCount(2);
+      await expect(cells(pop.steps.nth(0))).toHaveText(['Step two-running', /^\d+ min$/, '10 min', '10 min']);
+      await expect(cells(pop.steps.nth(1))).toHaveText(['Step two-other', /^\d+ min$/, '5 min', '5 min']);
+      await expect(cells(pop.run)).toHaveText(['The run', /^1 h 4\d min$/, '1 h 15 min', '2 h']);
+      await expect(pop.red).toHaveText([redLine('10 min', 15), redLine('5 min', 5)]);
+    }
 
     // A badge far right in a narrow timeline: its figures moved left, whole inside the timeline.
     await page.setViewportSize({ width: 1360, height: 800 });
@@ -358,9 +364,9 @@ test.describe('The time a running work item still takes', () => {
     await expect(item.work.etaPop.says).toHaveText(OUTRUN);
     await expect(item.work.eta).toHaveAccessibleName(OUTRUN);
     expect(await partsOf(item.work.etaPop)).toEqual(['eta-says', 'eta-figures', 'eta-red']);
-    await expect(cells(item.work.etaPop.steps)).toHaveText([kind, /^\d+ min$/, '0 min', '0 min']);
+    await expect(cells(item.work.etaPop.steps)).toHaveText(['This step', /^\d+ min$/, '0 min', '0 min']);
     await expect(item.work.etaPop.run).toHaveCount(0);
-    await expect(item.work.etaPop.red).toHaveText([redLine('0 min', kind, 5)]);
+    await expect(item.work.etaPop.red).toHaveText([redLine('0 min', 5)]);
     await projectHead.eta.hover();
     await expect(item.work.etaPop.root).toBeHidden();
     await expect(projectHead.etaPop.root).toBeVisible();
@@ -428,7 +434,7 @@ test.describe('The time a running work item still takes', () => {
     await expect(item.work.etaPop.root).toBeVisible();
     await expect(item.work.etaPop.says).toHaveText(MARKED);
     await expect(item.work.etaPop.says).toHaveText(/^It has run 5\d min,/);
-    await expect(cells(item.work.etaPop.steps)).toHaveText([kind, /^\d+ min$/, '10 min', '10 min']);
+    await expect(cells(item.work.etaPop.steps)).toHaveText(['This step', /^\d+ min$/, '10 min', '10 min']);
     await page.keyboard.press('Escape');
     await projectHead.eta.click();
     await expect(projectHead.etaPop.root).toBeVisible();
@@ -446,7 +452,7 @@ test.describe('The time a running work item still takes', () => {
     await expect(projectHead.eta).toHaveAccessibleName(markedOf(TITLE));
     await item.work.eta.click();
     await expect(item.work.etaPop.says).toHaveText(MARKED);
-    await expect(cells(item.work.etaPop.steps)).toHaveText([quick, /^\d+ min$/, '0 min', '0 min']);
+    await expect(cells(item.work.etaPop.steps)).toHaveText(['This step', /^\d+ min$/, '0 min', '0 min']);
     await page.keyboard.press('Escape');
 
     // The mark taken back and set again, the badge the em dash throughout: the head's sentence
@@ -554,17 +560,21 @@ test.describe('The time a running work item still takes', () => {
     for (const button of [link, discuss, log, stop]) expect(button.y).toBeLessThan(first.y + first.height);
     expect(stop.x + stop.width).toBeCloseTo(head.x + head.width, 0);
 
-    // Wide again, it is back in the row.
+    // Wide again, it is back in the row, 4px past the head's gap from the running time, which stands
+    // 4px from its dot.
     await page.setViewportSize(WIDE);
     await expect.poll(async () => (await box(item.head)).height).toBe(row.height);
-    expect((await box(item.work.eta)).y).toBeLessThan(row.y + row.height);
+    const [dot, time, inRow] = await Promise.all([item.work.live.locator('.pulse'), item.work.running, item.work.eta].map(box));
+    expect(inRow.y).toBeLessThan(row.y + row.height);
+    expect(time.x - (dot.x + dot.width)).toBeCloseTo(4, 0);
+    expect(inRow.x - (time.x + time.width)).toBeCloseTo(8 + 4, 0);
   });
 });
 
 test.describe('The time a running work item still takes, on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('stands after the name in the head’s one line and alone under a work item’s head; its figures open on a press, the head’s and a work item’s spanning the page under the badge, the table whole in them, a long kind wrapping; the Plan tab shows none', async ({
+  test('stands after the name in the head’s one line, and alone on a work item; its figures open on a press, the head’s and a work item’s spanning the page under the badge, the table whole in them, a long label wrapping; the Plan tab shows none', async ({
     people,
     projects,
     timeline,
@@ -572,16 +582,21 @@ test.describe('The time a running work item still takes, on a phone', () => {
     phoneTabs,
     deploymentSse,
   }) => {
-    // A kind as long as one may be.
-    const kind = makeUnique('a-kind-the-workflow-names-at-length-for-its-code-writer-s', 6);
-    expect(kind).toHaveLength(64);
+    const kind = makeUnique('code-writer');
     const { project, work } = await running({ people, projects }, [{ kind, seconds: 600 }]);
     await timeline.open(project);
     await deploymentSse.ensureConnected();
     const item = timeline.item(work);
-    await publish(projects, work, { kind, ahead: 1 });
-    await expect(item.work.eta).toHaveText('20 min');
-    await expect(projectHead.eta).toHaveText('20 min');
+    // Two steps running, one with a label as long as one word may be.
+    const long = 'a-label-the-workflow-gives-at-length-to-the-step-it-runs-now';
+    await publishList(projects, work, [
+      ...listOf({ kind }).slice(0, 5),
+      step('running', kind, { state: 'active', label: long }),
+      step('beside', kind, { state: 'active' }),
+      step('ahead-1', kind),
+    ]);
+    await expect(item.work.eta).toHaveText('30 min');
+    await expect(projectHead.eta).toHaveText('30 min');
 
     // The head's one line: the badge after the name.
     const [bar, name, headEta] = await Promise.all([projectHead.root, projectHead.name, projectHead.eta].map(box));
@@ -591,22 +606,20 @@ test.describe('The time a running work item still takes, on a phone', () => {
     expect(headEta.y + headEta.height).toBeLessThan(bar.y + bar.height);
     expect(await projectHead.name.evaluate((heading) => heading.nextElementSibling!.querySelector('[data-testid="project.eta"]') !== null)).toBe(true);
 
-    // A work item's: under its head's row, from its left, alone.
-    const [head, first, eta] = await Promise.all([item.head, item.kind, item.work.eta].map(box));
-    expect(eta.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
-    expect(eta.x).toBeCloseTo(head.x, 0);
+    // A work item's: alone, with nothing after it.
+    const eta = await box(item.work.eta);
     expect(await item.work.eta.evaluate((badge) => badge.closest('.work-eta')!.childElementCount)).toBe(1);
 
     // A press opens the head's: the page's width under the head, 8px of the page's in from each side,
-    // the title first, the table whole within it, the long kind wrapping in its row.
+    // the title first, the table whole within it, the long label wrapping in its row.
     await expect(projectHead.etaPop.root).toBeHidden();
     await projectHead.eta.tap();
     await expect(projectHead.etaPop.root).toBeVisible();
     await expect(projectHead.etaPop.title).toHaveText(TITLE);
-    await expect(cells(projectHead.etaPop.steps)).toHaveText([kind, /^\d+ min$/, '10 min', '10 min']);
-    await expect(cells(projectHead.etaPop.run)).toHaveText(['The run', /^5\d min$/, '1 h 10 min', '1 h 50 min']);
+    await expect(projectHead.etaPop.steps.locator('th')).toHaveText([long, 'Step beside']);
+    await expect(cells(projectHead.etaPop.run)).toHaveText(['The run', /^5\d min$/, '1 h 20 min', '2 h 10 min']);
     const fits = async (pop: EtaPop) => {
-      const [whole, table, kindCell] = await Promise.all([pop.root, pop.table, pop.steps.locator('th')].map(box));
+      const [whole, table, kindCell] = await Promise.all([pop.root, pop.table, pop.steps.first().locator('th')].map(box));
       expect(Math.abs(whole.x - 8 * PHONE_ZOOM)).toBeLessThanOrEqual(1);
       expect(Math.abs(whole.x + whole.width - (PHONE.width - 8 * PHONE_ZOOM))).toBeLessThanOrEqual(1);
       expect(table.x).toBeGreaterThan(whole.x);
@@ -647,6 +660,49 @@ test.describe('The time a running work item still takes, on a phone', () => {
     await expect(phoneTabs.plan.root).toBeVisible();
     await expect(phoneTabs.plan.root.locator('.eta-badge')).toHaveCount(0);
     await expect(projectHead.eta).toHaveText('—');
+  });
+
+  test('stands in a work item’s head’s row after the running time, 4 px past the head’s gap, the running time 4 px from its dot; “Work” gives way, its icon and its name to a screen reader staying, only where that keeps the badge in the row; where the row cuts it even so it takes a line of its own from the head’s left, “Work” back unless the row’s buttons still wrap', async ({
+    page,
+    people,
+    projects,
+    timeline,
+    deploymentSse,
+  }) => {
+    const kind = makeUnique('code-writer');
+    const { project, work } = await running({ people, projects }, [{ kind, seconds: 600 }]);
+    await timeline.open(project);
+    await deploymentSse.ensureConnected();
+    const item = timeline.item(work);
+    await publish(projects, work, { kind, ahead: 1 });
+    await expect(item.work.eta).toHaveText('20 min');
+    const word = item.kind.locator('.kind-label');
+    /** Whether the badge stands in the head's row, and whether "Work" is drawn. */
+    const placed = async () => {
+      const [first, eta, label] = await Promise.all([item.kind, item.work.eta, word].map(box));
+      return { row: eta.y < first.y + first.height, work: label.width > PHONE_ZOOM };
+    };
+
+    for (const [width, expected] of [
+      [540, { row: true, work: true }],
+      [412, { row: true, work: false }],
+      [375, { row: false, work: true }],
+      [320, { row: false, work: false }],
+    ] as const) {
+      await page.setViewportSize({ width, height: PHONE.height });
+      await expect.poll(placed, { message: `at ${width}px` }).toEqual(expected);
+      await expect(item.kind.locator('svg')).toBeVisible();
+      await expect(item.kind).toHaveAccessibleName('Work');
+      const [head, first, dot, time, eta] = await Promise.all([item.head, item.kind, item.work.live.locator('.pulse'), item.work.running, item.work.eta].map(box));
+      expect(Math.abs(time.x - (dot.x + dot.width) - 4 * PHONE_ZOOM)).toBeLessThanOrEqual(0.5);
+      if (expected.row) {
+        // The head's gap, 4px on a phone this narrow, and the badge's own 4px.
+        expect(Math.abs(eta.x - (time.x + time.width) - 8 * PHONE_ZOOM)).toBeLessThanOrEqual(0.5);
+      } else {
+        expect(eta.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+        expect(Math.abs(eta.x - head.x)).toBeLessThanOrEqual(0.5);
+      }
+    }
   });
 
   test('at a step picked, 110 %, its figures span the page under the badge as at the default, 8 px of the page’s in from each side, the head’s and a work item’s', async ({
