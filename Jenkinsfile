@@ -4,6 +4,9 @@
 // green, it moves the images' dev-latest to dev-<n> and pins pilot, pilot-ui and pilot-collector into
 // PilotDeploy's main, which Argo CD syncs to pilot-dev.
 //
+// A push that changed only docs or environment configuration since the last green build has none of
+// that to do: its build skips all of it and ends green, and its page says since which build.
+//
 // A build that is not green moves no dev-latest and writes no pin, so nothing of it reaches a stage.
 // The prd pins take effect when PilotApp/Promote-PRD retags the four images prd-<n> and advances prd.
 // pilot-sync, the store environment's sync sidecar, runs in no pod of PilotDeploy's: the dev store
@@ -15,6 +18,30 @@
 //   - Script Path: Jenkinsfile
 
 library identifier: 'JenkinsPipelineUtils', changelog: false
+
+/**
+ * What scripts/skip-build.py judges a build by, as the JSON it reads: `commit`, the last green
+ * build's, null where there is none, and the builds, newest first, from `build` back to the last
+ * green one.
+ */
+@NonCPS
+String judged(String commit, build) {
+    List<Map<String, Object>> builds = [described(build)]
+    def before = build.previousBuild
+    while (before != null) {
+        builds << described(before)
+        before = before.result == 'SUCCESS' ? null : before.previousBuild
+    }
+    return groovy.json.JsonOutput.toJson([commit: commit, builds: builds])
+}
+
+@NonCPS
+Map<String, Object> described(build) {
+    return [number: build.number, result: build.result, causes: build.buildCauses.collect { it._class }]
+}
+
+// Set by the Checkout stage, read by the `when` of the stages after it.
+boolean skipped = false
 
 pipeline {
     agent {
@@ -47,7 +74,21 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                checkout scm
+                script {
+                    Map checkedOut = checkout scm
+                    String lastGreen = checkedOut.GIT_PREVIOUS_SUCCESSFUL_COMMIT
+                    String builds = "${env.WORKSPACE_TMP}/builds.json"
+                    writeFile file: builds, text: judged(lastGreen, currentBuild), encoding: 'UTF-8'
+                    // The judgment is a script so that the backend's suite tests it.
+                    container('modern-app-toolchain') {
+                        String skip = sh(script: "scripts/skip-build.py '${builds}'", returnStdout: true).trim()
+                        if (skip) {
+                            skipped = true
+                            currentBuild.description = skip
+                            echo skip
+                        }
+                    }
+                }
                 // The frontend shows the commit it was built from, and neither the suite's tree
                 // (modernApp.testSuites leaves out .git) nor the image's build context holds .git to
                 // read it from (vite-build-commit.ts).
@@ -68,13 +109,17 @@ pipeline {
         //
         // Nothing writes into the tree from here on, since modernApp.testSuites tars it as it starts
         // and tar fails on a directory that changes while it reads it. Where a stage goes:
-        //   - One that makes a part of the tree a suite runs on comes before this one.
+        //   - One that makes a part of the tree a suite runs on comes before this one, and has its
+        //     `when`, as every stage after Checkout has, so that a skipped build does none of it.
         //   - Another Job of tests is another stage here, its `job` a name of its own.
         //   - A test in the pod is a stage here. It changes directory with a `cd`: dir('x') keeps
         //     its control files in x@tmp, in the tree.
         //   - An image is a stage of Build images, pushed as dev-<n> alone. Move dev-latest tags
         //     moves its dev-latest, and Write image pins writes its pin.
         stage('Test and build images') {
+            when {
+                expression { !skipped }
+            }
             parallel {
                 // Playwright, on the Jenkins nodes, for the cores its four workers keep busy. Its CPU
                 // request holds its share of them against the pod's own tests and image builds.
@@ -252,6 +297,9 @@ pipeline {
         // Only once all of it is green: the dev store pulls pilot-sync:dev-latest at its next start,
         // so a red build leaves every dev-latest at the last green build's image.
         stage('Move dev-latest tags') {
+            when {
+                expression { !skipped }
+            }
             steps {
                 container('k8s') {
                     sh """
@@ -268,6 +316,9 @@ pipeline {
         // the commit rolls dev, and pilot-prd follows prd, which only PilotApp/Promote-PRD moves to a
         // commit of main, so the prd pins are written now for the promotion to release.
         stage('Write image pins') {
+            when {
+                expression { !skipped }
+            }
             steps {
                 container('k8s') {
                     script {
