@@ -194,10 +194,13 @@ test.describe('Finished and Archived', () => {
       shell,
     }) => {
       const me = await people.signIn();
-      await projects.make({ name: makeUnique('Mine'), members: [me.handle!] });
+      const mine = makeUnique('Mine');
+      await projects.make({ name: mine, members: [me.handle!] });
       const [harbour, beacon] = [makeUnique('Harbour'), makeUnique('Beacon')];
       for (const each of [harbour, beacon]) await projects.make({ name: each, archived: true, members: [me.handle!] });
       await shell.open('/');
+      // The list read, its rows standing where they stay.
+      await expect(projectList.tab(mine)).toBeVisible();
       await expect(shell.homeList.getByTestId('projects.foot').getByRole('button')).toHaveText([/^Finished\d*$/, 'Archived']);
 
       await projectList.row('archived').root.tap();

@@ -68,9 +68,12 @@ test.describe('An adopted project', () => {
     }) => {
       const me = await people.signIn();
       await people.serviceUser();
-      const recipeBox = await projects.make({ name: makeUnique('Recipe box'), members: [me.handle!] });
+      const recipeName = makeUnique('Recipe box');
+      const recipeBox = await projects.make({ name: recipeName, members: [me.handle!] });
       const adopted = (await collection.loadScenario('supper', { 'recipe-box': recipeBox }))[2].adopted_by!;
       await shell.open('/');
+      // The list read, its rows standing where they stay.
+      await expect(projectList.tab(recipeName)).toBeVisible();
       await expect(projectList.tab(adopted.name)).toHaveCount(0);
 
       await projectList.row('archived').root.tap();

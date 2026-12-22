@@ -185,6 +185,8 @@ test.describe('The phone’s home', () => {
       const ended = makeUnique(name);
       const endedId = await projects.make({ name: ended, ...(kind === 'archived' ? { archived: true } : { state: 'finished' }), members: [me.handle!] });
       await shell.open('/');
+      // The list read, its rows standing where they stay.
+      await expect(projectList.tab(mine)).toBeVisible();
       await expect(projectList.tab(ended)).toHaveCount(0);
 
       const view = projectList.view(kind);
