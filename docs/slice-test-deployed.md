@@ -23,11 +23,11 @@ honouring any repo named in `plan.md`'s `## Push holds`, in an order that holds:
 2. **PilotDeploy first when it adds a pin key the PilotApp build writes.** The build's last stage,
    `cicd.writeVersionPins`, edits `images.pilot`, `images.pilotUI` and `images.collector` in PilotDeploy's
    `config/dev/values.yaml` and `config/prd/values.yaml` in place, in one commit, and fails on a
-   file or key that `origin/main` does not already hold. Every green build pins, so the rule is
-   about a key the PilotDeploy change adds, not about pinning as such. Otherwise push the chart
-   first when the new image needs what the chart adds, the image first when the chart needs the new
-   image, and either when neither does.
-3. **Rebase, never force.** Every green PilotApp build commits its pins to PilotDeploy's `main`, so
+   file or key that `origin/main` does not already hold. Every green build that did not
+   [skip its work](#following-a-build) pins, so the rule is about a key the PilotDeploy change adds,
+   not about pinning as such. Otherwise push the chart first when the new image needs what the chart
+   adds, the image first when the chart needs the new image, and either when neither does.
+3. **Rebase, never force.** A green PilotApp build commits its pins to PilotDeploy's `main`, so
    before a PilotDeploy push, `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy rebase
    origin/main`. A rejected push means a pin commit landed first: fetch and rebase again. The same
    holds for ArgoCDDeploy and Architecture, which the whole estate pushes to: rebase onto
@@ -70,6 +70,15 @@ Each push starts its repo's jobs, and each is followed to its end:
 | Architecture | `AaC/Architecture` |
 | ArgoCDDeploy | `AaC/ArgoCDDeploy` |
 
+**A PilotApp push of docs alone builds nothing.** Where only docs or environment configuration
+changed since the last green build (`docs/`, the root's Markdown, `.kubecoder/`, `.vscode/`, the
+workspace file and `.aiworkflowrc`: `scripts/skip-build.py`), `PilotApp/Build-Main` runs no test,
+builds no image, moves no `dev-latest`, writes no pin and ends green. Its description opens with
+`Skipped:` and names that green build. Nothing rolls, so `pilot-dev` stays as it was and no deployed
+check (§4) is owed. The build judges everything since the last green one, not the push alone, so
+such a push after a red or a superseded build runs everything, and so does a build a person starts;
+its console says why. Either way the push is followed as any other, under the roll check.
+
 `PilotApp/Promote-PRD` has no trigger, and nothing here starts it.
 
 `AaC/Architecture` also runs after every green `AaC/PilotApp`, `AaC/PilotDeploy` and
@@ -86,7 +95,8 @@ It needs `JENKINS_TOKEN`, which this environment projects, and the deploy repo's
 green it reads the pin line from the console (`pvginkel/PilotDeploy <sha> pins
 config/dev/values.yaml, config/prd/values.yaml.`) and waits until every Application that follows
 the commit has rolled it: one whose source tracks PilotDeploy's `main` and whose values files name a
-pinned file, which is `pilot-dev` alone, since `pilot-prd` tracks `prd`. The `timeout`, 110
+pinned file, which is `pilot-dev` alone, since `pilot-prd` tracks `prd`. A build that skipped its work
+prints no pin line, and the wait ends with it, an exit `0`. The `timeout`, 110
 minutes, sits above everything the wait can take: the 120 s the build may take to appear, the build
 itself, the 120 s Argo CD may take to see the pin commit and the ten-minute roll deadline after
 that, 104 minutes in all, so that a slow build or roll ends in `track_build.py`'s own exit (`1`,
@@ -104,7 +114,7 @@ roll them yet. Its exit status says where it stopped:
 
 | Exit | Meaning | What to do |
 |------|---------|------------|
-| `0` | Every build is green and `pilot-dev` rolled the pin commit (or nothing was followed into Argo CD). | Wait for the roll check to end, then go on to the deployed checks. The Application is `Healthy` once the old pod's termination has started, not once the pod is gone. |
+| `0` | Every build is green and `pilot-dev` rolled the pin commit (or nothing was followed into Argo CD). | Wait for the roll check to end, then go on to the deployed checks, which a build that skipped its work does not owe. The Application is `Healthy` once the old pod's termination has started, not once the pod is gone. |
 | `1` | A build failed; nothing was followed into Argo CD. | `--diagnose` printed the console tail; the full log's path is in the summary. A finding. |
 | `3` | An operational problem: Jenkins or Kubernetes auth, a build that never appeared, a failed fetch; with `--deploy`, a repo and branch no Application follows. | Fix the cause and run it again; the build is not re-run. |
 | `4` | The builds are green, but there is no clone of the deploy repo they pushed to. | The summary gives the `git clone` line. This environment declares PilotDeploy, so this is an environment fault, not a slice finding. |
@@ -131,7 +141,7 @@ long-lived jobs (the fleet stream, the relays, the timers) within `GRACEFUL_SHUT
 grace is 70 s (15 + 40 + 15), so the old pod is gone within 70 s. This environment reads the prd
 cluster, where both stages run, but cannot roll anything there (its kubeconfig is read-only outside
 `development`), so the check rides the roll a push causes: a PilotApp push, whose build pins new
-images, and a push to PilotDeploy's `main` that changes dev's pod template
+images unless it skips its work, and a push to PilotDeploy's `main` that changes dev's pod template
 (`chart/templates/deployment.yaml`, or a value of `config/dev/values.yaml` it reads). A PilotDeploy
 push that leaves dev's pod template alone rolls nothing and has no roll check. The check is one
 command, `scripts/roll-check.py`, and it makes the push itself, once it is measuring: run it in the
@@ -152,12 +162,13 @@ termination included, or 110 minutes after the push (`--timeout`): the build's w
 minutes at its longest, with the 70 s of the old pod's termination after it. The `timeout` around
 it sits five minutes above that, for the listing before the push and the summary after it, so that
 a roll that outlives the window ends in the check's own exit `2` and its tally rather than in
-`timeout`'s `124`. It ends early, too, as soon as the build its push started has ended other than
-green, since that build rolls nothing: where the push moved this checkout's `origin/main`, the check
-follows that commit's `PilotApp/Build-Main` build with a `track_build.py` of its own, whose progress
-is in `tmp/roll/build` and whose copy of the failed build's console is beside it, and a build that a
-newer one superseded is followed into that one. A push no such build follows, a PilotDeploy push or
-one whose build never appears, is watched for its roll alone. It is no replacement for the
+`timeout`'s `124`. It ends early, too, as soon as the build its push started has ended and rolls
+nothing: other than green, or green with no pin line in its console, as one that skipped its work
+ends. Where the push moved this checkout's `origin/main`, the check follows that commit's
+`PilotApp/Build-Main` build with a `track_build.py` of its own, whose progress is in
+`tmp/roll/build` and whose copy of a failed build's console is beside it, and a build that a newer
+one superseded is followed into that one. A push no such build follows, a PilotDeploy push or one
+whose build never appears, is watched for its roll alone. It is no replacement for the
 `track_build.py` above, which diagnoses the build and follows the pin commit into Argo CD; the two
 run side by side. It prints how often each URL gave each status. `/` answers `200` (the UI's
 nginx) and `/api/auth/self` answers `401` (the backend, through that nginx, refusing a request with
@@ -177,6 +188,8 @@ produced is named in `tmp/roll/new`. Its exit status says how the roll went:
 | `5` | The push failed, and nothing was measured. Fix the push and run it again. |
 | `6` | The build the push started ended other than green, failed or aborted, so nothing rolled. The finding is the build's, `track_build.py`'s exit `1`; the push that fixes it gets a check of its own. |
 | `7` | Both `1` and `6`. |
+| `8` | The build the push started ended green and wrote no pin, so nothing rolled. Where its description opens with `Skipped:` it had nothing to build, which is no finding, and no deployed check is owed; any other is a finding. |
+| `9` | Both `1` and `8`. |
 
 One roll at a time: a push waits until the check of the one before it has ended.
 
@@ -251,7 +264,7 @@ Steps 1 to 4 of the order above decide it; this is how each push is followed. Th
    On the first sync `module.db`'s role, database and Secret are among the resources it created; a
    later sync applies `0 added`. The site's name and certificate follow the sync (step 4.5).
 5. **PilotApp**, last, now that the stage runs, so that its build's pin commit rolls `pilot-dev`
-   under the roll check, as every later build's does. Follow `PilotApp/Build-Main` and
+   under the roll check, as every later one does. Follow `PilotApp/Build-Main` and
    `AaC/PilotApp` to green as above; then `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy
    show origin/main:config/dev/values.yaml` pins the three images to `:dev-<n>` and `config/prd/values.yaml`
    to `:prd-<n>`, `<n>` the build's number. Bring the local PilotDeploy up to it
@@ -273,7 +286,7 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
 ```
 
 1. **The Applications.** `pilot-dev`'s revision is the head of PilotDeploy's `origin/main`, which
-   carries the latest green build's pins, `Synced` and `Healthy`; the namespace is the chart's, as
+   carries the pins of build `<n>` (step 2), `Synced` and `Healthy`; the namespace is the chart's, as
    Argo CD tracks it (`pilot-dev:/Namespace:pilot-dev/pilot-dev`), not Terraform's. `pilot-prd` is
    where the pushes found it: on `prd`, `Synced` at `origin/prd`'s tip, its pod and images the ones
    recorded before the first push:
@@ -293,14 +306,16 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
 2. **The pod and its images.** One pod, `3/3 Running`; `migrate` terminated `Completed`; `backend`,
    `mcp` and `ui` ready with no restarts; `pilot`, which `backend` and `mcp` both run, and `pilot-ui`
    at the tag `origin/main`'s
-   `config/dev/values.yaml` pins, `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build,
-   and each `imageID` the digest the registry holds for that tag. The build pushed `pilot-sync`
-   and `pilot-collector` too, and each image's `dev-latest` is its `dev-<n>`:
+   `config/dev/values.yaml` pins, `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build
+   that did not skip its work, which the third command prints, and each `imageID` the digest the
+   registry holds for that tag. The build pushed `pilot-sync` and `pilot-collector` too, and each
+   image's `dev-latest` is its `dev-<n>`:
 
    ```bash
    cexec iac kubectl -n pilot-dev get pod $POD -o wide
    cexec iac kubectl -n pilot-dev get pod $POD -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{"\n"}{end}{range .status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
-   curl -fsS -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/PilotApp/job/Build-Main/lastSuccessfulBuild/api/json?tree=number"; echo
+   curl -fsSg -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/PilotApp/job/Build-Main/api/json?tree=builds[number,result,description]" |
+     python3 -c 'import json, sys; print(next(b["number"] for b in json.load(sys.stdin)["builds"] if b["result"] == "SUCCESS" and not (b["description"] or "").startswith("Skipped:")))'
    for img in pilot pilot-ui pilot-sync pilot-collector; do for tag in dev-<n> dev-latest; do
      echo "$img:$tag $(curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' http://registry:5000/v2/$img/manifests/$tag | grep -i docker-content-digest)"
    done; done
