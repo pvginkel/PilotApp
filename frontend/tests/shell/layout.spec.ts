@@ -42,17 +42,16 @@ function colourOf(page: Page, colour: string): Promise<string> {
   }, colour);
 }
 
-/** The project list's head at base size, the one scale's 15px on a phone too, and its plus's and menu's icons at 16px. */
+/** The project list's head, Chat's: its find field's text at base size, the one scale's 15px on a phone too, and New project's icon at 18px. */
 async function expectListHead(head: Locator): Promise<void> {
-  await expect(head).toHaveCSS('font-size', '15px');
-  // 16px as the page draws it at its zoom.
-  for (const icon of await head.locator('.btn-icon svg.icon').all()) {
-    const { width, height } = await icon.evaluate((svg) => getComputedStyle(svg));
-    expect(parseFloat(width)).toBeCloseTo(16, 1);
-    expect(parseFloat(height)).toBeCloseTo(16, 1);
-  }
-  // The plus alone: Archived is a row at the list's foot.
-  await expect(head.locator('.btn-icon svg.icon')).toHaveCount(1);
+  await expect(head.locator('input')).toHaveCSS('font-size', '15px');
+  // New project alone: Archived is a row at the list's foot.
+  const icon = head.locator('.btn-icon svg.icon');
+  await expect(icon).toHaveCount(1);
+  // 18px as the page draws it at its zoom.
+  const { width, height } = await icon.evaluate((svg) => getComputedStyle(svg));
+  expect(parseFloat(width)).toBeCloseTo(18, 1);
+  expect(parseFloat(height)).toBeCloseTo(18, 1);
 }
 
 interface Frame {

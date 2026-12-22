@@ -1,8 +1,8 @@
 /**
  * The side panel (F38.1) and its Documents tab (F37). It has the Chat tab, first and the one it
  * opens on until the person picks another (tests/chat/chat-tab/chat-tab.spec.ts), and the Documents tab with
- * its count; the Documents tab lists the project document first, 10px under the tab bar, and the
- * handbook under it and the journal under that, then the attachments newest first, the files of one call under their folder,
+ * its count; the Documents tab lists the project document first, right under its find field
+ * (documents-find.spec.ts), and the handbook under it and the journal under that, then the attachments newest first, the files of one call under their folder,
  * then the timeline's documents and reviews newest first with Open, *Unsent* or Done and their
  * stamp, each opening in its tab at its address. Off a phone it is always open, with no cross and
  * nothing in the head toggling it (F2.3), each project's on the tab it was left on, kept in the
@@ -120,13 +120,13 @@ test.describe('The side panel on a wide window', () => {
     await expect(panel.journal.title).toHaveText('Journal');
     await expect(panel.journal.sub).toHaveText('Journal');
     await expect(panel.headings).toHaveText(['Attachments', 'In the timeline']);
-    // The project document 10px under the tab bar, the handbook right under it, the journal right under that, the first heading 14px under it.
-    const [body, first, handbook, journal, heading] = await Promise.all(
-      [panel.body, panel.projectDocument.root, panel.handbook.root, panel.journal.root, panel.headings.first()].map(
+    // The project document right under the find field (documents-find.spec.ts), the handbook right under it, the journal right under that, the first heading 14px under it.
+    const [field, first, handbook, journal, heading] = await Promise.all(
+      [panel.find.locator('..'), panel.projectDocument.root, panel.handbook.root, panel.journal.root, panel.headings.first()].map(
         async (locator) => (await locator.boundingBox())!,
       ),
     );
-    expect(first.y - body.y).toBeCloseTo(10, 0);
+    expect(first.y - (field.y + field.height)).toBeCloseTo(2, 0);
     expect(handbook.y).toBeCloseTo(first.y + first.height, 0);
     expect(journal.y).toBeCloseTo(handbook.y + handbook.height, 0);
     expect(heading.y - (journal.y + journal.height)).toBeCloseTo(14, 0);

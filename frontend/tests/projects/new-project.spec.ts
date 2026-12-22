@@ -1,7 +1,8 @@
 /**
- * A new project in definition mode (F46): the plus beside Projects opens a new project's definition
- * chat with nothing behind it on the server, "Tell Pilot what to manage" (F113), its composer under
- * it, the draft's head's form over it (F46.2) and the panel's Draft and Documents beside it, empty;
+ * A new project in definition mode (F46): New project, beside the project list's find field, opens a
+ * new project's definition chat with nothing behind it on the server, "Tell Pilot what to manage"
+ * (F113), its composer under it, the draft's head's form over it (F46.2) and the panel's Draft and
+ * Documents beside it, empty;
  * on a phone the tabs at the bottom, a draft's. Its first message makes the draft (slice 037's asks
  * D1), which then stands in the person's list as "New project" and "Draft" until its title names it
  * (F46.1, F1.2, F47.1), at its address, `draft-<number>`; leaving before sending, or a first message
@@ -32,7 +33,7 @@ const TELL_HOW =
 
 const draftText = (title: string) => `# ${title}\n\nWhere we sleep.\n\n\`\`\`decision id=D1\noptions:\n  - Tent\n  - Cabin\n\`\`\`\n`;
 
-test.describe('The plus', () => {
+test.describe('New project', () => {
   test('opens a new project’s definition chat with nothing behind it on the server: “New project” and “Draft” in its head, “Tell Pilot what to manage” in the timeline’s place, its composer under it, the focus in its field, and the panel’s empty Draft and Documents; leaving it makes no project, its words kept for the next', async ({
     page,
     people,
@@ -161,7 +162,7 @@ test.describe('The plus', () => {
     await page.goBack();
     await expect(page).not.toHaveURL('/projects/draft-new');
 
-    // The plus's chat starts empty again: what was sent left it.
+    // New project's chat starts empty again: what was sent left it.
     await projectList.newProject.click();
     await definitionChat.expectWords('');
     await controller.finish(chats.store, session, 'success', 'Noted.');
@@ -185,7 +186,7 @@ test.describe('The plus', () => {
     const opened = await chats.openingNew();
     await definitionChat.field.fill('Let us plan the summer trip.');
     const created = projectList.created();
-    // Each request takes two seconds: the draft's chats are on their way while the plus is pressed.
+    // Each request takes two seconds: the draft's chats are on their way while New project is pressed.
     const restore = await slowNetwork(page, 2_000);
     const reading = page.waitForRequest((request) => request.method() === 'GET' && /^\/api\/projects\/[^/]+\/chats$/.test(new URL(request.url()).pathname));
     await definitionChat.send.click();

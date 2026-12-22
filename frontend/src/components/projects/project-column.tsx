@@ -1,19 +1,23 @@
 /**
  * The side column (F1): the project list, the person's projects first, then Other projects, under
- * its head's plus, which opens a new project's chat (F46.1), and at its foot Finished, with its
+ * its head, Chat's list's (F1.8): the find field, "Find a project", then New project, the project
+ * glyph with a plus, which opens a new project's chat (F46.1); and at its foot Finished, with its
  * count, and Archived (F1.5, F128.2); or the view one of them opens, in the list's place under a
- * back arrow, the browser keeping none (D012). Each view has the list's find field at its head,
- * "Find a project", which filters that view's projects on the name as it is typed, one muted line
- * where none matches, Esc clearing it. A finished project on screen opens no view and marks no row.
- * The list and the views are the phone's home's too (`phone-home.tsx`), where the plus opens the
- * new project's chat over the home (F98.5) and a view is pushed over the home.
+ * back arrow, the browser keeping none (D012). The head scrolls with the tiles. Its field filters
+ * every group on the name the tile shows as it is typed, a group with a match standing open while
+ * it has text, one muted line where none matches, Esc clearing it; Finished and Archived are out of
+ * its reach. Each view has a field of its own at its head, which filters that view's projects the
+ * same way. A finished project on screen opens no view and marks no row. The list and the views are
+ * the phone's home's too (`phone-home.tsx`), where New project opens the new project's chat over
+ * the home (F98.5) and a view is pushed over the home.
  */
 
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Archive, ArrowLeft, ChevronDown, ChevronRight, Flag, Plus, type LucideIcon } from 'lucide-react';
+import { Archive, ArrowLeft, ChevronDown, ChevronRight, Flag, type LucideIcon } from 'lucide-react';
 import { ProjectTab } from '@/components/projects/project-tab';
 import { FindField } from '@/components/shared/find-field';
+import { ProjectGlyph } from '@/components/shared/project-glyph';
 import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
@@ -42,6 +46,7 @@ export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
   const { data } = useProjectList();
   const onScreen = useProjectOnScreen();
   const { chevrons } = useBrowserState();
+  const [find, setFind] = useState('');
   // A group the project on screen is in stands open by itself; closed by the person, it stays
   // closed until another project comes on screen.
   const [closed, setClosed] = useState<{ project: string | undefined; groups: Partial<Record<Group, true>> }>({
@@ -50,9 +55,12 @@ export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
   });
   if (closed.project !== onScreen) setClosed({ project: onScreen, groups: {} });
 
-  const groups = groupProjects(data?.projects ?? []);
+  const projects = data?.projects ?? [];
+  const finding = find.trim() !== '';
+  const groups = groupProjects(projects);
+  const found = groupProjects(findProjects(projects, find));
   const holdsOnScreen = (group: Group) => groups[group].some((project) => project.id === onScreen);
-  const isOpen = (group: Group) => chevrons[group] || (holdsOnScreen(group) && !closed.groups[group]);
+  const isOpen = (group: Group) => finding || chevrons[group] || (holdsOnScreen(group) && !closed.groups[group]);
   const toggle = (group: Group) => {
     const open = isOpen(group);
     rememberInBrowser({ chevrons: { ...chevrons, [group]: !open } });
@@ -61,17 +69,27 @@ export function ProjectList({ onView }: { onView: (view: ListView) => void }) {
 
   return (
     <>
-      <div className="tabs-head" data-testid="projects.head">
-        Projects
-        <span className="grow" />
+      <div className="tabs-find" data-testid="projects.head">
+        <FindField
+          value={find}
+          onChange={setFind}
+          placeholder="Find a project"
+          onKeyDown={escapeClears(find, () => setFind(''))}
+          testId="projects.find"
+        />
         <NewProjectButton />
       </div>
+      {finding && found.mine.length + found.others.length === 0 && (
+        <p className="tabs-none" data-testid="projects.none">
+          No project matches “{find.trim()}”
+        </p>
+      )}
       <div data-testid="projects.mine">
-        {groups.mine.map((project) => (
+        {found.mine.map((project) => (
           <ProjectTab key={project.id} project={project} />
         ))}
       </div>
-      <TabsGroup group="others" projects={groups.others} open={isOpen('others')} onToggle={() => toggle('others')} />
+      <TabsGroup group="others" projects={found.others} open={isOpen('others')} onToggle={() => toggle('others')} />
       <div className="tabs-foot" data-testid="projects.foot">
         <ViewRow view="finished" count={groups.finished.length} onView={onView} />
         <ViewRow view="archived" onView={onView} />
@@ -96,19 +114,22 @@ function ViewRow({ view, count, onView }: { view: ListView; count?: number; onVi
   );
 }
 
-/** The plus: a new project's definition chat, nothing behind it on the server until its first message makes the draft (F46.1). */
+/**
+ * New project, an icon button of New chat's form, the project glyph with a plus: a new project's
+ * definition chat, nothing behind it on the server until its first message makes the draft (F46.1).
+ */
 function NewProjectButton() {
   const phone = usePhone();
   return (
     <Link
       to="/projects/draft-new"
       state={phone ? OVER_HOME : undefined}
-      className="btn btn-ghost btn-sm btn-icon"
+      className="btn btn-ghost btn-icon"
       title="New project"
       aria-label="New project"
       data-testid="projects.new"
     >
-      <Plus className="icon" aria-hidden="true" />
+      <ProjectGlyph plus className="icon" aria-hidden="true" />
     </Link>
   );
 }
@@ -147,7 +168,7 @@ function TabsGroup({ group, projects, open, onToggle }: TabsGroupProps) {
 function ColumnView({ view, onBack }: { view: ListView; onBack: () => void }) {
   return (
     <div data-testid={`projects.${view}`}>
-      <div className="tabs-head sub">
+      <div className="tabs-head">
         <button
           type="button"
           className="btn btn-ghost btn-sm btn-icon"

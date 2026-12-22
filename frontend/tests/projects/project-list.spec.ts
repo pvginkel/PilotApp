@@ -16,7 +16,7 @@ import { projectAddress } from '../support/projects';
 const step = (id: string, status: 'pending' | 'in_progress' | 'done') => ({ id, title: `Step ${id}`, status });
 
 test.describe('The project list', () => {
-  test('lists the person’s projects first, then Other projects with its count, then Finished with its count and Archived at its foot, the head holding no menu', async ({
+  test('lists the person’s projects first, then Other projects with its count, then Finished with its count and Archived at its foot, the head holding the find field and New project alone', async ({
     people,
     projects,
     projectList,
@@ -32,8 +32,10 @@ test.describe('The project list', () => {
     const listed = await projects.list();
     await projectList.open(mine);
 
-    await expect(projectList.head).toHaveText('Projects');
+    // No title and no menu (list-head.spec.ts).
+    await expect(projectList.head).toHaveText('');
     await expect(projectList.head.getByRole('button')).toHaveCount(0);
+    await expect(projectList.head.locator('input, a')).toHaveCount(2);
     await expect(projectList.mine.getByTestId('projects.tab.name')).toHaveText([listed.find((p) => p.id === mine)!.name!, draft]);
     const others = projectList.group('others');
     await expect(others.toggle).toHaveText(`Other projects${listed.filter((p) => !p.member && p.state !== 'finished').length}`);
@@ -443,7 +445,7 @@ test.describe('The archived projects', () => {
 
     await view.back.click();
     await expect(view.root).toBeHidden();
-    await expect(projectList.head).toHaveText('Projects');
+    await expect(projectList.find).toBeVisible();
     await expect(projectList.tab(mine, projectList.mine)).toBeVisible();
   });
 });

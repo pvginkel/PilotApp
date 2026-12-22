@@ -74,9 +74,12 @@ test.describe('A draft’s panel', () => {
 
     await panel.documentsTab.click();
     await expect(panel.documentsTab).toHaveAttribute('aria-selected', 'true');
-    // It opens on its Attachments heading, 18px under the tab bar.
-    const [body, heading] = await Promise.all([panel.body, panel.headings.first()].map(async (locator) => (await locator.boundingBox())!));
-    expect(heading.y - body.y).toBeCloseTo(18, 0);
+    // It opens on its find field, 14px under the tab bar, its Attachments heading 14px under that.
+    const [body, field, heading] = await Promise.all(
+      [panel.body, panel.find.locator('..'), panel.headings.first()].map(async (locator) => (await locator.boundingBox())!),
+    );
+    expect(field.y - body.y).toBeCloseTo(14, 0);
+    expect(heading.y - (field.y + field.height)).toBeCloseTo(14, 0);
     await panel.draftTab.click();
     await expect(panel.draftTab).toHaveAttribute('aria-selected', 'true');
     await panel.documentsTab.click();

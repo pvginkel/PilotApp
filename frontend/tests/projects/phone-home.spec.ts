@@ -49,8 +49,9 @@ test.describe('The phone’s home', () => {
     await expect(shell.topBar).toHaveCount(0);
     await expect(shell.homeButton).toHaveCount(0);
     expect((await shell.homeList.boundingBox())!.y).toBeGreaterThanOrEqual((await shell.homeHead.boundingBox())!.height);
-    await expect(projectList.head).toContainText('Projects');
-    await expect(projectList.newProject).toBeVisible();
+    await expect(projectList.head).toHaveText('');
+    await expect(projectList.head.locator(projectList.find)).toBeVisible();
+    await expect(projectList.head.locator(projectList.newProject)).toBeVisible();
 
     const row = projectList.tab(name, shell.homeList);
     await expect(row.getByTestId('projects.tab.name')).toHaveText(name);
@@ -156,7 +157,7 @@ test.describe('The phone’s home', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('the plus opens a new project over the home, its head’s arrow showing the home again', async ({ page, people, projectList, projectHead, shell }) => {
+  test('New project opens a new project over the home, its head’s arrow showing the home again', async ({ page, people, projectList, projectHead, shell }) => {
     await people.signIn();
     await shell.open('/');
 

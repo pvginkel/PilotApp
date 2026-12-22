@@ -10,13 +10,16 @@ type ListView = 'finished' | 'archived';
 
 /**
  * The project list in the side column (F1), or on a phone in the home (F98.6), a tab's status icon,
- * the pause and its question (F1.3, F141), the plus that starts a new project (F46.1), and the rows
- * at its foot, Finished and Archived, and the views they open (D012, F128.2); off a phone and the
- * narrow width's drawer, the divider at the side column's right edge, which sets the lists' width
- * (F175.7).
+ * the pause and its question (F1.3, F141), its head with the find field and New project, which
+ * starts a new project (F1.8, F46.1), and the rows at its foot, Finished and Archived, and the views
+ * they open (D012, F128.2); off a phone and the narrow width's drawer, the divider at the side
+ * column's right edge, which sets the lists' width (F175.7).
  */
 export class ProjectListPage {
   readonly head: Locator;
+  /** The head's find field, and the line that says no project matches it. */
+  readonly find: Locator;
+  readonly none: Locator;
   readonly newProject: Locator;
   readonly mine: Locator;
   readonly tabs: Locator;
@@ -30,6 +33,8 @@ export class ProjectListPage {
 
   constructor(private readonly page: Page) {
     this.head = page.getByTestId('projects.head');
+    this.find = page.getByTestId('projects.find');
+    this.none = page.getByTestId('projects.none');
     this.newProject = page.getByTestId('projects.new');
     this.mine = page.getByTestId('projects.mine');
     this.tabs = page.getByTestId('projects.tab');

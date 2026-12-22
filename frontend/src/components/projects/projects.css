@@ -2,23 +2,24 @@
    project tabs" and "Finished projects"), and the views at its foot. */
 
 @layer components {
-  /* Projects, and the plus and its menu at the right. */
+  /* The list's head and a view's find field, as Chat's list's head lays out its own (chats.css,
+     `.cl-head`): the field 14 px in, then on the list's head New project, New chat's form, 4 px
+     after it and where a tile's text ends. */
+  .tabs-find { display: flex; align-items: center; gap: 4px; padding: 12px 8px 6px 14px; }
+  .tabs-find .find { flex: 1; min-width: 0; }
+  .tabs-find .btn-icon { flex: none; }
+  .tabs-find .btn-icon .icon { width: 18px; height: 18px; }
+  /* A view's head, Finished's or Archived's: the back arrow, then its name. */
   .tabs-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 10px 10px 4px 21px;
+    gap: 6px;
+    padding: 10px 10px 4px;
     font-size: var(--text-base);
     font-weight: 600;
     color: hsl(var(--muted-foreground));
   }
   .tabs-head .btn-icon .icon { width: 16px; height: 16px; }
-  .tabs-head .grow { flex: 1; }
-  /* A view's head, Finished's or Archived's: the back arrow, then its name. */
-  .tabs-head.sub { justify-content: flex-start; gap: 6px; padding-left: 10px; }
-  /* A view's find field, as Chat's list's head lays out its own: 14 px in, 8 px from the right. */
-  .tabs-find { display: flex; padding: 12px 8px 6px 14px; }
-  .tabs-find .find { flex: 1; min-width: 0; }
 
   /* A tile, a flat row (the mockup's "The project list's tiles"), on Chat's list's grid (F175.7;
      the mockup's "The list's grid"): the status icon centred 21.5 px in, on the column of a chat

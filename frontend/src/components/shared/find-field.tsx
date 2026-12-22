@@ -1,7 +1,8 @@
 /**
  * The find field (the mockup's `findField()`): one line, the search icon inside its left edge, the
  * one every list that filters as it is typed draws, Chat's list's, the environment picker's, the
- * Environments popup's Create, and the project list's Finished and Archived views'. Each use keeps
+ * Environments popup's Create, the project list's head's and its Finished and Archived views', and
+ * the panel's Documents tab's. Each use keeps
  * its own filtering and its own keys, `escapeClears` (src/lib/keys.ts) those of a field whose Esc
  * clears it.
  */

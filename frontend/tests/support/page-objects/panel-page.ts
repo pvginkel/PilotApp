@@ -13,10 +13,11 @@ interface PanelRow {
 
 /**
  * The side panel (F38.1): the divider at its left, its head with the Documents tab and the tab's
- * count; the Documents tab (F37) with the project document, the handbook, the journal, the attachments, a batch
- * of several under its folder, and the timeline's documents and reviews, each a row with its title
- * and the line under it, "None yet" where a list is empty, and the line in the lists' place where
- * the tab's read failed.
+ * count; the Documents tab (F37) with its find field, the project document, the handbook, the
+ * journal, the attachments, a batch of several under its folder, and the timeline's documents and
+ * reviews, each a row with its title and the line under it, "None yet" where a list is empty, the
+ * line that says no document matches the field, and the line in the lists' place where the tab's
+ * read failed.
  * A draft's has the Draft tab in the Chat tab's place (F46.3): the draft's title, its text and its
  * asks, Pilot's dots, the foot, "Empty", and the line where its read failed.
  */
@@ -31,6 +32,9 @@ export class PanelPage {
   readonly documentsTab: Locator;
   readonly count: Locator;
   readonly body: Locator;
+  /** The Documents tab's find field (F37.5), and the line that says no document matches it. */
+  readonly find: Locator;
+  readonly none: Locator;
   /** The lists' headings. */
   readonly headings: Locator;
   readonly projectDocument: PanelRow;
@@ -71,6 +75,8 @@ export class PanelPage {
     this.documentsTab = this.head.getByTestId('panel.tab.documents');
     this.count = this.head.getByTestId('panel.tab.documents.count');
     this.body = this.root.getByTestId('panel.body');
+    this.find = this.body.getByTestId('panel.documents.find');
+    this.none = this.body.getByTestId('panel.documents.none');
     this.headings = this.body.locator('h3');
     this.projectDocument = rowOf(this.body.getByTestId('panel.project-document'));
     this.handbook = rowOf(this.body.getByTestId('panel.handbook'));

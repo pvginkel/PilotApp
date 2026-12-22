@@ -196,13 +196,12 @@
 
   /* The Documents tab. */
   .docs { padding: 4px 8px 16px; }
-  /* An open project's own documents start 10px under the tab bar; a draft's tab opens on its
-     Attachments heading. */
-  .docs > ul:first-child { padding-top: 6px; }
+  /* The find field at the tab's top (F37.5), its edge where a row's icon starts. */
+  .docs .find { margin: 10px 8px 2px; }
   .docs h3 { margin: 14px 8px 6px; font-size: var(--text-sm); font-weight: 600; color: hsl(var(--muted-foreground)); }
   .docs ul { margin: 0; padding: 0; list-style: none; }
   .docs .none { margin: 0 8px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
-  .docs .none.failed { margin-top: 14px; }
+  .docs .none:is(.failed, .found-none) { margin-top: 14px; }
   .doc-row {
     display: flex;
     align-items: baseline;
