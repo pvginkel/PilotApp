@@ -3,7 +3,8 @@
  * Every environment runs on one 8-core node, and two suites at four workers each saturate it:
  * their tests fail on timeouts and every session on the node lags (P-221). A run on one worker,
  * `--workers 1` as a targeted run is, takes none, as a backend run on one process takes none: one
- * worker is no such load, and the wait for a full run was most of a one-spec run's time (P-538).
+ * worker is no such load, and the wait for a full run was most of a one-spec run's time (P-538). A
+ * run that finds the lock held runs nothing and stops at once, unless it asked to wait.
  *
  * The lock is a flock on a file in the spec repo, whose checkout every environment of the project
  * mounts from one directory on that node: one kernel, so the flock reaches across their pods.
@@ -25,23 +26,27 @@ const SPEC_REPO = '/work/PilotAppSpecs';
 // The spec repo's git ignores /.locks/.
 const LOCK_FILE = join(SPEC_REPO, '.locks', 'test-suite.lock');
 
-// A run waits for the lock without a bound unless PLAYWRIGHT_SUITE_LOCK_WAIT sets one: its caller's
-// own timeout bounds it, an agent's command and the run loop's gate an hour each. Under
-// `kc project test`, a run that gave up would read as a red suite, since kc exits 1 for any
-// statement that failed.
-const DEFAULT_WAIT_SECONDS = null;
+// Set to `1`, it asks a run to wait for the lock, in both suites. The full gates set it: the `test`
+// verbs of .kubecoder/project.yaml and the direct full runs of docs/slice-test-plan.md. `cexec`
+// hands its caller's variables on, so it stands before the `cexec` of a command.
+export const WAIT_VARIABLE = 'TEST_SUITE_LOCK_WAIT';
 
-// How long a run takes the lock before it says that it waits.
+// How long a run has waited when it first says so.
 const WAIT_NOTICE_MS = 1000;
 
 // How often a run that still waits says so again.
 const WAIT_REPEAT_MS = 30_000;
 
-// The exit code of a run that gave up waiting: EX_TEMPFAIL, try again later.
-const LOCK_TIMEOUT_EXIT_CODE = 75;
+// The exit code of a run that found the lock held: EX_TEMPFAIL, try again later, a backend run's too.
+const LOCK_HELD_EXIT_CODE = 75;
 
-// flock's exit code when its wait runs out, told apart from flock's own failures.
-const FLOCK_TIMEOUT_CODE = 75;
+// flock's exit code when another holds the lock, told apart from flock's own failures.
+const FLOCK_CONFLICT_CODE = 75;
+
+// The run that takes no lock, in both suites' words. A backend run takes it at `-n 1` too, where
+// xdist distributes.
+const TARGETED_CHECK =
+  'A targeted check takes no lock on one process (backend: no -n, not even -n 1; Playwright: --workers=1).';
 
 /** The `key: value` lines the holder writes into the lock's file. */
 export type HolderNote = Record<string, string>;
@@ -51,11 +56,11 @@ interface HeldLock {
   release(): void;
 }
 
-export class TestSuiteLockTimeout extends Error {
+export class TestSuiteLockHeld extends Error {
   readonly holder: HolderNote;
 
   constructor(holder: HolderNote) {
-    super('Gave up waiting for the test suite lock');
+    super('Another run holds the test suite lock');
     this.holder = holder;
   }
 }
@@ -86,15 +91,15 @@ export function readHolderNote(file: string): HolderNote {
 }
 
 /**
- * Take the lock on `file`, waiting at most `waitSeconds`, or without a bound when it is null, and
- * write `holder` into it once taken. `onWait` hears the holder's note and the milliseconds waited
- * if the lock is not taken at once, and again every `repeatMs` until the wait ends. Rejects with
- * TestSuiteLockTimeout when the wait runs out.
+ * Take the lock on `file` and write `holder` into it, with the moment it was taken as its `started`.
+ * Where another run holds it, reject with TestSuiteLockHeld at once, or, with `wait`, wait for it
+ * without a bound: `onWait` then hears the holder's note and the milliseconds waited after
+ * WAIT_NOTICE_MS, and again every `repeatMs` until the wait ends.
  */
 export async function acquireTestSuiteLock(
   file: string,
   options: {
-    waitSeconds: number | null;
+    wait: boolean;
     holder: HolderNote;
     onWait?: (holder: HolderNote, waitedMs: number) => void;
     repeatMs?: number;
@@ -102,17 +107,10 @@ export async function acquireTestSuiteLock(
 ): Promise<HeldLock> {
   mkdirSync(dirname(file), { recursive: true });
   const asked = performance.now();
-  const wait =
-    options.waitSeconds === null
-      ? []
-      : options.waitSeconds > 0
-        ? ['--wait', String(options.waitSeconds)]
-        : ['--nonblock'];
-  const child = spawn(
-    'flock',
-    [...wait, '--conflict-exit-code', String(FLOCK_TIMEOUT_CODE), file, 'sh', '-c', 'echo locked && exec cat'],
-    { stdio: ['pipe', 'pipe', 'inherit'] }
-  );
+  const nonblock = options.wait ? [] : ['--nonblock', '--conflict-exit-code', String(FLOCK_CONFLICT_CODE)];
+  const child = spawn('flock', [...nonblock, file, 'sh', '-c', 'echo locked && exec cat'], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
   const stdin = child.stdin as Socket;
   const stdout = child.stdout as Socket;
 
@@ -125,8 +123,8 @@ export async function acquireTestSuiteLock(
 
     const onExit = (code: number | null) => {
       clearTimeout(notice);
-      if (code === FLOCK_TIMEOUT_CODE) {
-        rejectPromise(new TestSuiteLockTimeout(readHolderNote(file)));
+      if (!options.wait && code === FLOCK_CONFLICT_CODE) {
+        rejectPromise(new TestSuiteLockHeld(readHolderNote(file)));
       } else {
         rejectPromise(new Error(`flock exited with code ${code ?? 'null'} before it took the test suite lock`));
       }
@@ -142,7 +140,7 @@ export async function acquireTestSuiteLock(
       child.off('exit', onExit);
       writeFileSync(
         file,
-        Object.entries(options.holder)
+        Object.entries({ ...options.holder, started: new Date().toISOString() })
           .map(([key, value]) => `${key}: ${value}\n`)
           .join('')
       );
@@ -156,12 +154,12 @@ export async function acquireTestSuiteLock(
 }
 
 /**
- * Take the test suite lock for this run, in the runner's process (global setup), hold it until
- * the runner ends, and say that the run waits every WAIT_REPEAT_MS, and on taking it how long it
- * waited. `workers` is the run's resolved count; a run on one worker takes none and says nothing.
- * PLAYWRIGHT_SUITE_LOCK_WAIT bounds the wait in seconds; a run that gives up ends here with
- * LOCK_TIMEOUT_EXIT_CODE, having run nothing. `file` is the lock's file, null where none is taken;
- * a test hands it one of its own.
+ * Take the test suite lock for this run, in the runner's process (global setup), and hold it until
+ * the runner ends. `workers` is the run's resolved count; a run on one worker takes none and says
+ * nothing. Where another run holds the lock, this one ends here with LOCK_HELD_EXIT_CODE, having run
+ * nothing, unless WAIT_VARIABLE asks it to wait. A run that waits says so every WAIT_REPEAT_MS, and
+ * each run says on taking the lock how long it waited. `file` is the lock's file, null where none is
+ * taken; a test hands it one of its own.
  */
 export async function holdTestSuiteLock(
   workers: number,
@@ -171,37 +169,25 @@ export async function holdTestSuiteLock(
     return null;
   }
 
-  const configured = Number(process.env.PLAYWRIGHT_SUITE_LOCK_WAIT);
-  const waitSeconds = process.env.PLAYWRIGHT_SUITE_LOCK_WAIT && Number.isFinite(configured)
-    ? configured
-    : DEFAULT_WAIT_SECONDS;
-  // Only a bounded wait gives up.
-  const limit = waitSeconds === null ? '' : formatSeconds(waitSeconds);
-
   const asked = performance.now();
   let lock: HeldLock;
   try {
     // The run's setup never releases it: the runner's end lets it go.
     lock = await acquireTestSuiteLock(file, {
-      waitSeconds,
+      wait: process.env[WAIT_VARIABLE] === '1',
       holder: {
         environment: process.env.KUBECODER_ENVIRONMENT_ID ?? '',
         host: hostname(),
         pid: String(process.pid),
-        started: new Date().toISOString(),
       },
-      onWait: (holder, waitedMs) => console.log(waitingLine(holder, waitedMs, limit)),
+      onWait: (holder, waitedMs) => console.log(waitingLine(holder, waitedMs)),
     });
   } catch (error) {
-    if (!(error instanceof TestSuiteLockTimeout)) {
+    if (!(error instanceof TestSuiteLockHeld)) {
       throw error;
     }
-    console.error(
-      `⛔ Gave up after ${limit} waiting for the test suite lock, held by ` +
-        `${describeHolder(error.holder)}. No test ran, so none failed: run the suite again once ` +
-        `that run is done (${file}). Exit code ${LOCK_TIMEOUT_EXIT_CODE}.`
-    );
-    process.exit(LOCK_TIMEOUT_EXIT_CODE);
+    console.error(heldLine(error.holder, file));
+    process.exit(LOCK_HELD_EXIT_CODE);
   }
   // The wait, 0 s included, so that a run's time splits into the wait for the lock and the run.
   console.log(`🔒 Holding the test suite lock after waiting ${formatWait(performance.now() - asked)} (${file})`);
@@ -216,27 +202,33 @@ export function formatWait(milliseconds: number): string {
 }
 
 /**
- * What a run says while it waits, in suite_lock.py's waiting_line words. `limit` is the bound of a
- * wait that has one.
+ * What a run says that found the lock held and stops, in suite_lock.py's held_line words: the small
+ * run first, which needs no lock.
  */
-export function waitingLine(holder: HolderNote, waitedMs: number, limit = ''): string {
+export function heldLine(holder: HolderNote, file: string): string {
   return (
-    `⏳ Waiting${limit && ` up to ${limit}`} for the test suite lock, held by ${describeHolder(holder)}. ` +
-    `This run has waited ${formatWait(waitedMs)}. A targeted run on one worker takes no lock: ` +
-    'the backend without -n, Playwright at --workers 1.'
+    `⛔ The test suite lock is held by ${describeHolder(holder)}. ${TARGETED_CHECK} ` +
+    'A full gate waits for it: kc project test, or the same command with ' +
+    `${WAIT_VARIABLE}=1 before its cexec. This run ran no test, so none failed (${file}). ` +
+    `Exit code ${LOCK_HELD_EXIT_CODE}.`
   );
 }
 
+/** What a run says while it waits, in suite_lock.py's waiting_line words. */
+export function waitingLine(holder: HolderNote, waitedMs: number): string {
+  return (
+    `⏳ Waiting for the test suite lock, held by ${describeHolder(holder)}. ` +
+    `This run has waited ${formatWait(waitedMs)}. ${TARGETED_CHECK}`
+  );
+}
+
+/** The run that holds the lock and for how long it has, in suite_lock.py's describe_holder words. */
 export function describeHolder(holder: HolderNote, now: Date = new Date()): string {
   if (!holder.environment) {
     return 'a run that left no note';
   }
   const started = Date.parse(holder.started ?? '');
   const minutes = Number.isNaN(started) ? null : Math.max(0, Math.round((now.getTime() - started) / 60_000));
-  const since = minutes === null ? '' : `, running for ${minutes} min`;
-  return `the run in ${holder.environment} (pid ${holder.pid ?? '?'} on ${holder.host ?? '?'}${since})`;
-}
-
-function formatSeconds(seconds: number): string {
-  return seconds > 0 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
+  const held = minutes === null ? '' : `, for ${minutes} min`;
+  return `the run in ${holder.environment}${held} (pid ${holder.pid ?? '?'} on ${holder.host ?? '?'})`;
 }

@@ -88,15 +88,16 @@ directly, at its verb's settings, its counts read from that run (D279). The back
 processes, Playwright at four workers on the test-mode build ([`ui.md`](ui.md#testing-it)), the
 collector and the sidecar as their verbs run them. A `kc project` verb prints its output only on
 failure, so read its exit code directly and never through a pipe; a direct run writes its output
-to a file under `tmp/` and has its exit code read beside it:
+to a file under `tmp/` and has its exit code read beside it. `TEST_SUITE_LOCK_WAIT=1` has the
+backend's and the frontend's wait for the test suite lock (below), as their verbs do:
 
 ```bash
 kc project build
 kc project lint
 mkdir -p tmp/suites
-cexec modern-app sh -c 'cd backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
+TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd backend && uv run pytest -n 8' > tmp/suites/backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/backend.log
 cexec modern-app sh -c 'cd collector && uv run pytest' > tmp/suites/collector.log 2>&1; echo "exit $?"; tail -1 tmp/suites/collector.log
-cexec modern-app sh -c 'cd frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4' > tmp/suites/frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/frontend.log
+TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'cd frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4' > tmp/suites/frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/frontend.log
 cexec go sh -c 'cd sidecar && go test -race ./...'; echo "exit $?"
 ```
 
@@ -108,8 +109,9 @@ run retries twice and passes on a flake and whose backend run reruns nothing. Pa
 failed tests a run, a failing test is not rerun (`frontend/tests/support/detect-flakes.ts`,
 `backend/tests/support/detect_flakes.py`). A backend run of a probe test, of a test made red on
 purpose, or one sorting reds already known passes `-p no:rerunfailures`, so each red runs once. For
-one line per failure it adds `-o addopts="" -rfE --tb=line --show-capture=no`, and `-n 8` on a run
-of the whole suite. Each suite's output names the flaky tests apart from the failed:
+one line per failure it adds `-o addopts="" -rfE --tb=line --show-capture=no`, and on a run of the
+whole suite `-n 8`, with `TEST_SUITE_LOCK_WAIT=1` before its `cexec`. Each suite's output names the
+flaky tests apart from the failed:
 
 - **Playwright's summary** lists the tests that passed only on a rerun under `N flaky` and those
   that failed every attempt under `N failed`. After it, `🔁 The run is red: …` says that a test
@@ -122,26 +124,35 @@ of the whole suite. Each suite's output names the flaky tests apart from the fai
 
 A Playwright run on more than one worker, as `kc project test` runs it, takes the test suite lock
 first: one run at a time across the project's environments, which share one node
-(`frontend/tests/support/test-suite-lock.ts`); a run at `--workers 1`, a targeted spec, takes none
-and starts at once (D321). A backend run on xdist's workers, as `kc project test` runs it, takes the
-same lock before its workers start and holds it until it ends
+(`frontend/tests/support/test-suite-lock.ts`); a run at `--workers 1`, the config's own count and
+so a plain run of a targeted spec, takes none and starts at once (D321). A backend run on xdist's
+workers, `-n 1` among them, takes the same lock before its workers start and holds it until it ends
 (`backend/tests/support/suite_lock.py`, D152); a run on one process, a targeted `uv run pytest`,
 takes none. So `kc project test` takes the lock twice, once per suite, and so do the direct runs
-after a rebase. Each run waits for it without a bound, so a run can take its suite's time and
-another's: size the command's timeout for both, up to the Bash tool's hour.
+after a rebase.
+
+**A run that finds the lock held stops at once** (D365), having run nothing, and exits with 75: that
+is no failure of the slice. Its one line, in the same words in both suites, says which run holds the
+lock and for how long it has, that a targeted check on one process takes no lock, and how a full gate
+waits:
+`⛔ The test suite lock is held by the run in <environment>, for 6 min (pid 101 on <host>). …`.
+A session that wants a few tests runs those on one process, and never waits.
+
+**A full gate asks to wait**, with `TEST_SUITE_LOCK_WAIT=1` before the `cexec` of its command, which
+hands the variable on to the container. The `test` verbs of `.kubecoder/project.yaml` set it, so
+`kc project test` waits, and the direct runs above do. The wait has no bound of its own, so a gate
+can take its suite's time and another's: size the command's timeout for both, up to the Bash tool's
+hour. A run that does not wait needs its own suite's time alone.
 
 A run that waits says so after a second and then every 30 s, in the same words in both suites. The
-line names the run that holds the lock then, says how long this run has waited, and says that a
-targeted run on one worker takes no lock:
-`⏳ Waiting for the test suite lock, held by the run in <environment> (pid 101 on <host>, running for 12 min). This run has waited 3 min 1 s. …`.
+line names the run that holds the lock then and for how long it has, says how long this run has
+waited, and says that a targeted check on one process takes no lock:
+`⏳ Waiting for the test suite lock, held by the run in <environment>, for 12 min (pid 101 on <host>). This run has waited 3 min 1 s. …`.
 On taking the lock, each run says how long it waited, in the same words in both suites too and
 `0 s` included, so that a run's time splits into the wait for the lock and the run:
 `🔒 Holding the test suite lock after waiting 3 min 12 s (<file>)`.
 `kc project test` prints nothing while it waits, nor when a timeout kills it; the newest
-`/tmp/kc/project/test-*.log` has the waiting lines from the start. With
-`PLAYWRIGHT_SUITE_LOCK_WAIT`, or the backend's `PYTEST_SUITE_LOCK_WAIT`, seconds set, a run that
-gives up exits with 75 having run no test: that is no failure of the slice, and the suite runs again
-once the other run is done.
+`/tmp/kc/project/test-*.log` has the waiting lines from the start.
 
 A backend test errors at its teardown where a thread checked out a second connection of a pool
 while it held one, the two checkouts' stacks parting in the app's code

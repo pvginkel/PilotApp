@@ -1,13 +1,15 @@
 """The test suite lock (tests/support/suite_lock.py): a run on xdist's workers
 takes the lock a Playwright run takes, held until the run ends, and none
-outside KubeCoder."""
+outside KubeCoder. One that finds it held stops at once, unless it asked to
+wait."""
 
 import os
 import re
 import subprocess
 import sys
 import threading
-from datetime import UTC, datetime
+import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -19,10 +21,11 @@ from tests.support import suite_lock
 from tests.support.locks import in_thread
 from tests.support.suite_lock import (
     HolderNote,
-    SuiteLockTimeout,
+    SuiteLockHeld,
     acquire_suite_lock,
     describe_holder,
     format_wait,
+    held_line,
     hold_suite_lock,
     read_holder_note,
     suite_lock_file,
@@ -31,25 +34,27 @@ from tests.support.suite_lock import (
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
-# Invented holders.
+# Invented holders, without the `started` the lock gives each as it takes it.
 FIRST: HolderNote = {
     "environment": "pytest-first",
     "host": "first-host",
     "pid": "101",
-    "started": "2026-01-01T10:00:00.000Z",
 }
 SECOND: HolderNote = {
     "environment": "pytest-second",
     "host": "second-host",
     "pid": "202",
-    "started": "2026-01-01T10:20:00.000Z",
 }
 THIRD: HolderNote = {
     "environment": "pytest-third",
     "host": "third-host",
     "pid": "303",
-    "started": "2026-01-01T10:10:00.000Z",
 }
+
+
+def _run(note: HolderNote) -> HolderNote:
+    """The run a holder's note names, less when it took the lock."""
+    return {key: value for key, value in note.items() if key != "started"}
 
 
 def _is_locked(file: Path) -> bool:
@@ -65,70 +70,73 @@ def lock_file(tmp_path: Path) -> Path:
 
 
 class TestSuiteLock:
-    def test_keeps_a_second_run_waiting_tells_it_whose_run_holds_it_and_lets_it_give_up(
+    def test_turns_a_second_run_away_at_once_and_tells_it_whose_run_holds_it(
         self, lock_file: Path
     ) -> None:
-        first = acquire_suite_lock(lock_file, wait_seconds=1, holder=FIRST)
+        first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
         try:
             heard: list[HolderNote] = []
-            with pytest.raises(SuiteLockTimeout) as gave_up:
+            asked = time.monotonic()
+            with pytest.raises(SuiteLockHeld) as held:
                 acquire_suite_lock(
                     lock_file,
-                    wait_seconds=2,
+                    wait=False,
                     holder=SECOND,
                     on_wait=lambda holder, waited: heard.append(holder),
                 )
 
-            assert gave_up.value.holder == FIRST
-            assert heard == [FIRST]
-            assert (
-                describe_holder(FIRST, datetime(2026, 1, 1, 10, 12, tzinfo=UTC))
-                == "the run in pytest-first (pid 101 on first-host, running for 12 min)"
-            )
+            assert time.monotonic() - asked < suite_lock.WAIT_NOTICE_SECONDS
+            assert _run(held.value.holder) == FIRST
+            assert heard == []
+            assert _run(read_holder_note(lock_file)) == FIRST
         finally:
             first.release()
 
     def test_goes_to_the_next_run_once_the_holder_lets_it_go(
         self, lock_file: Path
     ) -> None:
-        first = acquire_suite_lock(lock_file, wait_seconds=1, holder=FIRST)
+        first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
         first.release()
 
-        second = acquire_suite_lock(lock_file, wait_seconds=5, holder=SECOND)
+        second = acquire_suite_lock(lock_file, wait=False, holder=SECOND)
         try:
-            assert read_holder_note(lock_file) == SECOND
+            assert _run(read_holder_note(lock_file)) == SECOND
         finally:
             second.release()
 
-    def test_keeps_a_run_with_no_bound_waiting_until_the_holder_lets_it_go(
+    def test_keeps_a_run_that_asked_waiting_until_the_holder_lets_it_go(
         self, lock_file: Path
     ) -> None:
-        first = acquire_suite_lock(lock_file, wait_seconds=1, holder=FIRST)
+        first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
         heard: list[HolderNote] = []
         noticed = threading.Event()
 
         def on_wait(holder: HolderNote, waited: float) -> None:
-            heard.append(holder)
+            heard.append(_run(holder))
             noticed.set()
 
         waiting = in_thread(
             lambda: acquire_suite_lock(
-                lock_file, wait_seconds=None, holder=SECOND, on_wait=on_wait
+                lock_file, wait=True, holder=SECOND, on_wait=on_wait
             )
         )
         try:
             assert noticed.wait(5)
             assert heard == [FIRST]
-            # Past the notice, and past what a bound of one second would have
-            # allowed.
             waiting.thread.join(1.5)
             assert waiting.thread.is_alive()
+            released = datetime.now(UTC)
         finally:
             first.release()
 
         second = waiting.result()
         try:
-            assert read_holder_note(lock_file) == SECOND
+            note = read_holder_note(lock_file)
+            assert _run(note) == SECOND
+            # From when it got the lock, not from when it asked for it. The
+            # note is in whole milliseconds.
+            started = datetime.fromisoformat(note["started"])
+            assert started > released - timedelta(milliseconds=1)
         finally:
             second.release()
 
@@ -136,13 +144,13 @@ class TestSuiteLock:
         self, lock_file: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(suite_lock, "WAIT_REPEAT_SECONDS", 0.05)
-        first = acquire_suite_lock(lock_file, wait_seconds=1, holder=FIRST)
+        first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
         heard: list[tuple[HolderNote, float]] = []
         repeated = threading.Event()
         next_holder = threading.Event()
 
         def on_wait(holder: HolderNote, waited: float) -> None:
-            heard.append((holder, waited))
+            heard.append((_run(holder), waited))
             if len(heard) >= 3:
                 repeated.set()
             if holder == THIRD:
@@ -150,7 +158,7 @@ class TestSuiteLock:
 
         waiting = in_thread(
             lambda: acquire_suite_lock(
-                lock_file, wait_seconds=None, holder=SECOND, on_wait=on_wait
+                lock_file, wait=True, holder=SECOND, on_wait=on_wait
             )
         )
         try:
@@ -183,13 +191,13 @@ class TestSuiteLock:
         assert playwright.stdin is not None and playwright.stdout is not None
         try:
             assert playwright.stdout.readline() == b"locked\n"
-            with pytest.raises(SuiteLockTimeout):
-                acquire_suite_lock(lock_file, wait_seconds=0, holder=SECOND)
+            with pytest.raises(SuiteLockHeld):
+                acquire_suite_lock(lock_file, wait=False, holder=SECOND)
         finally:
             playwright.stdin.close()
             playwright.wait()
 
-        lock = acquire_suite_lock(lock_file, wait_seconds=0, holder=SECOND)
+        lock = acquire_suite_lock(lock_file, wait=False, holder=SECOND)
         try:
             assert _is_locked(lock_file)
         finally:
@@ -202,7 +210,7 @@ class TestSuiteLock:
             "import time\n"
             "from pathlib import Path\n"
             "from tests.support.suite_lock import acquire_suite_lock\n"
-            f"lock = acquire_suite_lock(Path({str(lock_file)!r}), wait_seconds=5,"
+            f"lock = acquire_suite_lock(Path({str(lock_file)!r}), wait=False,"
             f" holder={FIRST!r})\n"
             "print('held', flush=True)\n"
             "time.sleep(60)\n"
@@ -255,7 +263,7 @@ class TestHoldSuiteLock:
         monkeypatch.setattr(suite_lock, "SPEC_REPO", lock_file.parent.parent)
         monkeypatch.setattr(suite_lock, "LOCK_FILE", lock_file)
         monkeypatch.setenv("KUBECODER_ENVIRONMENT_ID", "pytest-this")
-        monkeypatch.delenv("PYTEST_SUITE_LOCK_WAIT", raising=False)
+        monkeypatch.delenv(suite_lock.WAIT_VARIABLE, raising=False)
 
     def test_holds_the_lock_for_this_run_and_names_it(
         self, lock_file: Path, capsys: pytest.CaptureFixture[str]
@@ -268,19 +276,22 @@ class TestHoldSuiteLock:
             assert note["environment"] == "pytest-this"
             assert note["pid"] == str(os.getpid())
             assert describe_holder(note).startswith(
-                f"the run in pytest-this (pid {os.getpid()} on "
+                f"the run in pytest-this, for 0 min (pid {os.getpid()} on "
             )
-            assert describe_holder(note).endswith(", running for 0 min)")
         finally:
             lock.release()
         assert capsys.readouterr().out == (
             f"🔒 Holding the test suite lock after waiting 0 s ({lock_file})\n"
         )
 
-    def test_says_how_long_it_waited_for_the_holder(
-        self, lock_file: Path, capsys: pytest.CaptureFixture[str]
+    def test_waits_where_asked_to_and_says_how_long_it_waited(
+        self,
+        lock_file: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
-        first = acquire_suite_lock(lock_file, wait_seconds=0, holder=FIRST)
+        monkeypatch.setenv("TEST_SUITE_LOCK_WAIT", "1")
+        first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
         # Past the notice, so that the run says it waits before it holds.
         release = threading.Timer(1.5, first.release)
         release.start()
@@ -293,7 +304,7 @@ class TestHoldSuiteLock:
 
         waiting, holding = capsys.readouterr().out.splitlines()
         assert waiting.startswith(
-            "⏳ Waiting for the test suite lock, held by the run in pytest-first "
+            "⏳ Waiting for the test suite lock, held by the run in pytest-first, for "
         )
         held = re.fullmatch(
             rf"🔒 Holding the test suite lock after waiting (\d+) s \({re.escape(str(lock_file))}\)",
@@ -314,38 +325,57 @@ class TestHoldSuiteLock:
         holder = {"environment": "a-run", "host": "a-host", "pid": "101"}
         assert waiting_line(holder, 181.2) == (
             "⏳ Waiting for the test suite lock, held by the run in a-run "
-            "(pid 101 on a-host). This run has waited 3 min 1 s. A targeted run on "
-            "one worker takes no lock: the backend without -n, Playwright at "
-            "--workers 1."
+            "(pid 101 on a-host). This run has waited 3 min 1 s. A targeted check "
+            "takes no lock on one process (backend: no -n, not even -n 1; "
+            "Playwright: --workers=1)."
         )
-        assert waiting_line({}, 1.0, "2 min").startswith(
-            "⏳ Waiting up to 2 min for the test suite lock, held by a run that left "
-            "no note. This run has waited 1 s. "
+        assert waiting_line({}, 1.0).startswith(
+            "⏳ Waiting for the test suite lock, held by a run that left no note. "
+            "This run has waited 1 s. "
         )
 
-    def test_gives_up_after_its_bound_having_run_nothing(
+    def test_says_that_the_lock_is_held_in_the_words_a_playwright_run_does(
+        self,
+    ) -> None:
+        # test-suite-lock.ts's heldLine.
+        holder = {"environment": "a-run", "host": "a-host", "pid": "101"}
+        assert held_line(holder, Path("/a/lock")) == (
+            "⛔ The test suite lock is held by the run in a-run (pid 101 on a-host). "
+            "A targeted check takes no lock on one process (backend: no -n, not even "
+            "-n 1; Playwright: --workers=1). A full gate waits for it: kc project "
+            "test, or the same command with TEST_SUITE_LOCK_WAIT=1 before its cexec. "
+            "This run ran no test, so none failed (/a/lock). Exit code 75."
+        )
+
+    def test_says_for_how_long_the_holder_has_held_the_lock(self) -> None:
+        # test-suite-lock.ts's describeHolder.
+        note = FIRST | {"started": "2026-01-01T10:00:00.000Z"}
+        assert (
+            describe_holder(note, datetime(2026, 1, 1, 10, 12, tzinfo=UTC))
+            == "the run in pytest-first, for 12 min (pid 101 on first-host)"
+        )
+
+    @pytest.mark.parametrize("asked", [None, "", "0"])
+    def test_stops_at_once_where_the_lock_is_held_having_run_nothing(
         self,
         lock_file: Path,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
+        asked: str | None,
     ) -> None:
-        monkeypatch.setenv("PYTEST_SUITE_LOCK_WAIT", "2")
-        first = acquire_suite_lock(lock_file, wait_seconds=0, holder=FIRST)
+        if asked is not None:
+            monkeypatch.setenv("TEST_SUITE_LOCK_WAIT", asked)
+        first = acquire_suite_lock(lock_file, wait=False, holder=FIRST)
         try:
-            with pytest.raises(pytest.exit.Exception) as gave_up:
+            with pytest.raises(pytest.exit.Exception) as stopped:
                 hold_suite_lock()
+            note = read_holder_note(lock_file)
         finally:
             first.release()
 
-        held_by = "held by the run in pytest-first (pid 101 on first-host, running for"
-        assert gave_up.value.returncode == 75
-        assert gave_up.value.msg.startswith(
-            f"⛔ Gave up after 2 s waiting for the test suite lock, {held_by}"
-        )
-        assert gave_up.value.msg.endswith(f"({lock_file}). Exit code 75.")
-        assert capsys.readouterr().out.startswith(
-            f"⏳ Waiting up to 2 s for the test suite lock, {held_by}"
-        )
+        assert stopped.value.returncode == 75
+        assert stopped.value.msg == held_line(note, lock_file)
+        assert capsys.readouterr().out == ""
 
     def test_takes_none_outside_kubecoder(
         self, monkeypatch: pytest.MonkeyPatch

@@ -1,8 +1,8 @@
 /**
  * The test suite lock (tests/support/test-suite-lock.ts): one Playwright run at a time across the
  * project's environments, taken in global setup by a run on more than one worker and gone with the
- * runner. No browser and no
- * backend: the plain test of @playwright/test, so that the worker starts no services for it.
+ * runner. A run that finds it held stops at once, unless it asked to wait. No browser and no backend:
+ * the plain test of @playwright/test, so that the worker starts no services for it.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -15,38 +15,47 @@ import {
   acquireTestSuiteLock,
   describeHolder,
   formatWait,
+  heldLine,
   holdTestSuiteLock,
   type HolderNote,
   readHolderNote,
   testSuiteLockFile,
-  TestSuiteLockTimeout,
+  TestSuiteLockHeld,
+  WAIT_VARIABLE,
   waitingLine,
 } from '../support/test-suite-lock';
 
 const MODULE = resolve(dirname(fileURLToPath(import.meta.url)), '../support/test-suite-lock.ts');
 
-// Invented holders.
-const FIRST: HolderNote = { environment: 'playwright-first', host: 'first-host', pid: '101', started: '2026-01-01T10:00:00.000Z' };
-const SECOND: HolderNote = { environment: 'playwright-second', host: 'second-host', pid: '202', started: '2026-01-01T10:20:00.000Z' };
-const THIRD: HolderNote = { environment: 'playwright-third', host: 'third-host', pid: '303', started: '2026-01-01T10:10:00.000Z' };
+// Invented holders, without the `started` the lock gives each as it takes it.
+const FIRST: HolderNote = { environment: 'playwright-first', host: 'first-host', pid: '101' };
+const SECOND: HolderNote = { environment: 'playwright-second', host: 'second-host', pid: '202' };
+const THIRD: HolderNote = { environment: 'playwright-third', host: 'third-host', pid: '303' };
+
+/** The run a holder's note names, less when it took the lock. */
+function run(note: HolderNote): HolderNote {
+  return Object.fromEntries(Object.entries(note).filter(([key]) => key !== 'started'));
+}
 
 function isLocked(file: string): boolean {
   return spawnSync('flock', ['--nonblock', file, 'true']).status !== 0;
 }
 
-/** Run `body` with the lines it logs collected, and no bound on the lock's wait. */
+/** Run `body` with the lines it logs collected, as a run that asked to wait for the lock. */
 async function logOf(body: () => Promise<void>): Promise<string[]> {
   const lines: string[] = [];
   const log = console.log;
-  const bound = process.env.PLAYWRIGHT_SUITE_LOCK_WAIT;
+  const asked = process.env[WAIT_VARIABLE];
   console.log = (...args: unknown[]) => lines.push(args.join(' '));
-  delete process.env.PLAYWRIGHT_SUITE_LOCK_WAIT;
+  process.env[WAIT_VARIABLE] = '1';
   try {
     await body();
   } finally {
     console.log = log;
-    if (bound !== undefined) {
-      process.env.PLAYWRIGHT_SUITE_LOCK_WAIT = bound;
+    if (asked === undefined) {
+      delete process.env[WAIT_VARIABLE];
+    } else {
+      process.env[WAIT_VARIABLE] = asked;
     }
   }
   return lines;
@@ -65,12 +74,12 @@ test.describe('The test suite lock', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  test('keeps a second run waiting, tells it whose run holds it, and lets it give up', async () => {
-    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+  test('turns a second run away at once, and tells it whose run holds it', async () => {
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
     try {
       const heard: HolderNote[] = [];
       const error = await acquireTestSuiteLock(file, {
-        waitSeconds: 2,
+        wait: false,
         holder: SECOND,
         onWait: holder => heard.push(holder),
       }).then(
@@ -78,62 +87,64 @@ test.describe('The test suite lock', () => {
         (reason: unknown) => reason
       );
 
-      expect(error).toBeInstanceOf(TestSuiteLockTimeout);
-      expect((error as TestSuiteLockTimeout).holder).toEqual(FIRST);
-      expect(heard).toEqual([FIRST]);
-      expect(describeHolder(FIRST, new Date('2026-01-01T10:12:00.000Z'))).toBe(
-        'the run in playwright-first (pid 101 on first-host, running for 12 min)'
-      );
+      expect(error).toBeInstanceOf(TestSuiteLockHeld);
+      expect(run((error as TestSuiteLockHeld).holder)).toEqual(FIRST);
+      expect(heard).toEqual([]);
+      expect(run(readHolderNote(file))).toEqual(FIRST);
     } finally {
       first.release();
     }
   });
 
   test('goes to the next run once the holder lets it go', async () => {
-    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
     first.release();
 
-    const second = await acquireTestSuiteLock(file, { waitSeconds: 5, holder: SECOND });
+    // The holder's `flock` child lets it go as it ends, a moment after the release.
+    const second = await acquireTestSuiteLock(file, { wait: true, holder: SECOND });
     try {
-      expect(readHolderNote(file)).toEqual(SECOND);
+      expect(run(readHolderNote(file))).toEqual(SECOND);
     } finally {
       second.release();
     }
   });
 
-  test('keeps a run with no bound waiting until the holder lets it go', async () => {
-    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+  test('keeps a run that asked waiting until the holder lets it go', async () => {
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
     const heard: HolderNote[] = [];
     let settled = false;
     const waiting = acquireTestSuiteLock(file, {
-      waitSeconds: null,
+      wait: true,
       holder: SECOND,
-      onWait: holder => heard.push(holder),
+      onWait: holder => heard.push(run(holder)),
     }).finally(() => {
       settled = true;
     });
 
-    // Past the notice, and past what a bound of one second would have allowed.
     await expect.poll(() => heard, { timeout: 5000 }).toEqual([FIRST]);
     await new Promise(resolvePromise => setTimeout(resolvePromise, 1500));
     expect(settled).toBe(false);
 
+    const released = new Date().getTime();
     first.release();
     const second = await waiting;
     try {
-      expect(readHolderNote(file)).toEqual(SECOND);
+      const note = readHolderNote(file);
+      expect(run(note)).toEqual(SECOND);
+      // From when it got the lock, not from when it asked for it.
+      expect(Date.parse(note.started)).toBeGreaterThanOrEqual(released);
     } finally {
       second.release();
     }
   });
 
   test('says again and again that it waits, and for whom', async () => {
-    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
     const heard: { holder: HolderNote; waitedMs: number }[] = [];
     const waiting = acquireTestSuiteLock(file, {
-      waitSeconds: null,
+      wait: true,
       holder: SECOND,
-      onWait: (holder, waitedMs) => heard.push({ holder, waitedMs }),
+      onWait: (holder, waitedMs) => heard.push({ holder: run(holder), waitedMs }),
       repeatMs: 50,
     });
 
@@ -157,7 +168,7 @@ test.describe('The test suite lock', () => {
     // A runner of its own, holding the lock until it is killed: Node strips the module's types.
     const script = `
       const lock = await import(${JSON.stringify(MODULE)});
-      await lock.acquireTestSuiteLock(${JSON.stringify(file)}, { waitSeconds: 5, holder: ${JSON.stringify(FIRST)} });
+      await lock.acquireTestSuiteLock(${JSON.stringify(file)}, { wait: false, holder: ${JSON.stringify(FIRST)} });
       console.log('held');
       setInterval(() => {}, 60_000);
     `;
@@ -191,8 +202,8 @@ test.describe('The test suite lock', () => {
     expect(lines).toEqual([`🔒 Holding the test suite lock after waiting 0 s (${file})`]);
   });
 
-  test('says on taking it how long the run waited for the holder', async () => {
-    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+  test('says on taking it how long a run that asked waited for the holder', async () => {
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
     // Past the notice, so that the run says it waits before it holds.
     const release = setTimeout(() => first.release(), 1500);
     const lines = await logOf(async () => {
@@ -200,14 +211,38 @@ test.describe('The test suite lock', () => {
     }).finally(() => clearTimeout(release));
 
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatch(/^⏳ Waiting for the test suite lock, held by the run in playwright-first /);
+    expect(lines[0]).toMatch(/^⏳ Waiting for the test suite lock, held by the run in playwright-first, for /);
     const held = /^🔒 Holding the test suite lock after waiting (\d+) s \((.+)\)$/.exec(lines[1]);
     expect(held?.[2]).toBe(file);
     expect(Number(held?.[1])).toBeGreaterThanOrEqual(1);
   });
 
+  test('stops a run that did not ask to wait, which runs nothing', async () => {
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
+    try {
+      // A runner of its own, as global setup takes the lock in it: Node strips the module's types.
+      const script = `
+        const lock = await import(${JSON.stringify(MODULE)});
+        await lock.holdTestSuiteLock(2, ${JSON.stringify(file)});
+        console.log('ran');
+      `;
+      for (const asked of [undefined, '', '0']) {
+        const stopped = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+          env: { ...process.env, [WAIT_VARIABLE]: asked },
+          encoding: 'utf8',
+        });
+
+        expect(stopped.status).toBe(75);
+        expect(stopped.stdout).toBe('');
+        expect(stopped.stderr).toContain(heldLine(readHolderNote(file), file));
+      }
+    } finally {
+      first.release();
+    }
+  });
+
   test('is not taken by a run on one worker, which starts at once while another run holds it', async () => {
-    const first = await acquireTestSuiteLock(file, { waitSeconds: 1, holder: FIRST });
+    const first = await acquireTestSuiteLock(file, { wait: false, holder: FIRST });
     try {
       const asked = performance.now();
       const lines = await logOf(async () => {
@@ -217,7 +252,7 @@ test.describe('The test suite lock', () => {
       // Under the notice's second: it never waited, and it says nothing of the lock.
       expect(performance.now() - asked).toBeLessThan(1000);
       expect(lines).toEqual([]);
-      expect(readHolderNote(file)).toEqual(FIRST);
+      expect(run(readHolderNote(file))).toEqual(FIRST);
     } finally {
       first.release();
     }
@@ -236,11 +271,31 @@ test.describe('The test suite lock', () => {
     const holder: HolderNote = { environment: 'a-run', host: 'a-host', pid: '101' };
     expect(waitingLine(holder, 181_200)).toBe(
       '⏳ Waiting for the test suite lock, held by the run in a-run (pid 101 on a-host). ' +
-        'This run has waited 3 min 1 s. A targeted run on one worker takes no lock: ' +
-        'the backend without -n, Playwright at --workers 1.'
+        'This run has waited 3 min 1 s. A targeted check takes no lock on one process ' +
+        '(backend: no -n, not even -n 1; Playwright: --workers=1).'
     );
-    expect(waitingLine({}, 1000, '2 min')).toMatch(
-      /^⏳ Waiting up to 2 min for the test suite lock, held by a run that left no note\. This run has waited 1 s\. /
+    expect(waitingLine({}, 1000)).toMatch(
+      /^⏳ Waiting for the test suite lock, held by a run that left no note\. This run has waited 1 s\. /
+    );
+  });
+
+  test('says that it is held in the words a backend run does', () => {
+    // suite_lock.py's held_line.
+    const holder: HolderNote = { environment: 'a-run', host: 'a-host', pid: '101' };
+    expect(heldLine(holder, '/a/lock')).toBe(
+      '⛔ The test suite lock is held by the run in a-run (pid 101 on a-host). ' +
+        'A targeted check takes no lock on one process (backend: no -n, not even -n 1; ' +
+        'Playwright: --workers=1). A full gate waits for it: kc project test, or the same command ' +
+        'with TEST_SUITE_LOCK_WAIT=1 before its cexec. This run ran no test, so none failed (/a/lock). ' +
+        'Exit code 75.'
+    );
+  });
+
+  test('says for how long the holder has held it', () => {
+    // suite_lock.py's describe_holder.
+    const note = { ...FIRST, started: '2026-01-01T10:00:00.000Z' };
+    expect(describeHolder(note, new Date('2026-01-01T10:12:00.000Z'))).toBe(
+      'the run in playwright-first, for 12 min (pid 101 on first-host)'
     );
   });
 
