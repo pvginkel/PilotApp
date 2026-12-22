@@ -25,7 +25,7 @@ export function ArchiveQuestion({ item }: { item: TimelineItem }) {
   return (
     <div className="item-body">
       <ItemHead item={item} />
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <ArchiveAnswers item={item} />

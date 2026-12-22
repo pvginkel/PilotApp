@@ -78,7 +78,7 @@ export function WaitItem({ item }: { item: TimelineItem }) {
   return (
     <div className="item-body">
       <ItemHead item={item} acts={<RequestButton item={item} wait={wait} />} />
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       {kind === 'card_wait' ? (

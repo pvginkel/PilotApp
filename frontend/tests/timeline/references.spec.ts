@@ -444,7 +444,7 @@ test.describe('A link of Pilot’s own', () => {
     await expectBroken(page, drawn.first(), 'Cook');
   });
 
-  test('never parts from a "(" written against it, at any width: in a chat message, an item’s text and title, and as a broken link', async ({
+  test('never parts from a "(" written against it, at any width: in a chat message, an item’s text, and as a broken link; in an item’s title, which stands on one line, it is drawn too', async ({
     people,
     projects,
     timeline,
@@ -474,7 +474,6 @@ test.describe('A link of Pilot’s own', () => {
     await expectBroken(item.root.page(), drawn.nth(1), 'Cook');
     await expectNeverParted(drawn.nth(1));
     await expect(references(item.title)).toHaveText('Pitch the tent');
-    await expectNeverParted(references(item.title));
     await expect(references(chat.messageTexts)).toHaveText('Pitch the tent');
     await expectNeverParted(references(chat.messageTexts));
   });

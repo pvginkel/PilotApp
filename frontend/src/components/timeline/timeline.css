@@ -160,7 +160,8 @@
   .for-line { display: contents; }
   .chip.for .icon { display: none; }
   .chip.urgent { background: hsl(var(--urgent) / 0.15); color: hsl(var(--urgent-text)); font-weight: 600; }
-  .item-title { margin: 6px 0 4px; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; }
+  /* An item's title is one line, on a phone too, cut with an ellipsis, the whole title its tooltip. */
+  .item-title { min-width: 0; margin: 6px 0 4px; overflow: hidden; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
   .item-sub { margin: 0 0 6px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }
   .item-after { margin-top: 12px; }
   .item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
@@ -553,7 +554,7 @@
   /* A count's words a pixel higher in their pill than the shared chip's, the pill as high, as the
      Draft chip's (project-head.css). */
   .doc-card .counts .chip { padding-bottom: 2px; line-height: calc(1.6em - 2px); }
-  .doc-card .title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .doc-card .title-row { display: flex; align-items: baseline; gap: 8px; }
   /* A registered document whose read failed: the one state of the three that waits on the person. */
   .chip.did-not-load { background: hsl(var(--warning) / 0.15); color: hsl(var(--warning-text)); font-weight: 600; }
   .progress { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); }

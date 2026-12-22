@@ -39,7 +39,7 @@ export function DebriefNotice({ item, children }: DebriefNoticeProps) {
   return (
     <div className="item-body">
       <ItemHead item={item} />
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <ul className="stage-times" data-testid="timeline.debrief.stages">

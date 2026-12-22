@@ -229,7 +229,7 @@ function OpenItem({ item, lineFocus }: { item: TimelineItem; lineFocus: LineFocu
   return (
     <div className="item-body">
       <ItemHead item={item} asked={blocksOf(item).some((block) => block.writer_asked)} />
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       {/* The API gives every prose item but the opening its text. */}

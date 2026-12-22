@@ -36,7 +36,7 @@ export function Confirmation({ item }: { item: TimelineItem }) {
   return (
     <div className="item-body">
       <ItemHead item={item} because={block.because} mayTake={autopilotMayTake(item, block, autopilotOff)} asked={block.writer_asked} />
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <Proposal block={block} />

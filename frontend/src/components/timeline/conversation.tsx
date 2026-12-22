@@ -76,7 +76,7 @@ function Box({ conversation }: { conversation: TimelineConversation }) {
         {conversation.answering && <Live since={conversation.answering_since} scope="timeline.conversation" />}
         {conversation.answering && <Stop conversationId={conversation.id} />}
       </div>
-      <div className="item-title">
+      <div className="item-title" title={conversation.title}>
         <ToTranscript conversationId={conversation.id} className="title" testId="timeline.conversation.title">
           <LinkedText text={conversation.title} nested />
         </ToTranscript>

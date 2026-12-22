@@ -104,7 +104,7 @@ export function WorkItem({ item, lineFocus }: { item: TimelineItem; lineFocus: L
         {underWay(work) && <Live since={work.state === 'running' ? work.started_at : null} scope="timeline.work" />}
         {work.estimate !== null && <Eta estimate={work.estimate} />}
       </ItemHead>
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <Line work={work} />

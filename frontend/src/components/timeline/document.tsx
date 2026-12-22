@@ -66,7 +66,7 @@ export function InlineDocument({ item }: { item: TimelineItem }) {
   return (
     <div className="item-body">
       <DocumentHead item={item} />
-      <div className="item-title" data-testid="timeline.item.title">
+      <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
         <LinkedText text={titleOf(item)} />
       </div>
       <div className="inline-doc" data-testid="timeline.item.document">
@@ -100,7 +100,7 @@ export function DocumentCard({ item }: { item: TimelineItem }) {
       <DocumentHead item={item} />
       <div className={cn('doc-card', read)} data-testid="timeline.item.card" data-read={read ?? undefined}>
         <div className="title-row">
-          <div className="item-title" data-testid="timeline.item.title">
+          <div className="item-title" title={titleOf(item)} data-testid="timeline.item.title">
             <LinkedText text={titleOf(item)} />
           </div>
           {read === 'failed' && <DidNotLoadChip />}
