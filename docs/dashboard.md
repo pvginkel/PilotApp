@@ -176,7 +176,8 @@ starts, `2025-01-02T10%3A00%3A00Z`, never its label, which two weeks can share
 catalogue's zone, a date-only end holding its day. `roll` is the length of a series' rolling median
 and its band, the items it reads and the items before it draws, `10,15` where the state names none.
 `d`, `rel`, `mk`, `dw`, `lit`, `ev` and `z` are look-only parts, which change what the page draws
-and no answer.
+and no answer, but for the view told in words, whose markers are of the kinds `mk` names
+([`data-tools.md`](data-tools.md)).
 
 **Its normal form** (`write`) makes two spellings of one view one address: `wk`, `b`, `mk`, `lit`
 and `ev` sorted with no repeat, the chips, levels and measures in their order, and `t`, `by`, `m`

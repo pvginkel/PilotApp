@@ -158,8 +158,8 @@ class ViewInWords:
     total_rows: int
     color: ColorWords | None
     markers: tuple[MarkerWords, ...] | None
-    """The markers in range, the earliest first; none where the view draws
-    none."""
+    """The markers in range of the kinds the state shows, the earliest first;
+    none where the view draws none."""
     notes: tuple[str, ...]
     cut: tuple[str, ...] = ()
     """What the answer left out to keep within its budget, each part's cut
@@ -246,10 +246,21 @@ def drawn_series(found: Series) -> Drawn:
             else None
             for panel in found.panels
         ),
-        markers=found.markers if on_a_line(found.by) else None,
+        markers=_shown_markers(found),
         colored=next(
             (panel.measure.key for panel in found.panels if panel.measure.stacks), None
         ),
+    )
+
+
+def _shown_markers(found: Series) -> tuple[Sighting | Shift, ...] | None:
+    """The markers in range of the kinds the state shows; none where its axis
+    takes none or the state shows none of them."""
+    kinds = found.address.state.markers
+    if kinds == () or not on_a_line(found.by):
+        return None
+    return tuple(
+        marker for marker in found.markers if kinds is None or marker.kind in kinds
     )
 
 

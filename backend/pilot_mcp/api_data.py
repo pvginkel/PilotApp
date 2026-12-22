@@ -592,8 +592,9 @@ class ViewInWords(BaseModel):
     )
     markers: list[ViewMarker] | None = Field(
         description=(
-            "A series' markers in range, the earliest first; none where the"
-            " view draws none"
+            "A series' markers in range, of the kinds the state's `mk` names,"
+            " every kind where it has none, the earliest first; none where the"
+            " view draws none, as with `mk=none`"
         )
     )
     notes: list[str] = Field(

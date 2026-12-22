@@ -458,8 +458,9 @@ PROJECTS_VIEW = {
                         {"type": "null"},
                     ],
                     "description": (
-                        "A series' markers in range, the earliest first; none where the"
-                        " view draws none"
+                        "A series' markers in range, of the kinds the state's `mk`"
+                        " names, every kind where it has none, the earliest first; none"
+                        " where the view draws none, as with `mk=none`"
                     ),
                     "title": "Markers",
                 },
@@ -511,7 +512,8 @@ PROJECTS_VIEW = {
             " `things` asked for, each with its values, their multiple of the"
             " median, its rank, its `drill`, the view a click on it gives,"
             " and its page in Pilot's app, the color's five largest values,"
-            " a series' markers in range, and `notes`, what is not"
+            " a series' markers in range, of the kinds the state's `mk` names"
+            " where it has one, and `notes`, what is not"
             " wrong but probably not meant. A row of calls names its"
             " conversation, and its `drill` opens the dashboard's reader on"
             " it; no answer holds a transcript's text. Times have their"
