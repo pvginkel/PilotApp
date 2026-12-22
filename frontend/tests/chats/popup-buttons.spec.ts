@@ -18,7 +18,6 @@ import { NO_LIMIT, type Controller } from '../support/controller';
 import { askOf } from '../support/ask';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
-import { waitForSseEvent } from '../support/helpers/test-events';
 import { slowNetwork } from '../support/network';
 
 const PHONE = { width: 390, height: 844 };
@@ -55,6 +54,32 @@ const formEvent = (page: Page, verb: string, id: string, phase: 'success' | 'err
     'form',
     (event) => event.formId === `envs.${verb}` && event.phase === phase && event.fields?.env === id,
   );
+
+/**
+ * Presses the button in the page as the fleet the browser holds moves on, before its rows are drawn
+ * again from the change: the change of `fleet_changed` that has the environment at `status`, or, at
+ * null, has it leave. The page's SSE test event comes before the change is written, and the press it
+ * queues runs as soon as the event's handler has returned, ahead of whatever draws the rows again:
+ * TanStack Query tells them through a timer, and React renders in tasks of its scheduler's.
+ */
+async function pressAsItMoves(button: Locator, change: { env: string; status: string | null }): Promise<void> {
+  await button.evaluate((element, { env, status }) => {
+    type Emit = (event: { kind: string; streamId?: string; phase?: string; data?: unknown }) => unknown;
+    const bridge = window as unknown as { __playwright_emitTestEvent: Emit };
+    const emit = bridge.__playwright_emitTestEvent;
+    bridge.__playwright_emitTestEvent = (event) => {
+      if (event.kind === 'sse' && event.streamId === 'fleet_changed' && event.phase === 'message') {
+        const { environments, left } = event.data as { environments: { env_id: string; status: string }[]; left: string[] };
+        const moved = status === null ? left.includes(env) : environments.some((environment) => environment.env_id === env && environment.status === status);
+        if (moved) {
+          bridge.__playwright_emitTestEvent = emit;
+          queueMicrotask(() => (element as HTMLElement).click());
+        }
+      }
+      return emit(event);
+    };
+  }, change);
+}
 
 /** The width of a box, in the window's pixels. */
 const width = async (locator: Locator) => (await locator.boundingBox())!.width;
@@ -442,7 +467,6 @@ test.describe("The popup's row buttons", () => {
   }) => {
     await people.signIn();
     const id = await add(controller, envId(), 'running', { warned: true });
-    await page.clock.install();
     await chatScreen.open();
     await deploymentSse.ensureConnected();
     await chatScreen.list.envs.click();
@@ -450,28 +474,15 @@ test.describe("The popup's row buttons", () => {
     await expect(popup.button(id, 'stop')).toHaveCount(1);
     const sent = posts(page, id);
 
-    // The page's timers stand still: the fleet the browser holds moves on before its rows are drawn again.
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    const changed = (match: (data: { environments: { env_id: string; status: string }[]; left: string[] }) => boolean) =>
-      waitForSseEvent(page, { streamId: 'fleet_changed', phase: 'message', matcher: (event) => match(event.data as never) });
-
-    const stopped = changed(({ environments }) => environments.some((environment) => environment.env_id === id && environment.status === 'stopped'));
+    // Each press comes as the fleet the browser holds moves on, before its rows are drawn again.
+    await pressAsItMoves(popup.button(id, 'stop'), { env: id, status: 'stopped' });
     await controller.setStatus(id, 'stopped');
-    await stopped;
-    await popup.button(id, 'stop').dispatchEvent('click');
     await toastHelper.expectErrorToast(`${id} is stopped now — Stop is no longer offered on it.`);
-    await page.clock.resume();
     await expect.poll(() => popup.verbs(id)).toEqual(['start']);
 
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    const left = changed((data) => data.left.includes(id));
+    await pressAsItMoves(popup.button(id, 'start'), { env: id, status: null });
     await controller.removeEnvironment(id);
-    await left;
-    await popup.button(id, 'start').dispatchEvent('click');
     await toastHelper.expectErrorToast(`${id} is no longer in the fleet.`);
-    await page.clock.resume();
     await expect(popup.env(id)).toHaveCount(0);
     expect(sent).toEqual([]);
   });
