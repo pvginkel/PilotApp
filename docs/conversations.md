@@ -98,18 +98,18 @@ and its Session's moves raise `ProjectChanged` ([`engine.md`](engine.md)).
 
 ## A message
 
-`ConversationService.send` takes the caller's next message under the conversation's Session's
-lock, after its project's row held shared: refused for a closed conversation, an archived
-project's, and while a Turn of it is in flight, its start held or under way, a turn running, or a
-stopped one not yet ended, read from the record with no controller call. Nothing is queued. The
-message is a Turn of the conversation, its author the service user, the words verbatim, after the
-server's handbook notice where the handbook changed since its previous Turn, as a chat's
+`ConversationService.send` takes the caller's next message under the conversation's Session's lock,
+after its project's row held shared: refused for a closed conversation, an archived project's, and
+while a Turn of it is in flight, its start held or under way, a turn running, or a stopped one not
+yet ended, read from the record with no controller call. Nothing is queued. The message is a Turn of
+the conversation, its author the service user, the words verbatim, after the server's handbook
+notice where the handbook changed since its previous Turn, as a chat's
 ([`chats.md`](chats.md#before-the-words)); a later message carries no heading, its author never
-changing. It goes through the relay's send, which creates the controller session again where it is
-gone ([`sessions.md`](sessions.md)). A conversation whose start failed, or was stopped before its
-brief went out, starts afresh with the next message, briefed, in the same conversation. A send the
-controller failed is written and ended with its `error`, which the route answers with its `201`
-and the `send` tool raises.
+changing, and no list of what changed in the record. It goes through the relay's send, which creates
+the controller session again where it is gone ([`sessions.md`](sessions.md)). A conversation whose
+start failed, or was stopped before its brief went out, starts afresh with the next message,
+briefed, in the same conversation. A send the controller failed is written and ended with its
+`error`, which the route answers with its `201` and the `send` tool raises.
 
 A turn that ends with a save of its own still held gets the server's follow-up turn, as a chat's
 ([`chats.md`](chats.md#the-follow-up-turn)): it has no author, and a message while it runs is

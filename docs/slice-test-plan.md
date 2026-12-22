@@ -442,7 +442,8 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    The row reads the environment free and one a start takes: its name its id, its delete due, and
    `running` under Pilot's claim, or `t|t|f|stopping` or `t|t|f|stopped` once the shutdown timer has
    stopped it, 60 s after the turn's end; the controller's `name` is `None`. The second start takes
-   it, the most recently freed of the repository's, its claim and its delete cleared, renames it the
+   it, the first of the repository's free ones in the take's order
+   ([`controller.md`](controller.md#the-pool)), its claim and its delete cleared, renames it the
    second project's slug and writes `Preparing <slug-2>…`; then it stops it, unless it is stopped,
    waits for its settled `stopped`, resets it (`POST …/reset`) and awaits the bring-up the reset
    ends in, with no start after it:

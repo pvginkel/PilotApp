@@ -271,7 +271,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   `session`, `kind_code`, its Hold Kind (`week_halt`, `five_hour_halt`, `pause`, `store_update`,
   `outage`, `slot`, `queue`, `conversation`), `started_at`, and `ended_at`, none while it holds and
   never before its start (`ck_holds_period`). A Session has one open at a time
-  (`uq_holds_open_session_id`). Written by the server alone, and nothing it decides reads one
+  (`uq_holds_open_session_id`). Written by the server alone. A held start's open one decides
+  whether its environment is kept up for it, and nothing else is decided from one
   ([`sessions.md`](sessions.md#the-holds)).
 - `chats`: a project's chat, sharing its id with its Session, one of kind `chat` of the same project
   (`session_kind_code`, held `chat`): its kind, `definition` or `project`, and its close,

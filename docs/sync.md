@@ -21,16 +21,17 @@ this order before anything is read:
 | `X-Pilot-Environment: <id>`, the store's KubeCoder id: the store the record names, else the setting `STORE_ENVIRONMENT_ID` ([`controller.md`](controller.md#the-store)) | `403`, and every call while Pilot has no store |
 | `X-Pilot-Sync-Protocol: <version>` | `426` with `{"min", "max"}`, the versions the server serves, for a version outside them, a value that is not decimal digits, or none |
 
-A call past the bearer takes the store's turn before the gate reads the store, an advisory lock
-held shared to the call's commit, which the store's switch takes alone, so that a call from the store
-a switch replaces either commits first or reads the new store and is refused
+A call past the bearer takes the store's turn before the gate reads the store, an advisory lock held
+shared to the call's commit, which the store's switch takes alone, so that a call from the store a
+switch replaces either commits first or reads the new store and is refused
 ([`store-update.md`](store-update.md#the-switch)). A call the gate refuses touches nothing. One it
-lets through makes the store's Environment row when there is none. While a controller is configured ([`controller.md`](controller.md)), the row is the
-controller's report of the store (`EnvironmentService.ensure_environment`), so its name and its
-exemption, PilotProjects' `capacityExempt`, are the fleet's from the row's first moment: the start
-job can start the store, and the claim's stop never stops it. While that row is still to be
-made, a call is answered `502`, and makes none, when the controller does not report the store or
-cannot be reached. With no controller, the row is named by the store's id and not exempt.
+lets through makes the store's Environment row when there is none. While a controller is configured
+([`controller.md`](controller.md)), the row is the controller's report of the store
+(`EnvironmentService.ensure_environment`), so its name and its exemption, PilotProjects'
+`capacityExempt`, are the fleet's from the row's first moment, and the start job can start the
+store. While that row is still to be made, a call is answered `502`, and makes none, when the
+controller does not report the store or cannot be reached. With no controller, the row is named by
+the store's id and not exempt.
 
 **The protocol version.** The server serves `SYNC_PROTOCOL_MIN` to `SYNC_PROTOCOL_MAX`
 (`backend/app/services/sync_service.py`), both 2, and `pilot-sync` speaks `protocol.Version`, 2. A

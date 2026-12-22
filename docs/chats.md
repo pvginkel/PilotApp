@@ -124,10 +124,10 @@ wall fails as any failed turn does, with no nudge after it: the person sends aga
 [`usage.md`](usage.md)). Its start loop takes the store: the
 store's Environment row made from the controller's report where Pilot has none yet, the Session's
 Environment written under its lock with "Starting <store's name>…", and the store started and its
-settle awaited, as a stopped store is started on demand ([`controller.md`](controller.md)). The
-store is exempt, and no stop of the upkeep sweep's or the room made at the node's cap ever stops it
-([`controller.md`](controller.md#the-store)): only the store's update stops and resets it, stopping a
-chat's running turn first and leaving the chat open, or restarts it when its images drift
+settle awaited, as a stopped store is started on demand ([`controller.md`](controller.md)). No stop
+of the upkeep sweep's and no room made at the node's cap ever stops the store, because it is the
+store ([`controller.md`](controller.md#the-store)): only the store's update stops and resets it,
+stopping a chat's running turn first and leaving the chat open, or restarts it when its images drift
 ([`store-update.md`](store-update.md)). Then "Creating the session…", and the
 create as `scoped_create` derives it ([`sessions.md`](sessions.md)): the cwd read-only, the
 project's folder, `/work/Projects/<folder>`, the one folder under `/work` it writes, `PILOT_PROJECT`
@@ -164,16 +164,10 @@ a blank line apart; a line that does not hold is left out, never written as "non
   so and name who can.`, the stamp its latest `finished` transition's;
 - the project's state and its handbook, open or finished ([below](#the-projects-state));
 - once a chat of the project has closed, `Earlier chats of this project are in chat.md; the latest
-  closed <stamp>.`, and then, where the record changed since, `What changed in the record since it
-  closed, oldest first:` and a line per change, `<stamp> · ` and one of `item <seq> added · <kind> ·
-  <title>`, `item <seq> closed (<cause> by <handle>) · <kind> · <title>`, `item <seq>'s <local id>
-  answered by <handle> · <kind> · <title>` or `done by`, `note <note id> added on task <task
-  id> · <summary>` or `on the plan`, or `struck`, and `the project paused by <handle>` or `resumed`,
-  a `by` left out where the record names no one (`BriefService._changed`). The close is the latest
-  of every chat of the project, a definition chat's included, and each change is dated by the time
-  the record keeps for it, as no log of them is kept: a change at the close itself is before it,
-  and a task's status move, which no time dates, is not among them. Changes at one instant go
-  added, answered or done, closed, note added, struck, then paused or resumed;
+  closed <stamp>.`, the close the latest of every chat of the project, a definition chat's included;
+- where the record changed since the last message of the chat before, what changed
+  ([below](#what-changed-in-the-record)), counted from that message and not from the close, so that
+  a change between the two is in it;
 - where the words quote an item or a block of one, the item as it stands
   ([below](#before-the-words));
 - `The message, from <handle> (member):`, or `(not a member):`, then the words verbatim, which the
@@ -249,12 +243,15 @@ of the pass after a worker's turn carries it ([`work.md`](work.md#pilots-own-wor
 
 The state serves the turn the brief opens. A later turn of the session, a chat's next message or a
 wait's resumed run ([`waits.md`](waits.md)), carries none of it, and the store's skills read what
-such a turn acts on fresh; a chat's later turn is told of a changed handbook by the server's notice
-([below](#before-the-words)).
+such a turn acts on fresh. A later message of the project's chat brings what changed in the record
+since the message before it, and a chat's later turn is told of a changed handbook by the server's
+notice ([below](#before-the-words)).
 
 ## Before the words
 
-A message sent to the open chat goes as the person's words, with up to three things before them.
+A message sent to the open chat goes as the person's words, with up to four things before them, in
+this order: the handbook's notice, what changed in the record, the quoted item and the line naming
+the author. A definition chat's message carries neither the list nor a quoted item.
 
 **The author's name.** Where the chat's previous Turn with an author is another person's, the line
 the brief ends with names this one, `The message, from <handle> (member):` or `(not a member):`,
@@ -294,7 +291,47 @@ of the handbook cut since is the chat's Session's and the published text is the 
 (`ChatService._handbook_changed`); a Version of no Session, a save made with no write lock held
 ([`sync.md`](sync.md)), counts as a change.
 
-Either way the Turn's `words`, and so its `send` record, are the words alone.
+Whatever goes before them, the Turn's `words`, and so its `send` record, are the words alone.
+
+### What changed in the record
+
+A message of a project's chat, its brief and each later one alike, carries what changed in the
+project's record since the message before, and nothing where nothing changed (`what_changed`,
+`backend/app/services/what_changed.py`). A definition chat's message, a conversation's and that of a
+chat on no project carry no list. Under `What changed in the record since the chat message before
+this one, oldest first:` comes a line per change, `<stamp> · ` and one of:
+
+- `item <seq> added · <kind> · <title>`;
+- `item <seq> closed (<cause> by <handle>) · <kind> · <title>`;
+- `item <seq>'s <local id> answered by <handle> · <kind> · <title>`, or `done by`;
+- `note <note id> added on task <task id> · <summary>`, or `on the plan`, or `struck`;
+- `the project paused by <handle>`, or `resumed`.
+
+A `by` is left out where the record names no one. Whoever made a change, the chat itself included,
+it is listed. Each is dated by the time the record keeps for it, as no log of them is kept, so a
+task's status move, which no time dates, is not among them. Changes at one instant go added,
+answered or done, closed, note added, struck, then paused or resumed. The list names the newest 30
+(`LISTED_MAX`), and where there are more, a line under the heading counts the rest, `<n> earlier
+changes not listed`, or `1 earlier change not listed`.
+
+**The message before** is the latest one with an author that reached the brain, in any chat of the
+project, a definition chat's included, the call's brief that started a draft among them. A server's
+Turn has no author. A message whose send failed, one stopped before it went out, and a chat's
+opening whose start failed or that was stopped before the brain spoke are passed over, so that the
+changes before them are in the next list. While no message of the project's chats has reached the
+brain there is no list: the first brief carries the project's state.
+
+**What it counts from** is that message's `send` record, whose time is never later than the
+composing of its text; the Turn's `started_at` moves once the controller accepts the send. So a
+change made while a chat's opening waits on its start is in the next message's list. A change can
+also reach the record after the time it carries: an answer of Pilot's has the time its script wrote
+in the file, an item that of the start of the transaction that adds it. So the list reaches an hour
+further back (`LATE`), though never before the first message that reached the brain, and leaves out
+what earlier messages brought already, read off the lists in their Turns' `message`, a line for the
+rest counting for as many changes as it says. Where the record has more changes from before the
+oldest one named than that line counted, some of them came late and nothing tells which, so those
+still in reach are listed again. A change dated more than an hour before the message before, and
+saved after it went out, is in no list.
 
 ## The follow-up turn
 

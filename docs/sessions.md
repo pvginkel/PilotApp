@@ -18,7 +18,7 @@ on in [`jobs.md`](jobs.md).
 |---|---|
 | `SessionStartService` (`session_start_service.py`, over its layers in `session_start_held.py`, `session_start_loop.py`, `session_start_stops.py` and `session_start_resume.py`) | a work item placed by repository or by name, a run's continuation or a clarification run, its Session written `held` or `starting` through the gate and brought up by its start loop in an environment of Pilot's own, or in the one it was placed in by name; a brain session's start, a chat's, a conversation's or a job's, brought up in the store, a job briefed as it leaves the gate; Stop and Resume, and a document's Stop and take over ([`round-trip.md`](round-trip.md)); the usage halts' hard stop and the nudges ([`usage.md`](usage.md)) |
 | `start_gate.py` | `held_reason`, the gate every start passes, and `WorkSlots`, its slot; `setups` and `carried`, the setup the pause lets through and the conversation another run holds |
-| `holds.py` | `turn_hold`, the one writer of a Session's Holds, and `at_rest`, why a Session owed its nudge is kept from it |
+| `holds.py` | `turn_hold`, the one writer of a Session's Holds, `at_rest`, why a Session owed its nudge is kept from it, and `KEEPS_NOTHING_UP`, the kinds of Hold under which a start keeps no environment up |
 | `session_use.py` | `SessionUse`, a Session's use, and `SessionUses`, the lookup that finds it by its Session Kind (below) |
 | `project_chat_use.py`, `conversation_use.py`, `job_use.py`, `work_item_use.py` | the project's four uses, a module each: `ProjectChatUse`, `ConversationUse`, `JobUse` and `WorkItemUse` |
 | `standalone_chat_use.py` | `StandaloneChatUse`, the use of a chat on no project, Session Kind `standalone` ([`standalone-chats.md`](standalone-chats.md)) |
@@ -220,7 +220,14 @@ waits on the send lock ([`mcp.md`](mcp.md)). A chat's send takes its Project's r
 its Session's and holds it across the controller's call ([`chats.md`](chats.md)).
 
 **The start loop.** Once a `starting` Session's transaction commits, the loop `start:<session id>`
-runs the start from the rows, its environment first:
+runs the start from the rows. Where they name a controller session already, a Resume's, or one the
+start created before it was held at its first send, the loop asks the controller about it first. One
+that is gone, its name holding another conversation, or whose environment is not running is given up,
+with a `session-gone` record, and so is one that ended, but for one that has had a first start's
+Turn, which the send finds there. The start then goes on from its environment, one of the pool's
+reset again where the start is on a new conversation.
+
+A start with no controller session brings its environment up first:
 
 - **None yet**: under the Session's lock, it takes a free environment of Pilot's own made from the
   Work's repository ([`controller.md`](controller.md)), the Session's Environment written in the
@@ -231,9 +238,11 @@ runs the start from the rows, its environment first:
   none free to take, it creates one from the repository, named the same way, and commits its row,
   Pilot's own, with the Session's Environment and the "Preparing <name>…" record before its
   bring-up is waited on; a created one is not reset. One created for a Session that moved on
-  meanwhile, stopped or given an environment by another process, is stopped at once and left free.
-- **One whose reset is still to make**, a fresh-start Resume's (below): renamed, "Preparing
-  <name>…" and reset, as a taken one is.
+  meanwhile, stopped or given an environment by another process, is stopped at once and left free,
+  or left up where a waiting work item will take it.
+- **One whose reset is still to make**, a fresh-start Resume's (below), or that of a start on a new
+  conversation that a pause or a usage halt held: renamed, "Preparing <name>…" and reset, as a taken
+  one is.
 - **One with a bring-up of Pilot's still to settle**, a create's, a reset's or a start's: that
   settle is awaited, never a second scheduled.
 - **Any other**: started ([`controller.md`](controller.md)).
@@ -289,7 +298,9 @@ gate, read afresh, is open for it, a work item's slot counted under the slot's l
 ([`work.md`](work.md)), since the outage's turn or the slot's count may have moved its reason. A
 held write's commit asks for the release too, while the outage is off, since the gate may have
 opened between the write's read and its commit. The log says `Session <id> is held at its start:
-<reason>` and `Session <id> goes on from held`.
+<reason>` and `Session <id> goes on from held`. The environment a held start will take, its own or a
+free one of its repository, is kept up for it meanwhile, but under a pause or a usage halt, when it
+goes under the shutdown timer ([`controller.md`](controller.md#kept-up-for-a-held-start)).
 
 **A start that meets the outage.** A start one of whose calls the controller does not answer
 (`ControllerUnreachable`, [`controller.md`](controller.md)), any call of its environment's
@@ -303,22 +314,23 @@ there has not sufficed, [`controller.md`](controller.md#room-made-at-the-nodes-c
 namespace-not-whitelisted`, `422 validation-error`), of its rename, its stop, its reset or its
 start, of the headless session's create (a boxed one's `422 validation-error` for a folder not on
 disk, which a create with a folder to write first meets again for 60 s, [`chats.md`](chats.md), or
-`409 capability-unavailable`), the environment settling other than `stopped` after its stop or
-other than `running` after its bring-up, a wait running out, a `5xx` the controller answers with its
-own problem+json, and a cwd its use lists before the create that is no folder (below). In one
+`409 capability-unavailable`), the environment settling other than `stopped` after its stop or other
+than `running` after its bring-up, a wait running out, a `5xx` the controller answers with its own
+problem+json, and a cwd its use lists before the create that is no folder (below). In one
 transaction: the `server` record `{"type": "start-failed", "reason": <reason>}` in no Turn, its
 reason the use's (`start_reason`): the start's own sentence, `error`, but for a chat on no
 project's, the controller's words alone, the environment start's reason or a refusal's title, empty
-where the controller gave none ([`standalone-chats.md`](standalone-chats.md#the-close)); the Turn
-it sends ended, the Session `failed` with `error`, its current line cleared, its slot given back,
-and its environment, when it has one, handed to the shutdown timer: armed, so that the claim's stop
-stops an environment Pilot started for it, one whose reset was still to make claimed first, so that
-it is stopped too. The log says `Session <id> failed to start: <error>`. A Turn whose send fails fails
-the Session the same way, with its Turn's `send-failed` record (below) instead of a `start-failed`
-one. Nothing is retried but by a Resume. A job's failed start, its first turn's or a
-continuation's, ends its run once that commits, on the loop `start:start-failed:<session id>`:
-a pre-ruling pass's end, which places the debrief's notice of the run it followed and puts the
-questions it asked to the writer ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice),
+where the controller gave none ([`standalone-chats.md`](standalone-chats.md#the-close)); the Turn it
+sends ended, the Session `failed` with `error`, its current line cleared, its slot given back, and
+its environment, when it has one, handed to the shutdown timer: armed where it has no deadline, so
+that the claim's stop stops an environment Pilot started for it, one whose reset was still to make
+claimed first, so that it is stopped too. The log says `Session <id> failed to start: <error>`. A
+Turn whose send fails fails the Session the same way, with its Turn's `send-failed` record (below)
+instead of a `start-failed` one. Nothing is retried but by a Resume. A job's failed start, its first
+turn's or a continuation's, ends its run once that commits, on the loop `start:start-failed:<session
+id>`: a pre-ruling pass's end, which places the debrief's notice of the run it followed and puts the
+questions it asked to the writer
+([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice),
 [`round-trip.md`](round-trip.md)). A chat on no project's failed start closes its run in the
 failure's own transaction, and one that found its chat's folder missing binds its chat back to the
 environment it ran in before ([`standalone-chats.md`](standalone-chats.md#a-chats-environment)).
@@ -628,9 +640,9 @@ takes it, and nothing resets or deletes it (D042, [`controller.md`](controller.m
 
 - **With a conversation to continue**, its start loop sends the Turn to the controller session it
   has; one that is gone, ended, its name holding another conversation, or whose environment is not
-  running (`404`, `409 conflict`) is given up first, with a `session-gone` record, and the start goes on from the environment's start, one in
-  `error` among them, and a create resuming the conversation. Its environment is never reset, so the
-  conversation carries on in the tree as the session left it.
+  running (`404`, `409 conflict`) is given up first (the start loop, above), and the start goes on
+  from the environment's start, one in `error` among them, and a create resuming the conversation.
+  Its environment is never reset, so the conversation carries on in the tree as the session left it.
 - **With none**, a start that failed before its first line or a held start stopped before it took
   an environment, it is a fresh start: in a headless session of its own, its controller session
   cleared, in its environment taken back, its claim cleared in the Resume's transaction, so that its
@@ -709,17 +721,20 @@ A Hold (`holds`, [`record.md`](record.md)) is a period in which Pilot kept one S
 for one reason outside it, of that reason's Hold Kind: the gate's reasons, one to one, `week_halt`,
 `five_hour_halt`, `pause`, `store_update`, `outage`, `slot`, `queue` and `conversation`, a job
 waiting behind its project's job before it and a work item waiting for the other run on its
-conversation among them (D230). A pause that holds three Sessions is three Holds. Nothing reads a
-Hold to decide anything: the gate and the nudges decide from what they read themselves, and a held
-line reads the gate's reason at display.
+conversation among them (D230). A pause that holds three Sessions is three Holds. The gate and the
+nudges decide from what they read themselves, never from a Hold, and a held line reads the gate's
+reason at display. A held start's open Hold decides one thing, whether its environment is kept up for
+it: under `week_halt`, `five_hour_halt` and `pause` it is not, and under any other kind it is
+([`controller.md`](controller.md#kept-up-for-a-held-start)).
 
 `turn_hold(db, session, held, at)` (`holds.py`) is its one writer, under the Session's lock, in the
 transaction that moves the Session, reads the gate for it or reads what keeps it at rest: it keeps
 an open Hold of the reason's kind, ends one of another kind and starts the next at the same
-instant, starts one where none is open, and with no reason ends the open one. A Session has one
-Hold open at a time, whatever writes at once (`uq_holds_open_session_id`), and a Hold never ends
-before it started: an instant read before the lock, or by another process's clock, is moved up to
-its start.
+instant, starts one where none is open, and with no reason ends the open one; and it returns the kind
+that stood before, by which a start's environment is handed to the shutdown timer or taken back. A
+Session has one Hold open at a time, whatever writes at once (`uq_holds_open_session_id`), and a Hold
+never ends before it started: an instant read before the lock, or by another process's clock, is
+moved up to its start.
 
 - **A held start.** A start the gate holds, `start_work`'s, a brain session's, a run's
   continuation's and a clarification run's, a Resume's and a nudge's, opens a Hold of the gate's
