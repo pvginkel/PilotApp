@@ -506,6 +506,13 @@ class VerbsLayer(StateLayer):
         }
 
     @validate_call
+    def session_prompts(self, env_id: str, name: str) -> list[str]:
+        """The messages the session was sent, in order, so that a check tells
+        the session its own message began from others made beside it."""
+        with self._changed:
+            return list(self._session(env_id, name).prompts)
+
+    @validate_call
     def busy(self, env_id: str, name: str) -> None:
         """A turn is in flight: a send is `409 session-busy`. The previous
         turn's result is no longer held, as after a send."""

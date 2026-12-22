@@ -236,6 +236,12 @@ export class Controller {
     return (await this.sessionViews(envId)).map((session) => session.name);
   }
 
+  /** The messages the session was sent, in order. */
+  async prompts(envId: string, session: string): Promise<string[]> {
+    const response = await this.verb('session-prompts', { env_id: envId, name: session }, 200);
+    return (await response.json()) as string[];
+  }
+
   /**
    * An environment of the fleet, not one Pilot created, running unless `status` says otherwise,
    * named `name` or by no name, and managed by the client `managedBy` or by none: a `state` frame

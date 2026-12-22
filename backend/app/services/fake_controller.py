@@ -295,6 +295,7 @@ class FakeController(SessionRoutesLayer):
             "file-text": self.file_text,
             "remove-file": self.remove_file,
             "session-env": self.session_env,
+            "session-prompts": self.session_prompts,
             "busy": self.busy,
             "title-session": self.title_session,
             "play": self.play,

@@ -89,14 +89,20 @@ export class StandaloneChats {
     return (await response.json()) as RecordPage;
   }
 
-  /** The chat `data` makes, and the session it starts in `envId`, once it works on its first turn. */
+  /**
+   * The chat `data` makes, and the session it starts in `envId`, once it works on its first turn: the new session whose
+   * first message ends with the chat's words, since another chat's run may make one there meanwhile, as an earlier
+   * spec's chat resumes where a stop of its environment ended its session.
+   */
   private async made(envId: string, data: FirstSend, by: OtherPerson | undefined): Promise<Made> {
     const before = new Set(await this.controller.sessions(envId));
     const chat = by === undefined ? await this.post(data) : await by.startChat(data);
+    const began = async (name: string) => (await this.controller.prompts(envId, name))[0]?.endsWith(data.words) === true;
     let session = '';
     await expect
       .poll(async () => {
-        session = (await this.controller.sessions(envId)).find((name) => !before.has(name)) ?? '';
+        session = '';
+        for (const name of await this.controller.sessions(envId)) if (!before.has(name) && (await began(name))) session = name;
         return session;
       })
       .not.toBe('');

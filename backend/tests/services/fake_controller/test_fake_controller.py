@@ -83,6 +83,7 @@ class TestFakeController:
             "file-text",
             "remove-file",
             "session-env",
+            "session-prompts",
             "busy",
             "title-session",
             "play",
@@ -392,6 +393,37 @@ class TestFakeController:
         assert (none.status_code, none.get_json()) == (200, {})
         assert unknown.status_code == 404
         assert unknown.get_json()["type"] == "not-found"
+
+    def test_a_sessions_prompts_are_handed_in_the_order_it_was_sent_them(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+        http.post("/environments/env-1/sessions/headless", headers=BEARER)
+        for message in ("Check the badge.", "And then\nthe header."):
+            http.post(
+                "/environments/env-1/sessions/headless/claude-1/messages",
+                json={"message": message},
+                headers=BEARER,
+            )
+            fake.finish("env-1", "claude-1")
+
+        sent = http.post(
+            "/fake/session-prompts", json={"env_id": "env-1", "name": "claude-1"}
+        )
+        none = http.post(
+            "/fake/session-prompts", json={"env_id": "env-1", "name": "claude-2"}
+        )
+        unknown = http.post(
+            "/fake/session-prompts", json={"env_id": "env-1", "name": "claude-3"}
+        )
+
+        assert (sent.status_code, sent.get_json()) == (
+            200,
+            ["Check the badge.", "And then\nthe header."],
+        )
+        assert (none.status_code, none.get_json()) == (200, [])
+        assert unknown.status_code == 404
 
     def test_create_refuses_an_env_name_of_the_environments_own(
         self, fake: FakeController, http: Client
