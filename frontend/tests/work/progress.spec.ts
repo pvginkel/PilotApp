@@ -322,8 +322,8 @@ test.describe('Its popover', () => {
     await expect(item.steps.root).toHaveCount(0);
     await item.progress.click();
     await expect(item.steps.root).toBeVisible();
-    // A press in the timeline's corner, outside the card.
-    await timeline.root.click({ position: { x: 4, y: 4 } });
+    // A press in the timeline's corner, outside the card, clear of the list divider over its left edge.
+    await timeline.root.click({ position: { x: 24, y: 4 } });
     await expect(item.steps.root).toHaveCount(0);
 
     await item.progress.click();
