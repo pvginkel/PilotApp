@@ -1,4 +1,4 @@
-"""The fake controller's own surface over HTTP (design 2 §12): the environments' list, create, cap, reset, rename and delete."""
+"""The fake controller's own surface over HTTP (design 2 §12): the environments' list, create, cap, reset, rename and delete, and their editors."""
 
 import pytest
 from werkzeug.test import Client
@@ -6,6 +6,8 @@ from werkzeug.test import Client
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
 from tests.services.fake_controller.support import BEARER, _create, _state
+
+TOKEN_ROUTE = "/environments/env-1/editor/token"
 
 
 class TestFakeController:
@@ -443,6 +445,153 @@ class TestFakeController:
         assert gone == b'event: gone\ndata: {"envId":"env-1"}\n\n'
         assert (again.status_code, again.get_json()["type"]) == (404, "not-found")
         assert listing == []
+
+    # -- An environment's editor and its token ---------------------------------
+
+    def test_a_running_environments_editor_is_what_a_test_sets(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        before = _editor(http)
+
+        answered = http.post(
+            "/fake/set-editor",
+            json={
+                "env_id": "env-1",
+                "address": "127.0.0.1:40001",
+                "opens": "/work/Example/Example.code-workspace",
+                "token": "an-editor-token",
+            },
+        )
+
+        assert before == _no_editor("env-1")
+        assert answered.status_code == 204
+        assert _editor(http) == {
+            "state": "running",
+            "address": "127.0.0.1:40001",
+            "basePath": "/code/env-1",
+            "opens": "/work/Example/Example.code-workspace",
+        }
+        token = http.get(TOKEN_ROUTE, headers=BEARER)
+        assert (token.status_code, token.get_json()) == (
+            200,
+            {"token": "an-editor-token"},
+        )
+
+    def test_a_running_editor_given_nothing_has_an_address_a_folder_and_a_token(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+
+        fake.set_editor("env-1")
+
+        editor = _editor(http)
+        assert (editor["state"], editor["opens"]) == ("running", "/work/Example")
+        assert editor["address"]
+        token = http.get(TOKEN_ROUTE, headers=BEARER).get_json()["token"]
+        assert token and token == fake.environment("env-1").editor_token
+
+    def test_a_change_of_the_editor_is_announced_without_its_token(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        stream = http.get("/stream", headers=BEARER, buffered=False)
+        frames = iter(stream.response)
+        assert next(frames) == b""
+        assert next(frames).startswith(b"event: usage\n")
+        next(frames)
+
+        fake.set_editor("env-1", token="an-editor-token")
+        published = next(frames)
+        fake.close()
+        stream.close()
+
+        capabilities = _state(published)["capabilities"]
+        assert isinstance(capabilities, dict)
+        assert capabilities["editor"]["state"] == "running"
+        assert b"an-editor-token" not in published
+        read = http.get("/environments/env-1", headers=BEARER)
+        assert b"an-editor-token" not in read.data
+
+    @pytest.mark.parametrize("op", ["stop", "kill", "restart"])
+    def test_an_op_that_ends_the_pod_takes_the_editor_down_and_keeps_its_token(
+        self, fake: FakeController, http: Client, op: str
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.set_editor("env-1", token="an-editor-token")
+
+        http.post(f"/environments/env-1/{op}", headers=BEARER)
+        down = _editor(http)
+        http.post("/environments/env-1/start", headers=BEARER)
+
+        assert down == _no_editor("env-1")
+        assert _editor(http) == _no_editor("env-1")
+        token = http.get(TOKEN_ROUTE, headers=BEARER)
+        assert token.get_json() == {"token": "an-editor-token"}
+
+    def test_a_reset_gives_the_editor_a_new_token(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.set_editor("env-1", token="an-editor-token")
+        http.post("/environments/env-1/stop", headers=BEARER)
+
+        http.post("/environments/env-1/reset", headers=BEARER)
+
+        renewed = http.get(TOKEN_ROUTE, headers=BEARER).get_json()["token"]
+        assert renewed and renewed != "an-editor-token"
+        fake.set_editor("env-1")
+        assert http.get(TOKEN_ROUTE, headers=BEARER).get_json() == {"token": renewed}
+
+    def test_the_token_is_refused_in_the_controllers_order(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        unknown = http.get(TOKEN_ROUTE, headers=BEARER)
+        fake.add_environment("env-1", status="running")
+        fake.set_editor("env-1", "starting")
+        no_token_yet = http.get(TOKEN_ROUTE, headers=BEARER)
+        fake.unreachable("env-1")
+        unreachable = http.get(TOKEN_ROUTE, headers=BEARER)
+        fake.set_status("env-1", "stopped")
+        stopped = http.get(TOKEN_ROUTE, headers=BEARER)
+        no_bearer = http.get(TOKEN_ROUTE)
+
+        assert [
+            (refused.status_code, refused.get_json()["type"])
+            for refused in (unknown, no_token_yet, unreachable, stopped, no_bearer)
+        ] == [
+            (404, "not-found"),
+            (409, "capability-unavailable"),
+            (502, "worker-unreachable"),
+            (409, "conflict"),
+            (401, "unauthenticated"),
+        ]
+
+    def test_an_environment_with_no_pod_takes_no_editor(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1")
+
+        refused = http.post("/fake/set-editor", json={"env_id": "env-1"})
+
+        assert (refused.status_code, refused.get_json()["type"]) == (409, "conflict")
+        assert _editor(http) == _no_editor("env-1")
+
+
+def _no_editor(env_id: str) -> dict[str, object]:
+    return {
+        "state": "none",
+        "address": None,
+        "basePath": f"/code/{env_id}",
+        "opens": None,
+    }
+
+
+def _editor(http: Client) -> dict[str, object]:
+    """The editor of ``env-1``, as its read gives it."""
+    environment = http.get("/environments/env-1", headers=BEARER).get_json()
+    editor: dict[str, object] = environment["capabilities"]["editor"]
+    return editor
 
 
 def _listing(http: Client) -> list[dict[str, object]]:

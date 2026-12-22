@@ -95,7 +95,15 @@ class TestScope:
                 "status": "stopped",
                 "mode": "normal",
                 "setupRunning": False,
-                "capabilities": {"capacityExempt": {"enabled": True}},
+                "capabilities": {
+                    "capacityExempt": {"enabled": True},
+                    "editor": {
+                        "state": "none",
+                        "address": None,
+                        "basePath": "/code/env-9c41",
+                        "opens": None,
+                    },
+                },
                 "lastEnvActivity": None,
             }
         )

@@ -1,10 +1,11 @@
 """The fake controller's routes on environments: their list, their create, read
-and ops, their image drift and their files, the timers and the repositories
-(`FakeController`)."""
+and ops, their image drift, their editor's token and their files, the timers
+and the repositories (`FakeController`)."""
 
 from __future__ import annotations
 
 import hashlib
+import secrets
 from typing import Any, get_args
 
 from werkzeug.wrappers import Request, Response
@@ -145,8 +146,8 @@ class EnvironmentRoutesLayer(VerbsLayer):
         return _json(body, 202)
 
     def _reset_environment(self, request: Request, env_id: str) -> Response:
-        """A stopped environment's folder cleared and its bring-up run again,
-        ending in a running pod as a start does."""
+        """A stopped environment's folder cleared, its editor's token with it,
+        and its bring-up run again, ending in a running pod as a start does."""
         with self._changed:
             environment = self._environment(env_id)
             if environment.status != "stopped":
@@ -159,6 +160,7 @@ class EnvironmentRoutesLayer(VerbsLayer):
                 raise self._admission_blocked()
             environment.resets += 1
             environment.files.clear()
+            environment.editor_token = secrets.token_hex(32)
             body = self._bring_up(environment)
         return _json(body, 202)
 
@@ -279,6 +281,18 @@ class EnvironmentRoutesLayer(VerbsLayer):
                 "unchecked": list(environment.unchecked) if pod else [],
             }
         return _json(drift)
+
+    def _editor_token(self, request: Request, env_id: str) -> Response:
+        """The token the editor's gate checks, behind the worker's gate."""
+        with self._changed:
+            token = self._gate(env_id).editor_token
+        if token is None:
+            raise FakeControllerProblem(
+                409,
+                "capability-unavailable",
+                "the environment's editor holds no token yet",
+            )
+        return _json({"token": token})
 
     def _list_timers(self, request: Request) -> Response:
         with self._changed:

@@ -21,7 +21,9 @@ setup's steps and its ports as a test sets them, each bring-up clearing its issu
 and a stop or a kill its errors; it kills an environment from any status; it answers the
 folders a session may launch in, which the controller reads itself in every status, and the
 repositories, the recent ones and those a search matches, a create putting its own first among
-the recent ones, and holds a search's answer or a folder read's while a test holds it.
+the recent ones, and holds a search's answer or a folder read's while a test holds it. It
+serves an environment's editor as a test sets it, on every read of the environment, and the
+editor's token on its own route, which a stop keeps and a reset replaces.
 
 A test drives it through its verbs, `VerbsLayer`'s public methods: in process under
 pytest, and over HTTP as `POST /fake/<verb>`, the verb's name hyphenated and its
@@ -49,7 +51,9 @@ create and the reset answer at once, taking no `wait`; a restart goes from
 stop's and a delete's teardown end as they are answered, the pod gone with them;
 the node's cap is set as the slots held at a test's word, and one environment's
 bring-up may be refused whatever the count; a timer is a run a test names, with
-no schedule. An environment's `/work` holds files alone, with no link, shared
+no schedule; an environment's editor is `none` until a test sets it, and again
+once the environment leaves `running`, and a reset's new token is there as the
+reset is answered. An environment's `/work` holds files alone, with no link, shared
 repo or mode, a folder there while a file is under it, and its path is
 normalised before it is checked; a write takes no `expectedSha256`, and a
 write or a delete is refused while the environment reads `provisioning` or
@@ -128,6 +132,11 @@ _ROUTES = Map(
         Rule(
             "/environments/<env_id>/image-drift",
             endpoint="image_drift",
+            methods=["GET"],
+        ),
+        Rule(
+            "/environments/<env_id>/editor/token",
+            endpoint="editor_token",
             methods=["GET"],
         ),
         Rule(
@@ -238,6 +247,7 @@ class FakeController(SessionRoutesLayer):
             "kill": self._kill,
             "restart_environment": self._restart_environment,
             "image_drift": self._image_drift,
+            "editor_token": self._editor_token,
             "reset_environment": self._reset_environment,
             "rename": self._rename,
             "read_file": self._read_file,
@@ -267,6 +277,7 @@ class FakeController(SessionRoutesLayer):
             "set-reason": self.set_reason,
             "add-issue": self.add_issue,
             "set-ports": self.set_ports,
+            "set-editor": self.set_editor,
             "set-folders": self.set_folders,
             "repositories": self.repositories,
             "recent-repositories": self.recent_repositories,

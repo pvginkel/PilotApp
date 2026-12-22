@@ -243,7 +243,8 @@ class StateLayer:
     def _set_status(
         self, environment: FakeEnvironment, status: EnvironmentStatus
     ) -> None:
-        """A stopped environment has no pod, and one leaving `stopped` a new one."""
+        """A stopped environment has no pod, and one leaving `stopped` a new
+        one. One that leaves `running` loses its sessions and its editor."""
         if status == "stopped":
             environment.pod_started_at = None
             environment.stale, environment.unchecked = [], []
@@ -253,6 +254,7 @@ class StateLayer:
         if status not in _BRINGING_UP:
             environment.reason = None
         if status != "running":
+            environment.editor_state = "none"
             self._sweep(environment)
         self._publish(self._state_frame(environment))
 

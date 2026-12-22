@@ -201,7 +201,7 @@ class TestFakeController:
         state, exempt, sessions = (frame.decode() for frame in published)
         assert state.startswith("event: state\ndata: ")
         environment = json.loads(exempt.removeprefix("event: state\ndata: "))
-        assert environment["capabilities"] == {"capacityExempt": {"enabled": True}}
+        assert environment["capabilities"]["capacityExempt"] == {"enabled": True}
         assert sessions == seed.decode()
 
     # -- The subscription's usage ---------------------------------------------

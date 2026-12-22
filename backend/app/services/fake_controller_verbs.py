@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
@@ -26,6 +27,10 @@ from app.services.fake_controller_records import (
     _utc_second,
 )
 from app.services.fake_controller_state import FinishOutcome, StateLayer, Unanswered
+
+_EDITOR_ADDRESS = "192.0.2.10:44558"
+"""The address of a running editor given none, on KubeCoder's port of its gate:
+one kept for documentation, where nothing answers."""
 
 _RECENT_CAP = 10
 """The most repositories the controller's recent ones hold."""
@@ -181,6 +186,39 @@ class VerbsLayer(StateLayer):
             environment = self._environment(env_id)
             environment.ports = list(ports or [])
             environment.services = list(services or [])
+            self._publish(self._state_frame(environment))
+
+    @validate_call
+    def set_editor(
+        self,
+        env_id: str,
+        state: str = "running",
+        address: str | None = None,
+        opens: str | None = None,
+        token: str | None = None,
+    ) -> None:
+        """The environment's editor, in a pod it has: its `state`, `none`,
+        `starting`, `running`, `failed` or one Pilot may not know, and, while
+        it is `running`, its `address`, an invented one where none is given,
+        and the path it `opens`, its own repository's folder where none is
+        given. `token` is the one its gate checks, kept through every state,
+        stop and start until a reset gives another; with none given it keeps
+        the one it holds, and one `running` that holds none gets one. It is
+        `none` once the environment leaves `running`, until this verb sets it
+        again. A `state` frame announces it."""
+        with self._changed:
+            environment = self._environment(env_id)
+            if environment.pod_started_at is None:
+                raise FakeControllerProblem(
+                    409, "conflict", f"{env_id} has no pod for an editor to run in"
+                )
+            environment.editor_state = state
+            environment.editor_address = address or _EDITOR_ADDRESS
+            environment.editor_opens = opens or f"{_WORK}/{environment.own_folder}"
+            if token is not None:
+                environment.editor_token = token
+            elif state == "running" and environment.editor_token is None:
+                environment.editor_token = secrets.token_hex(32)
             self._publish(self._state_frame(environment))
 
     @validate_call
