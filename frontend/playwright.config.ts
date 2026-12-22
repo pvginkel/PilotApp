@@ -20,7 +20,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: flakes.retries,
   failOnFlakyTests: flakes.failOnFlakyTests,
-  workers: 2,
+  // A plain run, a targeted one, is on one worker and takes no test suite lock
+  // (tests/support/test-suite-lock.ts). A whole run gives its own count: the test verb's
+  // --workers=4, and CI's PLAYWRIGHT_WORKERS, which run-suite passes on.
+  workers: 1,
   // Exclude @slow tests by default unless INCLUDE_SLOW_TESTS=true
   grep: process.env.INCLUDE_SLOW_TESTS ? undefined : /^(?!.*@slow)/,
   reporter: [
