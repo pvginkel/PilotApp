@@ -14,6 +14,7 @@ from app.database import scoped_session
 from app.models import (
     Document,
     Environment,
+    Hold,
     Item,
     Project,
     StandaloneChat,
@@ -23,6 +24,7 @@ from app.models import (
 from app.models import Session as AgentSession
 from app.models.reference import (
     EnvironmentUse,
+    HoldKind,
     ModelFamily,
     ReasoningEffort,
     SessionState,
@@ -137,6 +139,68 @@ def chat_run(db: Session, state: SessionState, env_id: str = ENV) -> AgentSessio
         )
     )
     db.flush()
+    return run
+
+
+WAITS = (HoldKind.SLOT, HoldKind.OUTAGE, HoldKind.CONVERSATION)
+"""The Hold Kinds of a held work item whose environment waits for it."""
+
+LETS_GO = (HoldKind.PAUSE, HoldKind.WEEK_HALT, HoldKind.FIVE_HOUR_HALT)
+"""The Hold Kinds of a held work item that keeps no environment up."""
+
+
+def held_for(db: Session, run: AgentSession, kind: HoldKind | None) -> None:
+    """The Session `held` for the reason of `kind`, its Hold of it open and
+    one of another kind ended; with None, stopped, its Hold ended."""
+    now = datetime.now(UTC)
+    for standing in db.scalars(
+        select(Hold).where(Hold.session_id == run.id, Hold.ended_at.is_(None))
+    ):
+        standing.ended_at = now
+    db.flush()
+    if kind is None:
+        run.state_code = SessionState.STOPPED
+    else:
+        run.state_code = SessionState.HELD
+        db.add(Hold(session_id=run.id, kind_code=kind, started_at=now))
+    db.flush()
+
+
+def held_start(
+    db: Session, project: Project, kind: HoldKind, env_id: str = ENV
+) -> AgentSession:
+    """A work Session of `project` held in the environment for the reason of
+    `kind`."""
+    run = agent_session(db, project, SessionState.HELD, env_id)
+    held_for(db, run, kind)
+    return run
+
+
+def new_work(
+    db: Session,
+    container: ServiceContainer,
+    project: Project,
+    kind: HoldKind | None,
+    *,
+    repo: str = REPO,
+) -> AgentSession:
+    """A work item of `project` placed by the repository `repo`, with no
+    environment yet: held for the reason of `kind`, or with None `starting`,
+    as the gate's release leaves it until its take."""
+    run = AgentSession(
+        project_id=project.id,
+        kind_code="work",
+        cwd="/work/Example",
+        token_hash=uuid.uuid4().hex,
+        state_code=SessionState.STARTING,
+    )
+    db.add(run)
+    db.flush()
+    container.record_service().place_work(
+        project, run, "Renaming the badge", None, repo=repo, brief="Rename it."
+    )
+    if kind is not None:
+        held_for(db, run, kind)
     return run
 
 

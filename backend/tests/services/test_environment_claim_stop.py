@@ -3,7 +3,7 @@ claim (design 2 §13.3; design 6 decision 5; F88.1, F171.4; DB 233).
 
 The rules that protect the most: an environment Pilot did not start is never
 stopped, nor one running a pod other than the one Pilot's start brought up, nor
-an exempt one, nor one where a Session runs or starts, nor the store
+one where a Session runs or starts, nor the store
 (`test_..._is_never_stopped`), nor one someone is in now
 (`test_one_someone_is_in_now_is_left_for_a_later_round`)."""
 
@@ -401,7 +401,7 @@ class TestClaimStop:
         assert _stops(fake_controller) == []
         assert fake_controller.environment(ENV).status == "running"
 
-    def test_an_exempt_environment_is_never_stopped(
+    def test_an_exempt_environment_pilot_started_is_stopped(
         self,
         claims: ClaimStop,
         environments: EnvironmentService,
@@ -413,15 +413,16 @@ class TestClaimStop:
             ENV, ClaimedStart(environments)
         )  # answered 202: Pilot started it
         row = environment_row(session)
-        assert row is not None and row.server_started_at is not None
-        assert row.stop_due_at is None
+        assert row is not None and row.exempt
+        # Armed at its settle, as any other (P-547; F88.1).
+        assert row.stop_due_at is not None
         row.stop_due_at = past_due()
         session.flush()
 
         claims.run(session)
 
-        assert _stops(fake_controller) == []
-        assert fake_controller.environment(ENV).status == "running"
+        assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
+        assert claim_of(environment_row(session)) == NO_CLAIM
 
     @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
     def test_an_environment_where_a_session_runs_is_never_stopped(
@@ -495,8 +496,9 @@ class TestClaimStop:
 
         claims.run(session)
 
-        assert _armed_around(environment_row(session), before)
-        for env_id in ("env-busy", "env-exempt", "env-not-pilots", store.id):
+        for env_id in (ENV, "env-exempt"):
+            assert _armed_around(environment_row(session, env_id), before), env_id
+        for env_id in ("env-busy", "env-not-pilots", store.id):
             row = environment_row(session, env_id)
             assert row is not None and row.stop_due_at is None, env_id
         assert fake_controller.calls == []

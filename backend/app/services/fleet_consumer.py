@@ -238,14 +238,10 @@ def _unknown_status(environment: ReportedEnvironment) -> None:
 
 def _report(db: Session, environment: ReportedEnvironment, seen_at: datetime) -> None:
     """Update the environment's row, if Pilot has one, from the controller's
-    report; an update holds the row's lock. An exempt environment is never
-    armed (DB Environment `stop_due_at`)."""
-    values = reported_columns(environment, seen_at)
-    if environment.exempt:
-        values["stop_due_at"] = None
+    report; an update holds the row's lock."""
     db.execute(
         update(Environment)
         .where(Environment.id == environment.env_id)
-        .values(**values)
+        .values(**reported_columns(environment, seen_at))
         .execution_options(synchronize_session=False)
     )

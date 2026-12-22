@@ -116,34 +116,23 @@ class TestEnsureEnvironment:
         assert held.server_started_at == claimed
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
 
-    def test_an_exempt_one_no_report_had_reached_loses_its_deadline(
+    @pytest.mark.parametrize("exempt", [False, True])
+    def test_one_no_report_had_reached_keeps_its_deadline(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
-    ) -> None:
-        _unreported(session, stop_due_at=datetime.now(UTC) + STOP_AFTER)
-        fake_controller.add_environment(ENV, status="running", exempt=True)
-
-        environments.ensure_environment(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and row.exempt and row.stop_due_at is None
-
-    def test_one_not_exempt_keeps_its_deadline(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
+        exempt: bool,
     ) -> None:
         due = datetime.now(UTC) + STOP_AFTER
         _unreported(session, stop_due_at=due)
-        fake_controller.add_environment(ENV, status="running")
+        fake_controller.add_environment(ENV, status="running", exempt=exempt)
 
         environments.ensure_environment(session, ENV)
 
         row = environment_row(session)
-        assert row is not None and row.stop_due_at == due
+        assert row is not None
+        assert (row.exempt, row.stop_due_at) == (exempt, due)
 
     def test_a_reported_row_is_not_asked_about_again(
         self,

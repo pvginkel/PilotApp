@@ -37,11 +37,10 @@ as it stands when it leaves the queue or the pause (F59), as its first Turn,
 its Work's switch the one that brief states (F54.7).
 Its environment is the store as it stands when its start takes one
 (`EnvironmentStore`): its row made on Pilot's first touch, then started
-(`EnvironmentService.start`); the store is exempt, so no timer of Pilot's stops
-it. Its create is boxed (`scoped_create`), and a
-`422` while its project's folder is not yet on disk is made again for a bounded
-time (`FOLDER_WAIT_SECONDS`), then fails the start with the controller's title
-(TD §4.2; F125).
+(`EnvironmentService.start`); no timer of Pilot's stops the store. Its create
+is boxed (`scoped_create`), and a `422` while its project's folder is not yet
+on disk is made again for a bounded time (`FOLDER_WAIT_SECONDS`), then fails
+the start with the controller's title (TD §4.2; F125).
 
 A start that meets a call the controller does not answer goes back to `held`
 with its rows as they stand, the outage on (DB 230). Every other failure of the
@@ -66,7 +65,10 @@ outage holds.
 Each period a Session's start is `held` is a Hold, of the kind of the gate's
 reason (`holds`; DB 360 to 362): opened in the transaction that writes the
 Session `held`, turned where the release reads another reason for it, and
-ended as it leaves `held`, let go, stopped or withdrawn. A project's pause
+ended as it leaves `held`, let go, stopped or withdrawn. The environment a
+held start will take is kept up for it, its own or a free one of its
+repository, but under a pause or a usage halt, when it goes by the shutdown
+timer (`environment_free`; F171.1). A project's pause
 and a Store Update's start ask for the release too, which moves no Session
 on and turns the Holds of those it reads.
 

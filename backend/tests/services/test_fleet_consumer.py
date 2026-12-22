@@ -393,7 +393,7 @@ class TestFleetConsumer:
         assert columns is not None
         assert {column: columns[column] for column in claim} == claim
 
-    def test_an_exempt_environment_has_no_deadline(
+    def test_a_report_of_the_exemption_clears_no_deadline(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
@@ -403,6 +403,7 @@ class TestFleetConsumer:
         container = committed_app.container
         fake_controller.add_environment("env-a", status="running")
         started = datetime.now(UTC) - timedelta(hours=1)
+        due = datetime.now(UTC) + timedelta(minutes=5)
         _add(
             container,
             Environment(
@@ -410,16 +411,15 @@ class TestFleetConsumer:
                 name="Alpha",
                 exempt=False,
                 server_started_at=started,
-                stop_due_at=datetime.now(UTC) + timedelta(minutes=5),
+                stop_due_at=due,
             ),
         )
         consume()
-        assert _column(container, "env-a", "stop_due_at") is not None
 
         fake_controller.set_exempt("env-a", True)
 
         wait_until(lambda: _column(container, "env-a", "exempt"), "exempt")
-        assert _column(container, "env-a", "stop_due_at") is None
+        assert _column(container, "env-a", "stop_due_at") == due
         assert _column(container, "env-a", "server_started_at") == started
 
     def test_a_gone_frame_marks_the_row_gone(

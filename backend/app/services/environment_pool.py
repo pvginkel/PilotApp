@@ -4,38 +4,41 @@ DB 239 to 242).
 
 An environment of the pool is one of Pilot's own of use `pool` (DB 643, 644);
 its bring-up, its claim, its reset and its stop are the core's
-(`EnvironmentService`). It is free while it is neither gone nor deleting and
-no Session there is `running`, `starting` or `held`, nor an open work item's
-`stopped` or `failed`, which may resume (DB 240, as slice 020's refinement D1
-rules it; a done one's holds it no more, DB 347), nor `idle` an open work item
-owed its nudge (DB 232), nor is a document a run registered there still open:
-derived wherever it is read, no column. A start takes a free one of its Work's
-repository, renamed after the taking Project. A start on a new conversation
-runs in a tree made anew: a created one as it is, any other reset, its reset's
-`202` taking the claim as a start's does. The delete timer's tick clears the
-name of one that has become free and sets its `delete_due_at`, both or
+(`EnvironmentService`). Which are free, and in what order a start takes them,
+is `environment_free`'s. A start takes a free one of its Work's repository,
+renamed after the taking Project. A start on a new conversation runs in a tree
+made anew: a created one as it is, any other reset, its reset's `202` taking
+the claim as a start's does. The delete timer's tick clears the name of one
+that has become free and sets its `delete_due_at`, both or
 neither, and deletes it once that has passed with it still free, its row kept
 `gone`. Nothing that is not the pool's is taken, renamed, freed or deleted
 (DB 239).
 """
 
 import logging
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ColumnElement, and_, exists, or_, select
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy import exists, select
+from sqlalchemy.orm import Session
 
 from app.database import scoped_session
-from app.models import Document, Environment, Item
-from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, SessionState
+from app.models import Environment
+from app.models.reference import EnvironmentUse
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import (
     ControllerEnvironment,
     ControllerProblem,
     ControllerProblemType,
+)
+from app.services.environment_free import (
+    awaited_by_new_work,
+    free,
+    freedom,
+    take_order,
+    takeable,
 )
 from app.services.environment_service import (
     GONE,
@@ -54,17 +57,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 DELETE_TIMER = "environment-delete"
-
-_UNDER_WAY_STATES = (
-    SessionState.RUNNING,
-    SessionState.STARTING,
-    SessionState.HELD,
-)
-"""The states of a Session that holds its environment whatever its item: it
-is under way there."""
-_RESUMABLE_STATES = (SessionState.STOPPED, SessionState.FAILED)
-"""The states of a Session that holds its environment while its work item is
-open: it may resume there (refinement D1; DB 347)."""
 
 
 class EnvironmentPool:
@@ -91,19 +83,20 @@ class EnvironmentPool:
         """
         self._container = container
         self._environments = environment_service
-        self._claimed = ClaimedStart(environment_service)
         self._delete_after = timedelta(seconds=delete_after_seconds)
         supervisor.register_timer(
             DELETE_TIMER, self.run_delete_timer, needs_controller=True
         )
 
-    def create(self, repo: str, slug: str | None) -> ControllerEnvironment:
-        """Create an environment of the pool from `repo`, `owner/Name`, as the
+    def create(
+        self, repo: str, slug: str | None, session_id: uuid.UUID
+    ) -> ControllerEnvironment:
+        """Create an environment of the pool from `repo`, `owner/Name`, for the
+        start of the Session `session_id`, whose take found none, as the
         core's create makes it for the claim's use (`EnvironmentService.create`,
-        `ClaimedStart`): named `slug`, or
-        on a `409 name-conflict` the first of `slug-2`, `slug-3`, … the fleet
-        does not hold, KubeCoder's names being unique across it; with no slug,
-        it has no name.
+        `ClaimedStart`): named `slug`, or on a `409 name-conflict` the first of
+        `slug-2`, `slug-3`, … the fleet does not hold, KubeCoder's names being
+        unique across it; with no slug, it has no name.
 
         Raises:
             ControllerProblem: The controller refused it: `409
@@ -112,11 +105,10 @@ class EnvironmentPool:
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise
         """
+        use = ClaimedStart(self._environments, creating_for=session_id)
         if slug is None:
-            return self._environments.create(repo, None, self._claimed)
-        return _labelled(
-            slug, lambda name: self._environments.create(repo, name, self._claimed)
-        )
+            return self._environments.create(repo, None, use)
+        return _labelled(slug, lambda name: self._environments.create(repo, name, use))
 
     def record_created(
         self, db: Session, created: ControllerEnvironment, repo: str
@@ -129,25 +121,23 @@ class EnvironmentPool:
     def take(self, db: Session, repo: str) -> Environment | None:
         """A free environment of the pool created from `repo`, taken in the
         caller's transaction, which commits it before any controller call: the
-        most recently freed, its row locked, its claim cleared, so that its
-        rows say its bring-up is still to make, and its delete deadline with
-        it. One in `error`, `provisioning` or `starting`, or running outside
-        Pilot's claim, is passed over, and a row another transaction holds
-        skipped. None when no environment is left to take.
+        first in the take's order (`take_order`), its row locked, its claim
+        cleared, so that its rows say its bring-up is still to make, and its
+        delete deadline with it. One in `error`, `provisioning` or `starting`,
+        or running outside Pilot's claim, is passed over, and a row another
+        transaction holds skipped. None when no environment is left to take.
 
         Each candidate's freedom is read again once its row is locked, in a
         statement of its own, so of two starts the later sees the earlier's
         Session there.
         """
         candidates = db.scalars(
-            select(Environment.id)
-            .where(*_takeable(repo))
-            .order_by(Environment.delete_due_at.desc().nulls_first(), Environment.id)
+            select(Environment.id).where(*takeable(repo)).order_by(*take_order())
         ).all()
         for env_id in candidates:
             row = try_lock_environment(db, env_id)
             if row is None or not db.scalar(
-                select(exists().where(Environment.id == env_id, *_takeable(repo)))
+                select(exists().where(Environment.id == env_id, *takeable(repo)))
             ):
                 continue
             end_claim(row)
@@ -211,7 +201,9 @@ class EnvironmentPool:
         """Stop an environment the pool created for a start that moved on
         before taking it, its claim ended: free, it holds no node slot. Free
         from its row's commit, another start may have taken it first: under
-        its row's lock, one no longer free is left to that start.
+        its row's lock, one no longer free is left to that start, and one a
+        waiting work item will take once it runs (`awaited_by_new_work`) is
+        left up, its claim standing for the shutdown timer.
 
         Raises:
             ControllerUnreachable: The controller did not answer
@@ -219,8 +211,11 @@ class EnvironmentPool:
         """
         with scoped_session(self._container) as db:
             row = lock_environment(db, env_id)
-            if not _free(db, row):
+            if not free(db, row):
                 logger.info("Environment %s was taken before its stop", env_id)
+                return
+            if awaited_by_new_work(db, row):
+                logger.info("Environment %s is left up for a waiting start", env_id)
                 return
             self._client().stop_environment(env_id)
             end_claim(row)
@@ -250,12 +245,12 @@ class EnvironmentPool:
 
         freed = db.scalars(
             select(Environment.id)
-            .where(Environment.delete_due_at.is_(None), *_freedom())
+            .where(Environment.delete_due_at.is_(None), *freedom())
             .order_by(Environment.id)
         ).all()
         for env_id in freed:
             row = try_lock_environment(db, env_id)
-            if row is not None and row.delete_due_at is None and _free(db, row):
+            if row is not None and row.delete_due_at is None and free(db, row):
                 self._release(row)
             db.commit()
 
@@ -264,7 +259,7 @@ class EnvironmentPool:
         if row is None or row.delete_due_at is None or row.delete_due_at > now:
             return
         due = row.delete_due_at
-        if _free(db, row):
+        if free(db, row):
             self._client().delete_environment(env_id)
             row.last_state = GONE
             end_claim(row)
@@ -317,86 +312,3 @@ def _labelled(
                 raise
             logger.info("The fleet holds the name %s already", name)
         suffix += 1
-
-
-def _bound(env_id: InstrumentedAttribute[str] | str) -> ColumnElement[bool]:
-    """Whether a Session holds the environment (refinement D1): one under
-    way there, or a work item bound there between its turns."""
-    return or_(
-        exists().where(under_way_there(env_id)),
-        exists().where(resumable_there(env_id)),
-        exists().where(open_document_there(env_id)),
-    )
-
-
-def under_way_there(env_id: InstrumentedAttribute[str] | str) -> ColumnElement[bool]:
-    """Whether a Session is under way in the environment, whatever its item:
-    `running`, `starting` or `held` there."""
-    return and_(
-        AgentSession.environment_id == env_id,
-        AgentSession.state_code.in_(_UNDER_WAY_STATES),
-    )
-
-
-def resumable_there(env_id: InstrumentedAttribute[str] | str) -> ColumnElement[bool]:
-    """Whether a Session and the Item of its id are an open work item's run
-    in the environment that is bound there between its turns: stopped or
-    failed, which may resume there, or owed its nudge, which goes on there
-    (DB 232), a done one's holding it no more, closed for good or by Finish
-    (DB 347)."""
-    return and_(
-        AgentSession.environment_id == env_id,
-        or_(
-            AgentSession.state_code.in_(_RESUMABLE_STATES),
-            AgentSession.nudge_owed_at.is_not(None),
-        ),
-        Item.id == AgentSession.id,
-        Item.done_at.is_(None),
-    )
-
-
-def open_document_there(
-    env_id: InstrumentedAttribute[str] | str,
-) -> ColumnElement[bool]:
-    """Whether a Document and the Item of its id are a document a work
-    item's run registered in the environment that is still open, which binds
-    the run there: its conversation goes on there once each is closed (DB
-    240; design 2 §13.5)."""
-    return and_(
-        Document.source_environment_id == env_id,
-        Item.id == Document.id,
-        Item.done_at.is_(None),
-    )
-
-
-def _freedom() -> tuple[ColumnElement[bool], ...]:
-    """The conditions of an Environment row that is free: the pool's,
-    neither gone nor deleting, and not bound (DB 240, refinement D1)."""
-    return (
-        Environment.use_code == EnvironmentUse.POOL,
-        Environment.last_state.not_in(LEAVING),
-        ~_bound(Environment.id),
-    )
-
-
-def _takeable(repo: str) -> tuple[ColumnElement[bool], ...]:
-    """The conditions of a free environment of `repo` a start takes: stopped,
-    stopping, or running under Pilot's claim."""
-    return (
-        Environment.repo == repo,
-        *_freedom(),
-        or_(
-            Environment.last_state.in_(("stopped", "stopping")),
-            and_(
-                Environment.last_state == "running",
-                Environment.server_started_at.is_not(None),
-            ),
-        ),
-    )
-
-
-def _free(db: Session, row: Environment) -> bool:
-    """Whether the environment, its row locked, is free, read afresh."""
-    return bool(
-        db.scalar(select(exists().where(Environment.id == row.id, *_freedom())))
-    )

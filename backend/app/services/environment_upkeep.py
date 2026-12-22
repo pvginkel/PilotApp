@@ -3,9 +3,9 @@ per kind of environment (design 6 decision 5; F171.3):
 
 | Kind | Rule |
 |---|---|
-| under Pilot's claim: the pool's, and one started by name (F86.9) | the claim's stop (`ClaimStop`) |
 | the store | never stopped; restarted when its images drift (`StoreRefresh`) |
-| managed by another client, or exempt | never touched |
+| under Pilot's claim: the pool's, and one started by name (F86.9), exempt or not | the claim's stop (`ClaimStop`) |
+| any other managed by another client, or exempt | never touched |
 | any other running one Pilot does not hold | the idle stop (`IdleStop`) |
 
 Each rule registers itself on the sweep when built, before STARTUP, with how

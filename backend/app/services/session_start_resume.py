@@ -297,7 +297,7 @@ class ResumeLayer(StopsLayer):
             self._begin(db, session)
         else:
             session.state_code = SessionState.HELD
-            turn_hold(db, session, held, now)
+            self._turn_held(db, session, held, now)
             after_commit(_HeldWritten(self))
         self._moved(db, session, state=True)
         return held
@@ -306,22 +306,13 @@ class ResumeLayer(StopsLayer):
         """A Resume with no conversation to continue, a fresh start (review
         B1): in a headless session of its own, never one an earlier start
         left there, in its environment taken back, its reset still to make
-        (`EnvironmentPool.retake`); one gone or deleting it lets go, and
-        its start takes a free one or creates one. A work item placed in its
-        environment by name keeps it as it is, neither taken back nor let go
-        (DB 344)."""
+        (`_retake`). A work item placed in its environment by name keeps it as
+        it is, neither taken back nor let go (DB 344)."""
         session.controller_session = None
-        if (
-            session.environment_id is not None
-            and not _placed_by_name(db, self._uses().of(session), session)
-            and not self._pool.retake(db, session.environment_id)
+        if session.environment_id is not None and not _placed_by_name(
+            db, self._uses().of(session), session
         ):
-            logger.info(
-                "Session %s lets environment %s go: it is leaving",
-                session.id,
-                session.environment_id,
-            )
-            session.environment_id = None
+            self._retake(db, session, session.environment_id)
         self._run_moved(db, session)
 
     def _settle_missed(self, db: Session, session_id: uuid.UUID) -> None:

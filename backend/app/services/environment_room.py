@@ -5,20 +5,24 @@ made once more (design 6; F171.5, F143.5, F170.3; DB 649's second case).
 The bring-ups are the core's create, start and reset (`EnvironmentService`): a
 work item's, and the store's create at the switch. The environment stopped is,
 first, one of Pilot's pool idle under the claim, the one due soonest: one the
-claim's stop may stop (`EnvironmentService.claim_stoppable`), running, and
-nobody in it now (F171.4). Else it is one of the operator's that KubeCoder's
-timer pick would find available, by the controller's facts: managed by no
-client, running, in mode `normal`, no setup running, not exempt, no timer's
-run on it, neither the store nor the one a `create` replaced, and not held by
-Pilot (`pilot_holds`); the one used longest ago first, by its last use as the
-idle stop counts it, the later of KubeCoder's last use and Pilot's latest
-start of it for a person, of the two that are known (`last_use`), one with
-neither known before any. A window or an SSH session there makes KubeCoder's
-last use read now, which puts it last. Where KubeCoder's own pick differs, by
-its order by name and by its exemption read only of a stopped one, these
-conditions and this order govern. Of either, the bring-up's use, the one its
-caller brings (`StartUse`), passes over those it keeps (`StartUse.keeps`), as
-the pool's read afresh, or the fleet's read, gives them.
+claim's stop may stop (`EnvironmentService.claim_stoppable`), that no held
+start will take (`environment_free.awaited`; F171.1), that KubeCoder does not
+exempt from the cap, whose stop would free no place on the node, running, and
+nobody in it now (F171.4). A start that is creating an environment has none
+kept for it: its take found none (`StartUse.creating_for`). Else it is one of
+the operator's that KubeCoder's timer pick would find available, by the
+controller's facts: managed by no client, running, in mode `normal`, no setup
+running, not exempt, no timer's run on it, neither the store nor the one a
+`create` replaced, and not held by Pilot (`pilot_holds`); the one used longest
+ago first, by its last use as the idle stop counts it, the later of KubeCoder's
+last use and Pilot's latest start of it for a person, of the two that are known
+(`last_use`), one with neither known before any. A window or an SSH session
+there makes KubeCoder's last use read now, which puts it last. Where
+KubeCoder's own pick differs, by its order by name and by its exemption read
+only of a stopped one, these conditions and this order govern. Of either, the
+bring-up's use, the one its caller brings (`StartUse`), passes over those it
+keeps (`StartUse.keeps`), as the pool's read afresh, or the fleet's read, gives
+them.
 
 Of either, a read of its sessions just before its stop passes over one where a
 session is working, and a read the controller refuses passes over it. The
@@ -34,7 +38,10 @@ stop is logged with the environment's last use, and recorded nowhere (649).
 """
 
 import logging
-from collections.abc import Callable
+import threading
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -51,6 +58,7 @@ from app.services.controller_shapes import (
     ControllerProblemType,
     ReportedEnvironment,
 )
+from app.services.environment_free import awaited
 from app.services.environment_service import (
     EnvironmentService,
     StartUse,
@@ -87,13 +95,15 @@ class EnvironmentRoom:
 
         Args:
             container: Gives the pick its database sessions and the client
-            environment_service: Says whether the claim's stop may stop one
-                of the pool
+            environment_service: Says whether one of the pool is the claim's
+                stop's to stop
             environment_store: Names the store, never stopped
         """
         self._container = container
         self._environments = environment_service
         self._store = environment_store
+        self._lock = threading.Lock()
+        self._creating: set[uuid.UUID] = set()
 
     def admitted[T](self, bring_up: Callable[[], T], use: StartUse) -> T:
         """`bring_up`'s answer: on the node's refusal, room made by `use`'s
@@ -108,15 +118,33 @@ class EnvironmentRoom:
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise
         """
-        try:
+        with self._creating_for(use):
+            try:
+                return bring_up()
+            except ControllerProblem as problem:
+                if (
+                    problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED
+                    or not self._made(use)
+                ):
+                    raise
             return bring_up()
-        except ControllerProblem as problem:
-            if (
-                problem.problem_type is not ControllerProblemType.ADMISSION_BLOCKED
-                or not self._made(use)
-            ):
-                raise
-        return bring_up()
+
+    @contextmanager
+    def _creating_for(self, use: StartUse) -> Iterator[None]:
+        """The Session `use` creates an environment for, where it creates one,
+        known to every pick of this process while the create is made: two
+        starts that create at once keep no free one from each other's room.
+        Another process's pick, in a roll's overlap, keeps one for it."""
+        if use.creating_for is None:
+            yield
+            return
+        with self._lock:
+            self._creating.add(use.creating_for)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._creating.discard(use.creating_for)
 
     def _made(self, use: StartUse) -> bool:
         """One environment stopped, and its stop awaited: False when none
@@ -141,6 +169,8 @@ class EnvironmentRoom:
     def _pools(self, db: Session, use: StartUse) -> ControllerEnvironment | None:
         """One of the pool's idle under the claim stopped, the one due
         soonest, and its claim ended; None when none is."""
+        with self._lock:
+            creating = frozenset(self._creating)
         due = db.scalars(
             select(Environment.id)
             .where(
@@ -155,7 +185,9 @@ class EnvironmentRoom:
             if (
                 row is not None
                 and row.stop_due_at is not None
+                and not row.exempt
                 and self._environments.claim_stoppable(db, row)
+                and not awaited(db, row, creating)
             ):
                 stopped = self._stop_unused(db, row, use)
                 if stopped is not None:

@@ -1,21 +1,23 @@
 """The claim's stop: the upkeep sweep's rule for an environment under Pilot's
 claim, the pool's and one started by name (F86.9) (design 2 §13.3; design 6
-decision 5; F88.1, F171.4; DB 233).
+decision 5; F88.1, F171.1, F171.4; DB 233).
 
 At every round it ends the claim on every overdue environment the claim's stop
-may stop (`EnvironmentService.claim_stoppable`): not the store, not exempt, no
-Session `running` or `starting` there. One of Pilot's own, whose every pod is
-Pilot's (§13.5), is stopped whatever pod runs there; any other is stopped while
-its pod is the claim's, and left running when its pod is gone, another's or
-unknown. Neither is stopped while someone is in it now — a window, an SSH
-session or a Claude turn, read off the environment afresh — but left, still
-overdue, for a later round (F171.4). A claim with no pod yet is kept while a
-start of Pilot's waits there to resume, `held`; otherwise it ends, the
-environment stopped when it is Pilot's own, left running when it is not.
-Then it arms every such environment that has no `stop_due_at`, which a
-restart between a Session's end and its arm leaves. Each environment's action
-is a transaction of its own, under the row's lock: a row another process's
-round holds is skipped.
+may stop (`EnvironmentService.claim_stoppable`): not the store, and no Session
+`running` or `starting` there; KubeCoder's exemption from the node's cap keeps
+none up. One a held start will take (`environment_free.awaited`) is left, still
+overdue, for the first round nothing waits for it. One of Pilot's own, whose
+every pod is Pilot's (§13.5), is stopped whatever pod runs there; any other is
+stopped while its pod is the claim's, and left running when its pod is gone,
+another's or unknown. Neither is stopped while someone is in it now — a window,
+an SSH session or a Claude turn, read off the environment afresh — but left,
+still overdue, for a later round (F171.4). On one not Pilot's own a claim with
+no pod yet is kept while any start of Pilot's waits there, whatever holds it,
+since nothing tells whose bring-up runs there; otherwise it ends with no stop.
+Then the rule arms every environment the claim's stop may stop that has no
+`stop_due_at`, which a restart between a Session's end and its arm leaves. Each
+environment's action is a transaction of its own, under the row's lock: a row
+another process's round holds is skipped.
 """
 
 import logging
@@ -32,6 +34,7 @@ from app.services.controller_shapes import (
     ControllerProblem,
     ControllerProblemType,
 )
+from app.services.environment_free import awaited
 from app.services.environment_service import (
     EnvironmentService,
     busy_there,
@@ -66,8 +69,8 @@ class ClaimStop:
         Args:
             container: Gives the rule the client
             upkeep: The sweep the rule runs in
-            environment_service: Arms the deadline, and says whether the
-                claim's stop may stop an environment
+            environment_service: Arms the deadline, and says whether an
+                environment is the claim's stop's to stop
         """
         self._container = container
         self._environments = environment_service
@@ -83,7 +86,11 @@ class ClaimStop:
             .order_by(Environment.stop_due_at, Environment.id)
         ).all()
         for env_id in overdue:
-            self._stop_if_overdue(db, env_id, now)
+            # Read with no lock first: a start's take passes over a locked row,
+            # and so over the environment kept up for it.
+            due = db.get_one(Environment, env_id, populate_existing=True)
+            if not awaited(db, due):
+                self._stop_if_overdue(db, env_id, now)
             db.commit()
 
         unarmed = db.scalars(
@@ -91,7 +98,6 @@ class ClaimStop:
             .where(
                 Environment.stop_due_at.is_(None),
                 Environment.server_started_at.is_not(None),
-                Environment.exempt.is_(False),
                 ~busy_there(Environment.id),
             )
             .order_by(Environment.id)
@@ -109,12 +115,13 @@ class ClaimStop:
             or row.stop_due_at is None
             or row.stop_due_at > now
             or not self._environments.claim_stoppable(db, row)
+            or awaited(db, row)
         ):
-            return
-        if row.started_pod_at is None and db.scalar(select(starting_there(env_id))):
             return
         due = row.stop_due_at
         if row.use_code is None and row.started_pod_at is None:
+            if db.scalar(select(starting_there(env_id))):
+                return
             logger.info(
                 "Environment %s has no pod of Pilot's start: its claim, due "
                 "%s, ends with no stop",
