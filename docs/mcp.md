@@ -651,7 +651,7 @@ effect.
   at <url> did not answer (<error>)".
 - **The caller** (`api.py`, `Caller`): the call's `X-Pilot-Environment` and `X-Pilot-Session`, the
   id of the environment it calls from and its session's name there, an empty one none. Both travel
-  on to the API's route under the same names. The plus's create names the environment in a call's
+  on to the API's route under the same names. New project's create names the environment in a call's
   brief ([`projects.md`](projects.md)); a conversation is the environment's, and keeps the
   session's name ([`conversations.md`](conversations.md)).
 
@@ -717,7 +717,7 @@ for good, the file tools read as any project's
 
 `start_project` takes the brief in the session's own words, verbatim the first message of the
 draft's definition chat, a one-line `title`, a person's handle as `for`, and two switches, each
-sent only when on: the draft is the plus's create by a call, its creator the service user
+sent only when on: the draft is New project's create by a call, its creator the service user
 ([`projects.md`](projects.md)). `autopilot` turns auto pilot on from the draft's birth. Without
 `unattended` the draft runs nothing until a person presses Create project. With it, the project is
 unattended: Pilot writes the draft from the brief alone, creates the project at its definition

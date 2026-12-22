@@ -80,7 +80,7 @@ is not 64 lowercase hex digits included, is a `400`.
 - `change`, `{"path", "hash"}`: a path's tree hash moved, sent once the transaction that moved it
   has committed (the bus's `TreeHashMoved`, [`engine.md`](engine.md)).
 - `manifest`, `{}`: the set of syncing projects or their folders changed (the bus's
-  `ManifestChanged`): a draft started from the plus, a project created, its folder moving from
+  `ManifestChanged`): a draft started from New project, a project created, its folder moving from
   `draft-<number>` to its slug, a project archived or brought back ([`projects.md`](projects.md)),
   and the testing endpoint below. A move is no move to the sidecar: the reconcile deletes the old
   folder's paths, which the manifest no longer lists, and writes the new one's (below).

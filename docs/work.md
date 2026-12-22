@@ -119,18 +119,23 @@ follows from ([below](#pilots-own-work)):
 
 - **Its head**, an item's head ([`timeline.md`](timeline.md)), with the env chip once its start has
   an environment, but for Pilot's own work: the environment's name in the mono face, going nowhere,
-  its full name the tooltip (D168; `EnvironmentChip`, its session log's head's too, D320, and a conversation's, D312); at 600px and below its server icon alone, a button named after
-  the environment, whose tap opens the shared `Popover` under it with the full name, closed by a tap
-  outside it, which does nothing else ([`ui.md`](ui.md)), Esc or the icon. Then, while its run is under way, `starting`, `running`, or `held`
+  its full name the tooltip (D168; `EnvironmentChip`, its session log's head's too, D320, and a conversation's, D312); on the timeline none at 600px and below,
+  where the session log's head and a conversation's box show its server icon alone, a button whose
+  tap opens the full name ([`ui.md`](ui.md)). Then, while its run is under way, `starting`, `running`, or `held`
   with nothing holding it any more, a pulse, from its start, while it says "Preparing
   <environment>" or "Creating the session": on the timeline the work item's one motion (D167).
-  Beside it, once `running` with a `started_at`, the running time, the figure alone, kept on one
+  Beside it, 4px from it, once `running` with a `started_at`, the running time, the figure alone, kept on one
   line: "0m", "12m", "1h 5m", past six hours "7h", past two days "2d", counted again every 15 s by
   the wall clock and at once as the page comes back into view (`useNow`), so that a page that
   lived through a suspend keeps time. "Running for 1h 5m" is its tooltip and its accessible name
   (`role="timer"`). After it, while the work item shows one, the badge of the time it still takes,
-  alone, on a line of its own under the head where its row would cut it
-  ([`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)). Then, after the link icon and Discuss, the pair
+  alone, 4px further from it than the head's gap, on a line of its own under the head where its row
+  would cut it, the row as it was, on a phone as off one
+  ([`progress-and-debrief.md`](progress-and-debrief.md#the-time-it-still-takes)). On a phone the
+  kind's word, "Work", gives way first where that alone keeps the badge in the row, its icon
+  staying and its word a screen reader's (`kind-tight`); where the badge takes its line even so,
+  the word comes back, unless the row's buttons still wrap with it (`settle()`, `work.tsx`). The
+  row is measured with the link icon and Discuss shown, so that the mouse showing them moves nothing. Then, after the link icon and Discuss, the pair
   ([`timeline.md`](timeline.md)), Session log's icon, in every state, and Stop's, its square red, while `running`, `starting` or `held`, or `idle` with its nudge owed
   (D169): icon buttons with no label, "Session log" and "Stop" their tooltips and their accessible
   names.
@@ -148,7 +153,7 @@ follows from ([below](#pilots-own-work)):
   description, "Asking kubecoder-fleet start session · <environment>", or "Working" while it names none;
   "Thinking" and "Writing" alone; "Waiting for the <type> agent" and, after a " · ", the
   sub-agent's description, which at 600px and below stands on a line of its own under the cue, the
-  " · " dropped, indented to its text, so that each line is cut at most once and a phase as short as
+  " · " dropped, starting at the cue's icon, so that each line is cut at most once and a phase as short as
   "Thinking" never is (operator, 2026-10-31); once the model has ended its own turn on a task it
   left running in the background, "Waiting on a background command", or "Waiting on a background
   task" for a sub-agent, and after a " · " the command's description, as a sub-agent's, with no

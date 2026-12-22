@@ -134,7 +134,7 @@ to the row by its subject alone.
   `fleet_changed`, `conditions_changed`, `standalone_chat_changed`, `collection_changed` and
   `environment_start_ended`, go to persons alone (`tell_every_person`,
   `backend/app/services/every_person.py`).
-- **Its two writes** are the plus's create, which makes a call's draft ([`projects.md`](projects.md)),
+- **Its two writes** are New project's create, which makes a call's draft ([`projects.md`](projects.md)),
   and a conversation with Pilot, whose routes are a service user's alone and refuse a person, `409`
   "Cannot … because you do not call as a service user" ([`conversations.md`](conversations.md)).
   Every write in a person's name refuses it (above), and so a service user is never a member;
