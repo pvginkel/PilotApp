@@ -656,7 +656,8 @@ class VerbsLayer(StateLayer):
         """Forget every environment, session, timer and call, any outage, the
         node's cap and a limit left unconfigured, every owner refused and
         repository exempt, the repositories and the recent ones, every search
-        and folder read held, how creates settle and the usage reading; drop every stream."""
+        and folder read held, how creates settle and the usage reading; drop
+        every stream."""
         with self._changed:
             self._usage = dict(_NO_READING_YET)
             self._window_resets = {}

@@ -1,8 +1,7 @@
 """Pilot's start of an environment for a person: the pick of a folder on New
 chat's picker and the Environments popup's Start and Retry, of any environment
-of the fleet, the
-operator's and the managed ones alike (F183.1, F183.3 to F183.5, F183.7; DB
-683).
+of the fleet, the operator's and the managed ones alike (F183.1, F183.3 to
+F183.5, F183.7; DB 683).
 
 One start per environment is under way at a time in the process: a start
 asked while one is joins it, and every asker learns the same end. It runs on a
