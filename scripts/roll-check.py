@@ -5,7 +5,7 @@ Usage:
     scripts/roll-check.py [--timeout SECONDS] -- <push command...>
 
 For example, in the background:
-    timeout 5100 scripts/roll-check.py -- git push origin main
+    timeout 6900 scripts/roll-check.py -- git push origin main
 
 pilot-dev rolls by starting the new pod beside the old one and retiring the old
 one once the new one is ready (docs/slice-test-deployed.md § The roll check). The
@@ -19,9 +19,15 @@ check rides the roll a push causes, and holds the push until it is measuring:
 3. Once both URLs have answered, it runs the push command, its output passed
    through. A push that fails ends the check.
 4. It lists the pods every 5 s, appended to tmp/roll/pods with the time, until
-   the old pod is gone, its termination included, or until --timeout (4800 s)
+   the old pod is gone, its termination included, or until --timeout (6600 s)
    after the push.
-5. It prints how often each URL gave each status, the failed reads' first and
+5. Beside that, where the push moved this checkout's origin/main, a
+   `track_build.py` of its own follows the PilotApp/Build-Main build of the
+   commit, its progress in tmp/roll/build, and the check ends as soon as that
+   build has ended other than green, since nothing will roll. A build another
+   one superseded is followed into that one, which carries the commit. With no
+   build to follow, a PilotDeploy push's among them, only step 4 ends the check.
+6. It prints how often each URL gave each status, the failed reads' first and
    last times, and the pod the roll produced, also in tmp/roll/new.
 
 Exit status:
@@ -32,6 +38,9 @@ Exit status:
     4  no check: the pod listing failed, or named no pod or two (a roll under
        way); the push was not run
     5  the push command failed; nothing was measured
+    6  the build the push started ended other than green, so nothing rolled;
+       every read as expected
+    7  both: a read failed and the build ended other than green
 """
 
 from __future__ import annotations
@@ -64,11 +73,18 @@ FIRST_LISTING_TRIES = 3
 PROBE_INTERVAL = 0.5
 PROBE_TIMEOUT = 5
 LIST_INTERVAL = 5
-WINDOW = 4800
+WINDOW = 6600
 """How long after the push the old pod may stand: the build's whole wait, the
-120 s it may take to appear, the build at the Jenkinsfile's 60-minute cap, the
+120 s it may take to appear, the build at the Jenkinsfile's 90-minute cap, the
 120 s Argo CD may take to see the pin commit and its ten-minute roll deadline,
 with the old pod's 70 s termination after it (docs/slice-test-deployed.md)."""
+
+TRACK_BUILD = [
+    "track_build.py", "PilotApp/Build-Main", "--appear-timeout", "120",
+    "--no-wait-downstream", "--no-follow-argocd", "--log-dir", str(OUT),
+]  # fmt: skip
+"""Follows the pushed commit's build to its own end: 0 is green, 1 any other
+result with a summary on stdout, and anything else a build not followed."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -160,6 +176,28 @@ def _first_listing() -> list[str] | None:
     return None
 
 
+def _origin_main() -> str:
+    """The commit of this checkout's origin/main, which a push to it moves."""
+    command = ["git", "-C", str(ROOT), "rev-parse", "--verify", "origin/main"]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    return result.stdout.strip()
+
+
+def _track(sha: str) -> subprocess.Popen[str] | None:
+    """The tracker of the commit's build, or None when it does not start."""
+    with (OUT / "build").open("w") as progress:
+        try:
+            return subprocess.Popen(
+                [*TRACK_BUILD, "--hash", sha],
+                stdout=subprocess.PIPE,
+                stderr=progress,
+                text=True,
+            )
+        except OSError as error:
+            print(f"roll-check: the build is not followed: {error}")
+            return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -190,17 +228,23 @@ def main() -> int:
 
     probes = Probes()
     probes.start()
+    tracker = None
     try:
         while not probes.measuring():
             time.sleep(0.1)
         print(f"roll-check: measuring since {_now()}; pushing: {' '.join(push)}")
+        before = _origin_main()
         if subprocess.run(push, check=False).returncode != 0:
             print("roll-check: the push failed; nothing was measured")
             return 5
+        pushed = _origin_main()
+        if pushed != before:
+            tracker = _track(pushed)
 
         deadline = time.monotonic() + args.timeout
         now: list[str] = pods
         gone = False
+        red = ""
         with (OUT / "pods").open("a", buffering=1) as log:
             while time.monotonic() < deadline:
                 listed = _pods()
@@ -211,8 +255,18 @@ def main() -> int:
                     if not any(line.split()[0] == old for line in listed):
                         gone = True
                         break
+                if tracker is not None and tracker.poll() is not None:
+                    summary = tracker.communicate()[0].strip()
+                    if tracker.returncode == 1 and summary:
+                        red = summary
+                        break
+                    if tracker.returncode != 0:
+                        print("roll-check: the build is not followed (tmp/roll/build)")
+                    tracker = None
                 time.sleep(LIST_INTERVAL)
     finally:
+        if tracker is not None:
+            tracker.kill()
         probes.end()
 
     new = [line.split()[0] for line in now if line.split()[0] != old]
@@ -228,9 +282,12 @@ def main() -> int:
         )
     if gone:
         print(f"roll-check: the old pod {old} is gone; the new pod: {' '.join(new)}")
+    elif red:
+        print(red)
+        print("roll-check: the build ended other than green: no roll to wait for")
     else:
         print(f"roll-check: the old pod {old} outlived the check ({args.timeout} s)")
-    return (1 if failed else 0) | (0 if gone else 2)
+    return (1 if failed else 0) | (0 if gone else 6 if red else 2)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,10 @@ pipeline {
     options {
         disableConcurrentBuilds(abortPrevious: true)
         skipDefaultCheckout()
-        timeout(time: 60, unit: 'MINUTES')
+        // Over the pipeline guide's 60 (TIME-1), on the operator's word: on a loaded host the Test
+        // stage alone has taken 55. docs/slice-test-deployed.md and scripts/roll-check.py count
+        // their waits from this cap.
+        timeout(time: 90, unit: 'MINUTES')
         timestamps()
     }
 
