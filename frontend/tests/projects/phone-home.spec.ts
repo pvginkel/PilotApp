@@ -2,8 +2,8 @@
  * The phone's home (F98.5, F98.6, F1.6, F2.8, F128.2). On a phone the bare address is the home, the
  * page the phone opens on at launch: its head the top bar's block of colour, and the project list as
  * the side column has it, its groups closed until opened and no project marked as on screen; a row
- * the list's tab, the name and the ticket, the status icon, the running one pulsing, the step and
- * the badge. A row opens its project's Timeline over the home, never the tab it was left on; Back
+ * the list's tab, the name, the status icon, the running one pulsing, the step, the badge and the
+ * plan's donut, and no ticket. A row opens its project's Timeline over the home, never the tab it was left on; Back
  * from the Timeline shows the home, never the project before, so that one project leads to another
  * through it alone, and the head's arrow shows it from any tab, a new project's too. A reload keeps
  * where you were. A project's address reached cold lies over the home, the home's entry put under
@@ -24,7 +24,7 @@ const step = (id: string, status: 'pending' | 'in_progress' | 'done') => ({ id, 
 test.describe('The phone’s home', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('opens at launch: the list under the home’s head, its groups closed and no row on screen, a row its name and ticket, its status icon, the running one pulsing, its step and its badge', async ({
+  test('opens at launch: the list under the home’s head, its groups closed and no row on screen, a row its name, its status icon, the running one pulsing, its step, its badge and its donut, and no ticket', async ({
     page,
     people,
     projects,
@@ -53,9 +53,10 @@ test.describe('The phone’s home', () => {
 
     const row = projectList.tab(name, shell.homeList);
     await expect(row.getByTestId('projects.tab.name')).toHaveText(name);
-    await expect(row.getByTestId('projects.tab.ticket')).toHaveText('PL-7');
+    await expect(row.getByTestId('projects.tab.ticket')).toHaveCount(0);
     await expect(row.getByTestId('projects.tab.step')).toHaveText('Step a');
     await expect(row.getByTestId('projects.tab.badge')).toHaveText('1');
+    await expect(row.getByTestId('projects.tab.ring')).toBeVisible();
     await expect(projectList.statusIcon(name).root).toBeVisible();
     const pulse = projectList.statusIcon(runningName).rest;
     await expect(pulse).toHaveAttribute('data-glyph', 'running');

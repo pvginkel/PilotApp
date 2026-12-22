@@ -69,11 +69,11 @@ import { useRouter, useRouterState, type HistoryState } from '@tanstack/react-ro
 import { ArrowLeft } from 'lucide-react';
 import { ChatConversation, ChatTitles } from '@/components/chats/chat-conversation';
 import { ChatList } from '@/components/chats/chat-list';
-import { ListDivider } from '@/components/chats/list-divider';
 import { NewChat } from '@/components/chats/new-chat';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
 import { EnvPopup } from '@/components/environments/env-popup';
 import { EnvWhere, PilotWhere } from '@/components/environments/env-where';
+import { ListDivider } from '@/components/shared/list-divider';
 import { HomeTabs } from '@/components/shell/home-tabs';
 import { askFocus, NEW_CHAT } from '@/hooks/use-chat-acts';
 import { useFleet } from '@/hooks/use-fleet';
@@ -161,7 +161,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
               onEnvironments={envs.openPopup}
               onOpen={openChat}
             />
-            {phone ? <HomeTabs shown="chat" /> : <ListDivider columns={columns} />}
+            {phone ? <HomeTabs shown="chat" /> : <ListDivider columns={columns} testId="chats.list.divider" />}
           </div>
           {viewing && (
             <main className={cn('cv', goneView && 'covered')} aria-label="The conversation" data-testid="chats.conversation">

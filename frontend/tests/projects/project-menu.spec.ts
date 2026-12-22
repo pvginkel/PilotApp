@@ -242,7 +242,7 @@ test.describe('Finish', () => {
     const day = await page.evaluate((at) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(at)), finishedAt);
     const finished = projectList.group('finished').root;
     // The tab's badge counts the archive question, its one open item.
-    await expect(projectList.tab(name, finished).getByTestId('projects.tab.status')).toHaveText(`Finished ${day}1`);
+    await expect(projectList.tab(name, finished).getByTestId('projects.tab.status')).toHaveText(`Finished ${day}`);
     await expect(projectList.badge(name)).toHaveText('1');
     await expect(projectList.tab(name, projectList.mine)).toHaveCount(0);
     await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);

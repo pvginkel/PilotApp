@@ -11,7 +11,7 @@
 
   /* ---- The list (chat-list.tsx): the lists' width (`--tabs`, use-list-width.ts), on the side's
      tint, one pane in its drawn scrollbar, which the list holds; isolated, so that its divider
-     (list-divider.tsx) lies over the bar at its edge ------------------------------------------ */
+     (shared/list-divider.tsx) lies over the bar at its edge ----------------------------------- */
 
   /* Off a phone the list and its divider as the screen's own parts; on one the list's page. */
   .chats .cl-page { display: contents; }

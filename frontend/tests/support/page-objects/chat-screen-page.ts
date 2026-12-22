@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
+import { dragLine } from '../drag-line';
 import { waitTestEvent } from '../helpers';
 import { ChatPage } from './chat-page';
 
@@ -252,12 +253,7 @@ class ChatListPage {
 
   /** Presses the divider at its middle and moves it `by` pixels across, rightwards the list the wider; `drop` false holds it there. */
   async drag(by: number, drop = true): Promise<void> {
-    const box = (await this.divider.boundingBox())!;
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await this.page.mouse.move(x, y);
-    await this.page.mouse.down();
-    await this.page.mouse.move(x + by, y, { steps: 4 });
-    if (drop) await this.page.mouse.up();
+    await dragLine(this.page, this.divider, by, drop);
   }
 
   /** The list's width as drawn. */

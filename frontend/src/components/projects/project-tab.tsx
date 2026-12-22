@@ -1,20 +1,24 @@
 /**
- * A project's tab (F1.1, F1.2): its name, its ticket id on one line and its status line, at most
- * two lines, opening the project at its own address, which off a phone moves on to the tab it was
- * left on (F1.6); its status icon before its name, the pause (F1.3, F141); and the badge counting
- * the items waiting on the person, orange when one of them is urgent (F1.4). It stands on Chat's
- * list's grid (F175.7; projects.css). The tab of the project on screen, at its own
- * address or an item's under it, is the current page's, and it takes the place of the browser's
- * entry, as every move within a project does (F97). On a phone, a row of the home's (F98.6), it
- * opens the project over the home, on its Timeline. An <a> itself, its repos and environments
- * link through spans (F91, F93), and its ticket ids are plain text, so that a tap on the tab never
- * opens the tracker. Under the mouse or a finger it reads what its project's screen shows first
- * (`screen-reads.ts`).
+ * A project's tab (F1.1, F1.2): a flat row, its name on one line, cut with an ellipsis, the whole
+ * name its tooltip, and under it its status line, a step smaller, at most two lines; it names no
+ * ticket. It opens the project at its own address, which off a phone moves on to the tab it was
+ * left on (F1.6). Its status icon before its name, the pause (F1.3, F141); at the name line's end
+ * the badge counting the items waiting on the person, orange when one of them is urgent (F1.4),
+ * then the plan's donut, none on a draft or on a plan with no steps, the badge first so that the
+ * donut keeps its place as the badge comes and goes (the mockup's "The plan's donut on a project's
+ * tile"). It stands on Chat's list's grid (F175.7; projects.css). The tab of the project on screen,
+ * at its own address or an item's under it, is the current page's, and it takes the place of the
+ * browser's entry, as every move within a project does (F97). On a phone, a row of the home's
+ * (F98.6), it opens the project over the home, on its Timeline. An <a> itself, its repos and
+ * environments link through spans (F91, F93), and its ticket ids are plain text, so that a tap on
+ * the tab never opens the tracker. Under the mouse or a finger it reads what its project's screen
+ * shows first (`screen-reads.ts`).
  */
 
 import { Link } from '@tanstack/react-router';
 import { StatusIcon } from '@/components/projects/status-icon';
 import { LinkedText } from '@/components/shared/linked-text';
+import { StepRing } from '@/components/shared/steps-button';
 import { Time } from '@/components/shared/time';
 import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
@@ -28,6 +32,9 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
   // The tab of the project on screen is no switch (F1.6): it goes to the project's own address.
   const onScreen = useProjectOnScreen() === project.id;
   const phone = usePhone();
+  const name = project.name ?? 'New project';
+  const { badge, progress } = project;
+  const ring = project.state !== 'draft' && progress.total > 0;
   return (
     <Link
       to="/projects/$address"
@@ -40,12 +47,22 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
     >
       <div className="tab-name">
         <StatusIcon project={project} archived={archived} />
-        <span className="tab-title" data-testid="projects.tab.name">
-          <LinkedText text={project.name ?? 'New project'} nested tickets={false} />
+        <span className="tab-title" title={name} data-testid="projects.tab.name">
+          <LinkedText text={name} nested tickets={false} />
         </span>
-        {project.ticket && (
-          <span className="card-id mono" data-testid="projects.tab.ticket">
-            {project.ticket}
+        {(badge.count > 0 || ring) && (
+          <span className="tab-marks" data-testid="projects.tab.marks">
+            {badge.count > 0 && (
+              <span
+                className={cn('count-badge', badge.urgent && 'urgent')}
+                title={`${badge.count} waiting on you`}
+                data-testid="projects.tab.badge"
+                data-urgent={badge.urgent}
+              >
+                {badge.count}
+              </span>
+            )}
+            {ring && <StepRing done={progress.done} now={progress.in_progress.length} total={progress.total} testId="projects.tab.ring" />}
           </span>
         )}
       </div>
@@ -59,16 +76,6 @@ export function ProjectTab({ project, archived = false }: { project: Project; ar
             </>
           )}
         </span>
-        {project.badge.count > 0 && (
-          <span
-            className={cn('count-badge', project.badge.urgent && 'urgent')}
-            title={`${project.badge.count} waiting on you`}
-            data-testid="projects.tab.badge"
-            data-urgent={project.badge.urgent}
-          >
-            {project.badge.count}
-          </span>
-        )}
       </div>
     </Link>
   );

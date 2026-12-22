@@ -1,9 +1,9 @@
 /**
  * The one width of the project list and Chat's list off a phone (F175.7): kept in the browser (F133),
  * 300 px until set, drawn from `LIST_LEAST` to half the window, a width held in for want of room
- * staying kept as it was. Chat's divider sets it (`ListDivider`), and the frame puts it on the page
- * as `--tabs` (`usePageListWidth`), which the project list, its drawer at the narrow width and Chat's
- * list read (shell.css, chats.css).
+ * staying kept as it was. Either list's divider sets it (`ListDivider`), and the frame puts it on the
+ * page as `--tabs` (`usePageListWidth`), which the project list, its drawer at the narrow width and
+ * Chat's list read (shell.css, chats.css).
  */
 
 import { useLayoutEffect, useSyncExternalStore } from 'react';

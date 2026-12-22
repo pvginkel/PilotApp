@@ -1,15 +1,17 @@
 /**
- * The lists' one width off a phone (F175.7): Chat's divider at its list's right edge, a drag line
- * whose rule turns the primary while it is pointed at, dragged or focused, which, dragged or moved
- * 16 px a press by ← and → while it has the focus, sets the width in pixels from 240 px to half the
- * window, 300 px until set; one width for the project list and Chat's, kept in the browser, the
- * project list standing at it beside the centre and in the narrow width's drawer; a width held in
- * for want of room kept as it was; no divider on a phone.
+ * The lists' one width off a phone (F175.7): Chat's divider at its list's right edge and the project
+ * list's at the side column's, one piece, a drag line whose rule turns the primary while it is
+ * pointed at, dragged or focused, which, dragged or moved 16 px a press by ← and → while it has the
+ * focus, sets the width in pixels from 240 px to half the window, 300 px until set; one width for
+ * the project list and Chat's, kept in the browser, the project list standing at it beside the
+ * centre and in the narrow width's drawer, which has no divider; a width held in for want of room
+ * kept as it was; no divider on a phone.
  */
 
 import type { Locator, Page } from '@playwright/test';
 import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
+import { makeUnique } from '../support/helpers';
 
 /** The colour of the divider's rule, its `::after`. */
 const rule = (divider: Locator) => divider.evaluate((line) => getComputedStyle(line, '::after').backgroundColor);
@@ -92,6 +94,92 @@ test.describe('The lists’ width', () => {
     await chatScreen.open();
     await expect(divider).toHaveAttribute('aria-valuenow', '360');
     expect(await list.width()).toBe(360);
+  });
+
+  test('the project list’s divider, over the side column’s right edge, its rule the primary while pointed at, dragged or focused, sets the one width from 240 px to half the window, which Chat’s list takes; the narrow width’s drawer has none and opens at it, and a phone none', async ({
+    page,
+    people,
+    projects,
+    projectList,
+    chatScreen,
+    shell,
+  }) => {
+    const me = await people.signIn();
+    const id = await projects.make({ name: makeUnique('Wide'), members: [me.handle!] });
+    await projectList.open(id);
+    const divider = projectList.divider;
+    const primary = await cssColour(page, 'hsl(var(--primary))');
+    const side = async () => (await shell.side.boundingBox())!;
+
+    await expect(divider).toHaveAttribute('role', 'separator');
+    await expect(divider).toHaveAccessibleName('The list’s width');
+    await expect(divider).toHaveAttribute('aria-valuenow', '300');
+    await expect(divider).toHaveAttribute('aria-valuemin', '240');
+    await expect(divider).toHaveAttribute('aria-valuemax', '800');
+
+    // Over the side column's rule, taking no room: its own rule on the column's edge.
+    const [column, line, centre] = await Promise.all([shell.side, divider, shell.centre].map(async (each) => (await each.boundingBox())!));
+    expect(column.width).toBe(300);
+    expect(line.x).toBe(column.x + column.width - 3);
+    expect(line.width).toBe(8);
+    expect(line.height).toBe(column.height);
+    expect(centre.x).toBe(column.x + column.width);
+
+    const rest = await rule(divider);
+    expect(rest).not.toBe(primary);
+    await divider.hover();
+    expect(await rule(divider)).toBe(primary);
+    await page.mouse.move(800, 400);
+    expect(await rule(divider)).toBe(rest);
+
+    // Dragged, the column and the centre follow as it goes, and the width is kept where it is let go.
+    await projectList.drag(60, false);
+    await expect(divider).toHaveAttribute('data-dragging', '');
+    expect(await rule(divider)).toBe(primary);
+    await expect.poll(async () => (await side()).width).toBe(360);
+    expect((await shell.centre.boundingBox())!.x).toBe(360);
+    await page.mouse.up();
+    await expect(divider).not.toHaveAttribute('data-dragging');
+    await expect(divider).toHaveAttribute('aria-valuenow', '360');
+    expect(await pageWidth(page)).toBe('360px');
+    expect((await side()).width).toBe(360);
+
+    // 16 px a press, from 240 px to half the window.
+    await divider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(divider).toHaveAttribute('aria-valuenow', '376');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(divider).toHaveAttribute('aria-valuenow', '344');
+    expect(await rule(divider)).toBe(primary);
+    await projectList.drag(-200);
+    await expect(divider).toHaveAttribute('aria-valuenow', '240');
+    expect((await side()).width).toBe(240);
+    await projectList.drag(700);
+    await expect(divider).toHaveAttribute('aria-valuenow', '800');
+    expect((await side()).width).toBe(800);
+    await projectList.drag(-440);
+    await expect(divider).toHaveAttribute('aria-valuenow', '360');
+
+    // One width for both: Chat's list stands at it, its divider telling it.
+    await chatScreen.open();
+    await expect(chatScreen.list.divider).toHaveAttribute('aria-valuenow', '360');
+    expect(await chatScreen.list.width()).toBe(360);
+    await shell.projectsTab.click();
+
+    // The narrow width's drawer has no divider, and opens at the width kept.
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(shell.drawerToggle).toBeVisible();
+    await expect(divider).toHaveCount(0);
+    await shell.drawerToggle.click();
+    await expect.poll(async () => (await shell.side.boundingBox())?.x).toBe(0);
+    expect((await side()).width).toBe(360);
+    await expect(divider).toHaveCount(0);
+
+    // A phone has no side column.
+    await page.setViewportSize({ width: 400, height: 800 });
+    await expect(shell.side).toHaveCount(0);
+    await expect(divider).toHaveCount(0);
   });
 
   test('stands from 240 px to half the window at every width off a phone, a width held in for want of room kept as it was; the arrow keys move it 16 px a press; a phone has no divider', async ({

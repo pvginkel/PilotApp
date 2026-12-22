@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent } from '@/lib/test/test-events';
 import { askOf } from '../ask';
+import { dragLine } from '../drag-line';
 import { waitForUiState, waitTestEvent } from '../helpers';
 import { projectAddress } from '../projects';
 
@@ -9,7 +10,8 @@ type Group = 'others' | 'finished';
 /**
  * The project list in the side column (F1), or on a phone in the home (F98.6), a tab's status icon,
  * the pause and its question (F1.3, F141), the plus that starts a new project (F46.1), and the archived projects it
- * opens (D012, F128.2).
+ * opens (D012, F128.2); off a phone and the narrow width's drawer, the divider at the side column's
+ * right edge, which sets the lists' width (F175.7).
  */
 export class ProjectListPage {
   readonly head: Locator;
@@ -22,6 +24,8 @@ export class ProjectListPage {
   readonly archived: Locator;
   readonly archivedBack: Locator;
   readonly empty: Locator;
+  /** The divider at the side column's right edge: the width in `aria-valuenow`, its bounds in `aria-valuemin` and `aria-valuemax`. */
+  readonly divider: Locator;
   /** The question a tab's status icon opens (F141.2), the app's one question under it: its act Pause or Resume and Cancel. */
   readonly pauseAsk: ReturnType<typeof askOf>;
 
@@ -36,6 +40,7 @@ export class ProjectListPage {
     this.archived = page.getByTestId('projects.archived');
     this.archivedBack = page.getByTestId('projects.archived.back');
     this.empty = page.getByTestId('projects.empty');
+    this.divider = page.getByTestId('shell.side.divider');
     this.pauseAsk = askOf(page, 'projects.tab.pause-ask');
   }
 
@@ -64,6 +69,11 @@ export class ProjectListPage {
    */
   tabName(name: string): Locator {
     return this.tab(name).getByTestId('projects.tab.name');
+  }
+
+  /** Presses the divider at its middle and moves it `by` pixels across, rightwards the list the wider; `drop` false holds it there. */
+  async drag(by: number, drop = true): Promise<void> {
+    await dragLine(this.page, this.divider, by, drop);
   }
 
   /** The badge on the tab named `name` (F1.4). */

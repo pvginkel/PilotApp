@@ -1,8 +1,9 @@
 /**
  * The project list (F1): the person's projects, then Other projects and Finished, each group with
- * its count and a remembered chevron; a tab's name, its status icon before it, its ticket id on one
- * line and its status line, every step in progress in it, at most two lines; the tabs, the groups'
- * chevrons and a draft's text on Chat's list's grid, beside a chat row's columns (F175.7); each
+ * its count and a remembered chevron; a tab's name on one line, cut with an ellipsis, its status
+ * icon before it and its marks after it, no ticket, and its status line, every step in progress in
+ * it, at most two lines (its marks in tile.spec.ts); the tabs, the groups' chevrons and a draft's
+ * text on Chat's list's grid, beside a chat row's columns (F175.7); each
  * project at its own address, the bare address opening the one the browser remembers; the archived
  * projects (D012).
  */
@@ -53,7 +54,7 @@ test.describe('The project list', () => {
     await expect(projectList.tab('Photo album')).toHaveCount(0);
   });
 
-  test('a tab shows the name, the ticket id and the status line', async ({ people, projects, projectList }) => {
+  test('a tab shows the name and the status line, and names no ticket', async ({ people, projects, projectList }) => {
     const me = await people.signIn();
     const member = { members: [me.handle!] };
     const notStarted = makeUnique('Not started');
@@ -72,8 +73,9 @@ test.describe('The project list', () => {
     await projectList.open(first);
 
     const status = (name: string) => projectList.tab(name).getByTestId('projects.tab.status');
-    await expect(projectList.tab(notStarted).getByTestId('projects.tab.ticket')).toHaveText('PL-7');
-    await expect(projectList.tab(named).getByTestId('projects.tab.ticket')).toHaveCount(0);
+    await expect(projectList.tab(notStarted)).toBeVisible();
+    await expect(projectList.tab(notStarted).getByTestId('projects.tab.ticket')).toHaveCount(0);
+    await expect(projectList.tab(notStarted)).not.toContainText('PL-7');
     await expect(status(notStarted)).toHaveText('Not started');
     await expect(status(named)).toHaveText('Draft');
     // A draft without a title yet.
@@ -85,7 +87,7 @@ test.describe('The project list', () => {
     await expect(status(all)).toHaveText('All steps done');
   });
 
-  test('a tab’s status line is at most two lines, ellipsized, the badge beside it', async ({ people, projects, projectList }) => {
+  test('a tab’s status line is at most two lines, ellipsized, the badge not in it', async ({ people, projects, projectList }) => {
     const me = await people.signIn();
     const long = (id: string) => ({
       id,
@@ -112,68 +114,73 @@ test.describe('The project list', () => {
     await expect(tab.getByTestId('projects.tab.badge')).toHaveText('1');
     expect(await lines(line)).toEqual({ lines: 2, cut: true });
     expect(await line.evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe('2');
-    // The badge stands beside the line, inside the tab.
+    // The badge stands on the name's line, inside the tab, and the status line has the width under it.
+    await expect(tab.getByTestId('projects.tab.status').getByTestId('projects.tab.badge')).toHaveCount(0);
     const badge = (await tab.getByTestId('projects.tab.badge').boundingBox())!;
     const box = (await tab.boundingBox())!;
     expect(badge.x + badge.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(badge.y + badge.height).toBeLessThanOrEqual((await line.boundingBox())!.y);
     // A short line is one line, and nothing is cut.
     expect(await lines(projectList.tab(short).getByTestId('projects.tab.step'))).toEqual({ lines: 1, cut: false });
   });
 
-  test('a tab stands on Chat’s list’s grid: its status icon centred 21.5 px in on its name’s first line however the name wraps, the name and the status line 34 px in, and its ticket id on one line', async ({
+  test('a tab stands on Chat’s list’s grid: its status icon centred 21.5 px in on its name’s line, the name and the status line 34 px in; the name one line however long, cut with an ellipsis, the whole name its tooltip, 8 px or more before the marks at the line’s end', async ({
     people,
     projects,
     projectList,
   }) => {
     const me = await people.signIn();
-    // Narrow whatever its random suffix: a name that fits stays on one line, so its width must not depend on the draw.
+    // Narrow whatever its random suffix: a name that fits stays whole, so its width must not depend on the draw.
     const short = makeUnique('Sh', 3);
-    const shortId = await projects.make({ name: short, ticket: 'PILOT-1207', tasks: [step('a', 'pending')], members: [me.handle!] });
-    const long = makeUnique('A rather long project name that wraps over its lines');
-    await projects.make({ name: long, ticket: 'PILOT-1207', tasks: [step('a', 'pending')], members: [me.handle!] });
+    const shortId = await projects.make({ name: short, tasks: [step('a', 'pending')], members: [me.handle!] });
+    const long = makeUnique('A rather long project name that would wrap over its lines');
+    const longId = await projects.makeWithSession({ name: long, tasks: [step('a', 'pending')], members: [me.handle!] });
+    await projects.place(longId, { kind: 'question', title: 'Which lake?', text: '```question id=Q1\n```\n' });
     await projectList.open(shortId);
+    await expect(projectList.badge(long)).toHaveText('1');
     await expect(projectList.statusIcon(long).root).toBeVisible();
 
-    /** The tab read at each width from its own down by `span`, a pixel at a time: what does not hold at any of them. */
+    /** The tab read at each width from its own down by `span`, a pixel at a time: what does not hold at any of them, and whether its name was cut at each. */
     const faults = (name: string, span: number) =>
       projectList.tab(name).evaluate((tab: HTMLElement, narrower) => {
         const part = (id: string) => tab.querySelector(`[data-testid="projects.tab.${id}"]`)!;
-        const textOf = (element: Element) => {
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          return Array.from(range.getClientRects());
-        };
+        const middle = (rect: DOMRect) => rect.top + rect.height / 2;
         const found: string[] = [];
+        const cut = new Set<boolean>();
         const own = tab.getBoundingClientRect().width;
-        let most = 0;
         for (let width = own; width >= own - narrower; width -= 1) {
           tab.style.width = `${width}px`;
-          const left = tab.getBoundingClientRect().left;
-          const words = textOf(part('name'));
-          const first = words[0];
-          most = Math.max(most, new Set(words.map((line) => line.top)).size);
+          const box = tab.getBoundingClientRect();
+          const title = part('name');
+          const name = title.getBoundingClientRect();
           const icon = part('status-icon').getBoundingClientRect();
-          const centre = icon.left + icon.width / 2 - left;
-          const middle = icon.top + icon.height / 2;
+          const marks = part('marks').getBoundingClientRect();
+          const centre = icon.left + icon.width / 2 - box.left;
           if (Math.abs(centre - 21.5) > 0.5) found.push(`${width}: the icon is centred ${centre}px in`);
-          if (middle < first.top || middle > first.bottom) found.push(`${width}: the icon is off the name’s first line`);
-          const lines = new Set(words.map((line) => Math.round(line.left - left)));
-          if (lines.size !== 1 || !lines.has(34)) found.push(`${width}: the name’s lines start ${[...lines].join(', ')}px in`);
-          const step = Math.round(part('step').getBoundingClientRect().left - left);
+          for (const [what, rect] of [['the icon', icon], ['the marks', marks]] as const) {
+            const below = middle(rect) - middle(name);
+            if (Math.abs(below - 1) > 0.5) found.push(`${width}: ${what} stand ${below}px below the name’s middle`);
+          }
+          if (Math.round(name.left - box.left) !== 34) found.push(`${width}: the name starts ${name.left - box.left}px in`);
+          if (Math.abs(name.height - parseFloat(getComputedStyle(title).lineHeight)) > 0.5) found.push(`${width}: the name is ${name.height}px high`);
+          const step = Math.round(part('step').getBoundingClientRect().left - box.left);
           if (step !== 34) found.push(`${width}: the status line starts ${step}px in`);
           if (icon.bottom > part('status').getBoundingClientRect().top + 2) found.push(`${width}: the icon reaches into the status line`);
-          if (textOf(part('ticket')).length !== 1) found.push(`${width}: the ticket id wraps`);
-          if (part('ticket').getBoundingClientRect().right > tab.getBoundingClientRect().right) found.push(`${width}: the ticket id leaves the tab`);
+          if (Math.round(box.right - marks.right) !== 16) found.push(`${width}: the marks end ${box.right - marks.right}px before the tab’s edge`);
+          if (marks.left - name.right < 7.5) found.push(`${width}: the name ends ${marks.left - name.right}px before the marks`);
+          cut.add(title.scrollHeight > title.clientHeight);
         }
         tab.style.width = '';
-        return { found, most };
+        return { found, cut: [...cut] };
       }, span);
 
-    expect(await faults(short, 0)).toEqual({ found: [], most: 1 });
-    // Down to the narrowest the list stands, about 240px, the name breaking at another word every few pixels.
-    const wrapped = await faults(long, 60);
-    expect(wrapped.found).toEqual([]);
-    expect(wrapped.most).toBeGreaterThan(2);
+    expect(await faults(short, 0)).toEqual({ found: [], cut: [false] });
+    // Down to the narrowest the list stands, about 240px, the name cut at every width.
+    expect(await faults(long, 60)).toEqual({ found: [], cut: [true] });
+    const name = projectList.tabName(long);
+    expect(await name.evaluate((title) => getComputedStyle(title).webkitLineClamp)).toBe('1');
+    await expect(name).toHaveAttribute('title', long);
+    await expect(projectList.tabName(short)).toHaveAttribute('title', short);
   });
 
   test('the groups’ chevrons and a draft’s text stand on the same grid, a finished tab’s text 21 px in, on the columns of a chat row’s status mark and title, in Chat’s list’s margins', async ({

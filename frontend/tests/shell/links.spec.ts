@@ -4,7 +4,7 @@
  * KubeCoder's Open; in the colour of the text around them, underlined under the mouse; unlinked
  * while a setting is unset. A project's tab is the first text they show in: an <a> itself, so each
  * is a span that opens it, and its ticket ids, as a step button's name's, are plain text (the step
- * button's in tests/projects/project-head/project-head.spec.ts).
+ * button's in tests/projects/project-head/project-head.spec.ts); the tab names no ticket of its own.
  *
  * The ticket and KubeCoder addresses are the backend's own, so a link opened in a popup loads.
  */
@@ -16,7 +16,7 @@ import { projectAddress } from '../support/projects';
 const ENVIRONMENT_ID = 'pvginkel-example-1a2b3c';
 
 test.describe('Links in text', () => {
-  test('a repo and an environment link in a tab, each a span that opens it, and a ticket id is plain text there', async ({
+  test('a repo and an environment link in a tab, each a span that opens it, the tab naming no ticket', async ({
     page,
     backendUrl,
     people,
@@ -46,8 +46,7 @@ test.describe('Links in text', () => {
     await expect(environment).toHaveAttribute('data-href', `${kubecoder}/${lab.id}/ssh/open`);
     await expect(byId).toHaveAttribute('data-href', `${kubecoder}/${ENVIRONMENT_ID}/ssh/open`);
     await expect(status).toHaveText(title);
-    await expect(tab.getByTestId('projects.tab.ticket')).toHaveText('PL-7');
-    await expect(tab.getByTestId('projects.tab.ticket').getByRole('link')).toHaveCount(0);
+    await expect(tab.getByTestId('projects.tab.ticket')).toHaveCount(0);
 
     // A click opens the environment, and not the tab around it.
     const clicked = page.waitForEvent('popup');
@@ -63,7 +62,7 @@ test.describe('Links in text', () => {
     await expect(page).toHaveURL(projectAddress(onScreen));
   });
 
-  test('a ticket id is plain text in a tab, in its name, ticket and status line, a repo linking still', async ({
+  test('a ticket id is plain text in a tab, in its name and status line, a repo linking still', async ({
     backendUrl,
     people,
     projects,
@@ -82,7 +81,7 @@ test.describe('Links in text', () => {
     await expect(tab.getByTestId('projects.tab.status')).toHaveText(title);
     // The repo still links; no ticket id does.
     await expect(tab.getByTestId('projects.tab.status').getByRole('link', { name: 'pvginkel/Example' })).toBeVisible();
-    for (const part of ['name', 'ticket', 'status']) {
+    for (const part of ['name', 'status']) {
       await expect(tab.getByTestId(`projects.tab.${part}`).getByRole('link', { name: /PL-/ })).toHaveCount(0);
     }
   });
@@ -170,15 +169,13 @@ test.describe('Links in text', () => {
     await links.environment(lab.id, lab.name);
     const me = await people.signIn();
     const name = `${makeUnique('Unlinked')} on pvginkel/Example`;
-    const title = `Restart ${lab.name} and ${ENVIRONMENT_ID}`;
+    const title = `Restart ${lab.name} and ${ENVIRONMENT_ID} for PL-7`;
     const id = await projects.make({ name, ticket: 'PL-7', members: [me.handle!], tasks: [{ id: 'a', title, status: 'in_progress' }] });
     await projectList.open(id);
 
     const tab = projectList.tab(name);
     // The repo links once the settings are read.
     await expect(tab.getByTestId('projects.tab.name').getByRole('link', { name: 'pvginkel/Example' })).toBeVisible();
-    await expect(tab.getByTestId('projects.tab.ticket')).toHaveText('PL-7');
-    await expect(tab.getByTestId('projects.tab.ticket').getByRole('link')).toHaveCount(0);
     await expect(tab.getByTestId('projects.tab.status')).toHaveText(title);
     await expect(tab.getByTestId('projects.tab.status').getByRole('link')).toHaveCount(0);
   });
