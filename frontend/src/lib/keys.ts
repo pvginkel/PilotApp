@@ -68,8 +68,15 @@ export const escapeClears =
     clear();
   };
 
+// The inputs that take no text: the keys on one are the shell's, as on a button (the profile
+// menu's Size slider among them).
+const TAKES_NO_TEXT: ReadonlySet<string> = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image', 'hidden']);
+
 function inTextField(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea') !== null);
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const field = target.closest('input, textarea');
+  return field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && !TAKES_NO_TEXT.has(field.type));
 }
 
 /** Listens for the shell's keys while the shell is mounted; `?` calls `onKeysList`. */

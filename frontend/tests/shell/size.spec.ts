@@ -155,6 +155,20 @@ test.describe('The UI’s size', () => {
     expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
   });
 
+  test('leaves Esc the shell’s while it has the focus: Esc after the arrows closes the profile menu', async ({ page, people, shell }) => {
+    await people.signIn();
+    await shell.open();
+    await shell.user.click();
+
+    await shell.size.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(shell.size).toHaveAttribute('aria-valuetext', '103%');
+    await expect(shell.size).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(shell.profileMenu).toBeHidden();
+    expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
+  });
+
   test('moves its thumb alone under a drag, and zooms the page once it is let go', async ({ page, people, shell }) => {
     await people.signIn();
     await shell.open();
