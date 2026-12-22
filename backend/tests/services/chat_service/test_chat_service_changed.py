@@ -190,6 +190,7 @@ class TestChanged:
         no brain, whether that chat starts afresh or, once it closed, the next
         one opens (V04); and what the message that did brought is not listed
         again (V20)."""
+        services[0]._folder_wait, services[0]._folder_retry = 2.0, 0.05
         first = _idle_chat(services, chats, session, fake, opened, person)
         _sent_at(session, first.id, 1, _ago(180))
         listed = _added(session, item, _ago(150))
