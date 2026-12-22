@@ -15,6 +15,8 @@ const BACKEND_STARTUP_TIMEOUT_MS = 120_000;
 const FRONTEND_STARTUP_TIMEOUT_MS = 120_000;
 // The ports a frontend's start tries, each refused one replaced by a fresh pick.
 const FRONTEND_PORT_ATTEMPTS = 5;
+// The ports a worker's backend tries, each refused one replaced by a fresh pick and a fresh frontend.
+const BACKEND_PORT_ATTEMPTS = 5;
 const POLL_INTERVAL_MS = 200;
 const HOSTNAME = '127.0.0.1';
 
@@ -27,6 +29,75 @@ type ServerHandle = {
 
 export type BackendServerHandle = ServerHandle;
 export type FrontendServerHandle = ServerHandle;
+
+type ServicesOptions = {
+  workerIndex: number;
+  backendLogs: ServiceLogCollector;
+  frontendLogs: ServiceLogCollector;
+  databaseUrl?: string;
+  streamBackendLogs: boolean;
+  streamFrontendLogs: boolean;
+  /** The backend's first port; a fresh pick when not given. */
+  backendPort?: number;
+};
+
+/**
+ * A worker's frontend, then its backend. The frontend's proxy sends /api, the SSE stream included,
+ * to the backend's port, so that port is picked first; the backend is told the frontend's origin,
+ * the stage's address its links are on, since the frontend may start on another port than its
+ * first pick. The backend binds its port only once its app is built, seconds after the pick: in
+ * between another process can take it, another worker's backend or an outgoing connection. A
+ * backend refused its port stops its frontend, and both start again, the backend on a fresh pick,
+ * up to `BACKEND_PORT_ATTEMPTS` ports.
+ */
+export async function startServices(
+  options: ServicesOptions
+): Promise<{ backend: BackendServerHandle; frontend: FrontendServerHandle }> {
+  const exclude: number[] = [];
+  let port = options.backendPort ?? (await getPort());
+
+  for (let attempt = 1; ; attempt++) {
+    let frontend: FrontendServerHandle;
+    try {
+      frontend = await startFrontend({
+        workerIndex: options.workerIndex,
+        backendUrl: `http://${HOSTNAME}:${port}`,
+        logs: options.frontendLogs,
+        excludePorts: [port],
+        streamLogs: options.streamFrontendLogs,
+      });
+    } catch (error) {
+      options.frontendLogs.log(`Frontend failed to start: ${(error as Error)?.message ?? String(error)}`);
+      throw error;
+    }
+    options.frontendLogs.log(`Frontend listening on ${frontend.url}`);
+    options.backendLogs.log(`Starting backend for frontend ${frontend.url}`);
+
+    try {
+      const backend = await startBackend(options.workerIndex, {
+        logs: options.backendLogs,
+        ...(options.databaseUrl ? { databaseUrl: options.databaseUrl } : {}),
+        streamLogs: options.streamBackendLogs,
+        port,
+        frontendUrl: frontend.url,
+        frontendVersionUrl: `${frontend.url}/version.json`,
+      });
+      options.backendLogs.log(`Backend listening on ${backend.url}`);
+      return { backend, frontend };
+    } catch (error) {
+      await frontend.dispose();
+      // Werkzeug's words on a port it cannot bind.
+      const refused = error instanceof Error && error.message.includes(`Port ${port} is in use by another program`);
+      if (!refused || attempt === BACKEND_PORT_ATTEMPTS) {
+        options.backendLogs.log(`Backend failed to start: ${(error as Error)?.message ?? String(error)}`);
+        throw error;
+      }
+      options.backendLogs.log(`Port ${port} is taken; starting on another`);
+      exclude.push(port);
+      port = await getPort({ exclude });
+    }
+  }
+}
 
 export async function startBackend(
   workerIndex: number,
@@ -67,6 +138,8 @@ export async function startBackend(
     args,
     logs: options.logs,
     readinessPath: BACKEND_READY_PATH,
+    // Werkzeug's line once it has bound the port.
+    boundLine: ` * Running on http://${HOSTNAME}:${port}`,
     startupTimeoutMs: BACKEND_STARTUP_TIMEOUT_MS,
     streamLogs: options.streamLogs === true,
     env: {
@@ -174,6 +247,8 @@ type StartServiceOptions = {
   env: NodeJS.ProcessEnv;
   logs: ServiceLogCollector;
   readinessPath: string;
+  /** The line the service writes once it has bound its port; until then a ready answer there is another process's. */
+  boundLine?: string;
   startupTimeoutMs: number;
   streamLogs: boolean;
 };
@@ -212,6 +287,7 @@ async function startService(options: StartServiceOptions): Promise<ServerHandle>
     workerIndex: options.workerIndex,
     process: child,
     readinessUrl,
+    boundLine: options.boundLine,
     serviceLabel: options.serviceLabel,
     startupTimeoutMs: options.startupTimeoutMs,
     logs: options.logs,
@@ -242,6 +318,7 @@ async function waitForStartup({
   workerIndex,
   process,
   readinessUrl,
+  boundLine,
   serviceLabel,
   startupTimeoutMs,
   logs,
@@ -249,6 +326,7 @@ async function waitForStartup({
   workerIndex: number;
   process: ChildProcessWithoutNullStreams;
   readinessUrl: string;
+  boundLine: string | undefined;
   serviceLabel: ServiceLabel;
   startupTimeoutMs: number;
   logs: ServiceLogCollector;
@@ -256,6 +334,7 @@ async function waitForStartup({
   const start = performance.now();
   // A start that fails says why: the service's output so far, after the error's own line.
   const output = () => `\n${logs.getBufferedLines().join('\n')}`;
+  const bound = watchFor(process, boundLine);
 
   const exitPromise = new Promise<never>((_, reject) => {
     // 'close', not 'exit': it comes once the service's output is read to its end.
@@ -282,18 +361,20 @@ async function waitForStartup({
     let lastBody = '';
     while (performance.now() - start < startupTimeoutMs) {
       const fetchStart = performance.now();
-      try {
-        const response = await fetch(readinessUrl, {
-          method: 'GET',
-          cache: 'no-store',
-        });
-        if (response.ok) {
-          return;
+      if (bound()) {
+        try {
+          const response = await fetch(readinessUrl, {
+            method: 'GET',
+            cache: 'no-store',
+          });
+          if (response.ok) {
+            return;
+          }
+          lastStatus = response.status;
+          lastBody = await response.text().catch(() => '');
+        } catch {
+          // Service not ready yet; retry until timeout.
         }
-        lastStatus = response.status;
-        lastBody = await response.text().catch(() => '');
-      } catch {
-        // Service not ready yet; retry until timeout.
       }
 
       // Sleep only what is left of the interval after a slow fetch.
@@ -303,15 +384,31 @@ async function waitForStartup({
       }
     }
 
-    const detail = lastStatus
-      ? ` (last response: ${lastStatus} ${lastBody.slice(0, 500)})`
-      : '';
+    const detail = !bound()
+      ? ` (it never wrote "${boundLine}")`
+      : lastStatus
+        ? ` (last response: ${lastStatus} ${lastBody.slice(0, 500)})`
+        : '';
     throw new Error(
       `${formatPrefix(workerIndex, serviceLabel)} Timed out waiting for readiness at ${readinessUrl}${detail}${output()}`
     );
   };
 
   await Promise.race([exitPromise, poll()]);
+}
+
+/** Whether the service has written `line`, on either stream, from the call on; always, given none. */
+function watchFor(child: ChildProcessWithoutNullStreams, line: string | undefined): () => boolean {
+  if (line === undefined) {
+    return () => true;
+  }
+  let seen = false;
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.pipe(split2()).on('data', (text: string) => {
+      seen ||= text === line;
+    });
+  }
+  return () => seen;
 }
 
 async function terminateProcess(

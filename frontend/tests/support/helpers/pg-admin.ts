@@ -78,9 +78,12 @@ export async function closeRun(prefix: string): Promise<void> {
   }
 }
 
-/** Create a worker's database from the run's seed, and return its name. */
-export async function cloneSeed(prefix: string, parallelIndex: number): Promise<string> {
-  const name = `${prefix}_w${parallelIndex}`;
+/**
+ * Create a database from the run's seed, `<prefix>_<suffix>`, and return its
+ * name: a worker's, its suffix `w<parallel index>`, or a spec's own.
+ */
+export async function cloneSeed(prefix: string, suffix: string): Promise<string> {
+  const name = `${prefix}_${suffix}`;
   const client = await connect();
   try {
     // A worker that replaces a failed one gets its parallel index, and may

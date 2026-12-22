@@ -10,7 +10,6 @@
 /* eslint-disable react-hooks/rules-of-hooks, no-empty-pattern */
 import { test as base } from '@playwright/test';
 import type { WorkerInfo } from '@playwright/test';
-import getPort from 'get-port';
 import {
   TestEventCapture,
   createTestEventCapture,
@@ -26,7 +25,7 @@ import { FileUploadHelper, createFileUploadHelper } from './helpers/file-upload'
 import { AuthFactory } from './helpers/auth-factory';
 import { cloneSeed, databaseUrl, dropDatabase, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
 import { AppShellPage } from './page-objects/app-shell-page';
-import { startBackend, startFrontend } from './process/servers';
+import { startServices } from './process/servers';
 import {
   createBackendLogCollector,
   createFrontendLogCollector,
@@ -311,7 +310,7 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
         const runPrefix = process.env[RUN_PREFIX_VARIABLE];
         if (runPrefix) {
           try {
-            workerDatabase = await cloneSeed(runPrefix, workerInfo.parallelIndex);
+            workerDatabase = await cloneSeed(runPrefix, `w${workerInfo.parallelIndex}`);
             backendLogs.log(`Using database ${workerDatabase}, cloned from the seed`);
           } catch (error) {
             backendLogs.dispose();
@@ -321,83 +320,21 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
           }
         }
 
-        const backendPort = await getPort();
-        const backendUrl = `http://127.0.0.1:${backendPort}`;
-
-        // 1. Start the frontend, whose proxy sends /api, the SSE stream
-        //    included, to the backend's port, allocated already. It may start
-        //    on another port than its first pick (servers.ts), and the backend
-        //    is told the one it serves on.
-        const frontendPromise = (async () => {
-          try {
-            const frontendHandle = await startFrontend({
-              workerIndex: workerInfo.workerIndex,
-              backendUrl,
-              logs: frontendLogs,
-              excludePorts: [backendPort],
-              streamLogs: frontendStreamLogs,
-            });
-            frontendLogs.log(`Frontend listening on ${frontendHandle.url}`);
-            return frontendHandle;
-          } catch (error) {
-            frontendLogs.log(
-              `Frontend failed to start: ${(error as Error)?.message ?? String(error)}`
-            );
-            throw error;
-          }
-        })();
-
-        // 2. Then the backend. It serves the API and the SSE stream, on the
-        //    frontend's origin, the stage's address its links are on.
-        const backendPromise = frontendPromise.then(async frontendHandle => {
-          backendLogs.log(`Starting backend for frontend ${frontendHandle.url}`);
-
-          try {
-            const backendHandle = await startBackend(workerInfo.workerIndex, {
-              logs: backendLogs,
-              ...(workerDatabase ? { databaseUrl: databaseUrl(workerDatabase) } : {}),
-              streamLogs: backendStreamLogs,
-              port: backendPort,
-              frontendUrl: frontendHandle.url,
-              frontendVersionUrl: `${frontendHandle.url}/version.json`,
-            });
-            backendLogs.log(`Backend listening on ${backendHandle.url}`);
-            return { backendHandle, frontendHandle };
-          } catch (error) {
-            await frontendHandle.dispose();
-            backendLogs.log(
-              `Backend failed to start: ${(error as Error)?.message ?? String(error)}`
-            );
-            throw error;
-          }
-        });
-
-        let backend:
-          | Awaited<ReturnType<typeof startBackend>>
-          | undefined;
-        let frontend:
-          | Awaited<ReturnType<typeof startFrontend>>
-          | undefined;
-
-        try {
-          const result = await backendPromise;
-          backend = result.backendHandle;
-          frontend = result.frontendHandle;
-        } catch (error) {
+        // The frontend, then the backend, told the frontend's origin; a
+        // backend refused its port starts again on another (servers.ts).
+        const { backend, frontend } = await startServices({
+          workerIndex: workerInfo.workerIndex,
+          backendLogs,
+          frontendLogs,
+          ...(workerDatabase ? { databaseUrl: databaseUrl(workerDatabase) } : {}),
+          streamBackendLogs: backendStreamLogs,
+          streamFrontendLogs: frontendStreamLogs,
+        }).catch(async (error: unknown) => {
           backendLogs.dispose();
           frontendLogs.dispose();
           await cleanupWorkerDb();
           throw error;
-        }
-
-        if (!backend || !frontend) {
-          backendLogs.dispose();
-          frontendLogs.dispose();
-          await cleanupWorkerDb();
-          throw new Error(
-            `[worker-${workerInfo.workerIndex}] Failed to start managed services`
-          );
-        }
+        });
 
         process.env.BACKEND_URL = backend.url;
         process.env.FRONTEND_URL = frontend.url;
