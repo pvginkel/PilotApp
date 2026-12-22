@@ -176,7 +176,7 @@ export function ToastContainer({ toasts, onRemove, viewportProps, getItemProps }
         data-testid={viewportTestId}
         {...viewportProps}
         className={cn(
-          "fixed bottom-0 right-0 z-[100] flex max-h-screen w-full flex-col-reverse gap-3 p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+          "fixed bottom-0 right-0 z-[100] flex max-h-[calc(100vh/var(--zoom))] w-full flex-col-reverse gap-3 p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
           viewportProps?.className
         )}
       />
