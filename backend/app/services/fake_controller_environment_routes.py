@@ -40,9 +40,10 @@ _NAME_MAX = 64
 _AT_REST: tuple[EnvironmentStatus, ...] = ("running", "error", "stopped", "deleting")
 """The statuses that end a wait: there, or none coming without a new op."""
 
-_SEARCH_HOLD_SECONDS = 30
-"""How long a held search waits for its release before it answers anyway:
-the controller client's call timeout, past which no caller hears it."""
+_HOLD_SECONDS = 30
+"""How long a held search or folder read waits for its release before it
+answers anyway: the controller client's call timeout, past which no caller
+hears it."""
 
 
 class EnvironmentRoutesLayer(VerbsLayer):
@@ -297,7 +298,7 @@ class EnvironmentRoutesLayer(VerbsLayer):
         with self._changed:
             self._changed.wait_for(
                 lambda: self._closed or query not in self._held_searches,
-                timeout=_SEARCH_HOLD_SECONDS,
+                timeout=_HOLD_SECONDS,
             )
         if not words:
             return _json({"items": []})

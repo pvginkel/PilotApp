@@ -1,5 +1,6 @@
-"""Pilot's start of an environment for a person: the picker's pick and the
-Environments popup's Start and Retry, of any environment of the fleet, the
+"""Pilot's start of an environment for a person: the pick of a folder on New
+chat's picker and the Environments popup's Start and Retry, of any environment
+of the fleet, the
 operator's and the managed ones alike (F183.1, F183.3 to F183.5, F183.7; DB
 683).
 
@@ -11,12 +12,14 @@ next ask starts it anew. An environment the fleet has coming up already, from
 anyone's start, is waited on and never started again, since KubeCoder's start
 of one coming up supersedes its bring-up. The asker learns what it needs:
 that KubeCoder accepted the start (`StartUnderWay.accepted`), for the popup's
-Start (F177.6), or the start's end (`StartUnderWay.ended`), for a pick
-(F176.7). A request asks (`PersonStart.ask`) and is answered once KubeCoder
-has accepted the start, at once for one found running; every start's end is
-told to every person's connections, as `environment_start_ended`, since a
-pick waits on it longer than a request is held (F183.1: "every screen
-showing the environment showing the same start at the same point").
+Start (F177.6), or the start's end (`StartUnderWay.ended`), for a chat's turn,
+which joins the start a folder's pick began (F176.7). A request asks
+(`PersonStart.ask`) and is answered once KubeCoder has accepted the start, at
+once for one found running; the folder's pick waits on no answer. Every
+start's end is told to every person's connections, as
+`environment_start_ended`, since the popup's Start waits on it longer than a
+request is held (F183.1: "every screen showing the environment showing the
+same start at the same point").
 
 Each ask stamps the environment's `started_for_person_at` with its moment,
 whether the environment was stopped or found running, a join's ask included,
@@ -116,8 +119,7 @@ class PersonStartFailed(ExternalServiceException):
             env_id: The environment
             reason: The failure's words
             status: The status the environment came to rest in, where it
-                did; `stopped` for one stopped meanwhile, which takes a
-                pick's screen back to its list (F176.7)
+                did; `stopped` for one stopped meanwhile
             problem: The controller's refusal, where one failed the start;
                 its title and detail are a toast's cause (F177.12)
         """
@@ -130,7 +132,8 @@ class PersonStartFailed(ExternalServiceException):
     @property
     def unanswered(self) -> bool:
         """Whether it failed because the controller did not answer, which a
-        pick fails on at once and a Session's start is held on (F183.2)."""
+        start for a person fails on at once and a Session's start is held on
+        (F183.2)."""
         return self.reason == UNANSWERED
 
 

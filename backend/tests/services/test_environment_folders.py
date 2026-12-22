@@ -1,12 +1,13 @@
-"""An environment's folders, read for the picker's folder screen (F176.6,
-F176.8, F176.9): KubeCoder's launch-folder read made absolute, or its failure
-in the controller's words."""
+"""An environment's folders, read for the picker's folder screen whatever its
+status (F176.6, F176.8, F176.9): KubeCoder's launch-folder read made absolute,
+or its failure in the controller's words."""
 
 import pytest
 from werkzeug.wrappers import Request, Response
 
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import EnvironmentStatus
 from app.services.environment_folders import EnvironmentFolders
 from app.services.environment_person_start import UNANSWERED
 from app.services.fake_controller_records import FakeControllerProblem
@@ -88,31 +89,45 @@ class TestEnvironmentFolders:
 
         assert folders.read(ENV).folders == ["/work/RecipeBoxSpecs", "/work/RecipeBox"]
 
-    def test_one_not_running_fails_with_the_controllers_title(
-        self, folders: EnvironmentFolders, fake_controller: ServedFakeController
+    @pytest.mark.parametrize("status", ["stopped", "starting", "error"])
+    def test_one_not_running_answers_its_folders_and_stays_as_it_is(
+        self,
+        folders: EnvironmentFolders,
+        fake_controller: ServedFakeController,
+        status: EnvironmentStatus,
     ) -> None:
-        fake_controller.add_environment(ENV, status="stopped")
+        """The controller reads them itself, in every status, and the read
+        starts nothing (F176.6)."""
+        fake_controller.add_environment(ENV, repo="example/RecipeBox", status=status)
+        fake_controller.set_folders(ENV, ["RecipeBox", "RecipeBoxSpecs"])
 
         read = folders.read(ENV)
 
-        assert read.model_dump(mode="json") == {
-            "folders": None,
-            "reason": f"{ENV} is stopped, not running",
-            "detail": None,
-        }
+        assert read.folders == ["/work/RecipeBox", "/work/RecipeBoxSpecs"]
+        assert fake_controller.environment(ENV).status == status
+        assert not any(call.startswith("POST ") for call in fake_controller.calls)
 
-    def test_one_whose_worker_does_not_answer_fails_with_the_controllers_title(
+    def test_one_whose_worker_does_not_answer_answers_its_folders(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
     ) -> None:
-        fake_controller.add_environment(ENV, status="running")
+        """The read calls no worker."""
+        fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
         fake_controller.unreachable(ENV)
 
-        assert folders.read(ENV).reason == f"the worker of {ENV} does not answer"
+        assert folders.read(ENV).folders == ["/work/RecipeBox"]
 
     def test_one_the_controller_does_not_have_fails_with_its_title(
         self, folders: EnvironmentFolders, fake_controller: ServedFakeController
     ) -> None:
-        assert folders.read(ENV).reason == f"no environment {ENV}"
+        assert folders.read(ENV).reason == f"environment {ENV!r} not found"
+
+    def test_one_whose_record_does_not_read_fails_as_one_it_does_not_have(
+        self, folders: EnvironmentFolders, fake_controller: ServedFakeController
+    ) -> None:
+        fake_controller.add_environment(ENV, status="running")
+        fake_controller.unreadable(ENV)
+
+        assert folders.read(ENV).reason == f"environment {ENV!r} not found"
 
     def test_a_failure_carries_the_controllers_detail(
         self, container: ServiceContainer
@@ -120,7 +135,7 @@ class TestEnvironmentFolders:
         """The failed line's tooltip (F176.8)."""
         failing = _Failing(
             FakeControllerProblem(
-                502, "worker-unreachable", "Worker unreachable", "connection refused"
+                404, "not-found", "Environment not found", "its share folder is gone"
             )
         )
         try:
@@ -133,14 +148,14 @@ class TestEnvironmentFolders:
 
         assert read.model_dump(mode="json") == {
             "folders": None,
-            "reason": "Worker unreachable",
-            "detail": "connection refused",
+            "reason": "Environment not found",
+            "detail": "its share folder is gone",
         }
 
     def test_a_failure_the_controller_gives_no_reason_for_has_none(
         self, container: ServiceContainer
     ) -> None:
-        """KubeCoder's `500 internal` for any other failure of the worker's:
+        """KubeCoder's `500 internal` for any other failure of its read:
         "Failed" alone, which the screen says."""
         failing = _Failing(FakeControllerProblem(500, "internal", "Internal error"))
         try:

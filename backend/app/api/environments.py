@@ -104,8 +104,9 @@ def get_environment_folders(
         ServiceContainer.environment_folders
     ],
 ) -> Any:
-    """Read the folders a session of the running environment may launch in,
-    from its worker now, or the read's failure in the controller's words.
+    """Read the folders a session of the environment may launch in, whatever
+    its status, from the controller now, or the read's failure in the
+    controller's words.
 
     Returns:
         200: The folders, each an absolute path, or the failure

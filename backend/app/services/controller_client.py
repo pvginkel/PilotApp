@@ -427,9 +427,9 @@ class ControllerClient:
         return _parse(_SessionList, response.text, operation).sessions
 
     def list_launch_folders(self, env_id: str) -> LaunchFolders:
-        """The folders a session of the environment may launch in, read off its
-        worker, which answers only while the environment runs: `409 conflict`
-        otherwise, `502 worker-unreachable` where the worker does not answer."""
+        """The folders a session of the environment may launch in, which the
+        controller reads itself in every status, with no call to the worker:
+        `404 not-found` for an environment it does not have."""
         operation = f"list the launch folders of environment {env_id}"
         response = self._call(
             "GET",

@@ -13,6 +13,7 @@ from typing import Any
 from werkzeug.wrappers import Request, Response
 
 from app.services.fake_controller_environment_routes import (
+    _HOLD_SECONDS,
     EnvironmentRoutesLayer,
     _json,
 )
@@ -64,8 +65,19 @@ class SessionRoutesLayer(EnvironmentRoutesLayer):
         return _json({"sessions": views})
 
     def _launch_folders(self, request: Request, env_id: str) -> Response:
+        """The controller's own read, in every status and off no worker:
+        `404 not-found` for an environment it does not have, one whose record
+        does not read included; a read held answers once it is released."""
         with self._changed:
-            environment = self._gate(env_id)
+            self._changed.wait_for(
+                lambda: self._closed or env_id not in self._held_folders,
+                timeout=_HOLD_SECONDS,
+            )
+            environment = self._environments.get(env_id)
+            if environment is None or environment.unreadable:
+                raise FakeControllerProblem(
+                    404, "not-found", f"environment {env_id!r} not found"
+                )
             own = environment.own_folder
             cwds = [own] if environment.cwds is None else environment.cwds
             configured = environment.configured_cwd or own

@@ -40916,7 +40916,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Read the folders a session of the running environment may launch in, from its worker now, or the read's failure in the controller's words.",
+        "summary": "Read the folders a session of the environment may launch in, whatever its status, from the controller now, or the read's failure in the controller's words.",
         "tags": [],
         "x-required-role": "editor"
       }

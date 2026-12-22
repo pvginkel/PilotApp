@@ -229,6 +229,18 @@ class VerbsLayer(StateLayer):
             self._changed.notify_all()
 
     @validate_call
+    def hold_folders(self, env_id: str, on: bool = True) -> None:
+        """The environment's launch-folder read answers only once `on=False`
+        releases it, one under way then answering at once; a close, or the
+        client's call timeout, ends the hold too."""
+        with self._changed:
+            if on:
+                self._held_folders.add(env_id)
+            else:
+                self._held_folders.discard(env_id)
+            self._changed.notify_all()
+
+    @validate_call
     def last_use(
         self, env_id: str, at: AwareDatetime | None = None, in_use: bool = False
     ) -> None:
@@ -413,7 +425,8 @@ class VerbsLayer(StateLayer):
     @validate_call
     def unreadable(self, env_id: str, on: bool = True) -> None:
         """The controller cannot read the environment's record off its share:
-        its read and its file routes are `503 environment-unreadable`."""
+        its read and its file routes are `503 environment-unreadable`, and its
+        launch-folder read `404 not-found`."""
         with self._changed:
             self._environment(env_id).unreadable = on
 
@@ -636,7 +649,7 @@ class VerbsLayer(StateLayer):
         """Forget every environment, session, timer and call, any outage, the
         node's cap and a limit left unconfigured, every owner refused and
         repository exempt, the repositories and the recent ones, every search
-        held, how creates settle and the usage reading; drop every stream."""
+        and folder read held, how creates settle and the usage reading; drop every stream."""
         with self._changed:
             self._usage = dict(_NO_READING_YET)
             self._window_resets = {}
@@ -645,6 +658,7 @@ class VerbsLayer(StateLayer):
             self._recent = []
             self._github_unreachable = False
             self._held_searches.clear()
+            self._held_folders.clear()
             self._max_environments = None
             self._no_limit = False
             self._unlisted_owners.clear()

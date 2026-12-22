@@ -207,13 +207,15 @@ class TestStartEnvironment:
 
 
 class TestGetEnvironmentFolders:
-    def test_it_answers_the_folders_of_one_running(
+    @pytest.mark.parametrize("status", ["running", "stopped"])
+    def test_it_answers_the_folders_whatever_its_status(
         self,
         client: FlaskClient,
         controller_client: ControllerClient,
         fake_controller: ServedFakeController,
+        status: EnvironmentStatus,
     ) -> None:
-        fake_controller.add_environment(ENV, repo="example/RecipeBox", status="running")
+        fake_controller.add_environment(ENV, repo="example/RecipeBox", status=status)
         fake_controller.set_folders(ENV, ["RecipeBox", "RecipeBoxSpecs"])
 
         response = client.get(FOLDERS)
@@ -231,14 +233,12 @@ class TestGetEnvironmentFolders:
         controller_client: ControllerClient,
         fake_controller: ServedFakeController,
     ) -> None:
-        fake_controller.add_environment(ENV, status="stopped")
-
         response = client.get(FOLDERS)
 
         assert response.status_code == 200
         assert response.get_json() == {
             "folders": None,
-            "reason": f"{ENV} is stopped, not running",
+            "reason": f"environment {ENV!r} not found",
             "detail": None,
         }
 

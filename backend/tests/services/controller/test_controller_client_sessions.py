@@ -580,7 +580,7 @@ class TestControllerClient:
             "the controller answered 502 worker-unreachable"
         )
 
-    def test_list_launch_folders_answers_the_workers_folders(
+    def test_list_launch_folders_answers_the_environments_folders(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         default = controller_client.list_launch_folders(ENV)
@@ -595,33 +595,53 @@ class TestControllerClient:
         assert running.calls[-1] == f"GET /environments/{ENV}/sessions/cwds"
 
     @pytest.mark.parametrize(
-        ("arrange", "problem_type"),
+        "arrange",
         [
-            (lambda fake: fake.add_environment(ENV), "conflict"),
-            (lambda fake: fake.add_environment(ENV, status="starting"), "conflict"),
-            (
-                lambda fake: (
-                    fake.add_environment(ENV, status="running"),
-                    fake.unreachable(ENV),
-                ),
-                "worker-unreachable",
+            lambda fake: fake.add_environment(ENV, status="stopped"),
+            lambda fake: fake.add_environment(ENV, status="starting"),
+            lambda fake: fake.add_environment(ENV, status="error"),
+            lambda fake: (
+                fake.add_environment(ENV, status="running"),
+                fake.unreachable(ENV),
             ),
-            (lambda fake: None, "not-found"),
         ],
+        ids=["stopped", "starting", "error", "worker-unreachable"],
     )
-    def test_list_launch_folders_only_while_it_runs(
+    def test_list_launch_folders_in_every_status_and_off_no_worker(
         self,
         fake_controller: ServedFakeController,
         controller_client: ControllerClient,
         arrange: Callable[[ServedFakeController], Any],
-        problem_type: str,
+    ) -> None:
+        arrange(fake_controller)
+
+        assert controller_client.list_launch_folders(ENV) == LaunchFolders(
+            cwds=["Example"], configured_cwd="Example"
+        )
+
+    @pytest.mark.parametrize(
+        "arrange",
+        [
+            lambda fake: None,
+            lambda fake: (
+                fake.add_environment(ENV, status="running"),
+                fake.unreadable(ENV),
+            ),
+        ],
+        ids=["absent", "unreadable"],
+    )
+    def test_list_launch_folders_of_one_it_does_not_have_is_not_found(
+        self,
+        fake_controller: ServedFakeController,
+        controller_client: ControllerClient,
+        arrange: Callable[[ServedFakeController], Any],
     ) -> None:
         arrange(fake_controller)
 
         with pytest.raises(ControllerProblem) as caught:
             controller_client.list_launch_folders(ENV)
 
-        assert caught.value.problem_type == problem_type
+        assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert caught.value.operation == f"list the launch folders of environment {ENV}"
 
     def test_read_log(

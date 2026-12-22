@@ -19,9 +19,9 @@ restarts an environment onto a new pod, and serves its image drift, its last use
 and the timers' runs as a test sets them. It serves an environment's reason, its issues, its
 setup's steps and its ports as a test sets them, each bring-up clearing its issues as it begins
 and a stop or a kill its errors; it kills an environment from any status; it answers the
-folders a session may launch in, which only a running environment's worker reads, and the
+folders a session may launch in, which the controller reads itself in every status, and the
 repositories, the recent ones and those a search matches, a create putting its own first among
-the recent ones, and holds a search's answer while a test holds it.
+the recent ones, and holds a search's answer or a folder read's while a test holds it.
 
 A test drives it through its verbs, `VerbsLayer`'s public methods: in process under
 pytest, and over HTTP as `POST /fake/<verb>`, the verb's name hyphenated and its
@@ -215,6 +215,7 @@ class FakeController(SessionRoutesLayer):
         self._recent: list[str] = []
         self._github_unreachable = False
         self._held_searches: set[str] = set()
+        self._held_folders: set[str] = set()
         self._creates_settle_to: EnvironmentStatus | None = "running"
         self._last_pod_started_at = datetime.min.replace(tzinfo=UTC)
         self._usage = dict(_NO_READING_YET)
@@ -271,6 +272,7 @@ class FakeController(SessionRoutesLayer):
             "recent-repositories": self.recent_repositories,
             "github-unreachable": self.github_unreachable,
             "hold-search": self.hold_search,
+            "hold-folders": self.hold_folders,
             "last-use": self.last_use,
             "image-drift": self.image_drift,
             "exempt-repository": self.exempt_repository,

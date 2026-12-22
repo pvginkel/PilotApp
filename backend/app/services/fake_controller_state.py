@@ -64,6 +64,7 @@ class StateLayer:
     _recent: list[str]
     _github_unreachable: bool
     _held_searches: set[str]
+    _held_folders: set[str]
     _creates_settle_to: EnvironmentStatus | None
     _last_pod_started_at: datetime
     _usage: dict[str, Any]

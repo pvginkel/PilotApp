@@ -541,6 +541,89 @@ class TestFakeController:
             "configuredCwd": "Recipes",
         }
 
+    @pytest.mark.parametrize("status", ["stopped", "starting", "error", "deleting"])
+    def test_the_folders_read_answers_in_every_status_and_off_no_worker(
+        self, fake: FakeController, http: Client, status: EnvironmentStatus
+    ) -> None:
+        fake.add_environment("env-1", repo="example/Recipes", status=status)
+        fake.unreachable("env-1")
+
+        response = http.get("/environments/env-1/sessions/cwds", headers=BEARER)
+
+        assert response.status_code == 200
+        assert response.get_json() == {"cwds": ["Recipes"], "configuredCwd": "Recipes"}
+        assert fake.environment("env-1").status == status
+
+    def test_the_folders_read_of_one_whose_record_does_not_read_is_not_found(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.add_environment("env-1", status="running")
+        fake.unreadable("env-1")
+
+        unreadable = http.get("/environments/env-1/sessions/cwds", headers=BEARER)
+        absent = http.get("/environments/env-2/sessions/cwds", headers=BEARER)
+
+        assert unreadable.status_code == absent.status_code == 404
+        assert unreadable.get_json()["type"] == absent.get_json()["type"] == "not-found"
+        assert absent.get_json()["title"] == "environment 'env-2' not found"
+
+    def test_a_held_folders_read_answers_once_released_and_no_other_waits_on_it(
+        self, fake: FakeController
+    ) -> None:
+        fake.add_environment("env-1", repo="example/Recipes")
+        fake.add_environment("env-2", repo="example/Camp")
+        fake.hold_folders("env-1")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            held = pool.submit(
+                lambda: Client(fake)
+                .get("/environments/env-1/sessions/cwds", headers=BEARER)
+                .get_json()
+            )
+            other = (
+                Client(fake)
+                .get("/environments/env-2/sessions/cwds", headers=BEARER)
+                .get_json()
+            )
+            waited = held.done()
+            fake.hold_folders("env-1", on=False)
+            answered = held.result(timeout=5)
+
+        assert other["cwds"] == ["Camp"]
+        assert not waited
+        assert answered["cwds"] == ["Recipes"]
+
+    def test_close_ends_a_held_folders_read(self, fake: FakeController) -> None:
+        fake.add_environment("env-1")
+        fake.hold_folders("env-1")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            held = pool.submit(
+                lambda: Client(fake)
+                .get("/environments/env-1/sessions/cwds", headers=BEARER)
+                .status_code
+            )
+            fake.close()
+            status = held.result(timeout=5)
+
+        assert status == 200
+
+    def test_reset_releases_a_held_folders_read(self, fake: FakeController) -> None:
+        """Its environment forgotten with it, the read answers `404`."""
+        fake.add_environment("env-1")
+        fake.hold_folders("env-1")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            held = pool.submit(
+                lambda: Client(fake)
+                .get("/environments/env-1/sessions/cwds", headers=BEARER)
+                .status_code
+            )
+            fake.reset()
+            status = held.result(timeout=5)
+
+        assert status == 404
+
     def test_the_search_is_served_alone(self, http: Client) -> None:
         response = http.get("/repos", headers=BEARER)
 
