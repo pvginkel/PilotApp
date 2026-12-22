@@ -2,10 +2,12 @@
  * A tab line at the foot of a phone's page (F98.3), each tab its icon over its name, the one
  * showing in the primary's tint, its icon on a pill; a tab's dot, and its count, on the icon's
  * corner. A project's tabs are its first use (`phone-project.tsx`) and the home's its second
- * (`home-tabs.tsx`): a use gives its tabs, the one showing and what a press does.
+ * (`home-tabs.tsx`): a use gives its tabs, the one showing and what a press does. While the
+ * keyboard is up the line gives way, the page taking its room (P-378 §7).
  */
 
 import type { ComponentType, SVGAttributes } from 'react';
+import { useKeyboardUp } from '@/hooks/use-keyboard';
 import { cn } from '@/lib/utils';
 
 interface LineTab<Key extends string> {
@@ -29,6 +31,7 @@ interface TabLineProps<Key extends string> {
 }
 
 export function TabLine<Key extends string>({ label, tabs, shown, onTab, testId }: TabLineProps<Key>) {
+  if (useKeyboardUp()) return null;
   return (
     <nav className="phone-tabs" role="tablist" aria-label={label} data-testid={testId}>
       {tabs.map(({ key, name, icon: Icon, dot = false, count = 0 }) => (

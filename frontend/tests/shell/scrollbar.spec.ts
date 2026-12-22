@@ -3,8 +3,8 @@
  * own bar hidden and a drawn one over the pane's right edge, taking none of its width; drawn while
  * the content overflows, shown under the mouse, with the keyboard's focus in the pane, while dragged
  * and for a moment after any scroll; its thumb dragged, its track pressed to page, the wheel over it
- * scrolling the pane; in either theme, and on a phone under a finger. A code block and a text field
- * keep the browser's bar.
+ * scrolling the pane; in either theme; and on a phone shown under a finger's scroll and taking no
+ * touch (P-378 §18). A code block and a text field keep the browser's bar.
  */
 
 import type { Page } from '@playwright/test';
@@ -249,12 +249,19 @@ test.describe('On a phone’s Chrome', () => {
     await expectDrawnBar(overlay.body);
   });
 
-  test('shows on a touch scroll alone, never under a tap, and its thumb drags under a finger', async ({ page, people, projects, timeline }) => {
+  test('shows on a touch scroll alone, never under a tap, and takes no touch: a finger on its thumb or its track pans the timeline, at rest or just after a scroll, and an edge swipe neither pages nor drags; the mouse takes it back', async ({
+    page,
+    people,
+    projects,
+    timeline,
+  }) => {
     const me = await people.signIn();
     await timeline.open(await longProject(projects, me.handle!));
     await expect.poll(() => timeline.fromEnd()).toBeLessThan(2);
     const bar = barOf(page, timeline);
     await expect(bar.root).toHaveCSS('opacity', '0');
+    // A coarse pointer first: out of the hit test before any touch.
+    await expect(bar.root).toHaveAttribute('data-touch', '');
 
     const text = (await timeline.items.last().getByText('a few lines').boundingBox())!;
     await page.touchscreen.tap(text.x + 4, text.y + text.height / 2);
@@ -262,26 +269,57 @@ test.describe('On a phone’s Chrome', () => {
     await expect(bar.root).toHaveCSS('opacity', '0');
 
     const cdp = await page.context().newCDPSession(page);
-    const top = await timeline.scrollTop();
+    const touchMove = async (from: { x: number; y: number }, by: { x: number; y: number }) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      for (let step = 1; step <= 10; step += 1) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: from.x + (by.x * step) / 10, y: from.y + (by.y * step) / 10 }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await timeline.root.evaluate((feed) => {
+      feed.addEventListener('scrollbar-press', () => (feed.dataset.pressed = ''));
+    });
+
     // A finger pans the timeline down.
-    const [x, y] = [text.x + 4, text.y - 200];
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let step = 1; step <= 10; step += 1) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + step * 30 }] });
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const top = await timeline.scrollTop();
+    await touchMove({ x: text.x + 4, y: text.y - 200 }, { x: 0, y: 300 });
     await expect.poll(() => timeline.scrollTop()).toBeLessThan(top);
     await expect(bar.root).toHaveAttribute('data-scrolled', '');
-    // While it shows from the scroll, a finger takes its thumb, which ends the pan's fling: the drag
-    // moves the timeline from where the press found it.
-    const ratio = await bar.ratio();
-    await timeline.root.evaluate((feed) => {
-      feed.addEventListener('scrollbar-press', () => (feed.dataset.pressedAt = String(feed.scrollTop)), { once: true });
-    });
-    await bar.touchDrag(cdp, -60);
-    const pressedAt = Number(await timeline.root.getAttribute('data-pressed-at'));
-    await expect.poll(() => timeline.scrollTop()).toBeCloseTo(pressedAt - 60 * ratio, -0.5);
     await expect(bar.root).toHaveCSS('opacity', '1');
-    await expect(bar.root).toHaveCSS('opacity', '0');
+    // While it shows from the scroll, a finger on its thumb pans the timeline as anywhere else: up,
+    // towards the end, where a drag would have scrolled it back.
+    const panned = await timeline.scrollTop();
+    await bar.touchDrag(cdp, -60);
+    await expect.poll(() => timeline.scrollTop()).toBeGreaterThan(panned);
+
+    // Just after a scroll, and at rest, a tap on its track above the thumb pages nothing, and a
+    // swipe in from the window's edge over it neither pages nor drags.
+    await expect(bar.root).not.toHaveAttribute('data-scrolled');
+    await timeline.root.evaluate((feed) => (feed.scrollTop = (feed.scrollHeight - feed.clientHeight) / 2));
+    await expect(bar.root).toHaveAttribute('data-scrolled', '');
+    const still = await timeline.scrollTop();
+    const { bar: track, thumb } = await bar.geometry();
+    expect(thumb.y - track.y).toBeGreaterThan(40);
+    const above = { x: track.x + track.width / 2, y: (track.y + thumb.y) / 2 };
+    for (const shown of [true, false]) {
+      await expect(bar.root).toHaveCSS('opacity', shown ? '1' : '0');
+      await page.touchscreen.tap(above.x, above.y);
+      await touchMove({ x: track.x + track.width - 1, y: above.y }, { x: -120, y: 0 });
+      expect(await timeline.scrollTop()).toBeCloseTo(still, 0);
+    }
+    // No touch was the bar's.
+    await expect(timeline.root).not.toHaveAttribute('data-pressed');
+
+    // The mouse takes it back: shown by a scroll, a press on its track pages.
+    await page.mouse.move(above.x, above.y);
+    await expect(bar.root).not.toHaveAttribute('data-touch');
+    await timeline.root.evaluate((feed) => feed.scrollBy({ top: -1 }));
+    await expect(bar.root).toHaveAttribute('data-scrolled', '');
+    await page.mouse.click(above.x, above.y);
+    await expect(timeline.root).toHaveAttribute('data-pressed', '');
+    await expect.poll(() => timeline.scrollTop()).toBeLessThan(still - 100);
   });
 });

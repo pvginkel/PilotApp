@@ -1,9 +1,11 @@
 /**
  * The project list's drawer at the narrow width (F98.2): its toggle, the top bar's first part
- * (`top-bar.tsx`). A wide window has no drawer, and a phone has its home in its place (F98.6).
+ * (`top-bar.tsx`), the amber dot on its icon's corner while any project's tile has its badge tinted
+ * (F98.7). A wide window has no drawer, and a phone has its home in its place (F98.6).
  */
 
 import { Menu as MenuIcon } from 'lucide-react';
+import { useListTinted } from '@/hooks/use-projects';
 
 export interface Drawer {
   open: boolean;
@@ -11,6 +13,7 @@ export interface Drawer {
 }
 
 export function DrawerToggle({ drawer }: { drawer: Drawer }) {
+  const tinted = useListTinted();
   return (
     <button
       type="button"
@@ -22,6 +25,7 @@ export function DrawerToggle({ drawer }: { drawer: Drawer }) {
       data-testid="shell.drawer-toggle"
     >
       <MenuIcon className="icon" aria-hidden="true" />
+      {tinted && <span className="list-dot" data-testid="shell.drawer-toggle.dot" />}
     </button>
   );
 }

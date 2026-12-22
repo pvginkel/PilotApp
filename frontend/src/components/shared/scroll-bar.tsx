@@ -7,13 +7,19 @@
  * It is drawn while the pane's content overflows it, and shows while the mouse is over what holds
  * it, the focus is in that from the keyboard, its thumb is dragged, and for 800 ms after any scroll,
  * so that a touch screen shows it too; its thumb widens under the mouse. The thumb is dragged with
- * the pointer, a press on the track pages towards it, and the wheel over the bar scrolls the pane,
- * the wheel's event sent on to the pane. A press on the bar sends the pane `BAR_PRESS`.
+ * the mouse or a pen, a press on the track pages towards it, and the wheel over the bar scrolls the
+ * pane, the wheel's event sent on to the pane. A press on the bar sends the pane `BAR_PRESS`.
+ *
+ * To a finger it only shows where the pane stands (P-378 §18): after a touch, and from the start
+ * where the primary pointer is coarse, it is out of the hit test (`data-touch`), so that a finger
+ * on its strip, its thumb included, pans the pane, and the first touch of a back swipe from the
+ * window's edge neither pages nor drags; a move of the mouse or a pen gives it back. A touch that
+ * still lands on it, the first after the mouse, is ignored.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
 import { smoothly } from '@/lib/motion';
-import { BAR_PRESS } from '@/lib/scroll-bar';
+import { BAR_PRESS, onTouch } from '@/lib/scroll-bar';
 import { cssPx, pageZoom } from '@/lib/zoom';
 
 /** The thumb's least length, in pixels. */
@@ -96,7 +102,7 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
     };
 
     const onPress = (event: PointerEvent) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || event.pointerType === 'touch') return;
       // No selection starts and the focus stays where it is, as on a press on the browser's bar.
       event.preventDefault();
       pane.dispatchEvent(new Event(BAR_PRESS));
@@ -133,6 +139,7 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
     watch();
     const children = new MutationObserver(watch);
     children.observe(pane, { childList: true });
+    const stopTouch = onTouch((touch) => track.toggleAttribute('data-touch', touch));
 
     pane.addEventListener('scroll', onScroll, { passive: true });
     track.addEventListener('pointerdown', onPress);
@@ -144,6 +151,7 @@ export function ScrollBar({ view, testId }: ScrollBarProps) {
       clearTimeout(fade);
       sizes.disconnect();
       children.disconnect();
+      stopTouch();
       pane.removeEventListener('scroll', onScroll);
       track.removeEventListener('pointerdown', onPress);
       track.removeEventListener('pointermove', onMove);

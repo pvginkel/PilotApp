@@ -119,10 +119,14 @@
      a screen with no head, alone at the top-left, where a head's stands; and the drawer's toggle,
      the top bar's first part at the narrow width ------------------------------------------- */
 
-  :is(.head-home, .head-drawer) { --h: 36px; flex: none; align-self: center; margin: 0 -4px 0 0; }
+  :is(.head-home, .head-drawer) { --h: 36px; position: relative; flex: none; align-self: center; margin: 0 -4px 0 0; }
   :is(.head-home, .head-drawer) .icon { width: 20px; height: 20px; }
   /* Its icon on the bar's padding, in its white. */
   .topbar .head-drawer, .topbar .head-drawer:hover:not(:disabled) { margin-left: -8px; color: inherit; }
+  /* The amber dot (F98.7): on the icon's corner, in the tint of a tile's badge (projects.css); on
+     the top bar ringed in its blue, as Chat's dot is. */
+  .list-dot { position: absolute; top: 7px; right: 5px; width: 8px; height: 8px; border-radius: 999px; background: hsl(var(--urgent-text)); }
+  .topbar .list-dot { box-shadow: 0 0 0 2px hsl(var(--primary)); }
   .home-bar { flex: none; display: flex; align-items: center; height: var(--head); padding: 0 12px 0 8px; }
 
   /* ---- The phone's home (phone-home.tsx; the mockup's .home and .home-list): the project list as

@@ -706,4 +706,6 @@
   }
   :has(:focus-visible) > .scrollbar, .scrollbar:is([data-scrolled], [data-dragging]) { opacity: 1; pointer-events: auto; }
   .scrollbar:is(:hover, [data-dragging]) > .scrollbar-thumb { width: 10px; background: hsl(var(--muted-foreground) / 0.6); }
+  /* To a finger it only shows: a touch on its strip goes to the pane under it (scroll-bar.tsx). */
+  .scrollbar[data-touch] { pointer-events: none; }
 }

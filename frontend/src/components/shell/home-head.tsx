@@ -3,11 +3,13 @@
  * height, Pilot's icon on its white tile and its name, white on the primary, and the avatar, which
  * opens the profile menu (F126); over the handle step too (F137). And the arrow to the home (F2.8),
  * a head's first part on every other screen, or alone at the top-left, where a head's stands, on a
- * screen with no head.
+ * screen with no head; the amber dot on its icon's corner while any project's tile has its badge
+ * tinted (F98.7).
  */
 
 import { ArrowLeft } from 'lucide-react';
 import { ProfileMenu } from '@/components/shell/profile-menu';
+import { useListTinted } from '@/hooks/use-projects';
 import type { Self } from '@/hooks/use-self';
 
 export function HomeHead({ self }: { self: Self }) {
@@ -24,6 +26,7 @@ export function HomeHead({ self }: { self: Self }) {
 }
 
 export function HomeButton({ onHome }: { onHome: () => void }) {
+  const tinted = useListTinted();
   return (
     <button
       type="button"
@@ -34,6 +37,7 @@ export function HomeButton({ onHome }: { onHome: () => void }) {
       data-testid="shell.home-button"
     >
       <ArrowLeft className="icon" aria-hidden="true" />
+      {tinted && <span className="list-dot" data-testid="shell.home-button.dot" />}
     </button>
   );
 }

@@ -25,6 +25,15 @@ export function useArchivedProjects() {
   return useProjects(true, 'projects.archived');
 }
 
+/**
+ * Whether any project's tile in the list has its badge tinted (F1.4), from the list's own read: the
+ * amber dot on the way back to the list (F98.7).
+ */
+export function useListTinted(): boolean {
+  const { data } = useGetProjects({ query: { archived: false } }, { refetchOnWindowFocus: 'always' });
+  return data?.projects.some(({ badge }) => badge.count > 0 && badge.urgent) ?? false;
+}
+
 interface Groups {
   /** The person's projects, under the list's head. */
   mine: ProjectTab[];
