@@ -11,6 +11,9 @@ import { pathWithin } from '@/lib/project-paths';
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** How many steps the UI's size has (src/lib/zoom.ts). */
+export const SIZE_STEPS = 5;
+
 /** The project list's collapsible groups (F1.5, F1.7). */
 export const GROUPS = ['others', 'finished'] as const;
 export type Group = (typeof GROUPS)[number];
@@ -99,6 +102,8 @@ export interface KeptViewTabs {
 
 interface BrowserState {
   theme: Theme;
+  /** The UI's size as the person picked it, its step from 0, or none: the default's (src/lib/zoom.ts). */
+  size: number | null;
   /** The project last on screen, which the bare address opens (F1.6). */
   project: string | null;
   /** Each group's chevron as the person last set it: open or not. */
@@ -132,6 +137,7 @@ function load(): BrowserState {
   >;
   return {
     theme: THEMES.find((theme) => theme === saved.theme) ?? 'system',
+    size: typeof saved.size === 'number' && Number.isInteger(saved.size) && saved.size >= 0 && saved.size < SIZE_STEPS ? saved.size : null,
     project: typeof saved.project === 'string' ? saved.project : null,
     chevrons: { others: chevrons.others === true, finished: chevrons.finished === true },
     panels: loadPanels(saved.panels),

@@ -60,6 +60,8 @@ export class ShellPage {
   readonly profileMenu: Locator;
   readonly profileName: Locator;
   readonly theme: Locator;
+  /** The profile menu's UI size: its slider between a small A and a large one, its value the step from 0. */
+  readonly size: Locator;
   readonly profileItem: Locator;
   readonly signOut: Locator;
   /** The profile menu's foot: the short hash of the commit the page is built from. */
@@ -106,6 +108,7 @@ export class ShellPage {
     this.profileMenu = page.getByTestId('app-shell.topbar.user.dropdown');
     this.profileName = page.getByTestId('shell.profile.name');
     this.theme = page.getByTestId('shell.profile.theme');
+    this.size = page.getByTestId('shell.profile.size');
     this.profileItem = page.getByTestId('shell.profile.page');
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
     this.profileVersion = page.getByTestId('shell.profile.version');

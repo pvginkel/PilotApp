@@ -152,6 +152,44 @@
     color: hsl(var(--foreground));
     font: inherit;
   }
+  /* The UI's size (PilotAppSpecs design/mockup style.css, "The UI's size"): a slider between a
+     small A and a large one, its one thumb at the page's step, its track filled in the primary up
+     to the thumb's middle (`--fill`, profile-menu.tsx). */
+  .size-steps { display: flex; align-items: center; color: hsl(var(--foreground)); }
+  .size-a { padding: 0 4px; line-height: 1; }
+  .size-a.small { font-size: 11px; }
+  .size-a.large { font-size: 17px; }
+  .size-range {
+    width: 112px;
+    height: 28px;
+    margin: 0 4px;
+    background: transparent;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .size-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, hsl(var(--primary)) var(--fill), hsl(var(--input)) var(--fill));
+  }
+  .size-range::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border: 2px solid hsl(var(--background));
+    border-radius: 999px;
+    background: hsl(var(--primary));
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .size-range::-moz-range-track { height: 4px; border-radius: 999px; background: hsl(var(--input)); }
+  .size-range::-moz-range-progress { height: 4px; border-radius: 999px; background: hsl(var(--primary)); }
+  .size-range::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid hsl(var(--background)); border-radius: 999px; background: hsl(var(--primary)); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+  .size-range:focus-visible { outline: none; }
+  .size-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
+  .size-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
   .menu-pop .menu-rule { margin: 2px -6px 6px; border: 0; border-top: 1px solid hsl(var(--border)); }
   .menu-pop .menu-foot { padding: 4px 10px 2px; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); }
 

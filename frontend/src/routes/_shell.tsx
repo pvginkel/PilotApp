@@ -38,8 +38,10 @@ import { useShellKeys } from '@/lib/keys';
 import { screenShown } from '@/lib/screen-reads';
 import { registerServiceWorker } from '@/lib/service-worker';
 import { startTheme } from '@/lib/theme';
+import { startSize } from '@/lib/zoom';
 
 startTheme();
+startSize();
 registerServiceWorker();
 
 const ChatScreen = lazy(() => import('@/components/chats/chat-screen').then((module) => ({ default: module.ChatScreen })));

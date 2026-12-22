@@ -165,7 +165,7 @@
   .item-actions .send-choice { margin-left: auto; }
   /* A work item's progress button, in the row under its line: its steps open from its left edge,
      within the card's margins on a phone. */
-  .progress-anchor .plan-pop { right: auto; left: 0; width: min(320px, calc(100vw - 58px)); }
+  .progress-anchor .plan-pop { right: auto; left: 0; width: min(320px, calc(100vw / var(--zoom) - 58px)); }
   /* Its donut's margin box, 13px + 0.5cap, sets the button's baseline 14px + 0.5cap under its top:
      the capitals' middle, and the donut's on it, is the 28px button's, where a small button's own
      text stands above it. */

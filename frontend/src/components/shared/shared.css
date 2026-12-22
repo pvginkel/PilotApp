@@ -196,7 +196,7 @@
     position: fixed;
     z-index: 45;
     width: 416px;
-    max-width: calc(100vw - 16px);
+    max-width: calc(100vw / var(--zoom) - 16px);
     padding: 10px 12px;
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
@@ -443,7 +443,7 @@
      under the table wrapping within the table's width; the times right-aligned under muted heads,
      whole, a row's name wrapping where the page is too narrow for the table. On a phone the head's
      and a work item's span the page: the widening weighs one class, so that their rules win. */
-  .eta-pop:where(.figures) { max-width: calc(100vw - 16px); }
+  .eta-pop:where(.figures) { max-width: calc(100vw / var(--zoom) - 16px); }
   .eta-pop > p { overflow-wrap: anywhere; }
   .eta-pop.figures > p { contain: inline-size; }
   .eta-pop .eta-title { font-weight: 600; }
@@ -556,7 +556,7 @@
   .ask-pop.above::before { top: auto; bottom: -6px; border: 1px solid hsl(var(--border)); border-top: 0; border-left: 0; }
   .ask-pop .btn .icon { width: 14px; height: 14px; }
   /* A question in words: its head and lines over the two buttons, at most 400px wide. */
-  .ask-pop.worded { flex-direction: column; gap: 8px; width: max-content; max-width: min(400px, calc(100vw - 16px)); padding: 12px 14px 10px; }
+  .ask-pop.worded { flex-direction: column; gap: 8px; width: max-content; max-width: min(400px, calc(100vw / var(--zoom) - 16px)); padding: 12px 14px 10px; }
   .ask-words { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); line-height: 1.5; color: hsl(var(--muted-foreground)); }
   .ask-words p { margin: 0; }
   .ask-words .ask-head { font-size: var(--text-base); font-weight: 600; color: hsl(var(--foreground)); }
@@ -571,7 +571,7 @@
      the environment, whose popover drops from its left edge and wraps short of the screen's. */
   .chip.env .env-anchor { display: none; }
   .env-icon { display: inline-flex; align-items: baseline; color: inherit; cursor: pointer; }
-  .popover.env-pop { left: 0; right: auto; width: max-content; max-width: min(320px, calc(100vw - 160px)); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .popover.env-pop { left: 0; right: auto; width: max-content; max-width: min(320px, calc(100vw / var(--zoom) - 160px)); font-size: var(--text-sm); overflow-wrap: anywhere; }
   .env-pop > .popover-body { padding: 6px 12px; }
   @media (max-width: 600px) {
     .chip.env .chip-label { display: none; }
@@ -649,7 +649,7 @@
   .dialog:focus-visible { outline: none; }
   .dialog h2 { margin: 0 0 12px; font-size: var(--text-lg); font-weight: 700; }
   /* A confirm dialog (the mockup's Finish): what the act does, a note, then Cancel and the act. */
-  .dialog.confirm { width: min(480px, calc(100vw - 32px)); min-width: 0; }
+  .dialog.confirm { width: min(480px, calc(100vw / var(--zoom) - 32px)); min-width: 0; }
   .dialog-list { margin: 0 0 14px; padding-left: 1.2em; font-size: var(--text-base); }
   .dialog-list li { margin: 4px 0; }
   .dialog-note { margin: 0 0 18px; font-size: var(--text-base); color: hsl(var(--muted-foreground)); }

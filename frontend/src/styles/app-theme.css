@@ -79,11 +79,19 @@
 }
 
 :root {
+  /* The page's zoom, the UI's size, which src/lib/zoom.ts sets on the root with the zoom itself. */
+  --zoom: 1;
   --radius: 0.5rem;
   --column: 820px;
   --topbar: 56px;
   /* A screen's head on a phone, and the home's. */
   --head: 52px;
+}
+
+/* The window's height under the page's zoom: a viewport unit is zoomed as any length is, so the
+   app's frame divides it by the zoom to fill the window. */
+@utility h-window {
+  height: calc(100dvh / var(--zoom));
 }
 
 /* Off a phone, the scale a pixel down. */
