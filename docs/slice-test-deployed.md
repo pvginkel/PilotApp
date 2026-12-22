@@ -86,7 +86,7 @@ its console says why. Either way the push is followed as any other, under the ro
 `AaC/*` build to that build's own result alone.
 
 ```bash
-timeout 6600 track_build.py PilotApp/Build-Main --hash "$(git rev-parse HEAD)" --appear-timeout 120 --diagnose
+timeout 4800 track_build.py PilotApp/Build-Main --hash "$(git rev-parse HEAD)" --appear-timeout 120 --diagnose
 timeout 900 track_build.py AaC/PilotApp --hash "$(git rev-parse HEAD)" --appear-timeout 120 --diagnose
 ```
 
@@ -96,17 +96,15 @@ green it reads the pin line from the console (`pvginkel/PilotDeploy <sha> pins
 config/dev/values.yaml, config/prd/values.yaml.`) and waits until every Application that follows
 the commit has rolled it: one whose source tracks PilotDeploy's `main` and whose values files name a
 pinned file, which is `pilot-dev` alone, since `pilot-prd` tracks `prd`. A build that skipped its work
-prints no pin line, and the wait ends with it, an exit `0`. The `timeout`, 110
+prints no pin line, and the wait ends with it, an exit `0`. The `timeout`, 80
 minutes, sits above everything the wait can take: the 120 s the build may take to appear, the build
 itself, the 120 s Argo CD may take to see the pin commit and the ten-minute roll deadline after
-that, 104 minutes in all, so that a slow build or roll ends in `track_build.py`'s own exit (`1`,
+that, 74 minutes in all, so that a slow build or roll ends in `track_build.py`'s own exit (`1`,
 `6`) with its diagnosis rather than in `timeout`'s `124` with none. The build is counted at the
-`Jenkinsfile`'s own cap, `timeout(time: 90, unit: 'MINUTES')`, past which Jenkins aborts it, an
-exit `1`, rather than at what builds take: builds #310 to #312 (2026-12-22) took 44 to 53 minutes,
-the pin line at their end, and #313, its tests green after 55, was aborted at 60, the cap until
-then. The Playwright suite's every test runs about twice as long when the validation Job's node is
-busy, so a build of an hour or more is to be expected. A change to that cap changes this `timeout`
-and the roll check's window (below) with it. The pin
+`Jenkinsfile`'s own cap, `timeout(time: 60, unit: 'MINUTES')`, past which Jenkins aborts it, an
+exit `1`, rather than at what builds take, which follows the load on their nodes: the Playwright
+suite's every test runs about twice as long when its Job's node is busy. A change to that cap
+changes this `timeout` and the roll check's window (below) with it. The pin
 commit starts `AaC/PilotDeployDev` alone, which `track_build.py` does not follow:
 `AaC/PilotDeploy` builds `prd`. While Argo CD has no
 `pilot-dev` (before its first deploy below), pass `--no-follow-argocd`: the pins have nothing to
@@ -148,7 +146,7 @@ command, `scripts/roll-check.py`, and it makes the push itself, once it is measu
 background with the push after `--`, and follow the build beside it as above.
 
 ```bash
-timeout 6900 scripts/roll-check.py -- git push origin main          # or: -- git -C ../PilotDeploy push origin main
+timeout 5100 scripts/roll-check.py -- git push origin main          # or: -- git -C ../PilotDeploy push origin main
 ```
 
 It lists `pilot-dev`'s pods first, up to three tries of 10 s each, and writes the one pod that runs
@@ -158,7 +156,7 @@ has no roll check); two, a roll already under way, so wait for it to end and run
 probes the site every half second, with reads that write nothing, and runs the push only once both
 URLs have answered, so the roll is measured from its start; a push that fails ends the check. It
 lists the pods every 5 s, and ends on its own once the pod in `tmp/roll/old` is gone, its
-termination included, or 110 minutes after the push (`--timeout`): the build's wait above, 104
+termination included, or 80 minutes after the push (`--timeout`): the build's wait above, 74
 minutes at its longest, with the 70 s of the old pod's termination after it. The `timeout` around
 it sits five minutes above that, for the listing before the push and the summary after it, so that
 a roll that outlives the window ends in the check's own exit `2` and its tally rather than in
@@ -182,7 +180,7 @@ produced is named in `tmp/roll/new`. Its exit status says how the roll went:
 |------|---------|
 | `0` | The old pod is gone and every read answered as expected. |
 | `1` | A read failed: a finding; the summary gives the first and last failed read's time. |
-| `2` | The old pod outlived the check: the roll did not finish within 110 minutes, a finding too. |
+| `2` | The old pod outlived the check: the roll did not finish within 80 minutes, a finding too. |
 | `3` | Both `1` and `2`. |
 | `4` | No check, and no push: the listing failed three times, or named no pod or two. |
 | `5` | The push failed, and nothing was measured. Fix the push and run it again. |

@@ -60,10 +60,7 @@ pipeline {
     options {
         disableConcurrentBuilds(abortPrevious: true)
         skipDefaultCheckout()
-        // Over the pipeline guide's 60 (TIME-1), on the operator's word, until builds have shown what
-        // the suites take side by side on a loaded host. docs/slice-test-deployed.md and
-        // scripts/roll-check.py count their waits from this cap.
-        timeout(time: 90, unit: 'MINUTES')
+        timeout(time: 60, unit: 'MINUTES')
         timestamps()
     }
 
