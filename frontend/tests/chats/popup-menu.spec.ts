@@ -15,8 +15,8 @@ import type { Locator, Page, Request } from '@playwright/test';
 import { NO_LIMIT, type Controller } from '../support/controller';
 import { askOf } from '../support/ask';
 import { test, expect } from '../support/fixtures';
+import { pressAsItMoves } from '../support/fleet';
 import { makeUnique, waitTestEvent } from '../support/helpers';
-import { waitForSseEvent } from '../support/helpers/test-events';
 
 const PHONE = { width: 390, height: 844 };
 const TEXTS = {
@@ -397,7 +397,6 @@ test.describe("The popup's row menu", () => {
   }) => {
     await people.signIn();
     const id = await add(controller, envId(), 'running', { warned: true });
-    await page.clock.install();
     await chatScreen.open();
     await deploymentSse.ensureConnected();
     await chatScreen.list.envs.click();
@@ -407,29 +406,16 @@ test.describe("The popup's row menu", () => {
     await expect(popup.menuItem('restart')).toBeVisible();
     const sent = writes(page, id);
 
-    // The page's timers stand still: the fleet the browser holds moves on before its rows are drawn again.
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    const changed = (match: (data: { environments: { env_id: string; status: string }[]; left: string[] }) => boolean) =>
-      waitForSseEvent(page, { streamId: 'fleet_changed', phase: 'message', matcher: (event) => match(event.data as never) });
-
-    const stopped = changed(({ environments }) => environments.some((environment) => environment.env_id === id && environment.status === 'stopped'));
+    // Each press comes as the fleet the browser holds moves on, before its menu is drawn again.
+    await pressAsItMoves(popup.menuItem('restart'), { env: id, status: 'stopped' });
     await controller.setStatus(id, 'stopped');
-    await stopped;
-    await popup.menuItem('restart').dispatchEvent('click');
     await toastHelper.expectErrorToast(`${id} is stopped now — Restart is no longer offered on it.`);
-    await page.clock.resume();
     // Its toast dismissed, the menu stands, its verbs the state's now: a press on a toast is none outside it.
     await expect.poll(() => popup.menuVerbs()).toEqual(['reset', 'delete', 'rename']);
 
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    const left = changed((data) => data.left.includes(id));
+    await pressAsItMoves(popup.menuItem('delete'), { env: id, status: null });
     await controller.removeEnvironment(id);
-    await left;
-    await popup.menuItem('delete').dispatchEvent('click');
     await toastHelper.expectErrorToast(`${id} is no longer in the fleet.`);
-    await page.clock.resume();
     await expect(popup.env(id)).toHaveCount(0);
     await expect(popup.menu).toHaveCount(0);
     expect(sent).toEqual([]);

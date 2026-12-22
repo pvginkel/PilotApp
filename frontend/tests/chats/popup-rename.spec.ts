@@ -13,8 +13,8 @@
 import type { Page, Request } from '@playwright/test';
 import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
+import { pressAsItMoves } from '../support/fleet';
 import { makeUnique, waitTestEvent } from '../support/helpers';
-import { waitForSseEvent } from '../support/helpers/test-events';
 
 const PROMPT = 'The name this environment is shown under. Leave it empty to clear the name and fall back to the env-id.';
 
@@ -220,40 +220,27 @@ test.describe("The popup's Rename", () => {
     await people.signIn();
     const deleting = await add(controller);
     const gone = await add(controller);
-    await page.clock.install();
     await chatScreen.open();
     await deploymentSse.ensureConnected();
     await chatScreen.list.envs.click();
     const popup = chatScreen.popup;
     const [sentDeleting, sentGone] = [renames(page, deleting), renames(page, gone)];
-    const changed = (match: (data: { environments: { env_id: string; status: string }[]; left: string[] }) => boolean) =>
-      waitForSseEvent(page, { streamId: 'fleet_changed', phase: 'message', matcher: (event) => match(event.data as never) });
 
-    // The page's timers stand still: the fleet the browser holds moves on before its rows are drawn again.
+    // Each press comes as the fleet the browser holds moves on, before its row is drawn again.
     await popup.env(deleting).hover();
     await popup.more(deleting).click();
     await popup.menuItem('rename').click();
     await popup.renameField(deleting).fill('Never sent');
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    const nowDeleting = changed(({ environments }) => environments.some((environment) => environment.env_id === deleting && environment.status === 'deleting'));
+    await pressAsItMoves(popup.renameField(deleting), { env: deleting, status: 'deleting' }, { key: 'Enter' });
     await controller.setStatus(deleting, 'deleting');
-    await nowDeleting;
-    await popup.renameField(deleting).press('Enter');
     await toastHelper.expectErrorToast(`${deleting} is deleting now — Rename is no longer offered on it.`);
-    await page.clock.resume();
 
     await popup.env(gone).hover();
     await popup.more(gone).click();
     await expect(popup.menuItem('rename')).toBeVisible();
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-    const left = changed((data) => data.left.includes(gone));
+    await pressAsItMoves(popup.menuItem('rename'), { env: gone, status: null });
     await controller.removeEnvironment(gone);
-    await left;
-    await popup.menuItem('rename').dispatchEvent('click');
     await toastHelper.expectErrorToast(`${gone} is no longer in the fleet.`);
-    await page.clock.resume();
     await expect(popup.env(gone)).toHaveCount(0);
     await expect(popup.renameField(gone)).toHaveCount(0);
     expect([...sentDeleting, ...sentGone]).toEqual([]);

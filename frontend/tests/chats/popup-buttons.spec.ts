@@ -17,6 +17,7 @@ import type { Locator, Page, Request } from '@playwright/test';
 import { NO_LIMIT, type Controller } from '../support/controller';
 import { askOf } from '../support/ask';
 import { test, expect } from '../support/fixtures';
+import { pressAsItMoves } from '../support/fleet';
 import { makeUnique, waitTestEvent } from '../support/helpers';
 import { slowNetwork } from '../support/network';
 
@@ -54,32 +55,6 @@ const formEvent = (page: Page, verb: string, id: string, phase: 'success' | 'err
     'form',
     (event) => event.formId === `envs.${verb}` && event.phase === phase && event.fields?.env === id,
   );
-
-/**
- * Presses the button in the page as the fleet the browser holds moves on, before its rows are drawn
- * again from the change: the change of `fleet_changed` that has the environment at `status`, or, at
- * null, has it leave. The page's SSE test event comes before the change is written, and the press it
- * queues runs as soon as the event's handler has returned, ahead of whatever draws the rows again:
- * TanStack Query tells them through a timer, and React renders in tasks of its scheduler's.
- */
-async function pressAsItMoves(button: Locator, change: { env: string; status: string | null }): Promise<void> {
-  await button.evaluate((element, { env, status }) => {
-    type Emit = (event: { kind: string; streamId?: string; phase?: string; data?: unknown }) => unknown;
-    const bridge = window as unknown as { __playwright_emitTestEvent: Emit };
-    const emit = bridge.__playwright_emitTestEvent;
-    bridge.__playwright_emitTestEvent = (event) => {
-      if (event.kind === 'sse' && event.streamId === 'fleet_changed' && event.phase === 'message') {
-        const { environments, left } = event.data as { environments: { env_id: string; status: string }[]; left: string[] };
-        const moved = status === null ? left.includes(env) : environments.some((environment) => environment.env_id === env && environment.status === status);
-        if (moved) {
-          bridge.__playwright_emitTestEvent = emit;
-          queueMicrotask(() => (element as HTMLElement).click());
-        }
-      }
-      return emit(event);
-    };
-  }, change);
-}
 
 /** The width of a box, in the window's pixels. */
 const width = async (locator: Locator) => (await locator.boundingBox())!.width;
