@@ -185,10 +185,12 @@ def _owed(db: Session, project: Project) -> list[_Change]:
 
 def _reached(db: Session, session_id: uuid.UUID) -> list[_Message]:
     """The messages of the chat `session_id` that reached the brain, in order:
-    of its Turns with an author, none before the first its brain printed a
-    line in, whose chat's start failed or was stopped before the brain spoke,
-    nor one whose send failed (F125) or that a Stop ended before it was sent
-    (F67.1)."""
+    of its Turns with an author, none before the message its brain printed its
+    first line for, whose chat's start failed or was stopped before the brain
+    spoke, nor one whose send failed (F125) or that a Stop ended before it was
+    sent (F67.1). That first line can be in a later Turn, the server's own,
+    where the relay sent the message again to a new controller session
+    (`RelayService._carrying_on`)."""
     printed = read_records(db, session_id, kind=RecordKind.CLAUDE, limit=1)
     if not printed:
         return []
@@ -201,13 +203,22 @@ def _reached(db: Session, session_id: uuid.UUID) -> list[_Message]:
         stored.record.turn_id: stored.record.at
         for stored in each_record(db, session_id, RecordKind.SEND)
     }
+    first = (
+        select(func.max(Turn.seq))
+        .where(
+            Turn.session_id == session_id,
+            Turn.author_user_id.is_not(None),
+            Turn.seq <= printed[0].turn,
+        )
+        .scalar_subquery()
+    )
     messages = []
     for turn_id, gone, message, words in db.execute(
         select(Turn.id, Turn.started_at, Turn.message, Turn.words)
         .where(
             Turn.session_id == session_id,
             Turn.author_user_id.is_not(None),
-            Turn.seq >= printed[0].turn,
+            Turn.seq >= first,
         )
         .order_by(Turn.seq)
     ):

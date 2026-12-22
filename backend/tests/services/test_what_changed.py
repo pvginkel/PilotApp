@@ -92,6 +92,21 @@ class _Talk:
         self.db.flush()
         return turn
 
+    def sent_again(self, at: datetime) -> list[str]:
+        """A message sent at `at` whose headless session is lost before the
+        brain prints a line: the relay sends it again, as a Turn of the
+        server's, which the brain answers; the list it brought."""
+        brought = self.changed()
+        message = self.unsaid(at).message
+        self.chat.server_turn(message)
+        conversation = f"conversation-{self.chat.run.id}"
+        self.chat.line(
+            {"type": "system", "subtype": "init", "session_id": conversation}
+        )
+        self.chat.run.conversation_id = conversation
+        self.chat.result("Done.")
+        return brought
+
     def start_fails(self, at: datetime) -> None:
         """A message whose chat's start failed: its record names no Turn, and
         its Turn has no error."""
@@ -261,6 +276,27 @@ class TestPreviousMessage:
         talk.unsaid(_at(90))
 
         assert talk.say(_at(95)) == _added(change)
+
+    def test_a_projects_first_message_that_was_sent_again_reached_the_brain(
+        self, talk: _Talk
+    ) -> None:
+        """Its first line is in the relay's Turn, which has no author."""
+        talk.sent_again(NINE)
+        change = talk.add(_at(5))
+
+        assert talk.say(_at(10)) == _added(change)
+        assert talk.changed() == []
+
+    def test_a_later_chats_opening_that_was_sent_again_brought_its_list(
+        self, talk: _Talk
+    ) -> None:
+        talk.say(NINE)
+        change = talk.add(_at(5))
+        talk.close(_at(60))
+        talk.open()
+
+        assert talk.sent_again(_at(90)) == _added(change)
+        assert talk.changed() == []
 
     def test_a_conversations_message_is_none_of_the_projects_chats(
         self,
