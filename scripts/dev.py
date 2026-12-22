@@ -2,7 +2,7 @@
 """Start all dev services via honcho (process manager).
 
 Usage:
-    ./scripts/dev.py                    # start all services (backend + frontend)
+    ./scripts/dev.py                    # start all services
     ./scripts/dev.py backend frontend   # start a subset (positional; honcho's -e is --env, not --except)
     ./scripts/dev.py stop               # stop a running stack from another shell
 
@@ -18,6 +18,10 @@ Procfile lines run there natively without their own cexec. Do not kill the
 cexec client to stop the stack: honcho dies of the hangup without stopping its
 services, which run in sessions of their own and keep running in the sidecar.
 
+The editors' proxy and the fake editor are Go, which that container has none
+of, so a start that runs either builds both in the go tool container first,
+and a build that fails starts nothing.
+
 This wrapper still runs honcho under a PID namespace (unshare --user --pid
 --fork) so nothing local is left behind.
 
@@ -30,6 +34,7 @@ import os
 import pty
 import re
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -47,6 +52,9 @@ PREFIX_RE = re.compile(rb"^\d{2}:\d{2}:\d{2}\s+(\S+)\s+\|")
 STARTED_RE = re.compile(rb"^\d{2}:\d{2}:\d{2}\s+system\s+\|\s+(\S+)\.\d+ started")
 # Honcho's own Procfile syntax.
 PROCFILE_RE = re.compile(r"^([A-Za-z0-9_-]+):")
+
+# The services that run the programs codeproxy/scripts/build.sh builds.
+GO_SERVICES = {b"codeproxy", b"fake-editor"}
 
 log_files: dict[bytes, "io.BufferedWriter"] = {}
 buf = b""
@@ -144,7 +152,6 @@ def main() -> None:
 
     LOGS.mkdir(exist_ok=True)
     os.chdir(ROOT)
-    PIDFILE.write_text(f"{os.getpid()}\n")
 
     if sys.argv[1:]:
         not_started.update(name.encode() for name in sys.argv[1:])
@@ -152,6 +159,13 @@ def main() -> None:
         for line in Path("Procfile.dev").read_text().splitlines():
             if m := PROCFILE_RE.match(line):
                 not_started.add(m.group(1).encode())
+
+    if not_started & GO_SERVICES:
+        built = subprocess.run(["cexec", "go", "codeproxy/scripts/build.sh"])
+        if built.returncode != 0:
+            sys.exit("the editors' proxy does not build: nothing started")
+
+    PIDFILE.write_text(f"{os.getpid()}\n")
 
     # Force colors in subprocesses — honcho pipes their output, so they
     # don't see a TTY. These env vars re-enable colors for common tools.
