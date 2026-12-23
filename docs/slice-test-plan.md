@@ -788,13 +788,21 @@ entry that names the store's update ([`store-update.md`](store-update.md)) on pr
 agent runs on the operator's standing word (D135, 2026-11-04):
 
 ```bash
-kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store
+# Before the promotion: the pod its roll replaces
+cexec iac kubectl --context prd -n pilot-prd get pod -l app.kubernetes.io/name=pilot -o name
+# After it: that pod gone, then the new one ready
+cexec iac kubectl --context prd -n pilot-prd wait --for=delete pod/<old pod> --timeout=30m
+cexec iac kubectl --context prd -n pilot-prd rollout status deployment/pilot --timeout=10m
+# The update
+cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store
 ```
 
-It holds the store's work, stops, resets and starts production's store onto PilotProjects' `main`,
-which carries what the slice pushed, retries the jobs it stopped and lifts the hold, printing each
-phase until the lift; while production's record names no store, it is the switch instead, which
-creates production's `pilot-store` ([`store-update.md`](store-update.md#the-switch)). The entry says
+The first three lines are owed only where a promotion comes first, the pod's name read before it
+([`store-update.md`](store-update.md#the-command)). The update holds the store's work, stops, resets
+and starts production's store onto PilotProjects' `main`, which carries what the slice pushed,
+retries the jobs it stopped and lifts the hold, printing each phase until the lift; while
+production's record names no store, it is the switch instead, which creates production's
+`pilot-store` ([`store-update.md`](store-update.md#the-switch)). The entry says
 how: no PilotApp environment can `exec` into `pilot-prd`, and
 PilotApp takes no `kubePrdWrite`, so the agent hands the command to a session in an Ansible
 environment, which has production's write, and reads its output back. Where the promotion's action is due too, it comes
