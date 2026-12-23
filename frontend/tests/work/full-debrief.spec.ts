@@ -72,7 +72,7 @@ test.describe('Off a phone, the full debrief', () => {
   // Tall enough that the full debrief's frame stands taller than the session log's.
   test.use({ viewport: { width: 1280, height: 1000 } });
 
-  test('is the debrief’s Full debrief, in its head however long the debrief runs; it shows in the same frame, taller, with no entry in the history: “Full debrief” over the item’s title, its arrow back to the debrief; Esc closes it and gives the focus back to the Debrief', async ({
+  test('is the debrief’s Full debrief, in its head however long the debrief runs; it shows in the same frame, taller, with no entry in the history: “Full debrief” over the item’s title, its arrow back to the debrief; Esc closes it and gives the focus back to the Debrief', { tag: '@core' }, async ({
     page,
     people,
     projects,

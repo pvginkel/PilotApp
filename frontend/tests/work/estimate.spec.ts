@@ -127,7 +127,7 @@ const MARKED = /^It has run \d+ min, and its run marks this step as in trouble: 
 const markedOf = (title: string) => new RegExp(`^${title} has run \\d+ min, and its run marks this step as in trouble: it may be stuck\\.$`);
 
 test.describe('The time a running work item still takes', () => {
-  test('shows after the running time as a clock and the time left, alone, with no tilde, and right after the project’s name, never on the top bar; at rest with no row to show it has no hover and no press; it moves with the list through the live event alone, and goes once the work item stops', async ({
+  test('shows after the running time as a clock and the time left, alone, with no tilde, and right after the project’s name, never on the top bar; at rest with no row to show it has no hover and no press; it moves with the list through the live event alone, and goes once the work item stops', { tag: '@core' }, async ({
     page,
     people,
     projects,

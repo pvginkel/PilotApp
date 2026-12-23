@@ -125,7 +125,7 @@ test.describe('The Chat tab’s composer', () => {
     expect(Math.abs(grown.clear - 16)).toBeLessThanOrEqual(1);
   });
 
-  test('sends with Ctrl+Enter and with Send, Enter breaking the line; the first message starts the chat in the tab, standing in it from its Send under its day, its words out of the field; Send waits while the field is empty and while the message is on its way; the field grows to five lines; the focus stays in it', async ({
+  test('sends with Ctrl+Enter and with Send, Enter breaking the line; the first message starts the chat in the tab, standing in it from its Send under its day, its words out of the field; Send waits while the field is empty and while the message is on its way; the field grows to five lines; the focus stays in it', { tag: '@core' }, async ({
     page,
     people,
     projects,

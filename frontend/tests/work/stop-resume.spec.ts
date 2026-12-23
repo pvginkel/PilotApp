@@ -142,7 +142,7 @@ test.describe('Stop', () => {
     expect((await projects.work(project, work)).state).toBe('running');
   });
 
-  test('confirmed, stops the item where it is, “Stopped · <time>” waiting on you; Resume carries it on in the same item', async ({
+  test('confirmed, stops the item where it is, “Stopped · <time>” waiting on you; Resume carries it on in the same item', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

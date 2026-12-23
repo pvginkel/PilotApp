@@ -198,7 +198,7 @@ test.describe('The Draft tab', () => {
     await expect(definitionChat.field).toBeFocused();
   });
 
-  test('answers its asks in place, each as the timeline answers its kind, written into project.md; an ask Pilot changes or deletes is drawn as the draft now stands', async ({
+  test('answers its asks in place, each as the timeline answers its kind, written into project.md; an ask Pilot changes or deletes is drawn as the draft now stands', { tag: '@core' }, async ({
     people,
     projects,
     projectHead,

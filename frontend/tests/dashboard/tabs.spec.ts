@@ -257,7 +257,7 @@ test.describe('The new tab’s panel', () => {
 });
 
 test.describe('The view tabs', () => {
-  test('a view opened from the panel takes its tab, at the toolbar’s left with copy-plus at its end; its close, or the middle button’s, goes back to the panel, adding no entry', async ({
+  test('a view opened from the panel takes its tab, at the toolbar’s left with copy-plus at its end; its close, or the middle button’s, goes back to the panel, adding no entry', { tag: '@core' }, async ({
     page,
     people,
     projects,

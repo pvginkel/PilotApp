@@ -73,7 +73,7 @@ async function fillsTheWindow(page: Page, frame: Locator): Promise<void> {
 }
 
 test.describe('The UI’s size', () => {
-  test('stands at 100 % until one of its five steps is picked; the arrows and a tap zoom the page at once, kept through a reload', async ({
+  test('stands at 100 % until one of its five steps is picked; the arrows and a tap zoom the page at once, kept through a reload', { tag: '@core' }, async ({
     page,
     people,
     shell,

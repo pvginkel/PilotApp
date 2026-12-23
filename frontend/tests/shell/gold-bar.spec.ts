@@ -65,7 +65,7 @@ async function buttonRadius(page: Page): Promise<string> {
 }
 
 test.describe('The gold bar', () => {
-  test('shows the controller unreachable in every open browser, a badge in the top bar off a phone and a line on one, and goes when it answers', async ({
+  test('shows the controller unreachable in every open browser, a badge in the top bar off a phone and a line on one, and goes when it answers', { tag: '@core' }, async ({
     page,
     people,
     shell,

@@ -50,7 +50,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe("A conversation's view on a phone", () => {
-  test("its head holds the arrow back, the status mark and the title on one line, and under them, inside the head and lined up with the title, the environment and the folder, the head growing to its two lines; a Pilot chat's line Pilot's; a new chat's head no mark", async ({
+  test("its head holds the arrow back, the status mark and the title on one line, and under them, inside the head and lined up with the title, the environment and the folder, the head growing to its two lines; a Pilot chat's line Pilot's; a new chat's head no mark", { tag: '@core' }, async ({
     people,
     controller,
     chats,

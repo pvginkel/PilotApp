@@ -55,7 +55,7 @@ const destructive = (page: Page) =>
   });
 
 test.describe('Pilot’s job on a line', () => {
-  test('stands at its end beside the time while it runs, the dot, Pilot’s mark and its title, shown always and adding no height; once ended, Pilot’s mark first among the actions under the mouse; each opening its session log; never a line of its own; live', async ({
+  test('stands at its end beside the time while it runs, the dot, Pilot’s mark and its title, shown always and adding no height; once ended, Pilot’s mark first among the actions under the mouse; each opening its session log; never a line of its own; live', { tag: '@core' }, async ({
     page,
     people,
     projects,

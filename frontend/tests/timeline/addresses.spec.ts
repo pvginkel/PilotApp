@@ -79,7 +79,7 @@ test.describe('An item’s address', () => {
     expect(await timeline.fromEnd()).toBeGreaterThan(100);
   });
 
-  test('of an item taller than the view puts its top at the top of the view, not its middle', async ({ page, people, projects, timeline }) => {
+  test('of an item taller than the view puts its top at the top of the view, not its middle', { tag: '@core' }, async ({ page, people, projects, timeline }) => {
     await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Tall'), members: [me.handle!] });

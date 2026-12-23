@@ -47,7 +47,7 @@ async function closedThenOpen(
 test.describe('The Chat tab’s closed chats', () => {
   test.use({ viewport: { width: 1280, height: 600 } });
 
-  test('shows a closed chat above “Chat closed · <time>” and the next message’s chat below it; opened again, the latest alone, “Load previous” loading the chat before above what is in view and leaving the view where it is', async ({
+  test('shows a closed chat above “Chat closed · <time>” and the next message’s chat below it; opened again, the latest alone, “Load previous” loading the chat before above what is in view and leaving the view where it is', { tag: '@core' }, async ({
     page,
     people,
     projects,

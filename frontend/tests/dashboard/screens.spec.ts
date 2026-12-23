@@ -128,7 +128,7 @@ test.describe('The screens’ tabs', () => {
 });
 
 test.describe('The dashboard beside the Projects screen', () => {
-  test('Dashboard shows it as a new entry, the project out of sight in the same box; Projects shows the project as it was left, nothing read again, and the dashboard stays drawn, its module read once', async ({
+  test('Dashboard shows it as a new entry, the project out of sight in the same box; Projects shows the project as it was left, nothing read again, and the dashboard stays drawn, its module read once', { tag: '@core' }, async ({
     page,
     people,
     projects,

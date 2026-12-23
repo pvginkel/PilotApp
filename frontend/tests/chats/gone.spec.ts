@@ -54,7 +54,7 @@ async function statusOf(request: APIRequestContext, backendUrl: string, envId: s
 }
 
 test.describe('A chat whose environment is gone', () => {
-  test("has the bar over a composer disabled whole, its row and head naming the environment it ran in; the bar's picker holds the chat's repository's environments alone; a pick of a stopped one binds the chat at once with no start, the composer enabled with the focus; the next message resumes the conversation there through its start", async ({
+  test("has the bar over a composer disabled whole, its row and head naming the environment it ran in; the bar's picker holds the chat's repository's environments alone; a pick of a stopped one binds the chat at once with no start, the composer enabled with the focus; the next message resumes the conversation there through its start", { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,

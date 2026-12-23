@@ -160,7 +160,7 @@ test.describe('A larger document', () => {
     await countChipsAgainstDraft(people, projects, timeline, projectHead);
   });
 
-  test('Open opens it in its tab at its address, and closing its tab returns to the project’s', async ({
+  test('Open opens it in its tab at its address, and closing its tab returns to the project’s', { tag: '@core' }, async ({
     page,
     people,
     projects,

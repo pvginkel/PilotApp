@@ -23,7 +23,7 @@ const PILOTS = '```question id=Q1\nanswer: Lake Garda\nby: agent\nat: 2026-10-20
 const UNSENT_KEY = 'pilot.unsent';
 
 test.describe('A question', () => {
-  test('is a field, “Your answer”, and Send, held until something is typed; Enter breaks the line and Ctrl+Enter sends it as typed', async ({
+  test('is a field, “Your answer”, and Send, held until something is typed; Enter breaks the line and Ctrl+Enter sends it as typed', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

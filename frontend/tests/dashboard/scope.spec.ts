@@ -43,7 +43,7 @@ const historyLength = (page: Page) => page.evaluate(() => history.length);
 const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 test.describe('The drill path', () => {
-  test('a row drills into its value, the path naming each level and the tab the last; a parent’s press goes back to it with its By, All’s clears the drill, each a new entry', async ({
+  test('a row drills into its value, the path naming each level and the tab the last; a parent’s press goes back to it with its By, All’s clears the drill, each a new entry', { tag: '@core' }, async ({
     page,
     people,
     projects,

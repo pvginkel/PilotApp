@@ -114,7 +114,7 @@ test.describe("A page's beat", () => {
     expect(answered.request().postDataJSON()).toEqual({ project_id: project });
   });
 
-  test('beats at once when the project it shows changes', async ({ page, people, projects, projectList, shell }) => {
+  test('beats at once when the project it shows changes', { tag: '@core' }, async ({ page, people, projects, projectList, shell }) => {
     const me = await people.signIn();
     const here = await projects.make({ name: makeUnique('Here'), members: [me.handle!] });
     const thereName = makeUnique('There');

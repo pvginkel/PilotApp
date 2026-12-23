@@ -138,7 +138,7 @@ test.describe('Close', () => {
     expect([open.done, open.work?.state]).toEqual([null, 'stopped']);
   });
 
-  test('confirmed, closes the item for good: its quiet line under the grey cancelled mark with no Undo and no Resume, the focus on its title, the badge without it; the server refuses its Resume', async ({
+  test('confirmed, closes the item for good: its quiet line under the grey cancelled mark with no Undo and no Resume, the focus on its title, the badge without it; the server refuses its Resume', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

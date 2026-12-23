@@ -158,7 +158,7 @@ test.describe('By', () => {
     expect(asked()).toHaveLength(1);
   });
 
-  test('picked sets the view’s By, a new entry, letting go of its sort', async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('picked sets the view’s By, a new entry, letting go of its sort', { tag: '@core' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     const { recipeBox, chip } = await tally(people, projects, collection);
     await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&o=asc,cost.sum`)}`);
     await expect(dashboard.rows).toHaveCount(2);

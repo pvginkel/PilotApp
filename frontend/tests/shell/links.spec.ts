@@ -16,7 +16,7 @@ import { projectAddress } from '../support/projects';
 const ENVIRONMENT_ID = 'pvginkel-example-1a2b3c';
 
 test.describe('Links in text', () => {
-  test('a repo and an environment link in a tab, each a span that opens it, the tab naming no ticket', async ({
+  test('a repo and an environment link in a tab, each a span that opens it, the tab naming no ticket', { tag: '@core' }, async ({
     page,
     backendUrl,
     people,

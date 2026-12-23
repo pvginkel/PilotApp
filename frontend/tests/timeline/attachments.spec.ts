@@ -89,7 +89,7 @@ test.describe('Attachments', () => {
     await expect(timeline.item(bare).attachments).toHaveCount(0);
   });
 
-  test('open from the timeline in a tab of their own, “Attachment of” an item that is no document with no link; a Markdown file read only, its front matter left out, its fenced ask plain code; closing returns to the project', async ({
+  test('open from the timeline in a tab of their own, “Attachment of” an item that is no document with no link; a Markdown file read only, its front matter left out, its fenced ask plain code; closing returns to the project', { tag: '@core' }, async ({
     page,
     people,
     projects,

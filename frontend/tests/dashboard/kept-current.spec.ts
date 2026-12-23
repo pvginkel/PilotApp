@@ -73,7 +73,7 @@ test.describe('The dashboard kept current', () => {
     expect(await dashboard.scrollTop()).toBe(left);
   });
 
-  test('reads it again while the Projects screen shows, and Dashboard shows the new figures with nothing read again', async ({
+  test('reads it again while the Projects screen shows, and Dashboard shows the new figures with nothing read again', { tag: '@core' }, async ({
     page,
     people,
     projects,

@@ -15,7 +15,7 @@ test.describe('The sign-in gate', () => {
     await expect(screen.locator('p')).toHaveCSS('font-size', '15px');
   });
 
-  test('says the account has no access at the base size', async ({ page, auth }) => {
+  test('says the account has no access at the base size', { tag: '@core' }, async ({ page, auth }) => {
     await auth.createSession({ name: 'No Roles', roles: [] });
     await page.goto('/');
 

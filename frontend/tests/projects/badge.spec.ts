@@ -17,7 +17,7 @@ const QUESTION = '```question id=Q1\n```\n';
 const DECISION = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 
 test.describe('A tab’s badge', () => {
-  test('counts the items waiting on you: not a notice, nor an item for the other person', async ({
+  test('counts the items waiting on you: not a notice, nor an item for the other person', { tag: '@core' }, async ({
     people,
     projects,
     projectList,

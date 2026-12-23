@@ -109,7 +109,7 @@ test.describe('The head', () => {
 });
 
 test.describe('The step button', () => {
-  test('reads the first step in progress, “, …” when more are, else “Not started”, “N of M done” or “All steps done”', async ({
+  test('reads the first step in progress, “, …” when more are, else “Not started”, “N of M done” or “All steps done”', { tag: '@core' }, async ({
     people,
     projects,
     projectHead,

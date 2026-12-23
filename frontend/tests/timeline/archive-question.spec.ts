@@ -105,7 +105,7 @@ test.describe('The archive question', () => {
     await expect(overlay.blocks).toHaveCount(1);
   });
 
-  test('Archive, chosen and then sent, takes the project out of Finished for Archived, as the menu’s Archive does', async ({
+  test('Archive, chosen and then sent, takes the project out of Finished for Archived, as the menu’s Archive does', { tag: '@core' }, async ({
     people,
     projects,
     projectHead,

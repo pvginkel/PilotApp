@@ -57,7 +57,7 @@ async function watchDot(page: Page): Promise<() => Promise<boolean>> {
 }
 
 test.describe("Chat's tab", () => {
-  test('a press shows Chat as one new entry, where `#chat/` enters, and Back shows the screen before; a press with a key held or the middle button opens its address as a link', async ({
+  test('a press shows Chat as one new entry, where `#chat/` enters, and Back shows the screen before; a press with a key held or the middle button opens its address as a link', { tag: '@core' }, async ({
     page,
     people,
     projects,

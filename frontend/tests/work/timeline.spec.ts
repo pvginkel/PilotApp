@@ -75,7 +75,7 @@ async function startIn(projects: Projects, project: string, state = 'running', t
 }
 
 test.describe('An open work item', () => {
-  test('comes up with the server’s words under its head’s pulse, then runs under its env chip and its running time, “0m”, its line the call it runs alone, Thinking and Writing alone, the agent it waits for and its description, live and standing still', async ({
+  test('comes up with the server’s words under its head’s pulse, then runs under its env chip and its running time, “0m”, its line the call it runs alone, Thinking and Writing alone, the agent it waits for and its description, live and standing still', { tag: '@core' }, async ({
     people,
     projects,
     controller,

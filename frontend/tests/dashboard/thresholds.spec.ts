@@ -41,7 +41,7 @@ const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 const isMade = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/dashboard/quick-filters';
 
 test.describe('A filter on a measure', () => {
-  test('on a ratio, by Filter… in its heading’s panel, is on the By’s rows alone, the pane’s arrow going back to the panel; it joins the chips, a new entry, and its words open it to change it, to mark and to remove it', async ({
+  test('on a ratio, by Filter… in its heading’s panel, is on the By’s rows alone, the pane’s arrow going back to the panel; it joins the chips, a new entry, and its words open it to change it, to mark and to remove it', { tag: '@core' }, async ({
     page,
     people,
     projects,

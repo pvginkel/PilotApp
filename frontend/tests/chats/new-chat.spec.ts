@@ -272,7 +272,7 @@ test.describe('New chat', () => {
 });
 
 test.describe('Send on a new chat', () => {
-  test("makes the chat: the message at the column's end from the press, the chat the list's first row, running, its title the message, its address in the new chat's entry; the cue the environment's start, then the session's, then the reply", async ({
+  test("makes the chat: the message at the column's end from the press, the chat the list's first row, running, its title the message, its address in the new chat's entry; the cue the environment's start, then the session's, then the reply", { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,

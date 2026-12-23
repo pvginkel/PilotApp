@@ -86,7 +86,7 @@ const projectRead = (page: Page, id: string) =>
   );
 
 test.describe('A switch of screens', () => {
-  test('to a project not read yet keeps the screen it leaves, its head and timeline, until the project’s head and timeline are read', async ({
+  test('to a project not read yet keeps the screen it leaves, its head and timeline, until the project’s head and timeline are read', { tag: '@core' }, async ({
     page,
     people,
     projects,

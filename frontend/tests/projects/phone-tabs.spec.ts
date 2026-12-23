@@ -116,7 +116,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     await expect(phoneTabs.tab('chat').locator('.pill')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   });
 
-  test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; Chat carries the unread dot and Documents its count on the icon’s corner', async ({
+  test('Chat and Documents are the side panel’s tabs between the head and the tabs, without its head, the Timeline under them; Chat carries the unread dot and Documents its count on the icon’s corner', { tag: '@core' }, async ({
     people,
     projects,
     controller,

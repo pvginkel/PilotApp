@@ -55,7 +55,7 @@ test.describe("Chat's list", () => {
     await expect(chatScreen.head.getByRole('button')).toHaveCount(0);
   });
 
-  test("a row: the status mark, the title cut with its tooltip, the unread dot, its people, and under the title where it runs and the time", async ({
+  test("a row: the status mark, the title cut with its tooltip, the unread dot, its people, and under the title where it runs and the time", { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,
