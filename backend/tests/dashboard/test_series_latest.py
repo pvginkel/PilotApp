@@ -256,6 +256,25 @@ class TestTheDots:
         assert panel.band == whole.band[-3:]
         assert panel.band[0] == rolling([6.0], Roll(2, 4), [2.0, 9.0, 4.0, 1.0])[0]
 
+    def test_an_item_left_out_that_began_before_the_range_is_read_once(
+        self,
+        service: SeriesService,
+        session: DbSession,
+        runs: list[models.Session],
+        limits: Limits,
+    ) -> None:
+        _a_later_turn(session, runs[2], datetime(2026, 10, 5, 12, tzinfo=UTC), "7")
+        written = "t=c,2026-10-05,2026-10-08&p=time,day&m=cost.max.psession&roll=5,5"
+        whole = _panel(service.series(written, now=NOW))
+        limits(dots=3)
+
+        panel = _panel(service.series(written, now=NOW))
+
+        assert (whole.total_dots, whole.before, panel.before) == (5, 3, 5)
+        assert whole.band is not None
+        assert panel.band == whole.band[-3:]
+        assert panel.band[0] == rolling([6.0], Roll(5, 5), [1.0, 2.0, 4.0, 1.0, 7.0])[0]
+
     def test_a_left_out_points_dots_are_counted_and_the_band_rolls_over_them(
         self,
         service: SeriesService,
