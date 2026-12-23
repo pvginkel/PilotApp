@@ -54,15 +54,18 @@ for (const name of ['icons', '../support/helper.ts', 'playwright.config.ts', 'ot
 }
 `;
 
+// Red where INVENTED_BREAK is set.
 const NAMES = `
-import { test } from ${PLAYWRIGHT_MODULE};
+import { expect, test } from ${PLAYWRIGHT_MODULE};
+
+const holds = () => expect(process.env.INVENTED_BREAK).toBeUndefined();
 
 test.describe('Naming', { tag: '@outer' }, () => {
   for (const kind of ['copied', 'left']) {
-    test(\`\${kind} a › b\`, { tag: ['@preview', '@inner'] }, () => {});
-    test(\`\${kind} on [x] (2)\`, () => {});
-    test(\`\${kind} for @ada\`, () => {});
-    test(\`\${kind} by reads.spec.ts\`, () => {});
+    test(\`\${kind} a › b\`, { tag: ['@preview', '@inner'] }, holds);
+    test(\`\${kind} on [x] (2)\`, holds);
+    test(\`\${kind} for @ada\`, holds);
+    test(\`\${kind} by reads.spec.ts\`, holds);
   }
 
   test.describe('a part', () => {
@@ -164,14 +167,16 @@ test.describe('A selection', () => {
     expect(tree.listed()).toEqual([]);
   });
 
-  for (const { printed, args } of [
-    { printed: 'a run', args: ['names'] },
-    { printed: 'a run that only names them', args: ['names', '--list'] },
+  for (const { printed, args, env, times } of [
+    { printed: 'a run', args: ['names'], env: {}, times: 1 },
+    { printed: 'a run that only names them', args: ['names', '--list'], env: {}, times: 1 },
+    // Each of three attempts, the failure's heading and the summary's line.
+    { printed: 'a red run', args: ['names', '-g', 'copied'], env: { INVENTED_BREAK: 'in' }, times: 5 },
   ]) {
     test(`finds a name as ${printed} prints it`, () => {
-      const { output } = playwright(tree.dir, args, {});
+      const { output } = playwright(tree.dir, args, env);
       const lines = output.split('\n').filter(line => line.includes('› Naming › copied'));
-      expect(lines, output).toHaveLength(COPIED.length);
+      expect(lines, output).toHaveLength(COPIED.length * times);
 
       const nested = select([], lines);
 

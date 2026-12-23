@@ -109,10 +109,11 @@ function namesPath(source: string, path: string): boolean {
 }
 
 // What a name may have on it besides, as the output prints a test: before its path a mark, the
-// project and folders, behind the path the line and the column, and at its end the tags and the time.
+// project and folders, behind the path the line and the column, and at its end the tags, the retry
+// and the time, or the rule that fills up the heading of a failure and a line of the summary.
 // `playwright test --list` prints the path without its TEST_DIR.
 const COPIED = /^(?:.*? )??(?:(?:\S*\/)?tests\/)?(\S+\.spec\.ts)(?::\d+)*(?= |$)(.*)$/;
-const BEHIND = /(?: @\S+| \([\d.]+[a-z]+\))+$/;
+const BEHIND = /(?: @\S+| \(retry #\d+\)| \([\d.]+[a-z]+\)| ─+)+$/;
 
 /** A name as the tests are found by: a path and what is behind it, or as it is where it has no path. */
 function plain(name: string): string {

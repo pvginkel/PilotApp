@@ -233,9 +233,10 @@ run to run:
 
 **A name for a gate**, one a code-writer gives in its verdict's `tests`, may stop at the file, at a
 class or a describe, or at a test without its parameters, and stands for every test under it. A
-folder is no name, nor is a title without its path. Playwright's may also be the line that a run
-prints for a test's first attempt, or that `playwright test --list` prints. A name that finds
-nothing is a `NOT FOUND` in the gate's log and turns nothing red, so a wrong one is easily missed.
+folder is no name, nor is a title without its path. Playwright's may also be a line that a run
+prints for the test, an attempt's, its failure's heading or the summary's, or the one that
+`playwright test --list` prints. A name that finds nothing is a `NOT FOUND` in the gate's log and
+turns nothing red, so a wrong one is easily missed.
 
 ### The tests that went red, run again alone
 
