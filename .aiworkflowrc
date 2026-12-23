@@ -11,13 +11,14 @@ strategy = "docs/slice-test-plan.md"
 
 [phase_gate]
 # A phase's gate runs a selection of the two suites that take the test suite
-# lock, the backend's and Playwright's, each on one process
+# lock, the backend's and Playwright's
 # (backend/tests/support/select_tests.py, frontend/tests/support/selected-tests.ts),
-# and the full suites run once a slice, at the sweep on the merged tree. So a red
-# that a selection missed shows first at the sweep. The run keeps the sweep's
-# reds in its state.json, as `selection_reds`, and such a red is an entry with a
-# gate in `gates` and a `rerun` that is not green. The operator reopens the
-# choice where more than one slice in three has one.
+# each on its whole suite's workers and so behind the lock too, and the full
+# suites run once a slice, at the sweep on the merged tree. So a red that a
+# selection missed shows first at the sweep. The run keeps the sweep's reds in
+# its state.json, as `selection_reds`, and such a red is an entry with a gate in
+# `gates` and a `rerun` that is not green. The operator reopens the choice where
+# more than one slice in three has one.
 selection = true
 
 [doc_gate]

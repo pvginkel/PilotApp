@@ -1,9 +1,9 @@
-"""The selection of tests a gate runs, ``python -m tests.support.select_tests``.
-The backend's ``test:`` statement (.kubecoder/project.yaml) is this run where
-``DEV_CHANGED_FILES`` names a file of changed paths, one a line from the
-repository's root. The run loop's driver sets it at a phase's gate, and beside it
-``DEV_NAMED_TESTS``, a file of the tests the phase named, one a line, as
-failed_tests.py lists them.
+"""The selection of tests a gate runs, ``python -m tests.support.select_tests 8``
+on eight processes. The backend's ``test:`` statement (.kubecoder/project.yaml)
+is this run where ``DEV_CHANGED_FILES`` names a file of changed paths, one a line
+from the repository's root. The run loop's driver sets it at a phase's gate and
+the doc gate, and beside it ``DEV_NAMED_TESTS``, a file of the tests the phase
+named, one a line, as failed_tests.py lists them.
 
 A selection is the union of five parts: the changed test files, the tests of each
 changed module, the tests that rest on another changed file, the named tests and
@@ -11,13 +11,19 @@ a fixed set. ``TestTree`` has the map from a path to its tests. It goes by path
 and by name, since most of the tests import what most of the app does. So a red
 it does not find shows in the whole suite, which the run loop runs once a slice.
 
-The run is on one process, so it takes no test suite lock, and is else a run like
-any other. The fixed set has tests in tests/, so the run has the suite's settings
-and names, and by tests/conftest.py it is in the detect-flakes mode and lists its
-reds. A path or a name the tree does not have is no error, since the same two
-files go to a run on the commit before the phase. The output names it, and each
-other changed path of the backend that selected nothing, and says last how many
-tests each part gave. With nothing selected, the run passes.
+The run is on as many of xdist's workers as its one argument says, the whole
+suite's count, and so takes the test suite lock (D384): there is no selection on
+one process. It is else a run like any other. The fixed set has tests in tests/,
+so the run has the suite's settings and names, and by tests/conftest.py it is in
+the detect-flakes mode and lists its reds.
+
+Each worker collects the selection's files for itself, and keeps the selected
+tests of them (``SelectedTests``). The controller collects none: it hands each
+worker the selection, and counts from the names a worker sends back
+(``Selection``). A path or a name the tree does not have is no error, since the
+same two files go to a run on the commit before the phase. The output names it,
+and each other changed path of the backend that selected nothing, and says last
+how many tests each part gave. With nothing selected, the run passes.
 """
 
 import ast
@@ -25,7 +31,7 @@ import os
 import re
 import sys
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from functools import cache
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -68,6 +74,10 @@ OTHER_FILES = "other changed files"
 NAMED_TESTS = "named tests"
 FIXED = "fixed set"
 PARTS = (CHANGED_TESTS, MODULES, OTHER_FILES, NAMED_TESTS, FIXED)
+
+# The key under which a worker is handed the selection: its whole files and the
+# named tests.
+_SELECTED = "selected_tests"
 
 _TEST_FILE = re.compile(
     r"backend/(?:tests|packages/[^/]+/tests)/(?:.+/)?test_[^/]+\.py"
@@ -244,9 +254,41 @@ class TestTree:
         return tests
 
 
+def _names(name: str, test: str) -> bool:
+    """Whether a named test, ``name``, stands for ``test``: one that stops at a
+    file, a class or a test without its parameters does for every test under
+    it."""
+    return test == name or test.startswith((f"{name}::", f"{name}["))
+
+
+class SelectedTests:
+    """The selection on one of xdist's workers: keeps its tests of those the
+    worker collected. tests/conftest.py registers it."""
+
+    def __init__(self, files: Iterable[str], named: Iterable[str]) -> None:
+        self._files = frozenset(files)
+        self._named = tuple(named)
+
+    def pytest_collection_modifyitems(self, items: list[pytest.Item]) -> None:
+        items[:] = [item for item in items if self._has(item.nodeid)]
+
+    def _has(self, test: str) -> bool:
+        return test.partition("::")[0] in self._files or any(
+            _names(name, test) for name in self._named
+        )
+
+
+def selected_tests_of(config: pytest.Config) -> SelectedTests | None:
+    """What the controller handed this worker, or None on a run that is no
+    selection and on the controller."""
+    selected = getattr(config, "workerinput", {}).get(_SELECTED)
+    return None if selected is None else SelectedTests(*selected)
+
+
 class Selection:
     """The tests a gate runs for ``changed`` paths and ``named`` tests: a plugin
-    of the run, which keeps those of the collected ones and says what it did."""
+    of the run's controller, which hands them to each worker and says what the
+    run did."""
 
     def __init__(
         self, tree: TestTree, changed: Iterable[str], named: Iterable[str]
@@ -270,10 +312,8 @@ class Selection:
             if not files and path.startswith("backend/"):
                 self._without_tests.append(path)
         self._named = list(dict.fromkeys(named))
-        self._found: set[str] = set()
-        # How many tests each part gave: one that two parts give counts in both.
-        self._given: Counter[str] = Counter()
-        self._selected = 0
+        # The selected tests, by name, once the workers collected them.
+        self._tests: Sequence[str] = ()
 
     def files(self) -> list[str]:
         """The files that hold the selection."""
@@ -282,30 +322,20 @@ class Selection:
             set[str]().union(*self._by_part.values(), named & self._tree.test_files)
         )
 
-    def pytest_collection_modifyitems(
-        self, config: pytest.Config, items: list[pytest.Item]
-    ) -> None:
-        selected, others = [], []
-        for item in items:
-            parts = self._parts_of(item.nodeid)
-            (selected if parts else others).append(item)
-            self._given.update(parts)
-        self._selected = len(selected)
-        items[:] = selected
-        config.hook.pytest_deselected(items=others)
+    def pytest_configure_node(self, node: Any) -> None:
+        """xdist's, on the controller, before it starts a worker."""
+        files = set[str]().union(*self._by_part.values())
+        node.workerinput[_SELECTED] = (sorted(files), self._named)
+
+    def pytest_xdist_node_collection_finished(self, ids: Sequence[str]) -> None:
+        # Each worker's, and all the same: every worker collects the whole
+        # selection, and runs a part of it.
+        self._tests = ids
 
     def _parts_of(self, test: str) -> list[str]:
         file = test.partition("::")[0]
         parts = [part for part, files in self._by_part.items() if file in files]
-        # A name that stops at a file, a class or a test without its parameters
-        # stands for every test under it.
-        names = [
-            name
-            for name in self._named
-            if test == name or test.startswith((f"{name}::", f"{name}["))
-        ]
-        if names:
-            self._found.update(names)
+        if any(_names(name, test) for name in self._named):
             parts.append(NAMED_TESTS)
         return parts
 
@@ -318,6 +348,8 @@ class Selection:
     def summary(self) -> list[str]:
         """What the selection did not find, and in the last line the counts,
         which `kc project test` prints of a green run too."""
+        # A test that two parts give counts in both.
+        given = Counter(part for test in self._tests for part in self._parts_of(test))
         return [
             *(
                 f"NOT FOUND {path} - a changed test file, not in this tree"
@@ -326,19 +358,19 @@ class Selection:
             *(
                 f"NOT FOUND {name} - a named test, not in this tree"
                 for name in self._named
-                if name not in self._found
+                if not any(_names(name, test) for test in self._tests)
             ),
             *(
                 f"NO TESTS {path} - a changed file that selects none by itself"
                 for path in self._without_tests
             ),
-            f"🎯 {self._selected} of the backend's tests selected: "
-            + ", ".join(f"{part} {self._given[part]}" for part in PARTS)
+            f"🎯 {len(self._tests)} of the backend's tests selected: "
+            + ", ".join(f"{part} {given[part]}" for part in PARTS)
             + ".",
         ]
 
 
-def main() -> int:
+def main(workers: str) -> int:
     # Both leave the environment before a test can start a pytest of its own.
     changed = lines_of(Path(os.environ.pop(CHANGED_FILES_VARIABLE)))
     named = lines_of(Path(os.environ.pop(NAMED_TESTS_VARIABLE)))
@@ -354,9 +386,9 @@ def main() -> int:
             add_failed_tests(failed_tests_file, [])
         return 0
 
-    ended = pytest.main(files, plugins=[selection])
+    ended = pytest.main(["-n", workers, *files], plugins=[selection])
     return 0 if ended == pytest.ExitCode.NO_TESTS_COLLECTED else int(ended)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:]))

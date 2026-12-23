@@ -129,24 +129,30 @@ the failed:
   <test> - failed once, past the cap`, then the same two lines. Its last line counts the reruns,
   `N rerun`, and counts a flaky test as passed: the exit code, 1, is what says the run is red.
 
+**A run expected to take more than about 5 minutes goes behind the test suite lock** (D384), whatever
+it runs: the lock is there to manage the load on the node, which a long run on one process adds to as
+well. So a targeted check, on one process, is a short one, and a longer run is given its suite's
+workers, on which it takes the lock: `-n 8` for the backend, `--workers=4` for Playwright.
+
 A Playwright run on more than one worker, as `kc project test` runs the whole suite, takes the test
 suite lock first: one run at a time across the project's environments, which share one node
 (`frontend/tests/support/test-suite-lock.ts`); a run at `--workers 1`, the config's own count and
 so a plain run of a targeted spec, takes none and starts at once (D321). A backend run on xdist's
 workers, `-n 1` among them, takes the same lock before its workers start and holds it until it ends
 (`backend/tests/support/suite_lock.py`, D152); a run on one process, a targeted `uv run pytest`,
-takes none. So a `kc project test` of the whole suites takes the lock twice, once per suite, and so
-do the direct runs after a rebase. One that runs a gate's selection or a list of tests alone takes
-none, since both are on one process.
+takes none. So a `kc project test` takes the lock twice, once per suite, whether it runs the whole
+suites or a gate's selection of them, and so do the direct runs after a rebase. One that runs a list
+of tests alone takes none, since it is on one process.
 
 **A run that finds the lock held stops at once** (D365), having run nothing, and exits with 75: that
 is no failure of the slice. Its one line, in the same words in both suites, says which run holds the
 lock and for how long it has, that a targeted check on one process takes no lock, and how a full gate
 waits:
 `⛔ The test suite lock is held by the run in <environment>, for 6 min (pid 101 on <host>). …`.
-A session that wants a few tests runs those on one process, and never waits.
+A session that wants a few tests, some 5 minutes of them at most, runs those on one process, and
+never waits.
 
-**A full gate asks to wait**, with `TEST_SUITE_LOCK_WAIT=1` before the `cexec` of its command, which
+**A gate asks to wait**, with `TEST_SUITE_LOCK_WAIT=1` before the `cexec` of its command, which
 hands the variable on to the container. The `test` verbs of `.kubecoder/project.yaml` set it, so
 `kc project test` waits, and the direct runs above do. The wait has no bound of its own, so a gate
 can take its suite's time and another's: size the command's timeout for both, up to the Bash tool's
@@ -168,9 +174,11 @@ registry repo the slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture)
 
 ### The tests a phase's gate runs
 
-**A phase's gate runs a selection of the backend's and Playwright's tests, each on one process, and
-the whole suites run once a slice**, at the driver's run on the merged tree (D376):
-`[phase_gate] selection` in `.aiworkflowrc` turns it on. A red that no selection held shows first at
+**A phase's gate runs a selection of the backend's and Playwright's tests, and the whole suites run
+once a slice**, at the driver's run on the merged tree (D376): `[phase_gate] selection` in
+`.aiworkflowrc` turns it on. However small it is, a selection runs on its whole suite's workers, the
+backend's on eight processes and Playwright's at four workers, and so takes the test suite lock and
+waits for it as a whole run does (D384). A red that no selection held shows first at
 that run, after every phase has merged. The operator took that price, and reopens the choice where
 more than one slice in three has such a red, which `.aiworkflowrc` says how to count.
 

@@ -36,11 +36,11 @@ projects:
     # With DEV_RERUN_TESTS set, which the run loop's driver does to measure a
     # red gate, it runs the tests of that list alone, on one process and so
     # without the lock (tests/support/rerun_tests.py). With DEV_CHANGED_FILES
-    # set, which it does at a phase's gate, it runs a selection of the suite, on
-    # one process too (tests/support/select_tests.py). With DEV_FAILED_TESTS
-    # set, each of the three lists its reds there
-    # (tests/support/failed_tests.py).
-    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests; else uv run pytest -n 8; fi'
+    # set, which it does at a phase's gate and the doc gate, it runs a selection
+    # of the suite, on the suite's eight processes and so behind the lock
+    # (tests/support/select_tests.py). With DEV_FAILED_TESTS set, each of the
+    # three lists its reds there (tests/support/failed_tests.py).
+    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests 8; else uv run pytest -n 8; fi'
     # The same three checks backend/scripts/check.py runs, and the formatter's
     # check.
     lint:
@@ -85,11 +85,12 @@ projects:
     # 4.0 to 4.3 GiB. Six took 6.8 min, inside four's spread, peaking at 5.0.
     # TEST_SUITE_LOCK_WAIT as in the backend's.
     # The driver's variables too: with DEV_RERUN_TESTS the tests of that list
-    # alone (tests/support/listed-tests.ts), and with DEV_CHANGED_FILES a
-    # selection of the suite (tests/support/selected-tests.ts). Either is on the
-    # same build and one worker, the later --workers winning.
+    # alone (tests/support/listed-tests.ts), on one worker and so without the
+    # lock, the later --workers winning, and with DEV_CHANGED_FILES a selection
+    # of the suite (tests/support/selected-tests.ts), on the four and behind the
+    # lock. Either is on the same build.
     # playwright.config.ts takes the rest, and DEV_FAILED_TESTS.
-    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'part=$DEV_RERUN_TESTS$DEV_CHANGED_FILES; VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${part:+--workers=1 --pass-with-no-tests}'
+    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'part=$DEV_RERUN_TESTS$DEV_CHANGED_FILES; VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${DEV_RERUN_TESTS:+--workers=1} ${part:+--pass-with-no-tests}'
     # Both generated again first, so that a pulled or rebased checkout is not
     # checked against a client or a route tree of the commit before.
     lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'

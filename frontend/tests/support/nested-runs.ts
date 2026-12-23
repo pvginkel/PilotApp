@@ -74,8 +74,11 @@ interface NestedRun extends EndedRun {
   executed: Record<string, string[]>;
 }
 
-/** The arguments the test verb adds to its own for a run of a list and for a selection. */
-export const VERBS_ARGS = ['--workers=4', '--workers=1', '--pass-with-no-tests'];
+/** The arguments of the test verb's run of a list of tests alone. */
+export const LISTS_ARGS = ['--workers=4', '--workers=1', '--pass-with-no-tests'];
+
+/** The arguments of the test verb's run of a selection. */
+export const SELECTIONS_ARGS = ['--workers=4', '--pass-with-no-tests'];
 
 export function playwright(cwd: string, args: string[], env: Record<string, string>): EndedRun {
   const child = spawnSync(process.execPath, [join(PLAYWRIGHT, 'cli.js'), 'test', ...args], {

@@ -303,7 +303,8 @@ def failed_tests(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> 
 def select(
     pytester: pytest.Pytester, failed_tests: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[Iterable[str], Iterable[str]], pytest.RunResult]:
-    """Runs a selection, as the backend's `test:` statement does."""
+    """Runs a selection, as the backend's `test:` statement does, on two of
+    xdist's workers for its eight."""
 
     def run(changed: Iterable[str], named: Iterable[str]) -> pytest.RunResult:
         for variable, lines in (
@@ -313,7 +314,7 @@ def select(
             file = pytester.path / f"{variable}.txt"
             file.write_text("".join(f"{line}\n" for line in lines))
             monkeypatch.setenv(variable, str(file))
-        return pytester.run(sys.executable, "-m", "tests.support.select_tests")
+        return pytester.run(sys.executable, "-m", "tests.support.select_tests", "2")
 
     return run
 

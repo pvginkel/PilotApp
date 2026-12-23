@@ -11,10 +11,10 @@
  * suite, which the run loop runs once a slice. The core is one test a spec, its main path, over
  * about two in three of the specs of the screens: not the tag of a test that is slow or flakes.
  *
- * The run is else one like any other: the detect-flakes mode is on, `@slow` tests stay out, and the
- * reds are listed (listed-tests.ts). The two settings that only the command line has are the test
- * verb's (.kubecoder/project.yaml), as for a run of a list. A spec or a name the tree does not have
- * is no error, since the same two files go to a run on the commit before the phase. The output names
+ * The run is else one like any other: on the test verb's four workers, so it takes the test suite lock
+ * (D384), the detect-flakes mode on, `@slow` tests out, and the reds listed (listed-tests.ts). The
+ * verb (.kubecoder/project.yaml) has `--pass-with-no-tests` for it, which only the command line can
+ * say. A spec or a name the tree does not have is no error, since the same two files go to a run on the commit before the phase. The output names
  * it, and says last how many tests each part gave.
  * tests/infrastructure/selected-tests.spec.ts pins it on nested runs.
  */

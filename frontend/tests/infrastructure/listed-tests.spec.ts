@@ -10,7 +10,7 @@ import { relative } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { detectFlakes } from '../support/detect-flakes';
 import ListedTestsReporter, { REPEATS } from '../support/listed-tests';
-import { FRONTEND, InventedTree, playwright, PLAYWRIGHT_MODULE, VERBS_ARGS } from '../support/nested-runs';
+import { FRONTEND, InventedTree, LISTS_ARGS, playwright, PLAYWRIGHT_MODULE } from '../support/nested-runs';
 
 // Red but where INVENTED_FIX is set: a red test costs a worker, so only two stay red past it.
 const REDS = `
@@ -86,7 +86,7 @@ test.describe('The tests that went red', () => {
   });
 
   function rerun(names: string[]) {
-    return tree.run(VERBS_ARGS, { DEV_RERUN_TESTS: tree.writeLines('rerun-tests.txt', names), INVENTED_FIX: 'in' });
+    return tree.run(LISTS_ARGS, { DEV_RERUN_TESTS: tree.writeLines('rerun-tests.txt', names), INVENTED_FIX: 'in' });
   }
 
   test('are listed once each, beside what another statement wrote, on several workers', () => {

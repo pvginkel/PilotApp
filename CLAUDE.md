@@ -125,9 +125,10 @@ formatted by hand in the style of the code beside it. Neither `prettier --write`
 80 columns), and the second's warnings are no lint failure, since files untouched at HEAD fail it.
 
 **A targeted check runs on one worker**: the backend without `-n`, Playwright at `--workers 1`, its
-config's own count. It takes no test suite lock and starts at once. A run on more workers takes the
-lock, and where another run holds it, exits with 75 having run nothing, unless
-`TEST_SUITE_LOCK_WAIT=1` stands before its `cexec`, which only a full gate has
+config's own count. It takes no test suite lock and starts at once. A run expected to take more than
+about 5 minutes is no targeted check and goes behind the lock, on its suite's workers: `-n 8`,
+`--workers=4`. A run on more than one worker takes the lock, and where another run holds it, exits
+with 75 having run nothing, unless `TEST_SUITE_LOCK_WAIT=1` stands before its `cexec`, as in a gate
 ([`docs/slice-test-plan.md`](docs/slice-test-plan.md) §1).
 
 **A change to the plan starts as a proposal**, for as long as version 1 is built. The plan is the

@@ -11,7 +11,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { TEST_DIR } from '../support/listed-tests';
-import { FRONTEND, InventedTree, playwright, PLAYWRIGHT_MODULE, VERBS_ARGS } from '../support/nested-runs';
+import { FRONTEND, InventedTree, playwright, PLAYWRIGHT_MODULE, SELECTIONS_ARGS } from '../support/nested-runs';
 import { CORE } from '../support/selected-tests';
 
 const CHANGED = `
@@ -125,10 +125,10 @@ test.describe('A selection', () => {
   }
 
   function select(changed: string[], named: string[]) {
-    return tree.run(VERBS_ARGS, variables(changed, named));
+    return tree.run(SELECTIONS_ARGS, variables(changed, named));
   }
 
-  test('is what the changes and the names give and the core, on one worker, and lists its reds', () => {
+  test('is what the changes and the names give and the core, on the suite’s four workers, and lists its reds', () => {
     const nested = select(
       [
         'frontend/tests/shell/changed.spec.ts',
@@ -140,7 +140,7 @@ test.describe('A selection', () => {
     );
 
     expect(nested.status, nested.output).toBe(1);
-    expect(nested.workers).toBe(1);
+    expect(nested.workers).toBe(4);
     expect(nested.executed).toEqual({
       // The detect-flakes mode is on, and the test that is slow is out.
       'tests/shell/changed.spec.ts › fails': ['failed', 'failed', 'failed'],
