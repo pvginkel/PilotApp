@@ -186,6 +186,18 @@ test('passes', () => {});
     expect(nested.output).not.toContain('test_items.py');
   });
 
+  test('are not said to be gone where a spec does not load', () => {
+    tree.write('tests/shell/broken.spec.ts', "import './no-such-module';\n");
+
+    const nested = rerun([PASSES]);
+
+    expect(nested.status, nested.output).toBe(1);
+    expect(nested.output).toContain('no-such-module');
+    expect(nested.output).not.toContain('SKIPPED');
+    expect(nested.output).not.toContain('listed tests ran');
+    expect(existsSync(tree.failedTests)).toBe(false);
+  });
+
   for (const { left, name } of [
     { left: 'one the tree does not have', name: 'tests/shell/gone.spec.ts › passes' },
     { left: 'one of the other suite', name: PYTESTS },

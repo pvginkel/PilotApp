@@ -146,7 +146,8 @@ export default class ListedTestsReporter implements Reporter {
 
   // After every reporter's onEnd, so that the lines follow the list reporter's summary.
   async onExit(): Promise<void> {
-    if (!this.listed) {
+    // Where a spec does not load Playwright hands over no test at all, so none is known to be gone.
+    if (!this.listed || (this.broke && this.tests.length === 0)) {
       return;
     }
     const found = new Set(this.tests.map(nameOf));
