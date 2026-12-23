@@ -9,6 +9,17 @@ design_philosophy = "docs/change-discipline.md"
 # rollout of pilot-dev and the checks against it, signed in as the test account.
 strategy = "docs/slice-test-plan.md"
 
+[phase_gate]
+# A phase's gate runs a selection of the two suites that take the test suite
+# lock, the backend's and Playwright's, each on one process
+# (backend/tests/support/select_tests.py, frontend/tests/support/selected-tests.ts),
+# and the full suites run once a slice, at the sweep on the merged tree. So a red
+# that a selection missed shows first at the sweep. The run keeps the sweep's
+# reds in its state.json, as `selection_reds`, and such a red is an entry with a
+# gate in `gates` and a `rerun` that is not green. The operator reopens the
+# choice where more than one slice in three has one.
+selection = true
+
 [doc_phase]
 plan = "docs/slice-doc-plan.md"
 
