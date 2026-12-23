@@ -1,5 +1,5 @@
 {
- "taken_at": "2026-12-23T17:55:48.045892+00:00",
+ "taken_at": "2026-12-23T20:38:28.560571+00:00",
  "at": "2026-12-23T17:30:13.100000+00:00",
  "record": {
   "rows": {
@@ -66,17 +66,17 @@
    "label": "Rows by project, five measures",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&m=tokens.sum&m=calls.count&m=r:overhead&m=r:per_call",
-   "ms": 560.5,
+   "ms": 619.3,
    "runs": [
-    484.7,
-    560.6,
-    560.5
+    687.7,
+    619.3,
+    553.6
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -92,7 +92,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, count(r.v2) AS v2, count(r.v2) AS n2, sum(r.v3) AS ",
-     "ms": 602.3,
+     "ms": 911.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -133,11 +133,11 @@
    "label": "Rows by project, five measures",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&m=tokens.sum&m=calls.count&m=r:overhead&m=r:per_call",
-   "ms": 86.5,
+   "ms": 123.7,
    "runs": [
-    86.5,
-    86.4,
-    125.0
+    187.6,
+    93.2,
+    123.7
    ],
    "temp_bytes": 0,
    "statements": [
@@ -159,7 +159,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, count(r.v2) AS v2, count(r.v2) AS n2, sum(r.v3) AS ",
-     "ms": 146.2,
+     "ms": 83.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -175,7 +175,7 @@
     },
     {
      "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
-     "ms": 0.1,
+     "ms": 0.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 81,
@@ -200,13 +200,13 @@
    "label": "The Projects view: four measures, colored by work type",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&col=work_type",
-   "ms": 745.5,
+   "ms": 1337.0,
    "runs": [
-    833.2,
-    745.5,
-    735.6
+    964.0,
+    1606.3,
+    1337.0
    ],
-   "temp_bytes": 67592192,
+   "temp_bytes": 67889834,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -226,12 +226,12 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, sum(r.v2) AS v2, count(r.v2) AS n2, max(r.v3) ",
-     "ms": 1429.7,
-     "temp_blocks": 9406,
+     "ms": 1834.9,
+     "temp_blocks": 9404,
      "spills": [
-      "Sort to disk, 27576 kB",
-      "Sort to disk in a worker, 20808 kB",
-      "Sort to disk in a worker, 26656 kB"
+      "Sort to disk, 28464 kB",
+      "Sort to disk in a worker, 21760 kB",
+      "Sort to disk in a worker, 24808 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -271,11 +271,11 @@
    "label": "The Projects view: four measures, colored by work type",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&col=work_type",
-   "ms": 99.6,
+   "ms": 176.3,
    "runs": [
-    102.2,
-    98.3,
-    99.6
+    176.3,
+    261.3,
+    173.1
    ],
    "temp_bytes": 0,
    "statements": [
@@ -297,9 +297,11 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.v1) AS v1, count(r.v1) AS n1, sum(r.v2) AS v2, count(r.v2) AS n2, max(r.v3) ",
-     "ms": 88.2,
-     "temp_blocks": 0,
-     "spills": [],
+     "ms": 135.7,
+     "temp_blocks": 398,
+     "spills": [
+      "Sort to disk, 3176 kB"
+     ],
      "width": 382,
      "widest": "Nested Loop",
      "union_width": 75,
@@ -338,13 +340,13 @@
    "label": "Median, mean and P90 per conversation, by project",
    "range": "all",
    "state": "t=all&by=project&m=cost.median.conversation&m=cost.mean.conversation&m=cost.p90.conversation",
-   "ms": 912.5,
+   "ms": 1430.1,
    "runs": [
-    956.3,
-    881.5,
-    912.5
+    1919.8,
+    1430.1,
+    1266.1
    ],
-   "temp_bytes": 5139114,
+   "temp_bytes": 7703210,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -364,7 +366,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name FROM (SELECT project.id AS b, project.name AS b_name FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM",
-     "ms": 511.6,
+     "ms": 670.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -380,12 +382,12 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0, avg(i.v1) AS v1, c",
-     "ms": 759.7,
-     "temp_blocks": 1408,
+     "ms": 862.5,
+     "temp_blocks": 1413,
      "spills": [
       "Sort to disk, 2328 kB",
       "Aggregate (Hashed) to disk, 9 batches, 3536 kB",
-      "Aggregate (Hashed) to disk, 5 batches, 1664 kB"
+      "Aggregate (Hashed) to disk, 5 batches, 1672 kB"
      ],
      "width": 378,
      "widest": "Hash Join",
@@ -425,17 +427,17 @@
    "label": "Median, mean and P90 per conversation, by project",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.median.conversation&m=cost.mean.conversation&m=cost.p90.conversation",
-   "ms": 135.9,
+   "ms": 169.4,
    "runs": [
-    163.8,
-    135.7,
-    135.9
+    169.4,
+    160.3,
+    197.1
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -451,7 +453,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name FROM (SELECT project.id AS b, project.name AS b_name FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM",
-     "ms": 58.5,
+     "ms": 75.8,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -467,7 +469,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0, avg(i.v1) AS v1, c",
-     "ms": 72.3,
+     "ms": 89.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -483,7 +485,7 @@
     },
     {
      "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 81,
@@ -508,11 +510,11 @@
    "label": "Rows by project under a threshold on the By's rows",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&m=calls.count&c=@rows,gt,3075.44,cost.sum",
-   "ms": 366.5,
+   "ms": 439.8,
    "runs": [
-    348.9,
-    366.5,
-    387.7
+    428.3,
+    492.5,
+    439.8
    ],
    "temp_bytes": 0,
    "statements": [
@@ -534,7 +536,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1 FROM (SELECT project.id AS b, project.name AS b_na",
-     "ms": 492.1,
+     "ms": 882.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -575,11 +577,11 @@
    "label": "Rows by project under a threshold on the By's rows",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&m=calls.count&c=@rows,gt,353.33,cost.sum",
-   "ms": 89.9,
+   "ms": 88.7,
    "runs": [
-    89.9,
-    90.9,
-    83.8
+    88.7,
+    104.9,
+    87.5
    ],
    "temp_bytes": 0,
    "statements": [
@@ -601,7 +603,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1 FROM (SELECT project.id AS b, project.name AS b_na",
-     "ms": 62.6,
+     "ms": 73.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -642,17 +644,17 @@
    "label": "Rows by project under a condition on each conversation",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&c=@items,gt,1,cost.sum.conversation",
-   "ms": 1232.0,
+   "ms": 1960.0,
    "runs": [
-    1283.9,
-    1232.0,
-    1175.8
+    1527.5,
+    2306.0,
+    1960.0
    ],
-   "temp_bytes": 611669,
+   "temp_bytes": 559786,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -668,7 +670,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 1726.9,
+     "ms": 2386.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -711,17 +713,17 @@
    "label": "Rows by project under a condition on each conversation",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&c=@items,gt,1,cost.sum.conversation",
-   "ms": 492.8,
+   "ms": 629.3,
    "runs": [
-    492.8,
-    520.2,
-    473.4
+    629.3,
+    568.9,
+    662.1
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -737,7 +739,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 673.4,
+     "ms": 857.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -780,13 +782,13 @@
    "label": "An attribute's values for a filter's pane: the conversations",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum",
-   "ms": 325.1,
+   "ms": 383.6,
    "runs": [
-    361.4,
-    309.9,
-    325.1
+    516.4,
+    383.6,
+    374.3
    ],
-   "temp_bytes": 390485,
+   "temp_bytes": 79189,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -806,10 +808,10 @@
     },
     {
      "head": "SELECT v.k, v.n, v.name, v.v, count(*) OVER () AS total FROM (SELECT r.k AS k, count(*) AS n, max(r.name) AS name, sum(r.v) AS v FROM (SELECT call.transcript_id",
-     "ms": 387.4,
-     "temp_blocks": 153,
+     "ms": 461.0,
+     "temp_blocks": 108,
      "spills": [
-      "Aggregate (Hashed) to disk, 5 batches, 248 kB"
+      "Aggregate (Hashed) to disk, 5 batches, 648 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -833,11 +835,11 @@
    "label": "An attribute's values for a filter's pane: the conversations",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum",
-   "ms": 56.6,
+   "ms": 73.2,
    "runs": [
-    62.4,
-    56.6,
-    52.2
+    78.4,
+    73.2,
+    60.7
    ],
    "temp_bytes": 0,
    "statements": [
@@ -859,7 +861,7 @@
     },
     {
      "head": "SELECT v.k, v.n, v.name, v.v, count(*) OVER () AS total FROM (SELECT r.k AS k, count(*) AS n, max(r.name) AS name, sum(r.v) AS v FROM (SELECT call.transcript_id",
-     "ms": 31.7,
+     "ms": 41.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -884,17 +886,17 @@
    "label": "In order: each Pilot session's cost by its start, with its band",
    "range": "all",
    "state": "t=all&by=psession&p=order&m=cost.sum",
-   "ms": 1249.1,
+   "ms": 1227.2,
    "runs": [
-    1249.1,
-    3907.9,
-    1095.0
+    1539.3,
+    1227.2,
+    1143.0
    ],
    "temp_bytes": 53581141,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -910,7 +912,7 @@
     },
     {
      "head": "SELECT r.b, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.session_id AS b, session.created_at AS axis, call.cost AS v0 FROM ( SELECT",
-     "ms": 299.1,
+     "ms": 487.5,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -926,7 +928,7 @@
     },
     {
      "head": "SELECT sessions.id, sessions.ended_at IS NOT NULL OR (EXISTS (SELECT items.id FROM items WHERE items.id = sessions.id AND items.done_at IS NOT NULL)) AS anon_1,",
-     "ms": 22.1,
+     "ms": 21.8,
      "temp_blocks": 0,
      "spills": [],
      "width": 81,
@@ -947,7 +949,7 @@
     },
     {
      "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT call.session_id AS b, unit.role AS role",
-     "ms": 146.2,
+     "ms": 173.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -963,12 +965,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 537.2,
+     "ms": 770.6,
      "temp_blocks": 6559,
      "spills": [
-      "Sort to disk, 16360 kB",
-      "Sort to disk in a worker, 18184 kB",
-      "Sort to disk in a worker, 17792 kB"
+      "Sort to disk, 14640 kB",
+      "Sort to disk in a worker, 24480 kB",
+      "Sort to disk in a worker, 13216 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -992,13 +994,13 @@
    "label": "In order: each Pilot session's cost by its start, with its band",
    "range": "lqw",
    "state": "t=lqw&by=psession&p=order&m=cost.sum",
-   "ms": 636.8,
+   "ms": 706.8,
    "runs": [
-    595.3,
-    653.1,
-    636.8
+    739.9,
+    702.1,
+    706.8
    ],
-   "temp_bytes": 47090346,
+   "temp_bytes": 46527829,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -1018,7 +1020,7 @@
     },
     {
      "head": "SELECT r.b, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.session_id AS b, session.created_at AS axis, call.cost AS v0 FROM ( SELECT",
-     "ms": 41.4,
+     "ms": 40.8,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1071,7 +1073,7 @@
     },
     {
      "head": "SELECT r.b, min(r.place) AS place FROM (SELECT call.session_id AS b, session.created_at AS place FROM ( SELECT calls.*, calls.completed_at AS at, false AS estim",
-     "ms": 3.0,
+     "ms": 2.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1087,7 +1089,7 @@
     },
     {
      "head": "SELECT r.b, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.session_id AS b, session.created_at AS axis, call.cost AS v0 FROM ( SELECT",
-     "ms": 3.8,
+     "ms": 3.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1103,7 +1105,7 @@
     },
     {
      "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT call.session_id AS b, unit.role AS role",
-     "ms": 62.6,
+     "ms": 65.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1119,12 +1121,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 586.9,
-     "temp_blocks": 6557,
+     "ms": 737.6,
+     "temp_blocks": 6558,
      "spills": [
-      "Sort to disk, 20120 kB",
-      "Sort to disk in a worker, 16000 kB",
-      "Sort to disk in a worker, 16200 kB"
+      "Sort to disk, 20336 kB",
+      "Sort to disk in a worker, 17104 kB",
+      "Sort to disk in a worker, 14880 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -1148,17 +1150,17 @@
    "label": "The lanes by project",
    "range": "all",
    "state": "t=all&by=project&p=lanes&m=cost.sum",
-   "ms": 13578.9,
+   "ms": 15536.0,
    "runs": [
-    13578.9,
-    13856.2,
-    13381.8
+    16270.5,
+    15536.0,
+    15296.4
    ],
-   "temp_bytes": 265551382,
+   "temp_bytes": 265537728,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.1,
+     "ms": 0.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -1174,7 +1176,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 499.5,
+     "ms": 658.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1206,7 +1208,7 @@
     },
     {
      "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT project.id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate",
-     "ms": 476.6,
+     "ms": 966.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1222,12 +1224,12 @@
     },
     {
      "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT project.id AS b, call.transcript_id AS transcript_id, call.call",
-     "ms": 1593.3,
-     "temp_blocks": 6970,
+     "ms": 1808.8,
+     "temp_blocks": 6971,
      "spills": [
-      "Sort to disk, 18944 kB",
-      "Sort to disk in a worker, 18696 kB",
-      "Sort to disk in a worker, 17968 kB"
+      "Sort to disk, 19928 kB",
+      "Sort to disk in a worker, 19048 kB",
+      "Sort to disk in a worker, 16632 kB"
      ],
      "width": 404,
      "widest": "Nested Loop",
@@ -1242,7 +1244,7 @@
     },
     {
      "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
-     "ms": 279.3,
+     "ms": 424.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 633,
@@ -1258,13 +1260,13 @@
     },
     {
      "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
-     "ms": 7452.2,
+     "ms": 7940.6,
      "temp_blocks": 25517,
      "spills": [
       "Sort to disk, 6160 kB",
-      "Sort to disk, 18232 kB",
-      "Sort to disk in a worker, 17136 kB",
-      "Sort to disk in a worker, 17872 kB",
+      "Sort to disk, 16800 kB",
+      "Sort to disk in a worker, 18376 kB",
+      "Sort to disk in a worker, 18064 kB",
       "CTE Scan stored on disk, 37840 kB",
       "CTE Scan stored on disk, 37840 kB",
       "CTE Scan stored on disk, 37840 kB",
@@ -1292,17 +1294,17 @@
    "label": "The lanes by project",
    "range": "lqw",
    "state": "t=lqw&by=project&p=lanes&m=cost.sum",
-   "ms": 772.7,
+   "ms": 984.9,
    "runs": [
-    975.4,
-    772.7,
-    728.3
+    984.9,
+    990.8,
+    854.9
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -1318,7 +1320,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 66.8,
+     "ms": 104.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1350,7 +1352,7 @@
     },
     {
      "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT project.id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate",
-     "ms": 57.5,
+     "ms": 101.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1366,7 +1368,7 @@
     },
     {
      "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT project.id AS b, call.transcript_id AS transcript_id, call.call",
-     "ms": 111.7,
+     "ms": 128.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1382,7 +1384,7 @@
     },
     {
      "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
-     "ms": 131.6,
+     "ms": 203.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 633,
@@ -1398,7 +1400,7 @@
     },
     {
      "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
-     "ms": 352.4,
+     "ms": 354.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1423,13 +1425,13 @@
    "label": "The lanes by conversation",
    "range": "all",
    "state": "t=all&by=conversation&p=lanes&m=cost.sum",
-   "ms": 1950.7,
+   "ms": 1866.3,
    "runs": [
-    1950.7,
-    1869.6,
-    2102.4
+    1866.3,
+    1799.0,
+    2285.6
    ],
-   "temp_bytes": 1586517,
+   "temp_bytes": 2304682,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -1449,10 +1451,10 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.transcript_id AS b, CASE WHEN (thread.agent_id IS",
-     "ms": 406.2,
-     "temp_blocks": 348,
+     "ms": 569.3,
+     "temp_blocks": 767,
      "spills": [
-      "Aggregate (Hashed) to disk, 5 batches, 1672 kB"
+      "Aggregate (Hashed) to disk, 5 batches, 3664 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -1467,7 +1469,7 @@
     },
     {
      "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
-     "ms": 205.3,
+     "ms": 237.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1483,7 +1485,7 @@
     },
     {
      "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
-     "ms": 6.8,
+     "ms": 7.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1499,7 +1501,7 @@
     },
     {
      "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
-     "ms": 21.6,
+     "ms": 32.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 633,
@@ -1515,7 +1517,7 @@
     },
     {
      "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
-     "ms": 61.7,
+     "ms": 83.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -1540,17 +1542,17 @@
    "label": "The lanes by conversation",
    "range": "lqw",
    "state": "t=lqw&by=conversation&p=lanes&m=cost.sum",
-   "ms": 351.7,
+   "ms": 371.4,
    "runs": [
-    351.7,
-    294.0,
-    387.4
+    338.0,
+    586.1,
+    371.4
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -1566,7 +1568,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.transcript_id AS b, CASE WHEN (thread.agent_id IS",
-     "ms": 41.0,
+     "ms": 51.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1582,7 +1584,7 @@
     },
     {
      "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
-     "ms": 19.1,
+     "ms": 23.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1598,7 +1600,7 @@
     },
     {
      "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
-     "ms": 14.4,
+     "ms": 16.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -1614,7 +1616,7 @@
     },
     {
      "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
-     "ms": 19.3,
+     "ms": 42.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 633,
@@ -1630,7 +1632,7 @@
     },
     {
      "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
-     "ms": 61.5,
+     "ms": 68.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -1655,13 +1657,13 @@
    "label": "The items: the conversations of the rows a threshold keeps",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&c=@rows,gt,3075.44,cost.sum&ig=conversation",
-   "ms": 1147.8,
+   "ms": 1497.2,
    "runs": [
-    1147.8,
-    1219.3,
-    1138.7
+    1497.2,
+    1192.5,
+    1530.7
    ],
-   "temp_bytes": 18587648,
+   "temp_bytes": 16501418,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -1681,92 +1683,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 490.1,
-     "temp_blocks": 0,
-     "spills": [],
-     "width": 382,
-     "widest": "Nested Loop",
-     "union_width": 38,
-     "workers_planned": 2,
-     "workers_launched": 2,
-     "subplans": [],
-     "settings": {
-      "max_parallel_workers": "32",
-      "jit": "off"
-     }
-    },
-    {
-     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
-     "ms": 0.1,
-     "temp_blocks": 0,
-     "spills": [],
-     "width": 81,
-     "widest": "Seq Scan",
-     "union_width": 0,
-     "workers_planned": 0,
-     "workers_launched": 0,
-     "subplans": [],
-     "settings": {
-      "max_parallel_workers": "32",
-      "jit": "off"
-     }
-    },
-    {
-     "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, sum(r.v1) AS v1, sum(r.v2) AS v2, sum(r.v3) AS v3, sum(r.v4) AS v4, max(r.v5) AS v5, sum(",
-     "ms": 756.6,
-     "temp_blocks": 3314,
-     "spills": [
-      "Aggregate (Hashed) to disk, 5 batches, 7080 kB"
-     ],
-     "width": 382,
-     "widest": "Nested Loop",
-     "union_width": 83,
-     "workers_planned": 2,
-     "workers_launched": 2,
-     "subplans": [],
-     "settings": {
-      "max_parallel_workers": "32",
-      "jit": "off"
-     }
-    }
-   ],
-   "error": null,
-   "digest": "d0a2d9be067a848a",
-   "steady": true,
-   "same": null
-  },
-  {
-   "key": "items",
-   "label": "The items: the conversations of the rows a threshold keeps",
-   "range": "lqw",
-   "state": "t=lqw&by=project&m=cost.sum&c=@rows,gt,353.33,cost.sum&ig=conversation",
-   "ms": 185.3,
-   "runs": [
-    173.3,
-    185.3,
-    435.8
-   ],
-   "temp_bytes": 0,
-   "statements": [
-    {
-     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.1,
-     "temp_blocks": 0,
-     "spills": [],
-     "width": 16,
-     "widest": "Sort",
-     "union_width": 0,
-     "workers_planned": 0,
-     "workers_launched": 0,
-     "subplans": [],
-     "settings": {
-      "max_parallel_workers": "32",
-      "jit": "off"
-     }
-    },
-    {
-     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 71.2,
+     "ms": 762.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1798,7 +1715,92 @@
     },
     {
      "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, sum(r.v1) AS v1, sum(r.v2) AS v2, sum(r.v3) AS v3, sum(r.v4) AS v4, max(r.v5) AS v5, sum(",
-     "ms": 119.1,
+     "ms": 1039.6,
+     "temp_blocks": 3805,
+     "spills": [
+      "Aggregate (Hashed) to disk, 5 batches, 6944 kB"
+     ],
+     "width": 382,
+     "widest": "Nested Loop",
+     "union_width": 83,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    }
+   ],
+   "error": null,
+   "digest": "d0a2d9be067a848a",
+   "steady": true,
+   "same": null
+  },
+  {
+   "key": "items",
+   "label": "The items: the conversations of the rows a threshold keeps",
+   "range": "lqw",
+   "state": "t=lqw&by=project&m=cost.sum&c=@rows,gt,353.33,cost.sum&ig=conversation",
+   "ms": 309.5,
+   "runs": [
+    313.5,
+    309.5,
+    266.9
+   ],
+   "temp_bytes": 0,
+   "statements": [
+    {
+     "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
+     "ms": 0.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 16,
+     "widest": "Sort",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
+     "ms": 104.1,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 382,
+     "widest": "Nested Loop",
+     "union_width": 38,
+     "workers_planned": 2,
+     "workers_launched": 2,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
+     "ms": 0.0,
+     "temp_blocks": 0,
+     "spills": [],
+     "width": 81,
+     "widest": "Seq Scan",
+     "union_width": 0,
+     "workers_planned": 0,
+     "workers_launched": 0,
+     "subplans": [],
+     "settings": {
+      "max_parallel_workers": "32",
+      "jit": "off"
+     }
+    },
+    {
+     "head": "SELECT r.item, min(r.at) AS first, max(r.at) AS last, sum(r.v0) AS v0, sum(r.v1) AS v1, sum(r.v2) AS v2, sum(r.v3) AS v3, sum(r.v4) AS v4, max(r.v5) AS v5, sum(",
+     "ms": 145.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -1823,17 +1825,17 @@
    "label": "A conversation's calls: the longest thread's",
    "range": "all",
    "state": "t=all&by=conversation&m=cost.sum",
-   "ms": 279.1,
+   "ms": 246.0,
    "runs": [
-    268.6,
-    279.1,
-    457.2
+    235.8,
+    593.1,
+    246.0
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -1865,7 +1867,7 @@
     },
     {
      "head": "SELECT call.call_id AS key0, call.at AS at, call.transcript_id AS transcript_id, call.session_id AS session_id, call.turn_seq AS turn_seq, call.call_id AS call_",
-     "ms": 6.8,
+     "ms": 9.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 308,
@@ -1881,7 +1883,7 @@
     },
     {
      "head": "SELECT event.at AS at, event.kind_code AS kind_code, event.is_error AS is_error, event.source_id AS source_id, event.call_id AS call_id, event.detail AS detail,",
-     "ms": 2.5,
+     "ms": 3.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 659,
@@ -1906,11 +1908,11 @@
    "label": "A conversation's calls: the longest thread's",
    "range": "lqw",
    "state": "t=lqw&by=conversation&m=cost.sum",
-   "ms": 231.8,
+   "ms": 212.3,
    "runs": [
-    521.9,
-    231.8,
-    165.7
+    212.3,
+    303.9,
+    194.0
    ],
    "temp_bytes": 0,
    "statements": [
@@ -1932,7 +1934,7 @@
     },
     {
      "head": "SELECT transcripts.id, transcripts.session_id, transcripts.agent_id, transcripts.main_id, transcripts.spawned_by_id, transcripts.spawned_by_tool_use_id, transcr",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 328,
@@ -1948,7 +1950,7 @@
     },
     {
      "head": "SELECT call.call_id AS key0, call.at AS at, call.transcript_id AS transcript_id, call.session_id AS session_id, call.turn_seq AS turn_seq, call.call_id AS call_",
-     "ms": 6.9,
+     "ms": 10.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 308,
@@ -1964,7 +1966,7 @@
     },
     {
      "head": "SELECT event.at AS at, event.kind_code AS kind_code, event.is_error AS is_error, event.source_id AS source_id, event.call_id AS call_id, event.detail AS detail,",
-     "ms": 2.2,
+     "ms": 3.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 659,
@@ -1989,13 +1991,13 @@
    "label": "Rows by project, colored by the widest kind of work",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&col=slice",
-   "ms": 875.6,
+   "ms": 1321.2,
    "runs": [
-    869.5,
-    875.6,
-    936.0
+    1321.2,
+    1754.4,
+    1225.1
    ],
-   "temp_bytes": 78779733,
+   "temp_bytes": 89860778,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -2015,12 +2017,12 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.c_name) AS c_name, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT project.id AS b, CASE WHEN (",
-     "ms": 1268.5,
-     "temp_blocks": 10999,
+     "ms": 1676.4,
+     "temp_blocks": 11001,
      "spills": [
-      "Sort to disk, 29056 kB",
-      "Sort to disk in a worker, 29016 kB",
-      "Sort to disk in a worker, 29656 kB"
+      "Sort to disk, 30032 kB",
+      "Sort to disk in a worker, 28872 kB",
+      "Sort to disk in a worker, 28848 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -2060,11 +2062,11 @@
    "label": "Rows by project, colored by the widest kind of work",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&col=slice",
-   "ms": 152.3,
+   "ms": 198.5,
    "runs": [
-    147.2,
-    152.3,
-    163.1
+    198.5,
+    206.0,
+    175.1
    ],
    "temp_bytes": 0,
    "statements": [
@@ -2086,7 +2088,7 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.c_name) AS c_name, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT project.id AS b, CASE WHEN (",
-     "ms": 148.8,
+     "ms": 127.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -2127,11 +2129,11 @@
    "label": "In order: each unit of the kind most often in a role, by its start, its outliers judged among its role, with the marker of a role's configuration",
    "range": "all",
    "state": "t=all&by=dispatch&p=order&m=cost.sum",
-   "ms": 1430.9,
+   "ms": 1615.9,
    "runs": [
-    1430.9,
-    1264.8,
-    1439.6
+    1722.2,
+    1361.3,
+    1615.9
    ],
    "temp_bytes": 55689216,
    "statements": [
@@ -2153,7 +2155,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) ",
-     "ms": 413.7,
+     "ms": 686.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -2169,7 +2171,7 @@
     },
     {
      "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
-     "ms": 3.9,
+     "ms": 4.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -2185,7 +2187,7 @@
     },
     {
      "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
-     "ms": 147.3,
+     "ms": 160.3,
      "temp_blocks": 258,
      "spills": [
       "Sort to disk, 2056 kB"
@@ -2203,12 +2205,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 571.4,
-     "temp_blocks": 6558,
+     "ms": 584.4,
+     "temp_blocks": 6562,
      "spills": [
-      "Sort to disk, 20152 kB",
-      "Sort to disk in a worker, 15856 kB",
-      "Sort to disk in a worker, 16312 kB"
+      "Sort to disk, 19128 kB",
+      "Sort to disk in a worker, 16656 kB",
+      "Sort to disk in a worker, 16560 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -2232,13 +2234,13 @@
    "label": "In order: each unit of the kind most often in a role, by its start, its outliers judged among its role, with the marker of a role's configuration",
    "range": "lqw",
    "state": "t=lqw&by=dispatch&p=order&m=cost.sum",
-   "ms": 617.6,
+   "ms": 749.1,
    "runs": [
-    616.0,
-    645.3,
-    617.6
+    700.0,
+    1049.1,
+    749.1
    ],
-   "temp_bytes": 47076693,
+   "temp_bytes": 47953237,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -2258,7 +2260,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) ",
-     "ms": 45.1,
+     "ms": 50.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -2306,7 +2308,7 @@
     },
     {
      "head": "SELECT r.b, min(r.place) AS place FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id END AS b, coalesce(CASE WHEN (unit.kind_code =",
-     "ms": 8.9,
+     "ms": 10.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2322,7 +2324,7 @@
     },
     {
      "head": "SELECT EXISTS (SELECT * FROM work_units WHERE work_units.started_at IS NULL AND work_units.kind_code = %(kind_code_1)s::VARCHAR) AS anon_1",
-     "ms": 1.6,
+     "ms": 1.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 1,
@@ -2338,7 +2340,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) ",
-     "ms": 8.8,
+     "ms": 12.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -2354,7 +2356,7 @@
     },
     {
      "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
-     "ms": 51.6,
+     "ms": 73.5,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2370,12 +2372,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 544.0,
-     "temp_blocks": 6556,
+     "ms": 850.8,
+     "temp_blocks": 6558,
      "spills": [
-      "Sort to disk, 18576 kB",
-      "Sort to disk in a worker, 17624 kB",
-      "Sort to disk in a worker, 16112 kB"
+      "Sort to disk, 16344 kB",
+      "Sort to disk in a worker, 14264 kB",
+      "Sort to disk in a worker, 21712 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -2399,13 +2401,13 @@
    "label": "In order: each unit of the widest kind of work by its start, its conversations as dots, each with its role",
    "range": "all",
    "state": "t=all&by=slice&p=order&m=cost.median.conversation",
-   "ms": 7520.3,
+   "ms": 9144.8,
    "runs": [
-    7363.3,
-    7565.6,
-    7520.3
+    9144.8,
+    9343.0,
+    8657.5
    ],
-   "temp_bytes": 227546453,
+   "temp_bytes": 227540992,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -2425,12 +2427,12 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id WHEN (unit_1.kind_code ",
-     "ms": 728.1,
-     "temp_blocks": 10250,
+     "ms": 2014.2,
+     "temp_blocks": 10245,
      "spills": [
-      "Sort to disk, 28936 kB",
-      "Sort to disk in a worker, 25744 kB",
-      "Sort to disk in a worker, 27088 kB"
+      "Sort to disk, 29848 kB",
+      "Sort to disk in a worker, 29384 kB",
+      "Sort to disk in a worker, 22504 kB"
      ],
      "width": 404,
      "widest": "Nested Loop",
@@ -2445,7 +2447,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
-     "ms": 1371.8,
+     "ms": 1576.1,
      "temp_blocks": 2507,
      "spills": [
       "Aggregate (Hashed) to disk, 65 batches, 12296 kB"
@@ -2463,7 +2465,7 @@
     },
     {
      "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
-     "ms": 0.7,
+     "ms": 0.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -2479,7 +2481,7 @@
     },
     {
      "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
-     "ms": 2701.3,
+     "ms": 3103.4,
      "temp_blocks": 1452,
      "spills": [
       "Sort to disk, 11568 kB"
@@ -2497,7 +2499,7 @@
     },
     {
      "head": "SELECT i.b, i.item, i.v, i.at, i.place, i.name, i.role FROM (SELECT r.b AS b, r.item AS item, sum(r.v) AS v, min(r.at) AS at, min(min(r.place)) OVER (PARTITION ",
-     "ms": 3444.3,
+     "ms": 3859.6,
      "temp_blocks": 16080,
      "spills": [
       "Sort to disk, 64264 kB"
@@ -2515,12 +2517,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 645.2,
-     "temp_blocks": 6558,
+     "ms": 641.7,
+     "temp_blocks": 6559,
      "spills": [
-      "Sort to disk, 20304 kB",
-      "Sort to disk in a worker, 16360 kB",
-      "Sort to disk in a worker, 15656 kB"
+      "Sort to disk, 19608 kB",
+      "Sort to disk in a worker, 13856 kB",
+      "Sort to disk in a worker, 18864 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -2544,13 +2546,13 @@
    "label": "In order: each unit of the widest kind of work by its start, its conversations as dots, each with its role",
    "range": "lqw",
    "state": "t=lqw&by=slice&p=order&m=cost.median.conversation",
-   "ms": 1087.1,
+   "ms": 1146.5,
    "runs": [
-    999.5,
-    1087.1,
-    1299.1
+    1127.6,
+    1146.5,
+    1243.5
    ],
-   "temp_bytes": 53586602,
+   "temp_bytes": 53583872,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -2570,7 +2572,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id WHEN (unit_1.kind_code ",
-     "ms": 61.6,
+     "ms": 113.5,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2586,7 +2588,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
-     "ms": 70.7,
+     "ms": 84.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -2618,7 +2620,7 @@
     },
     {
      "head": "SELECT r.b, CASE WHEN (count(r.role) = count(*) AND min(r.role) = max(r.role)) THEN min(r.role) END AS role FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code",
-     "ms": 189.0,
+     "ms": 214.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2634,7 +2636,7 @@
     },
     {
      "head": "SELECT i.b, i.item, i.v, i.at, i.place, i.name, i.role FROM (SELECT r.b AS b, r.item AS item, sum(r.v) AS v, min(r.at) AS at, min(min(r.place)) OVER (PARTITION ",
-     "ms": 226.0,
+     "ms": 266.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -2666,7 +2668,7 @@
     },
     {
      "head": "SELECT r.item, sum(r.v) AS v, min(r.place) AS place FROM (SELECT call.transcript_id AS item, call.cost AS v, coalesce(thread.first_call_at, call.at) AS place FR",
-     "ms": 1.8,
+     "ms": 2.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -2682,12 +2684,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 526.9,
-     "temp_blocks": 6561,
+     "ms": 612.5,
+     "temp_blocks": 6558,
      "spills": [
-      "Sort to disk, 19160 kB",
-      "Sort to disk in a worker, 16600 kB",
-      "Sort to disk in a worker, 16576 kB"
+      "Sort to disk, 20448 kB",
+      "Sort to disk in a worker, 17392 kB",
+      "Sort to disk in a worker, 14480 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -2711,13 +2713,13 @@
    "label": "The lanes by conversation, their runs colored by model",
    "range": "all",
    "state": "t=all&by=conversation&p=lanes&m=cost.sum&col=model",
-   "ms": 2791.2,
+   "ms": 3025.8,
    "runs": [
-    3047.0,
-    2791.2,
-    2463.1
+    2830.9,
+    3025.8,
+    3077.7
    ],
-   "temp_bytes": 78632277,
+   "temp_bytes": 78626816,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -2737,12 +2739,12 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT call.transcript_id AS b, call.mo",
-     "ms": 640.9,
+     "ms": 802.5,
      "temp_blocks": 9624,
      "spills": [
-      "Sort to disk, 22168 kB",
-      "Sort to disk in a worker, 28880 kB",
-      "Sort to disk in a worker, 25752 kB"
+      "Sort to disk, 26384 kB",
+      "Sort to disk in a worker, 22808 kB",
+      "Sort to disk in a worker, 27608 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -2757,7 +2759,7 @@
     },
     {
      "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
-     "ms": 203.1,
+     "ms": 363.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2773,7 +2775,7 @@
     },
     {
      "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
-     "ms": 7.2,
+     "ms": 8.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2789,7 +2791,7 @@
     },
     {
      "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
-     "ms": 19.3,
+     "ms": 25.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 633,
@@ -2805,7 +2807,7 @@
     },
     {
      "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
-     "ms": 21.2,
+     "ms": 23.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 362,
@@ -2830,11 +2832,11 @@
    "label": "The lanes by conversation, their runs colored by model",
    "range": "lqw",
    "state": "t=lqw&by=conversation&p=lanes&m=cost.sum&col=model",
-   "ms": 286.0,
+   "ms": 320.0,
    "runs": [
-    285.4,
-    301.6,
-    286.0
+    371.5,
+    312.9,
+    320.0
    ],
    "temp_bytes": 0,
    "statements": [
@@ -2856,7 +2858,7 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT call.transcript_id AS b, call.mo",
-     "ms": 45.2,
+     "ms": 49.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -2872,7 +2874,7 @@
     },
     {
      "head": "SELECT r.b, min(r.at) AS first, max(r.at) AS last FROM (SELECT call.transcript_id AS b, call.at AS at FROM ( SELECT calls.*, calls.completed_at AS at, false AS ",
-     "ms": 19.3,
+     "ms": 23.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2888,7 +2890,7 @@
     },
     {
      "head": "SELECT r.b, r.transcript_id, r.call_id, r.at, r.past_ttl, r.waited_seconds, r.since FROM (SELECT call.transcript_id AS b, call.transcript_id AS transcript_id, c",
-     "ms": 14.1,
+     "ms": 16.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -2904,7 +2906,7 @@
     },
     {
      "head": "SELECT r.b, r.at, r.kind_code, r.is_error, r.source_id, r.call_id, r.transcript_id, r.cost, r.detail, r.tool_code, r.saved_characters, r.denial_kind_code, r.hoo",
-     "ms": 18.9,
+     "ms": 21.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 633,
@@ -2920,7 +2922,7 @@
     },
     {
      "head": "WITH k AS (SELECT s.b AS b, s.run AS run, s.v AS v, s.transcript_id AS transcript_id, s.first AS first, s.ends_at AS ends_at, s.n AS n, s.cost AS cost, s.opens ",
-     "ms": 40.8,
+     "ms": 45.8,
      "temp_blocks": 0,
      "spills": [],
      "width": 362,
@@ -2945,13 +2947,13 @@
    "label": "Rows by conversation, each with its name",
    "range": "all",
    "state": "t=all&by=conversation&m=cost.sum",
-   "ms": 1194.5,
+   "ms": 1376.4,
    "runs": [
-    1149.7,
-    1195.8,
-    1194.5
+    1376.4,
+    1471.7,
+    1257.7
    ],
-   "temp_bytes": 2449408,
+   "temp_bytes": 2340181,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -2971,10 +2973,10 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.transcript_id AS b, CASE WHEN (thread.agent_id IS",
-     "ms": 410.7,
-     "temp_blocks": 380,
+     "ms": 452.2,
+     "temp_blocks": 346,
      "spills": [
-      "Aggregate (Hashed) to disk, 5 batches, 760 kB"
+      "Aggregate (Hashed) to disk, 5 batches, 1032 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -2998,11 +3000,11 @@
    "label": "Rows by conversation, each with its name",
    "range": "lqw",
    "state": "t=lqw&by=conversation&m=cost.sum",
-   "ms": 100.4,
+   "ms": 96.3,
    "runs": [
-    85.8,
-    100.4,
-    139.4
+    80.2,
+    112.0,
+    96.3
    ],
    "temp_bytes": 0,
    "statements": [
@@ -3024,7 +3026,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.transcript_id AS b, CASE WHEN (thread.agent_id IS",
-     "ms": 44.3,
+     "ms": 50.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3049,13 +3051,11 @@
    "label": "Rows by call, each with its conversation",
    "range": "all",
    "state": "t=all&by=call&m=cost.sum",
-   "ms": 17413.3,
+   "ms": 19072.7,
    "runs": [
-    18651.0,
-    17413.3,
-    15989.1
+    19072.7
    ],
-   "temp_bytes": 144837290,
+   "temp_bytes": 143556608,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -3075,13 +3075,13 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.call_id AS b, %(param_1)s::VARCHAR || CAST(call.p",
-     "ms": 1482.4,
-     "temp_blocks": 25206,
+     "ms": 1768.5,
+     "temp_blocks": 24886,
      "spills": [
-      "Sort to disk, 33504 kB",
-      "Sort to disk in a worker, 30336 kB",
-      "Sort to disk in a worker, 32104 kB",
-      "Aggregate (Hashed) to disk, 29 batches, 15592 kB"
+      "Sort to disk, 41800 kB",
+      "Sort to disk in a worker, 25832 kB",
+      "Sort to disk in a worker, 28312 kB",
+      "Aggregate (Hashed) to disk, 37 batches, 19584 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -3105,17 +3105,17 @@
    "label": "Rows by call, each with its conversation",
    "range": "lqw",
    "state": "t=lqw&by=call&m=cost.sum",
-   "ms": 808.7,
+   "ms": 1205.6,
    "runs": [
-    597.2,
-    808.7,
-    871.6
+    1205.6,
+    1236.1,
+    1100.9
    ],
-   "temp_bytes": 1026730,
+   "temp_bytes": 770048,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.1,
+     "ms": 1.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -3131,7 +3131,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.call_id AS b, %(param_1)s::VARCHAR || CAST(call.p",
-     "ms": 49.8,
+     "ms": 94.6,
      "temp_blocks": 160,
      "spills": [
       "Aggregate (Hashed) to disk, 5 batches, 752 kB"
@@ -3158,13 +3158,13 @@
    "label": "Rows by project, colored by conversation",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&col=conversation",
-   "ms": 1266.2,
+   "ms": 1994.0,
    "runs": [
-    1266.2,
-    1120.4,
-    1358.8
+    1352.3,
+    1994.0,
+    2024.4
    ],
-   "temp_bytes": 76262058,
+   "temp_bytes": 76259328,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -3184,12 +3184,12 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.c_name) AS c_name, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT project.id AS b, call.transc",
-     "ms": 1174.5,
-     "temp_blocks": 9337,
+     "ms": 1321.5,
+     "temp_blocks": 9335,
      "spills": [
-      "Sort to disk, 19200 kB",
-      "Sort to disk in a worker, 32128 kB",
-      "Sort to disk in a worker, 23152 kB"
+      "Sort to disk, 22064 kB",
+      "Sort to disk in a worker, 27400 kB",
+      "Sort to disk in a worker, 25008 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -3229,13 +3229,13 @@
    "label": "Rows by project, colored by conversation",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&col=conversation",
-   "ms": 151.0,
+   "ms": 137.3,
    "runs": [
-    135.7,
-    151.0,
-    153.7
+    131.7,
+    137.3,
+    207.5
    ],
-   "temp_bytes": 0,
+   "temp_bytes": 1070421,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -3255,7 +3255,7 @@
     },
     {
      "head": "SELECT r.b, r.c, max(r.c_name) AS c_name, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0, sum(r.s0) AS s0 FROM (SELECT project.id AS b, call.transc",
-     "ms": 100.6,
+     "ms": 114.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3296,13 +3296,13 @@
    "label": "An attribute's values for a filter's pane: the conversations, searched by their names",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum",
-   "ms": 344.1,
+   "ms": 368.6,
    "runs": [
-    385.4,
-    341.4,
-    344.1
+    362.0,
+    368.6,
+    388.8
    ],
-   "temp_bytes": 567978,
+   "temp_bytes": 398677,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -3322,9 +3322,11 @@
     },
     {
      "head": "SELECT v.k, v.n, v.name, v.v, count(*) OVER () AS total FROM (SELECT r.k AS k, count(*) AS n, max(r.name) AS name, sum(r.v) AS v FROM (SELECT call.transcript_id",
-     "ms": 441.5,
-     "temp_blocks": 66,
-     "spills": [],
+     "ms": 456.2,
+     "temp_blocks": 52,
+     "spills": [
+      "Aggregate (Hashed) to disk, 5 batches, 256 kB"
+     ],
      "width": 382,
      "widest": "Nested Loop",
      "union_width": 22,
@@ -3347,11 +3349,11 @@
    "label": "An attribute's values for a filter's pane: the conversations, searched by their names",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum",
-   "ms": 47.2,
+   "ms": 61.2,
    "runs": [
-    47.2,
-    44.0,
-    56.2
+    67.0,
+    60.5,
+    61.2
    ],
    "temp_bytes": 0,
    "statements": [
@@ -3373,7 +3375,7 @@
     },
     {
      "head": "SELECT v.k, v.n, v.name, v.v, count(*) OVER () AS total FROM (SELECT r.k AS k, count(*) AS n, max(r.name) AS name, sum(r.v) AS v FROM (SELECT call.transcript_id",
-     "ms": 50.1,
+     "ms": 42.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3398,11 +3400,11 @@
    "label": "The items: the calls of the rows a threshold keeps",
    "range": "all",
    "state": "t=all&by=project&m=cost.sum&c=@rows,gt,3075.44,cost.sum&ig=call",
-   "ms": 1889.2,
+   "ms": 2153.3,
    "runs": [
-    1889.2,
-    1787.0,
-    2003.7
+    2126.8,
+    2153.3,
+    2395.1
    ],
    "temp_bytes": 69718618,
    "statements": [
@@ -3424,7 +3426,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 483.0,
+     "ms": 549.5,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3440,7 +3442,7 @@
     },
     {
      "head": "SELECT projects.id, projects.state_code = %(state_code_1)s AS anon_1, %(param_1)s AS anon_2, %(param_2)s::VARCHAR || coalesce(projects.slug, %(param_3)s::VARCHA",
-     "ms": 0.1,
+     "ms": 0.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 81,
@@ -3456,7 +3458,7 @@
     },
     {
      "head": "SELECT call.call_id AS key0, call.at AS at, call.transcript_id AS transcript_id, call.session_id AS session_id, call.turn_seq AS turn_seq, call.call_id AS call_",
-     "ms": 1762.2,
+     "ms": 1896.1,
      "temp_blocks": 8511,
      "spills": [
       "WindowAgg stored on disk, 68085 kB"
@@ -3483,17 +3485,17 @@
    "label": "The items: the calls of the rows a threshold keeps",
    "range": "lqw",
    "state": "t=lqw&by=project&m=cost.sum&c=@rows,gt,353.33,cost.sum&ig=call",
-   "ms": 434.3,
+   "ms": 571.4,
    "runs": [
-    529.9,
-    434.3,
-    374.5
+    571.4,
+    421.5,
+    733.1
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -3509,7 +3511,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT project.id AS b, project.name AS b_name, call.cost AS v0 FROM ( SELECT call",
-     "ms": 65.4,
+     "ms": 77.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3541,7 +3543,7 @@
     },
     {
      "head": "SELECT call.call_id AS key0, call.at AS at, call.transcript_id AS transcript_id, call.session_id AS session_id, call.turn_seq AS turn_seq, call.call_id AS call_",
-     "ms": 89.9,
+     "ms": 110.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3566,17 +3568,17 @@
    "label": "Over time by local day, each project's cost as a dot",
    "range": "all",
    "state": "t=all&by=project&p=time,day&m=cost.median.project",
-   "ms": 1921.3,
+   "ms": 2205.5,
    "runs": [
-    2242.3,
-    1921.3,
-    1920.2
+    5714.1,
+    2205.5,
+    2191.1
    ],
-   "temp_bytes": 92998314,
+   "temp_bytes": 93006506,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -3592,7 +3594,7 @@
     },
     {
      "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', call.at) AS DATE) AS b FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM (SELECT c.id AS call_i",
-     "ms": 301.0,
+     "ms": 424.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -3608,7 +3610,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
-     "ms": 495.6,
+     "ms": 629.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3624,12 +3626,12 @@
     },
     {
      "head": "SELECT i.b, i.item, i.v, i.at, i.place, i.name, i.role FROM (SELECT r.b AS b, r.item AS item, sum(r.v) AS v, min(r.at) AS at, min(min(r.place)) OVER (PARTITION ",
-     "ms": 929.5,
-     "temp_blocks": 4823,
+     "ms": 1127.0,
+     "temp_blocks": 4822,
      "spills": [
-      "Sort to disk, 12728 kB",
-      "Sort to disk in a worker, 12880 kB",
-      "Sort to disk in a worker, 12880 kB"
+      "Sort to disk, 13600 kB",
+      "Sort to disk in a worker, 11896 kB",
+      "Sort to disk in a worker, 12984 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -3660,12 +3662,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 528.1,
-     "temp_blocks": 6556,
+     "ms": 681.5,
+     "temp_blocks": 6559,
      "spills": [
-      "Sort to disk, 18440 kB",
-      "Sort to disk in a worker, 17584 kB",
-      "Sort to disk in a worker, 16288 kB"
+      "Sort to disk, 23128 kB",
+      "Sort to disk in a worker, 14408 kB",
+      "Sort to disk in a worker, 14792 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -3689,13 +3691,13 @@
    "label": "Over time by local day, each project's cost as a dot",
    "range": "lqw",
    "state": "t=lqw&by=project&p=time,day&m=cost.median.project",
-   "ms": 1037.6,
+   "ms": 1134.7,
    "runs": [
-    978.1,
-    1037.6,
-    1042.5
+    1134.7,
+    1093.9,
+    1317.1
    ],
-   "temp_bytes": 53586602,
+   "temp_bytes": 53592064,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -3715,7 +3717,7 @@
     },
     {
      "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', call.at) AS DATE) AS b FROM ( SELECT calls.*, calls.completed_at AS at, false AS estimate FROM (SELECT c.id AS call_i",
-     "ms": 32.8,
+     "ms": 37.5,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -3731,7 +3733,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(i.v0 AS DOUBLE PRECISION)) AS v0, count(i.v0) AS n0 FROM (SELECT groupi",
-     "ms": 86.0,
+     "ms": 103.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3747,7 +3749,7 @@
     },
     {
      "head": "SELECT i.b, i.item, i.v, i.at, i.place, i.name, i.role FROM (SELECT r.b AS b, r.item AS item, sum(r.v) AS v, min(r.at) AS at, min(min(r.place)) OVER (PARTITION ",
-     "ms": 125.8,
+     "ms": 138.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3763,7 +3765,7 @@
     },
     {
      "head": "SELECT r.item, sum(r.v) AS v, min(r.place) AS place FROM (SELECT project.id AS item, call.cost AS v, call.at AS place FROM ( SELECT calls.*, calls.completed_at ",
-     "ms": 420.4,
+     "ms": 648.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -3795,12 +3797,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 550.9,
-     "temp_blocks": 6560,
+     "ms": 610.6,
+     "temp_blocks": 6558,
      "spills": [
-      "Sort to disk, 19344 kB",
-      "Sort to disk in a worker, 16624 kB",
-      "Sort to disk in a worker, 16368 kB"
+      "Sort to disk, 16392 kB",
+      "Sort to disk in a worker, 16816 kB",
+      "Sort to disk in a worker, 19112 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -3824,13 +3826,13 @@
    "label": "Over time by local day, the turns' time, which reads no call, colored by model",
    "range": "all",
    "state": "t=all&by=project&p=time,day&m=turn_time.median&col=model",
-   "ms": 509.9,
+   "ms": 588.5,
    "runs": [
-    509.9,
-    495.1,
-    558.4
+    588.5,
+    573.3,
+    611.8
    ],
-   "temp_bytes": 59888981,
+   "temp_bytes": 47699285,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
@@ -3850,7 +3852,7 @@
     },
     {
      "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', turn.at) AS DATE) AS b FROM ( SELECT t.id AS turn_id, t.session_id, t.seq AS turn_seq, x.id AS transcript_id, t.start",
-     "ms": 9.8,
+     "ms": 14.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -3866,7 +3868,7 @@
     },
     {
      "head": "SELECT grouping(r.b) AS g, r.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(r.v0 AS DOUBLE PRECISION)) AS v0, count(r.v0) AS n0 FROM (SEL",
-     "ms": 12.8,
+     "ms": 14.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -3882,12 +3884,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 550.9,
-     "temp_blocks": 6557,
+     "ms": 690.3,
+     "temp_blocks": 6558,
      "spills": [
-      "Sort to disk, 15640 kB",
-      "Sort to disk in a worker, 19008 kB",
-      "Sort to disk in a worker, 17672 kB"
+      "Sort to disk, 20224 kB",
+      "Sort to disk in a worker, 16344 kB",
+      "Sort to disk in a worker, 15760 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -3911,17 +3913,17 @@
    "label": "Over time by local day, the turns' time, which reads no call, colored by model",
    "range": "lqw",
    "state": "t=lqw&by=project&p=time,day&m=turn_time.median&col=model",
-   "ms": 505.9,
+   "ms": 625.5,
    "runs": [
-    505.9,
-    1101.4,
-    493.6
+    574.6,
+    682.8,
+    625.5
    ],
-   "temp_bytes": 54337536,
+   "temp_bytes": 53592064,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -3937,7 +3939,7 @@
     },
     {
      "head": "SELECT r.b FROM (SELECT CAST(timezone('\u2026', turn.at) AS DATE) AS b FROM ( SELECT t.id AS turn_id, t.session_id, t.seq AS turn_seq, x.id AS transcript_id, t.start",
-     "ms": 2.6,
+     "ms": 3.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -3953,7 +3955,7 @@
     },
     {
      "head": "SELECT grouping(r.b) AS g, r.b, percentile_cont(%(percentile_cont_1)s) WITHIN GROUP (ORDER BY CAST(r.v0 AS DOUBLE PRECISION)) AS v0, count(r.v0) AS n0 FROM (SEL",
-     "ms": 3.0,
+     "ms": 2.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -3969,12 +3971,12 @@
     },
     {
      "head": "SELECT c.marker, c.m0, c.m1, c.m2, c.m3, c.m4, c.role, c.model, c.effort, c.at, c.model_before, c.effort_before FROM (SELECT f.marker AS marker, f.m0 AS m0, f.m",
-     "ms": 592.9,
-     "temp_blocks": 6558,
+     "ms": 1012.7,
+     "temp_blocks": 6559,
      "spills": [
-      "Sort to disk, 19680 kB",
-      "Sort to disk in a worker, 16296 kB",
-      "Sort to disk in a worker, 16352 kB"
+      "Sort to disk, 13656 kB",
+      "Sort to disk in a worker, 25088 kB",
+      "Sort to disk in a worker, 13584 kB"
      ],
      "width": 361,
      "widest": "Seq Scan",
@@ -3998,17 +4000,17 @@
    "label": "The digest of a unit in a role, its parts its conversations: the one with the most",
    "range": "all",
    "state": "",
-   "ms": 7926.7,
+   "ms": 8476.9,
    "runs": [
-    8467.6,
-    7926.7,
-    6571.8
+    8479.5,
+    8304.8,
+    8476.9
    ],
-   "temp_bytes": 118977877,
+   "temp_bytes": 118532778,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -4040,7 +4042,7 @@
     },
     {
      "head": "SELECT DISTINCT quota_week.starts_at, CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id WHEN (unit_1.kind_code = %(kind_code_2)s::VARCHAR) THEN",
-     "ms": 314.1,
+     "ms": 397.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -4056,7 +4058,7 @@
     },
     {
      "head": "SELECT work_units.title, work_units.ended_at IS NOT NULL AS anon_1, %(param_1)s AS anon_2, work_units.ended_at, (SELECT unit_outcomes.name FROM unit_outcomes WH",
-     "ms": 0.2,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 88,
@@ -4074,7 +4076,7 @@
     },
     {
      "head": "SELECT found.k, found.p, min(found.at) AS min_1, max(found.at) AS max_1, sum(found.v) AS sum_1 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR",
-     "ms": 9.6,
+     "ms": 15.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -4090,7 +4092,7 @@
     },
     {
      "head": "SELECT max(walks.ended_at) AS max_1 FROM walks",
-     "ms": 0.1,
+     "ms": 0.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 8,
@@ -4106,7 +4108,7 @@
     },
     {
      "head": "SELECT DISTINCT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id END AS anon_1, call.session_id FROM ( SELECT calls.*, calls.completed_at AS a",
-     "ms": 1.6,
+     "ms": 2.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -4122,7 +4124,7 @@
     },
     {
      "head": "SELECT call.transcript_id, min(CASE WHEN (thread.agent_id IS NOT NULL) THEN coalesce(nullif(concat_ws(%(concat_ws_1)s::VARCHAR, thread.agent_type, thread.descri",
-     "ms": 9.4,
+     "ms": 11.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -4154,7 +4156,7 @@
     },
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -4170,7 +4172,7 @@
     },
     {
      "head": "SELECT work_units.id FROM work_units WHERE work_units.kind_code = %(kind_code_1)s::VARCHAR AND work_units.id = %(id_1)s::BIGINT",
-     "ms": 0.1,
+     "ms": 0.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 8,
@@ -4186,12 +4188,12 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1, s",
-     "ms": 573.8,
-     "temp_blocks": 6419,
+     "ms": 642.7,
+     "temp_blocks": 6416,
      "spills": [
-      "Sort to disk, 18456 kB",
-      "Sort to disk in a worker, 16400 kB",
-      "Sort to disk in a worker, 16344 kB"
+      "Sort to disk, 16880 kB",
+      "Sort to disk in a worker, 16960 kB",
+      "Sort to disk in a worker, 17344 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -4206,7 +4208,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v7) AS v7, count(r.v7) AS n7, sum(r.v8) AS v8, count(r.v8) AS n8, sum",
-     "ms": 47.7,
+     "ms": 62.0,
      "temp_blocks": 0,
      "spills": [],
      "width": 329,
@@ -4222,7 +4224,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, count(i.v5) AS v5, count(i.v5) AS n5, avg(i.v6) AS v6, count(i.v6) AS n6 FROM (SELECT grouping(f.b) AS g, f.b AS b, f.item AS item, sum(f.",
-     "ms": 950.8,
+     "ms": 1029.5,
      "temp_blocks": 2597,
      "spills": [
       "Aggregate (Hashed) to disk, 65 batches, 12312 kB"
@@ -4240,7 +4242,7 @@
     },
     {
      "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
-     "ms": 3.9,
+     "ms": 4.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -4288,7 +4290,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0, count(r.v1) AS v1, count(r.v1) AS n1, s",
-     "ms": 474.6,
+     "ms": 616.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -4304,7 +4306,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v7) AS v7, count(r.v7) AS n7, sum(r.v8) AS v8, count(r.v8) AS n8, sum",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 329,
@@ -4320,7 +4322,7 @@
     },
     {
      "head": "SELECT i.g AS g, i.b, count(i.v5) AS v5, count(i.v5) AS n5, avg(i.v6) AS v6, count(i.v6) AS n6 FROM (SELECT grouping(f.b) AS g, f.b AS b, f.item AS item, sum(f.",
-     "ms": 1002.1,
+     "ms": 1099.5,
      "temp_blocks": 0,
      "spills": [],
      "width": 378,
@@ -4336,7 +4338,7 @@
     },
     {
      "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
-     "ms": 0.1,
+     "ms": 0.2,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -4352,7 +4354,7 @@
     },
     {
      "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
-     "ms": 3.7,
+     "ms": 4.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -4368,7 +4370,7 @@
     },
     {
      "head": "SELECT found.k, found.p, min(found.at) AS min_1, max(found.at) AS max_1, sum(found.v) AS sum_1 FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR",
-     "ms": 197.0,
+     "ms": 240.8,
      "temp_blocks": 0,
      "spills": [],
      "width": 382,
@@ -4384,7 +4386,7 @@
     },
     {
      "head": "SELECT DISTINCT CASE WHEN (unit.kind_code = %(kind_code_1)s::VARCHAR) THEN unit.id END AS anon_1, call.session_id FROM ( SELECT calls.*, calls.completed_at AS a",
-     "ms": 19.7,
+     "ms": 22.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -4400,7 +4402,7 @@
     },
     {
      "head": "SELECT holds.session_id, holds.kind_code, holds.started_at, coalesce(holds.ended_at, %(coalesce_2)s::TIMESTAMP WITH TIME ZONE) AS coalesce_1 FROM holds WHERE ho",
-     "ms": 0.4,
+     "ms": 0.3,
      "temp_blocks": 0,
      "spills": [],
      "width": 36,
@@ -4464,7 +4466,7 @@
     },
     {
      "head": "SELECT ordered.before, ordered.at, ordered.part FROM (SELECT call.at AS at, call.transcript_id AS part, lag(call.at) OVER (ORDER BY call.at) AS before FROM ( SE",
-     "ms": 8.9,
+     "ms": 23.4,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -4512,12 +4514,12 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v1) AS v1, count(r.v1) AS n1, sum(r.v2) AS v2, count(r.v2) AS n2, sum",
-     "ms": 591.9,
-     "temp_blocks": 6211,
+     "ms": 647.4,
+     "temp_blocks": 6206,
      "spills": [
-      "Sort to disk, 17072 kB",
-      "Sort to disk in a worker, 16928 kB",
-      "Sort to disk in a worker, 15536 kB"
+      "Sort to disk, 16680 kB",
+      "Sort to disk in a worker, 16728 kB",
+      "Sort to disk in a worker, 16088 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -4532,7 +4534,7 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.axis) AS axis, bool_or(r.focus) AS focus, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT CASE WHEN (unit.kind_code =",
-     "ms": 326.1,
+     "ms": 534.7,
      "temp_blocks": 0,
      "spills": [],
      "width": 648,
@@ -4548,7 +4550,7 @@
     },
     {
      "head": "SELECT work_units.id, work_units.ended_at IS NOT NULL AS anon_1, work_units.role, %(param_1)s AS anon_2 FROM work_units WHERE work_units.kind_code = %(kind_code",
-     "ms": 3.8,
+     "ms": 3.9,
      "temp_blocks": 0,
      "spills": [],
      "width": 53,
@@ -4580,7 +4582,7 @@
     },
     {
      "head": "SELECT runs.thing, count(runs.id) AS count_1 FROM (SELECT calls.thing AS thing, test_runs.id AS id FROM (SELECT CASE WHEN (unit.kind_code = %(kind_code_1)s::VAR",
-     "ms": 197.5,
+     "ms": 240.6,
      "temp_blocks": 0,
      "spills": [],
      "width": 404,
@@ -4596,7 +4598,7 @@
     },
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -4612,10 +4614,10 @@
     },
     {
      "head": "SELECT r.b, max(r.b_name) AS b_name, min(r.b_at) AS b_at, sum(r.v0) AS v0, count(r.v0) AS n0 FROM (SELECT call.transcript_id AS b, CASE WHEN (thread.agent_id IS",
-     "ms": 399.8,
-     "temp_blocks": 395,
+     "ms": 513.6,
+     "temp_blocks": 319,
      "spills": [
-      "Aggregate (Hashed) to disk, 5 batches, 1560 kB"
+      "Aggregate (Hashed) to disk, 5 batches, 1568 kB"
      ],
      "width": 382,
      "widest": "Nested Loop",
@@ -4639,17 +4641,17 @@
    "label": "A conversation in the reader, its reading left out: the longest thread's",
    "range": "all",
    "state": "t=all&by=conversation&m=cost.sum",
-   "ms": 25.9,
+   "ms": 29.5,
    "runs": [
-    27.1,
-    25.9,
-    23.3
+    33.1,
+    29.5,
+    23.7
    ],
    "temp_bytes": 0,
    "statements": [
     {
      "head": "SELECT quota_weeks.starts_at, quota_weeks.ends_at FROM quota_weeks ORDER BY quota_weeks.starts_at",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 16,
@@ -4665,7 +4667,7 @@
     },
     {
      "head": "SELECT transcripts.id, transcripts.session_id, transcripts.agent_id FROM transcripts WHERE transcripts.id = %(id_1)s::UUID",
-     "ms": 0.0,
+     "ms": 0.1,
      "temp_blocks": 0,
      "spills": [],
      "width": 70,
@@ -4681,7 +4683,7 @@
     },
     {
      "head": "SELECT calls.id, calls.message_id FROM calls WHERE calls.transcript_id = %(transcript_id_1)s::UUID ORDER BY calls.position, calls.id LIMIT %(param_1)s::INTEGER",
-     "ms": 0.7,
+     "ms": 0.8,
      "temp_blocks": 0,
      "spills": [],
      "width": 41,
