@@ -1,21 +1,25 @@
 # Usage limits
 
-Pilot watches the subscription's usage app-wide, as KubeCoder's controller reads it, and holds
-**work items alone** at its limits: a project's chat and Pilot's own jobs, the brain's work in the
-store, and Chat's chats on no project ([`standalone-chats.md`](standalone-chats.md)) run under any
-limit, small in volume and mostly a person's own doing. This page is the
-limits as built: the reading, the week's and the five-hour halts and their settings, the week's
-overrule, what a halt does to running work, a run halted or paused at its turn's end, the nudge,
-the quota wall, the quota weeks, and each turn's tokens. The halts show on the gold bar ([`ui.md`](ui.md)), a held
-or stopped work item's line says why, a job's session log ([`work.md`](work.md)), the tables are in
-[`record.md`](record.md), and the loops and timers run as [`jobs.md`](jobs.md) says.
+Pilot watches the subscription's usage app-wide, as KubeCoder's controller reads it, keeps every
+poll's reading, shows the week's share in the app, and holds **work items alone** at its limits: a
+project's chat and Pilot's own jobs, the brain's work in the store, and Chat's chats on no project
+([`standalone-chats.md`](standalone-chats.md)) run under any limit, small in volume and mostly a
+person's own doing. This page is the limits as built: the reading, the week's and the five-hour
+halts and their settings, the week's overrule, at its halt and ahead of it, the week's usage as the
+app reads it, what a halt does to running work, a run halted or paused at its turn's end, the nudge,
+the quota wall, the quota weeks, and each turn's tokens. The halts show on the gold bar and the
+week's usage on the usage ring ([`ui.md`](ui.md)), a held or stopped work item's line says why, a
+job's session log ([`work.md`](work.md)), the tables are in [`record.md`](record.md), and the loops
+and timers run as [`jobs.md`](jobs.md) says.
 
 | Service | Does |
 |---|---|
 | `UsageService` (`usage_service.py`) | the readings off the fleet stream, recorded |
-| `UsageHalts` (`usage_halts.py`) | the halts and the week's overrule, decided from the latest reading |
+| `UsageHalts` (`usage_halts.py`) | the halts and the week's overrules, decided from the latest reading |
 | `UsageWatcher` (`usage_halts.py`) | decides them again at each reading, overrule and tick, and moves what a turn moves |
-| `QuotaOverruleService` (`quota_overrule_service.py`) | a person's overrule |
+| `QuotaOverruleService` (`quota_overrule_service.py`) | a person's overrule, made at the halt or ahead of it, and taken back |
+| `WeekUsageService` (`week_usage_service.py`) | the week's usage as the usage ring shows it, read and told |
+| `usage_answer.py` | the plan's limits and the week by product, off the usage endpoint's answer |
 | `HaltFileService` (`halt_file_service.py`) | the halt file |
 | `quota_wall.py` | the quota wall: how it is told, and when there is quota again |
 | `QuotaWeekService` (`quota_week_service.py`) | the quota weeks, brought to each reading's reset |
@@ -28,37 +32,59 @@ All are in `backend/app/services/`. The hard stop and the nudge are `SessionStar
 
 The controller polls the subscription's usage and serves the reading as the fleet stream's `usage`
 frame (`UsageFrame`, [`controller.md`](controller.md)): `{takenAt, stale, staleReason, windows:
-[{window, share, resetsAt}]}`, a window `five_hour` or `seven_day`, its `share` a fraction of its
-quota that may pass 1, a window the endpoint left out missing, and, before the poll's first answer,
-`takenAt` null and no window. `staleReason` is read as text, whatever the controller names. A
+[{window, share, resetsAt}], answer}`, a window `five_hour` or `seven_day`, its `share` a fraction
+of its quota that may pass 1, a window the endpoint left out missing, and `answer` the usage
+endpoint's whole answer, a JSON object. `takenAt` dates the windows and never the answer. A `stale`
+reading's latest poll got no answer the controller could read: its windows and its `takenAt` are the
+last such answer's, and its `answer` the last that came, which may be a newer one the controller
+could not read the windows from. Until the controller has read an answer since its start, `takenAt`
+is null and there is no window; `answer` is null until any came, and Pilot reads a frame without the
+field so too. `staleReason` is read as text, whatever the controller names. A
 window of a code Pilot does not know is logged, `Usage window <code> is one Pilot does not know:
-left out`, and left out, so that a frame the controller extends still parses. The stream sends it first on every connect, then at each change of
-anything but `takenAt`; Pilot does not call the controller's `GET /usage`. Each stage reads the
+left out`, and left out, so that a frame the controller extends still parses. The stream sends the
+reading first on every connect, then after every poll, whatever it changed; Pilot does not call the
+controller's `GET /usage`. Each stage reads the
 controller it runs on, `CONTROLLER_URL` ([`deployment.md`](deployment.md)).
 
-The fleet consumer hands every `usage` frame to `UsageService.receive`. A reading with figures is
-recorded, a `usage_readings` row with a `window_shares` row per window, when its `takenAt` is not
-older than the latest recorded and its figures or `stale` differ from that one's, so a reconnect's
-seed is not recorded again. A reading with no figures leaves the latest as it is, and so does one
-whose every window is one Pilot does not know. The comparison and
-the insert run under `LOCK TABLE usage_readings IN EXCLUSIVE MODE`, which stamps `received_at` too,
-so two processes that receive one reading ([`jobs.md`](jobs.md#shutdown-and-two-processes)) record
-it once. The latest recorded, by `id`, is the one the halts read; why a reading is stale is the
-log's alone. Each reading recorded is told to the watcher once its commit is done.
+**What is kept.** The fleet consumer hands every `usage` frame to `UsageService.receive`, and every
+poll's reading is kept for an analysis later, none of them pruned: a `usage_readings` row with the
+answer whole, and a `window_shares` row per window Pilot knows. A reading is recorded when it
+carries figures, an answer or both, when its `takenAt`, if it has one, is not older than the last
+one recorded, and when its `takenAt`, its `stale` or its answer differs from the latest recorded's.
+So a poll that moved `takenAt` alone is a row, and so is a new answer beside old figures; a reading
+that comes again, a reconnect's first frame or a failing poll's, is none. The comparison and the
+insert run under `LOCK TABLE usage_readings IN EXCLUSIVE MODE`, which stamps `received_at` too, so
+two processes that receive one reading ([`jobs.md`](jobs.md#shutdown-and-two-processes)) record it
+once. A character `jsonb` refuses, a NUL or an unpaired surrogate, is stored as U+FFFD, in a key as
+in a string (`backend/app/utils/jsonb.py`).
 
-Each reading received logs one line: `Usage reading <n> recorded, taken at <time>: <figures>`, with
-`; stale (<reason>)` for a stale one, `… unchanged since the latest recorded`, `… older than the
-latest recorded …: ignored`, or `Usage reading without figures (<reason>): the latest recorded
-stands`. The gauge `pilot_usage_reading_age_seconds`, per process, is 0 while the figures it last
-received are fresh, the seconds since their `takenAt` while they are stale, and NaN before the
-first reading with figures.
+**A reading without figures** is kept for its answer alone (D385): the controller has read no window
+since its start, or the answer gave neither. Whatever decides on the usage passes over it, as if it
+had not come (`carries_figures()`), and nothing in the app says that it was kept. **The latest
+reading**, on this page, is the latest by `id` that carries figures: the halts, the overrules, the
+nudges and the quota weeks read it. Each reading recorded with figures is told to the watcher and to
+the quota weeks once its commit is done.
+
+**The answer** decides nothing: no halt, overrule or nudge reads it, so a model's own limit in it,
+at 100% too, holds and stops nothing. The app shows two parts of it, the plan's limits and the week
+by product ([below](#the-weeks-usage)). It holds what the subscription spends, so no log line, error
+or metric shows any of it, and no other part of it leaves the server.
+
+Each reading received logs one line: `Usage reading <n> recorded, taken at <time>, with an answer:
+<figures>`, with `; stale (<reason>)` for a stale one, and `without an answer`, `before any figures`
+and `no figures` in their places; `Usage reading taken at <time>, with an answer: unchanged since
+the latest recorded`; `…: older than the latest recorded, taken at <time>, and ignored`; or `Usage
+reading without figures or an answer (<reason>): the latest recorded stands`. Why a reading is stale
+is the log's alone. The gauge `pilot_usage_reading_age_seconds`, per process, is 0 while the figures
+it last received are fresh, the seconds since their `takenAt` while they are stale, and NaN before
+the first reading with figures.
 
 ## The halts
 
 Two halts, decided from the latest reading and never stored (`UsageHalts`):
 
 - **The week's halt** holds while the reading's `seven_day` share is at or over `WEEK_FIRST_LIMIT`
-  and no overrule holds (below).
+  and no overrule lifts it (below).
 - **The five-hour halt** holds while its `five_hour` share is at or over `FIVE_HOUR_LIMIT`; a limit
   of 0 holds none. It has no overrule.
 
@@ -68,10 +94,10 @@ lifts then, until a reading decides again. Either halt holds a work item's start
 of every other reason, the week's named while both hold (`held_reason` `week_halt` or
 `five_hour_halt`, [`sessions.md`](sessions.md)); a chat's start and a job's go on.
 
-A halt began at the receipt of the first reading of the unbroken run of readings that hold it: a
-reading that leaves its window out or puts it under the limit breaks the run, and so does a stale
-one past its minute before the next one came. The week's halt held again at an overrule's end began
-at that end. It is derived from the readings, so a restart keeps it.
+A halt began at the receipt of the first reading of the unbroken run of readings with figures that
+hold it: one that leaves its window out or puts it under the limit breaks the run, and so does a
+stale one past its minute before the next one came. The week's halt held again at an overrule's end
+began at that end. It is derived from the readings, so a restart keeps it.
 
 | Setting | Default | |
 |---|---|---|
@@ -85,19 +111,32 @@ at that end. It is derived from the readings, so a restart keeps it.
 The backend refuses to start with a first limit over the second. The deployment's chart sets none of
 them, so both stages run these defaults ([`deployment.md`](deployment.md)).
 
-**The watcher** (`UsageWatcher`) decides the halts again at each reading recorded, once its commit
-is done; at each overrule made, once its request commits; and on every tick of the timer
+**The watcher** (`UsageWatcher`) decides the halts again at each reading recorded with figures, once
+its commit is done; at each overrule made, at the halt or ahead of it, and each taken back, once its
+request commits; and on every tick of the timer
 `usage-halts`, which finds a stale window's minute passed, the design's one clock. Each decision
-first ends the overrule the latest reading has spent (below). At a halt's turn, on or off, and at an
-overrule made, it asks the gate again (`release_held`), sweeps the halt files, sends the nudges
-owed and tells the conditions; at a reading recorded while a halt holds, and at an overrule's end,
-it tells the conditions too, since the figures have moved; at a reading recorded while a turn at
-the quota wall owes its nudge, it sends the nudges; and at every decision while a hard-stop halt
-holds and a work item's Session is `running`, it asks for the hard stop. An effect that fails is
-logged and keeps no other from running. Each process decides from the same readings, and the halts
-it last told of are its own, none at its start, so a halt that holds at a start is told at the
-first tick. A turn logs `The week's halt holds: work items' starts are held` or `The five-hour halt
-lifted: held work items go on`, and an overrule's end `Quota overrule <id> (<kind>) ended: …`.
+first writes, in a transaction of its own, what the latest reading makes of the overrules open
+(below). It then acts on what it finds:
+
+- at a halt's turn, on or off, and at an overrule made at the halt, it asks the gate again
+  (`release_held`), sweeps the halt files, sends the nudges owed and tells the conditions;
+- it tells the conditions too at a reading recorded while a halt holds, since the figures have
+  moved, and when an overrule takes hold, ends, is made ahead or is taken back, so that an open page
+  closes the week's halt's notification where it may stand no more
+  ([`notifications.md`](notifications.md#what-may-stand-on-a-device));
+- at a reading recorded while a turn at the quota wall owes its nudge, it sends the nudges;
+- at every decision while a hard-stop halt holds and a work item's Session is `running`, it asks for
+  the hard stop;
+- whether or not a halt holds, it tells the week's usage ([below](#the-weeks-usage)) when that has
+  moved: at another reading, at other overrules open, and as a stale week comes to count as reset.
+
+An effect that fails is logged and keeps no other from running. Each process decides from the same
+readings, and the halts and the usage it last told of are its own, none at its start, so a halt that
+holds at a start is told at the first tick, and so is the week's usage. A turn logs `The week's halt
+holds: work items' starts are held` or `The five-hour halt lifted: held work items go on`, an
+overrule's end `Quota overrule <id> (<kind>) ended: …`, and what becomes of one made ahead `Quota
+overrule <id> (<kind>), made ahead, took hold in the week's halt's place`, `… lapsed: …` or `… ended
+unused: …`.
 
 Each halt that holds is a condition of the conditions service, `week_halt` and `five_hour_halt`,
 after the outage and the store's update ([`store-update.md`](store-update.md)), the week's first, with its `since`, its `share`, the reading's `taken_at`,
@@ -106,9 +145,8 @@ overrule it offers (`GET /api/conditions`,
 [`ui.md`](ui.md)); the week's halt alarms too, its notification standing until an overrule is made
 after it began, and the five-hour halt shows on the gold bar alone
 ([`notifications.md`](notifications.md)).
-A halt's line gives the reading's age, "as of <time>", only while the reading is stale (D102): the
-frame goes out only when something but `takenAt` changes, so a fresh reading's `takenAt` is its
-figures' last change, and the reading itself is current to within the poll.
+A halt's line gives the reading's age, "as of <time>", only while the reading is stale (D102): a
+fresh one is current to within the poll, and has no age to show.
 
 ## The overrule
 
@@ -125,18 +163,92 @@ target, made_at}`, `target` a fraction for the allowance and null for run-out. I
 a kind that is no overrule's, and `409` when the caller has no handle, an overrule holds already,
 the week's halt does not hold, the week's share is at the wall, or it offers the other kind ("Cannot
 add the week's allowance because …", "Cannot run out the week's quota because …"): the person gets
-the kind they clicked or nothing.
-The make locks `quota_overrules` in SHARE ROW EXCLUSIVE mode, so makes go one at a time, and
-`usage_readings` in SHARE mode, so that a reading's receipt and a make order as their commits. Once
-the make commits, the watcher lifts the week's halt: the gate is asked again, the nudges owed are
-sent and the conditions told.
+the kind they clicked or nothing. Once the make commits, the watcher lifts the week's halt: the gate
+is asked again, the nudges owed are sent and the conditions told.
 
-An overrule holds until the server writes its `ended_at`, once, at the first decision whose latest
+An overrule holds from its `took_hold_at`, its `made_at` where it was made at the halt, until the
+server writes its `ended_at`, once, at the first decision whose latest
 reading spends it: its week share at or over the target, 1 for run-out; its week share lower than
 the reading before it that carries the week, a reset used, credits added or the week's turn, when it
 was received after the overrule was made; or, stale, its week a minute past its `resetsAt`. The
-week's halt then holds again if the share is at or over the first limit, and a new overrule takes
-its target from there.
+week's halt then holds again if the share is at or over the first limit, unless one made ahead takes
+hold, and a new overrule takes its target from there.
+
+**The locks.** Every press, a make or a take-back, locks `quota_overrules` in SHARE ROW EXCLUSIVE
+mode, as a decision that finds one open does, so that presses and decisions go one at a time; and
+`usage_readings` in SHARE mode, so that a reading's receipt and a press order as their commits. The
+press then decides the latest reading first, as the watcher would (`UsageHalts.decide`), and so
+meets each overrule as that reading leaves it.
+
+### Ahead of its halt
+
+One overrule may be made ahead of the week's next halt, a **pre-approval**, by anyone, from the
+usage ring's popover ([`ui.md`](ui.md#the-shell)). The next halt is at the first limit or, while an
+allowance holds, at that allowance's target (`UsageHalts.ahead`). The allowance is offered where
+that share is under the second limit, its target that share plus `WEEK_ALLOWANCE`, at most the
+second limit, whatever share the reading that reaches the halt shows; run-out is offered at any.
+Nothing is offered while the week's halt holds, while the quota is being run out, or while no
+reading shows the week's share as it stands: none came, the latest leaves the week out, or its week
+counts as reset. The five-hour halt keeps none from being made.
+
+- **It is made** by `POST /api/quota-overrules` `{kind, ahead_of}`, `ahead_of` the share the halt it
+  is for would come at. It must be the next halt's, compared exactly, so that a press on a page
+  whose halt has come or moved since is refused: `409`, "Cannot pre-approve the week's allowance
+  because the week's next halt is at 95%, not at 90%", as is one where nothing or only the other is
+  offered.
+- **It waits**, with no `took_hold_at`, one at a time, also behind an allowance that holds: making
+  another ends it. Whoever wants takes it back, whoever made it:
+  **`POST /api/quota-overrules/<id>/take-back`** answers `204`, `404` for an id no overrule has, and
+  `409` when the caller has no handle, it has taken hold or it waits no longer.
+- **It takes hold in the halt's place** at the reading that would bring the halt, its `took_hold_at`
+  that reading's `received_at`: the halt never holds, so no start is held, no halt file written, no
+  work stopped, and neither the gold bar nor an alarm shows any of it. From there it is an overrule
+  as any other, which nobody takes back. Where that reading's share is at or over its target
+  already, it ends unused and the halt holds.
+- **It lapses** before that as one that holds ends: at a week's share lower than the reading's
+  before, received since it was made, and at a stale week a minute past its `resetsAt`.
+
+A decision takes the one that holds first, then the one that waits, in one transaction, so that at
+the reading that spends an allowance the one behind it takes hold. A reading is committed before the
+watcher decides on it: whoever reads the halts in between finds the week's lifted by the one about
+to take hold.
+
+## The week's usage
+
+**`GET /api/usage`** (`WeekUsageService`) answers the week's usage as the usage ring, its popover
+and its buttons show it ([`ui.md`](ui.md#the-shell)), `{share, stops_at, as_of, limits, products,
+ahead}`, all of the latest reading and every share a fraction:
+
+- `share`, the week's, unclamped: null before the first reading, where the latest leaves the week
+  out, and once a stale one's week counts as reset.
+- `stops_at`, the week's share the work next stops at: the first limit; the target of the allowance
+  that holds; or that of the allowance made ahead, from the moment it is given. It is null once
+  running the quota out is given, at the halt or ahead of it, and the first limit while the week's
+  halt holds and once the week counts as reset.
+- `as_of`, when the figures were taken, while the reading is stale, else null.
+- `limits`, the plan's limits, each the usage endpoint lists with a share, in its order: `{kind,
+  name, model, share, resets_at}`, `kind` `week`, over all models, `week_model`, one `model`'s,
+  `five_hour`, or `other`, one Pilot has no words for, under the endpoint's own `name` for it.
+- `products`, the week by product, `{name, share}`, in the endpoint's order.
+- `ahead`, what may be made ahead of the next halt, null where nothing may: `{ahead_of, offers,
+  given}`, the share that halt would come at, which a press sends back; the overrules offered for
+  it, `{kind, target}`, the allowance first; and the one that waits, `{id, kind}`, or null.
+
+**The limits and the products** are read off the endpoint's answer, its `limits` and its
+`seven_day_breakdown` (`usage_answer.py`). The endpoint is undocumented and its answer grows, so
+each part is read by itself: a limit without its share is left out, as is a product without its name
+or its share, and a reset that is no time with an offset is null. The answer is the one that came
+with the figures the ring shows (D387): that of the first reading kept with their `takenAt`, fresh
+or stale (`answer_with()`), so that the ring and its popover do not show two shares of one week. An
+answer the controller could not read the windows from comes with those figures again and changes
+nothing here, unless Pilot missed the good answer, since its reading is then the first with them.
+Where the reading came without an answer, or its answer lists no limit with a share, `limits` holds
+the week's alone, with the reading's own share and reset, and `products` is empty; with no week in
+the reading either, both are.
+
+**The SSE event `usage_changed`** carries the same body to every person's connections, read as it is
+sent and one at a time, so that the last sent is the last read, at each decision of the watcher that
+finds it moved ([above](#the-halts)).
 
 ## What a halt does to running work
 
@@ -259,8 +371,12 @@ signals tell it (D098, `quota_wall.py`):
   `rateLimitType` names or one of its `unifiedWindows`, has the `status` `rejected`; or a `result`
   line with `is_error` whose `api_error_status` is `429` or whose text says "limit reached" or "hit
   your limit", a window's name allowed before the limit, as in "hit your weekly limit".
-- **A reading confirms it**: a window's share at or over 1 in the reading at the turn's end, the
-  latest received by then, or in the next one received after it.
+- **A reading confirms it** (`verdict()`): a window's share at or over 1 in the reading at the
+  turn's end, the latest received by then, or in one received after it, through the first fresh one;
+  or a drop by that fresh one, which says that the quota is back (D386): a window's share lower than
+  at the turn's end, or the five-hour window gone, which the endpoint leaves out while none is open.
+  So a turn that died shortly before the week's reset, no reading having shown the wall, is nudged
+  at the new week's first reading.
 
 The relay marks the Session `failed`, as any work item's turn ended in error is, with its
 `nudge_owed_at` its end from the moment its stream shows the wall, so the wait for the deciding
@@ -276,14 +392,14 @@ window reset or its stale reading is past that minute, with no setting or contro
 a person to let it go on (D095). A job's nudge is its run's one continuation, and one whose start
 fails puts its pass's questions to the writer once that failure commits.
 
-A reading received after the one at the turn's end that does not confirm the wall, the one at the
-end not confirming it either, decides the wall **missed**, a per-model limit, which Pilot does not
-track, among the causes. The nudges' loop then clears its nudge owed first, and it is the failed end
-it is: a work item waits on the person for a Resume, a job offers Retry, and a pass's questions go
-to the writer, unless its project is finished or archived. So a session is never nudged into a wall
-that will not lift, turn after turn. Until that reading comes, a wall no reading has decided keeps
-its nudge owed from the turn's end, and a job's Retry stays refused, until a reading decides it
-(D223).
+The first fresh reading after the one at the turn's end, none through it confirming the wall,
+decides the wall **missed** (D386), a per-model limit, which Pilot does not track, among the causes.
+A stale reading never does, since its figures can be older than the turn's end. The nudges' loop
+then clears its nudge owed first, and it is the failed end it is: a work item waits on the person
+for a Resume, a job offers Retry, and a pass's questions go to the writer, unless its project is
+finished or archived. So a session is never nudged into a wall that will not lift, turn after turn.
+A wall no reading has decided keeps its nudge owed from the turn's end, and a job's Retry stays
+refused, until one does (D223): while the controller's polls fail, that is until one works again.
 
 ## The quota weeks
 
@@ -293,11 +409,11 @@ window to the next, the end exclusive, the weeks leaving no gap and none overlap
 reading names, and its end alone ever moves. The dashboard counts a Call in the week that holds its
 `completed_at` ([`dashboard.md`](dashboard.md)).
 
-`QuotaWeekService` hears each reading `UsageService` records and brings the weeks to the reset its
-seven-day share names (`follow`), under `LOCK TABLE quota_weeks IN EXCLUSIVE MODE`, so two processes
-that follow one reset write its week once. A reading names one reset a second or two apart from poll
-to poll, so two resets under a minute apart are one, and a week keeps the end first named. The reset
-closes a window that opened seven days before it:
+`QuotaWeekService` hears each reading `UsageService` records with figures and brings the weeks to
+the reset its seven-day share names (`follow`), under `LOCK TABLE quota_weeks IN EXCLUSIVE MODE`, so
+two processes that follow one reset write its week once. A reading names one reset a second or two
+apart from poll to poll, so two resets under a minute apart are one, and a week keeps the end first
+named. The reset closes a window that opened seven days before it:
 
 - a reset the running week ends at, or one not after its start, changes nothing;
 - a window that opened no later than the running week is the running week under another end, and
@@ -307,7 +423,7 @@ closes a window that opened seven days before it:
 - a window that opened after the running week's end leaves weeks no reading named: they are counted
   back from the reset, seven days each, the earliest starting at the running week's end, cut short.
 
-So a week enters the record with the first reading recorded after the reset that opened it, and
+So a week enters the record with the first reading with figures after the reset that opened it, and
 until then the latest week is the one before it. The weeks before the first stored reading are
 revision `0052`'s, by the fixed rule, Thursday 10:00 UTC, from Thursday 2 January 2025, and those
 after it are the stored readings' resets followed the same way; with no reading stored, the revision
@@ -356,26 +472,41 @@ conversation was never collected stands in for its Calls with its own cost and t
 ## Testing it
 
 The backend pins the reading in `backend/tests/services/test_usage_service.py`,
-`backend/tests/models/test_usage.py` and `test_fleet_consumer.py`; the halts, the watcher and the
-overrule's ends in `usage_halts/`; the overrule in `test_quota_overrule_service.py`,
-`backend/tests/api/test_quota_overrules.py` and `backend/tests/models/test_quota_overrule.py`; the
-halt file in `halt_file_service/`; the wall in `test_quota_wall.py`; the hard stop, the nudge
-and the wall's nudge in `session_start/`; a halted end, the wall's end and the tokens
-in `relay/test_relay_service_usage.py`, with `test_token_counts.py`, and revision `0027` in
-`backend/tests/migrations/test_0027_turns_own_figures.py`; the quota weeks in
+`backend/tests/models/test_usage.py`, `test_fleet_consumer.py` and
+`backend/tests/utils/test_jsonb.py`, and revision `0076`, the answer's, in
+`backend/tests/migrations/test_0076_a_usage_readings_answer.py`; the halts, the watcher and the
+overrules' taking hold and ends in `usage_halts/`, `test_usage_halts_ahead.py` the one made ahead,
+`test_usage_halts_week.py` where the week stands and `test_usage_halts_without_figures.py` a reading
+without figures; the overrule in `test_quota_overrule_service.py`,
+`backend/tests/api/test_quota_overrules.py` and `backend/tests/models/test_quota_overrule.py`, and
+revision `0077`, its taking hold, in `test_0077_a_quota_overrules_taking_hold.py`; the week's usage
+in `test_week_usage_service.py`, `test_usage_answer.py` and `backend/tests/api/test_usage.py`; the
+halt file in `halt_file_service/`; the wall in `test_quota_wall.py`; the hard stop, the nudge,
+the wall's nudge and the starts under one made ahead in `session_start/`; a halted end, the wall's
+end and the tokens in `relay/test_relay_service_usage.py`, with `test_token_counts.py`, and revision
+`0027` in `backend/tests/migrations/test_0027_turns_own_figures.py`; the quota weeks in
 `test_quota_week_service.py` and revision `0052` in `test_0052_quota_weeks.py`; and the gate's halts in
 `test_start_gate.py`. The fake controller serves the reading as a test sets it
-([`controller.md`](controller.md)), `backend/tests/fixtures/raw/turn_wall.jsonl` is an invented
+([`controller.md`](controller.md)), `usage_answer(week, **other)`
+(`backend/tests/support/usage_answers.py`) is an invented answer in the endpoint's shape, no test
+holding a real one, `backend/tests/fixtures/raw/turn_wall.jsonl` is an invented
 turn at the wall, and `turn_resumed.jsonl` beside it an invented turn that carries
 `turn_text.jsonl`'s conversation on.
 
-The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`, and
+The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`,
+`usage-ring.spec.ts`, `usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, and
 `frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`; a setup at the
 wall is in `frontend/tests/projects/create-project.spec.ts`. The `controller` fixture's
-`usage({seven_day?, five_hour?})` has the fake's poll answer with those shares, taken now, a window
-given none left out, and returns once the backend's halts are those the shares make at the default
-limits (`conditions.halts(codes)`); after a spec that moved them, `restore()` puts both shares at
-0.1, under every limit, which also ends an overrule the spec left holding.
+`usage({seven_day?, five_hour?}, {answer?, weekResetsAt?, weekLifted?})` has the fake's poll answer
+with those shares, taken now, a window given none left out, and with `answer`, by default an
+invented one that lists those shares (`usageAnswer()`, `frontend/tests/support/usage-answer.ts`),
+null for a reading without one. It returns once the backend's halts are those the shares make at the
+default limits (`conditions.halts(codes)`), the week's none with `weekLifted`, for a share at or
+over the first limit that an overrule lifts, and once `GET /api/usage`, which `conditions.usage()`
+reads, has the week's share, fresh. `usageStale()` has the latest poll fail, the figures going
+stale. After a spec that set the usage, `restore()` puts both shares at 0.1, under every limit, which
+also ends an overrule the spec left holding, and leaves nothing made ahead. A spec that makes one
+ahead sets the usage first, so that it is restored.
 `fileText(env, '/work/.quota-limit-halt-requested')` reads the halt file, `""` while it is written
 and null once deleted. Playwright's backends run the five-hour halt as the hard stop and the week's
 as the cooperative stop (`loadAppBackendEnv()`, [`controller.md`](controller.md)). A spec that needs

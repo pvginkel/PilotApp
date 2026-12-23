@@ -82,9 +82,10 @@ both in the screens' box, the centre `.away` and inert under it.
   state; a press with a key held or the middle button is the browser's own. Then the gold bar's
   badges; where the bar is too short for the tabs and every badge, measured with the words, each
   badge shows its icon alone, its words in its tooltip and popover and to a screen reader
-  (`useBadgesFirst`, `.gold-badges.icons`): the tabs and the brand never shrink. No tab and no badge
-  at the handle step; and the person's avatar, which opens the profile
-  menu (`profile-menu.tsx`). The menu holds the person's name, Theme (System, Light, Dark), Size,
+  (`useBadgesFirst`, `.gold-badges.icons`): the tabs, the brand and the usage ring never shrink. At
+  the bar's right the usage ring (below) and the person's avatar, which opens the profile
+  menu (`profile-menu.tsx`). No tab, no badge and no ring at the handle step. The menu holds the
+  person's name, Theme (System, Light, Dark), Size,
   the UI's size ([below](#the-uis-size)), Profile once the handle is chosen, and Sign out, which for a person deletes this browser's push
   subscription first ([`notifications.md`](notifications.md)); at its foot the short hash of the
   commit the page is built from, in extra-small muted type (`shell.profile.version`). The app's
@@ -154,8 +155,46 @@ both in the screens' box, the centre `.away` and inert under it.
   carries the same body to every person's connections.
   `useConditions()` (`src/hooks/use-conditions.ts`), read once in `_shell.tsx` for both the badges
   and the lines, reads it, writes each event over the read, and reads it again at every rise of the
-  stream's `isConnected`. The overrule posts `POST /api/quota-overrules` `{kind: offer}`
-  ([`usage.md`](usage.md)).
+  stream's `isConnected` (`useToldRead()`, `src/hooks/use-told-read.ts`). The overrule posts
+  `POST /api/quota-overrules` `{kind: offer}` ([`usage.md`](usage.md)).
+- **The usage ring** (`components/shell/usage-ring.tsx`, `shell.usage`) is the week's share of the
+  subscription's quota ([`usage.md`](usage.md#the-weeks-usage)), right before the avatar: off a
+  phone in the top bar, on every screen, and on a phone in the home's head alone. It is drawn for a
+  person alone, so not over the handle step. It is a readout and never an alert: the halt is the
+  gold bar's. It is white on the bar's blue in both themes, a soft amber from 75% and a soft red
+  from 90%, by the share as it is and not as it rounds, its filled part outlined in its own colour,
+  darker, with a notch in the bar's blue where the work next stops, none once running the quota out
+  is given. It has no figure and no tooltip; its accessible name says the share, "The week's usage:
+  62% of the quota", or "The week's usage: no figure to show" while there is none and the ring is
+  empty.
+
+  A press opens its popover (`Popover`, `.usage-pop`), on the plain popover surface, 360px wide, and
+  on a phone across the page under the head, 8px in from each side and 420px at most. An open one
+  follows the usage as it moves. It holds:
+  - "The plan's limits", with ", as of 14:20" after it while the reading is stale: a line per limit,
+    its name, its reset and its share over its bar, the bar in the ring's amber and red. The names
+    are "Week, all models", "Week, <model>", "Five hours" and, for one the app has no words for, the
+    usage endpoint's own, or "Another limit" where it gives none (`usageLimitName()`,
+    `src/lib/utils/status-labels.ts`). A reset is to the nearest minute, "resets Thu 10:00" for a
+    week from today on, and dated beyond that and once it has passed (`resetFormat()`). Before any
+    figures it says "No figures to show yet".
+  - "The week by product", where the endpoint lists some: a row each, its bar between the name and
+    the share, always the primary.
+  - "When the week reaches 90%" (`usage-ahead.tsx`), the share of the week's next halt, where
+    something may be pre-approved for it ([`usage.md`](usage.md#ahead-of-its-halt)): two buttons,
+    the allowance's and running the quota out, in the gold bar's words for them, "Go on to 95%" and
+    "Run it out". The one given is drawn as given, `.btn-soft` with a check, and a press on it takes
+    it back; a press on the other gives that one in its place. At the second limit "Run it out"
+    stands alone, in its own half and place. The check, and the spinner of a press that waits, hang
+    off the label, so that a press moves nothing. The press waits until the week's usage is read
+    again, after a refusal too, so that the section then shows what is so (`useUsageAhead()`,
+    `src/hooks/use-usage-ahead.ts`); one that lands shows no toast, and a refusal is the query
+    client's.
+
+  `useUsage()` (`src/hooks/use-usage.ts`) reads `GET /api/usage`. `useUsageTold()`, called in
+  `_shell.tsx`, writes each `usage_changed` over the read, whichever screen shows, and reads it
+  again at every rise of the stream's `isConnected`, so that a phone's ring stands at the new figure
+  from the moment the home is back.
 - **The drawer**, at the narrow width alone: the side column over the centre, under the top bar,
   at the lists' width, `--tabs` ([`chat-screen.md`](chat-screen.md#the-list)), on the project list's
   tint (`--side`) with no rule at its right edge and no divider. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
@@ -170,7 +209,8 @@ both in the screens' box, the centre `.away` and inert under it.
 - **The home**, on a phone, in the drawer's place (`PhoneHome`, `components/projects/phone-home.tsx`),
   at the bare address: under the gold bar its head (`HomeHead`, `components/shell/home-head.tsx`),
   the top bar's block of colour at a project head's height, Pilot's icon on its white tile and its
-  name, white on the primary, and the avatar with the profile menu; under it the project list as
+  name, white on the primary, the usage ring (above), and the avatar with the profile menu; under it
+  the project list as
   the side column has it, on the page's colour ([`projects.md`](projects.md)), and at its foot the
   home's tab line, Projects and Chat ([`chat-screen.md`](chat-screen.md#on-a-phone)). Every other screen a
   phone shows lies over the home's entry in the browser's history (`hooks/use-phone-home.ts`), and
@@ -371,7 +411,8 @@ In `src/components/shared/`:
   or an item that opens a dialog, hands it back to the menu's button. The Environments popup's row
   menu is a `MenuPop` of its own, which a press outside closes and lets go on
   ([`environments.md`](environments.md)). A `Popover`,
-  which stands in Esc's order at the plan's rank, closes
+  which stands in Esc's order at the plan's rank unless its `layer` names another, as the usage
+  ring's does ([below](#the-keys)), closes
   on its button too, and its content may be a function of `close`, for an action in it that closes
   it. It drops from its button and runs to 12px short of the edge of what it is seen in, the nearest
   pane that scrolls it, else the window, scrolling past that; where, as it opens, it does not fit
@@ -461,12 +502,15 @@ In `src/components/shared/`:
 - `Time({at, format?})`: a time in the browser's time zone, with the full stamp as its tooltip: by
   `format`, the day and the month ("19 Oct", the default), `clock`, the hour and the minute
   ("14:05"), `dated`, the day, the month and the clock ("29 Oct, 14:05"), `weekday` ("Thu"),
-  `weekdated`, the weekday, the day, the month and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
+  `weekclock`, the weekday and the clock ("Thu 10:00"), `weekdated`, the weekday, the day, the month
+  and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
   date and the time ("22 Oct 2026, 14:05"). The formats are `formatTime(at, format)`'s
   (`src/lib/utils/time-format.ts`), for a string such as a `title`, and `clockFormat(at, today)`
   picks `clock` for a time on the viewer's `today` and `dated` for an earlier day's;
-  `dividerFormat` picks `clock` or `weekdated` so, and `rowFormat`, a chat row's, `clock` today,
-  `weekday` within six days and `day` beyond. The record and
+  `dividerFormat` picks `clock` or `weekdated` so, `rowFormat`, a chat row's, `clock` today,
+  `weekday` within six days and `day` beyond, and `resetFormat`, a usage limit's reset's,
+  `weekclock` from today to six days on, and `dated` beyond and for one that has passed. The record
+  and
   the API hold times in UTC.
 - `EnvironmentChip({name, testId})` (`environment-chip.tsx`): the env chip, a work item's on the
   timeline and its session log's head, and a conversation's on its box and its transcript's head
@@ -565,10 +609,12 @@ nothing, wherever it is on the page, and `run` answers null. The button pressed 
 press, its hook's pending reading `press.held`, which renders on the click. Once its write has
 waited a third of a second, its icon inside `BusyIcon` gives way to the spinner, Lucide's loader
 turning, until the button's own wait ends, so that a quick write never shows one; a button with no
-icon has the spinner alone at its start (`<BusyIcon busy={…} />`), a document's option row at its
-end, the row chosen and the others faded. Every button that writes takes it, a question's act in
-its question, the button that asks keeping its own icon ([below](#the-one-question)), but the
-overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and Leave, which take the one press and no spinner;
+icon has the spinner alone at its start (`<BusyIcon busy={…} />`), a pre-approval's in its check's
+place, a document's option row at its end, the row chosen and the others faded. Every button that
+writes takes it, a question's act in its question, the button that asks keeping its own icon
+([below](#the-one-question)), but the gold
+bar's overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and
+Leave, which take the one press and no spinner;
 the chat's Send and the profile's switches take neither. With the network down the query client
 pauses a write, and its press holds until the connection is back. A button that starts Pilot's work
 says so under the mouse: its icon gives way to Pilot's mark without the avatar's circle, Lucide's
@@ -580,8 +626,9 @@ disabled button shows its icon. Marked by the server's reading, `close_starts_wo
 item's Send, an action's Done, a document's *Send answers* and its dialog's Confirm, and a review's
 Reviewed ([`timeline.md`](timeline.md)). Marked always: Resume on a work item, the act of the
 question of Retry, on a work item and on a job, and of Create project, a wait's request, the auto
-pilot dialog's Yes, the week's overrule, with Lucide's play, and the ready box's Resume. Never
-marked: Undo, Stop, Close, Stop and take over, the run's Cancel and its *End that work*, Discuss,
+pilot dialog's Yes, the gold bar's overrule, with Lucide's play, and the ready box's Resume. Never
+marked: the usage ring's pre-approvals, which let nothing go when pressed, Undo, Stop, Close, Stop
+and take over, the run's Cancel and its *End that work*, Discuss,
 the chat's Send, Read, an option, Yes or No, Archive or Keep, the status icon's pause and resume,
 the project's menu, and the buttons of Retry and Create project that only ask.
 
@@ -672,7 +719,8 @@ pins the question on the desktop and the phone.
 ## The keys
 
 `src/lib/keys.ts`. Esc closes the top-most open thing, one per press. The layers' ranks, bottom to
-top, are `console`; `overlay`, the session log's popover off a phone and a view on one, the
+top, are `console`; `usage`, the usage ring's popover, over Other's consoles alone; `overlay`, the
+session log's popover off a phone and a view on one, the
 environment picker's modal and the Environments popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`;
 `reference`, a reference's popover, which an Esc hides while its link keeps the focus
 ([`permalinks.md`](permalinks.md#a-reference)); `menu`; `dialog`; and `keys`; the one question
@@ -858,8 +906,13 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
   and fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its
   1.6 s. A spec that measures the slide or a fade asks for `reducedMotion: 'no-preference'` first,
   as `tests/shell/motion.spec.ts` does, each of its tests under both settings.
-- `controller` drives the worker's fake controller, and `conditions` reads what the gold bar reads
-  ([`work.md`](work.md)); `haltSettings` sets what the usage halts do ([`usage.md`](usage.md)).
+- `usage` is the usage ring and its popover: `ring`, `drawing`, `filled()`, how much of it is filled
+  as it is drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
+  `product(index)` a line's parts, `barFill(bar)` how far its bar is filled; and the pre-approvals'
+  section, its heading and its buttons.
+- `controller` drives the worker's fake controller, and `conditions` reads what the gold bar and the
+  usage ring read ([`work.md`](work.md)); `haltSettings` sets what the usage halts do
+  ([`usage.md`](usage.md#testing-it)).
 - `outage`: `drop()` has every attempt to open the page's stream answer `503`, and `silence()` has
   the streams that are open send nothing too, their heartbeat included, as a connection that died
   without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which

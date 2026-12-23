@@ -136,8 +136,10 @@ iteration ends without raising.
   state or a mode Pilot does not know, and `UsageFrame(reading)`, the subscription's usage as the
   controller's poll last read it, a `ControllerUsageReading` (`taken_at`, `stale`, `stale_reason`,
   text, `windows`, each `{window, share, resets_at}`, a `ReportedUsageWindow` for a code Pilot does
-  not know), which the controller sends first on every connect and then at each change of anything
-  but `takenAt` ([`usage.md`](usage.md)). Each `Reported…` model is its strict twin's base, the
+  not know, and `answer`, the usage endpoint's whole answer, None where the frame has none, which
+  neither the model's `repr` nor an error of its parse shows), which the controller sends first on
+  every connect and then after every poll ([`usage.md`](usage.md)). Each `Reported…` model is its
+  strict twin's base, the
   closed set's field widened to text: the stream and its connect's list parse into the strict model
   first, else into it, and a frame neither takes, malformed in any other way, fails the parse. The
   REST calls, `get_environment`, the starts and stops and `list_sessions` among them, keep their
@@ -715,9 +717,11 @@ reaches by URL. It holds environments and headless sessions with the controller'
 answers with its status codes and problem+json, and serves the response stream and the fleet stream
 in its SSE framing: `raw` frames with the offset as their `id:`, and the worker's `result` and
 `incomplete`. It serves the file routes, a read, a write, a delete and a folder's listing, over each
-environment's `files`. It serves the subscription's usage reading as a test last set it, with no
-poll behind it, on `GET /usage` and as the fleet stream's `usage` frame: the first frame of every
-connect, latest-wins, pushed at any change but its `takenAt`'s; a fresh fake's is `no-reading-yet`. An environment's pod has a `startedAt` from its move out of `stopped` until it
+environment's `files`. It serves the subscription's usage reading as a test last set it, the usage
+endpoint's answer with it, on `GET /usage` and as the fleet stream's `usage` frame: the first frame
+of every connect, latest-wins, and one at each poll a test has it make, whatever that changed; a
+fresh fake's is `no-reading-yet`. An environment's pod has a `startedAt` from its move out of
+`stopped` until it
 stops, in whole seconds and later than every pod's before it. It serves the create, the reset,
 the restart, the kill, the rename and the delete with the controller's refusals in its order, and the list
 filtered by `managedBy`, `repo` and `status`. It serves an environment's reason, its issues, its
@@ -838,12 +842,16 @@ the session does), `session_prompts` (the messages the session was sent, in orde
 it, None clearing it, told in a `sessions` frame), `play` (the lines `claude` prints, answered with their offsets), `finish`
 (the turn's outcome: `success`, `error`, `interrupted`, `spawn-failure` or `ended`), `write_log`,
 `publish_state`, `publish_sessions`, `drop_streams`, `usage` (the poll answered, taken at
-`taken_at`, now by default: each window given a share, `five_hour` and `seven_day`, a window given
+`taken_at`, by default now, or a second past the last answer where that is no later, with `answer`,
+the endpoint's whole, or none: each window given a share, `five_hour` and `seven_day`, a window
+given
 none left out, and after them each of `other_windows`, a code Pilot may not know with its share,
 resetting at `five_hour_resets_at` or `seven_day_resets_at`, else where the last answer had it,
 else its length past `taken_at`, a week for another code), `usage_stale` (the poll's latest call
 unanswered, for a `reason`, `token-expired` by default, any but `no-reading-yet`, one Pilot does
-not know among them: the last answer's figures, stale),
+not know among them: the last figures and the last answer again, stale), `usage_unreadable` (the
+poll got an `answer` whose windows the controller cannot read: that answer beside the last figures,
+stale with `endpoint-error`),
 `controller_restarted` (every stream ends, and the reading is `no-reading-yet` until a verb sets
 another; a window's reset is kept), `put_file` (a process in the environment
 writes the file, whatever its status; over HTTP its `content` is text), `remove_file`, `file_text`

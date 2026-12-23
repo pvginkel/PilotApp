@@ -517,10 +517,13 @@ a Tool Call did in a Repository, as its call showed it and as the Repository's h
 
 **The subscription's usage** ([`usage.md`](usage.md))
 
-- `usage_readings`: a reading of the subscription's usage the controller served with figures and
-  Pilot recorded, never changed: `taken_at`, when the poll got its figures; `received_at`, when
-  this server received it; and `stale`. The latest by `id` is the one the halts read, and `id`
-  orders the readings as they were received.
+- `usage_readings`: a reading of the subscription's usage the controller served and Pilot recorded,
+  one a poll, never changed and never pruned: `taken_at`, when the poll got its figures, null while
+  the controller has read none since its start; `received_at`, when this server received it;
+  `stale`; and `answer`, the usage endpoint's whole answer, `jsonb`, null where none came, which a
+  loaded row leaves out: a read names the column. A row has a `taken_at` or an `answer`
+  (`ck_usage_readings_taken_at_or_answer`). The latest by `id` that carries figures, a window's
+  share or two, is the one the halts read, and `id` orders the readings as they were received.
 - `window_shares`: a window's figure in a reading, written with it, one per reading and window:
   `window_code` (`five_hour`, `seven_day`), `share`, a fraction of the window's quota that may pass
   1, `double precision` so that a reading's float compares equal to the one recorded, and
@@ -530,10 +533,13 @@ a Tool Call did in a Repository, as its call showed it and as the Repository's h
   no two overlapping (`ex_quota_weeks_overlap`, a GiST exclusion), written by the server from the
   readings ([`usage.md`](usage.md#the-quota-weeks)). The latest is the running week, and its
   `ends_at` alone moves.
-- `quota_overrules`: a person's overrule of the week's usage halt: `kind_code` (`allowance`,
-  `run_out`), `made_by_user_id`, `made_at`, `target`, the allowance's week share at which it ends,
-  which run-out has none (`ck_quota_overrules_target`), and `ended_at`, written once by the server.
-  At most one holds, its `ended_at` none (`uq_quota_overrules_holding`).
+- `quota_overrules`: a person's overrule of the week's usage halt, made at the halt or ahead of it:
+  `kind_code` (`allowance`, `run_out`), `made_by_user_id`, `made_at`; `took_hold_at`, when it began
+  to lift the halt, its `made_at` for one made at the halt, and for one made ahead none until it
+  takes hold, nor ever where it ended unused; `target`, the allowance's week share at which it ends,
+  which run-out has none (`ck_quota_overrules_target`); and `ended_at`, written once. Of those with
+  no `ended_at` at most one holds, its `took_hold_at` set (`uq_quota_overrules_holding`), and at
+  most one waits, with none (`uq_quota_overrules_waiting`).
 
 **The store's update** ([`store-update.md`](store-update.md))
 
