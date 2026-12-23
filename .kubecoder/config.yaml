@@ -136,6 +136,12 @@ ports:
   - name: tutorial
     port: 8084
     sslOffload: true
+  # A spec repo's Markdown as a site, started from AIWorkflowSpecs' VS Code task
+  # "Specs Viewer" (its tools/viewer/). `sslOffload` gives it
+  # https://specs.<env-id>.home, as the tutorial has its own.
+  - name: specs
+    port: 8085
+    sslOffload: true
 
 preamble:
   instructions: |
