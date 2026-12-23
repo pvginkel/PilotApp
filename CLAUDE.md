@@ -5,16 +5,20 @@ the KubeCoder fleet, and the operator decides and does only what their hands mus
 timeline per managed project shows its work, its decision documents and their asks; a side chat
 talks to Pilot's brain, a headless Claude Code session in a store environment.
 
-Every green build of `main` deploys itself to the dev stage at `https://pilot-dev.home`, and
-production at `https://pilot.ginbov.nl` runs what the operator promotes from there
-([`docs/deployment.md`](docs/deployment.md)). Version 1 is built from the design record in
-`../PilotAppSpecs/design/` (start at its README), along the steps of its `implementation-plan.md`.
-Its `features.md` is the version-1 scope, on the pages of `features/` that it indexes, and
-[`docs/change-discipline.md`](docs/change-discipline.md) says how the record binds a change. A
-decision it leaves open is the operator's to rule, not something to settle in code. Delivery is
+Every green build of `main`, but one of docs or environment configuration alone, deploys itself to
+the dev stage at `https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` runs what the
+operator promotes from there ([`docs/deployment.md`](docs/deployment.md)). Version 1 is built from
+the design record in `../PilotAppSpecs/design/` (start at its README), along the steps of its
+`implementation-plan.md`. Its `features.md` is the version-1 scope, on the pages of `features/` that
+it indexes, and [`docs/change-discipline.md`](docs/change-discipline.md) says how the record binds a
+change. A decision it leaves open is the operator's to rule, not something to settle in code. Delivery is
 tracked per feature in the record's `feature-ledger.md`, and that is not optional: every slice's doc
 phase ticks it ([`docs/slice-doc-plan.md`](docs/slice-doc-plan.md) §6), and an edit to it, to
 `features.md` or its pages, or to the plan's §3 ends with `design/tools/check_ledger.py` green.
+Between a slice's doc phase and its landing, which moves its folder to `slices/completed/`, a bare
+run reports the rows that phase ticked as errors. A session editing the record then runs the check
+before it commits, with `--against-head`, which reports only the errors its own edit adds; the doc
+phase runs it with `--shipping NNN`, which counts slice NNN as shipped.
 
 ## Repo structure
 
@@ -120,6 +124,13 @@ formatted by hand in the style of the code beside it. Neither `prettier --write`
 `prettier --check` is run: the first rewrites whole files to Prettier's defaults (double quotes,
 80 columns), and the second's warnings are no lint failure, since files untouched at HEAD fail it.
 
+**A targeted check runs on one worker**: the backend without `-n`, Playwright at `--workers 1`, its
+config's own count. It takes no test suite lock and starts at once. A run expected to take more than
+about 5 minutes is no targeted check and goes behind the lock, on its suite's workers: `-n 8`,
+`--workers=4`. A run on more than one worker takes the lock, and where another run holds it, exits
+with 75 having run nothing, unless `TEST_SUITE_LOCK_WAIT=1` stands before its `cexec`, as in a gate
+([`docs/slice-test-plan.md`](docs/slice-test-plan.md) §1).
+
 **A change to the plan starts as a proposal**, for as long as version 1 is built. The plan is the
 design record in `../PilotAppSpecs/design/`, the implementation plan included, and it is not
 updated ad hoc: the change is first written up as a proposal in `design/proposals/`, and
@@ -171,7 +182,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 ## Key documentation
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys.
-- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified.
+- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified, what a phase's gate runs and how a test is named.
 - [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): its push, the rollout on `pilot-dev` and the checks there.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.

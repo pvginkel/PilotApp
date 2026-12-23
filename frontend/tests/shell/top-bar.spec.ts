@@ -45,7 +45,7 @@ test.describe('The top bar', () => {
 });
 
 test.describe('The profile menu', () => {
-  test('opens from the avatar: the name, the theme, the UI’s size, Profile and Sign out', async ({ people, shell }) => {
+  test('opens from the avatar: the name, the theme, the UI’s size, Profile and Sign out', { tag: '@core' }, async ({ people, shell }) => {
     await people.signIn({ name: 'Ada Example' });
     await shell.open();
 

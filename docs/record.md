@@ -271,7 +271,8 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   `session`, `kind_code`, its Hold Kind (`week_halt`, `five_hour_halt`, `pause`, `store_update`,
   `outage`, `slot`, `queue`, `conversation`), `started_at`, and `ended_at`, none while it holds and
   never before its start (`ck_holds_period`). A Session has one open at a time
-  (`uq_holds_open_session_id`). Written by the server alone, and nothing it decides reads one
+  (`uq_holds_open_session_id`). Written by the server alone. A held start's open one decides
+  whether its environment is kept up for it, and nothing else is decided from one
   ([`sessions.md`](sessions.md#the-holds)).
 - `chats`: a project's chat, sharing its id with its Session, one of kind `chat` of the same project
   (`session_kind_code`, held `chat`): its kind, `definition` or `project`, and its close,
@@ -690,7 +691,7 @@ keeps the environment it was placed in by name.
 
 ## Changing the schema
 
-- **A change is a new revision.** Every green build of `main` deploys, and the `migrate` init
+- **A change is a new revision.** A green build of `main` deploys it, and the `migrate` init
   container applies the revisions ([`deployment.md`](deployment.md)), so a revision on `main` is
   never edited.
 - **The suite holds the models to the revisions.** Every test database is built by the revisions;
@@ -711,7 +712,8 @@ keeps the environment it was placed in by name.
 `cli load-test-data --yes-i-am-sure` recreates the dev database from the revisions and loads an
 invented record into it, `TestDataService.load_all()` in
 `backend/app/services/test_data_service.py`; it refuses to run on `STAGE=prd`, production's stage.
-Playwright's global setup builds its seed database with the same command, and each worker clones it.
+Playwright's global setup builds its seed database with the same command and analyses it
+(`ANALYZE`), and each worker clones it, PostgreSQL's statistics included.
 The documents, the record's writes and the plan go through the engine's own operations, so the seed
 is a record the engine could have produced, and its times are those of the run:
 

@@ -1,16 +1,15 @@
 """The fake collector served over real HTTP, as the backend's reads meet the
 real one."""
 
-import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 
 from pilot_collection.reading import ReadingSchema
-from werkzeug.serving import make_server
 from werkzeug.wrappers import Request, Response
 
 from app.services.fake_collector import FakeCollector
 from tests.support.publications import COLLECTOR_TOKEN
+from tests.support.serving import Serving
 
 WRITTEN_AT = datetime(2026, 11, 9, 9, 52, 7, 123456, tzinfo=UTC)
 """When `invented_reading`'s file was last written."""
@@ -57,12 +56,8 @@ class ServedFakeCollector(FakeCollector):
     def __init__(self) -> None:
         super().__init__(COLLECTOR_TOKEN)
         self.on_ask: Callable[[], None] | None = None
-        self._server = make_server("127.0.0.1", 0, self, threaded=True)
-        self.url = f"http://127.0.0.1:{self._server.server_port}"
-        self._thread = threading.Thread(
-            target=self._server.serve_forever, name="fake-collector", daemon=True
-        )
-        self._thread.start()
+        self._serving = Serving(self)
+        self.url = self._serving.url
 
     def _reading(
         self, request: Request, session_id: str, agent_id: str | None
@@ -72,6 +67,4 @@ class ServedFakeCollector(FakeCollector):
         return super()._reading(request, session_id, agent_id)
 
     def close(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
+        self._serving.close()

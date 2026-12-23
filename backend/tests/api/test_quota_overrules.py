@@ -1,5 +1,6 @@
 """/api/quota-overrules: a person's overrule of the week's usage halt, the gold
-bar's button (F135.2; DB Quota Overrule)."""
+bar's button, and one made ahead of it and taken back, the usage ring's popover's
+(F135.2, F135.11; DB Quota Overrule)."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -7,9 +8,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from dependency_injector import providers
 from flask.testing import FlaskClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import UsageReading, User, WindowShare
+from app.models import QuotaOverrule, UsageReading, User, WindowShare
 from app.models.reference import UsageWindow
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnectionManager
@@ -50,13 +52,18 @@ def _sign_in(
 
 
 class _Watcher:
-    """The usage watcher, as a made overrule calls it once committed."""
+    """The usage watcher, as an overrule made or taken back calls it once
+    committed."""
 
     def __init__(self) -> None:
         self.overruled_calls = 0
+        self.preapproved_calls = 0
 
     def overruled(self) -> None:
         self.overruled_calls += 1
+
+    def preapproved(self) -> None:
+        self.preapproved_calls += 1
 
 
 class _Gate:
@@ -274,3 +281,144 @@ class TestMakeQuotaOverrule:
         response = oidc_client.post(OVERRULES, json={"kind": "allowance"})
 
         assert response.status_code == 401
+
+
+class TestMakeQuotaOverruleAhead:
+    @pytest.mark.parametrize(
+        ("kind", "target"), [("allowance", 0.95), ("run_out", None)]
+    )
+    def test_it_is_made_for_the_halt_it_names_and_waits(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+        kind: str,
+        target: float | None,
+    ) -> None:
+        _week(session, 0.37)
+        _sign_in(client)
+
+        response = client.post(OVERRULES, json={"kind": kind, "ahead_of": 0.9})
+
+        assert response.status_code == 201
+        body = response.get_json()
+        assert body == {
+            "id": body["id"],
+            "kind": kind,
+            "target": target,
+            "made_at": body["made_at"],
+        }
+        assert session.get_one(QuotaOverrule, body["id"]).took_hold_at is None
+        assert (watcher.overruled_calls, watcher.preapproved_calls) == (0, 1)
+
+    @pytest.mark.parametrize(
+        ("week", "ahead_of", "cause"),
+        [
+            (0.91, 0.9, "the week's halt holds"),
+            (0.37, 0.95, "the week's next halt is at 90%, not at 95%"),
+        ],
+        ids=["the-halt-came", "the-halt-moved"],
+    )
+    def test_one_that_no_longer_fits_is_a_conflict(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+        week: float,
+        ahead_of: float,
+        cause: str,
+    ) -> None:
+        _week(session, week)
+        _sign_in(client)
+
+        response = client.post(
+            OVERRULES, json={"kind": "allowance", "ahead_of": ahead_of}
+        )
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            f"Cannot pre-approve the week's allowance because {cause}"
+        )
+        assert watcher.preapproved_calls == 0
+
+    def test_a_halt_that_is_no_share_is_a_bad_request(
+        self, client: FlaskClient, person: User, watcher: _Watcher
+    ) -> None:
+        _sign_in(client)
+
+        response = client.post(
+            OVERRULES, json={"kind": "allowance", "ahead_of": "the next one"}
+        )
+
+        assert response.status_code == 400
+
+
+class TestTakeBackQuotaOverrule:
+    def _given(self, client: FlaskClient) -> str:
+        """The path of an overrule made ahead of the halt at the first limit."""
+        response = client.post(OVERRULES, json={"kind": "run_out", "ahead_of": 0.9})
+        assert response.status_code == 201
+        return f"{OVERRULES}/{response.get_json()['id']}/take-back"
+
+    def test_the_one_that_waits_is_taken_back_once(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+    ) -> None:
+        _week(session, 0.37)
+        _sign_in(client)
+        path = self._given(client)
+
+        response = client.post(path)
+
+        assert (response.status_code, response.data) == (204, b"")
+        (taken,) = session.scalars(select(QuotaOverrule))
+        assert taken.took_hold_at is None and taken.ended_at is not None
+        assert watcher.preapproved_calls == 2
+
+        again = client.post(path)
+
+        assert again.status_code == 409
+        assert again.get_json()["error"] == (
+            "Cannot take back the pre-approval because it waits no longer"
+        )
+
+    def test_one_that_took_hold_is_a_conflict(
+        self,
+        client: FlaskClient,
+        session: Session,
+        person: User,
+        watcher: _Watcher,
+    ) -> None:
+        _week(session, 0.37)
+        _sign_in(client)
+        path = self._given(client)
+        _week(session, 0.9)
+
+        response = client.post(path)
+
+        assert response.status_code == 409
+        assert response.get_json()["error"] == (
+            "Cannot take back the pre-approval because it has taken hold"
+        )
+
+    def test_an_id_of_none_is_not_found(
+        self, client: FlaskClient, person: User, watcher: _Watcher
+    ) -> None:
+        _sign_in(client)
+
+        assert client.post(f"{OVERRULES}/4040/take-back").status_code == 404
+
+    def test_without_editor_it_is_refused(self, client: FlaskClient) -> None:
+        _sign_in(client, subject="someone", roles=())
+
+        assert client.post(f"{OVERRULES}/1/take-back").status_code == 403
+
+    def test_without_a_token_it_is_unauthenticated(
+        self, oidc_client: FlaskClient
+    ) -> None:
+        assert oidc_client.post(f"{OVERRULES}/1/take-back").status_code == 401

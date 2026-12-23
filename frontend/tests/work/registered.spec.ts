@@ -139,7 +139,7 @@ async function continued(projects: Projects, project: string, continuation: stri
 }
 
 test.describe('A registered document', () => {
-  test('is Pilot’s line until its run’s end reads it and the pass after it ends: its file’s name opening nothing, “Awaiting the run” going to the work item, no pulse and no Open, its link icon and Discuss under the mouse as a done line’s, and in the overlay the strip saying nothing of it has been read yet, with no Stop and no close; then its text’s title opening the document, Open under the mouse, and “Pre-ruling” pulsing, opening the pass’s session log, the pass no line of its own and no job’s button beside it; then its kind’s icon on a published card, the ended pass’s mark in its head, live', async ({
+  test('is Pilot’s line until its run’s end reads it and the pass after it ends: its file’s name opening nothing, “Awaiting the run” going to the work item, no pulse and no Open, its link icon and Discuss under the mouse as a done line’s, and in the overlay the strip saying nothing of it has been read yet, with no Stop and no close; then its text’s title opening the document, Open under the mouse, and “Pre-ruling” pulsing, opening the pass’s session log, the pass no line of its own and no job’s button beside it; then its kind’s icon on a published card, the ended pass’s mark in its head, live', { tag: '@core' }, async ({
     people,
     projects,
     controller,

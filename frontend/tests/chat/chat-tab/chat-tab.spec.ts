@@ -148,7 +148,7 @@ test.describe('The Chat tab', () => {
     expect((await chats.list(project)).unread).toBe(false);
   });
 
-  test('streams a chat that opens while it shows: the person’s message on the right under the day, the server’s lines in the cue alone, the phantom, then the reply bare in the column over its time and Pilot’s avatar', async ({
+  test('streams a chat that opens while it shows: the person’s message on the right under the day, the server’s lines in the cue alone, the phantom, then the reply bare in the column over its time and Pilot’s avatar', { tag: '@core' }, async ({
     people,
     projects,
     controller,

@@ -154,7 +154,7 @@ test.describe('A confirmation', () => {
     await expect(timeline.item(bare).confirm.details).toHaveCount(0);
   });
 
-  test('chooses Yes on its button, a soft one then, and saves it on Send, reading Yes in its block, not boxed, while it saves, Yes and No standing disabled, and its line leads with a check in the primary', async ({
+  test('chooses Yes on its button, a soft one then, and saves it on Send, reading Yes in its block, not boxed, while it saves, Yes and No standing disabled, and its line leads with a check in the primary', { tag: '@core' }, async ({
     page,
     people,
     projects,

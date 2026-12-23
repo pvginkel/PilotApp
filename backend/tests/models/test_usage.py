@@ -4,11 +4,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session as DbSession
 
 from app.models import QuotaWeek, UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from tests.support.database import violated_constraint
+from tests.support.usage_answers import usage_answer
 
 TAKEN_AT = datetime(2026, 10, 8, 23, 50, tzinfo=UTC)
 WEEK_RESETS_AT = datetime(2026, 10, 9, 7, tzinfo=UTC)
@@ -47,6 +49,42 @@ class TestUsageReading:
             select(WindowShare.window_code).where(WindowShare.reading_id == reading.id)
         ).all()
         assert sorted(windows) == [UsageWindow.FIVE_HOUR, UsageWindow.SEVEN_DAY]
+
+    def test_a_reading_keeps_the_answer_whole_and_a_loaded_row_leaves_it_out(
+        self, session: DbSession
+    ) -> None:
+        reading = UsageReading(
+            taken_at=TAKEN_AT, received_at=TAKEN_AT, stale=False, answer=usage_answer()
+        )
+        session.add(reading)
+        session.flush()
+        session.expire(reading)
+
+        assert reading.taken_at == TAKEN_AT
+        with pytest.raises(InvalidRequestError):
+            _ = reading.answer
+        assert (
+            session.scalar(
+                select(UsageReading.answer).where(UsageReading.id == reading.id)
+            )
+            == usage_answer()
+        )
+
+    def test_a_reading_of_no_figures_yet_has_an_answer(
+        self, session: DbSession
+    ) -> None:
+        session.add(
+            UsageReading(
+                taken_at=None, received_at=TAKEN_AT, stale=True, answer=usage_answer()
+            )
+        )
+        session.flush()
+        # `None` is no answer, and never the JSON `null`.
+        session.add(
+            UsageReading(taken_at=None, received_at=TAKEN_AT, stale=True, answer=None)
+        )
+
+        assert violated_constraint(session) == "ck_usage_readings_taken_at_or_answer"
 
     def test_a_share_may_pass_one_and_keeps_its_figure_exactly(
         self, session: DbSession

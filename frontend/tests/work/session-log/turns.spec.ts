@@ -39,7 +39,7 @@ const NOTES_PATH = '/work/Example/camp-notes.txt';
 const ROUTE_PATH = '/work/Example/route.txt';
 
 test.describe('A work item’s session log', () => {
-  test('opened from a running item shows its head, then streams its records as the chat renders a reply — the cue, a run of calls, a sub-agent’s card, the phantom — to the turn’s end', async ({
+  test('opened from a running item shows its head, then streams its records as the chat renders a reply — the cue, a run of calls, a sub-agent’s card, the phantom — to the turn’s end', { tag: '@core' }, async ({
     page,
     people,
     projects,

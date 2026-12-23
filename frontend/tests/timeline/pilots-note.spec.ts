@@ -43,7 +43,7 @@ const SITE = 'The campsite has moved its gate to the east road since the writer 
 const classesOf = (within: Locator) => within.locator('> *').evaluateAll((parts) => parts.map((part) => part.className));
 
 test.describe('Pilot’s note on a block', () => {
-  test('stands inside a block of a document that is the person’s, between its head and its controls: its triangle saying it is Pilot’s, its text, the answer it suggests and the note beside it; the head, the segment and the option’s Recommended as they were', async ({
+  test('stands inside a block of a document that is the person’s, between its head and its controls: its triangle saying it is Pilot’s, its text, the answer it suggests and the note beside it; the head, the segment and the option’s Recommended as they were', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

@@ -1,9 +1,9 @@
 """The fan-out of an event that concerns every person, and of a project's,
 which concerns every service user too (SSE-2): each names its users by their
 subjects. The other events every person hears, `fleet_changed`,
-`conditions_changed`, `standalone_chat_changed`, `collection_changed` and
-`environment_start_ended`, are told without the service users. Read off test
-connections' queues."""
+`conditions_changed`, `usage_changed`, `standalone_chat_changed`,
+`collection_changed` and `environment_start_ended`, are told without the service
+users. Read off test connections' queues."""
 
 import json
 from collections.abc import Iterator

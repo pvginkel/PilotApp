@@ -1,6 +1,5 @@
 """The fake push service mounted under /api/testing/push-service (TEST-1)."""
 
-import threading
 from collections.abc import Generator
 from datetime import UTC, datetime
 
@@ -8,7 +7,6 @@ import pytest
 from dependency_injector import providers
 from flask import Flask
 from sqlalchemy.orm import Session
-from werkzeug.serving import make_server
 
 from app.app_config import AppSettings
 from app.config import Settings, Stage
@@ -17,6 +15,7 @@ from app.services.fake_push_service import FakePush, FakePushService
 from app.services.push_subscription_service import PushSubscriptionService
 from app.services.web_push import Push, Standing, VapidKey, WebPushService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
+from tests.support.serving import Serving
 
 PREFIX = "/api/testing/push-service"
 
@@ -32,15 +31,11 @@ def mounted(app: Flask) -> FakePushService:
 @pytest.fixture
 def backend_url(app: Flask, mounted: FakePushService) -> Generator[str]:
     """The session's app served over HTTP, as Playwright's backend is."""
-    server = make_server("127.0.0.1", 0, app, threaded=True)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    serving = Serving(app)
     try:
-        yield f"http://127.0.0.1:{server.server_port}"
+        yield serving.url
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+        serving.close()
 
 
 class TestTestingPushServiceApi:

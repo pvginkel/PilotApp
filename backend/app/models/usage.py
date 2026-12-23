@@ -3,6 +3,7 @@ usage as KubeCoder's controller served it and Pilot received it. And Quota Week
 (DB Usage; decision 79.26): the seven-day windows those readings name."""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -15,7 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import ExcludeConstraint
+from sqlalchemy.dialects.postgresql import JSONB, ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.extensions import db
@@ -23,16 +24,33 @@ from app.models.reference import USAGE_WINDOW, UsageWindow
 
 
 class UsageReading(db.Model):  # type: ignore[name-defined]
-    """One reading received with figures; a stale one keeps the `taken_at` and
-    the figures of the poll's last answer (DB assertion 274). Written once,
-    never changed; the latest by `id` is the one the halts read."""
+    """One reading received with figures, the usage endpoint's answer or both;
+    a stale one keeps the `taken_at` and the figures of the last answer the
+    controller could read (DB assertion 274). Written once, never changed; the
+    latest by `id` that carries figures, a Window Share or two, is the one the
+    halts read.
+
+    `taken_at` is null while the controller has read no figures since its
+    start, and `answer` where none came. `answer` is the endpoint's whole, and
+    holds what the subscription spends: no log line, error or metric shows any
+    of it. Loading a row leaves it out: a read names the column.
+    """
 
     __tablename__ = "usage_readings"
+    __table_args__ = (
+        CheckConstraint(
+            "taken_at IS NOT NULL OR answer IS NOT NULL",
+            name="ck_usage_readings_taken_at_or_answer",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     stale: Mapped[bool] = mapped_column(Boolean)
+    answer: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True, deferred_raiseload=True
+    )
 
 
 class WindowShare(db.Model):  # type: ignore[name-defined]

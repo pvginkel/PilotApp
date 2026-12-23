@@ -21,16 +21,17 @@ this order before anything is read:
 | `X-Pilot-Environment: <id>`, the store's KubeCoder id: the store the record names, else the setting `STORE_ENVIRONMENT_ID` ([`controller.md`](controller.md#the-store)) | `403`, and every call while Pilot has no store |
 | `X-Pilot-Sync-Protocol: <version>` | `426` with `{"min", "max"}`, the versions the server serves, for a version outside them, a value that is not decimal digits, or none |
 
-A call past the bearer takes the store's turn before the gate reads the store, an advisory lock
-held shared to the call's commit, which the store's switch takes alone, so that a call from the store
-a switch replaces either commits first or reads the new store and is refused
+A call past the bearer takes the store's turn before the gate reads the store, an advisory lock held
+shared to the call's commit, which the store's switch takes alone, so that a call from the store a
+switch replaces either commits first or reads the new store and is refused
 ([`store-update.md`](store-update.md#the-switch)). A call the gate refuses touches nothing. One it
-lets through makes the store's Environment row when there is none. While a controller is configured ([`controller.md`](controller.md)), the row is the
-controller's report of the store (`EnvironmentService.ensure_environment`), so its name and its
-exemption, PilotProjects' `capacityExempt`, are the fleet's from the row's first moment: the start
-job can start the store, and the claim's stop never stops it. While that row is still to be
-made, a call is answered `502`, and makes none, when the controller does not report the store or
-cannot be reached. With no controller, the row is named by the store's id and not exempt.
+lets through makes the store's Environment row when there is none. While a controller is configured
+([`controller.md`](controller.md)), the row is the controller's report of the store
+(`EnvironmentService.ensure_environment`), so its name and its exemption, PilotProjects'
+`capacityExempt`, are the fleet's from the row's first moment, and the start job can start the
+store. While that row is still to be made, a call is answered `502`, and makes none, when the
+controller does not report the store or cannot be reached. With no controller, the row is named by
+the store's id and not exempt.
 
 **The protocol version.** The server serves `SYNC_PROTOCOL_MIN` to `SYNC_PROTOCOL_MAX`
 (`backend/app/services/sync_service.py`), both 2, and `pilot-sync` speaks `protocol.Version`, 2. A
@@ -80,7 +81,7 @@ is not 64 lowercase hex digits included, is a `400`.
 - `change`, `{"path", "hash"}`: a path's tree hash moved, sent once the transaction that moved it
   has committed (the bus's `TreeHashMoved`, [`engine.md`](engine.md)).
 - `manifest`, `{}`: the set of syncing projects or their folders changed (the bus's
-  `ManifestChanged`): a draft started from the plus, a project created, its folder moving from
+  `ManifestChanged`): a draft started from New project, a project created, its folder moving from
   `draft-<number>` to its slug, a project archived or brought back ([`projects.md`](projects.md)),
   and the testing endpoint below. A move is no move to the sidecar: the reconcile deletes the old
   folder's paths, which the manifest no longer lists, and writes the new one's (below).
@@ -343,8 +344,8 @@ races its ingest. It exits 0 done and 2 refused, with nothing written
 `sidecar/Dockerfile` builds `pilot-sync` static (`CGO_ENABLED=0`) on the Go toolchain image the
 tests run on, into `scratch` with the CA bundle and `/pilot-sync` as its entrypoint. It sets no
 user: the pod's security context gives it the environment's uid, so what it writes the agent can
-edit. `kaniko --no-push --context sidecar` builds it here; every green build of `main` pushes it
-([`deployment.md`](deployment.md)).
+edit. `kaniko --no-push --context sidecar` builds it here, and `PilotApp/Build-Main` pushes it
+([`deployment.md`](deployment.md#the-build)).
 
 ## In the store
 

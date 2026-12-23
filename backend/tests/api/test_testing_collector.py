@@ -2,14 +2,12 @@
 backend whose COLLECTOR_URL is its own mount reads a conversation's reading
 from it, with no process added."""
 
-import threading
 import uuid
 from collections.abc import Generator
 
 import pytest
 from dependency_injector import providers
 from flask import Flask
-from werkzeug.serving import make_server
 
 from app.config import Settings, Stage
 from app.dashboard.readings import Gone, ReadingsService, Served
@@ -17,6 +15,7 @@ from app.models import Transcript
 from app.services.fake_collector import FakeCollector
 from tests.support.fake_collector import invented_reading
 from tests.support.publications import COLLECTOR_TOKEN
+from tests.support.serving import Serving
 
 PREFIX = "/api/testing/collector"
 MAIN = "4f1c9e2a-7b3d-4a68-9c05-e1d2b3a4f567"
@@ -33,15 +32,11 @@ def mounted(app: Flask) -> FakeCollector:
 @pytest.fixture
 def backend_url(app: Flask, mounted: FakeCollector) -> Generator[str]:
     """The session's app served over HTTP, as Playwright's backend is."""
-    server = make_server("127.0.0.1", 0, app, threaded=True)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    serving = Serving(app)
     try:
-        yield f"http://127.0.0.1:{server.server_port}"
+        yield serving.url
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+        serving.close()
 
 
 class TestTestingCollectorApi:

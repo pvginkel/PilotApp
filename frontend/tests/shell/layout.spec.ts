@@ -115,7 +115,7 @@ test.describe('The frame off a phone', () => {
 test.describe('The frame at the narrow width', () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
-  test('stands the top bar over the centre, the drawer’s toggle its first part in the bar’s white; the drawer opens from it under the top bar, with no head, behind its scrim, which closes it; at 1200 px the side column stands again', async ({
+  test('stands the top bar over the centre, the drawer’s toggle its first part in the bar’s white; the drawer opens from it under the top bar, with no head, behind its scrim, which closes it; at 1200 px the side column stands again', { tag: '@core' }, async ({
     page,
     people,
     shell,

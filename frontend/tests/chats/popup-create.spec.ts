@@ -293,7 +293,7 @@ test.describe("The popup's Create", () => {
     expect(sent).toEqual([]);
   });
 
-  test('Create makes an environment no client manages: the view back on the default list, the new environment arriving as KubeCoder reports it, scrolled into view', async ({
+  test('Create makes an environment no client manages: the view back on the default list, the new environment arriving as KubeCoder reports it, scrolled into view', { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,

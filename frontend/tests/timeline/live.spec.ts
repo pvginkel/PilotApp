@@ -45,7 +45,7 @@ function readsOf(page: Page): Map<string, number> {
 }
 
 test.describe('Live updates', () => {
-  test('an answer and an item from elsewhere reach the open timeline and the tab’s badge without a reload', async ({
+  test('an answer and an item from elsewhere reach the open timeline and the tab’s badge without a reload', { tag: '@core' }, async ({
     people,
     projects,
     projectList,

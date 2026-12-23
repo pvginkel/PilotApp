@@ -333,11 +333,12 @@ and a draft alike, or moved 16px by an arrow key while the divider has the focus
 panel, in pixels, 420 until dragged, and one for every draft's, as a share of the window, half until
 dragged, so that it stays half on another screen; dragging one leaves the other (`panelWidths`,
 D148). Whatever is kept, the panel stands at least 320px wide and leaves at least 440px to its left,
-for the timeline's column, a draft's chat or the tab showing; a width held in for want of room stays
-kept as it was. The divider sets `--panel` on the project's page (`.project`), which the panel's
+for the timeline's column, a draft's chat or the tab showing, wherever the page holds both; on a
+page under 760px wide, as the narrow width's is from 744px, it stands at its 320px and leaves the
+rest, its widest never under its least. A width held in for want of room stays kept as it was. The divider sets `--panel` on the project's page (`.project`), which the panel's
 width reads.
 
-**A phone**, 900px and below, has no panel beside the timeline: its Chat, Documents and Draft
+**A phone** ([`ui.md`](ui.md#the-shell)) has no panel beside the timeline: its Chat, Documents and Draft
 tabs are among the tabs at the bottom, each between the head and the tabs, drawn without the panel's head
 (`PhonePanel`), and neither the tab kept per project nor the width is read or written there
 ([`projects.md`](projects.md)).
@@ -363,7 +364,8 @@ environment in the draft reads as plain words.
 ### The Documents tab
 
 `documents-tab.tsx`, from the project's timeline and its project document, read as one
-(`usePanelDocuments`):
+(`usePanelDocuments`), under the find field at its top, "Find a document" (`panel.documents.find`,
+[`ui.md`](ui.md#the-shared-pieces)):
 
 - **The project document** first: its title, the text's, else, and until it is read, "Project
   document", over "Project document".
@@ -385,10 +387,21 @@ two headings stand with nothing under them, and while either's latest read faile
 did not load." stands in their place, under the journal's row. The tab's count is the
 attachments and the documents, the project document left out, and stands only once both are read.
 
+**The find field** filters every row as it is typed, case-blind, on its title and the line under
+it, the stamp left out: the project document, the handbook and the journal on their title and
+their kind; a batch of one on its title and its item's; a file of a batch on its title and its file
+name, or on its folder's row, whose title and item find the whole batch, a batch found by some of
+its files keeping its folder's row with those files alone under it; a document on its title and its
+state. While it has text a list with no match goes, its heading with it, and where nothing in the
+tab matches, "No document matches “<text>”" (`panel.documents.none`); Esc clears it. The lists
+drawn again as they are read leave the field as it stands, its focus and its caret kept.
+
 A draft's Documents tab lists the attachments alone, what Pilot attached so far in its definition
 chat, hung on nothing (`unhung_attachments`, [`timeline.md`](timeline.md)), a row's line its stamp:
 its project document is its Draft tab, and it has no timeline. With none: "None yet. Pilot attaches
-here what you point it at in the chat: a card, a handover, a design."
+here what you point it at in the chat: a card, a handover, a design." A draft's tab has the find
+field too, and so has a new project's before its draft exists, so that the tab's top stays put
+across the first message.
 
 ## Addresses
 
@@ -458,7 +471,8 @@ question, `overlay.cancel-ask`, read through `askOf`), pinned in `tests/work/reg
 `docTabs` fixture
 (`doc-tabs-page.ts`) the tab line (`first`, `document(id)`, `attachment(id)`, `tab(key)`, `closeAll`,
 `keys()`), a spec closing a document's tab by `docTabs.document(id).close`; the `panel` fixture
-(`panel-page.ts`) reads the panel, its Documents tab with the handbook's and the journal's rows
+(`panel-page.ts`) reads the panel, its Documents tab with its find field and its line (`find`,
+`none`, pinned in `tests/projects/documents-find.spec.ts`) and the handbook's and the journal's rows
 (`handbook`, `journal`), a draft's
 Draft tab (`draft`, `draftBlock(id)`) and the divider (`divider`, `drag(by, along?)`, `width()`),
 and the `chat` fixture its Chat tab ([`chats.md`](chats.md)). On the default 1280px viewport the

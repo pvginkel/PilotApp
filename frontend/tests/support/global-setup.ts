@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FullConfig } from '@playwright/test';
 import { loadAppGlobalSetup } from './global-setup-extensions';
-import { databaseUrl, openRun, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
+import { analyzeSeed, databaseUrl, openRun, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
 
 async function globalSetup(config: FullConfig) {
   // External services mode has been removed. All tests now use per-worker managed services.
@@ -59,6 +59,8 @@ async function initializeSeedDatabase(): Promise<void> {
     cwd: backendRoot,
     env: { DATABASE_URL: databaseUrl(seed) },
   });
+  // Before any clone, which takes the seed's statistics along.
+  await analyzeSeed(prefix);
 
   console.log(`🗃️  Seeded Playwright database: ${seed}`);
 }

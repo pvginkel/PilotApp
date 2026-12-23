@@ -5,9 +5,11 @@ and `create-service-user` makes a service user's row (DB 338)."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from dependency_injector import providers
 from flask import Flask
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,10 +20,14 @@ from app.models import Item, Project, StoreUpdate, User, Work
 from app.models.reference import ProjectState, StoreUpdateAct, UserKind
 from app.service_user_cli import create_service_user, handle_create_service_user
 from app.services.container import ServiceContainer
+from app.services.controller_client import ControllerClient
 from app.services.environment_service import GONE
+from app.services.health_service import HealthService
 from app.services.store_update_service import unlifted, utc_time
 from app.store_update_cli import POLL_SECONDS, handle_update_store, update_store
 from tests.support.environments import names_the_store, store_environment
+from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.store_updates import stopped_job
 
 URI = "postgresql+psycopg://pilot:s3cret-password@db.test/pilot?sslmode=prefer"
@@ -170,6 +176,62 @@ def _created(db: Session) -> Step:
     return record
 
 
+REFLOG = "/work/PilotProjects/.git/logs/HEAD"
+"""The reflog of the store's checkout of PilotProjects."""
+
+CLONED = "3f9c1e07b2d84a65c0e7f1a9d3b6528e4c7a0f1d"
+"""The commit the store's checkout was cloned at."""
+
+LATER = "a41d7be95c02f6833e19d4b0c8576fa2e1d93b60"
+"""A commit the store's checkout moved to after its clone."""
+
+
+def _reflog(*commits: str) -> bytes:
+    """A checkout's reflog: its clone at the first of `commits`, then a commit
+    made there for each other."""
+    lines, before = [], "0" * 40
+    for commit in commits:
+        act = "commit: Tidy the map" if lines else "clone: from https://git.example/P"
+        lines.append(f"{before} {commit} Ada Example <ada@x> 1791871331 +0000\t{act}\n")
+        before = commit
+    return "".join(lines).encode()
+
+
+@pytest.fixture
+def checkout(
+    container: ServiceContainer,
+    fake_controller: ServedFakeController,
+    controller_client: ControllerClient,
+) -> ServedFakeController:
+    """The controller the command's settings name, with the store on it, its
+    checkout as a clone of PilotProjects leaves it."""
+    settings = container.app_config().model_copy(
+        update={"controller_url": fake_controller.url}
+    )
+    container.app_config.override(providers.Object(settings))
+    fake_controller.add_environment(STORE_ENVIRONMENT_ID, status="running")
+    fake_controller.put_file(STORE_ENVIRONMENT_ID, REFLOG, _reflog(CLONED))
+    return fake_controller
+
+
+def _tree_written(db: Session, act: StoreUpdateAct) -> StoreUpdate:
+    """An update of the act `act` whose tree is written down, not yet lifted."""
+    update = StoreUpdate(
+        act_code=act, made_at=AT, reconciled_at=AT + timedelta(seconds=79)
+    )
+    db.add(update)
+    db.flush()
+    return update
+
+
+def _tree_lines(out: str) -> list[str]:
+    """What the command printed of the tree written down."""
+    return [line for line in out.splitlines() if "tree written down" in line]
+
+
+TREE = "The store's tree written down again at 2026-10-13 06:03:30 UTC"
+
+
 class TestUpdateStore:
     def test_without_waiting_it_sets_the_hold_and_returns(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]
@@ -245,6 +307,182 @@ class TestUpdateStore:
             "The store's tree written down again at 2026-10-13 06:04:41 UTC.\n"
             "Lifted at 2026-10-13 06:04:42 UTC: Pilot's chats and jobs go on.\n"
         )
+
+    def test_the_tree_of_a_reset_names_the_commit_the_store_was_cloned_at(
+        self,
+        cli_app: App,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Read once, as the line prints: a move of the checkout between two
+        polls neither prints the line again nor changes it."""
+        store_environment(session)
+
+        def moved(update: StoreUpdate) -> None:
+            checkout.put_file(STORE_ENVIRONMENT_ID, REFLOG, _reflog(CLONED, LATER))
+
+        server = _Server(
+            session,
+            _set(stopped_at=AT, acted_at=AT + timedelta(seconds=48)),
+            _set(reconciled_at=AT + timedelta(seconds=79)),
+            moved,
+            _set(lifted_at=AT + timedelta(seconds=80)),
+        )
+
+        handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
+
+        assert capsys.readouterr().out.splitlines()[2:] == [
+            "The store reset and running again at 2026-10-13 06:02:59 UTC.",
+            f"{TREE}, on PilotProjects {CLONED}.",
+            "Lifted at 2026-10-13 06:03:31 UTC: Pilot's chats and jobs go on.",
+        ]
+
+    def test_the_tree_of_a_create_names_the_commit_of_the_store_it_made(
+        self,
+        cli_app: App,
+        container: ServiceContainer,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Never of the one it replaced, which stands on a commit of its own."""
+        names_the_store(container, STORE_ENVIRONMENT_ID)
+        checkout.add_environment(CREATED, status="running")
+        checkout.put_file(CREATED, REFLOG, _reflog(LATER))
+        server = _Server(
+            session,
+            _set(stopped_at=AT),
+            _created(session),
+            _set(reconciled_at=AT + timedelta(seconds=79)),
+            _set(lifted_at=AT + timedelta(seconds=80)),
+        )
+
+        handle_update_store(cli_app, lift=False, wait=True, sleep=server.sleep)
+
+        update = session.scalars(select(StoreUpdate)).one()
+        assert update.act_code == StoreUpdateAct.CREATE
+        assert _tree_lines(capsys.readouterr().out) == [
+            f"{TREE}, on PilotProjects {LATER}."
+        ]
+
+    def test_the_lift_of_a_reset_names_where_its_checkout_stands_then(
+        self,
+        cli_app: App,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """The reflog's last line, its checkout moved since the clone."""
+        store_environment(session)
+        _tree_written(session, StoreUpdateAct.RESET)
+        checkout.put_file(STORE_ENVIRONMENT_ID, REFLOG, _reflog(CLONED, LATER))
+
+        handle_update_store(cli_app, lift=True, wait=False, sleep=_no_sleep)
+
+        assert _tree_lines(capsys.readouterr().out) == [
+            f"{TREE}, on PilotProjects {LATER}."
+        ]
+
+    def test_the_tree_of_a_restart_names_no_commit(
+        self,
+        cli_app: App,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        store_environment(session)
+        _tree_written(session, StoreUpdateAct.RESTART)
+
+        handle_update_store(cli_app, lift=True, wait=False, sleep=_no_sleep)
+
+        assert _tree_lines(capsys.readouterr().out) == [f"{TREE}."]
+
+    @pytest.mark.parametrize(
+        "fails",
+        [
+            pytest.param(lambda fake: fake.outage(), id="no answer"),
+            pytest.param(
+                lambda fake: fake.unreadable(STORE_ENVIRONMENT_ID), id="refused"
+            ),
+            pytest.param(
+                lambda fake: fake.remove_file(STORE_ENVIRONMENT_ID, REFLOG),
+                id="no reflog",
+            ),
+        ],
+    )
+    def test_a_commit_that_cannot_be_read_leaves_the_trees_line_without_it(
+        self,
+        cli_app: App,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+        fails: Callable[[ServedFakeController], None],
+    ) -> None:
+        store_environment(session)
+        _tree_written(session, StoreUpdateAct.RESET)
+        fails(checkout)
+        server = _Server(session, _set(lifted_at=AT + timedelta(seconds=80)))
+
+        handle_update_store(cli_app, lift=True, wait=True, sleep=server.sleep)
+
+        printed = capsys.readouterr().out
+        assert _tree_lines(printed) == [f"{TREE}."]
+        assert printed.splitlines()[-1] == (
+            "Lifted at 2026-10-13 06:03:31 UTC: Pilot's chats and jobs go on."
+        )
+
+    @pytest.mark.parametrize(
+        "reflog",
+        [
+            pytest.param(b"", id="empty"),
+            pytest.param(b"\xff\x00 not a reflog\n", id="no reflog's line"),
+            pytest.param(_reflog(CLONED[:12]), id="a short commit"),
+            pytest.param(_reflog(CLONED) + b"cut\n", id="its last line cut"),
+        ],
+    )
+    def test_a_reflog_that_names_no_commit_leaves_the_trees_line_without_it(
+        self,
+        cli_app: App,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+        reflog: bytes,
+    ) -> None:
+        store_environment(session)
+        _tree_written(session, StoreUpdateAct.RESET)
+        checkout.put_file(STORE_ENVIRONMENT_ID, REFLOG, reflog)
+
+        handle_update_store(cli_app, lift=True, wait=False, sleep=_no_sleep)
+
+        assert _tree_lines(capsys.readouterr().out) == [f"{TREE}."]
+
+    def test_a_ca_file_that_is_not_there_leaves_the_trees_line_without_it(
+        self,
+        cli_app: App,
+        container: ServiceContainer,
+        session: Session,
+        checkout: ServedFakeController,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        store_environment(session)
+        _tree_written(session, StoreUpdateAct.RESET)
+        client = ControllerClient(
+            base_url=checkout.url.replace("http://", "https://"),
+            token="a-token",
+            health_service=HealthService(
+                lifecycle_coordinator=container.lifecycle_coordinator(),
+                settings=container.config(),
+            ),
+            outage=container.controller_outage(),
+            ca_file=tmp_path / "ca.crt",
+        )
+        container.controller_client.override(providers.Object(client))
+
+        handle_update_store(cli_app, lift=True, wait=False, sleep=_no_sleep)
+
+        assert _tree_lines(capsys.readouterr().out) == [f"{TREE}."]
 
     def test_a_stages_first_create_replaces_none(
         self, cli_app: App, session: Session, capsys: pytest.CaptureFixture[str]

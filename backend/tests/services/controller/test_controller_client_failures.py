@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 from flask import Flask
-from werkzeug.serving import make_server
 
 from app.core_exceptions import ExternalServiceException
 from app.services.controller_client import ControllerClient
@@ -24,6 +23,7 @@ from app.services.controller_stream import SessionsFrame
 from app.services.health_service import CheckStatus, HealthService
 from tests.services.controller.support import ENV, _problem, _scripted
 from tests.support.fake_controller import FAKE_CONTROLLER_TOKEN, ServedFakeController
+from tests.support.serving import Serving
 from tests.support.tls import InventedCa, invent_ca
 
 
@@ -237,20 +237,14 @@ class TestControllerClient:
             return [b"{}"]
 
         outage = ControllerOutage()
-        server = make_server("127.0.0.1", 0, silent, threaded=True)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
+        serving = Serving(silent)
         try:
-            client = ControllerClient(
-                f"http://127.0.0.1:{server.server_port}", "t", health_service, outage
-            )
+            client = ControllerClient(serving.url, "t", health_service, outage)
             # The probe waits 2 s for its answer.
             with pytest.raises(ControllerUnreachable) as caught:
                 client.probe()
         finally:
-            server.shutdown()
-            server.server_close()
-            thread.join()
+            serving.close()
 
         assert "timed out" in caught.value.cause
         assert outage.holds

@@ -1,4 +1,4 @@
-"""The store's update, each phase written once and in order, through a roll, a cut and an outage. `TestSequence` runs the job from the row's commit on a database of its own, as the supervisor does, on the fake controller and the fake sidecar."""
+"""The store's update, each phase written once and in order, through two processes at once, a cut and an outage. `TestSequence` runs the job from the row's commit on a database of its own, as the supervisor does, on the fake controller and the fake sidecar."""
 
 import uuid
 from datetime import UTC, datetime
@@ -186,7 +186,7 @@ class TestSequence:
         supervise: Supervise,
         updater_log: LogWaiter,
     ) -> None:
-        """A roll: the old and the new backend each run the job."""
+        """Two backends at once (`docs/jobs.md`), each running the job."""
         container = committed_app.container
         _, starts, first = _built(container, supervise)
         _, _, second = _built(container, supervise)

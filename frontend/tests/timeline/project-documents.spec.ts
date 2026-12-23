@@ -51,7 +51,7 @@ async function batchOf(projects: Projects, projectId: string, attachmentId: stri
 }
 
 test.describe('The handbook', () => {
-  test('its row in the side panel’s Documents, by its title right under the project document, opens it at its address in its tab: rendered, read only, no foot', async ({
+  test('its row in the side panel’s Documents, by its title right under the project document, opens it at its address in its tab: rendered, read only, no foot', { tag: '@core' }, async ({
     page,
     people,
     projects,

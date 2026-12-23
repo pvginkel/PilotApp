@@ -45,7 +45,7 @@ function days(items: TimelineItem[]): string[] {
 }
 
 test.describe('The rows', () => {
-  test('are the items in their order, the opening first, under a divider for the day they were placed', async ({
+  test('are the items in their order, the opening first, under a divider for the day they were placed', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

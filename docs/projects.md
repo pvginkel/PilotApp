@@ -10,7 +10,7 @@ handbook, journal and project document, are [`documents.md`](documents.md)'s.
 On a phone a project's screen is its own: the head in one line, the tabs at the bottom and the views
 pushed over them (below).
 
-A project starts as a draft, from the plus beside the list's head. It takes shape in its definition
+A project starts as a draft, from New project in the list's head. It takes shape in its definition
 chat ([`chats.md`](chats.md)) and in its draft, `project.md`, in the side panel's Draft tab
 ([`documents.md`](documents.md)). Create project opens it, places its setup, Pilot's first
 background job ([`work.md`](work.md)), and pauses it, so that its work waits for a person's resume
@@ -29,7 +29,7 @@ projects too.
   the project is finished. `status` is below. `member` is whether the caller has an open membership,
   false before they have a handle. `progress` is `{done, total, in_progress}` over the plan's steps,
   removed steps not counted, `in_progress` the titles of the steps in progress in the plan's order.
-  `badge` is `{count, urgent}`: `count` the project's open items waiting on the caller, which are
+  `badge` is `{count, urgent, folded}`: `count` the project's open items waiting on the caller, which are
   its prose items but the opening, a notice only while it is urgent, and none that is Pilot's while
   its work on it is in flight, a registered document awaiting its read, under its pass or its
   clarification, or with every open block held ([`round-trip.md`](round-trip.md)); a work item
@@ -37,7 +37,9 @@ projects too.
   failed, a job of Pilot's own only until it is retried, and neither while its nudge is owed
   ([`usage.md`](usage.md)); never a wait nor a debrief's notice
   ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)), and never an item for another person (before the caller has a handle, every item for someone is another's); `urgent` whether one
-  of them is urgent.
+  of them is urgent; `folded` how many of them are folded on the timeline
+  ([`timeline.md`](timeline.md)). The three read one set, so an item Pilot is working on, a
+  document under its pass among them, neither counts nor tints until that work ends.
 - **`GET /api/projects/lookup?address=<address>`** answers `{id, address}`, the project an address
   names and the address its pages take now (`ProjectService.at_address`). An address that reads as
   an id is one; else a `draft-<number>` names the project by its `number`, which is never handed
@@ -322,10 +324,22 @@ that carries the auto pilot switch that Pilot finishes and archives the project 
 
 The side column (`project-column.tsx`), at the narrow width the drawer and on a phone the home
 ([`ui.md`](ui.md), below). Off a phone it stands at the width it shares with Chat's list, which
-Chat's divider sets and the browser keeps, 300px until set ([`chat-screen.md`](chat-screen.md#the-list)),
-one pane in the drawn scrollbar with 16px at its foot. Its head reads
-"Projects", at the base size, with the plus ("New project") and the overflow menu ("More"), which
-holds *Archived*, at its right, their icons 16px. The plus is a link to `/projects/draft-new`, a
+either list's divider sets and the browser keeps, 300px until set ([`chat-screen.md`](chat-screen.md#the-list)),
+one pane in the drawn scrollbar with 16px at its foot. **Its divider** (`ListDivider`,
+`shell.side.divider`, "The list’s width"), a drag line ([`ui.md`](ui.md#the-shared-pieces)) over the
+side column's right edge, sets that width, dragged or moved 16px a press by → and ← while it has
+the focus, → widening it, from 240px to half the window; while dragged it sets `--tabs` on `.app`,
+whose grid reads it, the page taking the width once the drag ends. The desk frame draws it while
+it has no drawer: the narrow width's drawer has none, and a phone none.
+
+**Its head** (`projects.head`), scrolling away with the tiles, is Chat's list's: the find field,
+"Find a project" (`projects.find`, [`ui.md`](ui.md#the-shared-pieces)), then New project
+(`projects.new`), an icon button of New chat's form, the project glyph with its plus at 18px. The
+field filters the person's projects and *Other projects* as it is typed, case-blind, on the name
+the tile shows, every group standing open while it has text, and "No project matches “<text>”"
+(`projects.none`) stands where none does; Esc clears it. Finished and Archived are out of its
+reach, and Finished's count reads the whole list. A press on *Other projects*' chevron while the
+field has text keeps the group open and remembers it closed. New project is a link to `/projects/draft-new`, a
 new project's definition chat with nothing behind it on the server (D174; `NewProject`,
 `new-project.tsx`): the draft's head, "New project" and its Draft chip, the chat's empty state and
 its composer, the focus in its field, and beside them the side panel's Draft and Documents, both
@@ -337,36 +351,55 @@ screen until the draft's chats are read and then on the draft's until its chat h
 the new project's composer, empty from the Send, waits until the route shows the draft's chats
 (below), and the page shows
 the draft at its address, `draft-<number>`, in the entry's place, the focus in its chat's field.
-The plus pressed while the page is on its way to that draft opens a new project afresh, its field
+New project pressed while the page is on its way to that draft opens a new project afresh, its field
 focused and taking words.
 
 - **The groups.** The person's projects, the unfinished ones they are a member of, stand under the
-  head with no group row; *Other projects* holds the unfinished rest, and *Finished* every finished
-  project, member or not. A group with no project is not drawn. *Other projects* and *Finished*
-  open and close on their chevrons and show their counts. The browser remembers each chevron as
-  last set, closed by default. Off a phone a group also stands open while the project on screen is
-  in it, until the person closes it.
-- **A tab** (`project-tab.tsx`) is a link to the project, on Chat's list's grid (below): its status
-  icon, then its name ("New project" for a draft without a title) and its ticket, on one line, the
-  name giving way to it, and its status line, at most two lines, ellipsized, its whole text
-  its tooltip: "Draft"; "Finished" and the day it finished; "Adopted" for an adopted project, which is
+  head with no group row; *Other projects* holds the unfinished rest. It is not drawn while it holds
+  no project; it opens and closes on its chevron and shows its count, 10px under the person's
+  projects with no rule over it. The browser remembers the chevron as last set, closed by default.
+  Off a phone it also stands open while the project on screen is in it, until the person closes it.
+- **Finished and Archived** are two rows at the list's foot, under *Other projects*
+  (`projects.foot`, `projects.row.finished` and `projects.row.archived`), with no rule over them:
+  each a tile's name in size and colour after Lucide's flag or archive at 15px, Finished with its
+  count while it has one, Archived with none. Each opens its view in the list's place (D012), off a
+  phone the column's own state, which the browser does not remember, under a back arrow ("Back to
+  the projects") and the view's name; on a phone a view of its own over the home and its head
+  (below). Finished's view holds every finished project, member or not, Archived's the archived
+  ones in the API's order, each under a find field of its own, "Find a project"
+  (`projects.<view>.find`), which filters it on the shown name as the head's does: "None yet" where
+  the view holds none, "No project matches “<text>”" where nothing matches. A finished project on
+  screen opens no view and marks no row.
+- **A tab** (`project-tab.tsx`) is a flat row, a link to the project, on Chat's list's grid (below):
+  its status icon, then its name ("New project" for a draft without a title) on one line, cut with an
+  ellipsis, its whole name its tooltip, and at the line's end its marks; under it its status line, a
+  step smaller, `--text-sm`, at most two lines, ellipsized, its whole text its tooltip: "Draft";
+  "Finished" and the day it finished; "Adopted" for an adopted project, which is
   listed with the archived ones; else every step in progress, in the
   plan's order, " · " between them, or with none in progress the step reading's "Not started", "N of
   M done" or "All steps done" (`projectStatusLine()`, D181). The step reading, `stepReading()` in
   `frontend/src/lib/utils/status-labels.ts`, is the head's step button's and a work item's progress
-  button's ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)): the first step in progress, ", …" after it while more are. The
-  tab's text links repos and environments ([`ui.md`](ui.md)) but no ticket id, its ticket, name and
-  status line alike, as a step button's name links none, so that a tap meant for the tab never opens
-  the tracker (D182); the plan popover's steps link theirs. While `badge.count` is above 0, the
-  status line ends in it, "N waiting on you" as its tooltip, orange while `badge.urgent`; a finished
-  tab's too.
+  button's ([`progress-and-debrief.md`](progress-and-debrief.md#its-progress)): the first step in progress, ", …" after it while more are. A tab
+  names no ticket. Its text links repos and environments ([`ui.md`](ui.md)) but no ticket id, its
+  name and status line alike, as a step button's name links none, so that a tap meant for the tab
+  never opens the tracker (D182); the plan popover's steps link theirs.
+- **Its marks** (`projects.tab.marks`), at the name line's end, each 1.2 times the name's size:
+  while `badge.count` is above 0 the badge, the count, "N waiting on you" its tooltip, then the
+  plan's donut (`StepRing`, `projects.tab.ring`), its steps done, in progress and the rest, but on
+  a draft or a plan with no steps, the badge first so that the donut keeps its place as the badge
+  comes and goes. Every tile takes them, a finished one's too. The badge is white on the primary's
+  strong blue, orange while `badge.urgent`, and a ring in that blue, its number blue on no fill,
+  urgent or not, while the only item it counts is folded on the timeline (`isRing()`, `src/hooks/use-projects.ts`,
+  `data-ring`), which the timeline's "N open above" mutes with ([`timeline.md`](timeline.md)). A
+  ring is not tinted, so it brings no amber dot ([`ui.md`](ui.md#the-shell)). A fold's
+  `project_changed` reads the list again, so the ring follows it live.
 - **The grid** is Chat's list's: a tile's status icon centred 21.5px in, on the column of a chat
-  row's status mark, on the name's first line however the name wraps, and the name and the status
+  row's status mark, on the name's line, and the name and the status
   line 34px in, where a chat's title starts; a draft's text, which has no icon, 34px in too, and a
-  finished tile's, which has none either, 21px in; the groups' chevrons centred 21.5px in and their
-  names 34px in.
-- **The status icon** (`status-icon.tsx`) stands before the name; the status line holds the step and
-  the badge. It shows where the project
+  finished tile's, which has none either, 21px in; *Other projects*' chevron and the foot rows'
+  icons centred 21.5px in and their names 34px in.
+- **The status icon** (`status-icon.tsx`) stands before the name; the status line holds the step
+  alone. It shows where the project
   has a `status`, its label in its tooltip: running, a filled dot, green and pulsing; waiting on you, a
   person; waiting on an event, an hourglass; done, a check in a circle; idle, a dashed circle;
   pausing and paused, the pause glyph, pausing pulsing. It is the pause: a click, a tap, Enter or
@@ -380,18 +413,14 @@ focused and taking words.
   switch's does; landed, the question drops, the focus back on the icon. The tab being a link, the
   icon is a `span role="button"` that keeps its press and its keys from the link. On an archived project it is the status alone, since the record
   refuses its pause and its resume.
-- **Archived** switches the column to the archived projects (D012): their tabs, flat, in the API's
-  order, or "None yet", under a back arrow ("Back to the projects") that returns to the list. Which
-  view shows is the column's own state, and the browser does not remember it. On a phone it is a
-  view of its own over the home and its head instead (below).
 
 A project has its own address, `/projects/<address>`: its slug once Create project has given it
 one, a draft's `draft-<number>` (D173). An address names its one project for good: a slug is set
 once, a draft's number is never handed out again, and no slug starts `draft-` or reads as an id.
 Its id opens it too, and so does a created project's `draft-<number>`, a link copied while it was
 a draft; there the project's own address takes their place in the entry once its head is read, the
-rest of the path and the entry's state kept, on the same screen. `/projects/draft-new` is the
-plus's, naming no project. The project's route resolves the address to the project's id
+rest of the path and the entry's state kept, on the same screen. `/projects/draft-new` is
+New project's, naming no project. The project's route resolves the address to the project's id
 (`useProjectIdAt`, `hooks/use-project-address.ts`): an id as it stands, else from the project
 lists' reads, else `GET /api/projects/lookup` (above), read once; each resolution is kept for the
 page's life. The API and what the browser keeps name the project by that id, every link by the
@@ -432,7 +461,8 @@ write committed, and whenever the event stream comes up ([`timeline.md`](timelin
 
 ## The head
 
-`project-head.tsx` draws the head off a phone in two rows: the name, its chip and the ticket and the
+`project-head.tsx` draws the head off a phone in two rows, 10px above and below its tallest part,
+its name at `--text-lg` as a phone's is: the name, its chip and the ticket and the
 repo, then the auto pilot switch; below them the unattended icon while it shows, the step button, the
 members, the plan's notes button and the project's menu. The two rows share one line. Nothing in it opens or closes the side panel,
 which stands open beside it: the chat is the panel's Chat tab, the documents, the handbook and the
@@ -579,7 +609,7 @@ It shows only once the project can be created: while the head's `create_refusal`
 there is nothing, and it is never shown disabled. It is a box with a border, as wide as what it
 holds and centred: the button, "Create project", its tooltip "Hand the project to Pilot: it sets it
 up and starts the plan", and the muted line "The project is ready to be created." at the small size,
-the button left of the line, and above it at 900px and below, as on a phone. Pressed, it asks first
+the button left of the line, and above it on a phone. Pressed, it asks first
 in the one question ([`ui.md`](ui.md#the-one-question)), its act *Create project* in the primary
 with Pilot's mark under the mouse, the button's tooltip its act's. The act makes the `opened`
 transition (above) and stays pending until the page's queries are read again, a press meanwhile
@@ -590,10 +620,10 @@ comes back as the request's error, the query client's toast.
 
 ## A project on a phone
 
-**The home** (`PhoneHome`, `components/projects/phone-home.tsx`) is the bare address at 900px and
-below: under the gold bar its head ([`ui.md`](ui.md)), and under it the project list as the side
-column has it, the plus and the menu at its head, each group closed until opened and no row marked
-as on screen; at its foot the home's tab line, Projects and Chat, whose Chat tab opens Chat's list
+**The home** (`PhoneHome`, `components/projects/phone-home.tsx`) is the bare address on a phone:
+under the gold bar its head ([`ui.md`](ui.md)), and under it the project list as the side
+column has it, the find field and New project at its head and Finished and Archived at its foot,
+*Other projects* closed until opened and no row marked as on screen; at its foot the home's tab line, Projects and Chat, whose Chat tab opens Chat's list
 over the home ([`chat-screen.md`](chat-screen.md#on-a-phone)). A row opens its project's Timeline over the home, never the tab it was left on. The
 home's entry lies under every other screen a phone shows (`use-phone-home.ts`): what opens from the
 home says so in its entry's state (`overHome`, `OVER_HOME`), and a screen's first entry that does
@@ -601,11 +631,14 @@ not — its address reached cold, a notification's link among them, a link from 
 window narrowed to a phone's width — has the home's entry put under it. Back from a project's
 Timeline, and the head's arrow from any tab of a project's, a draft's or a new project's, and alone
 on the profile page, show the home, never the project before; a draft made from a new project keeps
-its place over the home. A reload keeps where you were. Archived, from the list head's menu, is a
-view of its own over the home and its head, an entry of its own (`homeView: 'archived'`); its arrow
-back, Esc and Back take it off. A home row's status icon pauses and resumes as the list's does.
+its place over the home. A reload keeps where you were. Finished and Archived, from their rows at the
+list's foot, are each a view of their own over the home and its head, an entry of its own
+(`homeView`, `finished` or `archived`), so that Back from a project opened there shows it again:
+the view's name in its head after its arrow back, which is no arrow to the home and carries no
+amber dot, and its find field the first row of the list under it; its arrow back, Esc outside the
+field and Back take it off, and Esc in the field clears its text alone. A home row's status icon pauses and resumes as the list's does.
 
-At 900px and below, a project's screen is `PhoneProject` (`components/projects/phone-project.tsx`):
+On a phone, a project's screen is `PhoneProject` (`components/projects/phone-project.tsx`):
 the head in one line (above), the tab showing, and under it the tabs at the bottom: Timeline, Chat,
 Plan and Documents for a project (`PROJECT_TABS`, `hooks/use-phone-tab.ts`), and for a draft its
 Chat, the definition chat in the timeline's place with Create project at its end, then Draft and
@@ -671,7 +704,7 @@ open project, "Reopen the project" on a finished one; "Take the project over" wh
 project is taken over once it is brought back. An adopted project has no menu.
 
 Join and Leave act at once, each with a toast: "You joined <name>." and "You left <name>. It moves
-to Other projects.", on a finished project "You left <name>." alone, since it stays under Finished.
+to Other projects.", on a finished project "You left <name>." alone, since it stays in Finished.
 
 Finish asks first, in a modal dialog, and Archive, Reopen, Take over and Bring back ask in one shaped
 as Finish's (D010): the title "<Act> <name>?", Take over's "Take <name> over?", the lines of what it does, a note, and Cancel beside the
@@ -685,7 +718,7 @@ standing, and no toast follows it.
 | Finish | the running sessions' line (below); "N open items close unanswered." (only while there are any); "Pilot starts nothing more, and auto pilot’s permissions end with the project." | "The timeline and the chat stay, and the project can be reopened." | Finish project |
 | Reopen | "Pilot takes the plan up where it stood."; "Auto pilot stays off until you turn it on." | | Reopen project |
 | Take over | "From now on you create, finish and archive it; Pilot no longer does." | | Take it over |
-| Archive | the running sessions' line; "It leaves the project list for Archived, in the menu beside the list’s head." | "Nothing is deleted: Bring back returns it where it was." | Archive project |
+| Archive | the running sessions' line; "It leaves the project list for Archived, at the list’s foot." | "Nothing is deleted: Bring back returns it where it was." | Archive project |
 | Bring back | "It returns to the project list, where it was." | | Bring back |
 
 The running sessions' line names the head's `running_work`, only while there is any: "The running
@@ -900,9 +933,11 @@ wraps them (`make`, `makeWithSession`, `makeDraft`, which answers `{id, folder}`
 [`timeline.md`](timeline.md), and the work item's of [`work.md`](work.md)), and the page objects
 `projectList` and `projectHead` drive the screens, a spec building a project's URLs with
 `projectAddress(id)`, the folder the testing route answered (a draft created since is at its slug,
-`(await projects.head(id)).address`): `projectList.newProject` is the plus and `created()` waits
+`(await projects.head(id)).address`): `projectList.newProject` is New project and `created()` waits
 for the draft its first message makes, the chats fixture's `openingNew()` putting that draft's
-folder in the store, `projectList.statusIcon(name)` reads a tab's icon, its status and
+folder in the store, `projectList.find` and `none` are the head's field and its line,
+`row(view)` a foot row and `view(view)` its view, with its `back`, `find` and `none`,
+`divider` the list's divider, dragged with `drag(by, drop)`, `projectList.statusIcon(name)` reads a tab's icon, its status and
 its glyphs, `projectList.pauseAsk` its question, and `projectList.written(id, kind)` waits for its
 pause or resume to be written;
 `projectHead.autopilotWarning` is the triangle, `unattended` the unattended icon, `autopilotDialog` the switch's dialog,
@@ -912,9 +947,11 @@ reads Create project (`definitionChat.createReady`, `createButton`, `createLine`
 its question), and its `create()` presses it and its question's act and waits for its success ([`chats.md`](chats.md)); `phoneTabs`
 (`phone-tabs-page.ts`) reads a phone's tabs (`tab(key)`, a draft's Chat keyed `timeline`), the Chat
 tab's dot, the Documents tab's count, the page over them and the Plan tab's page. The status and the
-pause are pinned in `tests/projects/project-status.spec.ts`, an adopted project's row and head in
+pause are pinned in `tests/projects/project-status.spec.ts`, a tile and its marks in `tile.spec.ts`,
+the badge and its ring in `badge.spec.ts`, the list's head and its field in `list-head.spec.ts`, Finished's
+and Archived's views in `list-views.spec.ts`, an adopted project's row and head in
 `adopted-project.spec.ts`, the switch's dialog in
-`autopilot.spec.ts`; the plus in `new-project.spec.ts`, Create project and its pause in
+`autopilot.spec.ts`; New project in `new-project.spec.ts`, Create project and its pause in
 `create-project.spec.ts`, the addresses in `project-address.spec.ts`, a switch that keeps the
 screen in `tests/shell/screen-switch.spec.ts`, the tight head, the auto pilot switch's refusals,
 the unattended icon and a phone's head in `project-head/`, the menu and its dialogs, Take the

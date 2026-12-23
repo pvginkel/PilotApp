@@ -156,6 +156,8 @@ def _writes(
         ),
         ("DELETE", f"/api/people/self/push-subscriptions?endpoint={PHONE}", None),
         ("POST", "/api/quota-overrules", {"kind": "allowance"}),
+        ("POST", "/api/quota-overrules", {"kind": "run_out", "ahead_of": 0.9}),
+        ("POST", "/api/quota-overrules/1/take-back", None),
         ("POST", f"/api/sessions/{work}/stop", None),
     ]
 
@@ -189,7 +191,7 @@ class TestAPersonsWrites:
         for method, path, body in _writes(project.id, item.id, project_session.id):
             response = client.open(path, method=method, json=body)
             error = (response.get_json() or {}).get("error", "")
-            answers[f"{method} {path}"] = (
+            answers[f"{method} {path} {body}"] = (
                 response.status_code,
                 error.endswith(f" because {REFUSAL}"),
             )

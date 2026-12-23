@@ -176,7 +176,8 @@ starts, `2025-01-02T10%3A00%3A00Z`, never its label, which two weeks can share
 catalogue's zone, a date-only end holding its day. `roll` is the length of a series' rolling median
 and its band, the items it reads and the items before it draws, `10,15` where the state names none.
 `d`, `rel`, `mk`, `dw`, `lit`, `ev` and `z` are look-only parts, which change what the page draws
-and no answer.
+and no answer, but for the view told in words, whose markers are of the kinds `mk` names
+([`data-tools.md`](data-tools.md)).
 
 **Its normal form** (`write`) makes two spellings of one view one address: `wk`, `b`, `mk`, `lit`
 and `ev` sorted with no repeat, the chips, levels and measures in their order, and `t`, `by`, `m`
@@ -630,8 +631,9 @@ database holds Pilot's three system views and the five quick filters, the price 
 the fixed rule's quota weeks, which the revisions and `post_migration_hook` write into the suite's
 template. The load is pinned
 on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A test of a statement's
-plan reads it on a clone of the run's template, as the rows earlier tests rolled back on a worker's
-database weigh in the planner's estimates. The refusals' texts are pinned in
+plan reads it on `cloned_app`, a clone of the template that no other test has written to
+([`slice-test-plan.md`](slice-test-plan.md#1-the-suites)), as what earlier tests wrote weighs in the
+planner's estimates, though it was rolled back or emptied. The refusals' texts are pinned in
 `tests/dashboard/test_refusal.py` and the file of states, and the tally's figures
 ([`collection.md`](collection.md#testing-it)) in `tests/dashboard/test_tally.py`. A read's stop is
 proved on the suite's PostgreSQL, a statement held running behind a table's lock

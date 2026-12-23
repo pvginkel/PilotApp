@@ -73,7 +73,7 @@ async function fillsTheWindow(page: Page, frame: Locator): Promise<void> {
 }
 
 test.describe('The UI’s size', () => {
-  test('stands at 100 % until one of its five steps is picked; the arrows and a tap zoom the page at once, kept through a reload', async ({
+  test('stands at 100 % until one of its five steps is picked; the arrows and a tap zoom the page at once, kept through a reload', { tag: '@core' }, async ({
     page,
     people,
     shell,
@@ -152,6 +152,20 @@ test.describe('The UI’s size', () => {
     expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
     await page.setViewportSize(PHONE);
     await expect(shell.topBar).toHaveCount(0);
+    expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
+  });
+
+  test('leaves Esc the shell’s while it has the focus: Esc after the arrows closes the profile menu', async ({ page, people, shell }) => {
+    await people.signIn();
+    await shell.open();
+    await shell.user.click();
+
+    await shell.size.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(shell.size).toHaveAttribute('aria-valuetext', '103%');
+    await expect(shell.size).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(shell.profileMenu).toBeHidden();
     expect(await zoomOf(page)).toBeCloseTo(STEPS[2], 6);
   });
 

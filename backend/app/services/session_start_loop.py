@@ -109,11 +109,12 @@ class StartLoopLayer(HeldLayer):
         session Pilot's MCP server with a token minted for it, whose hash the
         Session takes as it takes the controller session, in the commit before
         the Turn is sent; a Turn to a controller session that stands keeps the
-        token its create carried. A Resume's controller
-        session that is gone, or whose environment is not running, is given up
-        first, a `server` record saying so, and the start goes on from the
-        environment. Returns at once for a Session no longer `starting`, and
-        between the phases when the loop is told to stop. A continuation's
+        token its create carried. A controller session its rows name already, a
+        Resume's or one it created before it was held at its first send, that
+        is gone, or whose environment is not running, is given up first, a
+        `server` record saying so, and the start goes on from the environment.
+        Returns at once for a Session no longer `starting`, and between the
+        phases when the loop is told to stop. A continuation's
         start writes back what the documents it carries owe before it brings
         its environment up (`_written_back`). A run a Stop and then
         a Resume overtook, its Session `starting` the Resume's Turn, goes no
@@ -166,18 +167,14 @@ class StartLoopLayer(HeldLayer):
     def _given_up_if_lost(
         self, session_id: uuid.UUID, turn_id: int, pending: _Pending
     ) -> _Pending | None:
-        """The start as `run` goes on with it: a Resume's controller session
-        that takes no turn given up, and the start then from the environment
-        (`_lost`). None where the run goes no further: the Session held or
-        failed, or moved on."""
-        if not pending.resuming or pending.controller_session is None:
+        """The start as `run` goes on with it: the controller session its rows
+        name given up where it takes no turn, and the start then from the
+        environment (`_lost`). None where the run goes no further: the Session
+        held or failed, or moved on."""
+        if pending.controller_session is None:
             return pending
         try:
-            lost = self._lost_reason(
-                pending.environment,
-                pending.controller_session,
-                pending.conversation_id,
-            )
+            lost = self._lost_reason(pending, pending.controller_session)
         except ControllerUnreachable as error:
             with scoped_session(self._container) as db:
                 self._hold(db, session_id, error)
@@ -265,18 +262,20 @@ class StartLoopLayer(HeldLayer):
             return None
         return creating
 
-    def _lost_reason(
-        self, env_id: str, name: str, conversation_id: str | None
-    ) -> str | None:
-        """Why the controller session takes no turn: gone, its name holding
-        another conversation than `conversation_id`, ended, or its environment
-        not running; None when it takes one.
+    def _lost_reason(self, pending: _Pending, name: str) -> str | None:
+        """Why the start's controller session `name` takes no turn: gone, its
+        name holding another conversation than the start's, ended, or its
+        environment not running. None when it takes one, and for one that
+        ended having had a first start's Turn, whose send was cut: the Turn's
+        own send finds it there (`RelayService.send_turn`).
 
         Raises:
             ExternalServiceException: The controller failed otherwise
         """
         try:
-            snapshot = self._client().get_session_holding(env_id, name, conversation_id)
+            snapshot = self._client().get_session_holding(
+                pending.environment, name, pending.conversation_id
+            )
         except ControllerProblem as problem:
             if problem.problem_type not in (
                 ControllerProblemType.NOT_FOUND,
@@ -284,7 +283,9 @@ class StartLoopLayer(HeldLayer):
             ):
                 raise
             return str(problem)
-        if snapshot.status in _DONE_STATUSES:
+        if snapshot.status in _DONE_STATUSES and (
+            pending.resuming or not snapshot.turn
+        ):
             return f"controller session {name} is {snapshot.status}"
         return None
 
@@ -293,9 +294,10 @@ class StartLoopLayer(HeldLayer):
     ) -> _Pending | None:
         """Under the Session's lock, while it is `starting` on the controller
         session `gone` read, by its name and the token its create minted: a
-        `server` record saying it is gone, the Session left with none, and the
-        phase that starts its environment; the start as its rows then have
-        it. None when it has moved on."""
+        `server` record saying it is gone, the Session left with none, its
+        environment taken back where the start is on a new conversation
+        (`_take_back`), and otherwise the phase that starts it; the start as
+        its rows then have it. None when it has moved on."""
         records = self._records(db)
         session = records.lock_session(session_id)
         if session.state_code != SessionState.STARTING or (
@@ -310,10 +312,13 @@ class StartLoopLayer(HeldLayer):
         )
         session.controller_session = None
         self._run_moved(db, session)
-        environment = db.get_one(Environment, session.environment_id)
-        self._phase(db, session_id, f"Starting {environment.name}…")
+        self._take_back(db, session)
+        use = self._uses().of(session)
+        environment = _environment(db, session)
+        if environment is not None and not _unreset(db, use, session, environment):
+            self._phase(db, session_id, _bringing_up(db, use, session, environment))
         logger.info(
-            "Session %s resumes in a new controller session: %s", session_id, reason
+            "Session %s goes on in a new controller session: %s", session_id, reason
         )
         return _pending(db, self._uses(), session_id)
 
@@ -446,9 +451,9 @@ class StartLoopLayer(HeldLayer):
         F81, F170.2): its row made on Pilot's first touch
         (`ensure_environment`), the Session's under its lock while it is
         still `starting` with none, with the phase that starts it; then
-        started, and its settle awaited (`EnvironmentService.start`). The
-        store is exempt, so no timer of Pilot's stops it. Returns False when
-        the Session moved on first.
+        started, and its settle awaited (`EnvironmentService.start`). No timer
+        of Pilot's stops the store. Returns False when the Session moved on
+        first.
 
         Raises:
             ControllerProblem: The controller has no such environment
@@ -616,7 +621,7 @@ class StartLoopLayer(HeldLayer):
             pool = self._uses().of(session).pool(db, session)
         # `start_work` places every Session with no Environment by repository.
         assert pool is not None
-        created = self._pool.create(pool.repo, pool.slug)
+        created = self._pool.create(pool.repo, pool.slug, session_id)
         with scoped_session(self._container) as db:
             return created.env_id, self._created(db, session_id, created, pool.repo)
 

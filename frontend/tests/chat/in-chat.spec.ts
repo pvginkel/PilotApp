@@ -113,7 +113,7 @@ test.describe('In the chat', () => {
     expect((await chats.list(project)).unread).toBe(true);
   });
 
-  test('in an earlier chat loads the chats before until the one holding it, and goes to the message there', async ({
+  test('in an earlier chat loads the chats before until the one holding it, and goes to the message there', { tag: '@core' }, async ({
     people,
     projects,
     controller,

@@ -35,8 +35,10 @@ sent as they are, unless the chat's previous Turn with an author has another
 author: then the line naming the person goes before them, as the brief names
 the first (DB decision 61); unless, in a project's chat, they quote an item
 or a block: then the item as it stands goes before both, as the brief carries
-the first's (`BriefService.quoted`); and unless the project's handbook
-changed since the chat's previous Turn: then the server's
+the first's (`BriefService.quoted`); unless, in a project's chat, the
+project's record changed since the message before: then what changed goes
+before these, as the brief carries it (`what_changed`); and unless the
+project's handbook changed since the chat's previous Turn: then the server's
 `<store_notification>` saying so goes before all, counted (D052).
 
 A finished project's chat reads only: a message starts it as in an open
@@ -89,6 +91,7 @@ from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import CHAT_KIND
 from app.services.store_update_service import unlifted
+from app.services.what_changed import what_changed
 
 QUOTE_TAG = re.compile(
     r'<quoted_(item|block) id="([^"]+)">[\s\S]*?</quoted_\1 id="\2">'
@@ -236,10 +239,11 @@ class ChatService:
         after the line naming them when the chat's previous Turn with an
         author that reached the brain has another author (DB decision 61);
         in a project's chat, the item the words quote as it stands before
-        that (`BriefService.quoted`); and first the server's notice when the
-        handbook changed since its previous Turn (D052; DB assertion 251),
-        the notice counted once it went out."""
-        changed = handbook_changed(self.db, project, session)
+        that (`BriefService.quoted`), and before it what changed in the
+        project's record since the message before (`what_changed`); and first
+        the server's notice when the handbook changed since its previous Turn
+        (D052; DB assertion 251), the notice counted once it went out."""
+        handbook = handbook_changed(self.db, project, session)
         message = words.text
         if self._previous_author(session) != person.id:
             message = f"{self.brief_service.message_from(project, person)}\n{message}"
@@ -247,14 +251,15 @@ class ChatService:
             quoted = self.brief_service.quoted(
                 words.quote_item_id, words.quote_block_id
             )
-            if quoted:
-                message = "\n".join([*quoted, "", message])
-        if changed:
+            for before in (quoted, what_changed(self.db, project)):
+                if before:
+                    message = "\n".join([*before, "", message])
+        if handbook:
             message = f"{STORE_NOTIFICATION}\n\n{message}"
         turn = self.relay_service.send(
             self.db, session.id, message, TurnCause.PERSON, words=words
         )
-        if changed and turn.error is None:
+        if handbook and turn.error is None:
             HANDBOOK_CHANGED_TOTAL.labels(project=str(project.id)).inc()
         return turn
 

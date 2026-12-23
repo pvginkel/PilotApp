@@ -28,7 +28,7 @@ from app.services.environment_pool import EnvironmentPool
 from app.services.environment_service import ClaimedStart, EnvironmentService
 from app.services.environment_store import EnvironmentStore
 from app.services.handing import hand_over
-from app.services.holds import turn_hold, turn_rest
+from app.services.holds import KEEPS_NOTHING_UP, KINDS, turn_hold, turn_rest
 from app.services.pilot_server import PilotServer
 from app.services.relay_send import STARTING
 from app.services.relay_service import RelayService
@@ -220,7 +220,7 @@ class HeldLayer:
         open for it (`_held`), its use's brief written if it has no Turn yet
         (`SessionUse.brief`), its loop run once that commits, its Hold ended.
         One the gate still holds has its Hold turned to the reason read
-        (`turn_hold`) and its line told again: a halt's turn, the pause's, a
+        (`_turn_held`) and its line told again: a halt's turn, the pause's, a
         Store Update's, the outage's, the slot's count or a job's end, which
         asked for the run, may have moved its reason. So has each Session
         whose nudge is owed, of a use a usage halt can hold, the hard stop's
@@ -300,7 +300,7 @@ class HeldLayer:
             return
         held = self._held(db, session)
         now = datetime.now(UTC)
-        turn_hold(db, session, held, now)
+        self._turn_held(db, session, held, now)
         if held is not None:
             self._moved(db, session)
             return
@@ -339,12 +339,56 @@ class HeldLayer:
         self._slots.took(use.gate(db, session))
         after_commit(_LoopStart(self, session.id))
 
+    def _turn_held(
+        self, db: Session, session: AgentSession, held: Held | None, at: datetime
+    ) -> None:
+        """Under the lock of a Session `held`, or going on from it: its Hold
+        turned as the gate has it at `at` (`turn_hold`), and its environment
+        with it (F171.1). Once a pause or a usage halt is what holds it, its
+        environment waits for it no more (`KEEPS_NOTHING_UP`) and goes under
+        the shutdown timer (`_hand_to_timer`). A claim there no longer says
+        that its reset was made, so once the Session goes on, or waits for
+        another reason, that reset is to make again (`_take_back`)."""
+        before = turn_hold(db, session, held, at)
+        if held is not None and KINDS[held.reason] in KEEPS_NOTHING_UP:
+            if before not in KEEPS_NOTHING_UP:
+                self._hand_to_timer(db, session)
+        elif before in KEEPS_NOTHING_UP:
+            self._take_back(db, session)
+
+    def _take_back(self, db: Session, session: AgentSession) -> None:
+        """The environment of the pool that a start on a new conversation,
+        its headless session still to create, is to run in taken back, its
+        reset to make (`_retake`). Any other start's is left as it is: one a
+        conversation goes on in, one a work item was placed in by name (DB
+        344), the store."""
+        if (
+            session.environment_id is not None
+            and session.controller_session is None
+            and session.conversation_id is None
+            and self._uses().of(session).pool(db, session) is not None
+        ):
+            self._retake(db, session, session.environment_id)
+            self._run_moved(db, session)
+
+    def _retake(self, db: Session, session: AgentSession, env_id: str) -> None:
+        """The Session's environment taken back, its claim cleared, so that
+        its reset is still to make (`EnvironmentPool.retake`); one gone or
+        deleting it lets go, and its start takes a free one or creates one."""
+        if not self._pool.retake(db, env_id):
+            logger.info(
+                "Session %s lets environment %s go: it is leaving", session.id, env_id
+            )
+            session.environment_id = None
+
     def _hand_to_timer(self, db: Session, session: AgentSession) -> None:
-        """The shutdown timer of the environment the Session stops or fails
-        in armed, if it has one, when nothing else runs or starts there. One
-        whose reset was still to make, its claim cleared for it, is claimed
-        first (`EnvironmentPool.reclaim`), so that a start cut before its
-        reset leaves no environment of Pilot's running outside the timer
+        """The environment the Session stops, fails or is held by a pause or a
+        usage halt in, if it has one, under the shutdown timer: armed when
+        nothing else runs or starts there, a deadline it has standing
+        (`EnvironmentService.arm_unarmed`). One whose reset was still to
+        make, its claim cleared for it, is claimed first
+        (`EnvironmentPool.reclaim`), so that a start cut before its reset
+        leaves no environment of Pilot's running outside the timer
         (refinement D1); a work item placed there by name had no claim
         cleared for it, and claims none (DB 344)."""
         if session.environment_id is None:
@@ -353,7 +397,7 @@ class HeldLayer:
             db, self._uses().of(session), session
         ):
             self._pool.reclaim(db, session.environment_id)
-        self._environments.arm_shutdown_timer(db, session.environment_id)
+        self._environments.arm_unarmed(db, session.environment_id)
 
     def _hold(
         self, db: Session, session_id: uuid.UUID, error: ControllerUnreachable
@@ -371,7 +415,7 @@ class HeldLayer:
         # The outage that sent it back may be off by this read, in this
         # process or the one whose gate reads it next: its Hold is the
         # outage's then.
-        turn_hold(
+        self._turn_held(
             db,
             session,
             held or Held(HeldReason.CONTROLLER_UNREACHABLE),

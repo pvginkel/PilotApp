@@ -12,12 +12,14 @@
  *
  * The controller unreachable is a state the backend holds, which the gold bar reads (GET
  * /api/conditions): `outage()` returns once the backend reads it as asked. The subscription's usage
- * is the reading the fake serves on the fleet stream, which the backend records: `usage()` returns
- * once the backend's halts are the ones its shares make at the backend's default limits. The fake's
- * verbs that act on every environment, and the reading the backend recorded last, hold across the
+ * is the reading the fake serves on the fleet stream, with the usage endpoint's answer, an invented
+ * one (`usage-answer.ts`), which the backend records: `usage()` returns once the backend's halts are
+ * the ones its shares make at the backend's default limits, the week's none where the spec says that
+ * an overrule lifts it, and its week's usage, which the usage ring reads (GET /api/usage), has the
+ * week's share, fresh. The fake's verbs that act on every environment, and the reading the backend recorded last, hold across the
  * worker's specs, so the fixture restores the controller after a spec that changed it
  * (`restore()`): every spec starts with the controller answering, the node under its cap and its limit configured, a create
- * settling `running`, GitHub answering, no search or folder read held and the usage under the limits. The fake's own reset leaves the backend's
+ * settling `running`, GitHub answering, no search or folder read held, the usage under the limits and nothing pre-approved. The fake's own reset leaves the backend's
  * reading as it is: its `no-reading-yet` changes no reading recorded.
  */
 
@@ -28,21 +30,19 @@ import { expect, type APIRequestContext, type APIResponse, type Page, type Playw
 import type { components } from '@/lib/api/generated/types';
 import { FAKE_CONTROLLER_TOKEN } from './backend-env-extensions';
 import { makeUnique } from './helpers';
+import { fromNow, usageAnswer, type Shares, type UsageAnswer } from './usage-answer';
 
+type Usage = components['schemas']['UsageSchema.221d78e'];
 type Condition = components['schemas']['ConditionsSchema.6c014b4.ConditionSchema'];
 type ConditionCode = Condition['code'];
-
-/** A window's share of the subscription's quota, a fraction; a window given none is left out of the reading. */
-interface Shares {
-  five_hour?: number;
-  seven_day?: number;
-}
 
 // The backend's default limits (backend/app/app_config.py): the week's first limit, the five-hour limit.
 const WEEK_LIMIT = 0.9;
 const FIVE_HOUR_LIMIT = 0.75;
 
 const UNDER_THE_LIMITS: Shares = { five_hour: 0.1, seven_day: 0.1 };
+
+const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 /** The fake's refusal at admission on a node with no limit configured (`noLimit()`), KubeCoder's words: its title and its detail. */
 export const NO_LIMIT = {
@@ -118,7 +118,7 @@ export function modelTurns(name: RawTurn): string[][] {
   return turns.filter((turn) => turn.length > 0);
 }
 
-/** The conditions the backend reads, through a request context of the harness's own, signed in. */
+/** The conditions the backend reads, and the week's usage, through a request context of the harness's own, signed in. */
 export class Conditions {
   private constructor(private readonly request: APIRequestContext) {}
 
@@ -151,6 +151,13 @@ export class Conditions {
       .toEqual(halts);
   }
 
+  /** The week's usage, as the usage ring reads it. */
+  async usage(): Promise<Usage> {
+    const response = await this.request.get('/api/usage');
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()) as Usage;
+  }
+
   /** How many times the backend's fleet consumer has restarted its stream. */
   async fleetRestarts(): Promise<number> {
     const response = await this.request.get('/metrics');
@@ -179,6 +186,8 @@ export class Controller {
   private heldSearches = new Set<string>();
   private heldFolders = new Set<string>();
   private usageMoved = false;
+  /** The week's reset the fake served before a spec moved it, once one has. */
+  private weekReset: string | null = null;
 
   constructor(
     private readonly page: Page,
@@ -436,22 +445,30 @@ export class Controller {
   }
 
   /**
-   * The controller's poll answers with `shares`, taken now: its usage frame reaches the backend,
-   * which records it. Returns once the backend's halts are the ones the shares make.
+   * The controller's poll answers with `shares`, taken now, and the usage endpoint's `answer`, by
+   * default an invented one with the week at its share, or none for null: its usage frame reaches
+   * the backend, which records it. The week resets at `weekResetsAt`, or where it did. Returns once
+   * the backend's halts are the ones the shares make, the week's none where an overrule lifts it
+   * (`weekLifted`), and its week's usage has the week's share.
    */
-  async usage(shares: Shares): Promise<void> {
+  async usage(
+    shares: Shares,
+    { answer = usageAnswer(shares), weekResetsAt, weekLifted = false }: { answer?: UsageAnswer | null; weekResetsAt?: Date; weekLifted?: boolean } = {},
+  ): Promise<void> {
     this.usageMoved = true;
-    await this.verb('usage', { ...shares });
-    await this.conditions.halts(haltsOf(shares));
+    if (weekResetsAt !== undefined) this.weekReset ??= (await this.servedWeekReset()) ?? fromNow(WEEK_MS).toISOString();
+    await this.poll(shares, answer, weekResetsAt?.toISOString(), haltsOf(shares).filter((code) => !(weekLifted && code === 'week_halt')));
   }
 
   /**
-   * The latest poll got no answer: the reading stale, its figures and `takenAt` the last answer's,
-   * which the backend records as a reading of its own.
+   * The latest poll got no answer: the reading stale, its figures, its answer and its `takenAt` the
+   * last answer's, which the backend records as a reading of its own. Returns once the week's usage
+   * the backend reads is as old as its figures.
    */
   async usageStale(): Promise<void> {
     this.usageMoved = true;
     await this.verb('usage-stale', {});
+    await expect.poll(async () => (await this.conditions.usage()).as_of).not.toBeNull();
   }
 
   /** The controller as every spec starts with it, after a spec that changed it. */
@@ -463,8 +480,50 @@ export class Controller {
     if (this.githubDown) await this.githubUnreachable(false);
     for (const query of this.heldSearches) await this.holdSearch(query, false);
     for (const envId of this.heldFolders) await this.holdFolders(envId, false);
-    if (this.usageMoved) await this.usage(UNDER_THE_LIMITS);
+    if (this.usageMoved) {
+      await this.underTheLimits();
+      // A pre-approval lapses only at a share lower than the one before: one given at no more than
+      // that lapses here.
+      if (await this.preApproved()) {
+        await this.underTheLimits(0.2);
+        await this.underTheLimits();
+      }
+      await expect.poll(() => this.preApproved()).toBe(false);
+    }
     this.usageMoved = false;
+    this.weekReset = null;
+  }
+
+  /** The usage every spec starts with, or the week at `seven_day`, the week's reset where it was. */
+  private async underTheLimits(seven_day = UNDER_THE_LIMITS.seven_day): Promise<void> {
+    const shares = { ...UNDER_THE_LIMITS, seven_day };
+    await this.poll(shares, usageAnswer(shares), this.weekReset ?? undefined);
+  }
+
+  /** Whether an overrule given ahead of the week's next halt waits for it (F135.11). */
+  private async preApproved(): Promise<boolean> {
+    return ((await this.conditions.usage()).ahead?.given ?? null) !== null;
+  }
+
+  private async poll(shares: Shares, answer: UsageAnswer | null, weekResetsAt?: string, halts = haltsOf(shares)): Promise<void> {
+    await this.verb('usage', { ...shares, answer, seven_day_resets_at: weekResetsAt ?? null });
+    await this.conditions.halts(halts);
+    await expect
+      .poll(async () => {
+        const { share, as_of } = await this.conditions.usage();
+        return { share, as_of };
+      })
+      .toEqual({ share: shares.seven_day ?? null, as_of: null });
+  }
+
+  /** When the week of the reading the fake serves resets; null where it shows none. */
+  private async servedWeekReset(): Promise<string | null> {
+    const response = await this.page.request.get(`${this.backendUrl}/api/testing/controller/usage`, {
+      headers: { Authorization: `Bearer ${FAKE_CONTROLLER_TOKEN}` },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    const { windows } = (await response.json()) as { windows: { window: string; resetsAt: string }[] };
+    return windows.find(({ window }) => window === 'seven_day')?.resetsAt ?? null;
   }
 
   /** A verb of the fake's, which answers `204`, or `200` with what it returns. */

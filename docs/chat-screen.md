@@ -57,7 +57,7 @@ address shows.
 
 `ChatList` (`frontend/src/components/chats/chat-list.tsx`, `chats.list`) is off a phone at the
 conversation's left on the side's tint, one pane in its drawn scrollbar. At its top, scrolling away
-with the rows: the find field, "Find a chat", Esc clearing it; New chat (message-square-plus,
+with the rows: the find field, "Find a chat" ([`ui.md`](ui.md#the-shared-pieces)), Esc clearing it; New chat (message-square-plus,
 `chats.list.new`), which opens the picker's modal; and KubeCoder's icon (`chats.list.envs`), which
 opens the Environments popup, pressed while it is open.
 
@@ -90,14 +90,17 @@ moves the open chat's row, the list scrolls as little as keeps it in view; a cha
 text is no move.
 
 **Its width.** The list's width is the one width of the project list and Chat's list off a phone
-(`useListWidth`, `frontend/src/hooks/use-list-width.ts`): kept in the browser as `listWidth`, 300
-px until set, drawn from 240 px to half the window, a width held in for want of room staying kept
-as it was. The frame puts it on the page as `--tabs`, which the side column, its drawer at the
-narrow width and Chat's list read ([`projects.md`](projects.md#the-project-list)). Chat's divider
-(`ListDivider`, `chats.list.divider`, "The list’s width") at the list's right edge sets it: a drag
+(`frontend/src/hooks/use-list-width.ts`): kept in the browser as `listWidth`, 300
+px until set, drawn from 240 px to half the window, in the page's pixels at the UI's size
+([`ui.md`](ui.md#the-uis-size)), a width held in for want of room staying kept
+as it was. The frame puts it on the page as `--tabs` (`usePageListWidth`), which the side column, its drawer at the
+narrow width and Chat's list read ([`projects.md`](projects.md#the-project-list)). Either list's
+divider sets it, one piece (`ListDivider`, `shared/list-divider.tsx`, "The list’s width"), Chat's
+at its list's right edge (`chats.list.divider`) and the project list's over the side column's
+(`shell.side.divider`): a drag
 line (`useDragLine`, [`ui.md`](ui.md#the-shared-pieces)) dragged, or moved 16 px a press by → and ←
-while it has the focus, → widening it; while dragged it sets `--tabs` on the screen's columns alone,
-the page taking the width once the drag ends. A press that moved nothing keeps nothing.
+while it has the focus, → widening it; while dragged it sets `--tabs` on the columns it stands
+between alone, the page taking the width once the drag ends. A press that moved nothing keeps nothing.
 
 ## A conversation
 

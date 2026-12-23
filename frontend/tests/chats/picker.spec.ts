@@ -96,7 +96,7 @@ test.describe("A new chat's page", () => {
     await expect(chatScreen.title).toHaveText('New chat');
   });
 
-  test('New chat opens the modal over the column, its Pilot row first, and a pick of it closes it', async ({ people, chatScreen }) => {
+  test('New chat opens the modal over the column, its Pilot row first, and a pick of it closes it', { tag: '@core' }, async ({ people, chatScreen }) => {
     await people.signIn();
     await chatScreen.open();
 

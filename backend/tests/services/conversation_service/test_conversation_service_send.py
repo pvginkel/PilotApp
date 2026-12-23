@@ -2,7 +2,7 @@
 
 import threading
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from flask import Flask
@@ -11,7 +11,15 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
-from app.models import Conversation, Environment, Project, ProjectTransition, Turn, User
+from app.models import (
+    Conversation,
+    Environment,
+    Item,
+    Project,
+    ProjectTransition,
+    Turn,
+    User,
+)
 from app.models.reference import CloseCause, SessionState, TransitionKind
 from app.schemas.timeline_work import HeldReason
 from app.services.chat_service import HANDBOOK_CHANGED_TOTAL, STORE_NOTIFICATION
@@ -21,6 +29,7 @@ from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import Held
 from app.services.supervisor import LoopHandle
+from app.services.what_changed import what_changed
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.conversation_service.support import (
     CALLER,
@@ -40,7 +49,7 @@ from tests.services.conversation_service.support import (
     _turns,
     _up,
 )
-from tests.support.chats import open_chat
+from tests.support.chats import ChatWriter, open_chat
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold, lift
@@ -74,6 +83,29 @@ class TestSend:
         assert _read(session, run.id).state_code == SessionState.RUNNING
         assert _sends(session, run.id) == [(1, "One"), (2, "Two")]
         assert len(_rows(session, opened)) == 1
+
+    def test_what_changed_in_the_record_is_no_part_of_its_message(
+        self,
+        session: DbSession,
+        conversations: ConversationService,
+        services: tuple[SessionStartService, RelayService],
+        fake: _Sent,
+        opened: Project,
+        person: User,
+        service_user: User,
+        item: Item,
+    ) -> None:
+        """A project's chat alone carries it, which would list the item, added
+        since its own message (F38.5)."""
+        now = datetime.now(UTC)
+        chat = open_chat(session, opened)
+        ChatWriter(session, conversations.records, chat).reached(
+            person, "How far?", now - timedelta(minutes=10)
+        )
+        run = _idle(services, conversations, session, fake, opened, service_user)
+        assert len(what_changed(session, opened)) == 2
+
+        assert conversations.send(run.id, service_user, "Two").message == "Two"
 
     def test_a_message_while_a_turn_of_it_runs_is_refused_and_nothing_queued(
         self,

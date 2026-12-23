@@ -493,14 +493,15 @@ def register_projects_tools(mcp: FastMCP, api: PilotProjectsApi) -> None:
         `things` asked for, each with its values, their multiple of the
         median, its rank, its `drill`, the view a click on it gives, and its
         page in Pilot's app, the color's five largest values, a series'
-        markers in range, and `notes`, what is not wrong but probably
-        not meant. A row of calls names its conversation, and its `drill`
-        opens the dashboard's reader on it; no answer holds a transcript's
-        text. Times have their offset; the answer stays within 16 KB and
-        `cut` says what it left out. A state with faults is refused with
-        every fault at once, each with its part as written, what is wrong,
-        what is allowed there and what was probably meant, and an example of
-        each kind of part refused."""
+        markers in range, of the kinds the state's `mk` names where it has
+        one, and `notes`, what is not wrong but probably not meant. A row of
+        calls names its conversation, and its `drill` opens the dashboard's
+        reader on it; no answer holds a transcript's text. Times have their
+        offset; the answer stays within 16 KB and `cut` says what it left
+        out. A state with faults is refused with every fault at once, each
+        with its part as written, what is wrong, what is allowed there and
+        what was probably meant, and an example of each kind of part
+        refused."""
         return _as_counted(await api.read_view(_caller(ctx), state, things, rows))
 
     @mcp.tool()

@@ -10,7 +10,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { Client } from 'pg';
+import { Client, type QueryResultRow } from 'pg';
 import { PROJECT_NAME } from '@/lib/consts';
 
 // Keep in step with the backend's tests/conftest_infrastructure.py.
@@ -50,11 +50,35 @@ export function databaseUrl(name: string): string {
  */
 export async function openRun(): Promise<{ prefix: string; seed: string }> {
   const prefix = `${DATABASE_PREFIX}${randomBytes(4).toString('hex')}`;
-  runConnection = await connect(prefix);
+  runConnection = await connect({ applicationName: prefix });
   await sweep(runConnection);
   const seed = `${prefix}_seed`;
   await runConnection.query(`CREATE DATABASE "${seed}" TEMPLATE template0 ${DATABASE_LOCALE}`);
   return { prefix, seed };
+}
+
+/**
+ * Gather the statistics of the run's seed, which a database cloned from it
+ * takes along. PostgreSQL gathers a table's by itself only once more than 50
+ * of its rows have changed, and counts a clone's changes from the clone on.
+ * The connection is closed again: a database that has one cannot be cloned.
+ */
+export async function analyzeSeed(prefix: string): Promise<void> {
+  await queryDatabase(`${prefix}_seed`, 'ANALYZE');
+}
+
+/** Run one statement on one of the run's databases, and return its rows. */
+export async function queryDatabase<Row extends QueryResultRow>(
+  name: string,
+  statement: string,
+  values: readonly unknown[] = []
+): Promise<Row[]> {
+  const client = await connect({ database: name });
+  try {
+    return (await client.query<Row>(statement, [...values])).rows;
+  } finally {
+    await client.end();
+  }
 }
 
 /**
@@ -154,9 +178,13 @@ async function databaseNames(client: Client, prefix: string): Promise<string[]> 
   return result.rows.map(row => row.datname);
 }
 
-async function connect(applicationName?: string): Promise<Client> {
+async function connect({
+  database,
+  applicationName,
+}: { database?: string; applicationName?: string } = {}): Promise<Client> {
   // pg takes postgresql://, where SQLAlchemy's URL names its driver too.
-  const connectionString = adminUrl().href.replace(/^postgresql\+\w+:/, 'postgresql:');
+  const url = database ? databaseUrl(database) : adminUrl().href;
+  const connectionString = url.replace(/^postgresql\+\w+:/, 'postgresql:');
   const client = new Client({ connectionString, application_name: applicationName });
   await client.connect();
   return client;

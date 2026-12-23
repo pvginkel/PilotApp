@@ -54,7 +54,7 @@ async function running({
 }
 
 test.describe("A run halted at its turn’s end", () => {
-  test("stays open under the week’s halt, its line saying so, waiting on nobody, and its nudge carries it on once a reading lifts the halt", async ({
+  test("stays open under the week’s halt, its line saying so, waiting on nobody, and its nudge carries it on once a reading lifts the halt", { tag: '@core' }, async ({
     people,
     projects,
     controller,

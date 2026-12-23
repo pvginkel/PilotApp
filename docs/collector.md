@@ -698,7 +698,7 @@ context to what the file copies. The image holds the environment alone, at `/app
 which the clones are made, fetched and read with. Its build fails where that user cannot load the
 process. `PilotApp/Build-Main` runs the collector's tests in its stage `Test collector` and builds
 the image in `Build pilot-collector image`
-([`deployment.md`](deployment.md#how-a-change-gets-to-dev)).
+([`deployment.md`](deployment.md#the-build)).
 
 ## Testing it
 
@@ -716,11 +716,12 @@ reads none of; `labeller/test_labeller_labels.py` labels the scenario's files un
 builder labels them.
 
 The walk against Pilot's routes is the backend suite's, `backend/tests/collector/walk/`. The
-backend's dev group takes the collector by path, so that a walk publishes into a database of its own
-per test. Pilot is served by werkzeug's `make_server` on `committed_app`, and the walk runs over the
-invented scenario's files written to a home of the test's
-([`collection.md`](collection.md#testing-it)), with the stub labeller as its labeller and a folder
-of the home's as its mirror, so that a walk's publications carry the builder's labels and group;
-the stub notes each of its calls (`--calls`), so the read-ahead's order is pinned there. A
+backend's dev group takes the collector by path, so that a walk publishes into a database no other
+test uses meanwhile. Pilot is served by werkzeug's `make_server` on `committed_app`
+([`slice-test-plan.md`](slice-test-plan.md#1-the-suites)), and the walk runs over the invented
+scenario's files written to a home of the test's ([`collection.md`](collection.md#testing-it)), with
+the stub labeller as its labeller and a folder of the home's as its mirror, so that a walk's
+publications carry the builder's labels and group; the stub notes each of its calls (`--calls`), so
+the read-ahead's order is pinned there. A
 dependency the collector gains is locked twice, in `collector/` and in `backend/`, whose lock names
 the collector's dependencies: the backend's `uv sync --locked` fails until both are.

@@ -1,11 +1,12 @@
 /**
  * The top bar (F111), off a phone: at the narrow width the drawer's toggle first (F98.2), in the
  * bar's white, while the Projects screen shows; the logo on its tile and the name, the three
- * screens' tabs (F160.1, F175.1) and the gold bar's badges after it, and the signed-in person's
- * avatar, which opens the profile menu (F126). Where the bar is too short for the tabs and every
- * badge, each badge shows its icon alone, its words in its tooltip and popover ("Badges first",
- * F175.1): the tabs, icons already, never give way. At the handle step it has no toggle, no tabs
- * and no badge, and its menu no Profile. The phone has none (F98.3): its home's head takes its
+ * screens' tabs (F160.1, F175.1) and the gold bar's badges after it, and at its right the usage
+ * ring (F196.1) and the signed-in person's avatar, which opens the profile menu (F126). Where the
+ * bar is too short for the tabs and every badge, each badge shows its icon alone, its words in its
+ * tooltip and popover ("Badges first", F175.1): the tabs, icons already, never give way, nor does
+ * the ring. At the handle step it has no toggle, no tabs, no badge and no ring, and its menu no
+ * Profile. The phone has none (F98.3): its home's head takes its
  * colours (F98.6).
  */
 
@@ -14,9 +15,10 @@ import { DrawerToggle, type Drawer } from '@/components/shell/drawer';
 import { GoldBadges } from '@/components/shell/gold-bar';
 import { ProfileMenu } from '@/components/shell/profile-menu';
 import { ScreenNav } from '@/components/shell/screen-nav';
+import { UsageRing } from '@/components/shell/usage-ring';
 import type { Condition } from '@/hooks/use-conditions';
 import type { Screens } from '@/hooks/use-screens';
-import type { Self } from '@/hooks/use-self';
+import { isPerson, type Self } from '@/hooks/use-self';
 import { cssPx } from '@/lib/zoom';
 
 interface TopBarProps {
@@ -42,6 +44,7 @@ export function TopBar({ self, drawer, screens, conditions }: TopBarProps) {
       {screens && <ScreenNav screens={screens} />}
       <GoldBadges conditions={conditions} />
       <div className="spacer" />
+      {self && isPerson(self) && <UsageRing />}
       {self && <ProfileMenu self={self} />}
     </header>
   );

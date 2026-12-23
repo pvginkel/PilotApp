@@ -138,7 +138,7 @@ test.describe('A section Pilot settled', () => {
     expect(heading).toBeGreaterThan((heading + answer) / 3);
   });
 
-  test('opens to the whole section on a click, under its head, its block read closed, and stays open as the timeline is read again', async ({
+  test('opens to the whole section on a click, under its head, its block read closed, and stays open as the timeline is read again', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

@@ -412,7 +412,7 @@ class TestThePoolsPick:
         ]
 
     @pytest.mark.parametrize("held", ["busy", "exempt", "store"])
-    def test_one_the_claims_stop_may_not_stop_is_passed_over(
+    def test_one_that_cannot_make_room_is_passed_over(
         self,
         container: ServiceContainer,
         controller_client: ControllerClient,
@@ -420,8 +420,9 @@ class TestThePoolsPick:
         session: Session,
         held: str,
     ) -> None:
-        """A Session `running` there, one KubeCoder exempts, and the store,
-        whatever their claim and deadline (`claim_stoppable`)."""
+        """A Session `running` there and the store, whatever their claim and
+        deadline (`claim_stoppable`), and one KubeCoder exempts, which the
+        claim's stop does stop, and whose stop frees no place on the node."""
         row = idle_pool_environment(session, fake_controller, SOONER)
         if held == "busy":
             agent_session(

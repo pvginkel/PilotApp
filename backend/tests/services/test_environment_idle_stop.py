@@ -235,6 +235,28 @@ class TestIdleStop:
 
         assert fake_controller.calls == [LISTED]
 
+    @pytest.mark.parametrize("started_by", ["someone", "pilot-for-a-person"])
+    def test_an_exempt_one_no_claim_of_pilots_holds_is_never_stopped(
+        self,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
+        started_by: str,
+    ) -> None:
+        """One of Pilot's pool that someone else started again, and one Pilot
+        started for a person, are KubeCoder's to exempt."""
+        if started_by == "someone":
+            _unused_for(fake_controller, exempt=True, managed_by=CLIENT_NAME)
+            pool_environment(session, state="running").exempt = True
+            session.flush()
+        else:
+            used = _unused_for(fake_controller, exempt=True)
+            reported_environment(session, started=False, exempt=True, for_person=used)
+
+        idle.run(session)
+
+        assert fake_controller.calls == [LISTED]
+
     def test_the_store_the_record_names_is_never_stopped(
         self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
     ) -> None:

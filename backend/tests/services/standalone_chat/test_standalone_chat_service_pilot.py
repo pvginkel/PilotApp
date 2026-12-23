@@ -56,15 +56,14 @@ from tests.services.standalone_chat.support import (
 from tests.support.environments import store_environment
 from tests.support.store_updates import hold as store_hold
 
-PILOT_CHAT_READS_ONLY = (
-    "You read only — no `pilot-store`, nothing under `/work` you can write. Answer"
-    " from the tree, the records and the fleet tools; what you would change, say so"
-    " and name where it is done, the project's chat or the person."
+PILOT_CHAT_CHANGES_NO_PROJECT = (
+    "You change nothing of a project's — you have no `pilot-store`, and nothing"
+    " under `/work` is yours to write."
 )
 
 
-"""The line that a Pilot chat reads only, as PilotProjects' chat skill reads
-it (`tests/test_map.py` `PILOT_CHAT_READS_ONLY`)."""
+"""The line that a Pilot chat changes no project, as PilotProjects' chat skill
+quotes it (`tests/test_map.py` `PILOT_CHAT_CHANGES_NO_PROJECT`)."""
 
 
 STAGE_ADDRESS = "The stage's address: http://localhost:3500/projects/"
@@ -79,7 +78,7 @@ def _brief(at: datetime, message: str) -> str:
         [
             "/chat",
             f"Pilot's brief · a chat with Pilot · {utc_time(at)}\n{STAGE_ADDRESS}",
-            PILOT_CHAT_READS_ONLY,
+            PILOT_CHAT_CHANGES_NO_PROJECT,
             message,
         ]
     )
@@ -95,8 +94,8 @@ def _brief_as_reported(brief: Turn) -> str:
     assert stamp is not None
     return (
         f"/chat Pilot's brief · a chat with Pilot · {stamp.group(1)} {STAGE_ADDRESS}"
-        "  You read only — no `pilot-store`, nothing under `/work` you can write."
-        " Answer from…"
+        "  You change nothing of a project's — you have no `pilot-store`, and"
+        " nothing under `/…"
     )
 
 

@@ -195,7 +195,7 @@ test.describe('A document’s address', () => {
 });
 
 test.describe('A document in its tab', () => {
-  test('takes each answer in place, reads Unsent, and a segment goes to its block there and flashes it; Send answers sends and closes its tab', async ({
+  test('takes each answer in place, reads Unsent, and a segment goes to its block there and flashes it; Send answers sends and closes its tab', { tag: '@core' }, async ({
     page,
     people,
     projects,

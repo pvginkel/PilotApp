@@ -108,18 +108,26 @@ the process exits at the end of the budget even with a loop still running: whate
 the next process resumes from the rows. The pod's timing around it is in
 [`deployment.md`](deployment.md).
 
-During a roll the old and the new backend overlap, each running every job. That is safe because each
-write a job makes is conditional on rows it reads under their lock: a relay, a start, the release of
-a held one, the hard stop, a nudge and a send under the Session row's, the shutdown and delete
-timers, a start's take and the halt file's write or delete under the Environment row's and the
-chat-close timer under a chat's Session's, skipping one another process holds, and a read's or a
-write-back's take
-under the Project's, the Session's and the Document's rows, re-checked there. A member's pushes in a
-project, and a person's alarms, take turns under an advisory lock of their own, held by the one
-transaction of the turn, so that two processes push them once; a person's pages are written under
-their User row's lock, the expiry skipping one another process holds, so that they go offline once
-([`notifications.md`](notifications.md)). A usage reading is recorded under a lock of its table, so once,
-and an overrule's end is written once, by whichever process's decision gets there first
+Each write a job makes is conditional on rows it reads under their lock. Four cases need that:
+
+- **After a crash** between a job's call and its write, the next process finds the row as it was and
+  makes the call again.
+- **In one process**, a job's thread, the scheduler's and a request's reach one row at once.
+- **The CLI's commands** run in a second process on the same database.
+- **A pod deleted or evicted outside a roll** is replaced at once, `Recreate` ordering a roll's pods
+  alone, and until it has stopped both backends run every job. A roll never runs two
+  ([`deployment.md`](deployment.md#the-roll)).
+
+The lock is the Session row's for a relay, a start, the release of a held one, the hard stop, a nudge
+and a send. It is the Environment row's for the halt file's write or delete, the shutdown and delete
+timers and a start's take, and a chat's Session's for the chat-close timer; the timers and the take
+skip a row another transaction holds. A read's or a write-back's take is under the Project's, the
+Session's and the Document's rows, re-checked there. A member's pushes in a project, and a person's
+alarms, take turns under an advisory lock of their own, held by the one transaction of the turn, so
+that two processes push them once; a person's pages are written under their User row's lock, the
+expiry skipping one another transaction holds, so that they go offline once
+([`notifications.md`](notifications.md)). A usage reading is recorded under a lock of its table, so
+once, and an overrule's end is written once, by whichever decision gets there first
 ([`usage.md`](usage.md)). The watchdog restarts only this process's relays.
 
 ## Settings and metrics

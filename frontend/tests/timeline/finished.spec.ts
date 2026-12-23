@@ -22,7 +22,7 @@ const DECISION = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const URGENT_QUESTION = `---\nurgent: true\n---\n\n${QUESTION}`;
 
 test.describe('A finished project’s timeline', () => {
-  test('draws every item as a done line, the opening as it was, and ends in “Finished · <stamp>” and its question', async ({
+  test('draws every item as a done line, the opening as it was, and ends in “Finished · <stamp>” and its question', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

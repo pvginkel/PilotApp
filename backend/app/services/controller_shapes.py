@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
@@ -365,12 +365,17 @@ class ControllerUsageWindow(ReportedUsageWindow):
 
 
 class ControllerUsageReading(_ControllerModel):
-    """The subscription's usage, as the controller's poll last read it."""
+    """The subscription's usage, as the controller's poll last read it. Neither
+    its `repr` nor an error of its parse shows any of `answer`."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
 
     taken_at: datetime | None
-    """When the endpoint answered these figures; None before its first answer."""
+    """When the endpoint answered these figures; None before the first answer
+    the controller could read."""
     stale: bool
-    """The latest poll got no answer: the figures are the last answer's."""
+    """The latest poll got no answer the controller could read: the figures are
+    the last such answer's."""
     stale_reason: str | None
     """Why, in the controller's words: the log's alone (DB decision 67)."""
     windows: list[
@@ -379,7 +384,11 @@ class ControllerUsageReading(_ControllerModel):
             Field(union_mode="left_to_right"),
         ]
     ]
-    """A window the endpoint left out is missing; empty before the first answer."""
+    """A window the endpoint left out is missing; empty before the first answer
+    the controller could read."""
+    answer: dict[str, Any] | None = Field(default=None, repr=False)
+    """The usage endpoint's last answer, whole, which the figures may be older
+    than; None before the first, and from a controller that sends none."""
 
 
 class DriftedImage(_ControllerModel):

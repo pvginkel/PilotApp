@@ -160,7 +160,7 @@ test.describe('The side panel on a wide window', () => {
     expect(panelHead.height).toBeCloseTo(head.height, 0);
   });
 
-  test('a row opens in its tab at its address, to the panel’s left; its tab’s cross and Close all close the tabs, Esc neither a tab nor the panel', async ({
+  test('a row opens in its tab at its address, to the panel’s left; its tab’s cross and Close all close the tabs, Esc neither a tab nor the panel', { tag: '@core' }, async ({
     page,
     people,
     projects,

@@ -22,7 +22,7 @@ const VIEWS = [
 const ended = (kind: 'finished' | 'archived') => (kind === 'archived' ? { archived: true } : { state: 'finished' as const });
 
 test.describe('Finished and Archived', () => {
-  test('Finished opens the column’s own view in the list’s place under a back arrow, its finished projects drawn as tabs; the browser keeps neither view', async ({
+  test('Finished opens the column’s own view in the list’s place under a back arrow, its finished projects drawn as tabs; the browser keeps neither view', { tag: '@core' }, async ({
     page,
     people,
     projects,

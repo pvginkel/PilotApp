@@ -1,10 +1,10 @@
-"""The brief of a project chat: what changed in the record since the project's previous chat
-closed, and the item a project chat's message quotes, as it stands when the message is sent
+"""The brief of a project chat: what changed in the record since the last message of the chat
+before (F38.5), and the item a project chat's message quotes, as it stands when the message is sent
 (P-402)."""
 
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.models import (
     Block,
-    Chat,
     Environment,
     Item,
     PlanNote,
@@ -51,6 +50,7 @@ from tests.services.brief.support import (
     _closed_chat,
     _dated,
     _requested,
+    _talked,
     _transition,
     _turn_ended,
     _worker_run,
@@ -188,7 +188,7 @@ class TestProjectChat:
         documents.bear_handbook(opened, "# Handbook\n\n- Salt the stock last.\n")
         _dated(session, opened, datetime(2026, 10, 20, tzinfo=UTC))
         _closed_chat(session, opened, datetime(2026, 10, 24, 12, tzinfo=UTC))
-        _closed_chat(session, opened, datetime(2026, 10, 25, 17, 10, tzinfo=UTC))
+        _talked(session, container, opened, person, SAID, CLOSED)
         words = f'<quoted_item id="{item.id}">Soup chores</quoted_item id="{item.id}"> Leek.'
 
         brief = briefs.project_chat(opened, person, words, AT, quote_item_id=item.id)
@@ -314,6 +314,12 @@ class TestProjectChat:
         )
 
 
+SAID = datetime(2026, 10, 25, 16, 15, tzinfo=UTC)
+
+
+"""When the previous chat's last message was sent."""
+
+
 CLOSED = datetime(2026, 10, 25, 17, 10, tzinfo=UTC)
 
 
@@ -348,7 +354,7 @@ by: ada
 """
 
 
-"""A document whose D1 was answered and A1 done after `CLOSED`, its Q1
+"""A document whose D1 was answered and A1 done after `SAID`, its Q1
 before it; D1 alone has a section of its own."""
 
 
@@ -362,10 +368,11 @@ def _changed(brief: str) -> list[str]:
 
 class TestChangedSinceTheLastChat:
     """The project chat's opening brief says what changed in the record since
-    the project's previous chat closed, from the times the record keeps
-    (P-402)."""
+    the last message of the project's chat before it, from the times the
+    record keeps (P-402, F38.5). What it counts from and what it leaves out
+    are `test_what_changed.py`'s."""
 
-    def test_each_change_since_the_close_by_its_time_and_nothing_before_it(
+    def test_each_change_since_the_last_message_by_its_time_and_nothing_before_it(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -376,7 +383,7 @@ class TestChangedSinceTheLastChat:
     ) -> None:
         """An item added and one closed, a block answered and an action done,
         a note added and one struck, a pause and a resume; no task's status,
-        which no time dates, and nothing at or before the close."""
+        which no time dates, and nothing before the message."""
         plans = container.plan_service()
         struck = {"id": "n4", "summary": "Struck", "content": "Gone."}
         assert (
@@ -423,7 +430,7 @@ class TestChangedSinceTheLastChat:
             datetime(2026, 10, 26, 11, tzinfo=UTC),
         )
         _transition(session, opened, person, TransitionKind.AUTOPILOT_ON, AT)
-        _closed_chat(session, opened, CLOSED)
+        _talked(session, container, opened, person, SAID, CLOSED)
 
         brief = briefs.project_chat(opened, person, "What happened?", AT)
 
@@ -445,7 +452,7 @@ class TestChangedSinceTheLastChat:
             f" 2026-10-25T17:10:00Z.\n\n{CHANGED}\n"
         ) in brief
 
-    def test_a_definition_chats_close_counts_as_the_previous_chat(
+    def test_a_change_between_the_last_message_and_the_close_is_in_it(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -454,23 +461,45 @@ class TestChangedSinceTheLastChat:
         person: User,
         project_session: models.Session,
     ) -> None:
-        """The close the brief names is the project's latest chat's, its
+        """The chat closes 55 minutes after its last turn: what changed in
+        them reached no message of it (V06)."""
+        chore = container.document_service().bear_item(
+            opened, "action", "Stir the pot", project_session, CHORE
+        )
+        _dated(session, opened, datetime(2026, 10, 25, 16, 40, tzinfo=UTC))
+        _talked(session, container, opened, person, SAID, CLOSED)
+
+        brief = briefs.project_chat(opened, person, "Hi", AT)
+
+        assert brief.endswith(
+            "Earlier chats of this project are in chat.md; the latest closed"
+            f" 2026-10-25T17:10:00Z.\n\n{CHANGED}\n"
+            f"2026-10-25T16:40:00Z · item {chore.seq} added · action · Stir the pot"
+            "\n\nThe message, from ada (not a member):\nHi"
+        )
+
+    def test_a_definition_chats_message_counts_as_the_previous_one(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        briefs: BriefService,
+        opened: Project,
+        person: User,
+        project_session: models.Session,
+    ) -> None:
+        """The previous message is the latest of any chat of the project, its
         definition chat's included, as the earlier-chats line has it."""
         chore = container.document_service().bear_item(
             opened, "action", "Stir the pot", project_session, CHORE
         )
-        _dated(session, opened, datetime(2026, 10, 26, 8, tzinfo=UTC))
-        _closed_chat(session, opened, CLOSED)
-        session.get_one(
-            Chat, session.scalars(select(Chat.id)).one()
-        ).kind_code = ChatKind.DEFINITION
-        session.flush()
+        _dated(session, opened, datetime(2026, 10, 25, 16, 40, tzinfo=UTC))
+        _talked(session, container, opened, person, SAID, CLOSED, ChatKind.DEFINITION)
 
         assert _changed(briefs.project_chat(opened, person, "Hi", AT)) == [
-            f"2026-10-26T08:00:00Z · item {chore.seq} added · action · Stir the pot"
+            f"2026-10-25T16:40:00Z · item {chore.seq} added · action · Stir the pot"
         ]
 
-    def test_with_no_chat_closed_before_it_the_brief_has_no_such_part(
+    def test_with_no_chat_before_it_the_brief_has_no_such_part(
         self,
         container: ServiceContainer,
         briefs: BriefService,
@@ -484,7 +513,7 @@ class TestChangedSinceTheLastChat:
 
         assert CHANGED not in briefs.project_chat(opened, person, "Hi", AT)
 
-    def test_with_nothing_changed_since_the_close_the_part_is_left_out(
+    def test_with_nothing_changed_since_the_last_message_the_part_is_left_out(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -493,13 +522,15 @@ class TestChangedSinceTheLastChat:
         person: User,
         project_session: models.Session,
     ) -> None:
-        """A change at the close itself is before it."""
+        """The brief of the project's first message carried what was before
+        it."""
         container.document_service().bear_item(
             opened, "action", "Stir the pot", project_session, CHORE
         )
-        _dated(session, opened, CLOSED)
-        _transition(session, opened, person, TransitionKind.PAUSED, CLOSED)
-        _closed_chat(session, opened, CLOSED)
+        before = SAID - timedelta(seconds=1)
+        _dated(session, opened, before)
+        _transition(session, opened, person, TransitionKind.PAUSED, before)
+        _talked(session, container, opened, person, SAID, CLOSED)
 
         brief = briefs.project_chat(opened, person, "Hi", AT)
 
@@ -529,7 +560,7 @@ class TestChangedSinceTheLastChat:
         item.title = None
         item.done_at = datetime(2026, 10, 26, 8, tzinfo=UTC)
         item.done_cause_code = "turn_ended"
-        _closed_chat(session, opened, CLOSED)
+        _talked(session, container, opened, person, SAID, CLOSED)
 
         assert _changed(briefs.project_chat(opened, person, "Hi", AT)) == [
             f"2026-10-26T08:00:00Z · item {item.seq} closed (turn_ended)"
@@ -551,7 +582,7 @@ class TestChangedSinceTheLastChat:
         _dated(session, opened, datetime(2026, 10, 26, 8, tzinfo=UTC))
         _transition(session, opened, person, TransitionKind.FINISHED, CLOSED)
         opened.state_code = ProjectState.FINISHED
-        _closed_chat(session, opened, CLOSED)
+        _talked(session, container, opened, person, SAID, CLOSED)
 
         brief = briefs.project_chat(opened, person, "Hi", AT)
 

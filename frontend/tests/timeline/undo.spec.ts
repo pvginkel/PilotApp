@@ -40,7 +40,7 @@ test.describe('A notice', () => {
 });
 
 test.describe('Undo', () => {
-  test('stands in the line of an answer and opens the item again, its answer gone, to be answered anew', async ({
+  test('stands in the line of an answer and opens the item again, its answer gone, to be answered anew', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

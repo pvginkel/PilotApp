@@ -16,7 +16,7 @@ import { projectAddress } from '../support/projects';
 const step = (id: string, status: 'pending' | 'in_progress' | 'done') => ({ id, title: `Step ${id}`, status });
 
 test.describe('The project list', () => {
-  test('lists the person’s projects first, then Other projects with its count, then Finished with its count and Archived at its foot, the head holding the find field and New project alone', async ({
+  test('lists the person’s projects first, then Other projects with its count, then Finished with its count and Archived at its foot, the head holding the find field and New project alone', { tag: '@core' }, async ({
     people,
     projects,
     projectList,

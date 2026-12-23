@@ -188,8 +188,9 @@ class Hold(db.Model):  # type: ignore[name-defined]
     (`holds.at_rest`), until that reason lifts, the nudge or a Resume carries
     the Session on, a Stop, a Close, a Stop and take over or the quota wall's
     settle leaves it owed no nudge, a Finish or an Archive means the nudge goes
-    out no more, or the release finds it owed none. Nothing reads one to decide
-    anything."""
+    out no more, or the release finds it owed none. A held start's open one
+    decides whether its environment is kept up for it (`environment_free`),
+    and nothing else is decided from one."""
 
     __tablename__ = "holds"
     __table_args__ = (

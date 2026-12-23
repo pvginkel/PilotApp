@@ -46,7 +46,7 @@
   .btn:is(:hover, .asking):not(:disabled) { background: hsl(var(--accent)); }
   .btn:disabled { opacity: 0.45; cursor: default; }
   /* A press that writes, waiting on its spinner (F148, busy-icon.tsx). */
-  :is(.btn, .gold-btn, .console-btn, .option):disabled:has(> .spinner) { cursor: progress; }
+  :is(.btn, .gold-btn, .console-btn, .option):disabled:has(.spinner) { cursor: progress; }
   /* A button that starts Pilot's work (F59.3, job-glyph.tsx): under the mouse, while it takes a
      press, its icon gives way to the job's mark; with no hover, a phone's, the icon stays. */
   .starts-work { display: contents; }

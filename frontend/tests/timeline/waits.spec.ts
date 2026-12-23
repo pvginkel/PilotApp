@@ -43,7 +43,7 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 test.describe('A card wait', () => {
-  test('shows its cards as ticket links, the states it waits for and since when; a State change of one of its cards adds its firing, Pilot’s turn, then left open once its run’s turn ended', async ({
+  test('shows its cards as ticket links, the states it waits for and since when; a State change of one of its cards adds its firing, Pilot’s turn, then left open once its run’s turn ended', { tag: '@core' }, async ({
     backendUrl,
     people,
     projects,

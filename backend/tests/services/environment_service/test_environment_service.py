@@ -347,6 +347,17 @@ class TestArmShutdownTimer:
 
         assert _armed_around(environment_row(session), before)
 
+    def test_it_arms_one_kubecoder_exempts_that_pilot_started(
+        self, environments: EnvironmentService, session: Session
+    ) -> None:
+        # P-547; F88.1: Pilot stops what it started, whatever the flag.
+        reported_environment(session, exempt=True)
+        before = datetime.now(UTC)
+
+        environments.arm_shutdown_timer(session, ENV)
+
+        assert _armed_around(environment_row(session), before)
+
     def test_a_turns_end_renews_the_deadline(
         self, environments: EnvironmentService, session: Session
     ) -> None:
@@ -358,14 +369,13 @@ class TestArmShutdownTimer:
         assert _armed_around(environment_row(session), before)
 
     @pytest.mark.parametrize(
-        ("started", "exempt", "state"),
+        ("started", "state"),
         [
-            (False, False, None),
-            (True, True, None),
-            (True, False, SessionState.RUNNING),
-            (True, False, SessionState.STARTING),
+            (False, None),
+            (True, SessionState.RUNNING),
+            (True, SessionState.STARTING),
         ],
-        ids=["not-pilots", "exempt", "a-session-running", "a-session-starting"],
+        ids=["not-pilots", "a-session-running", "a-session-starting"],
     )
     def test_it_never_arms_what_is_not_the_servers_to_stop(
         self,
@@ -373,10 +383,9 @@ class TestArmShutdownTimer:
         session: Session,
         project: Project,
         started: bool,
-        exempt: bool,
         state: SessionState | None,
     ) -> None:
-        reported_environment(session, started=started, exempt=exempt)
+        reported_environment(session, started=started)
         if state is not None:
             agent_session(session, project, state)
 
@@ -449,6 +458,42 @@ class TestArmShutdownTimer:
             second.close()
 
         assert committed_column(container, "stop_due_at") is not None
+
+
+class TestArmUnarmed:
+    """The arm at the end of a start that waited in the environment (F171.1)."""
+
+    def test_one_with_no_deadline_is_armed(
+        self, environments: EnvironmentService, session: Session
+    ) -> None:
+        reported_environment(session)
+        before = datetime.now(UTC)
+
+        environments.arm_unarmed(session, ENV)
+
+        assert _armed_around(environment_row(session), before)
+
+    def test_a_deadline_it_has_stands(
+        self, environments: EnvironmentService, session: Session
+    ) -> None:
+        due = datetime.now(UTC) - timedelta(minutes=1)
+        reported_environment(session, due=due)
+
+        environments.arm_unarmed(session, ENV)
+
+        row = environment_row(session)
+        assert row is not None and row.stop_due_at == due
+
+    def test_one_where_a_session_runs_is_left_unarmed(
+        self, environments: EnvironmentService, session: Session, project: Project
+    ) -> None:
+        reported_environment(session)
+        agent_session(session, project, SessionState.RUNNING)
+
+        environments.arm_unarmed(session, ENV)
+
+        row = environment_row(session)
+        assert row is not None and row.stop_due_at is None
 
 
 class TestInUseNow:

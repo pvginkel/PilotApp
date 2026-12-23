@@ -42,7 +42,7 @@ async function tally(people: People, projects: Projects, collection: Collection,
 }
 
 test.describe('A view', () => {
-  test('is drawn as rows: the All row and a row per project, each figure in its format, the headings the By, n and each measure; its tab at the toolbar’s left, with no Refresh', async ({
+  test('is drawn as rows: the All row and a row per project, each figure in its format, the headings the By, n and each measure; its tab at the toolbar’s left, with no Refresh', { tag: '@core' }, async ({
     people,
     projects,
     collection,

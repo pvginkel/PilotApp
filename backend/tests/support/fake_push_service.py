@@ -7,12 +7,12 @@ from collections.abc import Callable
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from dependency_injector import providers
-from werkzeug.serving import make_server
 from werkzeug.wrappers import Request, Response
 
 from app.services.container import ServiceContainer
 from app.services.fake_push_service import FakePushService, FakeSubscription
 from app.services.web_push import WebPushService
+from tests.support.serving import Serving
 from tests.support.supervisor import WAIT_SECONDS
 
 
@@ -41,14 +41,8 @@ class ServedFakePushService(FakePushService):
         self._hold_until = 0
         self._held = 0
         self._all_held = threading.Event()
-        self._server = make_server("127.0.0.1", 0, self, threaded=True)
-        self.url = f"http://127.0.0.1:{self._server.server_port}"
-        self._thread = threading.Thread(
-            target=self._server.serve_forever,
-            name="fake-push-service",
-            daemon=True,
-        )
-        self._thread.start()
+        self._serving = Serving(self)
+        self.url = self._serving.url
 
     def browser(self, application_server_key: str) -> FakeSubscription:
         """A browser subscribed with `application_server_key`, its endpoint
@@ -67,9 +61,7 @@ class ServedFakePushService(FakePushService):
         return self._all_held
 
     def close(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
+        self._serving.close()
 
     def _respond(self, request: Request) -> Response:
         response = super()._respond(request)
