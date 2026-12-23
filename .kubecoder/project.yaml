@@ -78,7 +78,11 @@ projects:
     # and a Chromium of its own: 7.0 to 11.1 min on a loaded node, peaking at
     # 4.0 to 4.3 GiB. Six took 6.8 min, inside four's spread, peaking at 5.0.
     # TEST_SUITE_LOCK_WAIT as in the backend's.
-    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4'
+    # DEV_RERUN_TESTS and DEV_FAILED_TESTS too: with the first, the tests of
+    # that list alone, on the same build and one worker, the later --workers
+    # winning. playwright.config.ts takes the rest of both
+    # (tests/support/listed-tests.ts).
+    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${DEV_RERUN_TESTS:+--workers=1 --pass-with-no-tests}'
     lint: cexec modern-app pnpm check
 
   sidecar:
