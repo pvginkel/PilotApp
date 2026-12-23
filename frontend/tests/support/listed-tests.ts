@@ -32,10 +32,11 @@ const RERUN_TESTS_VARIABLE = 'DEV_RERUN_TESTS';
 /** How many times each listed test runs. rerun_tests.py's REPEATS. */
 export const REPEATS = 5;
 
-// The config's testDir, which the output prints a path with and a grep sees it without.
-const TEST_DIR = 'tests/';
+/** The config's testDir, which the output prints a path with and a grep sees it without. */
+export const TEST_DIR = 'tests/';
 
-const SEPARATOR = ' › ';
+/** What stands in a name between the path, the describes and the title. */
+export const SEPARATOR = ' › ';
 
 /** The settings that the Playwright config takes. */
 interface ListedTests {
@@ -61,11 +62,7 @@ export function rerunsListedTests(): boolean {
 export function listedTests(): ListedTests {
   const failedTests = process.env[FAILED_TESTS_VARIABLE] || undefined;
   const list = process.env[RERUN_TESTS_VARIABLE];
-  const listed = list
-    ? readFileSync(list, 'utf8')
-        .split('\n')
-        .filter(name => name !== '' && !isPytests(name))
-    : undefined;
+  const listed = list ? linesOf(list).filter(name => !isPytests(name)) : undefined;
   const options: ReporterOptions = { failedTests, listed };
   return {
     grep: listed && grepOf(listed),
@@ -74,32 +71,47 @@ export function listedTests(): ListedTests {
   };
 }
 
+/** The lines of a file the driver wrote, one name or path each. */
+export function linesOf(file: string): string[] {
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(line => line !== '');
+}
+
 /** Whether a name is a test of the backend's suite, `tests/api/test_items.py::TestList::test_one[a]`. */
-function isPytests(name: string): boolean {
+export function isPytests(name: string): boolean {
   return /^[^›]*\.py(::|$)/.test(name);
 }
 
-function nameOf(test: TestCase): string {
+/** A test's name, as the lists have it. */
+export function nameOf(test: TestCase): string {
   // The root's empty title and the project's come first. The file is the spec's, where the test's
   // own location is a helper's for a test that one declares.
   const [, , file, ...titles] = test.titlePath();
   return [`${TEST_DIR}${file}`, ...titles].join(SEPARATOR);
 }
 
+const TAGS = '(?: @\\S+)*';
+
+/** A text as a pattern that finds it alone. */
+export function escaped(text: string): string {
+  return text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+}
+
 /**
- * What finds the tests of these names. Playwright matches a grep against the project, the file, the
- * describes and the title, each with its tags behind it, joined by single spaces. A title may hold
- * a ` › ` of its own, so each one in a name is either that or the space between two of them.
+ * What finds a name that begins with TEST_DIR, but for what a grep has before the file and behind the
+ * title. Playwright matches a grep against the project, the file, the describes and the title, each
+ * with its tags behind it, joined by single spaces. A title may hold a ` › ` of its own, so each one
+ * in a name is either that or the space between two of them.
  */
+export function patternOf(name: string): string {
+  return name.slice(TEST_DIR.length).split(SEPARATOR).map(escaped).join(`(?:${SEPARATOR}|${TAGS} )`);
+}
+
+/** What finds the tests of these names and no other. */
 function grepOf(names: string[]): RegExp {
-  const tags = '(?: @\\S+)*';
-  const patterns = names
-    .filter(name => name.startsWith(TEST_DIR))
-    .map(name => {
-      const parts = name.slice(TEST_DIR.length).split(SEPARATOR);
-      return parts.map(part => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join(`(?:${SEPARATOR}|${tags} )`);
-    });
-  return patterns.length > 0 ? new RegExp(`^\\S* (?:${patterns.join('|')})${tags}$`) : /(?!)/;
+  const patterns = names.filter(name => name.startsWith(TEST_DIR)).map(patternOf);
+  return patterns.length > 0 ? new RegExp(`^\\S* (?:${patterns.join('|')})${TAGS}$`) : /(?!)/;
 }
 
 /** Lists the run's reds, and says which of the listed tests it was given the tree does not have. */

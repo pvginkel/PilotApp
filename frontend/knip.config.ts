@@ -15,6 +15,8 @@ const config: KnipConfig = {
     'src/routes/**/*.tsx',
     'tests/**/*.spec.ts',
     'tests/support/fixtures.ts',
+    // A reporter, which Playwright loads by its path.
+    'tests/support/selected-tests.ts',
   ],
   project: [
     'src/**/*.{ts,tsx}',

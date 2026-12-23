@@ -1,8 +1,8 @@
 /**
- * Nested Playwright runs of a tree of invented tests, for the proof of what a run lists and runs
- * again (tests/infrastructure/listed-tests.spec.ts). Their config takes the module's own settings
- * beside the detect-flakes mode's: no browser, no backend and no test suite lock, so each takes
- * seconds.
+ * Nested Playwright runs of a tree of invented tests, for the proofs of what a run lists, runs again
+ * and selects (tests/infrastructure/listed-tests.spec.ts and selected-tests.spec.ts). Their config
+ * takes those modules' own settings beside the detect-flakes mode's: no browser, no backend and no
+ * test suite lock, so each takes seconds.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -26,8 +26,10 @@ import { existsSync } from 'node:fs';
 import { defineConfig } from ${PLAYWRIGHT_MODULE};
 import { detectFlakes } from ${support('detect-flakes')};
 import { listedTests, rerunsListedTests } from ${support('listed-tests')};
+import { selectedTests } from ${support('selected-tests')};
 
 const listed = listedTests();
+const selected = selectedTests();
 const flakes = detectFlakes(!rerunsListedTests());
 
 export default defineConfig({
@@ -37,10 +39,11 @@ export default defineConfig({
   retries: flakes.retries,
   failOnFlakyTests: flakes.failOnFlakyTests,
   repeatEach: listed.repeatEach,
-  grep: listed.grep,
+  grep: listed.grep ?? selected.grep,
   reporter: [
     ...flakes.reporters,
     ...listed.reporters,
+    ...selected.reporters,
     ['list'],
     ['json', { outputFile: 'results.json' }],
   ],
@@ -71,7 +74,7 @@ interface NestedRun extends EndedRun {
   executed: Record<string, string[]>;
 }
 
-/** The arguments of the test verb's run of a list. */
+/** The arguments the test verb adds to its own for a run of a list and for a selection. */
 export const VERBS_ARGS = ['--workers=4', '--workers=1', '--pass-with-no-tests'];
 
 export function playwright(cwd: string, args: string[], env: Record<string, string>): EndedRun {
@@ -87,7 +90,7 @@ export function playwright(cwd: string, args: string[], env: Record<string, stri
 
 /** A tree of invented specs, whose runs list their reds in `failedTests`. */
 export class InventedTree {
-  private readonly dir = mkdtempSync(join(tmpdir(), 'nested-runs-'));
+  readonly dir = mkdtempSync(join(tmpdir(), 'nested-runs-'));
   readonly failedTests = join(this.dir, 'failed-tests.txt');
 
   constructor(specs: Record<string, string>) {
