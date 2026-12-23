@@ -389,8 +389,9 @@ hooks among them, reach a store's checkout through the store's update, which hol
 work, stops the store's jobs, chats and conversations, and resets the store, or creates it where the
 record names none. The reset clones the repo again and empties the sidecar's data, its shadow with
 it; a restart, the store's refresh's among them, does not pull it. The update is the
-backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m
-app.cli update-store`, `-n pilot-dev` on dev, and the testing route
+backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n
+pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store`, `-n pilot-dev` on dev,
+after a roll only once [the new pod is ready](store-update.md#the-command), and the testing route
 `POST /api/testing/store-update` on dev ([`store-update.md`](store-update.md)). A reset through
 the controller's API, under the running stage, would take the store from under its sessions. The brain's
 scripts run in the catalog's `python` tool container, which PilotProjects' `.kubecoder/config.yaml`
@@ -495,13 +496,15 @@ production's. Who gets in is in [`sign-in.md`](sign-in.md). Each stage's service
 `pilot-projects` calls the API as, has a client of its own in the realm, confidential, with service
 accounts its one flow and its service account holding the stage client's `editor`:
 `pilot-app-service` on production, `pilot-app-dev-service` on dev. Its row is made once the client
-exists, by the backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend
--- python -m app.cli create-service-user --handle <handle> --name <name> --subject <subject>`,
-`-n pilot-dev` on dev, where the testing route `POST /api/testing/service-users` makes it too: its
-subject is the `sub` the backend logs at the client's first call, which until then reads and is
-refused every write ([`sign-in.md`](sign-in.md#the-service-user)). The test phase signs in on dev as a
-test account that holds dev's `editor` role alone; its credentials are catalog secrets, in no
-commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
+exists, by the backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context
+prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli create-service-user --handle
+<handle> --name <name> --subject <subject>`, `-n pilot-dev` on dev, after a roll only once
+[the new pod is ready](store-update.md#the-command). On dev the testing route
+`POST /api/testing/service-users` makes it too. Its subject is the `sub` the backend logs at the
+client's first call, which until then reads and is refused every write
+([`sign-in.md`](sign-in.md#the-service-user)). The test phase signs in on dev as a test account that
+holds dev's `editor` role alone; its credentials are catalog secrets, in no commit
+([`slice-test-deployed.md`](slice-test-deployed.md)).
 
 ## The architecture model
 
