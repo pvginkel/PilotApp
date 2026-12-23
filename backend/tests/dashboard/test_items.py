@@ -481,6 +481,7 @@ class TestItems:
         found = _items(service, "t=all&ig=call&c=miss:1")
 
         assert [item.key for item in found.items] == [worked.calls[2].id]
+        assert found.total == 1
 
     def test_in_order_the_row_selected_is_a_member(
         self, service: ItemsService, worked: Record
