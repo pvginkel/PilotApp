@@ -37,7 +37,7 @@ export class PhoneTabsPage {
     return this.root.getByTestId(`project.tabs.${key}`);
   }
 
-  /** The Plan tab's step titled `title`, with its link icon and Discuss, its notes icon and the notes it lists. */
+  /** The Plan tab's step titled `title`, with its link icon and Discuss, the sticky note, a button as its whole row is, and the notes a tap shows. */
   planStep(title: string): { root: Locator; link: Locator; discuss: Locator; notesButton: Locator; notes: Locator } {
     const root = this.plan.steps.filter({ has: this.plan.root.page().getByTestId('project.plan.step.title').getByText(title, { exact: true }) });
     return {

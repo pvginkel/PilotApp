@@ -622,21 +622,28 @@
   .plan-ring .done { stroke: hsl(var(--primary)); }
   .plan-ring .now { stroke: hsl(var(--primary) / 0.45); }
 
-  /* The popover: the steps in order, every step in progress highlighted. */
-  .plan-pop { width: 320px; }
+  /* The popover: the steps in order, every step in progress its mark half-filled and its title in
+     the text's colour. Its width is its anchor's to say (project-head.css, timeline.css). */
   .plan-pop ol { margin: 0; padding: 0; list-style: none; }
-  .plan-step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 4px 14px; color: hsl(var(--muted-foreground)); }
-  .plan-step.now { color: hsl(var(--foreground)); font-weight: 600; background: hsl(var(--primary-muted)); }
-  .plan-step .step-title { flex: 1; min-width: 0; }
+  .plan-step { display: flex; align-items: baseline; gap: 10px; padding: 4px 14px; color: hsl(var(--muted-foreground)); }
+  .plan-step.now { color: hsl(var(--foreground)); }
+  .plan-step .step-text { flex: 1; min-width: 0; }
   /* The mark has no text, so its baseline is its bottom edge; it is lifted to centre on the
      step's capitals. */
   .plan-step .mark { position: relative; top: calc(9px - 0.5cap); flex: none; width: 18px; height: 18px; border-radius: 999px; border: 1.5px solid hsl(var(--primary)); }
   .plan-step .mark .icon { position: absolute; inset: 0; margin: auto; width: 11px; height: 11px; }
   .plan-step.done .mark { background: hsl(var(--primary)); color: #fff; }
   .plan-step.now .mark::after { content: ''; position: absolute; inset: 3.5px; border-radius: 999px; background: hsl(var(--primary) / 0.45); }
-  .plan-step .step-notes { flex: none; padding: 0; border: 0; background: none; color: hsl(var(--muted-foreground)); font: inherit; cursor: pointer; }
-  .plan-step .step-notes:hover, .plan-step .step-notes[aria-expanded="true"] { color: hsl(var(--foreground)); }
-  .plan-step .note-list { flex-basis: 100%; margin: 4px 0 2px; padding-left: 28px; }
+  /* A step with notes is a button, its whole row, the sticky note at its end, in the primary while
+     the notes show: under the title, a size down, each behind a rule of its own in the dividers'
+     colour. Nothing shows on hover but the row's tint and the pair. */
+  .plan-step.has-notes { cursor: pointer; }
+  @media (hover: hover) { .plan-step.has-notes:hover { background: hsl(var(--muted)); } }
+  .plan-step .step-notes { position: relative; top: calc(8px - 0.5cap); flex: none; display: inline-flex; padding: 0; border: 0; background: none; color: hsl(var(--muted-foreground)); font: inherit; cursor: pointer; }
+  .plan-step .step-notes[aria-expanded="true"] { color: hsl(var(--primary)); }
+  .plan-step .step-notes .icon { width: 14px; height: 14px; }
+  .plan-step .note-list { margin: 6px 0 3px; font-size: var(--text-sm); line-height: 1.4; }
+  .plan-step .note-list > li { padding-left: 10px; border-left: 2px solid hsl(var(--border)); }
   /* A plan task's row and a note: the link icon and Discuss (F187.1) floated at the end of the
      title's first line, centred on it, before the sticky note, so that only that line makes room
      for them; a button's height overhangs the line, adding none to it. Off a phone they show on the
@@ -647,15 +654,15 @@
   .row-pair, .note-pair { float: right; margin: calc((1lh - 16px) / 2) 0 0 6px; }
   .row-pair .btn, .note-pair .btn { --h: 24px; margin-block: -4px; }
   .row-pair .btn .icon, .note-pair .btn .icon { width: 14px; height: 14px; }
-  .plan-page .plan-step:not(:has(> .step-notes))::after { content: ''; flex: none; width: 1em; }
+  .plan-page .plan-step:not(.has-notes)::after { content: ''; flex: none; width: 14px; }
   @media (hover: hover) and (not ((max-width: 743px) or (max-device-width: 599px) or (max-device-height: 599px))) {
-    .plan-step:not(:hover):not(:focus-within) > .step-title > .row-pair,
-    .plan-step:has(> .note-list:hover) > .step-title > .row-pair,
+    .plan-step:not(:hover):not(:focus-within) .row-pair,
+    .plan-step:has(.note-list:hover) .row-pair,
     .note-list > li:not(:hover):not(:focus-within) > .note-pair { opacity: 0; }
   }
-  /* A step's why: a line of its own close under its label, a size down and muted, in the text's
-     weight under a step in progress too; a path in it, the longest word of a why, breaks at the popover's edge. */
-  .plan-step .why { display: block; margin-top: -1px; font-size: var(--text-sm); font-weight: 400; line-height: 1.4; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+  /* A step's why: a line of its own close under its label, a size down and muted; a path in it, the
+     longest word of a why, breaks at the popover's edge. */
+  .plan-step .why { display: block; margin-top: -1px; font-size: var(--text-sm); line-height: 1.4; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
 
   /* ---- Dialogs (dialog.tsx) ------------------------------------------------------------- */
 

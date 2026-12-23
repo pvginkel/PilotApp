@@ -22,7 +22,7 @@ import { isOnTop } from '../support/page-objects/panel-page';
 import type { PhoneTabsPage } from '../support/page-objects/phone-tabs-page';
 import type { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import { projectAddress } from '../support/projects';
-import { scrolled, underMiddle } from '../support/steps';
+import { expectInProgress, scrolled, underMiddle } from '../support/steps';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '4d7a2e91-6b3c-4f05-8e1d-9c2b5a7f3e64';
@@ -183,7 +183,8 @@ test.describe('The tabs at the bottom on a phone', () => {
     ).resolves.toBe(false);
   });
 
-  test('Plan is the plan popover’s content as a page, its rows a thumb’s height, a step’s notes listed on a tap; with no steps, none yet', async ({
+  test('Plan is the plan popover’s content as a page, its rows a thumb’s height, a step in progress in the popover’s look, a step’s notes opened in place by a tap on its row and closed by a second; with no steps, none yet', async ({
+    page,
     people,
     projects,
     projectHead,
@@ -212,9 +213,10 @@ test.describe('The tabs at the bottom on a phone', () => {
     for (const row of await phoneTabs.plan.steps.all()) expect((await boxOf(row)).height).toBeGreaterThanOrEqual(40);
 
     const noted = phoneTabs.planStep('Step b');
-    await noted.notesButton.tap();
+    await expectInProgress(page, phoneTabs.planStep('Step c').root);
+    await noted.root.tap();
     await expect(noted.notes.getByTestId('project.plan.step.notes.note.summary')).toHaveText(['Summary tapped']);
-    await noted.notesButton.tap();
+    await noted.root.tap();
     await expect(noted.notes).toHaveCount(0);
 
     await timeline.open(none);

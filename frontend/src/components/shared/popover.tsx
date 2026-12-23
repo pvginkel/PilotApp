@@ -2,7 +2,7 @@
  * A popover that drops from its button (the mockup's `.plan-pop`): it closes on a press outside
  * it, on Esc, on its button, and on an action in it that calls `close`; it scrolls inside what
  * holds it, the window or the pane that scrolls it, opening above its button where it does not fit
- * below and has more room there, and moves left where it would run past the window's right edge.
+ * below and has more room there, and moves in where it would run past the window's right or left edge.
  * Given `open`, it is its caller's to open, as a landing in the plan opens the plan's (F185.6).
  */
 
@@ -62,10 +62,12 @@ export function Popover({ label, anchorClassName, className, testId, layer = 'pl
     }
     own.style.maxHeight = `${up ? above : below}px`;
     // It keeps 12px short of the window's right edge, as one whose button stands at a line's end
-    // would not, never moving past its left.
-    const { left, right } = own.getBoundingClientRect();
-    const past = Math.min(cssPx(right - window.innerWidth) + EDGE, cssPx(left) - EDGE);
-    if (past > 0) own.style.transform = `translateX(-${past}px)`;
+    // would not, never moving past its left; one wider than what its button has to its left, which
+    // would run past the left edge, stands 12px inside it.
+    const box = own.getBoundingClientRect();
+    const left = cssPx(box.left);
+    const past = left < 0 ? left - EDGE : Math.min(cssPx(box.right - window.innerWidth) + EDGE, left - EDGE);
+    if (left < 0 || past > 0) own.style.transform = `translateX(${-past}px)`;
     opened.current?.(body.current!);
   }, [open]);
 

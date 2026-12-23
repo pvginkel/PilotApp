@@ -25,6 +25,7 @@ import type { OverlayPage } from '../support/page-objects/overlay-page';
 import { attachmentAddress, addressOf, type TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile, type Projects } from '../support/projects';
 import { PHONE_ZOOM, setDesktopViewport } from '../support/screen';
+import { underMiddle } from '../support/steps';
 
 const DECISION = 'Which tent for the trip?\n\n```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const NOTICE = 'A notice that takes\n\na few lines\n\nof the timeline.\n';
@@ -49,8 +50,8 @@ const PHONE = { width: 390, height: 844 };
 
 type Status = 'done' | 'in_progress' | 'pending';
 const note = (id: string, summary: string) => ({ id, summary, content: `Why ${summary.toLowerCase()}.` });
-/** Thirty steps, the first in progress, the 25th with a note: more than the plan's popover shows at once. */
-const STEPS = Array.from({ length: 30 }, (_, index) => ({
+/** Fifty steps, the first in progress, the 25th with a note: more than the plan's popover shows at once, either way of the 25th. */
+const STEPS = Array.from({ length: 50 }, (_, index) => ({
   id: `t${index + 1}`,
   title: `Step ${index + 1}`,
   status: (index === 0 ? 'in_progress' : 'pending') as Status,
@@ -281,7 +282,7 @@ test.describe('A link of Pilot’s', () => {
 });
 
 test.describe('A link of Pilot’s into the plan', () => {
-  test('to a plan task opens the plan’s popover at its step, flashed; to a step’s note, under its step, its notes shown; to the plan’s own note, the head’s notes at it; the bar then each’s full link', async ({
+  test('to a plan task opens the plan’s popover at its step, flashed; to a step’s note, under its step, opened, at the middle; to the plan’s own note, the head’s notes at it; the bar then each’s full link', async ({
     page,
     people,
     projects,
@@ -302,7 +303,8 @@ test.describe('A link of Pilot’s into the plan', () => {
     await timeline.openAtPath(`${projectAddress(id)}/plan/notes/n1-a-wrong-slug`);
     const pegs = step.notes.getByTestId('project.plan.step.notes.note');
     await expect(pegs).toHaveClass(/\bflash\b/);
-    await expect(pegs).toBeInViewport();
+    expect(Math.abs(await underMiddle(projectHead.planBody, pegs))).toBeLessThanOrEqual(1);
+    await expect(step.notesButton).toHaveAttribute('aria-expanded', 'true');
     await expect(step.notes.getByTestId('project.plan.step.notes.note.summary')).toHaveText('Pegs');
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/notes/n1-pegs`);
 
@@ -472,6 +474,40 @@ test.describe('A press on a link of Pilot’s', () => {
     }
   });
 
+  test('to a step’s note opens its step among those standing open, which a press then closes as any other, and pressed again opens it again', async ({
+    people,
+    projects,
+    timeline,
+    projectHead,
+  }) => {
+    const me = await people.signIn();
+    const tasks = STEPS.map((step, index) => (index === 0 ? { ...step, notes: [note('n0', 'Stove')] } : step));
+    const id = await projects.makeWithSession({ name: makeUnique('Among'), members: [me.handle!], tasks });
+    const said = await projects.place(id, { kind: 'notice', title: 'Links', text: `Mind ${linkTo(id, 'plan/notes/n1')}.\n` });
+    await timeline.open(id);
+    const [first, noted] = ['Step 1', 'Step 25'].map((title) => projectHead.planStep(title));
+    await projectHead.step.click();
+    await first.root.click();
+    await expect(first.notes).toBeVisible();
+    await projectHead.step.click();
+    await expect(projectHead.plan).toHaveCount(0);
+
+    const reference = timeline.item(said).text.getByTestId('reference');
+    await expect(reference).toHaveText('Pegs');
+    const pegs = noted.notes.getByTestId('project.plan.step.notes.note');
+    for (let press = 0; press < 2; press += 1) {
+      await reference.click();
+      await expect(pegs).toHaveClass(/\bflash\b/);
+      expect(Math.abs(await underMiddle(projectHead.planBody, pegs))).toBeLessThanOrEqual(1);
+      await expect(first.notes).toBeVisible();
+      await noted.root.click({ position: { x: 3, y: 3 } });
+      await expect(noted.notes).toHaveCount(0);
+      await expect(first.notes).toBeVisible();
+      await projectHead.step.click();
+      await expect(projectHead.plan).toHaveCount(0);
+    }
+  });
+
   test('pressed again lands again on a block of a document shown in its tab, and on an ask of the draft in the Draft tab', async ({
     page,
     people,
@@ -557,7 +593,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     await keptAsTheBarTakesItsLink({ page, projects, timeline, overlay, linkReads }, id);
   });
 
-  test('to a plan task opens the Plan tab at its step, flashed; to the plan’s own note, the head’s notes; to a removed task, the Plan tab with the toast', async ({
+  test('to a plan task opens the Plan tab at its step, flashed; to a step’s note, under its step, opened, at the middle; to the plan’s own note, the head’s notes; to a removed task, the Plan tab with the toast', async ({
     page,
     people,
     projects,
@@ -575,6 +611,11 @@ test.describe('A link of Pilot’s on a phone', () => {
     await expect(step.root).toHaveClass(/\bflash\b/);
     await expect(step.root).toBeInViewport({ ratio: 1 });
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/t25-step-25`);
+
+    await timeline.openAtPath(`${projectAddress(id)}/plan/notes/n1`);
+    const pegs = step.notes.getByTestId('project.plan.step.notes.note');
+    await expect(pegs).toHaveClass(/\bflash\b/);
+    expect(Math.abs(await underMiddle(phoneTabs.plan.root, pegs))).toBeLessThanOrEqual(1);
 
     await timeline.openAtPath(`${projectAddress(id)}/plan/notes/n2`);
     await expect(projectHead.notes.getByTestId('project.notes.list.note')).toHaveClass(/\bflash\b/);

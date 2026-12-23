@@ -69,6 +69,7 @@ import { DraftBlockContext, goToDraftBlock, useDraftLanding, type DraftLanding }
 import { useEstimates } from '@/hooks/use-estimates';
 import { CLARIFICATION, DRAFT_BLOCK, planLandingOf, useGoneToast, useItemDocument, useLanding, useLinkInBar, usePressAt } from '@/hooks/use-landing';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
+import { enterPlan } from '@/hooks/use-open-steps';
 import { usePanel } from '@/hooks/use-panel';
 import { isPhone, usePhone } from '@/hooks/use-phone';
 import { goToPlan, usePlanLanding, type PlanLanding } from '@/hooks/use-plan-place';
@@ -106,6 +107,7 @@ function Project() {
 
 function ProjectAt({ projectId, address }: { projectId: string; address: string }) {
   useEffect(() => rememberInBrowser({ project: projectId }), [projectId]);
+  useEffect(() => enterPlan(projectId), [projectId]);
   const shown = useMemo(() => ({ id: projectId, address }), [projectId, address]);
   const { data } = useProjectHead(projectId);
   const phone = usePhone();
