@@ -2,12 +2,20 @@
 (F152.13), as the backend keeps it (`readings`), joined to the calls' facts
 by the id the facts carry, under the size rule, the server's (F154.7).
 
+- **The head names the conversation**, as the catalogue names it, and, of a
+  sub-agent's, the one that started it, with the call that did; the other
+  way round, a tool call that started a sub-agent has the key of its
+  conversation.
 - **The calls are the chart's**: the Calls of the thread in the order a
   conversation's calls are (`items.ItemsService.calls`), at most
   `items.CALLS`; past it the answer stops and says so. Each takes its blocks
   from the reading's Call of its `message_id`; a Call the reading does not
   hold has none, and what follows the reading's last Call stands on that
   Call where the reader holds it.
+- **A message says who sent it** (F165.4): the person of a Turn of Pilot's,
+  its text then their own words alone, with nothing Pilot sent ahead of them
+  (`reader_senders`); else the writer the reading names, `unknown` where it
+  names none.
 - **Blocks cut at `CUT` characters, in batches of `BATCH` calls**: each text
   a block holds, its words, its result's or what its tool call was given,
   cut to its first `CUT` characters, those a tool call was given taken
@@ -22,14 +30,15 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, assert_never
 
 from pilot_collection.reading import (
     AttachmentBlockSchema,
     ImageBlockSchema,
-    ReadCallSchema,
     ReadingSchema,
+    Received,
+    Sent,
     SyntheticBlockSchema,
     SystemBlockSchema,
     TextBlockSchema,
@@ -41,12 +50,19 @@ from pilot_collection.reading import (
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.dashboard.address import Address, AddressService
+from app.dashboard import statements as statement
+from app.dashboard.address import Address, AddressService, View
 from app.dashboard.bounds import Bounds
 from app.dashboard.items import CALLS
+from app.dashboard.reader_senders import Senders, Sending, sendings
+from app.dashboard.reading import READER
 from app.dashboard.readings import Gone, ReadingsService, Refused, Served
 from app.exceptions import RecordNotFoundException
-from app.models import Call, Transcript
+from app.models import Call, ToolCall, Transcript
+from app.schemas.dashboard_items import (
+    MessageBlockSchema,
+    ReaderToolCallBlockSchema,
+)
 
 CUT = 1_500
 """The characters of a block's text before it is cut."""
@@ -59,7 +75,7 @@ WHOLE = 2_000_000
 come in one answer (F154.7's 2 MB)."""
 
 type Block = (
-    UserBlockSchema
+    MessageBlockSchema
     | ImageBlockSchema
     | SyntheticBlockSchema
     | AttachmentBlockSchema
@@ -67,9 +83,10 @@ type Block = (
     | ToolResultBlockSchema
     | TextBlockSchema
     | ThinkingBlockSchema
-    | ToolCallBlockSchema
+    | ReaderToolCallBlockSchema
 )
-"""A block of a reading, of what came in or of what a Call put out."""
+"""A block of what came in or of what a Call put out: a reading's, a message
+with who sent it and a tool call with the thread it started."""
 
 type Part = Literal["received", "sent", "after"]
 """Where a block stands on its call: in what came in before it, in what it
@@ -104,16 +121,30 @@ class CallBlocks:
 
 
 @dataclass(frozen=True)
+class StartedBy:
+    """The conversation that started a sub-agent's, its key and its name, and
+    the call that did. A sub-agent of an older Claude Code names no call:
+    `call` is then none and the conversation its main thread."""
+
+    conversation: uuid.UUID
+    label: str
+    call: int | None
+
+
+@dataclass(frozen=True)
 class Head:
-    """What every answer of the reader says: the view's address, the read's
-    status and why, where it is refused; and, where the reading is served,
-    the calls the reader holds of the thread's `total`, whether it stopped
-    at `items.CALLS`, the batches in the order to take them, the selected
-    call's first, the characters the full texts add up to and whether they
-    come in one answer."""
+    """What every answer of the reader says: the view's address; the
+    conversation's name and, a sub-agent's, what started it, where the record
+    holds that; the read's status and why, where it is refused; and, where
+    the reading is served, the calls the reader holds of the thread's
+    `total`, whether it stopped at `items.CALLS`, the batches in the order to
+    take them, the selected call's first, the characters the full texts add
+    up to and whether they come in one answer."""
 
     address: Address
     conversation: uuid.UUID
+    label: str
+    started_by: StartedBy | None
     status: Status
     why: str | None
     total: int
@@ -161,13 +192,37 @@ class Opened:
 
 
 @dataclass(frozen=True)
+class _SubAgents:
+    """The sub-agents' threads of a conversation, by Claude Code's id of
+    each, and by the `tool_use_id` of the call that started it, where it
+    names one."""
+
+    by_agent: dict[str, uuid.UUID]
+    by_request: dict[str, uuid.UUID]
+
+    def started(self, block: ToolCallBlockSchema) -> uuid.UUID | None:
+        """The thread the tool call started: the one its result names, else
+        the one whose record names the call, as while it has no result; none
+        where the record holds none."""
+        if block.started is not None and block.started in self.by_agent:
+            return self.by_agent[block.started]
+        return self.by_request.get(block.tool_use_id)
+
+
+@dataclass(frozen=True)
 class _Thread:
-    """The thread's Calls the reader holds, in their order, by id and
-    `message_id`, and the count of all of them."""
+    """What the record holds of the thread: its name and what started it;
+    its Calls the reader holds, in their order, by id and `message_id`, and
+    the count of all of them; the conversation's sub-agents; and what Pilot
+    sent into it, a main thread's."""
 
     transcript: Transcript
+    label: str
+    started_by: StartedBy | None
     calls: tuple[tuple[int, str], ...]
     total: int
+    sub_agents: _SubAgents
+    sendings: tuple[Sending, ...]
 
 
 class ReaderService:
@@ -199,7 +254,7 @@ class ReaderService:
         """
         view = self.address_service.view(written)
         address = view.address
-        thread = self._thread(conversation, view.deadline)
+        thread = self._thread(conversation, view)
         head, blocks = self._head(address, conversation, thread)
         taken = head.batches[0] if batch is None and head.batches else batch
         if blocks is None or taken is None:
@@ -225,7 +280,7 @@ class ReaderService:
         """
         view = self.address_service.view(written)
         address = view.address
-        thread = self._thread(conversation, view.deadline)
+        thread = self._thread(conversation, view)
         head, blocks = self._head(address, conversation, thread)
         if blocks is None or not head.whole:
             return Texts(head, ())
@@ -258,7 +313,7 @@ class ReaderService:
         """
         view = self.address_service.view(written)
         address = view.address
-        thread = self._thread(conversation, view.deadline)
+        thread = self._thread(conversation, view)
         head, blocks = self._head(address, conversation, thread)
         if blocks is None:
             return Opened(head, None)
@@ -269,15 +324,29 @@ class ReaderService:
             )
         return Opened(head, Placed(call, part, index, held[index]))
 
-    def _thread(self, conversation: uuid.UUID, deadline: float) -> _Thread:
-        with self.bounds.read(self.db, deadline) as db:
+    def _thread(self, conversation: uuid.UUID, view: View) -> _Thread:
+        with self.bounds.read(self.db, view.deadline) as db:
             found = db.execute(
-                select(Transcript.id, Transcript.session_id, Transcript.agent_id).where(
-                    Transcript.id == conversation
-                )
+                select(
+                    Transcript.id,
+                    Transcript.session_id,
+                    Transcript.agent_id,
+                    Transcript.main_id,
+                    Transcript.spawned_by_id,
+                    Transcript.spawned_by_tool_use_id,
+                ).where(Transcript.id == conversation)
             ).one_or_none()
             if found is None:
                 raise RecordNotFoundException("Conversation", str(conversation))
+            starter = _starter(db, found)
+            named = db.execute(
+                statement.names(
+                    view.catalogue,
+                    view.catalogue.dimension(READER),
+                    [conversation, *([] if starter is None else [starter[0]])],
+                )
+            )
+            labels = {row.key: row.name for row in named}
             calls = db.execute(
                 select(Call.id, Call.message_id)
                 .where(Call.transcript_id == conversation)
@@ -289,13 +358,21 @@ class ReaderService:
                 .select_from(Call)
                 .where(Call.transcript_id == conversation)
             )
+            sub_agents = _sub_agents(db, found.session_id)
+            sent = sendings(db, found.session_id) if found.agent_id is None else ()
         assert total is not None
         return _Thread(
             Transcript(
                 id=found.id, session_id=found.session_id, agent_id=found.agent_id
             ),
+            labels[conversation],
+            None
+            if starter is None
+            else StartedBy(starter[0], labels[starter[0]], starter[1]),
             tuple((one.id, one.message_id) for one in calls),
             total,
+            sub_agents,
+            sent,
         )
 
     def _head(
@@ -321,6 +398,8 @@ class ReaderService:
             Head(
                 address=address,
                 conversation=conversation,
+                label=thread.label,
+                started_by=thread.started_by,
                 status="served",
                 why=None,
                 total=thread.total,
@@ -334,6 +413,41 @@ class ReaderService:
         )
 
 
+def _starter(db: Session, thread: Any) -> tuple[uuid.UUID, int | None] | None:
+    """The conversation that started a sub-agent's `thread`, and the call
+    that did: those of the Tool Call the record joins it to; else, where it
+    names none, its main thread, and no call. None for a main thread, and for
+    a thread whose Tool Call the record does not hold."""
+    if thread.spawned_by_id is not None:
+        call = db.execute(
+            select(Call.transcript_id, Call.id)
+            .join(ToolCall, ToolCall.call_id == Call.id)
+            .where(ToolCall.id == thread.spawned_by_id)
+        ).one()
+        return call.transcript_id, call.id
+    if thread.main_id is not None and thread.spawned_by_tool_use_id is None:
+        return thread.main_id, None
+    return None
+
+
+def _sub_agents(db: Session, session_id: str) -> _SubAgents:
+    """The sub-agents' threads of the conversation of Claude Code's id
+    `session_id`."""
+    threads = db.execute(
+        select(
+            Transcript.id, Transcript.agent_id, Transcript.spawned_by_tool_use_id
+        ).where(Transcript.session_id == session_id, Transcript.agent_id.is_not(None))
+    ).all()
+    return _SubAgents(
+        {one.agent_id: one.id for one in threads},
+        {
+            one.spawned_by_tool_use_id: one.id
+            for one in threads
+            if one.spawned_by_tool_use_id is not None
+        },
+    )
+
+
 def _unread(
     address: Address,
     conversation: uuid.UUID,
@@ -344,6 +458,8 @@ def _unread(
     return Head(
         address=address,
         conversation=conversation,
+        label=thread.label,
+        started_by=thread.started_by,
         status=status,
         why=why,
         total=thread.total,
@@ -377,21 +493,57 @@ class _Found:
 
 def _blocks(reading: ReadingSchema, thread: _Thread) -> dict[int, _Found]:
     """The blocks of each of the thread's Calls the reading holds, by the
-    Call's id."""
-    by_message: dict[str, ReadCallSchema] = {
-        call.message_id: call for call in reading.calls
+    Call's id; the reading's messages taken in their order, as a Turn's is
+    the first that holds its text."""
+    senders = Senders(thread.sendings)
+    found = {
+        call.message_id: _Found(
+            [_received(block, senders) for block in call.received],
+            [_sent(block, thread.sub_agents) for block in call.sent],
+            (),
+        )
+        for call in reading.calls
     }
-    last = reading.calls[-1].message_id if reading.calls else None
-    found: dict[int, _Found] = {}
-    for call, message_id in thread.calls:
-        read = by_message.get(message_id)
-        if read is not None:
-            found[call] = _Found(
-                read.received,
-                read.sent,
-                reading.after if message_id == last else (),
-            )
-    return found
+    if reading.calls:
+        last = reading.calls[-1].message_id
+        after = [_received(block, senders) for block in reading.after]
+        found[last] = replace(found[last], after=after)
+    return {
+        call: found[message_id]
+        for call, message_id in thread.calls
+        if message_id in found
+    }
+
+
+def _received(block: Received, senders: Senders) -> Block:
+    """What came in, a message with who sent it."""
+    if not isinstance(block, UserBlockSchema):
+        return block
+    sent = senders.of(block)
+    if sent is not None:
+        return MessageBlockSchema(
+            kind="user",
+            at=block.at,
+            writer="person",
+            person=sent.handle,
+            text=sent.words,
+        )
+    return MessageBlockSchema(
+        kind="user",
+        at=block.at,
+        writer=block.writer or "unknown",
+        person=None,
+        text=block.text,
+    )
+
+
+def _sent(block: Sent, sub_agents: _SubAgents) -> Block:
+    """What a Call put out, a tool call with the thread it started."""
+    if not isinstance(block, ToolCallBlockSchema):
+        return block
+    return ReaderToolCallBlockSchema(
+        **dict(block), conversation=sub_agents.started(block)
+    )
 
 
 def _part(found: _Found | None, part: Part) -> Sequence[Block]:

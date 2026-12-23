@@ -16,9 +16,8 @@ from pilot_collection.reading import (
     ThinkingBlockSchema,
     ToolCallBlockSchema,
     ToolResultBlockSchema,
-    UserBlockSchema,
 )
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.schemas.dashboard import (
     EventDetailSchema,
@@ -180,8 +179,49 @@ class CallsResponseSchema(BaseModel):
 
 ReaderPart = Literal["received", "sent", "after"]
 
+
+class MessageBlockSchema(BaseModel):
+    """A message that reached the conversation and is no tool's result, with
+    who sent it."""
+
+    kind: Literal["user"]
+    at: AwareDatetime = Field(description="The time of the line it stood in")
+    writer: Literal["person", "brief", "parent", "notice", "unknown"] = Field(
+        description=(
+            "Who sent it: a person; Pilot or a script, a caller of Claude Code's "
+            "SDK; the agent that started or steers a sub-agent; Claude Code "
+            "itself, a notice; or, where neither the file nor a Turn of Pilot's "
+            "says, unknown"
+        )
+    )
+    person: str | None = Field(
+        description=(
+            "The handle of the person who sent it in one of Pilot's chats; null "
+            "on every other message, one a person typed in Claude Code among them"
+        )
+    )
+    text: str = Field(
+        description=(
+            "Its text; the person's own words alone where `person` names them, "
+            "without what Pilot sent ahead of them"
+        )
+    )
+
+
+class ReaderToolCallBlockSchema(ToolCallBlockSchema):
+    """A tool the Call requested, with the result that answered it and the
+    sub-agent's conversation it started."""
+
+    conversation: uuid.UUID | None = Field(
+        description=(
+            "The sub-agent's conversation the call started; null where it "
+            "started none, or none the record holds"
+        )
+    )
+
+
 ReaderBlock = Annotated[
-    UserBlockSchema
+    MessageBlockSchema
     | ImageBlockSchema
     | SyntheticBlockSchema
     | AttachmentBlockSchema
@@ -189,10 +229,10 @@ ReaderBlock = Annotated[
     | ToolResultBlockSchema
     | TextBlockSchema
     | ThinkingBlockSchema
-    | ToolCallBlockSchema,
+    | ReaderToolCallBlockSchema,
     Field(discriminator="kind"),
 ]
-"""A block of a conversation's reading, as its collector serves it."""
+"""A block of a conversation in the reader."""
 
 
 class ReadingQuerySchema(StateQuerySchema):
@@ -260,6 +300,19 @@ class PlacedBlockSchema(BaseModel):
     block: ReaderBlock
 
 
+class StartedBySchema(BaseModel):
+    """The conversation that started a sub-agent's."""
+
+    conversation: uuid.UUID
+    label: str = Field(description="Its name", examples=["Sort the spices"])
+    call: int | None = Field(
+        description=(
+            "The call that started it, by its id; null where the record names "
+            "none, as for a sub-agent of an older Claude Code"
+        )
+    )
+
+
 class _ReaderHeadSchema(BaseModel):
     address: str = Field(
         description="The view's address, its state in its normal form after `#dash/`"
@@ -269,6 +322,13 @@ class _ReaderHeadSchema(BaseModel):
     )
     notes: list[str] = Field(description="A note for each part it dropped")
     conversation: uuid.UUID
+    label: str = Field(description="Its name", examples=["Sort the spices"])
+    started_by: StartedBySchema | None = Field(
+        description=(
+            "The conversation that started it, a sub-agent's; null on a main "
+            "thread, and where the record does not hold the call it names"
+        )
+    )
     status: Literal["served", "gone", "refused"] = Field(
         description=(
             "The reading served; the transcript gone from the collector's home; "

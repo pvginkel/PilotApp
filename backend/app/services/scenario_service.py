@@ -246,7 +246,7 @@ class ScenarioService:
             turn.message = sent.message
             turn.cause_code = TurnCause(sent.cause)
             turn.author_user_id = None if author is None else author.id
-            turn.words = None if author is None else sent.message
+            turn.words = sent.words
             turn.started_at, turn.ended_at = sent.sent_at, sent.ended_at
             self.db.add(turn)
         if run.title is not None:

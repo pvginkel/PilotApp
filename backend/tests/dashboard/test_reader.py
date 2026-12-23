@@ -32,6 +32,7 @@ from app.dashboard.readings import ReadingsService
 from app.exceptions import RecordNotFoundException, StateRefusedException
 from app.models import Call, Project, Transcript, User
 from app.models import Session as WorkSession
+from app.schemas.dashboard_items import MessageBlockSchema
 from app.services.container import ServiceContainer
 from app.services.fake_collector import validator
 from tests.support.dashboard import Record, record
@@ -646,7 +647,12 @@ class TestBlock:
 
         assert opened.head.whole is False
         assert opened.block == Placed(
-            third, "after", 1, _reading([], after=[_said(long)]).after[0]
+            third,
+            "after",
+            1,
+            MessageBlockSchema(
+                kind="user", at=AT, writer="person", person=None, text=long
+            ),
         )
         assert sent.block is not None
         assert sent.block.block.text == "Halved."

@@ -47,9 +47,17 @@ from typing import Any
 
 from pilot_scenario import labeller_labels, labeller_records
 from pilot_scenario.builder_thread import _TASK, Step, _given, _Ids, _Spawning, _Thread
-from pilot_scenario.script import Call, Launch, Scenario, Session, SubAgent, Unit
+from pilot_scenario.script import (
+    Call,
+    Launch,
+    Scenario,
+    Session,
+    SubAgent,
+    Turn,
+    Unit,
+)
 from pilot_scenario.transcript import MANAGED, HomeFile, Lines
-from pilot_scenario.transcript_tool_calls import Spawned
+from pilot_scenario.transcript_tool_calls import Spawned, text
 
 COLLECTOR = "1.5.0"
 """The version of the collector the publications say read the files."""
@@ -73,12 +81,13 @@ _EPOCH = datetime.fromtimestamp(0, UTC)
 @dataclass(frozen=True)
 class SentTurn:
     """A Turn of Pilot's a session of the scenario ran under: the message
-    sent, why, by whom where a person sent it, from `sent_at` to
-    `ended_at`."""
+    sent, why, by whom and in which words of their own where a person sent
+    it, from `sent_at` to `ended_at`."""
 
     message: str
     cause: str
     author: str | None
+    words: str | None
     sent_at: datetime
     ended_at: datetime
 
@@ -137,6 +146,13 @@ def _moments(steps: Sequence[Step]) -> Iterator[int]:
             yield from (occurrence.at for occurrence in step.occurred)
             for retry in step.retried:
                 yield from (retry.sent, retry.failed)
+
+
+def _own_words(turn: Turn) -> str | None:
+    """A person's own words of a Turn they sent, none of the server's own."""
+    if turn.author is None:
+        return None
+    return turn.message if turn.words is None else turn.words
 
 
 def _instruction_files(steps: Iterator[Step]) -> list[tuple[str, int]]:
@@ -234,6 +250,7 @@ class Builder:
                         message=turn.message,
                         cause=turn.cause,
                         author=turn.author,
+                        words=_own_words(turn),
                         sent_at=self.when(turn.at),
                         ended_at=self.when(turn.ended),
                     )
@@ -528,7 +545,13 @@ class Builder:
                 )
                 if prompt.steps:
                     thread.back(prompt.steps[0])
-                lines.prompted(prompt.source, prompt.characters, self.when(prompt.at))
+                lines.prompted(
+                    prompt.source,
+                    text(prompt.characters)
+                    if prompt.message is None
+                    else prompt.message,
+                    self.when(prompt.at),
+                )
                 if thread.opening is not None:
                     thread.opening.append(prompt.characters)
                 if received == 0:

@@ -22354,6 +22354,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "look": {
             "description": "Its look-only parts as the address writes them",
             "items": {
@@ -22369,6 +22377,17 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.StartedBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation that started it, a sub-agent's; null on a main thread, and where the record does not hold the call it names"
           },
           "status": {
             "description": "The reading served; the transcript gone from the collector's home; or the collector refused the read, could not be reached, or is not configured",
@@ -22420,6 +22439,8 @@
           "look",
           "notes",
           "conversation",
+          "label",
+          "started_by",
           "status",
           "why",
           "total",
@@ -22513,6 +22534,60 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingBlockResponseSchema.ac264a0.MessageBlockSchema": {
+        "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The handle of the person who sent it in one of Pilot's chats; null on every other message, one a person typed in Claude Code among them",
+            "title": "Person"
+          },
+          "text": {
+            "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
+            "title": "Text",
+            "type": "string"
+          },
+          "writer": {
+            "description": "Who sent it: a person; Pilot or a script, a caller of Claude Code's SDK; the agent that started or steers a sub-agent; Claude Code itself, a notice; or, where neither the file nor a Turn of Pilot's says, unknown",
+            "enum": [
+              "person",
+              "brief",
+              "parent",
+              "notice",
+              "unknown"
+            ],
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "writer",
+          "person",
+          "text"
+        ],
+        "title": "MessageBlockSchema",
+        "type": "object"
+      },
       "ReadingBlockResponseSchema.ac264a0.PlacedBlockSchema": {
         "description": "A block whole, at its place.",
         "properties": {
@@ -22525,15 +22600,15 @@
                 "system": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.SystemBlockSchema",
                 "text": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.TextBlockSchema",
                 "thinking": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_call": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReaderToolCallBlockSchema",
                 "tool_result": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.UserBlockSchema"
+                "user": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.MessageBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.MessageBlockSchema"
               },
               {
                 "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ImageBlockSchema"
@@ -22557,7 +22632,7 @@
                 "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReaderToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -22654,6 +22729,127 @@
           "images"
         ],
         "title": "ReadResultSchema",
+        "type": "object"
+      },
+      "ReadingBlockResponseSchema.ac264a0.ReaderToolCallBlockSchema": {
+        "additionalProperties": false,
+        "description": "A tool the Call requested, with the result that answered it and the\nsub-agent's conversation it started.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-agent's conversation the call started; null where it started none, or none the record holds",
+            "title": "Conversation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the tool was given, whole",
+            "title": "Input",
+            "type": "object"
+          },
+          "kind": {
+            "const": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its result; none where the file holds none"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
+            "title": "Started"
+          },
+          "tool": {
+            "description": "The tool's name",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_use_id": {
+            "description": "Claude's id of the request, which its Tool Call's fact carries",
+            "minLength": 1,
+            "title": "Tool Use Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "tool_use_id",
+          "tool",
+          "input",
+          "started",
+          "result",
+          "conversation"
+        ],
+        "title": "ReaderToolCallBlockSchema",
+        "type": "object"
+      },
+      "ReadingBlockResponseSchema.ac264a0.StartedBySchema": {
+        "description": "The conversation that started a sub-agent's.",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call that started it, by its id; null where the record names none, as for a sub-agent of an older Claude Code",
+            "title": "Call"
+          },
+          "conversation": {
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "label",
+          "call"
+        ],
+        "title": "StartedBySchema",
         "type": "object"
       },
       "ReadingBlockResponseSchema.ac264a0.SyntheticBlockSchema": {
@@ -22796,76 +22992,6 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingBlockResponseSchema.ac264a0.ToolCallBlockSchema": {
-        "additionalProperties": false,
-        "description": "A tool the Call requested, with the result that answered it.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "input": {
-            "additionalProperties": true,
-            "description": "What the tool was given, whole",
-            "title": "Input",
-            "type": "object"
-          },
-          "kind": {
-            "const": "tool_call",
-            "title": "Kind",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadingBlockResponseSchema.ac264a0.ReadResultSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its result; none where the file holds none"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
-            "title": "Started"
-          },
-          "tool": {
-            "description": "The tool's name",
-            "minLength": 1,
-            "title": "Tool",
-            "type": "string"
-          },
-          "tool_use_id": {
-            "description": "Claude's id of the request, which its Tool Call's fact carries",
-            "minLength": 1,
-            "title": "Tool Use Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "tool_use_id",
-          "tool",
-          "input",
-          "started",
-          "result"
-        ],
-        "title": "ToolCallBlockSchema",
-        "type": "object"
-      },
       "ReadingBlockResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
@@ -22915,54 +23041,6 @@
           "tool_use_id"
         ],
         "title": "ToolResultBlockSchema",
-        "type": "object"
-      },
-      "ReadingBlockResponseSchema.ac264a0.UserBlockSchema": {
-        "additionalProperties": false,
-        "description": "A line that arrived as the person's and is no tool's result.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "kind": {
-            "const": "user",
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "description": "Its text, whole",
-            "title": "Text",
-            "type": "string"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "brief",
-                  "parent",
-                  "notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who wrote it; none where the file does not say, as a main thread's of a Claude Code that named no source",
-            "title": "Writer"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "writer",
-          "text"
-        ],
-        "title": "UserBlockSchema",
         "type": "object"
       },
       "ReadingQuerySchema.ac264a0": {
@@ -23055,6 +23133,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "look": {
             "description": "Its look-only parts as the address writes them",
             "items": {
@@ -23070,6 +23156,17 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.StartedBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation that started it, a sub-agent's; null on a main thread, and where the record does not hold the call it names"
           },
           "status": {
             "description": "The reading served; the transcript gone from the collector's home; or the collector refused the read, could not be reached, or is not configured",
@@ -23121,6 +23218,8 @@
           "look",
           "notes",
           "conversation",
+          "label",
+          "started_by",
           "status",
           "why",
           "total",
@@ -23215,6 +23314,60 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingResponseSchema.ac264a0.MessageBlockSchema": {
+        "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The handle of the person who sent it in one of Pilot's chats; null on every other message, one a person typed in Claude Code among them",
+            "title": "Person"
+          },
+          "text": {
+            "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
+            "title": "Text",
+            "type": "string"
+          },
+          "writer": {
+            "description": "Who sent it: a person; Pilot or a script, a caller of Claude Code's SDK; the agent that started or steers a sub-agent; Claude Code itself, a notice; or, where neither the file nor a Turn of Pilot's says, unknown",
+            "enum": [
+              "person",
+              "brief",
+              "parent",
+              "notice",
+              "unknown"
+            ],
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "writer",
+          "person",
+          "text"
+        ],
+        "title": "MessageBlockSchema",
+        "type": "object"
+      },
       "ReadingResponseSchema.ac264a0.ReadImageSchema": {
         "additionalProperties": false,
         "description": "An image that stood in a result: what it was, never its bytes.",
@@ -23293,15 +23446,15 @@
                 "system": "#/components/schemas/ReadingResponseSchema.ac264a0.SystemBlockSchema",
                 "text": "#/components/schemas/ReadingResponseSchema.ac264a0.TextBlockSchema",
                 "thinking": "#/components/schemas/ReadingResponseSchema.ac264a0.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_call": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderToolCallBlockSchema",
                 "tool_result": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingResponseSchema.ac264a0.UserBlockSchema"
+                "user": "#/components/schemas/ReadingResponseSchema.ac264a0.MessageBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.MessageBlockSchema"
               },
               {
                 "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ImageBlockSchema"
@@ -23325,7 +23478,7 @@
                 "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReaderToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -23396,6 +23549,127 @@
           "after"
         ],
         "title": "ReaderCallSchema",
+        "type": "object"
+      },
+      "ReadingResponseSchema.ac264a0.ReaderToolCallBlockSchema": {
+        "additionalProperties": false,
+        "description": "A tool the Call requested, with the result that answered it and the\nsub-agent's conversation it started.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-agent's conversation the call started; null where it started none, or none the record holds",
+            "title": "Conversation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the tool was given, whole",
+            "title": "Input",
+            "type": "object"
+          },
+          "kind": {
+            "const": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its result; none where the file holds none"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
+            "title": "Started"
+          },
+          "tool": {
+            "description": "The tool's name",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_use_id": {
+            "description": "Claude's id of the request, which its Tool Call's fact carries",
+            "minLength": 1,
+            "title": "Tool Use Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "tool_use_id",
+          "tool",
+          "input",
+          "started",
+          "result",
+          "conversation"
+        ],
+        "title": "ReaderToolCallBlockSchema",
+        "type": "object"
+      },
+      "ReadingResponseSchema.ac264a0.StartedBySchema": {
+        "description": "The conversation that started a sub-agent's.",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call that started it, by its id; null where the record names none, as for a sub-agent of an older Claude Code",
+            "title": "Call"
+          },
+          "conversation": {
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "label",
+          "call"
+        ],
+        "title": "StartedBySchema",
         "type": "object"
       },
       "ReadingResponseSchema.ac264a0.SyntheticBlockSchema": {
@@ -23538,76 +23812,6 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.ac264a0.ToolCallBlockSchema": {
-        "additionalProperties": false,
-        "description": "A tool the Call requested, with the result that answered it.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "input": {
-            "additionalProperties": true,
-            "description": "What the tool was given, whole",
-            "title": "Input",
-            "type": "object"
-          },
-          "kind": {
-            "const": "tool_call",
-            "title": "Kind",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadingResponseSchema.ac264a0.ReadResultSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its result; none where the file holds none"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
-            "title": "Started"
-          },
-          "tool": {
-            "description": "The tool's name",
-            "minLength": 1,
-            "title": "Tool",
-            "type": "string"
-          },
-          "tool_use_id": {
-            "description": "Claude's id of the request, which its Tool Call's fact carries",
-            "minLength": 1,
-            "title": "Tool Use Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "tool_use_id",
-          "tool",
-          "input",
-          "started",
-          "result"
-        ],
-        "title": "ToolCallBlockSchema",
-        "type": "object"
-      },
       "ReadingResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
@@ -23659,54 +23863,6 @@
         "title": "ToolResultBlockSchema",
         "type": "object"
       },
-      "ReadingResponseSchema.ac264a0.UserBlockSchema": {
-        "additionalProperties": false,
-        "description": "A line that arrived as the person's and is no tool's result.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "kind": {
-            "const": "user",
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "description": "Its text, whole",
-            "title": "Text",
-            "type": "string"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "brief",
-                  "parent",
-                  "notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who wrote it; none where the file does not say, as a main thread's of a Claude Code that named no source",
-            "title": "Writer"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "writer",
-          "text"
-        ],
-        "title": "UserBlockSchema",
-        "type": "object"
-      },
       "ReadingTextsResponseSchema.ac264a0": {
         "description": "Every block a batch cuts, whole, where the full texts come in one\nanswer.",
         "properties": {
@@ -23745,6 +23901,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
           "look": {
             "description": "Its look-only parts as the address writes them",
             "items": {
@@ -23760,6 +23924,17 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.StartedBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation that started it, a sub-agent's; null on a main thread, and where the record does not hold the call it names"
           },
           "status": {
             "description": "The reading served; the transcript gone from the collector's home; or the collector refused the read, could not be reached, or is not configured",
@@ -23819,6 +23994,8 @@
           "look",
           "notes",
           "conversation",
+          "label",
+          "started_by",
           "status",
           "why",
           "total",
@@ -23912,6 +24089,60 @@
         "title": "ImageBlockSchema",
         "type": "object"
       },
+      "ReadingTextsResponseSchema.ac264a0.MessageBlockSchema": {
+        "description": "A message that reached the conversation and is no tool's result, with\nwho sent it.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The handle of the person who sent it in one of Pilot's chats; null on every other message, one a person typed in Claude Code among them",
+            "title": "Person"
+          },
+          "text": {
+            "description": "Its text; the person's own words alone where `person` names them, without what Pilot sent ahead of them",
+            "title": "Text",
+            "type": "string"
+          },
+          "writer": {
+            "description": "Who sent it: a person; Pilot or a script, a caller of Claude Code's SDK; the agent that started or steers a sub-agent; Claude Code itself, a notice; or, where neither the file nor a Turn of Pilot's says, unknown",
+            "enum": [
+              "person",
+              "brief",
+              "parent",
+              "notice",
+              "unknown"
+            ],
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "writer",
+          "person",
+          "text"
+        ],
+        "title": "MessageBlockSchema",
+        "type": "object"
+      },
       "ReadingTextsResponseSchema.ac264a0.PlacedBlockSchema": {
         "description": "A block whole, at its place.",
         "properties": {
@@ -23924,15 +24155,15 @@
                 "system": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.SystemBlockSchema",
                 "text": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.TextBlockSchema",
                 "thinking": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema",
-                "tool_call": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema",
+                "tool_call": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReaderToolCallBlockSchema",
                 "tool_result": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema",
-                "user": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.UserBlockSchema"
+                "user": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.MessageBlockSchema"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.UserBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.MessageBlockSchema"
               },
               {
                 "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ImageBlockSchema"
@@ -23956,7 +24187,7 @@
                 "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ThinkingBlockSchema"
               },
               {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema"
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReaderToolCallBlockSchema"
               }
             ],
             "title": "Block"
@@ -24053,6 +24284,127 @@
           "images"
         ],
         "title": "ReadResultSchema",
+        "type": "object"
+      },
+      "ReadingTextsResponseSchema.ac264a0.ReaderToolCallBlockSchema": {
+        "additionalProperties": false,
+        "description": "A tool the Call requested, with the result that answered it and the\nsub-agent's conversation it started.",
+        "properties": {
+          "at": {
+            "description": "The time of the line it stood in",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-agent's conversation the call started; null where it started none, or none the record holds",
+            "title": "Conversation"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "What the tool was given, whole",
+            "title": "Input",
+            "type": "object"
+          },
+          "kind": {
+            "const": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its result; none where the file holds none"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
+            "title": "Started"
+          },
+          "tool": {
+            "description": "The tool's name",
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_use_id": {
+            "description": "Claude's id of the request, which its Tool Call's fact carries",
+            "minLength": 1,
+            "title": "Tool Use Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "tool_use_id",
+          "tool",
+          "input",
+          "started",
+          "result",
+          "conversation"
+        ],
+        "title": "ReaderToolCallBlockSchema",
+        "type": "object"
+      },
+      "ReadingTextsResponseSchema.ac264a0.StartedBySchema": {
+        "description": "The conversation that started a sub-agent's.",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call that started it, by its id; null where the record names none, as for a sub-agent of an older Claude Code",
+            "title": "Call"
+          },
+          "conversation": {
+            "format": "uuid",
+            "title": "Conversation",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "examples": [
+              "Sort the spices"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation",
+          "label",
+          "call"
+        ],
+        "title": "StartedBySchema",
         "type": "object"
       },
       "ReadingTextsResponseSchema.ac264a0.SyntheticBlockSchema": {
@@ -24195,76 +24547,6 @@
         "title": "ThinkingBlockSchema",
         "type": "object"
       },
-      "ReadingTextsResponseSchema.ac264a0.ToolCallBlockSchema": {
-        "additionalProperties": false,
-        "description": "A tool the Call requested, with the result that answered it.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "input": {
-            "additionalProperties": true,
-            "description": "What the tool was given, whole",
-            "title": "Input",
-            "type": "object"
-          },
-          "kind": {
-            "const": "tool_call",
-            "title": "Kind",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadingTextsResponseSchema.ac264a0.ReadResultSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its result; none where the file holds none"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `agent_id` of the sub-agent's Transcript the call started, in this conversation; none where it started none",
-            "title": "Started"
-          },
-          "tool": {
-            "description": "The tool's name",
-            "minLength": 1,
-            "title": "Tool",
-            "type": "string"
-          },
-          "tool_use_id": {
-            "description": "Claude's id of the request, which its Tool Call's fact carries",
-            "minLength": 1,
-            "title": "Tool Use Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "tool_use_id",
-          "tool",
-          "input",
-          "started",
-          "result"
-        ],
-        "title": "ToolCallBlockSchema",
-        "type": "object"
-      },
       "ReadingTextsResponseSchema.ac264a0.ToolResultBlockSchema": {
         "additionalProperties": false,
         "description": "A tool's result that sits on no tool call: the file holds no request\nof its id, or an earlier result answered it.",
@@ -24314,54 +24596,6 @@
           "tool_use_id"
         ],
         "title": "ToolResultBlockSchema",
-        "type": "object"
-      },
-      "ReadingTextsResponseSchema.ac264a0.UserBlockSchema": {
-        "additionalProperties": false,
-        "description": "A line that arrived as the person's and is no tool's result.",
-        "properties": {
-          "at": {
-            "description": "The time of the line it stood in",
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "kind": {
-            "const": "user",
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "description": "Its text, whole",
-            "title": "Text",
-            "type": "string"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "brief",
-                  "parent",
-                  "notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who wrote it; none where the file does not say, as a main thread's of a Claude Code that named no source",
-            "title": "Writer"
-          }
-        },
-        "required": [
-          "at",
-          "kind",
-          "writer",
-          "text"
-        ],
-        "title": "UserBlockSchema",
         "type": "object"
       },
       "ReadyzResponse.d817ae2": {
@@ -38687,7 +38921,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Answer a batch of a conversation's calls with their blocks, from its reading as the collector serves it now: 200 calls of those a conversation's calls answer, in their order, the batch holding the call the state selects where none is asked; each of a block's texts cut to its first 1,500 characters, a cut block with its full length. The head says whether the reading was served, the transcript is gone or the read was refused, with why; the batches in the order to take them; whether the reader stopped at 2,000 calls; and whether the full texts come in one answer.",
+        "summary": "Answer a batch of a conversation's calls with their blocks, from its reading as the collector serves it now: 200 calls of those a conversation's calls answer, in their order, the batch holding the call the state selects where none is asked; each of a block's texts cut to its first 1,500 characters, a cut block with its full length. A message says who sent it, one a person sent in one of Pilot's chats that person, in their own words alone, and a tool call the sub-agent's conversation it started. The head says the conversation's name and, of a sub-agent's, what started it; whether the reading was served, the transcript is gone or the read was refused, with why; the batches in the order to take them; whether the reader stopped at 2,000 calls; and whether the full texts come in one answer.",
         "tags": [],
         "x-required-role": "editor"
       }

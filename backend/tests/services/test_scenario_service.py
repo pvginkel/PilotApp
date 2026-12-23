@@ -632,6 +632,10 @@ class TestLoadTheTally:
             (person.id, "Which spices run out first?"),
             (ben.id, "And which do we buy most?"),
         ]
+        for turn in turns:
+            assert turn.words is not None
+            assert turn.message != turn.words
+            assert turn.message.endswith(turn.words)
         assert session.get(Item, run.id) is None
 
     def test_a_job_is_a_work_with_its_trigger_on_the_other_project(

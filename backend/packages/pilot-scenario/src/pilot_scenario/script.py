@@ -156,13 +156,17 @@ class HookRun:
 class Prompt:
     """An input a Launch received, its `source` in Claude Code's word for it
     (`sdk`, `typed`, `queued`, `system` or `suggestion_accepted`), with what
-    followed it, in order, and the hooks run at its run's end."""
+    followed it, in order, and the hooks run at its run's end. `characters`
+    is the length of its line's text: invented words, or the `message` it
+    was sent as, where the script gives one, as Claude Code writes it
+    (`transcript.written`)."""
 
     at: int
     source: str
     characters: int
     steps: tuple[Call | Compaction, ...] = ()
     hooks: tuple[HookRun, ...] = ()
+    message: str | None = None
 
 
 @dataclass(frozen=True)
@@ -193,13 +197,16 @@ class SubAgent:
 class Turn:
     """A Turn of Pilot's that a session ran under: the message Pilot sent
     it, from `at` to `ended`, and why it was sent, a Turn Cause's code. One a
-    person sent, `person`, has its `author`, one of the scenario's people."""
+    person sent, `person`, has its `author`, one of the scenario's people,
+    and their own `words`, which the message ends with: all of it where none
+    are given."""
 
     message: str
     at: int
     ended: int
     cause: str = "brief"
     author: str | None = None
+    words: str | None = None
 
 
 @dataclass(frozen=True)

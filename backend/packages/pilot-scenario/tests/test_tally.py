@@ -2,6 +2,7 @@
 of it Pilot's, with no word of the workflow (F122.4), giving each figure of
 the dashboard a case."""
 
+import json
 import re
 from collections.abc import Iterator
 from dataclasses import fields, is_dataclass
@@ -105,6 +106,49 @@ class TestItsRuns:
             assert len(session.launches) == len(session.ran.turns)
             for turn, launch in zip(session.ran.turns, session.launches, strict=True):
                 assert turn.at <= launch.prompts[0].at <= turn.ended
+
+
+class TestItsChat:
+    def test_its_prompts_hold_its_turns_messages_as_claude_code_writes_them(
+        self,
+    ) -> None:
+        """The first as its skill's command, the person's words past the
+        1,500 characters a reader shows of a block at first; the next as it
+        was sent."""
+        builder = Builder(TALLY, UNTIL)
+        chat = builder.runs()[1]
+        (file,) = [
+            file
+            for file in builder.files()
+            if file.path.endswith(f"{chat.conversation}.jsonl")
+        ]
+        lines = [json.loads(line) for line in file.content.splitlines()]
+        prompts = [line for line in lines if "turnOrigin" in line]
+        said = [line["message"]["content"] for line in prompts]
+        first, second = chat.turns
+
+        assert [turn.words for turn in chat.turns] == [
+            "Which spices run out first?",
+            "And which do we buy most?",
+        ]
+        assert first.words is not None and second.words is not None
+        assert first.message.startswith("/chat\n\nPilot's brief")
+        assert first.message.endswith(first.words)
+        assert second.message.endswith(f"\n{second.words}")
+        assert said == [
+            "<command-message>chat</command-message>\n"
+            "<command-name>/chat</command-name>\n"
+            f"<command-args>{first.message.removeprefix('/chat').strip()}"
+            "</command-args>",
+            second.message,
+        ]
+        assert said[0].index(first.words) > 1_500
+        # a command's line names its source in the older field alone
+        assert [line.get("promptSource") for line in prompts] == [None, "sdk"]
+        assert [line["turnOrigin"] for line in prompts] == ["sdk", "sdk"]
+        assert [
+            line["content"] for line in lines if line.get("operation") == "enqueue"
+        ] == [first.message, second.message]
 
 
 class TestItsFigures:

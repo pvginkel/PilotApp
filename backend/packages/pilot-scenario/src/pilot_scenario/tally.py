@@ -6,9 +6,9 @@ its brief, in which a sub-agent finds where the jars are counted and the
 context is compacted, the Call after it missing the cache; and, more than an
 hour later, its continuation, whose first Call waits past the hour its cache
 lives and misses it. Between the two, Ada and then Ben ask the recipe box's
-chat about the spices, a Turn each; and a job tidies the bike log's ride
-notes, its first Call reading the whole log, the one expensive Call of the
-scenario.
+chat about the spices, a Turn each, whose message its prompt holds; and a job
+tidies the bike log's ride notes, its first Call reading the whole log, the
+one expensive Call of the scenario.
 
 Its Calls and Turns give each figure of the dashboard a case: 16 Calls over
 5 Turns of Pilot's, three Sessions of Pilot's, five threads, each seeded
@@ -33,7 +33,8 @@ from pilot_scenario.script import (
     Turn,
     Unit,
 )
-from pilot_scenario.transcript import MANAGED
+from pilot_scenario.transcript import MANAGED, written
+from pilot_scenario.transcript_tool_calls import text
 
 OPUS = "claude-opus-4-5"
 HAIKU = "claude-haiku-4-5-20251001"
@@ -250,6 +251,27 @@ SPICES = Session(
     sub_agents=(JARS,),
 )
 
+ADAS_WORDS = "Which spices run out first?"
+BENS_WORDS = "And which do we buy most?"
+
+ASKED = f"""\
+/chat
+
+Pilot's brief · the project's chat · project "Recipe box" · recipe-box
+The project's link: https://pilot.example/projects/recipe-box/
+
+The project's handbook:
+{text(1_600)}
+
+The message, from ada (a member):
+{ADAS_WORDS}"""
+"""The chat's first message as Pilot sent it: its skill, then a brief that
+stands ahead of Ada's words and puts them past a reader's first 1,500
+characters."""
+
+ASKED_NEXT = f"The message, from ben (a member):\n{BENS_WORDS}"
+"""Its next: another person's words, after the line that names him."""
+
 PANTRY_CHAT = Session(
     name="pantry-chat",
     directory=STORE,
@@ -261,18 +283,20 @@ PANTRY_CHAT = Session(
         chat="project",
         turns=(
             Turn(
-                message="Which spices run out first?",
+                message=ASKED,
                 at=600,
                 ended=650,
                 cause="person",
                 author="ada",
+                words=ADAS_WORDS,
             ),
             Turn(
-                message="And which do we buy most?",
+                message=ASKED_NEXT,
                 at=1_900,
                 ended=1_920,
                 cause="person",
                 author="ben",
+                words=BENS_WORDS,
             ),
         ),
     ),
@@ -283,7 +307,8 @@ PANTRY_CHAT = Session(
                 Prompt(
                     at=603,
                     source="sdk",
-                    characters=120,
+                    characters=len(written(ASKED)),
+                    message=ASKED,
                     steps=(
                         Call(
                             at=616,
@@ -321,7 +346,8 @@ PANTRY_CHAT = Session(
                 Prompt(
                     at=1_903,
                     source="sdk",
-                    characters=96,
+                    characters=len(written(ASKED_NEXT)),
+                    message=ASKED_NEXT,
                     steps=(
                         Call(
                             at=1_915,
