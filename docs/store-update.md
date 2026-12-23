@@ -41,7 +41,12 @@ second:
 - the act's line: `The store reset and running again at <time>.`; `The store <id> created and
   running at <time>; <replaced id>, which it replaces, stopped.`, or `…; it replaces none.` where
   the setting named no store; `The store restarted onto current images at <time>.`;
-- `The store's tree written down again at <time>.`
+- `The store's tree written down again at <time>, on PilotProjects <commit>.`: the tree is Pilot's
+  record, written down in the store, and `<commit>`, whole, is where the store's checkout of
+  PilotProjects stands. The command reads it once, as it prints the line, from the checkout's
+  reflog through the controller ([`controller.md`](controller.md#the-client)). The line ends at
+  `<time>.` where the commit cannot be read, which never fails the command and holds it for less
+  than a minute, and for a restart, which clones nothing;
 - `Lift asked at <time>: the server skips what remains, retries what the update stopped and lifts
   the hold.`, once a lift is asked;
 - what the lift did with the jobs the update stopped: `Retried 2 jobs; 1 left to a person's Retry:
