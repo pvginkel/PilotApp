@@ -1,7 +1,9 @@
-"""The nudge owed to a work item the hard stop stopped or whose turn ended under
-a halt or a pause (F135.3, F141.3; DB 232), and to a work item's or a job's
-turn that died at the quota wall (the ruling on the wall; DB 266). Nothing of
-a finished or an archived project starts (F5.1, F128.1)."""
+"""The nudge owed to a work item the hard stop stopped or whose turn ended on a
+`halted:` line (F135.3, F141.3; DB 232), and to a work item's or a job's turn
+that died at the quota wall (the ruling on the wall; DB 266). Nothing of a
+finished or an archived project starts (F5.1, F128.1).
+`test_session_start_resume_halted.py` has what a halted run waits for and which
+words its nudge carries."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -60,6 +62,7 @@ from tests.services.session_start.support import (
     _usage,
 )
 from tests.services.session_start.support_runs import (
+    HALTED,
     _halted_end,
     _hard_stop,
     _jobs_after,
@@ -107,9 +110,9 @@ def _stale(db: DbSession, *, week: float, reset_ago: timedelta) -> None:
 
 class TestNudge:
     """The nudge (F135.3, F141.3; DB 232; V04, V07, V23, V25): owed to a work
-    item whose turn ended under a cooperative usage halt or its project's
-    pause, or that the hard stop stopped, it carries the run on as a Resume
-    does, a server Turn through the gate, once nothing holds it."""
+    item whose turn ended on a `halted:` line, or that the hard stop stopped,
+    it carries the run on as a Resume does, a server Turn through the gate,
+    once nothing holds it."""
 
     def test_a_reading_that_lifts_the_halt_lets_it_carry_the_run_on(
         self,
@@ -168,8 +171,8 @@ class TestNudge:
         project: Project,
     ) -> None:
         """The ruling on a normal end: done at its first normal turn end
-        with no halt or pause holding, its documents read and the job after
-        its turn placed then, not at the halted end (decision 44)."""
+        without the line, its documents read and the job after its turn
+        placed then, not at the halted end (decision 44)."""
         halted = _halted_end(starts, fake, session, project)
         assert _jobs_after(session, halted.id) == []
         _usage(session, week=0.5, five_hour=0.1)
@@ -196,14 +199,14 @@ class TestNudge:
         project: Project,
     ) -> None:
         """V23: the run's documents are read at its first normal turn end,
-        one it registered in the turn that ended under the halt among them,
+        one it registered in the turn that halted among them,
         and the job after its turn waits for the read (decision 44; design 3
         D2)."""
         run = _running(starts, session, project)
         _named(fake, run)
         container.document_service().register(project, run, "/work/Example/notes.md")
         _usage(session, week=0.95, five_hour=0.1)
-        _turn_ends(starts, fake, run, "success")
+        _turn_ends(starts, fake, run, "success", HALTED)
         halted = _read(session, run.id)
         assert halted.nudge_owed_at is not None
         _usage(session, week=0.5, five_hour=0.1)
@@ -268,10 +271,10 @@ class TestNudge:
 
         run = _read(session, halted.id)
         assert run.nudge_owed_at is None
-        # Found ended under the halt, not the pause: worded for the quota.
+        # Halted under the halt, before the pause: worded for the quota.
         assert _turns(session, run.id)[-1].message == NUDGE
 
-    def test_one_found_ended_under_the_pause_is_nudged_at_its_resume_worded_for_it(
+    def test_one_halted_under_the_pause_is_nudged_at_its_resume_worded_for_it(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -280,12 +283,11 @@ class TestNudge:
         person: User,
     ) -> None:
         """F141.3: the pause's nudge, its words read from the Project
-        Transitions as they stood when the run was found ended (decision
-        53)."""
+        Transitions as they stood when its turn ended (decision 53)."""
         run = _running(starts, session, project)
         _named(fake, run)
         _transition(session, project, person, TransitionKind.PAUSED)
-        _turn_ends(starts, fake, run, "success")
+        _turn_ends(starts, fake, run, "success", HALTED)
         assert _read(session, run.id).nudge_owed_at is not None
         _nudge(starts)
         assert _read(session, run.id).nudge_owed_at is not None
@@ -458,7 +460,10 @@ class TestNudgeTimer:
     ) -> None:
         asked = _nudges_asked(starts, monkeypatch)
         starts.run_nudge_timer(session)
+        assert asked == []
         _halted_end(starts, fake, session, project)
+        # The halted end's own ask.
+        asked.clear()
         starts.run_nudge_timer(session)
         assert asked == []
 
@@ -507,7 +512,7 @@ class TestNudgeLoop:
         with scoped_session(container) as db:
             db.get_one(models.Session, work_id).conversation_id = "conv-1"
             _usage(db, week=0.95, five_hour=0.1)
-        committed_fake.finish(env_id, name)
+        committed_fake.finish(env_id, name, result=HALTED)
         wait_until(
             lambda: _committed(container, work_id).nudge_owed_at is not None,
             "the turn ended halted, its nudge owed",

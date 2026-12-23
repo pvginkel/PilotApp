@@ -11,6 +11,7 @@ from datetime import datetime
 
 import pytest
 from flask import Flask
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -26,6 +27,7 @@ from app.services.halt_file_service import (
     HALT_FILE_JOB,
     TIMER,
     HaltFileService,
+    halt_file_in,
 )
 from app.services.start_gate import WorkSlots
 from app.services.supervisor import TIMER_RUNS_TOTAL
@@ -119,6 +121,50 @@ class TestHaltFileServiceRequest:
         )
 
         assert halt_files.request in after_commit_module._callbacks.get()
+
+
+class TestHaltFileServiceNudges:
+    """A run halted at its turn's end is nudged once the halt file is gone
+    from its environment (D379), so its delete asks for the nudges."""
+
+    @pytest.mark.parametrize(
+        ("state", "asks"), [(SessionState.IDLE, 1), (SessionState.RUNNING, 0)]
+    )
+    def test_the_files_delete_asks_for_the_nudges_and_its_write_does_not(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        halt_files: HaltFileService,
+        fake_controller: ServedFakeController,
+        person: User,
+        monkeypatch: pytest.MonkeyPatch,
+        state: SessionState,
+        asks: int,
+    ) -> None:
+        _environment(session, fake_controller, requested=True)
+        _run(session, _project(session, person, paused=True), state=state)
+        asked: list[bytes | None] = []
+        monkeypatch.setattr(
+            container.session_start_service(),
+            "send_nudges",
+            lambda: asked.append(_file(fake_controller)),
+        )
+
+        _settle(halt_files)
+
+        assert asked == [None] * asks
+        assert (_requested(session) is None) is bool(asks)
+
+    def test_the_file_may_be_there_while_the_column_is_set(
+        self, session: DbSession, fake_controller: ServedFakeController
+    ) -> None:
+        _environment(session, fake_controller, "env-a", requested=True)
+        _environment(session, fake_controller, "env-b")
+
+        assert [
+            session.scalar(select(halt_file_in(env_id)))
+            for env_id in ("env-a", "env-b", "env-gone", None)
+        ] == [True, False, False, False]
 
 
 # -- The loops, on a database of their own -----------------------------------

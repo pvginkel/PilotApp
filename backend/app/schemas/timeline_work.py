@@ -424,9 +424,9 @@ class WorkSchema(BaseModel):
         description=(
             "Whether its nudge is owed, which carries it on once nothing holds "
             "it, and it waits on nobody: a usage halt's hard stop stopped it, "
-            "`stopped`, or its turn ended under a cooperative usage halt or "
-            "its project's pause, `idle` and not done, its line saying why "
-            "(`held_reason`) (F135.3, F135.6, F141.3)"
+            "`stopped`, or its turn ended on a `halted:` line, `idle` and not "
+            "done, its line saying what holds it (`held_reason`) (F135.3, "
+            "F135.6, F141.3)"
         )
     )
     retried: RetriedSchema | None = Field(

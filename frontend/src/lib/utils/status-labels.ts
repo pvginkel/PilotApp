@@ -197,7 +197,7 @@ export function heldReasonLabel(reason: HeldReason, running: number | null): str
 
 /**
  * How Pilot's job shows on the item it follows from (F59.1): under way while it is held, starts or
- * runs, or its turn ended under a halt or a pause and owes the nudge that carries it on; ended once
+ * runs, or its turn ended owing the nudge that carries it on; ended once
  * its turn ended or its session did; failed or stopped.
  */
 type JobForm = 'running' | 'ended' | 'failed' | 'stopped';
@@ -518,11 +518,11 @@ type WorkLine = WorkCue | WorkStopped | WorkFailed;
 
 const STARTING: Activity = { kind: 'starting', phase: 'Starting' };
 const WAITING: Activity = { kind: 'waiting', phase: 'Waiting for Pilot' };
-/** A run whose turn ended under a halt or a pause, its nudge owed, while nothing holds that nudge. */
+/** A run whose turn ended on a `halted:` line, its nudge owed, while nothing holds that nudge. */
 const NUDGE_DUE: Activity = { kind: 'waiting', phase: 'Waiting for its nudge' };
 
 /**
- * What holds the nudge owed to a run whose turn ended under a halt or a pause, in a held start's
+ * What holds the nudge owed to a run whose turn ended on a `halted:` line, in a held start's
  * words, or that the nudge is due once nothing does (F135.3, F141.3).
  */
 export function nudgeCue(work: Work): Activity {
@@ -563,7 +563,7 @@ export const LINE_CLOSE_WORDS = 'Close it for good: what it put to you stays ope
  * "Stopped · <time>" with a stop made elsewhere's cause, or a usage halt's hard stop's "Stopped at
  * the week’s limit · <time>" and its like (F135.6), or the store's update's "Stopped for Pilot’s
  * update · <time>" (F144.4); the error it failed on; what holds the nudge
- * owed to a run whose turn ended under a halt or a pause, in a held start's words (F135.3, F141.3).
+ * owed to a run whose turn ended on a `halted:` line, in a held start's words (F135.3, F141.3).
  * Null once its turn ended done, when its done line stands for it.
  */
 export function workLine(work: Work): WorkLine | null {

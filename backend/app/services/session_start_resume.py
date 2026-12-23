@@ -21,6 +21,8 @@ from app.models.reference import (
     TurnCause,
     WorkTrigger,
 )
+from app.services.halt_file_service import halt_file_in
+from app.services.halted_line import ended_on, names_limit
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold
 from app.services.project_uses import project_id_of, standing
@@ -60,7 +62,8 @@ _RESUME_REFUSALS = {
 _NUDGED = "This is a nudge to allow you to complete any outstanding work, if any."
 
 NUDGE = f"The subscription quota ran out. {_NUDGED}"
-"""The nudge to a work item found ended under a usage halt (F135.3)."""
+"""The nudge to a work item whose turn ended on a `halted:` line, but for one
+its project's pause stopped, and to one dead at the quota wall (F135.3)."""
 
 NUDGE_AFTER_A_STOP = (
     "Pilot stopped this session at the subscription quota's usage limit, and "
@@ -69,18 +72,19 @@ NUDGE_AFTER_A_STOP = (
 """The nudge to a work item a usage halt's hard stop stopped (F135.6)."""
 
 NUDGE_AFTER_A_PAUSE = f"The project was paused, and it has been resumed. {_NUDGED}"
-"""The nudge to a work item found ended while its project was paused
-(F141.3)."""
+"""The nudge to a work item whose turn ended on a `halted:` line for its
+project's pause (F141.3)."""
 
 
 class ResumeLayer(StopsLayer):
     """Resumes a Session, and sends the nudges owed."""
 
     def send_nudges(self) -> None:
-        """What holds an owed nudge may have lifted — a usage halt, at a
-        reading or an overrule, or a project's pause: the nudges owed sent on
-        a loop of their own (F135.3, F141.3). A call while that loop runs has
-        it run once more."""
+        """A nudge may go now: what held one may have lifted — a usage halt,
+        at a reading or an overrule, a project's pause, the halt file in its
+        environment — or a turn just ended on a `halted:` line with nothing
+        holding (D379). The nudges owed are sent on a loop of their own
+        (F135.3, F141.3). A call while that loop runs has it run once more."""
         self._supervisor.start_loop(START_JOB, self.nudge, key=NUDGE_KEY, again=True)
 
     def nudge(self, handle: LoopHandle) -> None:
@@ -184,9 +188,11 @@ class ResumeLayer(StopsLayer):
         """The Sessions whose nudge is owed and that nothing holds now: their
         work item open, their project neither finished, archived nor paused,
         a setup let through the pause as the gate lets its start (F49), a
-        work item's with no usage halt holding, a job's with no Store Update
-        unlifted (F144.2), and one at the quota wall with the wall confirmed
-        by a reading and quota again (DB 232, 266, 282; `quota_wall`)."""
+        work item's with no usage halt holding, one whose turn ended on a
+        `halted:` line with the halt file gone from its environment
+        (`halt_file_in`; D379), a job's with no Store Update unlifted
+        (F144.2), and one at the quota wall with the wall confirmed by a
+        reading and quota again (DB 232, 266, 282; `quota_wall`)."""
         walled = _at_the_wall(db, Verdict.CONFIRMED) if quota_back(db) else []
         query = (
             select(AgentSession.id)
@@ -205,6 +211,10 @@ class ResumeLayer(StopsLayer):
                 or_(
                     AgentSession.state_code != SessionState.FAILED,
                     AgentSession.id.in_(walled),
+                ),
+                or_(
+                    AgentSession.state_code != SessionState.IDLE,
+                    ~halt_file_in(AgentSession.environment_id),
                 ),
             )
         )
@@ -232,15 +242,49 @@ class ResumeLayer(StopsLayer):
                 session.state_code == SessionState.FAILED
                 and not _wall_lifted(db, session.nudge_owed_at)
             )
+            or (
+                session.state_code == SessionState.IDLE
+                and db.scalar(select(halt_file_in(session.environment_id)))
+            )
             or _latest_turn(db, session_id).ended_at is None
         ):
             return
-        held = self._carry_on(db, session, _nudge_words(db, session), TurnCause.NUDGE)
+        held = self._carry_on(
+            db, session, self._nudge_words(db, session), TurnCause.NUDGE
+        )
         logger.info(
             "Session %s nudged%s",
             session_id,
             "" if held is None else f", held: {held.reason}",
         )
+
+    def _nudge_words(self, db: Session, session: AgentSession) -> str:
+        """The nudge the Session is owed (DB 232; decision 53): worded for the
+        stop when a usage halt's hard stop stopped it, and for the quota when
+        its turn died at the quota wall. One whose turn ended on a `halted:`
+        line is worded for the pause where that is what stopped it: its line
+        names no usage limit, and its project was paused as the turn ended,
+        or during it while no usage halt held at any moment of it. Else it is
+        worded for the quota. What held is read as it stood during the turn,
+        from the project's transitions, the usage readings and the overrules
+        (`UsageHalts.held_during`)."""
+        if session.state_code == SessionState.STOPPED:
+            return NUDGE_AFTER_A_STOP
+        if session.state_code == SessionState.FAILED or names_limit(
+            ended_on(db, session.id)
+        ):
+            return NUDGE
+        turn = _latest_turn(db, session.id)
+        # `_nudge_one` nudges no Session whose turn is still in flight.
+        assert turn.ended_at is not None
+        project_id = project_id_of(session)
+        if _paused_during(db, project_id, turn.ended_at, turn.ended_at):
+            return NUDGE_AFTER_A_PAUSE
+        if _paused_during(
+            db, project_id, turn.started_at, turn.ended_at
+        ) and not self._halts.held_during(db, turn.started_at, turn.ended_at):
+            return NUDGE_AFTER_A_PAUSE
+        return NUDGE
 
     def _carry_on(
         self, db: Session, session: AgentSession, message: str, cause: TurnCause
@@ -353,29 +397,25 @@ def _went_out(db: Session, session_id: uuid.UUID) -> bool:
     return stream_position(db, session_id) is not None
 
 
-def _nudge_words(db: Session, session: AgentSession) -> str:
-    """The nudge the Session is owed (DB 232; decision 53): worded for the
-    stop when a usage halt's hard stop stopped it, for the quota when its
-    turn died at the quota wall, for the pause when its project was paused
-    when it was found ended, as its Project Transitions read at
-    `nudge_owed_at`, else for the quota."""
-    if session.state_code == SessionState.STOPPED:
-        return NUDGE_AFTER_A_STOP
-    if session.state_code == SessionState.FAILED:
-        return NUDGE
-    last = db.scalar(
+def _paused_during(
+    db: Session, project_id: uuid.UUID, start: datetime, end: datetime
+) -> bool:
+    """Whether the project was paused at any moment from `start` through
+    `end`, as its Project Transitions stood then."""
+    switches = (
         select(ProjectTransition.kind_code)
         .where(
-            ProjectTransition.project_id == session.project_id,
+            ProjectTransition.project_id == project_id,
             ProjectTransition.kind_code.in_(
                 (TransitionKind.PAUSED, TransitionKind.RESUMED)
             ),
-            ProjectTransition.at <= session.nudge_owed_at,
         )
         .order_by(ProjectTransition.at.desc(), ProjectTransition.id.desc())
-        .limit(1)
     )
-    return NUDGE_AFTER_A_PAUSE if last is TransitionKind.PAUSED else NUDGE
+    before = db.scalar(switches.where(ProjectTransition.at <= start).limit(1))
+    return before is TransitionKind.PAUSED or TransitionKind.PAUSED in db.scalars(
+        switches.where(ProjectTransition.at > start, ProjectTransition.at <= end)
+    )
 
 
 def _at_the_wall(db: Session, says: Verdict) -> list[uuid.UUID]:

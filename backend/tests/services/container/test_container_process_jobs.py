@@ -318,7 +318,9 @@ class TestNudgeWiring:
                 relays.send(db, run_id, "Rename the badge", TurnCause.BRIEF)
             fake_controller.usage(seven_day=0.95, five_hour=0.1)
             wait_until(lambda: _halted(container), "the week's halt holding")
-            fake_controller.finish("env-a", name)
+            fake_controller.finish(
+                "env-a", name, result="halted: before the third badge"
+            )
             wait_until(
                 lambda: _owed(container, run_id),
                 "the turn ended halted, its nudge owed",

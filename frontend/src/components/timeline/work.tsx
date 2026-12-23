@@ -13,8 +13,8 @@
  * sub-agent it waits for and that one's description, while it runs; why the gate holds its start;
  * "Stopped · <time>" with the cause of a stop made elsewhere, or a usage halt's hard stop's
  * "Stopped at the week’s limit · <time>" and its like (F135.6); the error a failed start or a turn
- * ended in error left, shown as a stopped one is (F125); what holds the nudge owed to a run whose turn ended under
- * a halt or a pause, as a held start's reason, "Halted at the week’s limit", "Paused" (F135.3,
+ * ended in error left, shown as a stopped one is (F125); what holds the nudge owed to a run whose turn ended on
+ * a `halted:` line, as a held start's reason, "Halted at the week’s limit", "Paused" (F135.3,
  * F141.3). Session log, in every state, opens the session's records in the overlay (F26.3, F69).
  * Stop, while it runs, starts or is held, or idle with its nudge owed (D169), asks first in the
  * app's one question under its icon, its act Stop (F67.1; ask.tsx); Resume, in the row under the line once it stopped or failed, carries it on (F67), disabled while the

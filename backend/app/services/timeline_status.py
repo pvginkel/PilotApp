@@ -238,7 +238,7 @@ def work_status(
     record, one a usage halt's hard stop stopped, its nudge owed, the halt
     that holds a work item now (`halts`; decision 66), and a job the store's
     update stopped that update, derived from its stop (DB 280). One whose
-    turn ended under a halt or a pause, its nudge owed, has for its held
+    turn ended on a `halted:` line, its nudge owed, has for its held
     reason what holds that nudge now, read as the gate reads a start's halt,
     pause and the store's update; one Finish closed owes none, its nudge
     never sent to a done item. One whose start has no environment yet has

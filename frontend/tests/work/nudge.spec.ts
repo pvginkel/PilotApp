@@ -1,12 +1,14 @@
 /**
- * A run halted or paused at its turn's end, and its nudge (F135.3, F135.6, F141.3): a work item whose
- * turn ends well while the halt file is written for it — the week's halt, the suite's backends' a
- * cooperative stop (tests/support/backend-env-extensions.ts), or its project's pause — is not done. It
- * stays open, its line saying what holds it as a held start's does, "Halted at the week’s limit" or
- * "Paused", waiting on nobody, its tile and its session log's cue standing still, and its halt
- * file goes at its turn's end; its session log says so too, under the turn's end. Once nothing holds it, the nudge carries the same run on, and it is done at
- * that turn's end. It offers Stop, which leaves it stopped, not done, its nudge owed no more, so
- * that nothing carries it on but its Resume (W8).
+ * A run that stops halfway at its turn's end, and its nudge (F135.3, F135.6, F141.3): a work item whose
+ * turn ends on a `halted:` line, as its brief asks of one that stops at the halt file — written under the
+ * week's halt, the suite's backends' a cooperative stop (tests/support/backend-env-extensions.ts), or its
+ * project's pause — is not done. It stays open, its line saying what holds it as a held start's does,
+ * "Halted at the week’s limit" or "Paused", waiting on nobody, its tile and its session log's cue
+ * standing still, and its halt file goes at its turn's end; its session log says so too, under the
+ * turn's end. Once nothing holds it, the nudge carries the same run on, and it is done at that turn's
+ * end. It offers Stop, which leaves it stopped, not done, its nudge owed no more, so that nothing
+ * carries it on but its Resume (W8). One whose turn ends without that line is done then, under a halt
+ * and a pause too, and nothing carries it on (D379, D380).
  */
 
 import { rawTurn, type Controller } from "../support/controller";
@@ -16,6 +18,9 @@ import type { People } from "../support/people";
 import type { Projects } from "../support/projects";
 
 const HALT_FILE = "/work/.quota-limit-halt-requested";
+
+/** The last message of a turn that stopped halfway. */
+const HALTED = "Surveyed half of them.\n\nhalted: before the second half";
 
 interface Fixtures {
   people: People;
@@ -77,12 +82,7 @@ test.describe("A run halted at its turn’s end", () => {
     await expect
       .poll(() => controller.fileText(environment, HALT_FILE))
       .toBe("");
-    await controller.finish(
-      environment,
-      "claude-1",
-      "success",
-      "Surveyed half of them.",
-    );
+    await controller.finish(environment, "claude-1", "success", HALTED);
 
     await expect(item.work.line).toHaveAttribute("data-state", "idle");
     await expect(item.work.cue).toHaveText("Halted at the week’s limit");
@@ -147,7 +147,7 @@ test.describe("A run halted at its turn’s end", () => {
     await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
     for (const each of [environment, otherEnvironment]) {
       await expect.poll(() => controller.fileText(each, HALT_FILE)).toBe("");
-      await controller.finish(each, "claude-1", "success", "Surveyed half.");
+      await controller.finish(each, "claude-1", "success", HALTED);
     }
     await expect(item.cue).toHaveText("Halted at the week’s limit");
     await expect(carried.cue).toHaveText("Halted at the week’s limit");
@@ -194,7 +194,7 @@ test.describe("A run halted at its turn’s end", () => {
     await expect
       .poll(() => controller.fileText(environment, HALT_FILE))
       .toBe("");
-    await controller.finish(environment, "claude-1");
+    await controller.finish(environment, "claude-1", "success", HALTED);
 
     await expect(item.line).toHaveAttribute("data-state", "idle");
     await expect(item.cue).toHaveText("Paused");
@@ -204,4 +204,52 @@ test.describe("A run halted at its turn’s end", () => {
     await expect(item.running).toBeVisible();
     expect((await projects.item(project, work)).done).toBeNull();
   });
+});
+
+test.describe("A run that finished", () => {
+  for (const held of ["the week’s halt", "its project’s pause"] as const) {
+    test(`is done at its turn’s end under ${held}, and nothing carries it on once that lifts`, async ({
+      people,
+      projects,
+      controller,
+      timeline,
+      deploymentSse,
+    }) => {
+      const { project, work, environment } = await running({
+        people,
+        projects,
+        controller,
+      });
+      await timeline.open(project);
+      await deploymentSse.ensureConnected();
+      const item = timeline.item(work);
+      const halted = held === "the week’s halt";
+
+      if (halted) await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
+      else await projects.transition(project, "paused");
+      await expect
+        .poll(() => controller.fileText(environment, HALT_FILE))
+        .toBe("");
+      await controller.finish(environment, "claude-1", "success", "Surveyed all of them.");
+
+      await expect(item.root).toHaveAttribute("data-state", "done");
+      expect((await projects.item(project, work)).done?.cause).toBe("turn_ended");
+      await expect
+        .poll(() => controller.fileText(environment, HALT_FILE))
+        .toBeNull();
+
+      // What was placed after it goes on at the lift, and this one stays as it ended.
+      const next = await projects.startWork(project, {
+        title: "Surveying the scripts",
+        brief: "Survey the scripts.",
+        cwd: "/work/Example",
+      });
+      await expect(timeline.item(next).work.line).toHaveAttribute("data-state", "held");
+      if (halted) await controller.usage({ seven_day: 0.5, five_hour: 0.1 });
+      else await projects.transition(project, "resumed");
+      await expect(timeline.item(next).work.running).toBeVisible();
+      const finished = await projects.work(project, work);
+      expect([finished.state, finished.nudge_owed]).toEqual(["idle", false]);
+    });
+  }
 });

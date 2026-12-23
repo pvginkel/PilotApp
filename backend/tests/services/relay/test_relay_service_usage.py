@@ -1,4 +1,4 @@
-"""The relay at a turn's end and the usage: the Turn's tokens and cost (F135.9), a work item's end while a halt holds it (F135.3, F135.6), and a turn ended at the quota wall (F135.3). The relay's run is called as its loop calls it, once the fake holds the turn."""
+"""The relay at a turn's end and the usage: the Turn's tokens and cost (F135.9), a work item's end on a `halted:` line and without it (F135.3, F141.3), and a turn ended at the quota wall (F135.3). The relay's run is called as its loop calls it, once the fake holds the turn."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -19,6 +19,7 @@ from app.models import (
     Turn,
     UsageReading,
     WindowShare,
+    Work,
 )
 from app.models.reference import SessionState, UsageWindow, WorkTrigger
 from app.services.container import ServiceContainer
@@ -28,9 +29,10 @@ from app.services.halt_file_service import HaltFileService
 from app.services.job_service import NEXT_TITLE
 from app.services.pilot_store_brain import Brain
 from app.services.relay_service import RelayService
+from app.services.session_start_held import START_JOB
+from app.services.session_start_resume import NUDGE_KEY
 from app.services.start_gate import WorkSlots
 from app.services.token_counts import CACHE_READ, CACHE_WRITE, INPUT, OUTPUT
-from app.services.turn_end_read_service import READ_JOB
 from app.services.usage_halts import UsageHalts
 from tests.services.relay.support import (
     CAMP,
@@ -47,6 +49,7 @@ from tests.services.relay.support import (
     _opened,
     _pass_of,
     _project_chat,
+    _read_requested,
     _relay,
     _send,
     _turn_of,
@@ -287,14 +290,51 @@ def _no_new_work(container: ServiceContainer, supervise: Supervise) -> None:
     container.halt_file_service.override(providers.Object(halt_files))
 
 
-class TestRelayHaltedEnd:
-    """A work item's turn that ends well while the halt file is wanted for
-    it, a cooperative usage halt holding or its project paused, is not done:
-    open, `idle`, waiting on nobody, its nudge owed (the ruling on a normal
-    end; F135.3, F135.6, F141.3; DB 232; V23)."""
+HALTED = "Two of the four badges are renamed.\n\nhalted: before the third badge"
+"""A last message on whose `halted:` line a turn ended."""
 
-    @pytest.mark.parametrize("cause", ["week", "five-hour", "pause", "both"])
-    def test_it_stays_open_its_nudge_owed_and_nothing_of_a_done_end_happens(
+FINISHED = "All four badges are renamed."
+
+
+def _holding(db: DbSession, project: Project, cause: str) -> None:
+    """What `cause` names holds from now on: a usage halt, the project's
+    pause, both, or nothing."""
+    _usage(
+        db,
+        week=0.95 if cause in ("week", "both") else 0.5,
+        five_hour=0.8 if cause == "five-hour" else 0.1,
+    )
+    project.paused = cause in ("pause", "both")
+    db.flush()
+
+
+def _nudges_asked(container: ServiceContainer) -> bool:
+    """Whether the nudges' loop was asked for: it waits for a STARTUP that
+    never fires here, and a second ask of it is none."""
+    supervisor = container.session_start_service()._supervisor
+    return not supervisor.start_loop(START_JOB, lambda handle: None, key=NUDGE_KEY)
+
+
+def _last_words(db: DbSession, run: models.Session) -> str:
+    """What the brief of the job after the run's turn quotes of its last
+    message, the run having registered nothing."""
+    brief = db.scalars(
+        select(Turn.message)
+        .join(Work, Work.id == Turn.session_id)
+        .where(Work.trigger_item_id == run.id, Turn.seq == 1)
+    ).one()
+    lines = brief.partition("Its final message, whole:\n")[2].split("\n\n")[0]
+    return "\n".join(line.removeprefix(">").strip() for line in lines.split("\n"))
+
+
+class TestRelayHaltedEnd:
+    """A work item's turn that ends well on a `halted:` line leaves it open,
+    `idle`, waiting on nobody, its nudge owed, whatever holds then; one that
+    ends without the line is done, under a usage halt and its project's pause
+    too (F135.3, F141.3; D379, D380; DB 232)."""
+
+    @pytest.mark.parametrize("cause", ["week", "five-hour", "pause", "both", "nothing"])
+    def test_on_the_line_it_stays_open_its_nudge_owed_and_nothing_of_a_done_end_happens(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -307,16 +347,12 @@ class TestRelayHaltedEnd:
         cause: str,
     ) -> None:
         container.document_service().register(project, work_item, NOTES)
-        _usage(
-            session,
-            week=0.95 if cause in ("week", "both") else 0.5,
-            five_hour=0.8 if cause == "five-hour" else 0.1,
-        )
-        project.paused = cause in ("pause", "both")
-        session.flush()
+        _holding(session, project, cause)
         turn = _send(relays, session, work_item)
         opened = _opened(relays)
-        _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=HALTED
+        )
         engine_events.clear()
 
         _relay(relays, work_item)
@@ -326,10 +362,10 @@ class TestRelayHaltedEnd:
         assert (turn.error, work_item.current_line) == (None, None)
         assert _item_done(session, work_item) == (None, None, None)
         # Its documents await the end of the run, and the job after it too.
-        assert relays._supervisor.start_loop(
-            READ_JOB, lambda handle: None, key=str(work_item.id)
-        )
+        assert not _read_requested(relays, work_item)
         assert _jobs_after(session, work_item.id) == []
+        # The nudge goes at once where nothing holds it.
+        assert _nudges_asked(container)
         # Its slot opens, and its halt file goes (`WorkSlots.left`); its
         # line moves, and no job after it is placed.
         assert opened.calls == 1
@@ -337,6 +373,57 @@ class TestRelayHaltedEnd:
             WorkMoved(project.id, work_item.id),
             ProjectChanged(project.id),
         ]
+
+    @pytest.mark.parametrize("cause", ["week", "five-hour", "pause", "both"])
+    def test_without_the_line_it_is_done_whatever_holds_and_the_job_after_it_placed(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        project: Project,
+        work_item: models.Session,
+        cause: str,
+    ) -> None:
+        _holding(session, project, cause)
+        turn = _send(relays, session, work_item)
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=FINISHED
+        )
+
+        _relay(relays, work_item)
+
+        assert (work_item.state_code, work_item.nudge_owed_at) == (
+            SessionState.IDLE,
+            None,
+        )
+        assert _item_done(session, work_item) == (turn.ended_at, "turn_ended", None)
+        assert _jobs_after(session, work_item.id) == [NEXT_TITLE]
+        assert not _nudges_asked(container)
+
+    @pytest.mark.parametrize("cause", ["week", "pause"])
+    def test_without_the_line_its_documents_are_read_whatever_holds(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        project: Project,
+        work_item: models.Session,
+        cause: str,
+    ) -> None:
+        container.document_service().register(project, work_item, NOTES)
+        _holding(session, project, cause)
+        _send(relays, session, work_item)
+        _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
+
+        _relay(relays, work_item)
+
+        assert _read_requested(relays, work_item)
+        # The job after its turn waits for the read.
+        assert _jobs_after(session, work_item.id) == []
 
     @pytest.mark.parametrize(
         ("outcome", "state"),
@@ -353,18 +440,24 @@ class TestRelayHaltedEnd:
         outcome: FinishOutcome,
         state: SessionState,
     ) -> None:
-        """It waits on a person, as it does today (F125, F67)."""
-        _usage(session, week=0.95)
-        project.paused = True
-        session.flush()
+        """It waits on a person, the line in its last message or not (F125,
+        F67)."""
+        _holding(session, project, "both")
         _send(relays, session, work_item)
-        _turn_of(fake_controller, controller_session, raw_turn("turn_text"), outcome)
+        _turn_of(
+            fake_controller,
+            controller_session,
+            raw_turn("turn_text"),
+            outcome,
+            HALTED,
+        )
 
         _relay(relays, work_item)
 
         assert (work_item.state_code, work_item.nudge_owed_at) == (state, None)
 
-    def test_under_no_new_work_it_is_done_as_today(
+    @pytest.mark.parametrize("on_the_line", [True, False])
+    def test_under_no_new_work_the_line_alone_decides_too(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -374,25 +467,38 @@ class TestRelayHaltedEnd:
         controller_session: str,
         project: Project,
         work_item: models.Session,
+        on_the_line: bool,
     ) -> None:
-        """No file is written under no new work: a running work item goes
-        on to its end (F135.6)."""
+        """No halt file is written under no new work (F135.6), and a run may
+        halt for a usage limit all the same."""
         _no_new_work(container, supervise)
         _usage(session, week=0.95, five_hour=0.8)
         turn = _send(relays, session, work_item)
-        _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
+        _turn_of(
+            fake_controller,
+            controller_session,
+            raw_turn("turn_text"),
+            result=HALTED if on_the_line else FINISHED,
+        )
 
         _relay(relays, work_item)
 
-        assert (work_item.state_code, work_item.nudge_owed_at) == (
-            SessionState.IDLE,
-            None,
-        )
-        assert _item_done(session, work_item) == (turn.ended_at, "turn_ended", None)
-        assert _jobs_after(session, work_item.id) == [NEXT_TITLE]
+        assert work_item.state_code is SessionState.IDLE
+        if on_the_line:
+            assert work_item.nudge_owed_at == turn.ended_at
+            assert _item_done(session, work_item) == (None, None, None)
+            assert _jobs_after(session, work_item.id) == []
+        else:
+            assert work_item.nudge_owed_at is None
+            assert _item_done(session, work_item) == (
+                turn.ended_at,
+                "turn_ended",
+                None,
+            )
+            assert _jobs_after(session, work_item.id) == [NEXT_TITLE]
 
-    @pytest.mark.parametrize("cause", ["halt", "pause"])
-    def test_a_jobs_turn_ends_done_as_today_with_no_nudge(
+    @pytest.mark.parametrize("cause", ["week", "pause"])
+    def test_a_jobs_turn_ends_done_on_the_line_too_with_no_nudge(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -406,20 +512,39 @@ class TestRelayHaltedEnd:
         its end, done (F141.3)."""
         run, _, _ = _done_run(session, container, project)
         job = _pass_of(session, container, project, run, controller_session)
-        if cause == "halt":
-            _usage(session, week=0.95, five_hour=0.8)
-        else:
-            project.paused = True
-            session.flush()
+        _holding(session, project, cause)
         turn = _send(relays, session, job, "/pre-rule")
-        _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=HALTED
+        )
 
         _relay(relays, job)
 
         assert (job.state_code, job.nudge_owed_at) == (SessionState.IDLE, None)
         assert _item_done(session, job) == (turn.ended_at, "turn_ended", None)
 
-    def test_a_clarification_runs_reply_is_its_halted_turns_final_text_kept_at_its_end(
+    def test_a_chats_turn_on_the_line_owes_no_nudge(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        project: Project,
+        idle: models.Session,
+    ) -> None:
+        """D096: a chat is never nudged."""
+        _project_chat(session, idle)
+        _holding(session, project, "both")
+        _send(relays, session, idle)
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=HALTED
+        )
+
+        _relay(relays, idle)
+
+        assert (idle.state_code, idle.nudge_owed_at) == (SessionState.IDLE, None)
+
+    def test_a_clarification_run_that_halted_has_replied_only_at_the_end_that_makes_it_done(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -429,9 +554,8 @@ class TestRelayHaltedEnd:
         controller_client: ControllerClient,
         project: Project,
     ) -> None:
-        """DB 255: written once, at the turn end that carries its final
-        text; the nudge's turn, ended with nothing holding, makes the run
-        done and replaces it not."""
+        """DB 255: written once, the final text of the turn that did the
+        work; a halted turn's is no answer."""
         run, _, _ = _done_run(session, container, project)
         asking = _pass_of(session, container, project, run, None)
         carrying_on = _carrying_on(controller_client, CAMP)
@@ -444,14 +568,11 @@ class TestRelayHaltedEnd:
         session.add(ClarificationRun(id=clarifying.id, pass_id=asking.id))
         session.flush()
         _usage(session, week=0.95)
-        halted = _send(relays, session, clarifying, "Pilot asks about …")
-        _turn_of(fake_controller, carrying_on, raw_turn("turn_text"), result=REPLY)
+        _send(relays, session, clarifying, "Pilot asks about …")
+        _turn_of(fake_controller, carrying_on, raw_turn("turn_text"), result=HALTED)
         _relay(relays, clarifying)
         [clarification] = _clarifications(session, asking)
-        assert (clarification.reply, clarification.replied_at) == (
-            REPLY,
-            halted.ended_at,
-        )
+        assert (clarification.reply, clarification.replied_at) == (None, None)
         assert _jobs_after(session, clarifying.id) == []
 
         _usage(session, week=0.5)
@@ -459,18 +580,13 @@ class TestRelayHaltedEnd:
         clarifying.nudge_owed_at = None
         session.flush()
         nudged = _send(relays, session, clarifying, "The subscription quota ran out.")
-        _turn_of(
-            fake_controller,
-            carrying_on,
-            raw_turn("turn_text"),
-            result="Nothing is left.",
-        )
+        _turn_of(fake_controller, carrying_on, raw_turn("turn_text"), result=REPLY)
         _relay(relays, clarifying)
 
         [clarification] = _clarifications(session, asking)
         assert (clarification.reply, clarification.replied_at) == (
             REPLY,
-            halted.ended_at,
+            nudged.ended_at,
         )
         assert _item_done(session, clarifying) == (
             nudged.ended_at,
@@ -478,6 +594,54 @@ class TestRelayHaltedEnd:
             None,
         )
         assert _jobs_after(session, clarifying.id) == ["Deciding what is next"]
+
+    def test_the_brief_after_a_run_that_finished_under_a_halt_quotes_its_last_message(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        project: Project,
+        work_item: models.Session,
+    ) -> None:
+        """P-657: the last message of the turn that did the work."""
+        _holding(session, project, "week")
+        _send(relays, session, work_item)
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=FINISHED
+        )
+
+        _relay(relays, work_item)
+
+        assert _last_words(session, work_item) == FINISHED
+
+    def test_the_brief_after_a_halted_run_quotes_the_nudges_turn_that_finished_it(
+        self,
+        session: DbSession,
+        relays: RelayService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        project: Project,
+        work_item: models.Session,
+    ) -> None:
+        _holding(session, project, "week")
+        _send(relays, session, work_item)
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=HALTED
+        )
+        _relay(relays, work_item)
+        _holding(session, project, "nothing")
+        # The nudge's turn, as its send leaves the Session.
+        work_item.nudge_owed_at = None
+        session.flush()
+        _send(relays, session, work_item, "The subscription quota ran out.")
+        _turn_of(
+            fake_controller, controller_session, raw_turn("turn_text"), result=FINISHED
+        )
+
+        _relay(relays, work_item)
+
+        assert _last_words(session, work_item) == FINISHED
 
 
 def _wall_lines(sign: str) -> list[str]:

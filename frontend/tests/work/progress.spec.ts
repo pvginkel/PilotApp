@@ -259,7 +259,7 @@ test.describe('The progress button', () => {
 
     await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
     await expect.poll(() => controller.fileText(environment.id, HALT_FILE)).toBe('');
-    await controller.finish(environment.id, 'claude-1', 'success', 'Halfway.');
+    await controller.finish(environment.id, 'claude-1', 'success', 'halted: before step b');
     await expect(item.cue).toHaveText('Halted at the week’s limit');
     await expect(tile.root).toHaveAttribute('data-state', 'open');
     expect(await rowButtons(item.row)).toEqual(['timeline.work.progress']);

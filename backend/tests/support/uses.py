@@ -86,9 +86,11 @@ def turn_end(
     held: tuple[str, ...] = (),
     error: bool = False,
     interrupted: bool = False,
+    result: str = "Done.",
 ) -> TurnEnd:
     """The end of `session`'s next Turn, carrying `message` with no author,
-    written ended now, as the relay reads it; `held` the saves still held."""
+    written ended now on `result`, as the relay reads it; `held` the saves
+    still held."""
     at = datetime.now(UTC)
     last = db.scalar(select(func.max(Turn.seq)).where(Turn.session_id == session.id))
     turn = Turn(
@@ -104,7 +106,7 @@ def turn_end(
     return TurnEnd(
         turn=turn,
         at=at,
-        result="Done.",
+        result=result,
         error=error,
         interrupted=interrupted,
         held=held,
