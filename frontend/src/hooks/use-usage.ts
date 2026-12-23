@@ -10,9 +10,13 @@ import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
 export type Usage = components['schemas']['UsageSchema.221d78e'];
 
+const HOOK = 'getUsage';
+/** The read's key, its generated hook's. */
+export const USAGE_KEY = [HOOK, undefined];
+
 /** Hears the week's usage move for as long as the app is open: a phone shows its ring on the home alone. */
 export function useUsageTold(): void {
-  useToldRead('getUsage', 'usage_changed');
+  useToldRead(HOOK, 'usage_changed');
 }
 
 /** The week's usage; undefined until it is read. */

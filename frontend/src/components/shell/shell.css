@@ -160,6 +160,15 @@
   .usage-bar.over { --bar: hsl(4 72% 58%); }
   .usage-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--bar); }
   .usage-product .usage-bar { height: 4px; }
+  /* What may be pre-approved for the week's next halt (usage-ahead.tsx): two buttons of one width,
+     under each other where the check would not fit beside them. Running the quota out alone keeps
+     its place, the other's left empty. The check hangs off the label's start, so that a press moves
+     nothing. */
+  .usage-ahead { display: flex; flex-wrap: wrap; gap: 8px; }
+  .usage-ahead .btn, .usage-ahead:has(> .btn:only-child)::before { flex: 1 1 140px; }
+  .usage-ahead:has(> .btn:only-child)::before { content: ''; height: 28px; }
+  .usage-ahead-label { position: relative; }
+  .usage-ahead-label .icon { position: absolute; top: calc(50% - 0.5em); right: calc(100% + 5px); }
   /* On a phone it spans the page under the head, 8px in from each side. */
   .home-head { position: relative; }
   .home-head .usage-wrap { position: static; }

@@ -5,7 +5,7 @@
  * timeline (F26.1, F26.2, F125), why the gate holds its start (F26.1), why it stopped when no one
  * of the app's people stopped it (F71, F135.6), its session log's tail (F69.2), and a job's line withdrawn by an Undo (F14.1). What Pilot
  * does on an item that is Pilot's, on its line (F13.7) and on the strip over it opened (F28.9). How a condition that holds all work reads
- * on the gold bar (F125, F135.7), and the week's halt's overrule (F135.2). How the week's usage reads
+ * on the gold bar (F125, F135.7), and the week's halt's overrule (F135.2), given ahead of it too (F196.5). How the week's usage reads
  * on the usage ring, and the plan's limits in its popover (F196.2, F196.4). How the time a running
  * work item still takes reads on its badge, at rest and as the alert (F156.7, F156.8), and in the
  * figures it opens (F156.13, F156.14).
@@ -417,13 +417,13 @@ export function conditionLine(condition: Condition, today: string): ConditionLin
 interface OverruleWords {
   /** The button's words. */
   label: string;
-  /** What it does: the button's title, and its toast once made. */
+  /** What it does: the gold bar's button's title, and its toast once made. */
   does: string;
 }
 
 /**
- * The overrule the week's halt offers, as its button and its toast say it (F135.2): the allowance,
- * its target a fraction, or run-out, to the wall.
+ * An overrule of the week's halt, as its button and its toast say it, at the halt (F135.2) and ahead
+ * of it (F196.5): the allowance, its target a fraction, or run-out, to the wall.
  */
 export function overruleWords(kind: OverruleKind, target: number | null): OverruleWords {
   switch (kind) {

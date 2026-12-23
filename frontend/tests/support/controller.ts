@@ -14,12 +14,12 @@
  * /api/conditions): `outage()` returns once the backend reads it as asked. The subscription's usage
  * is the reading the fake serves on the fleet stream, with the usage endpoint's answer, an invented
  * one (`usage-answer.ts`), which the backend records: `usage()` returns once the backend's halts are
- * the ones its shares make at the backend's default limits, and its week's usage, which the usage
- * ring reads (GET /api/usage), has the week's share, fresh. The fake's
- * verbs that act on every environment, and the reading the backend recorded last, hold across the
+ * the ones its shares make at the backend's default limits, the week's none where the spec says that
+ * an overrule lifts it, and its week's usage, which the usage ring reads (GET /api/usage), has the
+ * week's share, fresh. The fake's verbs that act on every environment, and the reading the backend recorded last, hold across the
  * worker's specs, so the fixture restores the controller after a spec that changed it
  * (`restore()`): every spec starts with the controller answering, the node under its cap and its limit configured, a create
- * settling `running`, GitHub answering, no search or folder read held and the usage under the limits. The fake's own reset leaves the backend's
+ * settling `running`, GitHub answering, no search or folder read held, the usage under the limits and nothing pre-approved. The fake's own reset leaves the backend's
  * reading as it is: its `no-reading-yet` changes no reading recorded.
  */
 
@@ -440,12 +440,16 @@ export class Controller {
    * The controller's poll answers with `shares`, taken now, and the usage endpoint's `answer`, by
    * default an invented one with the week at its share, or none for null: its usage frame reaches
    * the backend, which records it. The week resets at `weekResetsAt`, or where it did. Returns once
-   * the backend's halts are the ones the shares make, and its week's usage has the week's share.
+   * the backend's halts are the ones the shares make, the week's none where an overrule lifts it
+   * (`weekLifted`), and its week's usage has the week's share.
    */
-  async usage(shares: Shares, { answer = usageAnswer(shares), weekResetsAt }: { answer?: UsageAnswer | null; weekResetsAt?: Date } = {}): Promise<void> {
+  async usage(
+    shares: Shares,
+    { answer = usageAnswer(shares), weekResetsAt, weekLifted = false }: { answer?: UsageAnswer | null; weekResetsAt?: Date; weekLifted?: boolean } = {},
+  ): Promise<void> {
     this.usageMoved = true;
     if (weekResetsAt !== undefined) this.weekReset ??= (await this.servedWeekReset()) ?? fromNow(WEEK_MS).toISOString();
-    await this.poll(shares, answer, weekResetsAt?.toISOString());
+    await this.poll(shares, answer, weekResetsAt?.toISOString(), haltsOf(shares).filter((code) => !(weekLifted && code === 'week_halt')));
   }
 
   /**
@@ -468,14 +472,34 @@ export class Controller {
     if (this.githubDown) await this.githubUnreachable(false);
     for (const query of this.heldSearches) await this.holdSearch(query, false);
     for (const envId of this.heldFolders) await this.holdFolders(envId, false);
-    if (this.usageMoved) await this.poll(UNDER_THE_LIMITS, usageAnswer(UNDER_THE_LIMITS), this.weekReset ?? undefined);
+    if (this.usageMoved) {
+      await this.underTheLimits();
+      // A pre-approval lapses only at a share lower than the one before: one given at no more than
+      // that lapses here.
+      if (await this.preApproved()) {
+        await this.underTheLimits(0.2);
+        await this.underTheLimits();
+      }
+      await expect.poll(() => this.preApproved()).toBe(false);
+    }
     this.usageMoved = false;
     this.weekReset = null;
   }
 
-  private async poll(shares: Shares, answer: UsageAnswer | null, weekResetsAt?: string): Promise<void> {
+  /** The usage every spec starts with, or the week at `seven_day`, the week's reset where it was. */
+  private async underTheLimits(seven_day = UNDER_THE_LIMITS.seven_day): Promise<void> {
+    const shares = { ...UNDER_THE_LIMITS, seven_day };
+    await this.poll(shares, usageAnswer(shares), this.weekReset ?? undefined);
+  }
+
+  /** Whether an overrule given ahead of the week's next halt waits for it (F135.11). */
+  private async preApproved(): Promise<boolean> {
+    return ((await this.conditions.usage()).ahead?.given ?? null) !== null;
+  }
+
+  private async poll(shares: Shares, answer: UsageAnswer | null, weekResetsAt?: string, halts = haltsOf(shares)): Promise<void> {
     await this.verb('usage', { ...shares, answer, seven_day_resets_at: weekResetsAt ?? null });
-    await this.conditions.halts(haltsOf(shares));
+    await this.conditions.halts(halts);
     await expect
       .poll(async () => {
         const { share, as_of } = await this.conditions.usage();

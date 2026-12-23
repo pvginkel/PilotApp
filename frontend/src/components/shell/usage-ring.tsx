@@ -5,13 +5,16 @@
  * share its accessible name, and empty while there is no share to show. A readout, never an alert:
  * the halt is the gold bar's. A press opens its popover: the plan's limits, a line each with its
  * name, its reset and its share over its bar, then the week by product (F196.4), the age of the
- * figures over them while the reading is stale. An open one follows the figures as they move.
+ * figures over them while the reading is stale, and at its foot what may be pre-approved for the
+ * week's next halt (usage-ahead.tsx). An open one follows the usage as it moves.
  */
 
 import { Popover } from '@/components/shared/popover';
 import { Time } from '@/components/shared/time';
+import { UsageAhead } from '@/components/shell/usage-ahead';
 import { useToday } from '@/hooks/use-today';
 import { useUsage, type Usage } from '@/hooks/use-usage';
+import { useUsageAhead } from '@/hooks/use-usage-ahead';
 import { cn } from '@/lib/utils';
 import { asOf, sharePercent, usageLimitName, usageRingLabel } from '@/lib/utils/status-labels';
 import { resetFormat } from '@/lib/utils/time-format';
@@ -24,6 +27,9 @@ function levelOf(share: number): 'warn' | 'over' | undefined {
 export function UsageRing() {
   const usage = useUsage();
   const share = usage?.share ?? null;
+  const ahead = usage?.ahead ?? null;
+  // The ring's, so that a press still shows as waiting in a popover closed and opened meanwhile.
+  const aheadPress = useUsageAhead();
   return (
     <Popover
       label="The week’s usage"
@@ -46,6 +52,7 @@ export function UsageRing() {
       )}
     >
       <Figures limits={usage?.limits ?? []} products={usage?.products ?? []} takenAt={usage?.as_of ?? null} />
+      {ahead !== null && <UsageAhead ahead={ahead} {...aheadPress} />}
     </Popover>
   );
 }

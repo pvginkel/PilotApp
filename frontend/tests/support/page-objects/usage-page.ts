@@ -18,6 +18,11 @@ export class UsagePage {
   /** The week by product, a row each. */
   readonly productsSection: Locator;
   readonly products: Locator;
+  /** What may be pre-approved for the week's next halt, its heading naming the halt, and its two buttons. */
+  readonly aheadSection: Locator;
+  readonly aheadHeading: Locator;
+  readonly extension: Locator;
+  readonly runOut: Locator;
 
   constructor(page: Page) {
     this.ring = page.getByTestId('shell.usage');
@@ -30,6 +35,10 @@ export class UsagePage {
     this.none = page.getByTestId('shell.usage.none');
     this.productsSection = page.getByTestId('shell.usage.products');
     this.products = page.getByTestId('shell.usage.product');
+    this.aheadSection = page.getByTestId('shell.usage.ahead');
+    this.aheadHeading = page.getByTestId('shell.usage.ahead.heading');
+    this.extension = page.getByTestId('shell.usage.ahead.allowance');
+    this.runOut = page.getByTestId('shell.usage.ahead.run_out');
   }
 
   /** The parts of a limit's line and its bar, by its place. */
