@@ -68,6 +68,9 @@ projects:
     setup:
       - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
       - cexec modern-app pnpm playwright install chromium
+      # The API client and the route tree, which git ignores: tsc and eslint
+      # read both.
+      - cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes'
     # `pnpm build` also runs `pnpm check`; the lint verb below repeats it so the
     # gate stands on its own.
     build: cexec modern-app pnpm build
@@ -87,7 +90,9 @@ projects:
     # same build and one worker, the later --workers winning.
     # playwright.config.ts takes the rest, and DEV_FAILED_TESTS.
     test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'part=$DEV_RERUN_TESTS$DEV_CHANGED_FILES; VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test --workers=4 ${part:+--workers=1 --pass-with-no-tests}'
-    lint: cexec modern-app pnpm check
+    # Both generated again first, so that a pulled or rebased checkout is not
+    # checked against a client or a route tree of the commit before.
+    lint: cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
 
   sidecar:
     description: >-
