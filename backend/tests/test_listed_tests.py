@@ -100,9 +100,26 @@ def test_stops():
 
 # One of the two workers breaks once its last test has passed.
 _WORKER_BREAKS = """
-import os
+import time
+from pathlib import Path
 
+FIRST_IS_DOWN = Path("first-is-down")
+
+worker = None
 lasts = []
+
+
+def pytest_configure(config):
+    global worker
+    # Not by the environment, which names this suite's own worker in the
+    # nested run's controller too.
+    worker = getattr(config, "workerinput", {}).get("workerid")
+
+
+def pytest_testnodedown(node):
+    # On the controller.
+    if node.gateway.id == "gw0":
+        FIRST_IS_DOWN.touch()
 
 
 def pytest_runtest_protocol(nextitem):
@@ -110,7 +127,12 @@ def pytest_runtest_protocol(nextitem):
 
 
 def pytest_runtest_logfinish():
-    if os.environ.get("PYTEST_XDIST_WORKER") == "gw1" and lasts[-1]:
+    if worker == "gw1" and lasts[-1]:
+        # Once the controller has seen the other worker end: while that one
+        # still runs, xdist fails on a broken worker by an error of its own.
+        deadline = time.monotonic() + 30
+        while not FIRST_IS_DOWN.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
         raise RuntimeError("The worker broke")
 """
 
