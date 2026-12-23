@@ -182,16 +182,16 @@ job refuses.
 
 ## The roll
 
-A sync that changes the pod starts the new pod beside the old one (`RollingUpdate`, `maxSurge: 1`,
-`maxUnavailable: 0`), which is retired once the new one is ready.
+A sync that changes the pod replaces it, under the strategy `Recreate` on both stages: the old pod is
+gone before the new one starts, so Pilot is down from when the old pod stops serving until the new
+one has run its migrations and is ready, about half a minute.
 
 The old pod's containers go on serving for 15 s once its termination starts, while the Service
 drops it from its endpoints. Then the backend's preStop calls `/health/drain`, waiting 40 s at
 most, and the drain stops the server's jobs within `GRACEFUL_SHUTDOWN_TIMEOUT`, which the chart
-sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod, and the
-two pods' overlap is safe, each job's writes being conditional on rows it reads under their lock
-([`jobs.md`](jobs.md)).
-`terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone within 70 s.
+sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod
+([`jobs.md`](jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
+within 70 s.
 
 ## What runs
 
@@ -247,10 +247,10 @@ objects into each stage's namespace:
   collector it has none and refuses every read of a conversation. It keeps the readings it is
   served in `DASHBOARD_READINGS_DIR`, `/var/cache/pilot/readings`, the mount of the pod's volume
   `readings`, an `emptyDir` on the node's disk with a `sizeLimit` of 1Gi, the backend's alone and
-  rendered on every stage: a new pod starts with none, and the two pods of a roll each keep their
-  own. The cache's bound, `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the
-  limit stands at least twice it, since the kubelet evicts the whole pod past the limit and counts
-  the files being written beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
+  rendered on every stage: a new pod starts with none. The cache's bound,
+  `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the limit stands at least
+  twice it, since the kubelet evicts the whole pod past the limit and counts the files being written
+  beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
   No other container gets any of them. The walk's interval and the settling time are the
   backend's defaults on both stages, and so are the dashboard's engine's settings.
   Production's backend takes YouTrack's webhook token, which its tracker-events endpoint compares

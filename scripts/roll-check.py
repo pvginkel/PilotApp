@@ -7,9 +7,11 @@ Usage:
 For example, in the background:
     timeout 5100 scripts/roll-check.py -- git push origin main
 
-pilot-dev rolls by starting the new pod beside the old one and retiring the old
-one once the new one is ready (docs/slice-test-deployed.md § The roll check). The
-check rides the roll a push causes, and holds the push until it is measuring:
+pilot-dev rolls under the strategy Recreate: the old pod is gone before the new
+one starts, so reads fail from when the old pod stops serving until the new one is
+ready, past this check's end. The check counts those too, and
+docs/slice-test-deployed.md § The roll check says which failed read is a finding.
+The check rides the roll a push causes, and holds the push until it is measuring:
 
 1. It lists pilot-dev's pods, up to three tries of 10 s each, and stops unless
    the listing names exactly one pod, the old one, in tmp/roll/old.
