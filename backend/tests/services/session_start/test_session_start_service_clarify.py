@@ -24,7 +24,7 @@ from app.models import (
     User,
     Work,
 )
-from app.models.reference import ProjectState, SessionState
+from app.models.reference import ProjectState, SessionState, TransitionKind
 from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
 from app.services.session_start_held import START_FAILED_KEY, START_JOB
@@ -33,8 +33,10 @@ from app.services.session_start_service import SessionStartService
 from app.services.session_start_stops import PASS_STOPPED_KEY
 from app.services.start_gate import Held
 from app.services.supervisor import LoopHandle, LoopRun
+from app.services.working_on_reading import Reading
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.services.item_service.support import ADA
 from tests.services.session_start.support import (
     CWD,
     REPO,
@@ -59,12 +61,14 @@ from tests.services.session_start.support_runs import (
     _ended_run,
     _handed_at,
     _held_reason,
+    _holds,
     _nudge,
     _pass,
     _plan_task,
     _read_at_its_end,
     _released,
     _streamed_wall,
+    _transition,
     _walled_job,
 )
 from tests.support.debriefs import give_debrief
@@ -134,6 +138,53 @@ class TestClarify:
         # The document stays as it was, its blocks the operator's.
         assert session.get_one(Item, refinement.id).done_at is None
         assert fake.calls == []
+
+    def test_under_the_pause_it_waits_for_the_resume_the_document_the_persons_at_a_take_over(
+        self,
+        container: ServiceContainer,
+        continues: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """The read ran under the pause, and the debrief's notice comes at its
+        end; what it starts waits (F141.4), and Stop and take over takes the
+        document meanwhile (F28.9)."""
+        run = _ended_run(session, container, fake, project)
+        give_debrief(session, run)
+        refinement = _read_at_its_end(
+            session, container, fake, project, run, REFINEMENT, REFINEMENT_TEXT
+        )
+        _transition(session, project, person, TransitionKind.PAUSED)
+        asking = _pass(session, container, project, run, (refinement, "D1", "Which?"))
+        asking.state_code = SessionState.IDLE
+        container.record_service().work_done(asking.id, datetime.now(UTC))
+
+        container.clarification_service().pass_ended(asking)
+
+        assert len(_debrief_notices(session, project)) == 1
+        clarifying = _clarifying(session, asking)
+        assert clarifying.state_code == SessionState.HELD
+        assert _held_reason(session, continues, clarifying) is HeldReason.PAUSED
+        _release(continues)
+        assert _read(session, clarifying.id).state_code == SessionState.HELD
+        assert refinement.id in Reading(session).found
+
+        container.item_service().take_over(ADA, refinement.id)
+
+        clarifying = _read(session, clarifying.id)
+        assert (clarifying.state_code, clarifying.stopped_by_user_id) == (
+            SessionState.STOPPED,
+            person.id,
+        )
+        assert refinement.id not in Reading(session).found
+        assert session.get_one(Project, project.id).paused is True
+        container.record_service().answer(
+            session.get_one(Document, refinement.id), "D1", person, "The lake"
+        )
+        continuation = _released(session, refinement)
+        assert _held_reason(session, continues, continuation) is HeldReason.PAUSED
 
     def test_a_document_closed_while_it_runs_has_the_continuation_wait_for_its_turns_end(
         self,
@@ -309,6 +360,35 @@ class TestQuotaWallsPass:
         assert clarifying.state_code == SessionState.STARTING
         [notice] = _debrief_notices(session, project)
         assert session.get_one(Item, clarifying.id).seq == notice.seq + 1
+
+    def test_under_the_pause_it_is_nudged_once_there_is_quota(
+        self,
+        container: ServiceContainer,
+        continues: SessionStartService,
+        fake: _Recording,
+        session: DbSession,
+        project: Project,
+        person: User,
+    ) -> None:
+        """The pause lets Pilot's read of a document go on, and so its
+        nudge (`pause_lets_through`): it is no Hold of the read's rest."""
+        asking = self._walled_pass(container, fake, session, project)
+        _transition(session, project, person, TransitionKind.PAUSED)
+        _usage(session, week=1.0, five_hour=0.1)
+        _release(continues)
+        _nudge(continues)
+        assert _read(session, asking.id).nudge_owed_at is not None
+        assert _holds(session, asking.id) == []
+
+        _usage(session, week=0.5, five_hour=0.1)
+        _nudge(continues)
+
+        asking = _read(session, asking.id)
+        assert (asking.state_code, asking.nudge_owed_at) == (
+            SessionState.STARTING,
+            None,
+        )
+        assert _turns(session, asking.id)[-1].message == NUDGE
 
     @pytest.mark.parametrize(
         "standing",

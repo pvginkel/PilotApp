@@ -749,7 +749,7 @@ class TestQuotaWall:
         person: User,
     ) -> None:
         """The nudge goes as the gate lets the start: a setup through the
-        pause, any other job not (F49, F141.3)."""
+        pause, a wait's run not (F49, F141.3)."""
         setup = _walled_job(container, session, project, environment, week=1.0)
         fired = _walled_job(
             container,

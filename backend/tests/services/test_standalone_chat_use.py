@@ -254,7 +254,7 @@ class TestWhereItStarts:
 
         assert taken == [pilot.id]
 
-    def test_no_pause_slot_or_setup_holds_it_and_it_writes_no_brief(
+    def test_no_pause_or_slot_holds_it_and_it_writes_no_brief(
         self, container: ServiceContainer, session: DbSession
     ) -> None:
         use = _use(container)
@@ -263,7 +263,7 @@ class TestWhereItStarts:
         use.brief(session, run, datetime.now(UTC))
 
         assert use.paused(session, run) is False
-        assert use.setup(session, run) is False
+        assert use.let_through(session, run) is False
         assert use.filled(session, run, WorkSlots(work_max=0, project_max=0)) is None
         assert use.sides(session, run) is None
         assert run.turns == 0

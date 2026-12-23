@@ -83,14 +83,16 @@ class WorkerTurnLayer(FrameLayer):
         """The job after the turn of the worker's run `run_id` (design 3 D2):
         `/pre-rule` where the run left the pass something, a document it
         registered, a debrief or a block it researched, else `/plan`, under
-        the same kind line; then the work item's line, the documents the run
-        registered in the order registered, each published or its read failed
-        with the reason the read recorded, else that it registered nothing and
-        the whole text its turn ended with, which the line then leaves out
-        (P-291), the files attached on the work item, the stage's full debrief
-        with the project's journal (`_debriefed`), and the claimed actions it
-        was given (`_given`) and the blocks it researched (`_researched`);
-        then the project's state,
+        the same kind line; then the switch, the pause that stands, which
+        lets the read of a document go on (`pause_lets_through`), and the one
+        its trigger came in (`_trigger_paused`); then the work item's line,
+        the documents the run registered in the order registered, each
+        published or its read failed with the reason the read recorded, else
+        that it registered nothing and the whole text its turn ended with,
+        which the line then leaves out (P-291), the files attached on the
+        work item, the stage's full debrief with the project's journal
+        (`_debriefed`), and the claimed actions it was given (`_given`) and
+        the blocks it researched (`_researched`); then the project's state,
         whose every open note the pass takes (F57.4), or `/plan` where the job
         opens on it, and the handbook."""
         registered = self._registered(run_id)
@@ -113,6 +115,7 @@ class WorkerTurnLayer(FrameLayer):
             [
                 _switch(project),
                 _unattended(project),
+                self._pause(project),
                 self._trigger_paused(project, triggered),
             ],
             lines,
@@ -166,6 +169,7 @@ class WorkerTurnLayer(FrameLayer):
             [
                 _switch(project),
                 _unattended(project),
+                self._pause(project),
                 self._trigger_paused(project, triggered),
             ],
             lines,

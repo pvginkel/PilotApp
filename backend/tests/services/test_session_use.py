@@ -94,11 +94,11 @@ class TestSessionUses:
             SessionUses([WorkItemUse(container)]).kind("chat")
 
 
-class TestSetup:
-    def test_a_start_is_no_setups_but_where_its_use_says(
+class TestLetThrough:
+    def test_a_pause_lets_no_start_through_but_where_its_use_says(
         self, session: DbSession, probe_use: ProbeUse
     ) -> None:
-        assert probe_use.setup(session, probe_session(session)) is False
+        assert probe_use.let_through(session, probe_session(session)) is False
 
 
 class TestWhatAUseLeavesOut:
@@ -217,7 +217,7 @@ class TestGate:
                 gate=probe_use.gate(session, run),
                 halted=None,
                 paused=True,
-                setup=False,
+                let_through=False,
                 updating=True,
                 unreachable=unreachable,
                 filled=3,

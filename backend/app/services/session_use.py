@@ -13,9 +13,9 @@ A use answers, of each of its Sessions:
 
 - which of the gate's reasons can hold its start (`gate`), the gate keeping
   their order (`start_gate.held_reason`), and the facts of its own the gate
-  reads: whether a pause holds it (`paused`), but a setup's, which its
-  project's pause lets through (`setup`), and the slot's count that leaves
-  it none (`filled`);
+  reads: whether a pause holds it (`paused`), but one its project's pause
+  lets through (`let_through`), and the slot's count that leaves it none
+  (`filled`);
 - where its start goes: the store (`in_store`), which is also where the
   store's acts find a Session of it that holds no Environment
   (`takes_store`, `EnvironmentStore.in_store`), or the environment its
@@ -217,9 +217,9 @@ class SessionUse(ABC):
         gate takes the pause: never but its project's, for a use on one."""
         return False
 
-    def setup(self, db: Session, session: AgentSession) -> bool:
-        """Whether the start of `session` is a setup's, which its project's
-        pause lets through (D083): never but a job's."""
+    def let_through(self, db: Session, session: AgentSession) -> bool:
+        """Whether its project's pause lets the start of `session` through
+        (`start_gate.pause_lets_through`): never but a job's."""
         return False
 
     def filled(

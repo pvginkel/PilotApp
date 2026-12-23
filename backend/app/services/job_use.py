@@ -1,13 +1,14 @@
 """The use of Pilot's own background jobs, Sessions of Session Kind `job`
 (design 7 decision 4; F59; DB 229, 254, 282, 609).
 
-Its start is held for its project's pause, but the setup's, a Retry's
-included, which runs under the pause Create project writes (D083); for the
-store's update; for the controller; and while another job of its project is
-before it (`start_gate.queued`), never for a usage halt (F135) or the slot.
+Its start is held for its project's pause, but one the pause lets through,
+the setup's and Pilot's read of a document that a worker's run registered
+(`start_gate.pause_lets_through`); for the store's update; for the
+controller; and while another job of its project is before it
+(`start_gate.queued`), never for a usage halt (F135) or the slot.
 It takes the store. It is placed with no Turn: its brief is composed from the
-record as it stands when it leaves the queue or the pause (F59), as its first
-Turn, its Work's switch the one that brief states (F54.7). Its create is
+record as it stands when the gate lets it go on (F59), as its first Turn, its
+Work's switch the one that brief states (F54.7). Its create is
 boxed to its project's folder, with Pilot's store surface, which a finished
 project's goes without (F5.5); a job of a trigger of `FIVE_MINUTE_JOBS` runs
 on the 5-minute prompt cache (P-191). A move of it hands its project's Blocks
@@ -70,7 +71,7 @@ from app.services.session_use import (
     SessionUse,
     TurnEnd,
 )
-from app.services.start_gate import JOB_KIND, setups
+from app.services.start_gate import JOB_KIND, let_through
 from app.services.work_status import work_moved
 
 if TYPE_CHECKING:
@@ -133,9 +134,9 @@ class JobUse(SessionUse):
         """Its project's pause (`project_paused`)."""
         return project_paused(db, session)
 
-    def setup(self, db: Session, session: AgentSession) -> bool:
-        """Whether the job is a setup, a Retry's included (`setups`)."""
-        return session.id in setups(db, [session.id])
+    def let_through(self, db: Session, session: AgentSession) -> bool:
+        """Whether the pause lets the job through (`start_gate.let_through`)."""
+        return session.id in let_through(db, [session.id])
 
     def lock_release(self, db: Session, session: AgentSession) -> None:
         """Its project's row, shared: its brief writes its Session's row a

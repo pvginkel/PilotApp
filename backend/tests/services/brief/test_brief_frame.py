@@ -40,6 +40,7 @@ from tests.services.brief.support import (
     _transition,
     _turn_ended,
     _worker_run,
+    _z,
 )
 
 
@@ -199,8 +200,10 @@ class TestSetup:
 class TestJobPause:
     """A job whose trigger came while its project was paused carries the
     pause it came in, its interval and that the record moved on (design 3
-    §5.2; F141.4; V11). The setup carries none: the pause holds it not; it
-    says Create's pause instead (D083, `TestSetup`)."""
+    §5.2; F141.4; V11), and one briefed under a pause that stands, Pilot's
+    read of a document, that pause as the project's chat's brief has it. The
+    setup carries neither: it says Create's pause instead (D083,
+    `TestSetup`)."""
 
     @pytest.fixture
     def job(
@@ -225,6 +228,25 @@ class TestJobPause:
         assert briefs.job(opened, job, AT, LATER).split("\n\n")[2] == (
             "Auto pilot: off — the granted column asks for this session"
             f" (rules/grants.md).\n{PAUSE_LINE}"
+        )
+
+    def test_while_a_pause_stands_it_says_what_the_job_starts_is_held(
+        self,
+        session: DbSession,
+        briefs: BriefService,
+        opened: Project,
+        person: User,
+        job: Work,
+    ) -> None:
+        _transition(session, opened, person, TransitionKind.PAUSED, PAUSED_AT)
+        opened.paused = True
+
+        brief = briefs.job(opened, job, AT, LATER)
+
+        assert brief.split("\n\n")[2] == (
+            "Auto pilot: off — the granted column asks for this session"
+            f" (rules/grants.md).\nThe project is paused since {_z(PAUSED_AT)}:"
+            " anything you start is held until it resumes — say so."
         )
 
     def test_of_two_pauses_it_names_the_one_its_trigger_came_in(

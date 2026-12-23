@@ -18,7 +18,6 @@ from app.models.reference import (
     ProjectState,
     SessionState,
     TurnCause,
-    WorkTrigger,
 )
 from app.services.halt_file_service import halt_file_in
 from app.services.halted_line import ended_on, names_limit
@@ -41,7 +40,13 @@ from app.services.session_start_stops import (
     StopsLayer,
     _work_named,
 )
-from app.services.start_gate import JOB_KIND, WORK_KIND, Held, setups
+from app.services.start_gate import (
+    JOB_KIND,
+    WORK_KIND,
+    Held,
+    let_through,
+    pause_lets_through,
+)
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import after_commit
@@ -183,10 +188,10 @@ class ResumeLayer(StopsLayer):
     def _nudgeable(self, db: Session) -> list[uuid.UUID]:
         """The Sessions whose nudge is owed and that nothing holds now, in the
         order they were owed it: their work item open, their project neither
-        finished, archived nor paused, a setup let through the pause as the
-        gate lets its start (F49), a work item's with no usage halt holding,
-        one whose turn ended on a `halted:` line with the halt file gone from
-        its environment (`halt_file_in`; D379) and its time come by the clock,
+        finished, archived nor paused, but for a job the pause lets through
+        (`pause_lets_through`), a work item's with no usage halt holding, one
+        whose turn ended on a `halted:` line with the halt file gone from its
+        environment (`halt_file_in`; D379) and its time come by the clock,
         where it waits by it (`clock_wait`; D381), a job's with no Store
         Update unlifted (F144.2), and one at the quota wall with the wall
         confirmed by a reading and quota again (DB 232, 266, 282;
@@ -202,10 +207,7 @@ class ResumeLayer(StopsLayer):
                 Item.done_at.is_(None),
                 Project.state_code != ProjectState.FINISHED,
                 Project.archived.is_(False),
-                or_(
-                    Project.paused.is_(False),
-                    Work.trigger_code == WorkTrigger.SETUP,
-                ),
+                or_(Project.paused.is_(False), pause_lets_through()),
                 or_(
                     AgentSession.state_code != SessionState.FAILED,
                     AgentSession.id.in_(walled),
@@ -231,14 +233,19 @@ class ResumeLayer(StopsLayer):
     def _nudge_one(self, db: Session, session_id: uuid.UUID) -> None:
         """The Session's nudge sent, under its project's row and then its
         own, while it is still owed and nothing holds it; one whose stopped
-        turn is still ending waits for the next run."""
+        turn is still ending waits for the next run. A job's holds the row
+        exclusively, as a placement does: the queue counts it only once this
+        commits (`queued`), and a start of another job of its project beside
+        it would go on as well."""
         unlocked = db.get_one(AgentSession, session_id)
-        project = standing(db, project_id_of(unlocked), births=False)
+        project = standing(
+            db, project_id_of(unlocked), births=unlocked.kind_code == JOB_KIND
+        )
         session = self._records(db).lock_session(session_id)
         if (
             session.nudge_owed_at is None
             or _closed(project) is not None
-            or (project.paused and session.id not in setups(db, [session.id]))
+            or (project.paused and session.id not in let_through(db, [session.id]))
             or db.get_one(Item, session_id, populate_existing=True).done_at is not None
             or (session.kind_code == WORK_KIND and self._halts.halted(db) is not None)
             or (session.kind_code != WORK_KIND and unlifted(db) is not None)

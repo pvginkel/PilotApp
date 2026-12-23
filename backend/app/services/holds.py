@@ -85,11 +85,11 @@ def at_rest(
 ) -> Held | None:
     """Why Pilot keeps the Session of the use `use`, at rest, from the nudge
     it is owed: the first, in the gate's order (`held_reason`), of those of a
-    usage halt, its project's pause, never a setup's, and a Store Update
-    unlifted that its use's gate takes. None where it is owed no nudge; where
-    none of the three withholds it, one at the quota wall that waits for
-    quota alone among them; and where its nudge goes out no more, its item
-    done or its project finished or archived."""
+    usage halt, its project's pause, but for a job it lets through, and a
+    Store Update unlifted that its use's gate takes. None where it is owed no
+    nudge; where none of the three withholds it, one at the quota wall that
+    waits for quota alone among them; and where its nudge goes out no more,
+    its item done or its project finished or archived."""
     if session.nudge_owed_at is None:
         return None
     done_at, standing, archived, paused = db.execute(
@@ -104,7 +104,7 @@ def at_rest(
         gate=gate,
         halted=None if HALTS.isdisjoint(gate) else halts.halted(db),
         paused=paused,
-        setup=use.setup(db, session),
+        let_through=use.let_through(db, session),
         updating=HeldReason.STORE_UPDATE in gate and unlifted(db) is not None,
         unreachable=False,
         filled=None,

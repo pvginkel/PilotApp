@@ -28,13 +28,15 @@ record rebuilds the current line in its transaction.
 
 A brain session's start, its rows written by its caller (`start_brain`), passes
 the gate as a work item's does, taking no slot; a chat's is never held for the
-pause, and a job's waits while another job of its project is before it
-(F59.2). So does a Session on no project, whose use answers the same: which
-reasons hold it, and whether it takes the store, are asked of each Session
-(`SessionUse.gate`, `SessionUse.in_store`); one that takes none is refused for
-no store. A job is placed with no Turn: its brief is composed from the record
-as it stands when it leaves the queue or the pause (F59), as its first Turn,
-its Work's switch the one that brief states (F54.7).
+pause, nor is a job's that the pause lets through, the setup's or Pilot's read
+of a document (`start_gate.pause_lets_through`), and a job's waits while
+another job of its project is before it (F59.2). So does a Session on no
+project, whose use answers the same: which reasons hold it, and whether it
+takes the store, are asked of each Session (`SessionUse.gate`,
+`SessionUse.in_store`); one that takes none is refused for no store. A job is
+placed with no Turn: its brief is composed from the record as it stands when
+the gate lets it go on (F59), as its first Turn, its Work's switch the one that
+brief states (F54.7).
 Its environment is the store as it stands when its start takes one
 (`EnvironmentStore`): its row made on Pilot's first touch, then started
 (`EnvironmentService.start`); no timer of Pilot's stops the store. Its create
@@ -124,11 +126,12 @@ continuation, never two.
 The nudge is owed too to a work item or a job whose turn died at the quota
 wall (`quota_wall`), `failed` from its turn's end: it goes once a reading
 confirmed the wall and there is quota again, a work item's with every usage
-halt lifted as well, and it is a job's one continuation, its queue read as
-its start's is. Before any nudge, the loop settles each wall a reading decided
-missed: its nudge owed no more, it is the failed end it is, and a pass's
-questions go to the writer then (DB 254). A job's continuation whose start
-fails puts them to the writer once its failure commits.
+halt lifted as well, a job's under a pause that lets its start through too,
+and it is a job's one continuation, its queue read as its start's is. Before
+any nudge, the loop settles each wall a reading decided missed: its nudge owed
+no more, it is the failed end it is, and a pass's questions go to the writer
+then (DB 254). A job's continuation whose start fails puts them to the writer
+once its failure commits.
 
 The close that leaves no document of a work item's ended run open continues its
 conversation (`continue_run`; decision 44, F26.7): a new work item placed in the

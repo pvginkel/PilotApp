@@ -2,8 +2,9 @@
 theirs works one Project, and its brain sessions, a chat's, a conversation's
 and a job's, are boxed to its folder in the store (TD §4.2, §4.5; F50, F84,
 F5.5; design 3 §12; D067). A work item's and a job's start is held while
-their Project is paused, and the Blocks a move of theirs hands to a person
-are their Project's (`handing`). A send, a resume and a turn's end take
+their Project is paused, but for a job the pause lets through
+(`start_gate.pause_lets_through`), and the Blocks a move of theirs hands to a
+person are their Project's (`handing`). A send, a resume and a turn's end take
 their Project's row before their Session's (the lock order), and what the
 browsers are told of them is their Project's. A chat's and a conversation's
 close is written on its own row and moves its Project's `chat.md`.
@@ -94,8 +95,8 @@ def standing(db: Session, project_id: uuid.UUID, *, births: bool) -> Project:
     """The project, its row locked until the transaction ends, so no change
     of its standing interleaves, read as the lock found it. A transaction
     that `births` an Item locks it as `next_seq` does, which then takes no
-    stronger lock than the one it holds (the lock order); any other shares
-    it.
+    stronger lock than the one it holds (the lock order), and so does one
+    that puts a job in the project's queue anew; any other shares it.
 
     Raises:
         RecordNotFoundException: No Project has the id

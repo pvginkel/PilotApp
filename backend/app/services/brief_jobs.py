@@ -48,9 +48,10 @@ class JobsLayer(WorkerTurnLayer):
         """A job's first Turn (§5.3), composed at `at` as it leaves the queue
         or the pause, from the record as it then stands (F59), its trigger at
         `triggered`: the switch, the pause its trigger came in if it did
-        (F141.4, `_trigger_paused`), then its trigger's payload, the
-        project's state with the job's seqs and the notes it returns to, and
-        the handbook (`_state`)."""
+        (F141.4, `_trigger_paused`), and the pause that stands, for a job it
+        lets through (`_pause`), then its trigger's payload, the project's
+        state with the job's seqs and the notes it returns to, and the
+        handbook (`_state`)."""
         if work.trigger_code is WorkTrigger.WORKER_TURN_ENDED:
             # The job after a worker's turn names its run.
             assert work.trigger_item_id is not None
@@ -147,9 +148,9 @@ class JobsLayer(WorkerTurnLayer):
         and the project's, the draft, the opening that holds the words that
         started it, and the plan, empty; then the project's state and the
         handbook, its plan holding no task and no note. The pause holds no
-        setup (`setups`), so no pause line; but while Create's pause stands
-        (D083) the setup is told of it, since every work item it adds is held
-        (`_create_paused`)."""
+        setup (`pause_lets_through`), so no pause line; but while Create's
+        pause stands (D083) the setup is told of it, since every work item it
+        adds is held (`_create_paused`)."""
         opening = self.db.scalars(
             select(Item.id).where(
                 Item.project_id == project.id, Item.kind_code == OPENING

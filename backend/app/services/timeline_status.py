@@ -54,6 +54,7 @@ from app.services.start_gate import (
     WorkSlots,
     conversing,
     held_reason,
+    let_through,
     queued,
 )
 from app.services.step_estimate import StepEstimates
@@ -232,7 +233,8 @@ def work_status(
     Session `error?`). A held one's reason is the gate's as it reads now, of
     the reasons its use's gate takes (`uses`), a
     work item's usage halt read for it (`halts`), the slot's with the count
-    that closed it (`slots`), a job's queue read for it (`queued`), a work
+    that closed it (`slots`), a job's pause read for whether it lets the job
+    through (`let_through`) and its queue read for it (`queued`), a work
     item's conversation for it (`conversing`), a job's the store's update
     (`unlifted`). A stopped one's stop is when and by whom, a Resume keeping
     both on the Session (DB Session `stopped_at?`, `stopped_by?`); one no one
@@ -361,6 +363,16 @@ def work_status(
             if session.state_code is SessionState.HELD and session.kind_code == JOB_KIND
         ],
     )
+    through = let_through(
+        db,
+        [
+            session.id
+            for session, _, _, _, paused, *_ in rows
+            if session.state_code is SessionState.HELD
+            and session.kind_code == JOB_KIND
+            and paused
+        ],
+    )
     resuming = conversing(
         db,
         [
@@ -372,13 +384,13 @@ def work_status(
     )
     held: dict[uuid.UUID, Held] = {}
     limits: dict[uuid.UUID, LimitWaitSchema] = {}
-    for session, _, _, work, paused, *_ in rows:
+    for session, _, _, _, paused, *_ in rows:
         if session.id in halted_ends:
             reason = held_reason(
                 gate=uses.of(session).gate(db, session),
                 halted=halted,
                 paused=paused,
-                setup=False,
+                let_through=False,
                 updating=updating,
                 unreachable=False,
                 filled=None,
@@ -393,7 +405,7 @@ def work_status(
                 gate=uses.of(session).gate(db, session),
                 halted=halted,
                 paused=paused,
-                setup=work.trigger_code is WorkTrigger.SETUP,
+                let_through=session.id in through,
                 updating=updating,
                 unreachable=unreachable,
                 filled=filled.get(project_id_of(session)),

@@ -262,8 +262,9 @@ class DraftLayer:
         draft opened, `opened`, its slug the one its front matter names (DB
         decision 1), then paused by Pilot (`paused`, DB Project Transition;
         D083), so that its work waits for a person's resume once its plan is
-        ready, its setup let through (`setups`), unless it stays unattended,
-        which Pilot's own Create leaves it (F48.3, F151.2; DB 342); the
+        ready, its setup let through (`pause_lets_through`), unless it stays
+        unattended, which Pilot's own Create leaves it (F48.3, F151.2; DB
+        342); the
         handbook and the journal born empty beside the draft (F129.2,
         F169.1); the opening first on the timeline, the first message to the
         definition chat verbatim by its author (F18), the draft as it stands
