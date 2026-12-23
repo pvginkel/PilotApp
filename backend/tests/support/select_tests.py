@@ -171,8 +171,10 @@ class TestTree:
         module's path below the last of them is its name:
         ``timing_parts`` in ``tests/tools/`` for ``tools/timing/parts.py``.
         A file whose name begins with the module's tests it, and a folder or a
-        file tests each module whose name begins with its own."""
-        folder = PurePosixPath("tests")
+        file tests each module whose name begins with its own. A file's name
+        counts in a folder of another name too, but not in one of tests/ itself:
+        that is a package's, and its files are named after the package's."""
+        root = folder = PurePosixPath("tests")
         names = module[1:] if module[0] in ("app", "tests") else module
         while len(names) > 1 and (self._backend / folder / names[0]).is_dir():
             folder, names = folder / names[0], names[1:]
@@ -180,9 +182,12 @@ class TestTree:
         name = "_".join(names).strip("_")
         tests = set()
         for file in self._below(str(folder)):
-            first, *below = PurePosixPath(file).relative_to(folder).parts
-            own = first if below else first.removeprefix("test_").removesuffix(".py")
-            if _begins(name, own) or (not below and _begins(own, name)):
+            path = PurePosixPath(file)
+            first, *below = path.relative_to(folder).parts
+            own = path.stem.removeprefix("test_")
+            by_folder = bool(below) and _begins(name, first)
+            by_file = _begins(name, own) or _begins(own, name)
+            if by_folder or (by_file and not (below and folder == root)):
                 tests.add(file)
         return tests
 

@@ -41,7 +41,8 @@ _TREE = {
     "tests/services/test_price_service.py": "",
     "tests/services/job/conftest.py": "",
     "tests/services/job/test_job_service.py": "",
-    "tests/services/job/retried/test_job_service_retry.py": "",
+    "tests/services/job/retried/test_attempts.py": "",
+    "tests/services/samples/test_sample_record_save.py": "",
     "tests/dashboard/test_state.py": "",
     "tests/dashboard/test_words.py": "",
     "tests/dashboard/test_states.py": _READS_BY_ITS_FOLDER,
@@ -68,7 +69,7 @@ VIEWS = (Path(__file__).parents[1] / "fixtures/views.json").read_text()
 }
 
 _JOB = [
-    "tests/services/job/retried/test_job_service_retry.py",
+    "tests/services/job/retried/test_attempts.py",
     "tests/services/job/test_job_service.py",
 ]
 
@@ -93,6 +94,18 @@ class TestTestTree:
                 id="a file's name that begins with the module's",
             ),
             pytest.param(
+                "backend/app/services/sample_record.py",
+                ["tests/services/samples/test_sample_record_save.py"],
+                id="a file's name that begins with the module's, in a folder of "
+                "another name",
+            ),
+            pytest.param(
+                "backend/app/services/sample_record_save_all.py",
+                ["tests/services/samples/test_sample_record_save.py"],
+                id="a file's name that the module's begins with, in a folder of "
+                "another name",
+            ),
+            pytest.param(
                 "backend/app/dashboard/statements.py",
                 [],
                 id="a name that begins with a part of a word",
@@ -101,6 +114,11 @@ class TestTestTree:
                 "backend/app/startup.py",
                 ["tests/test_startup.py"],
                 id="a module at the app's root",
+            ),
+            pytest.param(
+                "backend/app/words.py",
+                [],
+                id="a module at the app's root that a package has one of the name of",
             ),
             pytest.param(
                 "backend/pilot_mcp/__main__.py",
