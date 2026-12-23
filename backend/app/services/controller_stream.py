@@ -83,8 +83,8 @@ class SessionsFrame:
 
 @dataclass(frozen=True)
 class UsageFrame:
-    """The subscription's usage reading, whole: the seed on connect, then each
-    change of anything but its `takenAt`."""
+    """The subscription's usage reading, whole: the seed on connect, then one
+    at each poll."""
 
     reading: ControllerUsageReading
 
