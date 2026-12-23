@@ -55,7 +55,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.dashboard.assembly import EVENT_KIND
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Marker, Start
-from app.dashboard.facts import CALL
+from app.dashboard.facts import CALL, OWN_THREAD
 from app.dashboard.planner import Kept, Plan, Planned, Window, sides, written
 from app.dashboard.state import TOKEN_KIND, Filter, OnItems, Value
 from app.dashboard.statements_charts import Read
@@ -670,22 +670,32 @@ def holding(
     catalogue: Catalogue, window: Window, part: Dimension, values: Sequence[Value]
 ) -> Select[Any]:
     """Those of `values`, values of `part`, on whose Calls in the window a
-    value of its `next_held` lies. It reads the Launches: a Call's project
-    and its Work Unit are its Launch's, so that no Call is read but for
-    whether its Launch has one in the window, and no Launch but those that
-    carried out a unit."""
+    value of its `next_held` lies. It reads the Launches that carried out a
+    unit and made a Call in the window: a Call's project and its Work Unit
+    are its Launch's. Over all time each is asked for a Call of its by their
+    index; over a window its Calls are read first, by their time, since a
+    Launch that made none in it would be asked for every Call it made."""
     assert part.next_held is not None
     launch = Launch.__table__.alias("held_launch")
     call = Call.__table__.alias("held_call")
-    row = catalogue.row(replace(catalogue.fact(CALL.key), source=launch))
+    held = select(launch).where(launch.c.work_unit_id.is_not(None))
+    if window is None:
+        held = held.where(exists().where(call.c.launch_id == launch.c.id))
+    else:
+        called = (
+            select(call.c.launch_id)
+            .where(_in_window(call.c.completed_at, window))
+            .distinct()
+            .subquery("held_called")
+        )
+        held = held.join(called, called.c.launch_id == launch.c.id)
+    row = catalogue.row(
+        replace(catalogue.fact(CALL.key), source=held.subquery("held")), OWN_THREAD
+    )
     value = part.path(row)
     where = [
         _among(value, values),
-        launch.c.work_unit_id.is_not(None),
         catalogue.dimension(part.next_held).path(row).is_not(None),
-        exists().where(
-            call.c.launch_id == launch.c.id, _in_window(call.c.completed_at, window)
-        ),
     ]
     return (
         select(value)

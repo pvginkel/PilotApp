@@ -439,9 +439,10 @@ class Catalogue:
             return False
         return True
 
-    def row(self, fact: Fact) -> Row:
-        """A row of `fact` for paths to read."""
-        return Row(fact, self._joins)
+    def row(self, fact: Fact, *joins: Join) -> Row:
+        """A row of `fact` for paths to read, each of `joins` in place of the
+        catalogue's of its key."""
+        return Row(fact, {**self._joins, **{join.key: join for join in joins}})
 
     def fact(self, key: str) -> Fact:
         return _one(self.facts, key)
