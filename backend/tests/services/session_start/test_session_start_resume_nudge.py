@@ -540,10 +540,12 @@ LIMIT = "Weekly limit reached ∙ resets Jan 4, 12am"
 
 class TestQuotaWall:
     """A work item's or a job's turn that died at the quota wall is nudged
-    once a reading confirmed the wall — the one at its end or the next — and
-    there is quota again, a work item's once every halt lifted too; one no
-    reading confirms is the failed end it is; a person's Resume stands in for
-    the nudge (the ruling on the wall; F135.3; DB 232, 266; V04, V24, V25)."""
+    once a reading confirmed the wall — the one at its end or one after it,
+    through the first fresh one — and there is quota again, a work item's once
+    every halt lifted too; one no reading confirms is the failed end it is; a
+    person's Resume stands in for the nudge (the ruling on the wall; F135.3; DB
+    232, 266; V04, V24, V25). `test_session_start_resume_wall.py` has the
+    stale readings and the drops."""
 
     def test_a_wall_the_reading_at_its_end_confirms_is_nudged_once_there_is_quota(
         self,

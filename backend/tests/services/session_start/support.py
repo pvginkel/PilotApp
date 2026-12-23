@@ -566,10 +566,13 @@ def _release(starts: SessionStartService) -> None:
     starts.release(LoopHandle("start:held"))
 
 
-def _usage(db: DbSession, *, week: float, five_hour: float) -> None:
-    """A fresh Usage Reading recorded now with these shares."""
+def _usage(
+    db: DbSession, *, week: float, five_hour: float | None, stale: bool = False
+) -> None:
+    """A Usage Reading recorded now with these shares, fresh unless `stale`,
+    None leaving the five-hour window out."""
     now = datetime.now(UTC)
-    reading = UsageReading(taken_at=now, received_at=now, stale=False)
+    reading = UsageReading(taken_at=now, received_at=now, stale=stale)
     db.add(reading)
     db.flush()
     db.add_all(
@@ -583,6 +586,7 @@ def _usage(db: DbSession, *, week: float, five_hour: float) -> None:
             (UsageWindow.SEVEN_DAY, week),
             (UsageWindow.FIVE_HOUR, five_hour),
         )
+        if share is not None
     )
     db.flush()
 

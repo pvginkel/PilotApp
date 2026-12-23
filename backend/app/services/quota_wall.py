@@ -8,16 +8,20 @@ recorded stream shows it: a `rate_limit_event` line that gives a window the
 `status` `rejected` (design 4 §2), or the `result` line's limit error, an
 error the API answered `429` or Claude words as a limit reached. And a reading
 confirms it: a window's share at or over 1 in the Usage Reading at the turn's
-end, the latest received by then, or in the next one after it.
+end, the latest received by then, or in one after it, through the first fresh
+one. That fresh one confirms it too where a window dropped since the end: the
+quota is back, as after a turn that died shortly before the week's reset, no
+reading having shown the wall.
 
 The Session's `nudge_owed_at` is its turn's end from the moment its stream
 shows the wall, so the wait for the deciding reading holds across a restart:
 a `failed` Session with its nudge owed is at the wall, its nudge sent once a
-reading confirmed the wall and there is quota again. A reading after the end
-that confirms it not, the one at the end confirming it not either, decides
-the wall missed: no nudge is owed, and the failed end it is follows then
-(`SessionStartService`). Of the readings, `id` gives the order in which they
-were received.
+reading confirmed the wall and there is quota again. The first fresh reading
+after the end, none through it confirming the wall, decides the wall missed:
+no nudge is owed, and the failed end it is follows then
+(`SessionStartService`). A stale one never does, since its figures can be older
+than the turn's end. Of the readings, `id` gives the order in which they were
+received.
 
 There is quota again when no window of the latest reading is at or over 1, a
 stale reading's window counting as reset a minute past its `resets_at`
@@ -27,16 +31,17 @@ stale reading's window counting as reset a minute past its `resets_at`
 import re
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, SQLColumnExpression, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.models import UsageReading, WindowShare
-from app.models.reference import RecordKind
+from app.models.reference import RecordKind, UsageWindow
 from app.services.session_record_service import read_records
 from app.services.usage_halts import LIFT_AFTER, WALL
-from app.services.usage_service import latest
+from app.services.usage_service import Usage, latest, recorded
 
 REJECTED = "rejected"
 """A window's `status` once Claude refuses its calls."""
@@ -106,28 +111,62 @@ def turn_shows_wall(db: Session, session_id: uuid.UUID, turn_id: int) -> bool:
     return False
 
 
-def confirmed(at: SQLColumnExpression[datetime | None]) -> ColumnElement[bool]:
-    """Whether a reading confirms the wall a turn ended at `at`: a window's
-    share at or over 1 in the reading at `at` or the next one after it."""
-    return (
-        select(WindowShare.id)
-        .where(
-            or_(
-                WindowShare.reading_id == _reading_at(at),
-                WindowShare.reading_id == _reading_after(at),
-            ),
-            WindowShare.share >= WALL,
-        )
-        .correlate_except(WindowShare)
-        .exists()
+class Verdict(StrEnum):
+    """What the readings say of the wall a turn ended at."""
+
+    UNDECIDED = "undecided"
+    """No reading confirms it, and no fresh one came since: it waits for one."""
+    CONFIRMED = "confirmed"
+    """A reading shows the wall, or the quota back since."""
+    MISSED = "missed"
+    """The first fresh reading came, and none through it confirms it."""
+
+
+def verdict(db: Session, at: datetime) -> Verdict:
+    """What the readings say of the wall a turn ended at `at`: the reading at
+    `at` and those after it, through the first fresh one."""
+    end = (
+        select(func.max(UsageReading.id))
+        .where(UsageReading.received_at <= at)
+        .scalar_subquery()
     )
+    after = aliased(UsageReading)
+    first_fresh = (
+        select(func.min(after.id))
+        .where(after.id > func.coalesce(end, 0), after.stale.is_(False))
+        .scalar_subquery()
+    )
+    # One statement for both: a reading received by `at` that commits between
+    # two would be taken for one after it.
+    span = db.execute(select(end.label("end"), first_fresh.label("first_fresh"))).one()
+    end_id: int | None = span.end
+    fresh_id: int | None = span.first_fresh
+    shown = select(WindowShare.id).where(
+        WindowShare.reading_id >= (end_id or 0), WindowShare.share >= WALL
+    )
+    if fresh_id is not None:
+        shown = shown.where(WindowShare.reading_id <= fresh_id)
+    if db.scalar(select(shown.exists())):
+        return Verdict.CONFIRMED
+    if fresh_id is None:
+        return Verdict.UNDECIDED
+    if end_id is not None and _dropped(recorded(db, end_id), recorded(db, fresh_id)):
+        return Verdict.CONFIRMED
+    return Verdict.MISSED
 
 
-def decided(at: SQLColumnExpression[datetime | None]) -> ColumnElement[bool]:
-    """Whether the readings have decided the wall a turn ended at `at`: one
-    was received after the reading at `at`. Undecided, the wall waits on the
-    next reading unless the one at `at` confirms it."""
-    return _reading_after(at).is_not(None)
+def _dropped(before: Usage, after: Usage) -> bool:
+    """Whether a window dropped from `before` to `after`: its share lower, or
+    the five-hour window gone, which has reset, since the usage endpoint leaves
+    it out while none is open."""
+    for window, figure in before.windows.items():
+        now = after.windows.get(window)
+        if now is None:
+            if window is UsageWindow.FIVE_HOUR:
+                return True
+        elif now.share < figure.share:
+            return True
+    return False
 
 
 def quota_back(db: Session) -> bool:
@@ -142,33 +181,4 @@ def quota_back(db: Session) -> bool:
         figure.share >= WALL
         and not (usage.stale and now >= figure.resets_at + LIFT_AFTER)
         for figure in usage.windows.values()
-    )
-
-
-# Each subquery reads a Usage Reading of its own and correlates whatever else
-# it meets, the Session whose `nudge_owed_at` is `at` among it, at any depth:
-# left to itself, SQLAlchemy correlates only to the select around it.
-
-
-def _reading_at(
-    at: SQLColumnExpression[datetime | None],
-) -> ColumnElement[int | None]:
-    reading = aliased(UsageReading)
-    return (
-        select(func.max(reading.id))
-        .where(reading.received_at <= at)
-        .correlate_except(reading)
-        .scalar_subquery()
-    )
-
-
-def _reading_after(
-    at: SQLColumnExpression[datetime | None],
-) -> ColumnElement[int | None]:
-    reading = aliased(UsageReading)
-    return (
-        select(func.min(reading.id))
-        .where(reading.id > func.coalesce(_reading_at(at), 0))
-        .correlate_except(reading)
-        .scalar_subquery()
     )

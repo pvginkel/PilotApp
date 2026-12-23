@@ -7,7 +7,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import literal, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -16,11 +15,11 @@ from app.models.reference import RecordKind, TurnCause, UsageWindow
 from app.services import quota_wall
 from app.services.container import ServiceContainer
 from app.services.quota_wall import (
-    confirmed,
-    decided,
+    Verdict,
     quota_back,
     shows_wall,
     turn_shows_wall,
+    verdict,
 )
 from tests.support.fake_controller import raw_turn
 
@@ -234,13 +233,14 @@ def _reading(
     db: DbSession,
     received_at: datetime,
     *,
-    week: float,
-    five_hour: float = 0.1,
+    week: float | None,
+    five_hour: float | None = 0.1,
     stale: bool = False,
     resets_at: datetime | None = None,
 ) -> None:
-    """A Usage Reading received at `received_at` with these shares, each
-    window's reset at `resets_at`, a day after it by default."""
+    """A Usage Reading received at `received_at` with these shares, None
+    leaving a window out, each window's reset at `resets_at`, a day after it by
+    default."""
     reading = UsageReading(taken_at=received_at, received_at=received_at, stale=stale)
     db.add(reading)
     db.flush()
@@ -255,43 +255,38 @@ def _reading(
             (UsageWindow.SEVEN_DAY, week),
             (UsageWindow.FIVE_HOUR, five_hour),
         )
+        if share is not None
     )
     db.flush()
 
 
-def _verdict(db: DbSession) -> tuple[bool | None, bool | None]:
-    """Whether the readings confirm a wall the turn ending at AT met, and
-    whether they have decided it."""
-    return (
-        db.scalar(select(confirmed(literal(AT)))),
-        db.scalar(select(decided(literal(AT)))),
-    )
-
-
 MINUTE = timedelta(minutes=1)
+
+UNDECIDED, CONFIRMED, MISSED = Verdict.UNDECIDED, Verdict.CONFIRMED, Verdict.MISSED
 
 
 class TestVerdict:
-    """The reading at the turn's end, the latest received by then, or the next
-    one after it confirms the wall at a window's share at or over 1; the one
-    after decides it."""
+    """The reading at the turn's end, the latest received by then, or one after
+    it through the first fresh one confirms the wall at a window's share at or
+    over 1, or that fresh one at a window's drop since the end; the fresh one
+    decides it."""
 
     @pytest.mark.parametrize(
-        ("readings", "verdict"),
+        ("readings", "says"),
         [
-            ([], (False, False)),
-            ([(-MINUTE, 1.0, 0.1)], (True, False)),
-            ([(timedelta(0), 1.02, 0.1)], (True, False)),
-            ([(-MINUTE, 0.5, 1.0)], (True, False)),
-            ([(-MINUTE, 0.95, 0.1)], (False, False)),
-            ([(-MINUTE, 0.95, 0.1), (MINUTE, 1.0, 0.1)], (True, True)),
-            ([(MINUTE, 1.0, 0.1)], (True, True)),
-            ([(-MINUTE, 0.95, 0.1), (MINUTE, 0.96, 0.1)], (False, True)),
+            ([], UNDECIDED),
+            ([(-MINUTE, 1.0, 0.1)], CONFIRMED),
+            ([(timedelta(0), 1.02, 0.1)], CONFIRMED),
+            ([(-MINUTE, 0.5, 1.0)], CONFIRMED),
+            ([(-MINUTE, 0.95, 0.1)], UNDECIDED),
+            ([(-MINUTE, 0.95, 0.1), (MINUTE, 1.0, 0.1)], CONFIRMED),
+            ([(MINUTE, 1.0, 0.1)], CONFIRMED),
+            ([(-MINUTE, 0.95, 0.1), (MINUTE, 0.96, 0.1)], MISSED),
             (
                 [(-MINUTE, 0.95, 0.1), (MINUTE, 0.96, 0.1), (2 * MINUTE, 1.0, 0.1)],
-                (False, True),
+                MISSED,
             ),
-            ([(-2 * MINUTE, 1.0, 0.1), (-MINUTE, 0.5, 0.1)], (False, False)),
+            ([(-2 * MINUTE, 1.0, 0.1), (-MINUTE, 0.5, 0.1)], UNDECIDED),
         ],
         ids=[
             "no reading",
@@ -310,12 +305,94 @@ class TestVerdict:
         self,
         session: DbSession,
         readings: list[tuple[timedelta, float, float]],
-        verdict: tuple[bool, bool],
+        says: Verdict,
     ) -> None:
         for offset, week, five_hour in readings:
             _reading(session, AT + offset, week=week, five_hour=five_hour)
 
-        assert _verdict(session) == verdict
+        assert verdict(session, AT) == says
+
+    @pytest.mark.parametrize(
+        ("after", "says"),
+        [
+            ([(0.95, 0.4, True)], UNDECIDED),
+            ([(0.95, 0.4, True), (0.95, 0.4, True)], UNDECIDED),
+            ([(0.3, 0.1, True)], UNDECIDED),
+            ([(0.95, None, True)], UNDECIDED),
+            ([(1.0, 0.4, True)], CONFIRMED),
+            ([(0.95, 0.4, True), (0.95, 0.4, False)], MISSED),
+            ([(0.95, 0.4, True), (1.0, 0.4, False)], CONFIRMED),
+            ([(1.0, 0.4, True), (0.96, 0.4, False)], CONFIRMED),
+            ([(0.95, 0.4, True), (0.96, 0.4, False), (1.0, 0.4, True)], MISSED),
+        ],
+        ids=[
+            "a stale one",
+            "two stale ones",
+            "a stale one lower",
+            "a stale one with no five-hour window",
+            "a stale one at the wall",
+            "a fresh one after a stale one",
+            "a fresh one at the wall after a stale one",
+            "a stale one at the wall and a fresh one under it",
+            "a stale one at the wall after the fresh one",
+        ],
+    )
+    def test_a_stale_reading_confirms_a_wall_and_never_decides_it_missed(
+        self,
+        session: DbSession,
+        after: list[tuple[float, float | None, bool]],
+        says: Verdict,
+    ) -> None:
+        _reading(session, AT - MINUTE, week=0.95, five_hour=0.4)
+        for nth, (week, five_hour, stale) in enumerate(after, start=1):
+            _reading(
+                session, AT + nth * MINUTE, week=week, five_hour=five_hour, stale=stale
+            )
+
+        assert verdict(session, AT) == says
+
+    @pytest.mark.parametrize(
+        ("at_end", "fresh", "says"),
+        [
+            ((0.95, 0.4), (0.02, 0.4), CONFIRMED),
+            ((0.95, 0.4), (0.96, 0.1), CONFIRMED),
+            ((0.95, 0.4), (0.96, None), CONFIRMED),
+            ((0.95, 0.4), (0.95, 0.4), MISSED),
+            ((0.95, None), (0.96, 0.1), MISSED),
+            ((0.95, 0.4), (None, 0.4), MISSED),
+        ],
+        ids=[
+            "the week",
+            "the five hours",
+            "the five hours, none open",
+            "neither",
+            "the five hours, newly open",
+            "the week, left out",
+        ],
+    )
+    def test_a_window_that_dropped_by_the_fresh_reading_confirms_the_wall(
+        self,
+        session: DbSession,
+        at_end: tuple[float, float | None],
+        fresh: tuple[float | None, float | None],
+        says: Verdict,
+    ) -> None:
+        """The quota is back, as after a turn that died shortly before the
+        week's reset, no reading having shown the wall."""
+        _reading(session, AT - MINUTE, week=at_end[0], five_hour=at_end[1])
+        _reading(session, AT + MINUTE, week=0.95, five_hour=0.4, stale=True)
+        _reading(session, AT + 2 * MINUTE, week=fresh[0], five_hour=fresh[1])
+
+        assert verdict(session, AT) == says
+
+    def test_a_drop_after_the_deciding_reading_counts_not(
+        self, session: DbSession
+    ) -> None:
+        _reading(session, AT - MINUTE, week=0.95)
+        _reading(session, AT + MINUTE, week=0.96)
+        _reading(session, AT + 2 * MINUTE, week=0.02)
+
+        assert verdict(session, AT) == MISSED
 
 
 class TestQuotaBack:
