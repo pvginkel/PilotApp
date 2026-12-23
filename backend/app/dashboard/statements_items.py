@@ -115,11 +115,18 @@ class ItemsLayer(ChartsLayer):
         earliest first; at most `most`, each with the count of all. The
         tables a name, a figure or a dimension shown reads are joined to the
         rows answered, never to every row the scope keeps."""
-        where = list(also)
-        extra: list[Label[Any]] = [func.count().over().label("total")]
-        if scoped:
-            where = [*self.scoped(), *where]
-        else:
+        where = [*self.scoped(), *also] if scoped else list(also)
+        # Counted by a read of its own: a count over the rows listed would
+        # keep each of them whole until the last is read.
+        total = (
+            select(func.count())
+            .select_from(self.row.source())
+            .where(*where)
+            .correlate(None)
+            .scalar_subquery()
+        )
+        extra: list[Label[Any]] = [total.label("total")]
+        if not scoped:
             extra.append(func.coalesce(and_(*self.scoped()), false()).label("in_scope"))
 
         def ordered(row: Row) -> list[ColumnElement[Any]]:
