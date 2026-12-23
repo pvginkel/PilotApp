@@ -26,7 +26,7 @@ from app.dashboard.digest_figures import (
     _merged,
 )
 from app.dashboard.digest_now import _address, _array, _of, _or_none
-from app.dashboard.reading_measures import TOP
+from app.dashboard.opens import TOP
 from app.dashboard.state import Value
 from app.dashboard.statements_rows import LENGTH
 from app.dashboard.words_state import figure, token

@@ -72,10 +72,12 @@ READER = "conversation"
 @dataclass(frozen=True)
 class Checked:
     """A state read and checked: what it means, and a note for each part
-    it dropped."""
+    it dropped; `under` whether it names a time as its By, which is then the
+    parts' level under its drill."""
 
     state: State
     notes: tuple[str, ...]
+    under: bool = False
 
 
 def split(written: str) -> list[tuple[str, str, str]]:
@@ -178,7 +180,12 @@ class _Reader(MeasuresLayer):
         if "call" in one:
             state = replace(state, call=self.call(one["call"], state.item))
         self.done()
-        return Checked(state, tuple(self.notes))
+        named = self.dimensions[one["by"].value] if "by" in one else None
+        return Checked(
+            state,
+            tuple(self.notes),
+            under=named is not None and named.group == "time",
+        )
 
     def parts(self, written: str) -> dict[str, list[_Part]]:
         parts: dict[str, list[_Part]] = {}

@@ -121,7 +121,7 @@ class RowsLayer:
         """What keeps a row: the window, the scope, and the By's values the
         plan is narrowed to."""
         scoped = [
-            _in_window(self.row, self.plan.window),
+            _in_window(self.row["at"], self.plan.window),
             *(self.kept(condition) for condition in self.plan.scope),
         ]
         rows = self.plan.rows
@@ -163,7 +163,7 @@ class RowsLayer:
         where = [
             home["transcript_id"].is_not(None),
             matching(dimension.path(home)),
-            _in_window(home, self.plan.window),
+            _in_window(home["at"], self.plan.window),
         ]
         conversations = (
             select(home["transcript_id"])
@@ -444,10 +444,10 @@ def _threaded(row: Row) -> bool:
     return "transcript_id" in row.fact.source.c
 
 
-def _in_window(row: Row, window: Window) -> ColumnElement[bool]:
+def _in_window(at: ColumnElement[Any], window: Window) -> ColumnElement[bool]:
+    """Whether the instant `at` lies in the window."""
     if window is None:
         return true()
-    at = row["at"]
     spans = []
     for start, end in window:
         bounds = [

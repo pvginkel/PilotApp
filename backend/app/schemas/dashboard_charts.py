@@ -47,6 +47,10 @@ class DotSchema(BaseModel):
     value: float = Field(description="Its figure in the point")
     at: datetime = Field(description="Its first moment in the point")
     focus: bool = Field(description="Whether it is the view's focus")
+    next: str | None = Field(
+        description="The By a click on it moves to, a row's `next`; null on a Call",
+        examples=["pturn"],
+    )
 
 
 class PanelSchema(RowsMeasureSchema):

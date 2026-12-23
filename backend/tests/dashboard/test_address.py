@@ -4,7 +4,7 @@ range fixed on request."""
 
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -13,15 +13,15 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.dashboard.address import AddressService, fixed, parents
+from app.dashboard.address import AddressService, parents
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue
 from app.dashboard.reading import Checked
-from app.dashboard.state import Between, Preset, Weeks
 from app.exceptions import QueryRefusedException, StateRefusedException
 from app.models import Project, QuotaWeek, User
 from app.services.container import ServiceContainer
 from app.services.quota_week_service import Period
+from tests.support import transcripts
 from tests.support.dashboard import Record, catalogue, labelled, record, sent
 from tests.support.labels import DISH, declared, kinds, work_unit
 
@@ -107,6 +107,37 @@ class TestAddress:
         assert service.weeks() == WEEKS
 
 
+class TestTheByUnderADrill:
+    """A state that names a time as its By is By the parts' level under its
+    drill: under a project, what a click on the project opens."""
+
+    @pytest.mark.parametrize(
+        ("time", "by"), [("all", "menu"), ("c,2026-11-14,", "psession")]
+    )
+    def test_is_what_the_project_above_it_opens_in_the_views_time(
+        self,
+        service: AddressService,
+        session: DbSession,
+        worked: Record,
+        time: str,
+        by: str,
+    ) -> None:
+        labelled(session, worked)
+        level = f"dr=project:{worked.project.id}@project"
+
+        assert service.address(f"t={time}&by=day&{level}").address == (
+            f"#dash/t={time}&by={by}&p=time,day&m=cost.sum&{level}&col=none"
+        )
+
+    def test_one_named_stays(
+        self, service: AddressService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+        written = f"t=all&by=psession&p=time,day&m=cost.sum&dr=project:{worked.project.id}@project&col=none"
+
+        assert service.address(written).address == f"#dash/{written}"
+
+
 @pytest.mark.usefixtures("weeks")
 class TestFixTime:
     @pytest.mark.parametrize(
@@ -133,21 +164,6 @@ class TestFixTime:
 
     def test_unasked_a_range_stays_as_written(self, service: AddressService) -> None:
         assert service.address("t=qw", now=NOW).address.startswith("#dash/t=qw&")
-
-    def test_the_running_week_is_the_latest_the_record_holds(
-        self, held: Catalogue
-    ) -> None:
-        assert fixed(Preset("qw"), held, WEEKS[:2], NOW) == Weeks((LAST,))
-
-    def test_weeks_the_record_does_not_reach_leave_it_as_written(
-        self, held: Catalogue
-    ) -> None:
-        assert fixed(Preset("lqw"), held, WEEKS[:1], NOW) == Preset("lqw")
-
-    def test_a_range_already_fixed_stays(self, held: Catalogue) -> None:
-        between = Between(date(2026, 11, 1), None)
-
-        assert fixed(between, held, WEEKS, NOW) == between
 
 
 class TestEntry:
@@ -183,15 +199,58 @@ class TestEntry:
     ) -> None:
         units = labelled(session, worked)
         menu, course = units.menu.id, units.course.id
+        project = worked.project.id
 
         found = service.address(f"f=course:{course}")
 
         assert found.address == (
             f"#dash/t=wk,{_key(datetime(2026, 11, 5, 10, tzinfo=UTC))}&by=dish"
-            f"&m=cost.sum&m=misses.sum&dr=menu:{menu}@menu"
-            f"&dr=course:{course}@course&col=none&f=course:{course}"
+            f"&m=cost.sum&m=misses.sum&dr=project:{project}@project"
+            f"&dr=menu:{menu}@menu&dr=course:{course}@course&col=none"
+            f"&f=course:{course}"
         )
         assert found.notes == ()
+
+    def test_a_unit_of_the_widest_kinds_with_its_project_above_it(
+        self, service: AddressService, session: DbSession, worked: Record
+    ) -> None:
+        menu, project = labelled(session, worked).menu.id, worked.project.id
+
+        found = service.address(f"f=menu:{menu}")
+
+        assert found.address == (
+            f"#dash/t=wk,{_key(datetime(2026, 11, 5, 10, tzinfo=UTC))}&by=course"
+            f"&m=cost.sum&m=misses.sum&dr=project:{project}@project"
+            f"&dr=menu:{menu}@menu&col=none&f=menu:{menu}"
+        )
+
+    def test_a_unit_whose_calls_lie_partly_in_no_project_names_none_above_it(
+        self, service: AddressService, session: DbSession, worked: Record
+    ) -> None:
+        # A level on the project would leave the loose thread's Call out.
+        menu = labelled(session, worked).menu.id
+        launch = transcripts.launch(session, worked.loose, work_unit_id=menu)
+        worked.calls[-1].launch_id = launch.id
+        session.flush()
+
+        found = service.address(f"f=menu:{menu}")
+
+        assert "&dr=project:" not in found.address
+        assert f"&dr=menu:{menu}@menu&" in found.address
+
+    def test_a_projects_by_the_widest_kind_where_it_holds_a_unit_of_it(
+        self, service: AddressService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+        project = worked.project.id
+        weeks = f"{_key(datetime(2026, 11, 5, 10, tzinfo=UTC))},{_key(THIS - timedelta(days=7))}"
+
+        found = service.address(f"f=project:{project}")
+
+        assert found.address == (
+            f"#dash/t=wk,{weeks}&by=menu&m=cost.sum&m=misses.sum"
+            f"&dr=project:{project}@project&col=none&f=project:{project}"
+        )
 
     def test_a_kinds_three_below_the_widest_reads_under_its_bound(
         self, service: AddressService, session: DbSession
@@ -328,12 +387,33 @@ class TestParents:
     def test_none_above_a_part_two_name_as_their_next(self, held: Catalogue) -> None:
         assert parents(held, "conversation") == []
 
+    def test_the_project_above_its_sessions_and_the_widest_kind_alike(
+        self, session: DbSession
+    ) -> None:
+        kinds(session)
+        index = catalogue(session)
+
+        assert parents(index, "psession") == ["project"]
+        assert parents(index, "menu") == ["project"]
+
+    def test_the_project_alone_above_the_widest_of_kinds_that_sit_in_each_other(
+        self, session: DbSession
+    ) -> None:
+        kinds(session)
+        session.add(models.WorkUnitKindNesting(inner_code="menu", outer_code="course"))
+        session.flush()
+        index = catalogue(session)
+
+        widest = index.dimension("project").next_held
+
+        assert widest is not None
+        assert parents(index, widest) == ["project"]
+
     def test_a_work_unit_kinds_are_the_kinds_it_sits_in_by_the_drill(
         self, session: DbSession
     ) -> None:
         kinds(session)
         index = catalogue(session)
 
-        assert parents(index, "menu") == []
-        assert parents(index, "course") == ["menu"]
-        assert parents(index, "dish") == ["menu", "course"]
+        assert parents(index, "course") == ["project", "menu"]
+        assert parents(index, "dish") == ["project", "menu", "course"]

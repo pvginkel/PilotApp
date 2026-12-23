@@ -206,6 +206,7 @@ def _series(found: Series) -> SeriesResponseSchema:
                         value=dot.value,
                         at=dot.at,
                         focus=dot.focus,
+                        next=dot.next,
                     )
                     for dot in panel.dots
                 ],

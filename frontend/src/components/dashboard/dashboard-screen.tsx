@@ -40,7 +40,7 @@ import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { byCountsQuery, scopeOf, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
 import { addressQuery, catalogueQuery, knowLabel, quickFilterCountsQuery, rowsQuery, stateOf } from '@/lib/dashboard/queries';
-import { drilled, drills, valuesNamed } from '@/lib/dashboard/scope';
+import { drilled, valuesNamed } from '@/lib/dashboard/scope';
 import { settle } from '@/lib/dashboard/sorts';
 import { readState, withoutLook, writeState, type ViewState } from '@/lib/dashboard/state';
 import { cn } from '@/lib/utils';
@@ -129,8 +129,10 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
   // card reads none of them, so their updates re-render By's list alone.
   useQuery({ ...byCountsQuery(state === null ? '' : scopeOf(state)), notifyOnChangeProps: [] });
   const label = useValueLabels(state === null ? [] : valuesNamed(state));
+  const drawn = rows === undefined ? null : readState(stateOf(rows.address));
+  const inTime = drawn !== null && state !== null && JSON.stringify(drawn.time) === JSON.stringify(state.time);
   // The answer's window, where the answer drawn is of the time shown.
-  const window = rows !== undefined && state !== null && JSON.stringify(readState(stateOf(rows.address)).time) === JSON.stringify(state.time) ? rows.window : undefined;
+  const window = inTime ? rows!.window : undefined;
   const kept = useKeptScroll(tab.id);
   const table = state?.presentation === 'table';
   const openedRead = useQuery({ ...addressQuery(queryClient, tab.opened ?? ''), enabled: tab.opened !== null });
@@ -140,13 +142,13 @@ function View({ tab, now, one, moves, wrote, reads }: ViewProps) {
     moves.set(tab.id, writeState(settled.state), replace, settled.sorts);
   };
   const heads = useMeasureHeads(state, rows, place);
-  // A row drills where the rows drawn are the By's at hand, the label it was drawn with known.
+  // A row drills where the rows drawn say what it opens, those of the By, the time and the drill at hand, the label it was drawn with known.
   const drill =
-    state !== null && rows !== undefined && rows.by.key === state.by && drills(state, dimensions)
+    inTime && drawn.by === state.by && JSON.stringify(drawn.levels) === JSON.stringify(state.levels) && rows!.rows.some((row) => row.next !== null)
       ? (index: number) => {
-          const row = rows.rows[index];
+          const row = rows!.rows[index];
           const value = row.key === null ? null : String(row.key);
-          const next = drilled(state, value, dimensions);
+          const next = drilled(state, value, row.next, dimensions);
           if (next === null) return;
           if (value !== null) knowLabel(queryClient, state.by, value, row.label);
           place(next);

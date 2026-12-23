@@ -82,6 +82,14 @@ class DimensionSchema(BaseModel):
     next_null: str | None = Field(
         description="The dimension a click on the row with none moves the By to"
     )
+    next_held: str | None = Field(
+        description=(
+            "The dimension a click on its row moves the By to in place of "
+            "`next`, where the row's value holds one of it in the view's time, "
+            "as a project holds units of the widest kind of work: each row's "
+            "own `next` says which; null where every row takes `next`"
+        )
+    )
     base: str | None = Field(
         description="An order dimension's alone: the part it puts in order"
     )
@@ -575,6 +583,14 @@ class ByRowSchema(LineSchema):
             "Whether every mark holds on it: each marked threshold, the "
             "outlier rows' chip where it marks, and a row a marked chip keeps"
         )
+    )
+    next: str | None = Field(
+        description=(
+            "The By a click on it moves to, in the view's time whatever the "
+            "view's chips keep; null on a Call's row and on a span of time, a "
+            "series' point over time, where a click moves the By to none"
+        ),
+        examples=["psession"],
     )
 
 

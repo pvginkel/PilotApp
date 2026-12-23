@@ -2207,6 +2207,18 @@
             "description": "The dimension a click on its row moves the By to",
             "title": "Next"
           },
+          "next_held": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dimension a click on its row moves the By to in place of `next`, where the row's value holds one of it in the view's time, as a project holds units of the widest kind of work: each row's own `next` says which; null where every row takes `next`",
+            "title": "Next Held"
+          },
           "next_null": {
             "anyOf": [
               {
@@ -2286,6 +2298,7 @@
           "many",
           "next",
           "next_null",
+          "next_held",
           "base",
           "focus",
           "unit"
@@ -14631,6 +14644,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "runs": {
             "description": "In time order",
             "items": {
@@ -14711,6 +14739,7 @@
           "at",
           "focus",
           "marked",
+          "next",
           "starts_at",
           "ends_at",
           "runs",
@@ -25364,6 +25393,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "split": {
             "anyOf": [
               {
@@ -25414,7 +25458,8 @@
           "label",
           "at",
           "focus",
-          "marked"
+          "marked",
+          "next"
         ],
         "title": "ByRowSchema",
         "type": "object"
@@ -26584,6 +26629,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "split": {
             "anyOf": [
               {
@@ -26634,7 +26694,8 @@
           "label",
           "at",
           "focus",
-          "marked"
+          "marked",
+          "next"
         ],
         "title": "ByRowSchema",
         "type": "object"
@@ -26823,6 +26884,21 @@
             "description": "Its name; null where the key is its own",
             "title": "Label"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, a row's `next`; null on a Call",
+            "examples": [
+              "pturn"
+            ],
+            "title": "Next"
+          },
           "point": {
             "description": "The point's place among the points, from 0",
             "title": "Point",
@@ -26840,7 +26916,8 @@
           "label",
           "value",
           "at",
-          "focus"
+          "focus",
+          "next"
         ],
         "title": "DotSchema",
         "type": "object"
@@ -27243,6 +27320,21 @@
             "title": "N",
             "type": "array"
           },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The By a click on it moves to, in the view's time whatever the view's chips keep; null on a Call's row and on a span of time, a series' point over time, where a click moves the By to none",
+            "examples": [
+              "psession"
+            ],
+            "title": "Next"
+          },
           "split": {
             "anyOf": [
               {
@@ -27307,6 +27399,7 @@
           "at",
           "focus",
           "marked",
+          "next",
           "axis",
           "starts_at",
           "ends_at"

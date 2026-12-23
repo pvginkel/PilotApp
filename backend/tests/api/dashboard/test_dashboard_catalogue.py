@@ -86,6 +86,7 @@ class TestGetCatalogue:
             "many": "projects",
             "next": "psession",
             "next_null": "sitting",
+            "next_held": None,
             "base": None,
             "focus": True,
             "unit": None,
@@ -179,10 +180,12 @@ class TestGetCatalogue:
             "many": "Errand",
             "next": "leg",
             "next_null": "work_unit",
+            "next_held": None,
             "base": None,
             "focus": True,
             "unit": None,
         }
+        assert dimensions["project"]["next_held"] == "errand"
         assert dimensions["segment_kind"]["values"][0] == {
             "code": "prep",
             "name": "Prep",

@@ -11,12 +11,12 @@ from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from app.dashboard.address import View, fixed
+from app.dashboard.address import View
 from app.dashboard.catalogue import Catalogue, Dimension
 from app.dashboard.drill import drilled, read_in
 from app.dashboard.facts import CALL
 from app.dashboard.lanes import Lane, Lanes
-from app.dashboard.planner import Window
+from app.dashboard.planner import Window, fixed
 from app.dashboard.reading import READER
 from app.dashboard.rows import ByRow, Color, Rows
 from app.dashboard.rows import Measure as Answered
@@ -328,7 +328,7 @@ def in_words(
                 found.by,
                 measures,
                 zone,
-                _drill(read, catalogue, row.key, conversations.get(row.key)),
+                _drill(read, catalogue, row, conversations.get(row.key)),
                 _conversation(reader, conversations.get(row.key)),
                 rank in told.named,
             )
@@ -371,17 +371,15 @@ def _of_calls(state: State) -> bool:
 
 
 def _drill(
-    state: State, catalogue: Catalogue, key: Value, conversation: Conversation | None
+    state: State, catalogue: Catalogue, row: ByRow, conversation: Conversation | None
 ) -> str | None:
-    """The address of the view a click on the row of `key` gives, a Call's
-    in `conversation`; none over time, whose rows are spans of it."""
-    opened: State | None
-    if state.presentation == "time":
-        opened = None
-    elif _of_calls(state):
-        opened = read_in(state, key, None if conversation is None else conversation.key)
-    else:
-        opened = drilled(state, catalogue, key)
+    """The address of the view a click on `row` gives, a Call's in
+    `conversation`; none over time, whose rows are spans of it."""
+    opened = (
+        read_in(state, row.key, None if conversation is None else conversation.key)
+        if _of_calls(state)
+        else drilled(state, catalogue, row.key, row.next)
+    )
     return None if opened is None else PREFIX + write(opened)
 
 

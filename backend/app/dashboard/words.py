@@ -13,7 +13,7 @@ tool's answer holds to.
   UTC; a duration is a number of seconds, as the figures in seconds are.
 - `as_of` is the end of the collector's last walk, none before a first one.
 - `address` is the view read in its normal form, its time range fixed as it
-  stands at the call (`address.fixed`), so that a link shows the time the
+  stands at the call (`planner.fixed`), so that a link shows the time the
   answer was about.
 - Each measure comes with its definition and its baseline, the median the
   screen draws with its quartiles, how many the peers are and what they
@@ -51,11 +51,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.dashboard.address import AddressService, View, fixed
+from app.dashboard.address import AddressService, View
 from app.dashboard.cap import Cut, within
 from app.dashboard.counts import CountsService, Values
 from app.dashboard.dimensions_record import conversation_name
 from app.dashboard.lanes import LanesService
+from app.dashboard.planner import fixed
 from app.dashboard.planner import window as window_of
 from app.dashboard.refusal import Fault, listed, nearest, refused
 from app.dashboard.rows import RowsService

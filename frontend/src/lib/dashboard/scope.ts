@@ -5,24 +5,23 @@
  * levels and of a chip. Pure, with no DOM; a dimension's words are the catalogue's, a value's label
  * the caller's.
  *
- * A part's row is a level pushed onto the drill stack, the By moving one level down, the catalogue's
- * `next`, or its `next_null` from the row with none; a level of a dimension the stack holds already
- * replaces it and the levels under it. Each level keeps what was asked on screen as it was drilled
- * into (`drilledFrom`): the By, or a series' axis, its order dimension or its grain. An attribute's
- * row is a chip that keeps its value, in place of a plain one on it, the By moving to the
- * attribute's `next`, else to the parts' level under the stack. A drill from a series lands on rows
- * (F163.3). A Call's row drills into nothing here: it opens in the items' drawer, which is slice
- * 055's. A step back up to a level, or to All, drops the levels under it and puts back the By and
- * the presentation the next level was drilled from. A drill and a step back up leave the sort at
- * its default and the drawer's row let go, as the mockup's patches set `o: null` and `sel`.
+ * A row drills into its value with the By moving to what the answer says the row opens, its `next`
+ * (`backend/app/dashboard/opens.py`): it hangs on the value and on the view's time, a project's row
+ * opening its widest kind of work where it holds one then, else its Pilot sessions. A part's row is a
+ * level pushed onto the drill stack, a level of a dimension the stack holds already replacing it and
+ * the levels under it. Each level keeps what was asked on screen as it was drilled into
+ * (`drilledFrom`): the By, or a series' axis, its order dimension or its grain. An attribute's row is
+ * a chip that keeps its value, in place of a plain one on it. A drill from a series lands on rows
+ * (F163.3). A Call's row opens no By, and drills into nothing here: it opens in the items' drawer,
+ * which is slice 055's. A step back up to a level, or to All, drops the levels under it and puts back
+ * the By and the presentation the next level was drilled from, the next level's own part where the
+ * level does not say its By. A drill and a step back up leave the sort at its default and the
+ * drawer's row let go, as the mockup's patches set `o: null` and `sel`.
  */
 
 import { measureWords, type Words } from './describe';
 import type { Catalogue } from './queries';
 import { readState, writeState, type Chip, type Level, type ViewState } from './state';
-
-/** The parts' level a view with no drill is By. */
-const TOP = 'project';
 
 type Dimensions = Catalogue | undefined;
 
@@ -30,15 +29,6 @@ const dimensionOf = (dimensions: Dimensions, key: string) => dimensions?.dimensi
 
 /** The first order dimension along the part `by`, the one a view in order reads where it names none. */
 const firstOrder = (dimensions: Dimensions, by: string) => dimensions?.dimensions?.find((dimension) => dimension.group === 'order' && dimension.base === by)?.key;
-
-/** The By of the parts' level under `levels`: the next level down from its last, the top part with none. */
-function under(levels: readonly Level[], dimensions: Dimensions): string {
-  const last = levels.at(-1);
-  if (last === undefined) return TOP;
-  const dimension = dimensionOf(dimensions, last.dimension);
-  const below = last.value === null && dimension?.next_null ? dimension.next_null : dimension?.next;
-  return below ?? last.dimension;
-}
 
 /** What was asked on screen: over time its grain, in order its order dimension, else the By. */
 export function asked(state: ViewState, dimensions: Dimensions): string {
@@ -50,44 +40,33 @@ export function asked(state: ViewState, dimensions: Dimensions): string {
 /** What a drill and a step back up let go of. */
 const LET_GO = { sort: null, selected: null, item: null, itemGrain: null } as const;
 
-/** Whether a row of the view's By drills into its value. */
-export function drills(state: ViewState, dimensions: Dimensions): boolean {
+/** The view drilled into the By's value `value`, none for the row with none, `next` the By its row opens; none where it opens none. */
+export function drilled(state: ViewState, value: string | null, next: string | null, dimensions: Dimensions): ViewState | null {
   const by = dimensionOf(dimensions, state.by);
-  return by !== undefined && ((by.group === 'part' && (by.next !== null || by.next_null !== null)) || by.group === 'attribute');
-}
-
-/** The view drilled into the By's value `value`, none for the row with none; none where its row drills into nothing. */
-export function drilled(state: ViewState, value: string | null, dimensions: Dimensions): ViewState | null {
-  const by = dimensionOf(dimensions, state.by);
-  if (by === undefined) return null;
+  if (by === undefined || next === null) return null;
   const series = state.presentation === 'order' || state.presentation === 'time';
   const shown = { presentation: series ? 'rows' : state.presentation, axis: series ? null : state.axis } as const;
   if (by.group === 'part') {
-    const next = value === null && by.next_null ? by.next_null : by.next;
-    if (next === null) return null;
     const held = state.levels.findIndex((level) => level.dimension === by.key);
     const levels = [...(held < 0 ? state.levels : state.levels.slice(0, held)), { dimension: by.key, value, drilledFrom: asked(state, dimensions) }];
     return { ...state, ...LET_GO, ...shown, levels, by: next };
   }
-  if (by.group === 'attribute') {
-    const chips = state.chips.filter((chip) => !(chip.kind === 'pin' && chip.dimension === by.key && !chip.negated && !chip.marked));
-    const chip: Chip = { kind: 'pin', dimension: by.key, values: [value], negated: false, marked: false };
-    return { ...state, ...LET_GO, ...shown, chips: [...chips, chip], by: by.next ?? under(state.levels, dimensions) };
-  }
-  return null;
+  const chips = state.chips.filter((chip) => !(chip.kind === 'pin' && chip.dimension === by.key && !chip.negated && !chip.marked));
+  const chip: Chip = { kind: 'pin', dimension: by.key, values: [value], negated: false, marked: false };
+  return { ...state, ...LET_GO, ...shown, chips: [...chips, chip], by: next };
 }
 
 /** The view stepped back up to its level `index`, or with -1 to All: as it was right after drilling into it. */
 export function upTo(state: ViewState, index: number, dimensions: Dimensions): ViewState {
   const levels = state.levels.slice(0, index + 1);
-  const from = state.levels[index + 1]?.drilledFrom ?? null;
-  const dimension = from === null ? undefined : dimensionOf(dimensions, from);
-  if (dimension?.group === 'order' && dimension.base !== null) {
-    const axis = firstOrder(dimensions, dimension.base) === dimension.key ? null : dimension.key;
-    return { ...state, ...LET_GO, levels, by: dimension.base, presentation: 'order', axis };
+  const left = state.levels[index + 1];
+  const from = dimensionOf(dimensions, left.drilledFrom ?? left.dimension);
+  if (from?.group === 'order' && from.base !== null) {
+    const axis = firstOrder(dimensions, from.base) === from.key ? null : from.key;
+    return { ...state, ...LET_GO, levels, by: from.base, presentation: 'order', axis };
   }
-  if (dimension?.group === 'time') return { ...state, ...LET_GO, levels, by: under(levels, dimensions), presentation: 'time', axis: dimension.key };
-  return { ...state, ...LET_GO, levels, by: from ?? under(levels, dimensions) };
+  if (from?.group === 'time') return { ...state, ...LET_GO, levels, by: left.dimension, presentation: 'time', axis: from.key };
+  return { ...state, ...LET_GO, levels, by: left.drilledFrom ?? left.dimension };
 }
 
 /**

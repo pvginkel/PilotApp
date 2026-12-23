@@ -53,6 +53,7 @@ from app.dashboard.address import Address, AddressService, View
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Marker
 from app.dashboard.dimensions import ROLE
+from app.dashboard.drill import opening, rows_opening
 from app.dashboard.facts import CALL
 from app.dashboard.outliers import LEAST, outliers, quantile
 from app.dashboard.planner import (
@@ -102,8 +103,9 @@ class Band:
 @dataclass(frozen=True)
 class Dot:
     """An item in a point: `point` the point's place among the points, its
-    figure there, its first moment there, whether it is the focus, and the
-    role its rows there share, none where they share none."""
+    figure there, its first moment there, whether it is the focus, the role
+    its rows there share, none where they share none, and the By a click on
+    it moves to, none where it moves to none."""
 
     point: int
     key: Value
@@ -112,6 +114,7 @@ class Dot:
     at: datetime
     focus: bool
     role: str | None = None
+    next: str | None = None
 
 
 @dataclass(frozen=True)
@@ -294,7 +297,10 @@ class _Drawer:
 
     def drawn(self, presented: Literal["order", "time"]) -> Series:
         shaper, read = answered(self.db, self.plan, self.catalogue, self.view.address)
-        rows = shaper.shaped(Sort("asc", "axis"), every=True)
+        opens = rows_opening(
+            self.db, self.catalogue, self.plan, self.state.levels, shaper.rows
+        )
+        rows = shaper.shaped(opens, Sort("asc", "axis"), every=True)
         on = [row for row in rows.rows if row.key is not None]
         points = tuple(self.point(row, shaper) for row in on[:ROWS])
         among = peers(
@@ -348,6 +354,7 @@ class _Drawer:
             focus=row.focus,
             marked=row.marked,
             open=row.open,
+            next=row.next,
             axis=axis,
             starts_at=starts_at,
             ends_at=ends_at,
@@ -452,6 +459,13 @@ class _Drawer:
             statement.bucketed(narrowed, self.catalogue, planned, DOTS + 1)
         )
         focus = self.state.focus
+        assert planned.grain is not None
+        opens = opening(
+            self.db,
+            self.catalogue,
+            self.plan.window,
+            [(planned.grain, key) for key in {row.item for row in found[:DOTS]}],
+        )
         dots = tuple(
             Dot(
                 point=place[row.b],
@@ -463,6 +477,7 @@ class _Drawer:
                 and focus.dimension == planned.grain
                 and row.item == focus.key,
                 role=row._mapping.get("role"),
+                next=opens.below(planned.grain, row.item),
             )
             for row in found[:DOTS]
         )

@@ -2,10 +2,10 @@
 record's rows give — a vocabulary's rows as a dimension's values, a version
 dimension per Component and the marker of its versions; from the labeller's
 declared rows a part per Work Unit Kind in the drill's order its nestings
-give, each along its order by its units' start, a figure per Unit Measure,
-and each value with its line and its place;
-and from the stored configuration the custom ratios and the quick filters —
-and the process's copy of it, kept until a publication writes a
+give, the widest the one a project opens, each along its order by its
+units' start, a figure per Unit Measure, and each value with its line and
+its place; and from the stored configuration the custom ratios and the quick
+filters — and the process's copy of it, kept until a publication writes a
 vocabulary's row, a collector's declaration writes one of the labeller's, or
 a person writes a quick filter or a ratio.
 
@@ -66,6 +66,7 @@ from app.dashboard.measures import (
     RATIOS,
     measure_figure,
 )
+from app.dashboard.opens import TOP
 from app.dashboard.reading import read_chip, read_simple
 from app.dashboard.state import Simple
 from app.exceptions import StateRefusedException
@@ -260,7 +261,7 @@ def _own(db: Session, zone: str, sitting_gap: timedelta) -> Catalogue:
         *keys.values(),
         *(fact.key for fact in FACTS),
     }
-    hops, kinds = _kinds(db, taken)
+    hops, kinds, widest = _kinds(db, taken)
     measures: Sequence[UnitMeasure] = db.scalars(
         select(UnitMeasure).order_by(*_in_place(UnitMeasure))
     ).all()
@@ -275,7 +276,10 @@ def _own(db: Session, zone: str, sitting_gap: timedelta) -> Catalogue:
         + unit_joins(hops)
         + tuple(unit_measure_join(measure.code) for measure in measures)
         + tuple(join for component in components for join in version_joins(component)),
-        dimensions=own
+        dimensions=tuple(
+            replace(dimension, next_held=widest) if dimension.key == TOP else dimension
+            for dimension in own
+        )
         + kinds
         + tuple(
             version_dimension(component, keys[component.code])
@@ -295,12 +299,16 @@ def _own(db: Session, zone: str, sitting_gap: timedelta) -> Catalogue:
     )
 
 
-def _kinds(db: Session, taken: set[str]) -> tuple[int, tuple[Dimension, ...]]:
+def _kinds(
+    db: Session, taken: set[str]
+) -> tuple[int, tuple[Dimension, ...], str | None]:
     """A part per Work Unit Kind, in their places, then each kind along its
-    order, each under a key none of `taken` holds; and the most steps up from
-    a Work Unit any of them reads. A kind's row drills to the first kind by
-    its place that sits in it, and one that none sits in to the
-    conversation."""
+    order, each under a key none of `taken` holds; the most steps up from a
+    Work Unit any of them reads; and the key of the widest kind the labeller
+    declares, none where it declares none. A kind's row drills to the first
+    kind by its place that sits in it, and one that none sits in to the
+    conversation. The widest is the one the most kinds sit in, one within
+    the other, the first by its place of two alike."""
     kinds: Sequence[WorkUnitKind] = db.scalars(
         select(WorkUnitKind).order_by(*_in_place(WorkUnitKind))
     ).all()
@@ -332,7 +340,16 @@ def _kinds(db: Session, taken: set[str]) -> tuple[int, tuple[Dimension, ...]]:
         kind_order(kind, orders[f"{part.key}_start"], part, reach.get(kind.code, 0))
         for kind, part in zip(kinds, parts, strict=True)
     )
-    return max(reach.values(), default=0), parts + along
+    widest = max(
+        (kind for kind in kinds if kind.position is not None),
+        key=lambda kind: reach.get(kind.code, 0),
+        default=None,
+    )
+    return (
+        max(reach.values(), default=0),
+        parts + along,
+        None if widest is None else keys[widest.code],
+    )
 
 
 class CatalogueService:

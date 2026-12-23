@@ -32,11 +32,12 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.dashboard.address import AddressService, fixed
+from app.dashboard.address import AddressService
 from app.dashboard.assembly import CatalogueService
 from app.dashboard.cap import Cut, within
 from app.dashboard.catalogue import Catalogue, Dimension, Group
 from app.dashboard.counts import CountsService
+from app.dashboard.planner import fixed
 from app.dashboard.refusal import listed, nearest, quoted
 from app.dashboard.state import PREFIX, RatioKey, State, dec, enc, instant, write
 from app.dashboard.words_state import UNITS, definition, figure, token

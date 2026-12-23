@@ -1,6 +1,7 @@
 /**
- * The view's scope above its card (F162.3, F162.4): a row of the view drills into its value, the
- * drill path one segmented bar, All first, then a segment per level, its kind small and muted before
+ * The view's scope above its card (F162.3, F162.4): a row of the view drills into its value, a
+ * project's into its widest kind of work, and into its Pilot sessions where it holds none in the
+ * view's time; the drill path one segmented bar, All first, then a segment per level, its kind small and muted before
  * its value's words; a parent's press goes back to it with its By, All's clears the drill, each a
  * new entry (F160.4); a tab is named by its drill's last level (F161.2). An attribute's row keeps its
  * value in a chip; a Call's row drills into nothing. A level and a chip opened cold are named by a
@@ -37,6 +38,17 @@ async function keysOf(page: Page, backendUrl: string, by: string, chip: string):
   return ((await response.json()) as { rows: { key: string; label: string }[] }).rows.map(({ key, label }) => ({ key, label }));
 }
 
+/** The time between the two turns of the tally's work item on the recipe box, in which that project has its chat alone, as a state writes it. */
+async function betweenTheTurns(page: Page, backendUrl: string, chip: string): Promise<string> {
+  const response = await page.request.get(`${backendUrl}/api/dashboard/rows`, { params: { state: `t=all&by=pturn&m=calls.count&${chip}` } });
+  expect(response.status(), await response.text()).toBe(200);
+  const { rows, zone } = (await response.json()) as { rows: { label: string; at: string }[]; zone: string };
+  const started = (label: string) => new Date(rows.find((row) => row.label === label)!.at);
+  // A bound reads YYYY-MM-DDTHH:MM:SS in the engine's zone, as Swedish writes a date and a time.
+  const bound = (at: Date) => at.toLocaleString('sv-SE', { timeZone: zone }).replace(' ', 'T').replaceAll(':', '%3A');
+  return `t=c,${bound(started('Turn 1 · person'))},${bound(started('Turn 2 · continuation'))}`;
+}
+
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The state the address names, its tab's id read off. */
@@ -61,8 +73,8 @@ test.describe('The drill path', () => {
 
     await dashboard.row(recipes).click();
 
-    await expect(dashboard.labels).toHaveText(['#2 Sort the spices', 'Project chat']);
-    expect(stateOf(page)).toContain(`by=psession&m=cost.sum&dr=project:${recipeBox}@project&`);
+    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
+    expect(stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&`);
     await expect(dashboard.pathKinds).toHaveText(['Project']);
     await expect(dashboard.pathValues).toHaveText([recipes]);
     await expect(dashboard.tab).toHaveText(recipes);
@@ -72,21 +84,20 @@ test.describe('The drill path', () => {
       Number.parseFloat(await dashboard.pathValues.first().evaluate((element) => getComputedStyle(element).fontSize)),
     );
 
-    await dashboard.row('#2 Sort the spices').click();
+    await dashboard.row('Sort the spices').click();
 
-    await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
+    await expect(dashboard.pathKinds).toHaveText(['Project', 'Errand']);
+    await expect(dashboard.pathValues).toHaveText([recipes, 'Sort the spices']);
     await expect(dashboard.allValues).toHaveText(['$0.86']);
-    expect(stateOf(page)).toMatch(/&dr=psession:[^&]+@psession&/);
-    await expect(dashboard.pathKinds).toHaveText(['Project', 'Pilot session']);
-    await expect(dashboard.pathValues).toHaveText([recipes, '#2 Sort the spices']);
-    await expect(dashboard.path).toHaveAttribute('title', `All › Project ${recipes} › Pilot session #2 Sort the spices`);
-    await expect(dashboard.tab).toHaveText('#2 Sort the spices');
+    expect(stateOf(page)).toMatch(/^t=all&by=conversation&.*&dr=errand:[^&]+@errand&/);
+    await expect(dashboard.path).toHaveAttribute('title', `All › Project ${recipes} › Errand Sort the spices`);
+    await expect(dashboard.tab).toHaveText('Sort the spices');
 
     await dashboard.pathSegments.nth(1).click();
 
-    await expect(dashboard.labels).toHaveText(['#2 Sort the spices', 'Project chat']);
-    expect(stateOf(page)).toContain(`by=psession&m=cost.sum&dr=project:${recipeBox}@project&`);
-    expect(stateOf(page)).not.toContain('dr=psession');
+    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
+    expect(stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&`);
+    expect(stateOf(page)).not.toContain('dr=errand');
     await expect(dashboard.pathValues).toHaveText([recipes]);
 
     await dashboard.pathSegments.first().click();
@@ -100,7 +111,42 @@ test.describe('The drill path', () => {
 
     await page.goBack();
     await expect(dashboard.pathValues).toHaveText([recipes]);
-    await expect(dashboard.labels).toHaveText(['#2 Sort the spices', 'Project chat']);
+    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
+  });
+
+  test('a project with none of its widest kind of work in the view’s time drills into its Pilot sessions, one with it into that, whatever a filter keeps', async ({
+    page,
+    backendUrl,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+  }) => {
+    const { recipeBox, recipes, bikes, chip } = await tally(people, projects, collection);
+    const between = await betweenTheTurns(page, backendUrl, chip);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`${between}&by=project&m=cost.sum&${chip}`)}`);
+    await expect(dashboard.labels).toHaveText([bikes, recipes]);
+
+    await dashboard.row(recipes).click();
+
+    await expect(dashboard.labels).toHaveText(['Project chat']);
+    expect(stateOf(page)).toContain(`by=psession&m=cost.sum&dr=project:${recipeBox}@project&`);
+    await dashboard.row('Project chat').click();
+    await expect(dashboard.labels).toHaveText(['Turn 1 · person', 'Turn 2 · person']);
+    await expect(dashboard.pathKinds).toHaveText(['Project', 'Pilot session']);
+
+    await dashboard.pathSegments.first().click();
+    await dashboard.row(bikes).click();
+
+    await expect(dashboard.labels).toHaveText(['Tidy the ride notes']);
+    expect(stateOf(page)).toContain('by=errand&');
+
+    // Filtered to its chat, the recipe box still holds its errand over all time.
+    await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&c=source:chat`));
+    await expect(dashboard.labels).toHaveText([recipes]);
+    await dashboard.row(recipes).click();
+    await expect(dashboard.labels).toHaveText(['(No Errand)']);
   });
 
   test('a level opened cold is named by a lookup, in the path and on the tab', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
@@ -126,6 +172,11 @@ test.describe('The drill path', () => {
     expect(stateOf(page)).toContain('&c=source:chat&');
     await expect(dashboard.chips.last()).toContainText("Source: Pilot's chats");
     await expect(dashboard.pathSegments).toHaveText(['All']);
+
+    await dashboard.go(dashboardAddress(`t=all&by=source&m=cost.sum&dr=project:${recipeBox}@project`));
+    await dashboard.row("Pilot's chats").click();
+    await expect(dashboard.labels).toHaveText(['(No Errand)']);
+    expect(stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&c=source:chat&`);
 
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expect(dashboard.labels.first()).toHaveText('Call 1');

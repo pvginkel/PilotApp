@@ -1,85 +1,84 @@
 /**
- * The scope's rules on the page (F162.3, F162.4), held with no page, the module being pure: a
- * part's row pushes a level and moves the By one level down, from the row with none to the part's
- * own next for none, a level of a dimension the stack holds replacing it and those under it, each
- * level keeping what was asked as it was drilled into; an attribute's row keeps its value in a chip,
- * in place of a plain one on it, the By moving to the attribute's next or else the parts' level
- * under the stack; a drill from a series lands on rows; a Call's row drills into nothing; a step back
- * up puts back the By and the presentation the next level was drilled from; a drill and a step let
- * go of the sort and the drawer's row. A level is named by a lookup in the view's time and the
- * levels down to it, a chip's value in the view's time alone. In the path a level says only what no
- * level before it said; a chip's values are cut past three, before "n more". No browser, no backend.
+ * The scope's rules on the page (F162.3, F162.4), held with no page, the module being pure: a row
+ * drills into its value, the By moving to what the answer says it opens; a part's row pushes a
+ * level, a level of a dimension the stack holds replacing it and those under it, each level keeping
+ * what was asked as it was drilled into; an attribute's row keeps its value in a chip, in place of a
+ * plain one on it; a drill from a series lands on rows; a row that opens nothing, a Call's, drills
+ * into nothing; a step back up puts back the By and the presentation the next level was drilled from,
+ * the next level's own part where it does not say its By; a drill and a step let go of the sort and
+ * the drawer's row. A level is named by a lookup in the view's time and the levels down to it, a
+ * chip's value in the view's time alone. In the path a level says only what no level before it said;
+ * a chip's values are cut past three, before "n more". No browser, no backend.
  */
 
 import { expect, test } from '@playwright/test';
 import type { Catalogue } from '@/lib/dashboard/queries';
-import { chipText, chipWords, drilled, drills, pathWords, upTo, valuesNamed } from '@/lib/dashboard/scope';
+import { chipText, chipWords, drilled, pathWords, upTo, valuesNamed } from '@/lib/dashboard/scope';
 import { readState, writeState, type Chip } from '@/lib/dashboard/state';
 
 type Dimension = NonNullable<Catalogue['dimensions']>[number];
 
 /** A dimension of the catalogue's, as much of it as the rules read. */
 function dimension(key: string, group: Dimension['group'], more: Partial<Dimension> = {}): Dimension {
-  return { key, label: key, group, line: '', null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, base: null, focus: false, unit: null, ...more };
+  return { key, label: key, group, line: '', null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, next_held: null, base: null, focus: false, unit: null, ...more };
 }
 
 const DIMENSIONS = {
   part: 'dimensions',
   dimensions: [
-    dimension('project', 'part', { label: 'Project', next: 'psession', next_null: 'sitting' }),
-    dimension('psession', 'part', { label: 'Pilot session', next: 'pturn', next_null: 'conversation' }),
-    dimension('pturn', 'part', { next: 'conversation' }),
-    dimension('sitting', 'part', { next: 'conversation' }),
-    dimension('conversation', 'part', { next: 'call' }),
+    dimension('project', 'part', { label: 'Project' }),
+    dimension('psession', 'part', { label: 'Pilot session' }),
+    dimension('pturn', 'part'),
+    dimension('conversation', 'part'),
     dimension('call', 'part'),
     dimension('source', 'attribute', { label: 'Source' }),
-    dimension('work_type', 'attribute', { next: 'psession' }),
-    dimension('qweek', 'time', { next: 'day' }),
-    dimension('day', 'time'),
-    dimension('session_start', 'order', { base: 'psession', next: 'pturn' }),
+    dimension('qweek', 'time'),
+    dimension('session_start', 'order', { base: 'psession' }),
     dimension('turn_seq', 'order', { base: 'pturn' }),
   ],
 } as Catalogue;
 
 const view = (written: string) => readState(written);
 
-const drill = (written: string, value: string | null) => {
-  const next = drilled(view(written), value, DIMENSIONS);
-  return next === null ? null : writeState(next);
+/** The state `written` drilled into the row of `value`, which the answer says opens `next`. */
+const drill = (written: string, value: string | null, next: string | null) => {
+  const led = drilled(view(written), value, next, DIMENSIONS);
+  return led === null ? null : writeState(led);
 };
 
 test.describe('A drill', () => {
-  test('into a part’s row pushes its level, drilled from the By, and moves the By one level down, letting go of the sort and the drawer’s row', () => {
-    expect(drill('t=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1', 'p1')).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none');
-    expect(drill('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none', 's1')).toBe(
+  test('into a part’s row pushes its level, drilled from the By, and moves the By to what the row opens, letting go of the sort and the drawer’s row', () => {
+    const projects = 't=qw&by=project&m=cost.sum&col=none&o=asc,cost.sum&sel=p1';
+    expect(drill(projects, 'p1', 'psession')).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none');
+    expect(drill(projects, 'p2', 'errand')).toBe('t=qw&by=errand&m=cost.sum&dr=project:p2@project&col=none');
+    expect(drill('t=qw&by=psession&m=cost.sum&dr=project:p1@project&col=none', 's1', 'pturn')).toBe(
       't=qw&by=pturn&m=cost.sum&dr=project:p1@project&dr=psession:s1@psession&col=none',
     );
   });
 
-  test('into the row with none moves the By to the part’s own next for none', () => {
-    expect(drill('t=qw&by=project&m=cost.sum&col=none', null)).toBe('t=qw&by=sitting&m=cost.sum&dr=project:~@project&col=none');
+  test('into the row with none pushes the level with none', () => {
+    expect(drill('t=qw&by=project&m=cost.sum&col=none', null, 'sitting')).toBe('t=qw&by=sitting&m=cost.sum&dr=project:~@project&col=none');
   });
 
   test('into a dimension the stack holds already replaces its level and those under it', () => {
-    expect(drill('t=qw&by=project&m=cost.sum&dr=project:p1@project&dr=psession:s1@psession&col=none', 'p2')).toBe('t=qw&by=psession&m=cost.sum&dr=project:p2@project&col=none');
+    expect(drill('t=qw&by=project&m=cost.sum&dr=project:p1@project&dr=psession:s1@psession&col=none', 'p2', 'psession')).toBe(
+      't=qw&by=psession&m=cost.sum&dr=project:p2@project&col=none',
+    );
   });
 
   test('from a series lands on rows, the level keeping the series’ grain or order', () => {
-    expect(drill('t=l8&by=project&p=time,qweek&m=cost.sum&col=source', 'p1')).toBe('t=l8&by=psession&m=cost.sum&dr=project:p1@qweek&col=source');
-    expect(drill('t=qw&by=psession&p=order&m=cost.sum&col=none', 's1')).toBe('t=qw&by=pturn&m=cost.sum&dr=psession:s1@session_start&col=none');
+    expect(drill('t=l8&by=project&p=time,qweek&m=cost.sum&col=source', 'p1', 'psession')).toBe('t=l8&by=psession&m=cost.sum&dr=project:p1@qweek&col=source');
+    expect(drill('t=qw&by=psession&p=order&m=cost.sum&col=none', 's1', 'pturn')).toBe('t=qw&by=pturn&m=cost.sum&dr=psession:s1@session_start&col=none');
   });
 
-  test('into an attribute’s row keeps its value in a chip, in place of a plain one on it, the By its next or the parts’ level under the stack', () => {
-    expect(drill('t=qw&by=source&m=cost.sum&dr=project:p1@project&c=source:work&c=~source:pilot&col=none', 'chat')).toBe(
-      't=qw&by=psession&m=cost.sum&dr=project:p1@project&c=~source:pilot&c=source:chat&col=none',
+  test('into an attribute’s row keeps its value in a chip, in place of a plain one on it, the By what the row opens', () => {
+    expect(drill('t=qw&by=source&m=cost.sum&dr=project:p1@project&c=source:work&c=~source:pilot&col=none', 'chat', 'errand')).toBe(
+      't=qw&by=errand&m=cost.sum&dr=project:p1@project&c=~source:pilot&c=source:chat&col=none',
     );
-    expect(drill('t=qw&by=work_type&m=cost.sum&col=none', 'job')).toBe('t=qw&by=psession&m=cost.sum&c=work_type:job&col=none');
   });
 
-  test('into a Call’s row drills into nothing: it opens in the items’ drawer', () => {
-    expect(drills(view('t=qw&by=call&m=cost.sum&col=none'), DIMENSIONS)).toBe(false);
-    expect(drill('t=qw&by=call&m=cost.sum&col=none', 'c1')).toBeNull();
-    expect(drills(view('t=qw&by=conversation&m=cost.sum&col=none'), DIMENSIONS)).toBe(true);
+  test('into a row that opens nothing, a Call’s, is none: it opens in the items’ drawer', () => {
+    expect(drill('t=qw&by=call&m=cost.sum&col=none', 'c1', null)).toBeNull();
   });
 });
 
@@ -96,6 +95,14 @@ test.describe('A step back up the drill path', () => {
     expect(up('t=l8&by=psession&m=cost.sum&dr=project:p1@qweek&col=source', -1)).toBe('t=l8&by=project&p=time,qweek&m=cost.sum&col=source');
     expect(up('t=qw&by=pturn&m=cost.sum&dr=psession:s1@session_start&col=none', -1)).toBe('t=qw&by=psession&p=order&m=cost.sum&col=none');
     expect(up('t=qw&by=conversation&m=cost.sum&dr=pturn:t1@turn_seq&col=none', -1)).toBe('t=qw&by=pturn&p=order&m=cost.sum&col=none');
+  });
+
+  test('to one whose next level does not say its By is By that level’s own part, whatever the project above it opens', () => {
+    expect(up('t=l8&by=pturn&m=cost.sum&dr=project:p1@project&dr=psession:s1@qweek&col=none', 0)).toBe(
+      't=l8&by=psession&p=time,qweek&m=cost.sum&dr=project:p1@project&col=none',
+    );
+    expect(up('t=qw&by=pturn&m=cost.sum&dr=project:p1&dr=psession:s1&col=none', 0)).toBe('t=qw&by=psession&m=cost.sum&dr=project:p1&col=none');
+    expect(up('t=qw&by=pturn&m=cost.sum&dr=project:p1&dr=psession:s1&col=none', -1)).toBe('t=qw&by=project&m=cost.sum&col=none');
   });
 });
 

@@ -173,8 +173,9 @@ class TestGetRows:
             "split": [[1.85, 0.75], None],
             "marks": None,
             "marked": False,
+            "next": "psession",
         }
-        assert body["rows"][1]["key"] is None
+        assert (body["rows"][1]["key"], body["rows"][1]["next"]) == (None, "sitting")
         assert body["total_rows"] == 2
         assert body["sort"] == {"direction": "desc", "column": "cost.sum"}
         assert [measure["stand_in"] for measure in body["measures"]] == [None, None]

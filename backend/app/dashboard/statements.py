@@ -53,7 +53,7 @@ from sqlalchemy import (
 from app.dashboard.assembly import EVENT_KIND
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Marker, Start
 from app.dashboard.facts import CALL
-from app.dashboard.planner import Kept, Plan, Planned, sides, written
+from app.dashboard.planner import Kept, Plan, Planned, Window, sides, written
 from app.dashboard.state import TOKEN_KIND, Filter, OnItems, Value
 from app.dashboard.statements_charts import Read
 from app.dashboard.statements_items import ItemsLayer
@@ -67,6 +67,7 @@ from app.dashboard.statements_rows import (
     _threaded,
     _within,
 )
+from app.models import Call, Launch
 
 SCANNED = ("sum", COUNT, "max", "mean")
 """The aggregates the grouped scan takes over its fact's own rows, each
@@ -262,7 +263,7 @@ class _Builder(ItemsLayer):
         where = [
             home.row["transcript_id"].is_not(None),
             passing,
-            _in_window(home.row, self.plan.window),
+            _in_window(home.row["at"], self.plan.window),
         ]
         conversations = (
             select(home.row["transcript_id"])
@@ -626,6 +627,34 @@ def startless(start: Start) -> Select[Any]:
     if start.kept is not None:
         where.append(start.kept)
     return select(exists().where(*where))
+
+
+def holding(
+    catalogue: Catalogue, window: Window, part: Dimension, values: Sequence[Value]
+) -> Select[Any]:
+    """Those of `values`, values of `part`, on whose Calls in the window a
+    value of its `next_held` lies. It reads the Launches: a Call's project
+    and its Work Unit are its Launch's, so that no Call is read but for
+    whether its Launch has one in the window."""
+    assert part.next_held is not None
+    launch = Launch.__table__.alias("held_launch")
+    call = Call.__table__.alias("held_call")
+    row = catalogue.row(replace(catalogue.fact(CALL.key), source=launch))
+    value = part.path(row)
+    where = [
+        _among(value, values),
+        catalogue.dimension(part.next_held).path(row).is_not(None),
+        exists().where(
+            call.c.launch_id == launch.c.id, _in_window(call.c.completed_at, window)
+        ),
+    ]
+    return (
+        select(value)
+        .select_from(row.source())
+        .where(*where)
+        .distinct()
+        .execution_options(max_statement_length=LENGTH)
+    )
 
 
 def roles(found: Plan, catalogue: Catalogue, fact: str) -> Read:

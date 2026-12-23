@@ -41,7 +41,6 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from app.dashboard.address import fixed
 from app.dashboard.catalogue import Catalogue
 from app.dashboard.reading import read_chip, read_simple
 from app.dashboard.refusal import Fault, refused
@@ -380,11 +379,33 @@ def _stand_in(
     return None
 
 
+def fixed(
+    time: Time, catalogue: Catalogue, weeks: Sequence[Period], now: datetime
+) -> Time:
+    """A time range as it stands at `now`: a range of days as its two dates
+    in the catalogue's zone, a range of quota weeks as their keys, the
+    running week the latest the record holds; all time, and a range already
+    fixed, as written."""
+    if not isinstance(time, Preset):
+        return time
+    named = next(one for one in catalogue.ranges if one.key == time.key)
+    if named.unit == "day":
+        last = now.astimezone(ZoneInfo(catalogue.zone)).date() - timedelta(
+            days=named.back
+        )
+        return Between(last - timedelta(days=named.count - 1), last)
+    if named.unit == "quota_week":
+        end = len(weeks) - named.back
+        chosen = weeks[max(0, end - named.count) : max(0, end)]
+        return Weeks(tuple(week.starts_at for week in chosen)) if chosen else time
+    return time
+
+
 def window(
     time: Time, catalogue: Catalogue, weeks: Sequence[Period], now: datetime
 ) -> Window:
     """The time `time` names as it stands at `now`: a range of days or of
-    quota weeks as `address.fixed` fixes it, a range of quota weeks the
+    quota weeks as `fixed` fixes it, a range of quota weeks the
     record does not reach none of it, all time none."""
     zone = ZoneInfo(catalogue.zone)
     time = fixed(time, catalogue, weeks, now)

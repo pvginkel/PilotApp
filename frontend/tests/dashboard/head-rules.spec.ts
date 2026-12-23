@@ -23,7 +23,7 @@ type Dimension = NonNullable<Catalogue['dimensions']>[number];
 
 /** A dimension of the catalogue's, as much of it as the rules read. */
 function dimension(key: string, group: Dimension['group'], more: Partial<Dimension> = {}): Dimension {
-  return { key, label: key, group, line: `${key}'s line`, null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, base: null, focus: false, unit: null, ...more };
+  return { key, label: key, group, line: `${key}'s line`, null: `(No ${key})`, facts: ['call'], values: null, one: null, many: null, next: null, next_null: null, next_held: null, base: null, focus: false, unit: null, ...more };
 }
 
 const DIMENSIONS = {
@@ -184,8 +184,8 @@ function answer(more: Partial<Rows> = {}): Rows {
     },
     all: { values: [2, 4], n: [4, 4], split: [[1.5, 0.5], null], marks: null },
     rows: [
-      { key: 'p1', label: 'Recipes, "the box"', at: null, values: [1.5, 3], n: [3, 3], split: [[1.5, 0], null], marks: null, marked: false, focus: false },
-      { key: 'p2', label: null, at: null, values: [0.5, 1], n: [1, 1], split: [[0, 0.5], null], marks: null, marked: false, focus: false },
+      { key: 'p1', label: 'Recipes, "the box"', at: null, values: [1.5, 3], n: [3, 3], split: [[1.5, 0], null], marks: null, marked: false, focus: false, next: 'psession' },
+      { key: 'p2', label: null, at: null, values: [0.5, 1], n: [1, 1], split: [[0, 0.5], null], marks: null, marked: false, focus: false, next: 'psession' },
     ],
     sort: { column: 'cost.sum', direction: 'desc' },
     total_rows: 2,

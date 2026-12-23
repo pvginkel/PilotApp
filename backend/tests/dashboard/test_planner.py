@@ -5,7 +5,7 @@ it."""
 
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
@@ -19,6 +19,7 @@ from app.dashboard.planner import (
     Threshold,
     asked,
     described,
+    fixed,
     plan,
     series_plan,
     window,
@@ -58,6 +59,23 @@ def held(session: DbSession) -> Catalogue:
 
 def _plan(held: Catalogue, written: str) -> Plan:
     return plan(read(written, held, WEEKS).state, held, WEEKS, NOW)
+
+
+class TestFixed:
+    def test_the_running_week_is_the_latest_the_record_holds(
+        self, held: Catalogue
+    ) -> None:
+        assert fixed(Preset("qw"), held, WEEKS[:2], NOW) == Weeks((LAST,))
+
+    def test_weeks_the_record_does_not_reach_leave_it_as_written(
+        self, held: Catalogue
+    ) -> None:
+        assert fixed(Preset("lqw"), held, WEEKS[:1], NOW) == Preset("lqw")
+
+    def test_a_range_already_fixed_stays(self, held: Catalogue) -> None:
+        between = Between(date(2026, 11, 1), None)
+
+        assert fixed(between, held, WEEKS, NOW) == between
 
 
 class TestWindow:

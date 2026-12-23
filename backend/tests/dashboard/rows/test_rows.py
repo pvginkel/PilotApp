@@ -520,3 +520,43 @@ class TestPeers:
 
         assert not any(row.marked for row in found.rows)
         assert all(line.marks is None for line in (found.all, *found.rows))
+
+
+@pytest.mark.usefixtures("worked")
+class TestWhatARowOpens:
+    """The By a click on each row moves to (`opens`), on the rows the view's
+    presentation leaves the By's."""
+
+    @pytest.mark.parametrize("shown", ["p=rows", "p=table", "p=time,qweek"])
+    def test_a_parts_rows_open_the_level_below_whatever_draws_them(
+        self, service: RowsService, worked: Record, shown: str
+    ) -> None:
+        found = _rows(service, f"t=all&by=project&{shown}")
+
+        assert {row.key: row.next for row in found.rows} == {
+            worked.project.id: "psession",
+            None: "sitting",
+        }
+
+    def test_a_projects_the_widest_kind_where_it_holds_one(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        found = _rows(service, "t=all&by=project")
+
+        assert _by_key(found)[worked.project.id].next == "menu"
+
+    def test_an_attributes_rows_open_the_level_under_the_drill(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        top = _rows(service, "t=all&by=model")
+        under = _rows(service, f"t=all&by=model&dr=project:{worked.project.id}@project")
+        named = _rows(service, "t=all&by=work_type")
+
+        assert {row.next for row in top.rows} == {"project"}
+        assert {row.next for row in under.rows} == {"psession"}
+        assert {row.next for row in named.rows} == {"psession"}
+
+    def test_a_calls_row_opens_none(self, service: RowsService) -> None:
+        assert {row.next for row in _rows(service, "t=all&by=call").rows} == {None}

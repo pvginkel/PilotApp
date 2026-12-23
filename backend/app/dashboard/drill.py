@@ -2,35 +2,94 @@
 the page's click rules it (`frontend/src/lib/dashboard/scope.ts`, `drilled`;
 the mockup's `drillPatch` and `openCall`, `design/mockup/dashboard/main.js`).
 
-- A part's row is a level pushed onto the drill stack, the By moving one
-  level down, the part's `next`, or its `next_null` from the row with none; a
-  level of a dimension the stack holds already replaces it and the levels
-  under it. The level keeps what was asked on screen as it was drilled into:
-  the By, or a series' order dimension or its grain.
+- A part's row is a level pushed onto the drill stack, the By moving to what
+  the row opens (`opens`); a level of a dimension the stack holds already
+  replaces it and the levels under it. The level keeps what was asked on
+  screen as it was drilled into: the By, or a series' order dimension or its
+  grain.
 - An attribute's row is a chip that keeps its value, in place of a plain one
-  on it, the By moving to the attribute's `next`, else to the parts' level
-  under the stack.
+  on it, the By moving to what the row opens.
 - A Call's row opens the dashboard's reader on its conversation, the Call
   selected in it; one with no conversation, the drawer on its calls.
 - A drill from a series lands on rows, its sort at its default and the
   drawer's row, its item and the call selected in it let go.
+
+What each row of a view opens is one read of the record (`opening`), of the
+values among them that may hold a value of their part's `next_held` in the
+view's time.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
+from sqlalchemy.orm import Session
+
+from app.dashboard import statements as statement
 from app.dashboard.catalogue import Catalogue
 from app.dashboard.facts import CALL
-from app.dashboard.planner import asked
+from app.dashboard.opens import Opens, Placed
+from app.dashboard.planner import Plan, Window, asked
 from app.dashboard.reading import READER
-from app.dashboard.reading_measures import under
 from app.dashboard.state import Item, Level, Pin, Selected, State, Value
 
 
-def drilled(state: State, catalogue: Catalogue, value: Value) -> State | None:
+def asks(catalogue: Catalogue, placed: Iterable[Placed]) -> dict[str, list[Value]]:
+    """The values among `placed` that may hold a value of their part's
+    `next_held`, by their part."""
+    found: dict[str, list[Value]] = {}
+    for part, value in placed:
+        if value is not None and catalogue.dimension(part).next_held is not None:
+            found.setdefault(part, []).append(value)
+    return found
+
+
+def opening(
+    db: Session, catalogue: Catalogue, window: Window, placed: Iterable[Placed]
+) -> Opens:
+    """What rows open in `window`, read on `db` for the values `placed`,
+    those a click drills into or that stand above the By."""
+    return Opens(
+        catalogue,
+        frozenset(
+            (part, value)
+            for part, values in asks(catalogue, placed).items()
+            for value in db.scalars(
+                statement.holding(
+                    catalogue, window, catalogue.dimension(part), tuple(values)
+                )
+            )
+        ),
+    )
+
+
+def rows_opening(
+    db: Session,
+    catalogue: Catalogue,
+    found: Plan,
+    levels: Sequence[Level],
+    values: Iterable[Value],
+) -> Opens:
+    """What the rows of the plan `found` open, `values` those of its By,
+    under the drill stack: a part's row by its own value, an attribute's with
+    no `next` by the stack's last level."""
+    by = catalogue.dimension(found.by)
+    placed: list[Placed] = []
+    if by.group in ("part", "order"):
+        placed = [(by.base or by.key, value) for value in values]
+    elif by.group == "attribute" and by.next is None:
+        placed = [(level.dimension, level.value) for level in levels[-1:]]
+    return opening(db, catalogue, found.window, placed)
+
+
+def drilled(
+    state: State, catalogue: Catalogue, value: Value, opens: str | None
+) -> State | None:
     """The view a click on the By's row of `value` gives, `value` none on the
-    row with none; none where the row drills into nothing."""
+    row with none, `opens` the By the row opens; none where it opens none."""
+    if opens is None:
+        return None
     by = catalogue.dimension(state.by)
     shown = (
         replace(state, presentation="rows", axis=None)
@@ -41,15 +100,12 @@ def drilled(state: State, catalogue: Catalogue, value: Value) -> State | None:
         shown, sort=None, selected=None, item=None, item_grain=None, call=None
     )
     if by.group == "part":
-        below = by.next_null if value is None and by.next_null else by.next
-        if below is None:
-            return None
         held = next(
             (at for at, level in enumerate(state.levels) if level.dimension == by.key),
             len(state.levels),
         )
         level = Level(by.key, value, asked(state, catalogue))
-        return replace(let_go, levels=(*state.levels[:held], level), by=below)
+        return replace(let_go, levels=(*state.levels[:held], level), by=opens)
     chips = tuple(
         chip
         for chip in state.chips
@@ -63,7 +119,7 @@ def drilled(state: State, catalogue: Catalogue, value: Value) -> State | None:
     return replace(
         let_go,
         chips=(*chips, Pin(by.key, (value,))),
-        by=by.next or under(state.levels, catalogue),
+        by=opens,
     )
 
 

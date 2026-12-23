@@ -17,7 +17,7 @@ from app.dashboard.catalogue import Catalogue, Dimension
 from app.dashboard.counts import COST
 from app.dashboard.digest_now import NowLayer, _address, _array
 from app.dashboard.facts import WORK_UNIT
-from app.dashboard.reading_measures import TOP
+from app.dashboard.opens import TOP
 from app.dashboard.rows import Rows
 from app.dashboard.search import ThingCalls, thing_calls
 from app.dashboard.state import Value

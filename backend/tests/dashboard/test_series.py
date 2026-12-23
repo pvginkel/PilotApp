@@ -34,7 +34,7 @@ from app.models import LaunchComponent, Project, User
 from app.models.reference import SessionState, TurnCause
 from app.services.container import ServiceContainer
 from tests.support import transcripts
-from tests.support.dashboard import Record, record
+from tests.support.dashboard import Record, labelled, record
 from tests.support.transcripts import STARTED
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -243,6 +243,34 @@ class TestOverTime:
             (worked.project.id, "Recipe box"),
             (worked.project.id, "Recipe box"),
         ]
+
+    def test_a_dot_says_what_its_item_opens_a_projects_the_widest_kind(
+        self, service: SeriesService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        found = _series(
+            service, "t=all&p=time,day&m=cost.max.project&m=cost.max.conversation"
+        )
+        later = _series(service, "t=c,2026-11-13,&p=time,day&m=cost.max.project")
+
+        projects, conversations = (panel.dots for panel in found.panels)
+        assert projects is not None and conversations is not None
+        assert [(dot.key, dot.next) for dot in projects] == [
+            (worked.project.id, "menu"),
+        ]
+        assert {dot.next for dot in conversations} == {"call"}
+        assert later.panels[0].dots == ()
+        assert {point.next for point in found.points} == {None}
+
+    def test_a_point_in_order_says_what_it_opens(
+        self, service: SeriesService, worked: Record
+    ) -> None:
+        found = _series(service, "t=all&by=psession&p=order")
+
+        assert [point.next for point in found.points] == ["pturn", "pturn"]
+        assert found.off_axis is not None
+        assert found.off_axis.next == "conversation"
 
     def test_a_threshold_keeps_its_points_and_their_dots(
         self, service: SeriesService, worked: Record

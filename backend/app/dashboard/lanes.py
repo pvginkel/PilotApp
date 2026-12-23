@@ -70,6 +70,7 @@ from app.dashboard.assembly import EVENT_KIND
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import Catalogue, Dimension
 from app.dashboard.dimensions import SEGMENT_KIND
+from app.dashboard.drill import rows_opening
 from app.dashboard.facts import event_key
 from app.dashboard.items import Detail, detail_of
 from app.dashboard.planner import Plan, Window, plan
@@ -253,7 +254,8 @@ class LanesService:
         found = plan(state, catalogue, view.weeks, now)
         with self.bounds.read(self.db, view.deadline) as db:
             shaper, read = answered(db, found, catalogue, view.address)
-            shaped = shaper.shaped(every=True)
+            opens = rows_opening(db, catalogue, found, state.levels, shaper.rows)
+            shaped = shaper.shaped(opens, every=True)
             rows = {row.key: row for row in shaped.rows}
             kept = tuple(shaper.rows) if len(shaper.rows) < len(read) else None
             narrowed = replace(found, rows=kept, marks=(), thresholds=(), outliers=None)

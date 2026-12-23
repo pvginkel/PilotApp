@@ -438,6 +438,7 @@ def _by_row(row: ByRow) -> dict[str, Any]:
         "at": row.at,
         "focus": row.focus,
         "marked": row.marked,
+        "next": row.next,
     }
 
 
@@ -487,6 +488,7 @@ def _dimensions(catalogue: Catalogue) -> CatalogueResponseSchema:
                 many=dimension.many,
                 next=dimension.next,
                 next_null=dimension.next_null,
+                next_held=dimension.next_held,
                 base=dimension.base,
                 focus=dimension.focus,
                 unit=dimension.unit,

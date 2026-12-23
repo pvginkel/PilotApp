@@ -76,6 +76,7 @@ class TestGetSeries:
             "split": None,
             "marks": None,
             "marked": False,
+            "next": None,
             "axis": None,
             "starts_at": "2026-11-11T23:00:00Z",
             "ends_at": "2026-11-12T23:00:00Z",
@@ -103,6 +104,7 @@ class TestGetSeries:
             "value": 1.75,
             "at": "2026-11-12T09:31:00Z",
             "focus": False,
+            "next": "call",
         }
         assert body["markers"] == []
 

@@ -4,8 +4,9 @@ through its quick filters' counts. They are the figures the screen's specs
 assert, so a change to the tally or to the engine that moves one shows
 here first."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from flask.testing import FlaskClient
@@ -173,3 +174,57 @@ class TestTheTallysFigures:
             "expensive": (1, 1.0535),
         }
         assert counted("project")["outliers"] == (0, None)
+
+
+class TestWhatAProjectsRowOpens:
+    """The widest kind of work the labeller declares, the errand, where the
+    project holds one in the view's time, and its Pilot sessions where it
+    holds none (D297)."""
+
+    def _opens(self, client: FlaskClient, state: str) -> dict[str, Any]:
+        return {row["label"]: row["next"] for row in _rows(client, state)["rows"]}
+
+    @pytest.fixture
+    def between(self, client: FlaskClient, projects: tuple[Project, Project]) -> str:
+        """The time between the two Turns of the recipe box's work item, in
+        which it has its chat alone."""
+        turns = _rows(client, f"t=all&by=pturn&m=calls.count&{_chip(projects)}")
+        first, second = (
+            datetime.fromisoformat(
+                next(row["at"] for row in turns["rows"] if row["label"] == label)
+            )
+            for label in ("Turn 1 · person", "Turn 2 · continuation")
+        )
+        zone = ZoneInfo(turns["zone"])
+        start, end = (
+            moment.astimezone(zone).strftime("%Y-%m-%dT%H%%3A%M%%3A%S")
+            for moment in (first, second - timedelta(seconds=1))
+        )
+        return f"t=c,{start},{end}"
+
+    def test_over_all_time_each_opens_its_errands(
+        self, client: FlaskClient, projects: tuple[Project, Project]
+    ) -> None:
+        state = f"t=all&by=project&m=cost.sum&{_chip(projects)}"
+
+        assert self._opens(client, state) == {"Bikes": "errand", "Recipes": "errand"}
+
+    def test_between_the_work_items_turns_the_recipe_box_opens_its_sessions(
+        self, client: FlaskClient, projects: tuple[Project, Project], between: str
+    ) -> None:
+        state = f"{between}&by=project&m=cost.sum&{_chip(projects)}"
+
+        assert self._opens(client, state) == {"Bikes": "errand", "Recipes": "psession"}
+
+    def test_its_errands_stand_beside_its_sessions_outside_any(
+        self, client: FlaskClient, projects: tuple[Project, Project]
+    ) -> None:
+        answer = _rows(
+            client,
+            f"t=all&by=errand&m=cost.sum&dr=project:{projects[0].id}@project",
+        )
+
+        assert [(row["label"], row["next"]) for row in answer["rows"]] == [
+            ("Sort the spices", "conversation"),
+            ("(No Errand)", "work_unit"),
+        ]

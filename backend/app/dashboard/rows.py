@@ -34,6 +34,8 @@ it.
   those chips each measure that adds up has its marked part, on a row that
   is marked, and 0 on one that is not; the All row's is the sum of its
   rows'.
+- A row says the By a click on it moves to, its `next` (`opens`), read for
+  the rows the answer draws (`drill.rows_opening`).
 - Times are instants with the engine's zone beside them, never text, which
   the page writes: the window's spans, a key of the By or of the color that
   is a time, and a row's time where its By's values have one.
@@ -54,6 +56,8 @@ from app.dashboard.address import Address, AddressService, View
 from app.dashboard.assembly import ratio_format
 from app.dashboard.bounds import Bounds
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Format
+from app.dashboard.drill import rows_opening
+from app.dashboard.opens import Opens
 from app.dashboard.outliers import outliers
 from app.dashboard.planner import Plan, Planned, PlannedRatio, Window, plan
 from app.dashboard.state import (
@@ -149,7 +153,7 @@ class ByRow(Line):
     """A row of the By: `at` the instant its value is at, where the By's
     values have one (`Dimension.at`), none on the row of none; `open` the
     path of its thing's page in the app, where its value is a thing that has
-    one."""
+    one; `next` the By a click on it moves to, none where it moves to none."""
 
     key: Value = None
     label: str | None = None
@@ -157,6 +161,7 @@ class ByRow(Line):
     focus: bool = False
     marked: bool = False
     open: str | None = None
+    next: str | None = None
 
 
 @dataclass(frozen=True)
@@ -226,7 +231,10 @@ class RowsService:
         found = plan(view.address.state, view.catalogue, view.weeks, now)
         with self.bounds.read(self.db, view.deadline) as db:
             shaper, _ = answered(db, found, view.catalogue, view.address)
-        return shaper.shaped(every=every)
+            opens = rows_opening(
+                db, view.catalogue, found, view.address.state.levels, shaper.rows
+            )
+        return shaper.shaped(opens, every=every)
 
 
 def answered(
@@ -363,10 +371,12 @@ class Shaper:
                     totals[kind] = _added(totals.get(kind), amount)
         return whole
 
-    def shaped(self, sort: Sort | None = None, every: bool = False) -> Rows:
-        """The rows answered: in `sort`, else the state's, else by the first
-        measure, the largest first; the first `ROWS` of them, or with `every`
-        all."""
+    def shaped(
+        self, opens: Opens, sort: Sort | None = None, every: bool = False
+    ) -> Rows:
+        """The rows answered, `opens` what each opens: in `sort`, else the
+        state's, else by the first measure, the largest first; the first
+        `ROWS` of them, or with `every` all."""
         whole = self.summed()
         state = self.address.state
         by = self.catalogue.dimension(self.plan.by)
@@ -398,6 +408,7 @@ class Shaper:
                     focus=taken.focus,
                     marked=marked,
                     open=self.page(key),
+                    next=opens.row(self.plan.by, key, state.levels),
                 )
             )
         sort = sort or state.sort or Sort("desc", measure_key(state.measures[0]))

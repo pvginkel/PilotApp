@@ -418,10 +418,10 @@ test.describe('A By’s sort within a tab', () => {
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
 
     await dashboard.row(recipes).click();
-    await expect(dashboard.labels).toHaveText(['#2 Sort the spices', 'Project chat']);
+    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
     expect(stateOf(page)).not.toContain('o=');
     await dashboard.measure('Cost').sort.click();
-    await expect(dashboard.labels).toHaveText(['Project chat', '#2 Sort the spices']);
+    await expect(dashboard.labels).toHaveText(['(No Errand)', 'Sort the spices']);
     expect(stateOf(page)).toContain('o=asc,cost.sum');
 
     await dashboard.pathSegments.first().click();
@@ -440,19 +440,19 @@ test.describe('A By’s sort within a tab', () => {
     await dashboard.entry('by', 'Project').pick.click();
     await expect(dashboard.byWords).toHaveText('Project');
     expect(stateOf(page)).toContain('o=asc,calls.count');
-    expect(await dashboard.keptSorts()).toEqual({ psession: { direction: 'asc', column: 'cost.sum' } });
+    expect(await dashboard.keptSorts()).toEqual({ errand: { direction: 'asc', column: 'cost.sum' } });
 
     // A new build's reload: the tab's sorts come back from the browser.
     await page.reload();
     await dashboard.row(recipes).click();
-    await expect(dashboard.labels).toHaveText(['Project chat', '#2 Sort the spices']);
+    await expect(dashboard.labels).toHaveText(['(No Errand)', 'Sort the spices']);
     expect(stateOf(page)).toContain('o=asc,cost.sum');
 
     await dashboard.reset.click();
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
     expect(stateOf(page)).toContain('o=asc,calls.count');
     await dashboard.row(recipes).click();
-    await expect(dashboard.labels).toHaveText(['#2 Sort the spices', 'Project chat']);
+    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
     expect(stateOf(page)).not.toContain('o=');
   });
 
@@ -462,7 +462,7 @@ test.describe('A By’s sort within a tab', () => {
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
 
     await dashboard.row(recipes).click();
-    await expect(dashboard.labels).toHaveText(['#2 Sort the spices', 'Project chat']);
+    await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
     await dashboard.measure('Calls').head.hover();
     await dashboard.measure('Calls').remove.click();
     await expect(dashboard.measureHeadings).toHaveText(['Cost']);

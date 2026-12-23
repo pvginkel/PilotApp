@@ -197,8 +197,9 @@ class Dimension:
 
     A part has the nouns of one and of many, as a grain is named; `next` is
     the By a click on its row moves to and `next_null` the one from the row
-    with none. An order dimension is a part along an axis: `base` the part,
-    `axis` each member's place.
+    with none; `next_held` the one in place of `next` for a value that holds
+    one of it in the view's time (`opens`). An order dimension is a part
+    along an axis: `base` the part, `axis` each member's place.
     """
 
     key: str
@@ -213,6 +214,7 @@ class Dimension:
     many: str | None = None
     next: str | None = None
     next_null: str | None = None
+    next_held: str | None = None
     base: str | None = None
     axis: Path | None = None
     figures: tuple[str, ...] = ()

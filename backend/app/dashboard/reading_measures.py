@@ -3,10 +3,10 @@ measures, a ratio among them (`reading._Reader`)."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Literal, cast
 
-from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure
+from app.dashboard.catalogue import COUNT, Dimension, Figure
+from app.dashboard.opens import TOP, Opens
 from app.dashboard.reading_values import ValuesLayer, _Part
 from app.dashboard.refusal import listed, nearest
 from app.dashboard.state import (
@@ -20,24 +20,6 @@ from app.dashboard.state import (
     WrittenRatio,
     measure_key,
 )
-
-TOP = "project"
-"""The By of the parts' top level, under no drill level."""
-
-
-def under(levels: Sequence[Level], catalogue: Catalogue) -> str:
-    """The By of the parts' level under the drill stack: the next level down
-    from its last."""
-    if not levels:
-        return TOP
-    last = levels[-1]
-    dimension = catalogue.dimension(last.dimension)
-    below = (
-        dimension.next_null
-        if last.value is None and dimension.next_null
-        else dimension.next
-    )
-    return below or last.dimension
 
 
 class MeasuresLayer(ValuesLayer):
@@ -64,7 +46,7 @@ class MeasuresLayer(ValuesLayer):
                 )
             elif dimension.group == "time":
                 by, presentation, axis = (
-                    under(levels, self.catalogue),
+                    Opens(self.catalogue).under(levels),
                     "time",
                     dimension.key,
                 )

@@ -96,7 +96,9 @@ class TestReadView:
                 }
             ],
             "rows": [
-                _project_row(recipes, "Recipe box", 1, 1.301, 2.0, supper.recipes),
+                _project_row(
+                    recipes, "Recipe box", 1, 1.301, 2.0, supper.recipes, "errand"
+                ),
                 _project_row(
                     _token("project", supper.club.id),
                     "Supper club",
@@ -256,8 +258,16 @@ class TestReadView:
 
 
 def _project_row(
-    token: str, label: str, rank: int, cost: float, times: float, project: Project
+    token: str,
+    label: str,
+    rank: int,
+    cost: float,
+    times: float,
+    project: Project,
+    opens: str = "psession",
 ) -> dict[str, Any]:
+    """A project's row: `opens` the By its drill moves to, the widest kind of
+    work where the project holds a unit of it."""
     return {
         "token": token,
         "label": label,
@@ -267,7 +277,7 @@ def _project_row(
         "marked": False,
         "values": [cost],
         "times": [times],
-        "drill": (f"#dash/t=all&by=psession&m=cost.sum&dr={token}@project&col=none"),
+        "drill": f"#dash/t=all&by={opens}&m=cost.sum&dr={token}@project&col=none",
         "open": f"/projects/{project.slug or f'draft-{project.number}'}",
         "conversation": None,
         "starts_at": None,

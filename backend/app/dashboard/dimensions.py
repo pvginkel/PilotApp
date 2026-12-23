@@ -5,9 +5,10 @@ versions, a part per Work Unit Kind the labeller declares, and a
 vocabulary's rows as a dimension's values.
 
 A Work Unit Kind's part is a row's unit of that kind: its own Work Unit, or
-the nearest one it sits in. The nesting is the drill's order: from a kind's
-row to the first kind by its place that sits in it, from one that none sits
-in to the conversation, and from a row with none to the Work Unit itself.
+the nearest one it sits in. The nesting is the drill's order: from a project
+that holds a unit of the widest kind to that kind, from a kind's row to the
+first kind by its place that sits in it, from one that none sits in to the
+conversation, and from a row with none to the Work Unit itself.
 
 Where the prototype coded the workflow, one rule serves every kind and names
 none (F154.4): each kind lies along an order, its units by their start, so

@@ -86,6 +86,7 @@ class TestLanes:
         )
         assert found.all.values == (2.65,)
         assert found.by.key == "project"
+        assert [lane.next for lane in found.lanes] == ["psession", "sitting"]
 
     def test_a_wait_is_a_gap_of_a_minute_or_more_between_a_lanes_rows(
         self, service: LanesService, worked: Record
