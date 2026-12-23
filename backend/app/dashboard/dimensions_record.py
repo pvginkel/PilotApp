@@ -20,6 +20,7 @@ from sqlalchemy import (
     or_,
     select,
 )
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from app.dashboard.catalogue import Naming, Row, Start, Thing, Value
 from app.dashboard.facts import CALL, EVENT, turn_sessions
@@ -344,7 +345,7 @@ def _first_of_each(
     return (
         select(launch.c.transcript_id, value)
         .select_from(source)
-        .distinct(launch.c.transcript_id)
+        .ext(distinct_on(launch.c.transcript_id))
         .order_by(launch.c.transcript_id, launch.c.started_at, launch.c.id)
         .subquery()
     )
