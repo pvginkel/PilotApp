@@ -36,7 +36,7 @@ from app.exceptions import StateRefusedException
 from app.models import Project, Segment, SegmentKind, User
 from app.services.container import ServiceContainer
 from tests.support import transcripts
-from tests.support.dashboard import Record, record
+from tests.support.dashboard import Record, labelled, record
 from tests.support.labels import declared
 from tests.support.transcripts import HAIKU, OPUS, SONNET, STARTED
 
@@ -192,11 +192,11 @@ class TestLanes:
     ) -> None:
         found = _lanes(service, "t=all&by=conversation&p=lanes")
 
-        assert [lane.key for lane in found.lanes] == [
-            worked.thread.id,
-            worked.sub_agent.id,
-            None,
-            worked.loose.id,
+        assert [(lane.key, lane.label) for lane in found.lanes] == [
+            (worked.thread.id, "Work"),
+            (worked.sub_agent.id, "Explore"),
+            (None, "(No transcript)"),
+            (worked.loose.id, "Main thread"),
         ]
         assert [len(lane.events) for lane in found.lanes] == [10, 0, 0, 0]
         # The thread's calls are a minute apart: each gap a wait.
@@ -444,6 +444,20 @@ class TestRuns:
         assert [(value.key, value.label) for value in found.run_color.values] == [
             (worked.project.id, "Recipe box"),
             (None, "(No project)"),
+        ]
+
+    def test_a_conversation_as_a_colors_value_is_named_by_its_work(
+        self, service: LanesService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        found = _lanes(service, "t=all&p=lanes&col=conversation")
+
+        assert [(value.key, value.label) for value in found.run_color.values] == [
+            (worked.thread.id, "Soup · Dinner"),
+            (None, "(No transcript)"),
+            (worked.sub_agent.id, "Explore"),
+            (worked.loose.id, "Main thread"),
         ]
 
     @pytest.mark.usefixtures("segmented")

@@ -174,7 +174,10 @@ class TestReadView:
         assert (row["label"], row["values"], row["conversation"]) == (
             "Call 5",
             [0.2482],
-            {"token": f"conversation:{supper.thread.id}", "label": "Main thread"},
+            {
+                "token": f"conversation:{supper.thread.id}",
+                "label": "Halve the stew · Scale the recipes",
+            },
         )
         assert row["drill"] == (
             f"#dash/t=all&by=call&m=cost.sum&c=psession:{supper.halving.id}&col=none"

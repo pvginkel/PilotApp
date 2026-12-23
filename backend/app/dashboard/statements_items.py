@@ -21,7 +21,7 @@ from app.dashboard.catalogue import Dimension, Figure
 from app.dashboard.facts import DETAIL
 from app.dashboard.state import Value
 from app.dashboard.statements_charts import ChartsLayer, Read
-from app.dashboard.statements_rows import _among, _within
+from app.dashboard.statements_rows import _among, _within, with_names
 
 
 class ItemsLayer(ChartsLayer):
@@ -77,7 +77,13 @@ class ItemsLayer(ChartsLayer):
         if "name" in rows.c:
             grouped.append(func.max(rows.c.name).label("name"))
         statement = select(*grouped).group_by(rows.c.item).order_by(first, rows.c.item)
-        return self.read(statement if most is None else statement.limit(most))
+        return self.read(
+            with_names(
+                statement if most is None else statement.limit(most),
+                {"name": (part, "item")},
+                lambda items: (items.first, items.item),
+            )
+        )
 
     def own_key(self) -> list[ColumnElement[Any]]:
         """The columns a row's key as an item is formed from: its part's,

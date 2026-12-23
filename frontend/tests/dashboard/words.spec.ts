@@ -66,12 +66,12 @@ test('a dashboard address names its tab and its state, a link no tab', () => {
 test('a label is cut to its room with the ellipsis after its longest start that fits, and kept whole where it fits', () => {
   // Every character 6 pixels wide, a bold one 7.
   const measure: Measure = (text, _size, weight) => text.length * (weight > 400 ? 7 : 6);
-  expect(clip('Main thread', 66, measure)).toBe('Main thread');
-  expect(clip('Main thread', 65, measure)).toBe('Main thre…');
+  expect(clip('Soup · Dinner', 78, measure)).toBe('Soup · Dinner');
+  expect(clip('Soup · Dinner', 77, measure)).toBe('Soup · Dinn…');
   expect(clip('Explore · Find where the jars are counted', 90, measure)).toBe('Explore · Find…');
   // The spaces before the cut go with it.
   expect(clip('Turn 1 · brief', 48, measure)).toBe('Turn 1…');
-  expect(clip('Main thread', 65, measure, 12, 600)).toBe('Main thr…');
+  expect(clip('Soup · Dinner', 77, measure, 12, 600)).toBe('Soup · Din…');
 });
 
 /** The catalogue's words a view is described in, as much of each part as the views below name. */

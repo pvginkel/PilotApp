@@ -112,7 +112,7 @@ test.describe('A view', () => {
     await expect(dashboard.times).toHaveCount(5);
 
     await dashboard.go(dashboardAddress(`t=all&by=conversation&m=cost.sum&${chip}`));
-    await expect(dashboard.labels).toHaveText(['Main thread', 'Main thread', 'Main thread', 'Explore · Find where the jars are counted']);
+    await expect(dashboard.labels).toHaveText(['Tidy the ride notes', 'Sort the spices', 'Project chat', 'Explore · Find where the jars are counted']);
     await expect(dashboard.times).toHaveCount(4);
 
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
@@ -160,8 +160,8 @@ test.describe('A view', () => {
       .locator('text[text-anchor="end"]')
       .evaluate((text) => (text as SVGTextElement).getBBox().x);
     expect(right).toBeLessThanOrEqual(nLeft - 8);
-    await expect(dashboard.labels.first()).toHaveText('Main thread');
-    await expect(dashboard.rows.first().getByTestId('dashboard.row.whole')).toHaveCount(0);
+    await expect(dashboard.labels.nth(1)).toHaveText('Sort the spices');
+    await expect(dashboard.rows.nth(1).getByTestId('dashboard.row.whole')).toHaveCount(0);
   });
 
   test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', async ({ people, projects, collection, shell, dashboard }) => {

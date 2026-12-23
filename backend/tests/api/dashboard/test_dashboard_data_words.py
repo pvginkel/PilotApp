@@ -135,7 +135,7 @@ class TestGetViewInWords:
 
         (row,) = body["rows"]
         assert (row["conversation"], row["drill"]) == (
-            {"token": f"conversation:{worked.thread.id}", "label": "Main thread"},
+            {"token": f"conversation:{worked.thread.id}", "label": "Work"},
             f"#dash/t=all&by=call&m=cost.sum&col=none&d=items&sel={call.id}"
             f"&it=conversation,{worked.thread.id}&call={call.id}",
         )

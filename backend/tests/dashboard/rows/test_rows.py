@@ -3,6 +3,7 @@ the All row, with the split by the color, answered from the record at the
 query under the engine's bounds (F154.5)."""
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
@@ -13,8 +14,9 @@ from app.dashboard.state import Sort
 from app.dashboard.things import Baseline
 from app.exceptions import StateRefusedException
 from tests.dashboard.rows.support import _by_key, _round, _rows
+from tests.support import transcripts
 from tests.support.dashboard import Record, labelled
-from tests.support.labels import work_unit
+from tests.support.labels import COURSE, work_unit
 from tests.support.transcripts import OPUS, STARTED
 
 
@@ -259,7 +261,7 @@ class TestColor:
 
         assert found.color is not None
         assert found.color.values[:2] == (
-            ColorValue(worked.thread.id, "Main thread", 1.75),
+            ColorValue(worked.thread.id, "Work", 1.75),
             ColorValue(None, "(No transcript)", 0.75),
         )
         folded = found.color.values[2]
@@ -294,6 +296,47 @@ class TestNamesAndTimes:
             "(Estimate: no transcript)",
             None,
         )
+
+    def test_a_conversation_has_one_name_whatever_rows_the_view_keeps(
+        self, service: RowsService, session: DbSession, worked: Record
+    ) -> None:
+        """The first piece of work it carried out, in a view that keeps the
+        rows of its second alone too, and as the color's value."""
+        kitchen = labelled(session, worked)
+        stew = work_unit(
+            session, "kitchen|Dinner|Stew", COURSE, part_of=kitchen.menu, role="cook"
+        )
+        later = transcripts.launch(
+            session,
+            worked.thread,
+            started_at=STARTED + timedelta(hours=3),
+            session_id=worked.work.id,
+            work_unit_id=stew.id,
+        )
+        cooked = transcripts.call(
+            session,
+            worked.thread,
+            4,
+            launch_id=later.id,
+            completed_at=STARTED + timedelta(hours=3, minutes=1),
+            cost=Decimal("0.20"),
+        )
+        among = f"t=all&c=course:{stew.id}"
+
+        whole = _by_key(_rows(service, "t=all&by=conversation"))
+        kept = _by_key(_rows(service, f"{among}&by=conversation"))
+        calls = _rows(service, f"{among}&by=call&col=conversation")
+
+        assert whole[worked.thread.id].label == "Soup · Dinner"
+        assert whole[worked.sub_agent.id].label == "Explore"
+        assert whole[worked.loose.id].label == "Main thread"
+        assert whole[None].label == "(No transcript)"
+        assert {key: row.label for key, row in kept.items()} == {
+            worked.thread.id: "Soup · Dinner"
+        }
+        assert [row.key for row in calls.rows] == [cooked.id]
+        assert calls.color is not None
+        assert [value.label for value in calls.color.values] == ["Soup · Dinner"]
 
     def test_a_by_whose_values_have_no_time_has_none(
         self, service: RowsService, worked: Record

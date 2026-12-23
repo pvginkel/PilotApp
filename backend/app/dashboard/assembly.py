@@ -21,7 +21,7 @@ that does not is left out, so that a state naming it drops it with a note
 """
 
 import threading
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any, cast
@@ -250,18 +250,26 @@ def _own(db: Session, zone: str, sitting_gap: timedelta) -> Catalogue:
     values = {key: _rows(db, entity) for key, entity in _VOCABULARIES.items()}
     values |= {key: _declared(db, entity) for key, entity in _DECLARED.items()}
     values[EVENT_KIND] = _event_kinds(db)
+    nestings = [
+        (inner, outer)
+        for inner, outer in db.execute(
+            select(WorkUnitKindNesting.inner_code, WorkUnitKindNesting.outer_code)
+        )
+    ]
+    reach = reaches(nestings)
+    hops = max(reach.values(), default=0)
     own = tuple(
         with_values(dimension, values[dimension.key])
         if dimension.key in values
         else dimension
-        for dimension in own_dimensions(zone)
+        for dimension in own_dimensions(zone, hops)
     )
     taken = {
         *(dimension.key for dimension in own),
         *keys.values(),
         *(fact.key for fact in FACTS),
     }
-    hops, kinds, widest = _kinds(db, taken)
+    kinds, widest = _kinds(db, taken, nestings, reach)
     measures: Sequence[UnitMeasure] = db.scalars(
         select(UnitMeasure).order_by(*_in_place(UnitMeasure))
     ).all()
@@ -300,26 +308,22 @@ def _own(db: Session, zone: str, sitting_gap: timedelta) -> Catalogue:
 
 
 def _kinds(
-    db: Session, taken: set[str]
-) -> tuple[int, tuple[Dimension, ...], str | None]:
+    db: Session,
+    taken: set[str],
+    nestings: Sequence[tuple[str, str]],
+    reach: Mapping[str, int],
+) -> tuple[tuple[Dimension, ...], str | None]:
     """A part per Work Unit Kind, in their places, then each kind along its
-    order, each under a key none of `taken` holds; the most steps up from a
-    Work Unit any of them reads; and the key of the widest kind the labeller
-    declares, none where it declares none. A kind's row drills to the first
-    kind by its place that sits in it, and one that none sits in to the
-    conversation. The widest is the one the most kinds sit in, one within
-    the other, the first by its place of two alike."""
+    order, each under a key none of `taken` holds; and the key of the widest
+    kind the labeller declares, none where it declares none. `reach` is the
+    most steps up to each kind that `nestings` give. A kind's row drills to
+    the first kind by its place that sits in it, and one that none sits in
+    to the conversation. The widest is the one the most kinds sit in, one
+    within the other, the first by its place of two alike."""
     kinds: Sequence[WorkUnitKind] = db.scalars(
         select(WorkUnitKind).order_by(*_in_place(WorkUnitKind))
     ).all()
-    nestings = [
-        (inner, outer)
-        for inner, outer in db.execute(
-            select(WorkUnitKindNesting.inner_code, WorkUnitKindNesting.outer_code)
-        )
-    ]
     keys = declared_keys([kind.code for kind in kinds], taken)
-    reach = reaches(nestings)
     placed = {kind.code: place for place, kind in enumerate(kinds)}
     below: dict[str, str] = {}
     for inner, outer in sorted(nestings, key=lambda pair: placed[pair[0]]):
@@ -345,11 +349,7 @@ def _kinds(
         key=lambda kind: reach.get(kind.code, 0),
         default=None,
     )
-    return (
-        max(reach.values(), default=0),
-        parts + along,
-        None if widest is None else keys[widest.code],
-    )
+    return parts + along, None if widest is None else keys[widest.code]
 
 
 class CatalogueService:

@@ -26,10 +26,13 @@ A Pilot session, a Pilot turn, a conversation and a Call are named from
 what Pilot records, each with its time: a Session its work item's or job's
 number and title, "#12 Rework the tabs", else its kind's name, a chat's by
 the chat's kind, "Project chat", from its start; a Turn its number and why
-it was sent, "Turn 3 · brief", from its start; a thread a sub-agent's type
-and the task it was given, "code-writer · Review phase 3", or "Main
-thread", at its first Call; a Call its place in its thread, "Call 12", at
-its end.
+it was sent, "Turn 3 · brief", from its start; a sub-agent's thread its type
+and the task it was given, "code-writer · Review phase 3", a main thread the
+first piece of work it carried out, with the unit that one sits in and the
+widest, "code-writer 1 · P9 · Chat in the top bar", else the name of the
+Session that ran it, else "Main thread", at its first Call; a Call its place
+in its thread, "Call 12", at its end. A thread's name is read by its key,
+once a thread and never once a Call (`dimensions_record.conversation_name`).
 """
 
 import re
@@ -70,7 +73,6 @@ from app.dashboard.dimensions_record import (
     _UNITS,
     SOURCES,
     WORK_TYPES,
-    _conversation_name,
     _of_sessions,
     _of_threads,
     _of_turns,
@@ -78,6 +80,7 @@ from app.dashboard.dimensions_record import (
     _session_name,
     _turn_name,
     _words,
+    conversation_name,
 )
 from app.dashboard.facts import BY_SESSION, subtree, unit_join, version_join
 from app.models import Component, UnitOutcome, WorkUnitKind
@@ -116,9 +119,10 @@ def _two(yes: str, no: str) -> tuple[Value, Value]:
     return (Value("1", yes), Value("0", no))
 
 
-def own_dimensions(zone: str) -> tuple[Dimension, ...]:
+def own_dimensions(zone: str, hops: int) -> tuple[Dimension, ...]:
     """Pilot's own dimensions and the collector's, the local time's derived
-    in `zone`."""
+    in `zone`; `hops` the most steps up from a Work Unit the nestings give,
+    which a conversation's name reads its work's units by."""
 
     def local(row: Row) -> ColumnElement[Any]:
         return func.timezone(literal(zone, literal_execute=True), row["at"])
@@ -197,7 +201,7 @@ def own_dimensions(zone: str) -> tuple[Dimension, ...]:
             group="part",
             line="One transcript: a main thread, or one sub-agent's",
             path=lambda row: row["transcript_id"],
-            name=_conversation_name,
+            naming=conversation_name(hops),
             at=lambda row: row.to("thread").c.first_call_at,
             start=_THREAD_START,
             narrows=_of_threads,

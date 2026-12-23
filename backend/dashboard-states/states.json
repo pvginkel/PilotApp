@@ -1624,7 +1624,6 @@
               "measure": "cost.median.conversation",
               "fact": "call",
               "joins": [
-                "thread",
                 "unit"
               ],
               "items": "conversation"
@@ -1798,7 +1797,6 @@
               "fact": "call",
               "joins": [
                 "session",
-                "thread",
                 "unit"
               ],
               "items": "conversation"

@@ -55,7 +55,7 @@ class TestGetItems:
         assert body["total"] == 3
         assert body["items"][0] == {
             "key": str(worked.thread.id),
-            "label": "Main thread",
+            "label": "Work",
             "first": "2026-11-12T09:31:00Z",
             "last": "2026-11-12T09:33:00Z",
             "values": [3.0, 1.75, 166_488.0, 1.0, 1.0, 52_626.0],

@@ -414,7 +414,7 @@ class TestWhereARowLeads:
         first = worked.calls[0]
         row = next(row for row in found.rows if row.token == f"call:{first.id}")
         assert (row.conversation, row.drill, row.open) == (
-            Named(f"conversation:{worked.thread.id}", "Main thread"),
+            Named(f"conversation:{worked.thread.id}", "Work"),
             "#dash/t=all&by=call&m=cost.sum&col=none&o=asc,label&d=items"
             f"&sel={first.id}&it=conversation,{worked.thread.id}&call={first.id}",
             None,

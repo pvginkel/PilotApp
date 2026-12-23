@@ -74,7 +74,15 @@ from app.dashboard.dimensions import ROLE
 from app.dashboard.facts import DETAIL, launched
 from app.dashboard.planner import Planned
 from app.dashboard.state import Value
-from app.dashboard.statements_rows import LENGTH, RowsLayer, _among, _within, ordered
+from app.dashboard.statements_rows import (
+    LENGTH,
+    Columns,
+    RowsLayer,
+    _among,
+    _within,
+    ordered,
+    with_names,
+)
 
 
 @dataclass(frozen=True)
@@ -154,10 +162,16 @@ class ChartsLayer(RowsLayer):
             .having(value.is_not(None))
             .subquery("i")
         )
+
+        def order(of: Columns) -> tuple[ColumnElement[Any], ...]:
+            return of.place, of.b, of.at, of.item
+
         return self.read(
-            select(*items.c)
-            .order_by(items.c.place, items.c.b, items.c.at, items.c.item)
-            .limit(most)
+            with_names(
+                select(*items.c).order_by(*order(items.c)).limit(most),
+                {"name": (part, "item")},
+                order,
+            )
         )
 
     def members_before(
@@ -606,7 +620,10 @@ class ChartsLayer(RowsLayer):
             ).group_by(k.v),
         ).subquery("a")
         a = answered.c
-        return self.read(select(*a).order_by(a.b, a.at))
+        told = list(a)
+        if dimension.naming is not None:
+            told.append(case((a.kind == "value", dimension.naming(a.v))).label("name"))
+        return self.read(select(*told).order_by(a.b, a.at))
 
     def happened(self) -> Read:
         """The events of the lanes, each with its detail and the cost of

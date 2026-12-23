@@ -40,7 +40,14 @@ from app.exceptions import (
 )
 from app.models import Project, User
 from app.services.container import ServiceContainer
-from tests.support.dashboard import Record, clock_stopped, held, record, sent
+from tests.support.dashboard import (
+    Record,
+    clock_stopped,
+    held,
+    labelled,
+    record,
+    sent,
+)
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -597,6 +604,25 @@ class TestValues:
         assert [value.key for value in by_label.values] == [worked.project.id]
         assert by_label.total == 1
         assert [value.key for value in by_key.values] == [worked.project.id]
+
+    def test_a_conversation_is_found_by_the_name_of_its_work(
+        self, service: CountsService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        every = service.values("t=all", "conversation", None, NOW)
+        found = service.values("t=all", "conversation", "soup · din", NOW)
+
+        assert [(value.key, value.label) for value in every.values] == [
+            (worked.thread.id, "Soup · Dinner"),
+            (None, "(No transcript)"),
+            (worked.sub_agent.id, "Explore"),
+            (worked.loose.id, "Main thread"),
+        ]
+        assert [(value.key, value.label) for value in found.values] == [
+            (worked.thread.id, "Soup · Dinner")
+        ]
+        assert (every.total, found.total) == (4, 1)
 
     def test_a_closed_lists_values_are_searched_by_their_names(
         self, service: CountsService

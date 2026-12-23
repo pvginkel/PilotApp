@@ -107,7 +107,7 @@ class TestTheTallysFigures:
             ("Turn 2 · person", 0.03643, 1),
         ]
 
-    def test_by_conversation_the_main_threads_and_the_sub_agent(
+    def test_by_conversation_each_by_its_work_its_session_or_its_sub_agents_task(
         self, client: FlaskClient, projects: tuple[Project, Project]
     ) -> None:
         answer = _rows(
@@ -115,9 +115,9 @@ class TestTheTallysFigures:
         )
 
         assert _table(answer) == [
-            ("Main thread", 1.178595, 3),
-            ("Main thread", 0.846295, 7),
-            ("Main thread", 0.247675, 3),
+            ("Tidy the ride notes", 1.178595, 3),
+            ("Sort the spices", 0.846295, 7),
+            ("Project chat", 0.247675, 3),
             ("Explore · Find where the jars are counted", 0.01271, 3),
         ]
 

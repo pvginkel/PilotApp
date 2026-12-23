@@ -28,7 +28,7 @@ measure's figure on it, and the statements of a view's rows built over it
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,6 +48,7 @@ from sqlalchemy import (
     tuple_,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Row
 from app.dashboard.planner import Kept, Plan, Planned, Window
@@ -59,6 +60,10 @@ LENGTH = 24_000
 """The bound of a statement, which carries its fact's source as SQL text,
 some 2,700 characters for the Call fact, and every measure's and filter's
 expressions over it."""
+
+
+type Columns = ReadOnlyColumnCollection[str, Any]
+"""The columns of a sub-select, by their names."""
 
 
 @dataclass(frozen=True)
@@ -274,12 +279,12 @@ class RowsLayer:
                         func.count(value) if aggregate == COUNT else func.sum(value)
                     ).label(f"s{index}")
                 )
-        statement = (
-            select(*outer)
-            .select_from(inner)
-            .group_by(*grouped)
-            .execution_options(max_statement_length=LENGTH)
-        )
+        names = {"b_name": (by, "b")}
+        if colored:
+            names["c_name"] = (self.catalogue.dimension(str(color)), "c")
+        statement = with_names(
+            select(*outer).select_from(inner).group_by(*grouped), names
+        ).execution_options(max_statement_length=LENGTH)
         return Scan(
             fact=self.row.fact.key,
             select=statement,
@@ -416,6 +421,31 @@ class RowsLayer:
             through=tuple(self.through.items()),
             measures=tuple(marking),
         )
+
+
+def with_names(
+    found: Select[Any],
+    names: Mapping[str, tuple[Dimension, str]],
+    order: Callable[[Columns], Sequence[ColumnElement[Any]]] = lambda _: (),
+) -> Select[Any]:
+    """`found`, whose rows are grouped or cut to those answered, with each of
+    `names`, a dimension and the column of `found` that holds its value, the
+    value's name where the dimension names it by its key (`naming`): read
+    once a row of `found`, over it, so that no row it grouped pays for a name
+    and a sub-select keeps no plan of it from going parallel. `order` is the
+    order of the rows of `found`."""
+    by_key = {
+        name: (dimension.naming, key)
+        for name, (dimension, key) in names.items()
+        if dimension.naming is not None
+    }
+    if not by_key:
+        return found
+    rows = found.subquery("unnamed")
+    return select(
+        *rows.c,
+        *(naming(rows.c[key]).label(name) for name, (naming, key) in by_key.items()),
+    ).order_by(*order(rows.c))
 
 
 def ordered(catalogue: Catalogue, by: Dimension) -> Dimension | None:

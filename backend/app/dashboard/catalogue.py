@@ -113,6 +113,11 @@ class Row:
 
 Path = Callable[[Row], ColumnElement[Any]]
 
+Naming = Callable[[ColumnElement[Any]], ColumnElement[Any]]
+"""A value's name from its key alone, a sub-select on the values' own
+tables: a statement reads it once a value, over the rows it has grouped, never
+once a row of its fact (`statements_rows.with_names`)."""
+
 Narrows = Callable[[Row, ColumnElement[Any]], ColumnElement[bool]]
 """A condition on a fact's own columns that every row of the values given,
 one array, passes."""
@@ -191,7 +196,8 @@ class Value:
 @dataclass(frozen=True)
 class Dimension:
     """What a view is By, filtered on and colored by. `path` is its key over
-    one row and `name` its label there, where the key is an id; `null` the
+    one row and `name` its label there, where the key is an id, or `naming`
+    its label from the key, where no join of the row's holds it; `null` the
     label of a row with none. `values` is its closed list, none where its
     values are open.
 
@@ -208,6 +214,7 @@ class Dimension:
     line: str
     path: Path
     name: Path | None = None
+    naming: Naming | None = None
     null: str = "(None)"
     values: tuple[Value, ...] | None = None
     one: str | None = None

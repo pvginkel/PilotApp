@@ -4,11 +4,11 @@
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import literal, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.dashboard.catalogue import Catalogue, Path
+from app.dashboard.catalogue import Catalogue, Dimension, Path
 from app.dashboard.dimensions import (
     declared_keys,
     own_dimensions,
@@ -17,7 +17,16 @@ from app.dashboard.dimensions import (
     version_keys,
 )
 from app.dashboard.dimensions_record import SOURCES, WORK_TYPES
-from app.models import Component, Environment, Project, User, WorkUnitKindNesting
+from app.models import (
+    Component,
+    Environment,
+    Launch,
+    Project,
+    Transcript,
+    User,
+    WorkUnitKind,
+    WorkUnitKindNesting,
+)
 from app.models.reference import (
     ChatKind,
     SessionState,
@@ -37,7 +46,7 @@ from tests.support.dashboard import (
     read,
     record,
 )
-from tests.support.labels import COURSE, DISH, MENU, work_unit
+from tests.support.labels import COURSE, DISH, MENU, declared, work_unit
 from tests.support.transcripts import OPUS, STARTED
 from tests.support.turns import turn_at
 from tests.support.working_on import Camp
@@ -62,16 +71,36 @@ def _calls(session: DbSession, *dimensions: str) -> list[tuple[object, ...]]:
     )
 
 
+def _name(part: Dimension) -> Path:
+    """The part's name over a row, read by the row's key where the part names
+    its values by theirs."""
+    if part.name is not None:
+        return part.name
+    naming = part.naming
+    assert naming is not None, part.key
+    return lambda row: naming(part.path(row))
+
+
 def _named_and_timed(index: Catalogue, *parts: str) -> tuple[list[Path], list[Path]]:
     """Each part's name and time, the paths a part of Pilot's work has."""
     names: list[Path] = []
     times: list[Path] = []
     for key in parts:
         part = index.dimension(key)
-        assert part.name is not None and part.at is not None, key
-        names.append(part.name)
+        assert part.at is not None, key
+        names.append(_name(part))
         times.append(part.at)
     return names, times
+
+
+def _names(session: DbSession, *threads: Transcript) -> list[str]:
+    """Each thread's name, as a conversation of the record as it stands."""
+    naming = catalogue(session).dimension("conversation").naming
+    assert naming is not None
+    return [
+        session.execute(select(naming(literal(thread.id)))).scalar_one()
+        for thread in threads
+    ]
 
 
 class TestEveryDimension:
@@ -95,18 +124,20 @@ class TestEveryDimension:
                     )
                     if path is not None
                 ]
+                if dimension.naming is not None:
+                    paths.append(_name(dimension))
                 rows = read(session, index, fact, *paths, by=lambda row: row["at"])
                 assert rows, (dimension.key, fact)
 
     def test_its_key_reads_as_a_part_of_a_state(self, session: DbSession) -> None:
-        for dimension in own_dimensions(ZONE):
+        for dimension in own_dimensions(ZONE, 0):
             assert dimension.key.replace("_", "").isalnum(), dimension.key
             assert dimension.key == dimension.key.lower()
 
     def test_a_part_has_its_nouns_and_an_order_its_part_and_axis(
         self, session: DbSession
     ) -> None:
-        dimensions = {dimension.key: dimension for dimension in own_dimensions(ZONE)}
+        dimensions = {dimension.key: dimension for dimension in own_dimensions(ZONE, 0)}
 
         for dimension in dimensions.values():
             assert (dimension.group == "part") == (dimension.one is not None)
@@ -127,12 +158,12 @@ class TestEveryDimension:
     ) -> None:
         assert {
             dimension.key: dimension.unit
-            for dimension in own_dimensions(ZONE)
+            for dimension in own_dimensions(ZONE, 0)
             if dimension.group == "time"
         } == {"qweek": "quota_week", "day": "day", "weekday": None, "hod": None}
         assert {
             dimension.unit
-            for dimension in own_dimensions(ZONE)
+            for dimension in own_dimensions(ZONE, 0)
             if dimension.group != "time"
         } == {None}
 
@@ -203,7 +234,7 @@ class TestParts:
         named_rows = read(session, index, "call", *names, by=lambda row: row["at"])
         timed_rows = read(session, index, "call", *times, by=lambda row: row["at"])
 
-        assert named_rows[0] == ("Work", "Turn 1 · brief", "Main thread", "Call 1")
+        assert named_rows[0] == ("Work", "Turn 1 · brief", "Work", "Call 1")
         assert named_rows[2] == (
             "Work",
             "Turn 1 · brief",
@@ -232,18 +263,6 @@ class TestParts:
             None,
             held.loose.first_call_at,
             held.calls[4].completed_at,
-        )
-
-    def test_a_sub_agent_with_neither_type_nor_task_is_a_sub_agent(
-        self, session: DbSession, held: Record
-    ) -> None:
-        held.sub_agent.agent_type = None
-        session.flush()
-        index = catalogue(session)
-        names, _ = _named_and_timed(index, "conversation")
-
-        assert read(session, index, "call", *names, by=lambda row: row["at"])[2] == (
-            "Sub-agent",
         )
 
     @pytest.mark.usefixtures("person")
@@ -331,6 +350,97 @@ class TestParts:
                 held.chat_turn.started_at,
             ),
         ]
+
+
+class TestAConversationsName:
+    def test_its_work_the_unit_that_sits_in_and_the_widest_each_once(
+        self, session: DbSession, held: Record
+    ) -> None:
+        start = _launched(session, held)
+        menu = work_unit(session, "kitchen|Dinner")
+        course = work_unit(session, "kitchen|Dinner|Soup", COURSE, part_of=menu)
+        dish = work_unit(session, "kitchen|Dinner|Soup|Broth", DISH, part_of=course)
+        declared(session, WorkUnitKind, "step")
+        session.add(WorkUnitKindNesting(inner_code="step", outer_code=DISH))
+        session.flush()
+        step = work_unit(session, "kitchen|Dinner|Soup|Stock", "step", part_of=dish)
+        names = []
+        for unit in (menu, course, dish, step):
+            start.work_unit_id = unit.id
+            session.flush()
+            names += _names(session, held.thread)
+
+        assert names == [
+            "Dinner",
+            "Soup · Dinner",
+            "Broth · Soup · Dinner",
+            "Stock · Broth · Dinner",
+        ]
+
+    def test_the_first_piece_of_work_it_carried_out(
+        self, session: DbSession, held: Record
+    ) -> None:
+        """By when each Launch started, whichever was held first, one that
+        carried out none passed over."""
+        menu = work_unit(session, "kitchen|Dinner")
+        for minutes, title in ((30, "Stew"), (20, "Soup")):
+            transcripts.launch(
+                session,
+                held.thread,
+                started_at=STARTED + timedelta(minutes=minutes),
+                work_unit_id=work_unit(
+                    session, f"kitchen|Dinner|{title}", COURSE, part_of=menu
+                ).id,
+            )
+
+        assert _names(session, held.thread) == ["Soup · Dinner"]
+
+    @pytest.mark.usefixtures("person")
+    def test_with_no_such_work_its_pilot_sessions_name(
+        self, session: DbSession, held: Record, container: ServiceContainer
+    ) -> None:
+        """The Session's that ran its first Launch of Pilot's."""
+        camp = Camp(container, session)
+        worker = camp.worker()
+        for minutes, run in ((1, None), (2, worker), (3, held.chat)):
+            transcripts.launch(
+                session,
+                held.loose,
+                started_at=STARTED + timedelta(minutes=minutes),
+                session_id=None if run is None else run.id,
+            )
+
+        assert _names(session, held.thread, held.loose) == [
+            "Work",
+            f"#{camp.line(worker).seq} Building the camp",
+        ]
+
+    def test_with_neither_it_is_a_main_thread(
+        self, session: DbSession, held: Record
+    ) -> None:
+        transcripts.launch(session, held.loose)
+
+        assert _names(session, held.loose) == ["Main thread"]
+
+    def test_a_sub_agent_keeps_its_type_and_its_task(
+        self, session: DbSession, held: Record
+    ) -> None:
+        labelled(session, held)
+        held.sub_agent.description = "Find the scaling code"
+        session.flush()
+        named_whole = _names(session, held.sub_agent)
+        held.sub_agent.agent_type = held.sub_agent.description = None
+        session.flush()
+
+        assert named_whole == ["Explore · Find the scaling code"]
+        assert _names(session, held.sub_agent) == ["Sub-agent"]
+
+
+def _launched(session: DbSession, held: Record) -> Launch:
+    """The Launch of the record's thread."""
+    return session.scalars(
+        select(Launch).where(Launch.transcript_id == held.thread.id)
+    ).one()
 
 
 class TestPilotsAttributes:
@@ -592,7 +702,7 @@ class TestTime:
 
     def test_the_local_times_lines_name_the_zone(self) -> None:
         dimensions = {
-            dimension.key: dimension for dimension in own_dimensions("Asia/Tokyo")
+            dimension.key: dimension for dimension in own_dimensions("Asia/Tokyo", 0)
         }
 
         for key in ("day", "weekday", "hod"):

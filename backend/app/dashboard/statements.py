@@ -59,6 +59,7 @@ from app.dashboard.statements_charts import Read
 from app.dashboard.statements_items import ItemsLayer
 from app.dashboard.statements_rows import (
     LENGTH,
+    Columns,
     Items,
     Marked,
     Scan,
@@ -66,6 +67,7 @@ from app.dashboard.statements_rows import (
     _in_window,
     _threaded,
     _within,
+    with_names,
 )
 from app.models import Call, Launch
 
@@ -422,27 +424,38 @@ class _Builder(ItemsLayer):
         if "v" in rows.c:
             grouped.append(func.sum(rows.c.v).label("v"))
         statement = select(*grouped).group_by(rows.c.k)
-        if search is not None:
-            words: ColumnElement[str] = cast(rows.c.k, Text)
-            if "name" in rows.c:
-                words = func.concat(func.max(rows.c.name), " ", words)
-            statement = statement.having(
-                func.strpos(func.lower(words), search.casefold()) > 0
+        names = {"name": (dimension, "k")}
+
+        def order(of: Columns) -> list[ColumnElement[Any]]:
+            placed = of.k.asc().nulls_last()
+            if dimension.group == "time":
+                return [placed]
+            costly = [of.v.desc().nulls_last()] if "v" in of else []
+            return [*costly, of.n.desc(), placed]
+
+        if search is None:
+            values = statement.subquery("v")
+        else:
+            # Searched by their names, each value is named before the search
+            # keeps it; else only the values answered are.
+            searched = with_names(statement, names).subquery("s")
+            names = {}
+            words: ColumnElement[str] = cast(searched.c.k, Text)
+            if "name" in searched.c:
+                words = func.concat(searched.c.name, " ", words)
+            values = (
+                select(*searched.c)
+                .where(func.strpos(func.lower(words), search.casefold()) > 0)
+                .subquery("v")
             )
-        values = statement.subquery("v")
-        order: list[Any] = (
-            [values.c.k.asc().nulls_last()]
-            if dimension.group == "time"
-            else [
-                *([values.c.v.desc().nulls_last()] if "v" in values.c else []),
-                values.c.n.desc(),
-                values.c.k.asc().nulls_last(),
-            ]
-        )
         return self.read(
-            select(*values.c, func.count().over().label("total"))
-            .order_by(*order)
-            .limit(most)
+            with_names(
+                select(*values.c, func.count().over().label("total"))
+                .order_by(*order(values.c))
+                .limit(most),
+                names,
+                order,
+            )
         )
 
 

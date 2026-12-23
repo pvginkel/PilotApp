@@ -46,6 +46,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -53,11 +54,12 @@ from sqlalchemy.orm import Session
 
 from app.dashboard.address import AddressService, View
 from app.dashboard.cap import Cut, within
+from app.dashboard.catalogue import Catalogue
 from app.dashboard.counts import CountsService, Values
-from app.dashboard.dimensions_record import conversation_name
 from app.dashboard.lanes import LanesService
 from app.dashboard.planner import fixed
 from app.dashboard.planner import window as window_of
+from app.dashboard.reading import READER
 from app.dashboard.refusal import Fault, listed, nearest, refused
 from app.dashboard.rows import RowsService
 from app.dashboard.series import SeriesService
@@ -85,7 +87,7 @@ from app.dashboard.words_view import (
     few,
     in_words,
 )
-from app.models import Call, Transcript, Turn
+from app.models import Call, Turn
 from app.services.walk_service import latest_walk_end
 
 ROWS = 10
@@ -139,7 +141,7 @@ class WordsService:
             drawn = drawn_rows(self.rows_service.answer(view, now, every=True))
         told = asked(drawn.rows, view.catalogue, things, rows)
         conversations = (
-            self.conversations([row.key for _, row in told.rows])
+            self.conversations(view.catalogue, [row.key for _, row in told.rows])
             if _of_calls(state)
             else {}
         )
@@ -274,14 +276,21 @@ class WordsService:
         lasts = [one for one in (calls[1], turns[1]) if one is not None]
         return min(firsts, default=None), max(lasts, default=None)
 
-    def conversations(self, calls: Collection[Value]) -> dict[Value, Conversation]:
+    def conversations(
+        self, catalogue: Catalogue, calls: Collection[Value]
+    ) -> dict[Value, Conversation]:
         """The conversation of each Call among `calls`, by the Call's key."""
-        found = self.db.execute(
-            select(Call.id, Transcript.id, conversation_name(Transcript.__table__))
-            .join(Transcript, Transcript.id == Call.transcript_id)
+        naming = catalogue.dimension(READER).naming
+        assert naming is not None
+        key = Call.__table__.c.transcript_id
+        found: Sequence[Any] = self.db.execute(
+            select(key, naming(key), func.array_agg(Call.id))
             .where(Call.id.in_([call for call in calls if call is not None]))
+            .group_by(key)
         ).all()
-        return {row[0]: Conversation(row[1], row[2]) for row in found}
+        return {
+            call: Conversation(key, name) for key, name, held in found for call in held
+        }
 
 
 def capped(

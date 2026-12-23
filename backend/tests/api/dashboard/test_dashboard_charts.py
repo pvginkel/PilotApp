@@ -100,7 +100,7 @@ class TestGetSeries:
         assert items["dots"][0] == {
             "point": 0,
             "key": str(worked.thread.id),
-            "label": "Main thread",
+            "label": "Work",
             "value": 1.75,
             "at": "2026-11-12T09:31:00Z",
             "focus": False,
