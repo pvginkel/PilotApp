@@ -12,11 +12,12 @@ self.addEventListener('fetch', (e) => {
     { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
 });
 
-// A push shows under its `tag`, replacing what stands there, alerting, with Pilot's logo (F94.1):
-// the server's JSON, `standing` the tags that may stand on the person's devices and `read_at` when
-// they were read, which the notification keeps. Before it shows, it closes every notification on
-// this device that is not on its list and was pushed before the list was read (`pushedBefore`); a
-// push whose payload had no room for the list closes nothing. Nothing is pushed only to close.
+// A push shows under its `tag`, replacing what stands there, alerting, with Pilot's logo, and the
+// tower's silhouette as its badge, what Android shows in the status bar (F94.1): the server's JSON,
+// `standing` the tags that may stand on the person's devices and `read_at` when they were read,
+// which the notification keeps. Before it shows, it closes every notification on this device that
+// is not on its list and was pushed before the list was read (`pushedBefore`); a push whose payload
+// had no room for the list closes nothing. Nothing is pushed only to close.
 // The pushes are taken one after another, the next waiting for this one, failed or not: a failure
 // is its own push event's.
 let taken = Promise.resolve();
@@ -34,7 +35,7 @@ async function show({ title, body, tag, url, read_at, standing }) {
     }
   }
   await self.registration.showNotification(title, {
-    body, tag, renotify: true, icon: '/icon-192.png', data: { url, read_at },
+    body, tag, renotify: true, icon: '/icon-192.png', badge: '/badge.png', data: { url, read_at },
   });
 }
 

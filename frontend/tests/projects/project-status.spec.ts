@@ -7,11 +7,14 @@
  * that glyph on its hover's tint while it asks, the pause glyph under the pointer before a pause
  * and the play glyph before a resume; the act pauses or resumes, the question dropped once the list
  * is read again, the focus back on the icon; Cancel, Esc and a press outside, on the desktop and
- * the phone, only dismiss it, the tab not opened; a pause while work runs is pausing until its turn
+ * the phone, only dismiss it, the tab not opened; on a touch screen, the phone's home and the side
+ * column alike, a tap acts only where its own point lies inside the icon, one beside it that
+ * Chromium hands the icon opening the project; a pause while work runs is pausing until its turn
  * ends; a work item started while paused is held until the resume; an archived project's icon is
  * its status alone.
  */
 
+import type { Locator, Page } from '@playwright/test';
 import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
@@ -40,6 +43,31 @@ async function running({ people, projects }: Fixtures) {
   await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
   const { id: environment } = await projects.environment(project, work);
   return { name, project, environment, work };
+}
+
+/** Hears the page's clicks from here on: what it returns answers whether the browser gave the last one to a status icon. */
+async function lastOnIcon(page: Page): Promise<() => Promise<boolean | null>> {
+  await page.evaluate(() => {
+    const heard = window as unknown as { clickOnIcon: boolean | null };
+    heard.clickOnIcon = null;
+    const onClick = (event: MouseEvent) => {
+      heard.clickOnIcon = (event.target as Element).closest('[data-testid="projects.tab.status-icon"]') !== null;
+    };
+    window.addEventListener('click', onClick, { capture: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { clickOnIcon: boolean | null }).clickOnIcon);
+}
+
+/** The points `by` pixels off the icon's box on each side, at its middle; a `by` below zero is inside it. */
+async function besideIcon(icon: Locator, by: number) {
+  const box = (await icon.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  return {
+    right: { x: box.x + box.width + by, y },
+    left: { x: box.x - by, y },
+    above: { x, y: box.y - by },
+    below: { x, y: box.y + box.height + by },
+  };
 }
 
 test.describe('A tab’s status icon', () => {
@@ -382,6 +410,39 @@ test.describe('A tab’s status icon on the phone', () => {
     expect((await projects.head(id)).status).toBe('idle');
   });
 
+  test('a tap a few pixels beside the icon, which the browser hands the icon, opens the project and asks nothing; one at its edge inside it asks', async ({
+    page,
+    people,
+    projects,
+    projectList,
+    shell,
+  }) => {
+    const me = await people.signIn();
+    const name = makeUnique('Beside');
+    const id = await projects.make({ name, members: [me.handle!] });
+    await shell.open('/');
+    await expect(shell.home).toBeVisible();
+    const icon = projectList.statusIcon(name).root;
+    const ask = projectList.pauseAsk;
+    const onIcon = await lastOnIcon(page);
+
+    for (const side of ['right', 'left', 'above', 'below'] as const) {
+      const at = (await besideIcon(icon, 3))[side];
+      await page.touchscreen.tap(at.x, at.y);
+      await expect(page, side).toHaveURL(projectAddress(id));
+      expect(await onIcon(), side).toBe(true);
+      await expect(ask.root).toHaveCount(0);
+      await page.goBack();
+      await expect(shell.home).toBeVisible();
+    }
+    expect((await projects.head(id)).status).toBe('idle');
+
+    const inside = (await besideIcon(icon, -2)).right;
+    await page.touchscreen.tap(inside.x, inside.y);
+    await expect(ask.yes).toHaveText('Pause');
+    await expect(page).toHaveURL('/');
+  });
+
   test('shows the status, not the next action’s glyph, under the hover a phone keeps after a tap', async ({ page, people, projects, projectList, shell }) => {
     const me = await people.signIn();
     const name = makeUnique('Sticky');
@@ -395,5 +456,47 @@ test.describe('A tab’s status icon on the phone', () => {
     await icon.root.hover();
     await expect(icon.rest).toBeVisible();
     await expect(icon.hover).toBeHidden();
+  });
+});
+
+test.describe('A tab’s status icon in the side column on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap at the icon asks; one a few pixels beside it opens the project; after it a click no pointer made, as a screen reader’s, asks, and so do a key and the mouse at the icon’s edge', async ({
+    page,
+    people,
+    projects,
+    projectList,
+  }) => {
+    const me = await people.signIn();
+    const shownId = await projects.make({ name: makeUnique('Shown'), members: [me.handle!] });
+    const name = makeUnique('Column');
+    const id = await projects.make({ name, members: [me.handle!] });
+    await projectList.open(shownId);
+    const icon = projectList.statusIcon(name).root;
+    const ask = projectList.pauseAsk;
+    const onIcon = await lastOnIcon(page);
+
+    await icon.tap();
+    await expect(ask.yes).toHaveText('Pause');
+    await expect(page).toHaveURL(projectAddress(shownId));
+    await ask.cancel.tap();
+    await expect(ask.root).toHaveCount(0);
+
+    const beside = (await besideIcon(icon, 3)).right;
+    await page.touchscreen.tap(beside.x, beside.y);
+    await expect(page).toHaveURL(projectAddress(id));
+    expect(await onIcon()).toBe(true);
+    await expect(ask.root).toHaveCount(0);
+
+    const edge = (await besideIcon(icon, -1)).right;
+    const click = () => icon.evaluate((element: HTMLElement) => element.click());
+    for (const press of [click, () => icon.press('Enter'), () => page.mouse.click(edge.x, edge.y)]) {
+      await press();
+      await expect(ask.yes).toHaveText('Pause');
+      await page.keyboard.press('Escape');
+      await expect(ask.root).toHaveCount(0);
+    }
+    expect((await projects.head(id)).status).toBe('idle');
   });
 });

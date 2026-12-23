@@ -1,12 +1,13 @@
 /**
- * A device's notifications (F94.1 to F94.3, F142; DB 642): the service worker
- * shows each push under its `tag`, alerting, with Pilot's logo, and before it shows closes every
- * notification on the device that is not on the push's list of what may stand and was pushed before
- * that list was read. A page of Pilot closes the same by what may stand as it reads it: when it
- * loads, when it comes back to the foreground and when it hears that what waits on its person
- * changed. Nothing closes for being shown. A notification from before decision 88, under a project's
- * id or `alarms`, carries no `read_at` and goes at the first check. Run in Chromium's full build with
- * the notifications permission granted, where a push shows.
+ * A device's notifications (F94.1 to F94.3, F142; DB 642): the service worker shows each push under
+ * its `tag`, alerting, with Pilot's logo and the tower's silhouette as its badge, which a phone's
+ * status bar shows and no desktop's Chromium draws, and before it shows closes every notification
+ * on the device that is not on the push's list of what may stand and was pushed before that list
+ * was read. A page of Pilot closes the same by what may stand as it reads it: when it loads, when
+ * it comes back to the foreground and when it hears that what waits on its person changed. Nothing
+ * closes for being shown. A notification from before decision 88, under a project's id or `alarms`,
+ * carries no `read_at` and goes at the first check. Run in Chromium's full build with the
+ * notifications permission granted, where a push shows.
  */
 
 import { randomUUID } from 'crypto';
@@ -43,7 +44,7 @@ test.describe("A device's notifications", () => {
       await shell.open('/profile');
     });
 
-    test('shows a push under its tag, alerting, with Pilot’s logo, keeping when its list was read', { tag: '@core' }, async ({ page, device }) => {
+    test('shows a push under its tag, alerting, with Pilot’s logo and the tower’s badge, keeping when its list was read', { tag: '@core' }, async ({ page, device }) => {
       const push = pushUnder(page, randomUUID());
 
       await device.deliver(push);
@@ -58,10 +59,32 @@ test.describe("A device's notifications", () => {
             renotify: true,
             silent: false,
             icon: new URL('/icon-192.png', page.url()).href,
+            badge: new URL('/badge.png', page.url()).href,
             url: push.url,
             read_at: EARLIER,
           },
         ]);
+    });
+
+    test('the badge a push names is served, 96 px square, the tower’s silhouette in its alpha', async ({ page, device }) => {
+      await device.deliver(pushUnder(page, randomUUID()));
+      const [{ badge }] = await device.notifications();
+
+      // The alpha is all a phone draws of it: the cab, the shaft and the foot opaque, nothing beside them.
+      const drawn = await page.evaluate(async (url) => {
+        const response = await fetch(url);
+        const image = await createImageBitmap(await response.blob());
+        const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        canvas.drawImage(image, 0, 0);
+        const alpha = (x: number, y: number) => canvas.getImageData(x, y, 1, 1).data[3];
+        return {
+          type: response.headers.get('content-type'),
+          size: [image.width, image.height],
+          tower: [alpha(48, 34), alpha(48, 64), alpha(28, 84)],
+          ground: [alpha(2, 2), alpha(93, 2), alpha(20, 64), alpha(76, 64), alpha(2, 93), alpha(93, 93)],
+        };
+      }, badge);
+      expect(drawn).toEqual({ type: 'image/png', size: [96, 96], tower: [255, 255, 255], ground: [0, 0, 0, 0, 0, 0] });
     });
 
     test('a second push under its tag replaces the first, alerting', async ({ page, device }) => {

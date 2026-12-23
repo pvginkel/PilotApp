@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">
+  <!-- A notification's badge, the icon Android shows in the status bar: the tower's silhouette, its
+       cab and its shaft filled, the antenna and the foot lines. Android draws a badge's alpha
+       alone, in the bar's colour. -->
+  <g fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2v4" fill="none"/>
+    <path d="M4 6h16l-2 5H6z"/>
+    <path d="M9.5 11h5v10h-5z"/>
+    <path d="M6 21h12" fill="none"/>
+  </g>
+</svg>

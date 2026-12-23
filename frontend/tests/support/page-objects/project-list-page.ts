@@ -62,11 +62,7 @@ export class ProjectListPage {
       .filter({ has: this.page.getByTestId('projects.tab.name').getByText(name, { exact: true }) });
   }
 
-  /**
-   * The name on the tab named `name`: where a touch that opens the project aims. The status icon
-   * stands before the name and takes a tap that lands within a few pixels of it, so a tap that
-   * opens the project aims at the name rather than at the tab's start.
-   */
+  /** The name on the tab named `name`: where a touch that opens the project aims, clear of the status icon before it. */
   tabName(name: string): Locator {
     return this.tab(name).getByTestId('projects.tab.name');
   }
