@@ -45,6 +45,7 @@ from app.utils.statement_cap import StatementCap
 
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
+from tests.conftest_infrastructure import pytest_configure as check_infrastructure
 from tests.support.detect_flakes import DetectFlakes
 from tests.support.environments import store_environment
 from tests.support.failed_tests import FailedTests, take_failed_tests_file
@@ -73,13 +74,16 @@ _STATEMENT_CAP = StatementCap()
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """The list of the tests that went red (tests/support/failed_tests.py),
-    where the run is asked for one: on the controller, which takes the variable
-    out of the environment before it starts a worker. And the detect-flakes
-    mode (tests/support/detect_flakes.py) in every run a session makes, on the
+    """The template's check that PostgreSQL answers, first: this hook takes the
+    place of conftest_infrastructure.py's of the same name. Then the list of the
+    tests that went red (tests/support/failed_tests.py), where the run is asked
+    for one: on the controller, which takes the variable out of the environment
+    before it starts a worker. And the detect-flakes mode
+    (tests/support/detect_flakes.py) in every run a session makes, on the
     controller and on each worker: where the test suite lock is taken, so never
     in CI, a run on one process included. A run of listed tests alone blocks it
     (tests/support/rerun_tests.py)."""
+    check_infrastructure(config)
     failed_tests_file = take_failed_tests_file()
     if failed_tests_file is not None:
         config.pluginmanager.register(FailedTests(failed_tests_file), "failed_tests")

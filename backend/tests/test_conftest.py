@@ -1,10 +1,11 @@
 """The suite's own fixtures in tests/conftest.py: `pool_guard` fails a test
 that leaves a nesting of the app's to it, and `statement_cap` one that leaves
-a statement of the app's over its bound; and the detect-flakes mode it
-registers in a session's run (tests/support/detect_flakes.py).
+a statement of the app's over its bound; the detect-flakes mode it registers in
+a session's run (tests/support/detect_flakes.py); and its hook's check that
+PostgreSQL answers.
 
-Each runs a test of its own on a pytester run inside this one, which takes
-the two fixtures as they are, on the guard and the cap this run's session
+Each test of the two fixtures runs one of its own on a pytester run inside this
+one, which takes them as they are, on the guard and the cap this run's session
 fixtures installed. The app's code that nests or sends is a module compiled
 as one of app/, none on disk, so that `backend_stack()` reads its frames as
 the app's, on an engine of the inner run's own: that run has no app."""
@@ -16,6 +17,7 @@ import pytest
 from flask import Flask
 
 from app.extensions import db
+from tests import conftest
 
 pytest_plugins = ["pytester"]
 
@@ -148,6 +150,24 @@ def run_one(
         return teardown
 
     return run
+
+
+class TestConfigure:
+    def test_ends_the_run_where_postgresql_does_not_answer(
+        self, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = pytester.parseconfig()
+        # Nothing serves port 1.
+        monkeypatch.setenv(
+            "TEST_DATABASE_ADMIN_URL", "postgresql+psycopg://ada@localhost:1/postgres"
+        )
+
+        with pytest.raises(
+            pytest.exit.Exception, match="^PostgreSQL is not reachable at "
+        ) as ended:
+            conftest.pytest_configure(config)
+
+        assert ended.value.returncode == 1
 
 
 class TestSuiteFixtures:
