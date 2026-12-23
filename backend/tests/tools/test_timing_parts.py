@@ -89,7 +89,7 @@ def test_every_part_reads_alike_twice_over_each_of_its_ranges(
     timing.conversation_id = written
     for range_ in part.ranges:
         state = timing.state(part, range_)
-        read = timing._reader(part, state if part.collector else timing.fixed(state))
+        read = timing._reader(part, timing.fixed(state))
 
         first = read()
 
