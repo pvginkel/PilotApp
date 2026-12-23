@@ -15,7 +15,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
-import { makeUnique } from '../support/helpers';
+import { NONE_LEFT } from '../support/dashboard-bounds';
+import { expectConsoleError, makeUnique } from '../support/helpers';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -147,6 +148,36 @@ test.describe('The drill path', () => {
     await expect(dashboard.labels).toHaveText([recipes]);
     await dashboard.row(recipes).click();
     await expect(dashboard.labels).toHaveText(['(No Errand)']);
+  });
+
+  test('a row of the last answer drills into nothing while the answer for the time shown has not come', async ({
+    page,
+    backendUrl,
+    people,
+    projects,
+    collection,
+    shell,
+    dashboard,
+    dashboardBounds,
+  }) => {
+    const { recipeBox, recipes, bikes, chip } = await tally(people, projects, collection);
+    const between = await betweenTheTurns(page, backendUrl, chip);
+    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await expect(dashboard.row(recipes)).toHaveAttribute('role', 'button');
+
+    // The read of the other time refused, the rows over all time stay drawn, where the recipe box opens its errand.
+    await expectConsoleError(page, /409/);
+    await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
+    await dashboard.go(dashboardAddress(`${between}&by=project&m=cost.sum&${chip}`));
+    await expect(dashboard.banner).toBeVisible();
+    await expect(dashboard.labels).toHaveText([bikes, recipes]);
+    await expect(dashboard.row(recipes)).not.toHaveAttribute('role', 'button');
+
+    await dashboardBounds.set({});
+    await dashboard.retry.click();
+    await expect(dashboard.row(recipes)).toHaveAttribute('role', 'button');
+    await dashboard.row(recipes).click();
+    await expect(dashboard.labels).toHaveText(['Project chat']);
   });
 
   test('a level opened cold is named by a lookup, in the path and on the tab', async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
