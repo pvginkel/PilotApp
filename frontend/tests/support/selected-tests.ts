@@ -4,12 +4,12 @@
  * file of the paths the phase changed, one a line from the repository's root, and
  * `DEV_NAMED_TESTS`, always set beside it, one of the tests the phase named.
  *
- * A selection is the union of four parts: the changed specs, the specs that read a changed file, the
- * named tests and the core, the tests that carry the CORE tag. A changed module, helper, page object
- * or setting adds nothing, since most of the suite runs through each. So a red that a selection does
- * not hold shows in the whole suite, which the run loop runs once a slice. The core is one test a
- * spec, its main path, over about two in three of the specs of the screens: not the tag of a test
- * that is slow or flakes.
+ * A selection is the union of four parts: the changed specs, the specs that read a changed file or
+ * import a value from a changed module of src/, the named tests and the core, the tests that carry
+ * the CORE tag. Any other changed module, a helper, a page object or a setting adds nothing, since
+ * most of the suite runs through each. So a red that a selection does not hold shows in the whole
+ * suite, which the run loop runs once a slice. The core is one test a spec, its main path, over
+ * about two in three of the specs of the screens: not the tag of a test that is slow or flakes.
  *
  * The run is else one like any other: the detect-flakes mode is on, `@slow` tests stay out, and the
  * reds are listed (listed-tests.ts). The two settings that only the command line has are the test
@@ -35,6 +35,9 @@ export const CORE = '@core';
 // The frontend, which the run is started in, from the repository's root.
 const FRONTEND = 'frontend/';
 
+// The app's modules, which the specs import by the alias `@/` too.
+const SOURCE_DIR = 'src/';
+
 /** The settings that the Playwright config takes. */
 interface SelectedTests {
   /** The selection alone, or undefined in a run that is no selection. */
@@ -46,7 +49,7 @@ interface SelectedTests {
 interface ReporterOptions {
   /** The specs among the changed paths, those that are gone too. */
   changedSpecs: string[];
-  /** The specs that read a changed file. */
+  /** The specs that read a changed file, or import a value from a changed module. */
   readers: string[];
   /** The named tests of this suite, as they were given. */
   named: string[];
@@ -80,17 +83,40 @@ function isShared(path: string): boolean {
 /**
  * The specs that read one of these files, found by its name in their source: a text that is the
  * file's name, or that name with folders above it. A spec that lists folders also reads each file
- * below one it names.
+ * below one it names. And those that import a value from one, a module of src/, whose rules such a
+ * spec tests with no screen between.
  */
 function readersOf(paths: string[]): string[] {
   const specs = readdirSync(TEST_DIR, { recursive: true, encoding: 'utf8' })
     .filter(file => file.endsWith('.spec.ts'))
     .map(file => `${TEST_DIR}${file}`);
+  const modules = new Set(paths.filter(path => path.startsWith(FRONTEND + SOURCE_DIR)).map(moduleOf));
   return specs.filter(spec => {
     const source = readFileSync(spec, 'utf8');
     const lists = source.includes('readdir');
-    return paths.some(path => namesPath(source, path) || (lists && foldersOf(path).some(each => namesPath(source, each))));
+    return (
+      paths.some(path => namesPath(source, path) || (lists && foldersOf(path).some(each => namesPath(source, each)))) ||
+      (modules.size > 0 && valueImportsOf(spec, source).some(module => modules.has(module)))
+    );
   });
+}
+
+/** A module's path as an import of it resolves: from the repository's root, with no extension or index. */
+function moduleOf(path: string): string {
+  return path.replace(/\.tsx?$/, '').replace(/\/index$/, '');
+}
+
+// An import's names and the module they come from. `import type`, and braces that hold types alone,
+// bring no value.
+const IMPORT = /^import (?!type )([^'"]*?) from (['"])(.+?)\2/gm;
+const TYPES_ALONE = /^\{(?:\s*type [^,}]+,?)+\s*\}$/;
+
+/** The modules a spec imports a value from, by the source's alias or by a relative path. */
+function valueImportsOf(spec: string, source: string): string[] {
+  return [...source.matchAll(IMPORT)]
+    .filter(([, names]) => !TYPES_ALONE.test(names))
+    .map(([, , , from]) => (from.startsWith('@/') ? SOURCE_DIR + from.slice(2) : posix.join(posix.dirname(spec), from)))
+    .map(path => moduleOf(FRONTEND + path));
 }
 
 function foldersOf(path: string): string[] {

@@ -1,7 +1,8 @@
 /**
  * The selection a gate runs (tests/support/selected-tests.ts): where DEV_CHANGED_FILES names the
- * changed paths, a run executes the changed specs, the specs that read a changed file, the tests
- * DEV_NAMED_TESTS names and the core, and no other. Pinned on nested runs of invented tests
+ * changed paths, a run executes the changed specs, the specs that read a changed file or import a
+ * value from a changed module, the tests DEV_NAMED_TESTS names and the core, and no other. Pinned on
+ * nested runs of invented tests
  * (tests/support/nested-runs.ts), and on the suite's own specs by runs that only name what they
  * would execute.
  */
@@ -167,6 +168,35 @@ test.describe('A selection', () => {
     expect(tree.listed()).toEqual([]);
   });
 
+  test('takes a spec that imports a value from a changed module, and none that imports a type alone', () => {
+    tree.write('tsconfig.json', '{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./src/*"] } } }');
+    tree.write('src/lib/rules.ts', 'export interface Rule {}\n\nexport const RULE: Rule = {};\n');
+    tree.write('src/lib/other-rules.ts', 'export const RULE = {};\n');
+    const IMPORTS = {
+      'by-alias': "import {\n  RULE,\n  type Rule,\n} from '@/lib/rules';",
+      'by-path': "import { RULE } from '../../src/lib/rules';",
+      'a-type': "import type { Rule } from '@/lib/rules';",
+      'types-alone': "import { type Rule, type Rule as Same } from '../../src/lib/rules';",
+      'another-module': "import { RULE } from '@/lib/other-rules';",
+    };
+    for (const [name, line] of Object.entries(IMPORTS)) {
+      tree.write(
+        `tests/shell/${name}.spec.ts`,
+        `${line}\nimport { test } from ${PLAYWRIGHT_MODULE};\n\ntest('holds', () => {});\n`
+      );
+    }
+
+    const nested = select(['frontend/src/lib/rules.ts'], []);
+
+    expect(nested.status, nested.output).toBe(0);
+    expect(Object.keys(nested.executed).sort()).toEqual([
+      'tests/shell/by-alias.spec.ts › holds',
+      'tests/shell/by-path.spec.ts › holds',
+      THE_CORE,
+    ]);
+    expect(nested.output).toContain('specs that read a changed file 2, named tests 0, core 1.');
+  });
+
   for (const { printed, args, env, times } of [
     { printed: 'a run', args: ['names'], env: {}, times: 1 },
     { printed: 'a run that only names them', args: ['names', '--list'], env: {}, times: 1 },
@@ -254,8 +284,9 @@ test.describe('A selection', () => {
     { path: 'backend/dashboard-states/states.json', spec: 'dashboard/state.spec.ts' },
     { path: 'frontend/nginx.conf', spec: 'infrastructure/nginx.spec.ts' },
     { path: 'frontend/public/new-icon.svg', spec: 'infrastructure/nginx.spec.ts' },
+    { path: 'frontend/src/lib/dashboard/sorts.ts', spec: 'dashboard/measure-rules.spec.ts' },
   ]) {
-    test(`takes the suite’s spec that reads ${path}`, () => {
+    test(`takes the suite’s spec that rests on ${path}`, () => {
       const tests = specsOfTheSuite([path]).filter(each => each === spec);
 
       // More than the one test that a spec may have in the core.
