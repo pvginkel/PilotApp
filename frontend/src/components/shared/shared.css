@@ -160,7 +160,8 @@
 
   /* ---- Switches: Auto pilot, the alarms ------------------------------------------------- */
 
-  /* A button of role switch, its knob moving right when it is on (aria-checked). */
+  /* A button of role switch, its knob moving right when it is on (aria-checked), and a menu's row
+     that is one, its track at the row's end (menu.tsx). */
   .switch {
     display: inline-flex;
     align-items: baseline;
@@ -174,7 +175,7 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .switch .track {
+  :is(.switch, .menu-switch) .track {
     position: relative;
     top: 1px;
     align-self: center;
@@ -184,7 +185,7 @@
     background: hsl(var(--muted-foreground) / 0.35);
     transition: background-color 0.15s;
   }
-  .switch .knob {
+  :is(.switch, .menu-switch) .knob {
     position: absolute;
     top: 2px;
     left: 2px;
@@ -195,8 +196,8 @@
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
     transition: transform 0.15s;
   }
-  .switch[aria-checked="true"] .track { background: hsl(var(--primary)); }
-  .switch[aria-checked="true"] .knob { transform: translateX(14px); }
+  :is(.switch, .menu-switch)[aria-checked="true"] .track { background: hsl(var(--primary)); }
+  :is(.switch, .menu-switch)[aria-checked="true"] .knob { transform: translateX(14px); }
   .switch:disabled { opacity: 0.55; cursor: default; }
   .switch:focus-visible { outline: none; }
   .switch:focus-visible .track { box-shadow: 0 0 0 2px hsl(var(--ring)); }
@@ -422,6 +423,7 @@
   }
   .menu-item:hover { background: hsl(var(--accent)); }
   .menu-item .icon { position: relative; top: calc(0.5em - 0.5cap); color: hsl(var(--muted-foreground)); }
+  .menu-switch-name { flex: 1; }
 
   /* ---- The time a running work item still takes (eta-badge.tsx; PilotAppSpecs design/mockup
      style.css, "The ETA, a badge") ----------------------------------------------------------- */

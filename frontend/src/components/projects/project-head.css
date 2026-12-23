@@ -179,12 +179,16 @@
   .phone-head { height: var(--head); min-height: 0; padding: 12px 12px 11px 8px; gap: 10px; }
   .phone-head .grow { margin-right: -10px; }
   .phone-head .members { flex: none; }
-  .phone-head .switch, .phone-head .chip { align-self: center; }
+  .phone-head .chip { align-self: center; }
   /* The Archived and Finished chips show their icon alone, their word left to the tooltip and a
      screen reader, so that an archived head with three members and the notes' button holds one
      line at 390px. */
   .phone-head .chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .phone-head .head-icon + .head-icon { margin-left: -10px; }
+  /* The warning triangle, a button in the switch's place, its words in a popover under it. */
+  .warning-button > .icon { color: hsl(var(--warning-text)); }
+  .warning-pop { width: max-content; max-width: min(320px, calc(100vw / var(--zoom) - 24px)); font-size: var(--text-sm); }
+  .warning-pop > .popover-body { padding: 8px 12px; }
   /* The second circle is the count of the rest, where there are more than two. */
   .phone-head .members .rest { font-size: 12.5px; letter-spacing: -0.02em; }
   /* The notes' popover stands under its button at its right edge, 40px in from the page's (the menu's

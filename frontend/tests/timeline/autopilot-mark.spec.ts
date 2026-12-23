@@ -8,7 +8,7 @@
  * pilot too, or of an item closed unanswered, carries none.
  */
 
-import type { Locator } from '@playwright/test';
+import { expectAutopilotIcon } from '../support/autopilot-icon';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
@@ -23,24 +23,6 @@ const document = (...becauses: string[]) =>
   );
 const words = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' ');
 const long = (...becauses: string[]) => `${words}\n\n${document(...becauses)}`;
-
-/** The mark's icon: Pilot's mark, masked by a cut-out its own mask defines, and the filled bolt. */
-async function expectTheIcon(mark: Locator) {
-  const svg = mark.locator('svg');
-  await expect(svg).toHaveCount(1);
-  expect(
-    await svg.evaluate((element) => {
-      const masked = element.querySelector('g[mask]')!;
-      const id = /^url\(#(.+)\)$/.exec(masked.getAttribute('mask')!)![1];
-      return {
-        masks: element.ownerDocument.querySelectorAll(`mask[id="${id}"]`).length,
-        inside: element.querySelector(`mask[id="${id}"]`) !== null,
-        paths: masked.querySelectorAll('path').length,
-        bolt: element.querySelector(':scope > path')!.getAttribute('fill'),
-      };
-    }),
-  ).toEqual({ masks: 1, inside: true, paths: 3, bolt: 'currentColor' });
-}
 
 test.describe('The auto pilot mark', () => {
   test('stands in a confirmation card’s head after the time and its dot, before the why-label, in the time’s grey', async ({
@@ -63,7 +45,7 @@ test.describe('The auto pilot mark', () => {
       const mark = item.autopilotMark;
       await expect(mark).toBeVisible();
       await expect(mark).toHaveAttribute('title', HANDLES_THIS);
-      await expectTheIcon(mark);
+      await expectAutopilotIcon(mark);
       const style = await mark.evaluate((element) => {
         const { cursor, color } = getComputedStyle(element);
         const icon = element.querySelector('svg')!.getBoundingClientRect();
@@ -102,7 +84,7 @@ test.describe('The auto pilot mark', () => {
     const marked = item.blockAt('C1');
     await expect(marked.autopilotMark).toBeVisible();
     await expect(marked.autopilotMark).toHaveAttribute('title', HANDLES_THIS);
-    await expectTheIcon(marked.autopilotMark);
+    await expectAutopilotIcon(marked.autopilotMark);
     const [kind, mark] = await Promise.all([marked.kind, marked.autopilotMark].map(async (part) => (await part.boundingBox())!));
     expect(mark.x).toBeGreaterThan(kind.x + kind.width);
     expect(mark.x - (kind.x + kind.width)).toBeLessThan(12);
@@ -128,7 +110,7 @@ test.describe('The auto pilot mark', () => {
     await expect(card.autopilotChip).toHaveText('2 auto pilot may take');
     await expect(card.autopilotChip).toHaveAttribute('title', HANDLES_THESE);
     await expect(card.autopilotChip).toHaveClass(/\bchip\b/);
-    await expectTheIcon(card.autopilotChip);
+    await expectAutopilotIcon(card.autopilotChip);
     expect(await card.autopilotChip.evaluate((element) => getComputedStyle(element).cursor)).toBe('help');
     expect(await card.autopilotChip.evaluate((element) => element.previousElementSibling?.getAttribute('data-testid'))).toBe(
       'timeline.item.count',

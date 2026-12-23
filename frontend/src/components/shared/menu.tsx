@@ -3,7 +3,7 @@
  * and ↑ moving it over its items, and gives it back as it closes, where the focus is lost then, to
  * what had it as it opened: Esc's close puts it back on the button the menu came from. One that
  * drops from its button (`Menu`) closes on a press outside it, on Esc, and when one of its items is
- * chosen.
+ * chosen; a switch in it turns with it open.
  */
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -120,6 +120,41 @@ export function MenuItem({ icon: Icon, onSelect, testId, children }: MenuItemPro
     >
       <Icon className="icon" aria-hidden="true" />
       {children}
+    </button>
+  );
+}
+
+interface MenuSwitchProps {
+  icon: ReactNode;
+  on: boolean;
+  /** A press is on its way: another does nothing. */
+  pending: boolean;
+  title: string;
+  /** The row's press, which leaves the menu open unless it calls `close`. */
+  onPress: (close: () => void) => void;
+  testId: string;
+  children: ReactNode;
+}
+
+/** A row that turns something on or off, its switch at the row's end. */
+export function MenuSwitch({ icon, on, pending, title, onPress, testId, children }: MenuSwitchProps) {
+  const close = useContext(CloseMenu);
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      className="menu-item menu-switch"
+      aria-checked={on}
+      aria-disabled={pending || undefined}
+      title={title}
+      onClick={() => onPress(close)}
+      data-testid={testId}
+    >
+      {icon}
+      <span className="menu-switch-name">{children}</span>
+      <span className="track">
+        <span className="knob" />
+      </span>
     </button>
   );
 }

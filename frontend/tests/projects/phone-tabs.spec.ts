@@ -94,7 +94,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     await expect(phoneTabs.tabs).toHaveText(['Timeline', 'Chat', 'Plan', 'Documents']);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     for (const key of ['chat', 'plan', 'documents'] as const) await expect(phoneTabs.tab(key)).toHaveAttribute('aria-selected', 'false');
-    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.autopilot', 'project.donut', 'project.menu.button']);
+    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.donut', 'project.menu.button']);
 
     const bar = await boxOf(phoneTabs.root);
     expect(bar.x).toBe(0);

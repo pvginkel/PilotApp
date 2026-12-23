@@ -750,7 +750,7 @@ test.describe('On a phone', () => {
     const draft = await projects.make({ name: makeUnique('Draft'), state: 'draft', members: [me.handle!] });
     await projectHead.open(id);
 
-    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.autopilot', 'project.donut', 'project.notes.button', 'project.menu.button']);
+    expect(await projectHead.controls()).toEqual(['shell.home-button', 'project.donut', 'project.notes.button', 'project.menu.button']);
     await projectHead.menuButton.tap();
     await expect(projectHead.menuItems.first()).toBeVisible();
     await expect(projectHead.menuItems.filter({ hasText: /handbook/i })).toHaveCount(0);
