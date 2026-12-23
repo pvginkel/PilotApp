@@ -20,8 +20,9 @@ reading confirmed the wall and there is quota again. The first fresh reading
 after the end, none through it confirming the wall, decides the wall missed:
 no nudge is owed, and the failed end it is follows then
 (`SessionStartService`). A stale one never does, since its figures can be older
-than the turn's end. Of the readings, `id` gives the order in which they were
-received.
+than the turn's end, and one that carries no figures, recorded for the usage
+endpoint's answer alone, is passed over, as if it had not come. Of the readings,
+`id` gives the order in which they were received.
 
 There is quota again when no window of the latest reading is at or over 1, a
 stale reading's window counting as reset a minute past its `resets_at`
@@ -41,7 +42,7 @@ from app.models import UsageReading, WindowShare
 from app.models.reference import RecordKind, UsageWindow
 from app.services.session_record_service import read_records
 from app.services.usage_halts import LIFT_AFTER, WALL
-from app.services.usage_service import Usage, latest, recorded
+from app.services.usage_service import Usage, carries_figures, latest, recorded
 
 REJECTED = "rejected"
 """A window's `status` once Claude refuses its calls."""
@@ -124,16 +125,25 @@ class Verdict(StrEnum):
 
 def verdict(db: Session, at: datetime) -> Verdict:
     """What the readings say of the wall a turn ended at `at`: the reading at
-    `at` and those after it, through the first fresh one."""
+    `at` and those after it, through the first fresh one, each one that carries
+    figures."""
     end = (
-        select(func.max(UsageReading.id))
-        .where(UsageReading.received_at <= at)
+        select(UsageReading.id)
+        .where(UsageReading.received_at <= at, carries_figures())
+        .order_by(UsageReading.id.desc())
+        .limit(1)
         .scalar_subquery()
     )
     after = aliased(UsageReading)
     first_fresh = (
-        select(func.min(after.id))
-        .where(after.id > func.coalesce(end, 0), after.stale.is_(False))
+        select(after.id)
+        .where(
+            after.id > func.coalesce(end, 0),
+            after.stale.is_(False),
+            carries_figures(after),
+        )
+        .order_by(after.id)
+        .limit(1)
         .scalar_subquery()
     )
     # One statement for both: a reading received by `at` that commits between

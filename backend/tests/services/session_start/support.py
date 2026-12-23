@@ -567,12 +567,15 @@ def _release(starts: SessionStartService) -> None:
 
 
 def _usage(
-    db: DbSession, *, week: float, five_hour: float | None, stale: bool = False
+    db: DbSession, *, week: float | None, five_hour: float | None, stale: bool = False
 ) -> None:
     """A Usage Reading recorded now with these shares, fresh unless `stale`,
-    None leaving the five-hour window out."""
+    None leaving a window out; with neither, one recorded for the usage
+    endpoint's answer alone."""
     now = datetime.now(UTC)
-    reading = UsageReading(taken_at=now, received_at=now, stale=stale)
+    reading = UsageReading(
+        taken_at=now, received_at=now, stale=stale, answer={"note": "Heron"}
+    )
     db.add(reading)
     db.flush()
     db.add_all(

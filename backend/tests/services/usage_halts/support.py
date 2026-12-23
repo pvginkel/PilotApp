@@ -60,13 +60,16 @@ def _record(
     received_at: datetime = RECEIVED_AT,
     week_resets_at: datetime = WEEK_RESETS_AT,
     five_hour_resets_at: datetime = FIVE_HOUR_RESETS_AT,
+    answer: dict[str, Any] | None = None,
 ) -> UsageReading:
     """A Usage Reading recorded at `received_at`, taken a minute before, with a
-    Window Share for each window given a share."""
+    Window Share for each window given a share, and the usage endpoint's
+    `answer`; with neither window, one recorded for its answer alone."""
     reading = UsageReading(
         taken_at=received_at - timedelta(minutes=1),
         received_at=received_at,
         stale=stale,
+        answer=answer,
     )
     db.add(reading)
     db.flush()

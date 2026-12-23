@@ -94,6 +94,7 @@ class TestFakeController:
             "drop-streams",
             "usage",
             "usage-stale",
+            "usage-unreadable",
             "controller-restarted",
             "reset",
         ],

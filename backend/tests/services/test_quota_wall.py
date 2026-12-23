@@ -240,8 +240,13 @@ def _reading(
 ) -> None:
     """A Usage Reading received at `received_at` with these shares, None
     leaving a window out, each window's reset at `resets_at`, a day after it by
-    default."""
-    reading = UsageReading(taken_at=received_at, received_at=received_at, stale=stale)
+    default; with neither, one recorded for the usage endpoint's answer alone."""
+    reading = UsageReading(
+        taken_at=received_at,
+        received_at=received_at,
+        stale=stale,
+        answer={"note": "Heron"},
+    )
     db.add(reading)
     db.flush()
     db.add_all(
@@ -385,6 +390,41 @@ class TestVerdict:
 
         assert verdict(session, AT) == says
 
+    @pytest.mark.parametrize(
+        ("readings", "says"),
+        [
+            ([(-2, 1.0, 0.4), (-1, None, None)], CONFIRMED),
+            ([(-1, 0.95, 0.4), (1, None, None)], UNDECIDED),
+            ([(-1, 0.95, None), (1, None, None)], UNDECIDED),
+            ([(1, None, None)], UNDECIDED),
+            ([(-1, 0.95, 0.4), (1, None, None), (2, 0.96, 0.4)], MISSED),
+            ([(-1, 0.95, 0.4), (1, None, None), (2, 1.0, 0.4)], CONFIRMED),
+            ([(-2, 0.95, 0.4), (-1, None, None), (1, 0.02, 0.4)], CONFIRMED),
+            ([(-2, 0.95, 0.4), (-1, None, None), (1, 0.96, 0.4)], MISSED),
+        ],
+        ids=[
+            "at the end, the one before it at the wall",
+            "after the end",
+            "after the end, no five-hour window before it",
+            "after the end, none before it",
+            "after the end, then one that misses it",
+            "after the end, then one at the wall",
+            "at the end, then a drop since the one before it",
+            "at the end, then no drop",
+        ],
+    )
+    def test_a_reading_without_figures_counts_not(
+        self,
+        session: DbSession,
+        readings: list[tuple[int, float | None, float | None]],
+        says: Verdict,
+    ) -> None:
+        """A fresh one: the usage endpoint answered with neither window."""
+        for minutes, week, five_hour in readings:
+            _reading(session, AT + minutes * MINUTE, week=week, five_hour=five_hour)
+
+        assert verdict(session, AT) == says
+
     def test_a_drop_after_the_deciding_reading_counts_not(
         self, session: DbSession
     ) -> None:
@@ -411,6 +451,15 @@ class TestQuotaBack:
         _reading(session, now, week=week, five_hour=five_hour)
 
         assert quota_back(session) is back
+
+    def test_a_reading_without_figures_brings_none_back(
+        self, session: DbSession
+    ) -> None:
+        now = datetime.now(UTC)
+        _reading(session, now - MINUTE, week=1.0)
+        _reading(session, now, week=None, five_hour=None)
+
+        assert not quota_back(session)
 
     @pytest.mark.parametrize(
         ("reset_ago", "back"),

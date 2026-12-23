@@ -68,6 +68,7 @@ class StateLayer:
     _creates_settle_to: EnvironmentStatus | None
     _last_pod_started_at: datetime
     _usage: dict[str, Any]
+    _last_answered_at: datetime
     _window_resets: dict[str, str]
     calls: list[str]
     _endpoints: dict[str, Callable[..., Response]]
@@ -310,12 +311,22 @@ class StateLayer:
             subscriber.frames.append(frame)
         self._changed.notify_all()
 
+    def _answered_at(self, given: datetime | None) -> datetime:
+        """When the poll's answer was taken, in the controller's whole seconds:
+        at `given`, else now, later than the answer before it, so that two
+        polls within one second are two readings."""
+        if given is not None:
+            taken = given.astimezone(UTC).replace(microsecond=0)
+        else:
+            now = datetime.now(UTC).replace(microsecond=0)
+            taken = max(now, self._last_answered_at + timedelta(seconds=1))
+        self._last_answered_at = taken
+        return taken
+
     def _set_usage(self, reading: dict[str, Any]) -> None:
-        """Hold the reading; each subscriber's slot takes it when anything but
-        its `takenAt` changed."""
-        before, self._usage = self._usage, reading
-        if {**before, "takenAt": None} == {**reading, "takenAt": None}:
-            return
+        """Hold the poll's reading; each subscriber's slot takes it, whatever
+        it changes."""
+        self._usage = reading
         frame = self._usage_frame()
         for subscriber in self._subscribers:
             subscriber.usage = frame

@@ -392,6 +392,36 @@ class TestQuotaWeekService:
 
         assert _weeks(session) == [WEEK_44, (STARTS_AT, ENDS_AT)]
 
+    def test_a_reading_without_figures_hides_no_reset_before_it(
+        self, container: ServiceContainer, usage: UsageService, session: DbSession
+    ) -> None:
+        """One that the other process of a roll recorded before this one
+        followed the reset."""
+        service = QuotaWeekService(
+            container=container, usage_service=UsageService(container=container)
+        )
+        other = UsageService(container=container)
+        other.receive(_reading(ENDS_AT + WEEK, taken_at=ENDS_AT))
+        other.receive(
+            ControllerUsageReading.model_validate(
+                {
+                    "takenAt": None,
+                    "stale": True,
+                    "staleReason": "endpoint-error",
+                    "windows": [],
+                    "answer": {"note": "Heron"},
+                }
+            )
+        )
+
+        service.follow_latest()
+
+        assert _weeks(session) == [
+            WEEK_44,
+            (STARTS_AT, ENDS_AT),
+            (ENDS_AT, ENDS_AT + WEEK),
+        ]
+
     def test_a_reading_whose_reset_is_before_the_running_week_leaves_the_weeks(
         self, usage: UsageService, session: DbSession
     ) -> None:

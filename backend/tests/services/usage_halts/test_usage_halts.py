@@ -75,7 +75,7 @@ class TestHolding:
 
     @pytest.mark.parametrize(
         ("week", "five_hour", "holding"),
-        [(None, 0.8, (FIVE_HOUR,)), (0.95, None, (WEEK,)), (None, None, ())],
+        [(None, 0.8, (FIVE_HOUR,)), (0.95, None, (WEEK,))],
     )
     def test_a_window_the_reading_leaves_out_holds_no_halt(
         self,

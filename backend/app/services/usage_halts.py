@@ -1,6 +1,7 @@
 """The usage halts, the week's and the five-hour's, decided from the latest
 Usage Reading and never stored (design 4 §6, *The halts*; F135.1, F135.4,
-F135.8; DB 266).
+F135.8; DB 266). A reading here is one that carries figures: one recorded for
+the usage endpoint's answer alone is passed over, as if it had not come.
 
 The week's halt holds while the latest reading's `seven_day` share is at or
 over the first limit and no Quota Overrule holds; the five-hour halt while its
@@ -58,7 +59,14 @@ from app.models import Session as AgentSession
 from app.models.reference import OverruleKind, SessionState, UsageWindow
 from app.services.start_gate import WORK_KIND
 from app.services.supervisor import Supervisor
-from app.services.usage_service import Usage, UsageService, latest, recorded
+from app.services.usage_service import (
+    Usage,
+    UsageService,
+    carries_figures,
+    latest,
+    latest_reading,
+    recorded,
+)
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -223,9 +231,10 @@ class UsageHalts:
         week's offer, and its setting."""
         # Each read up to the latest as this one reads it: a reading recorded
         # between two statements is the next decision's.
-        reading_id = db.scalar(select(func.max(UsageReading.id)))
-        if reading_id is None:
+        reading = latest_reading(db)
+        if reading is None:
             return []
+        reading_id = reading.id
         usage = recorded(db, reading_id)
         overruled = overrule(db) is not None
         return [
@@ -308,9 +317,9 @@ class UsageHalts:
         over the target, its stale week a minute past its reset, or, received
         since the overrule was made, its week share lower than the reading
         before's (DB 274)."""
-        reading = db.scalars(
-            select(UsageReading).order_by(UsageReading.id.desc()).limit(1)
-        ).one()
+        reading = latest_reading(db)
+        # `holding` was made while a reading held the week's halt.
+        assert reading is not None
         figure = recorded(db, reading.id).windows.get(UsageWindow.SEVEN_DAY)
         if figure is None:
             return False
@@ -388,8 +397,10 @@ class UsageHalts:
         else:
             through = 0
             at_end = (
-                select(func.max(UsageReading.id))
-                .where(UsageReading.received_at <= ended_at)
+                select(UsageReading.id)
+                .where(UsageReading.received_at <= ended_at, carries_figures())
+                .order_by(UsageReading.id.desc())
+                .limit(1)
                 .scalar_subquery()
             )
             read = UsageReading.id >= func.coalesce(at_end, 0)
@@ -445,7 +456,7 @@ class UsageHalts:
                     WindowShare.window_code == window,
                 ),
             )
-            .where(UsageReading.id <= through)
+            .where(UsageReading.id <= through, carries_figures())
             .order_by(UsageReading.id.desc())
             .execution_options(yield_per=_PAGE)
         )
@@ -479,8 +490,8 @@ class UsageWatcher:
         usage_service: UsageService,
         usage_halts: UsageHalts,
     ) -> None:
-        """Hear every reading the usage service records, and register the
-        stale fallback's timer.
+        """Hear every reading with figures the usage service records, and
+        register the stale fallback's timer.
 
         Args:
             container: Gives each decision its database session, and the gate

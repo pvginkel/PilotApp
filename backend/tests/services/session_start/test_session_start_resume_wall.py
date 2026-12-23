@@ -64,7 +64,11 @@ def after(starts: SessionStartService, session: DbSession) -> Callable[..., str]
     recorded, as the halts' watcher asks for it."""
 
     def after(
-        run: models.Session, week: float, five_hour: float | None, *, stale: bool
+        run: models.Session,
+        week: float | None,
+        five_hour: float | None,
+        *,
+        stale: bool,
     ) -> str:
         _usage(session, week=week, five_hour=five_hour, stale=stale)
         _nudge(starts)
@@ -142,6 +146,23 @@ class TestReadingsAfterTheWall:
 
         assert after(run, 1.0, 0.1, stale=True) == WAITS
         assert after(run, 0.6, 0.1, stale=False) == NUDGED
+
+    def test_one_without_figures_decides_nothing(
+        self, dies: Dies, after: Callable[..., str]
+    ) -> None:
+        run = dies(0.97, 0.7)
+
+        assert after(run, None, None, stale=False) == WAITS
+        assert after(run, None, None, stale=True) == WAITS
+        assert after(run, 0.98, 0.7, stale=False) == MISSED
+
+    def test_one_without_figures_between_two_hides_no_drop(
+        self, dies: Dies, after: Callable[..., str]
+    ) -> None:
+        run = dies(0.97, 0.7)
+
+        assert after(run, None, None, stale=False) == WAITS
+        assert after(run, 0.01, 0.7, stale=False) == NUDGED
 
     @pytest.mark.parametrize("five_hour", [0.02, None], ids=["lower", "none open"])
     def test_a_drop_of_the_five_hours_alone_nudges_it(

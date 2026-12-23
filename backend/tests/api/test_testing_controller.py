@@ -74,6 +74,7 @@ class TestTestingControllerApi:
                 "seven_day": 0.93,
                 "seven_day_resets_at": "2026-10-29T10:00:00Z",
                 "taken_at": "2026-10-26T19:51:20Z",
+                "answer": {"seven_day": None},
             },
         )
         reading = client.get(
@@ -92,6 +93,7 @@ class TestTestingControllerApi:
                     "resetsAt": "2026-10-29T10:00:00Z",
                 }
             ],
+            "answer": {"seven_day": None},
         }
 
     def test_the_client_drives_a_turn_through_the_mount(
