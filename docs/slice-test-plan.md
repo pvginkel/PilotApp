@@ -123,10 +123,11 @@ the failed:
   that failed every attempt under `N failed`. After it, `🔁 The run is red: …` says that a test
   flaked, and `🔁 The cap of 10 failed tests a run was reached: …` names the tests past the cap,
   which failed once and were not rerun.
-- **The backend's summary** has a `detect-flakes` section: `FLAKY <test> - passed only on a
-  rerun`, `FAILED <test> - failed every attempt` and `NOT RERUN <test> - failed once, past the
-  cap`, then the same two lines. Its last line counts the reruns, `N rerun`, and counts a flaky
-  test as passed: the exit code, 1, is what says the run is red.
+- **The backend's summary** has a `detect-flakes` section: each failed attempt of a flaky test, its
+  traceback and what was captured, as pytest prints a failure and with `| ` before each line, then
+  `FLAKY <test> - passed only on a rerun`, `FAILED <test> - failed every attempt` and `NOT RERUN
+  <test> - failed once, past the cap`, then the same two lines. Its last line counts the reruns,
+  `N rerun`, and counts a flaky test as passed: the exit code, 1, is what says the run is red.
 
 A Playwright run on more than one worker, as `kc project test` runs the whole suite, takes the test
 suite lock first: one run at a time across the project's environments, which share one node

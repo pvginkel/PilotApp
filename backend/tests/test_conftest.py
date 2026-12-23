@@ -120,6 +120,31 @@ def test_c_fails_past_the_cap() -> None:
     assert False
 '''
 
+# A test that fails twice, prints a line of a pytest's summary, and logs in its
+# call and in its teardown.
+_FAILS_TWICE = """
+import logging
+from collections.abc import Generator
+
+import pytest
+from test_flakes import _attempt
+
+logger = logging.getLogger("orchard")
+
+
+@pytest.fixture
+def basket() -> Generator[None]:
+    yield
+    logger.warning("the basket is back")
+
+
+def test_e_passes_on_its_second_rerun(basket: None) -> None:
+    attempt = _attempt("e") + 1
+    print("FAILED tests/test_plums.py::test_a_plum_is_ripe - assert False")
+    logger.warning(f"no ladder, on attempt {attempt}")
+    assert attempt > 2, f"no pear, on attempt {attempt}"
+"""
+
 _RED = (
     "🔁 The run is red: 1 test passed only on a rerun, named FLAKY above. "
     "A test named FAILED failed every attempt."
@@ -211,6 +236,12 @@ class TestDetectFlakes:
             for file in sorted(pytester.path.glob("*.attempts"))
         }
 
+    @staticmethod
+    def shown(result: pytest.RunResult) -> list[str]:
+        """The lines of the failed attempts the summary shows, without their
+        margin."""
+        return [line[2:] for line in result.outlines if line.startswith("| ")]
+
     def test_names_a_test_that_passed_only_on_a_rerun_and_keeps_the_run_red(
         self, flakes: pytest.Pytester
     ) -> None:
@@ -246,6 +277,73 @@ class TestDetectFlakes:
                 " once and was not rerun, named NOT RERUN above.",
             ]
         )
+        # pytest shows the failures of the two others itself.
+        shown = self.shown(result)
+        assert any("test_a_passes_on_a_rerun - attempt 1" in line for line in shown)
+        assert not any("test_b" in line or "test_c" in line for line in shown)
+
+    @pytest.mark.parametrize(
+        "workers", [(), ("-n", "2")], ids=["one process", "two workers"]
+    )
+    def test_shows_each_failed_attempt_of_a_test_that_passed_only_on_a_rerun(
+        self,
+        flakes: pytest.Pytester,
+        monkeypatch: pytest.MonkeyPatch,
+        workers: tuple[str, ...],
+    ) -> None:
+        monkeypatch.setenv("PYTHONPATH", str(_BACKEND_DIR))
+        flakes.makepyfile(test_fails_twice=_FAILS_TWICE)
+
+        result = flakes.runpytest_subprocess(
+            "-p", "no:cacheprovider", *workers, "-k", "e_passes"
+        )
+
+        assert self.attempts(flakes) == {"e": 3}
+        test = "test_fails_twice.py::test_e_passes_on_its_second_rerun"
+        a_plum = "FAILED tests/test_plums.py::test_a_plum_is_ripe - assert False"
+        result.stdout.fnmatch_lines(
+            [
+                "*= detect-flakes =*",
+                *(
+                    line
+                    for attempt in (1, 2)
+                    for line in (
+                        f"| _* {test} - attempt {attempt} failed at call _*",
+                        f"| E * no pear, on attempt {attempt}",
+                        "| -* Captured stdout call -*",
+                        f"| {a_plum}",
+                        "| -* Captured log call -*",
+                        f"| WARNING * no ladder, on attempt {attempt}",
+                        "| -* Captured log teardown -*",
+                        "| WARNING * the basket is back",
+                    )
+                ),
+                f"FLAKY {test} - passed only on a rerun",
+                _RED,
+            ]
+        )
+        # What was captured goes with its own attempt alone, and no line of it
+        # begins as one of the run's own summary.
+        assert self.shown(result).count(a_plum) == 2
+        assert a_plum not in result.outlines
+
+    def test_shows_a_failed_attempt_by_the_runs_own_options(
+        self, flakes: pytest.Pytester
+    ) -> None:
+        flakes.makepyfile(test_fails_twice=_FAILS_TWICE)
+        run = ("-p", "no:cacheprovider", "-k", "e_passes")
+
+        captured_no = flakes.runpytest(*run, "--show-capture=no")
+        (flakes.path / "e.attempts").unlink()
+        tb_no = flakes.runpytest(*run, "--tb=no")
+
+        shown = "\n".join(self.shown(captured_no))
+        assert "AssertionError: no pear, on attempt 1" in shown
+        assert "AssertionError: no pear, on attempt 2" in shown
+        assert "Captured" not in shown
+        assert "no ladder, on attempt 1" not in shown
+        assert self.shown(tb_no) == []
+        tb_no.stdout.fnmatch_lines(["FLAKY *", _RED])
 
     def test_keeps_a_run_on_xdist_workers_red_naming_its_tests_on_the_controller(
         self, flakes: pytest.Pytester, monkeypatch: pytest.MonkeyPatch

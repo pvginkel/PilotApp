@@ -8,6 +8,11 @@ never CI's, which reruns nothing. A run on one process, a targeted
 of a session's that is not is the run of a list of tests alone
 (rerun_tests.py), which runs each five times and reruns none.
 
+pytest prints no failure of a test that passed in the end, so the summary shows
+each failed attempt of one as pytest prints a failure, by the run's own --tb and
+--show-capture, with a margin before each line. The names come after them, so
+that the end of the output has these.
+
 pytest-rerunfailures reruns the tests, on a ``flaky`` marker given to each.
 Two of its own options do not serve: --fail-on-flaky keeps no run on xdist's
 workers red, reading the controller's items, which ran nowhere, so this plugin
@@ -19,7 +24,11 @@ processes. On xdist's workers, the rerun plugin's store goes local
 (pytest_sessionstart). tests/test_conftest.py pins it on runs of its own.
 """
 
+from collections.abc import Iterable, Iterator
+from copy import copy
 from functools import partial
+from io import StringIO
+from itertools import groupby
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
@@ -43,6 +52,11 @@ _WITHIN_CAP = pytest.StashKey[bool]()
 # The key under which a worker is handed the directory of the slots.
 _SLOTS = "detect_flakes_slots"
 
+# Before each line of a failed attempt. The text can hold any line, the whole
+# output of a pytest the test started too, and who reads this run's output finds
+# its summary by how a line begins: ``FAILED <test>``, ``=== 1 failed in 2s ===``.
+_MARGIN = "| "
+
 
 def _rerun_within_cap(item: pytest.Item) -> bool:
     """The flaky marker's condition: a test is rerun unless it failed past the
@@ -58,8 +72,10 @@ class DetectFlakes:
         self._slots = Path()
         self._owns_slots = False
         self._is_worker = False
-        # By node id, in the order the reports came.
-        self._reran: dict[str, None] = {}
+        # By node id, in the order the reports came. Of a test that was rerun,
+        # the report of each phase that failed and of each teardown that passed,
+        # which the terminal reporter keeps as well.
+        self._reran: dict[str, list[pytest.TestReport]] = {}
         self._failed: dict[str, None] = {}
         self._past_cap: dict[str, None] = {}
 
@@ -128,11 +144,13 @@ class DetectFlakes:
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         if report.outcome == "rerun":
-            self._reran[report.nodeid] = None
+            self._reran.setdefault(report.nodeid, []).append(report)
         elif report.failed:
             self._failed[report.nodeid] = None
             if getattr(report, "detect_flakes_past_cap", False):
                 self._past_cap[report.nodeid] = None
+        elif report.when == "teardown" and report.nodeid in self._reran:
+            self._reran[report.nodeid].append(report)
 
     def _flaky(self) -> list[str]:
         """The tests that passed only on a rerun."""
@@ -158,6 +176,11 @@ class DetectFlakes:
             return
         write = terminalreporter.write_line
         terminalreporter.write_sep("=", "detect-flakes")
+        failures = [
+            failure for nodeid in flaky for failure in _failures(self._reran[nodeid])
+        ]
+        for line in _as_pytest_prints_them(terminalreporter.config, failures):
+            write(f"{_MARGIN}{line}")
         for nodeid in flaky:
             write(f"FLAKY {nodeid} - passed only on a rerun", yellow=True)
         for nodeid in every_attempt:
@@ -176,6 +199,44 @@ class DetectFlakes:
                 f"{_tests(len(past_cap))} failed once and "
                 f"{'was' if one else 'were'} not rerun, named NOT RERUN above."
             )
+
+
+def _failures(reports: Iterable[pytest.TestReport]) -> Iterator[pytest.TestReport]:
+    """The failures of a test's attempts, one for each phase that failed, each
+    under a headline that names the attempt and the phase."""
+    earlier = 0
+    for rerun, attempt in groupby(reports, key=lambda report: report.rerun):
+        phases = list(attempt)
+        # A report has all that was captured of the test so far, in its earlier
+        # attempts too. The attempt's last one, its teardown's, has the whole
+        # attempt's, which goes with the attempt's first failure.
+        captured = phases[-1].sections
+        sections = captured[earlier:]
+        earlier = len(captured)
+        for report in phases:
+            if report.outcome == "rerun":
+                failure = copy(report)
+                failure.sections = sections
+                file, line, _ = report.location
+                headline = (
+                    f"{report.nodeid} - attempt {rerun + 1} failed at {report.when}"
+                )
+                # pytest's headline is the last part of the location.
+                failure.location = (file, line, headline)
+                yield failure
+                sections = []
+
+
+def _as_pytest_prints_them(
+    config: pytest.Config, failures: list[pytest.TestReport]
+) -> list[str]:
+    """The lines of pytest's FAILURES section on these failures, without its
+    title: none with --tb=no."""
+    section = StringIO()
+    reporter = pytest.TerminalReporter(config, section)
+    reporter.stats["failed"] = failures
+    reporter.summary_failures()
+    return section.getvalue().splitlines()[1:]
 
 
 def _tests(count: int) -> str:
