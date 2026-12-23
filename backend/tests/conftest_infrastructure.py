@@ -32,6 +32,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from dependency_injector import wiring
 from dotenv import load_dotenv
 from flask import Flask
 from prometheus_client import REGISTRY
@@ -48,7 +49,7 @@ from app.config import TEST_DB_POOL_MAX_OVERFLOW, TEST_DB_POOL_SIZE, Settings
 from app.database import upgrade_database
 from app.extensions import db
 from app.services.container import ServiceContainer
-from app.startup import post_migration_hook
+from app.startup import create_container, post_migration_hook
 
 # .env holds the base configuration and .env.test overrides it for tests: the
 # same two layers scripts/testing-server.sh gives the Playwright backends.
@@ -250,40 +251,55 @@ def _dispose_app(app: Flask) -> None:
         db.engine.dispose()
 
 
-def _api_wiring_probe() -> tuple[Any, Any, Any] | None:
-    """One injection of an app.api function, to tell later whether it moved.
+class _ApiWiring:
+    """app.api, wired once in the process and bound to one container at a time.
 
-    Reads dependency-injector's registry of wired functions, which is not its
-    public API. Without it (another version), this returns None and every
-    check re-wires: slower, still right.
+    Wiring is per module, not per app: the container app.api was wired to last
+    serves the requests of every app in the process. A wiring inspects every
+    member of app.api's modules, which takes some 200 ms. The process's first
+    app gets its wiring from ``create_app()``, as in production; every later
+    one binds the functions that wiring registered to its own container, in
+    under 1 ms.
+
+    The registry of the wired functions and the binding, the step of
+    dependency-injector's ``wire()`` that hands a function its providers, are
+    not its public API. A version that moves them fails here.
     """
-    try:
-        from dependency_injector.wiring import _patched_registry
 
-        patched_callables = list(_patched_registry._callables.values())
-    except (ImportError, AttributeError):
-        return None
-    for patched in patched_callables:
-        function = patched.patched
-        if (
-            function is not None
-            and function.__module__.startswith("app.api")
-            and patched.injections
-        ):
-            argument, provider = next(iter(patched.injections.items()))
-            return patched, argument, provider
-    return None
+    def __init__(self) -> None:
+        self._bound: ServiceContainer | None = None
 
-
-def _ensure_wired(app: Flask) -> None:
-    """Wire app.api to the app's container again if another app took it."""
-    probe = getattr(app, "_test_wiring_probe", None)
-    if probe is not None:
-        patched, argument, provider = probe
-        if patched.injections.get(argument) is provider:
+    def bind(self, container: ServiceContainer) -> None:
+        """Have app.api's requests served by the container."""
+        if container is self._bound:
             return
-    app.container.wire(packages=["app.api"])
-    app._test_wiring_probe = _api_wiring_probe()  # type: ignore[attr-defined]
+        providers_map = wiring.ProvidersMap(container)
+        for function, patched in wiring._patched_registry._callables.items():
+            if patched.injections:
+                wiring._bind_injections(function, providers_map)
+        self._bound = container
+
+    def create_container(self) -> ServiceContainer:
+        """The app's own hook, for ``create_app()``: once the process is
+        wired, the container it returns binds where it would wire."""
+        container = create_container()
+        if any(
+            patched.injections
+            for patched in wiring._patched_registry._callables.values()
+        ):
+            container.wire = lambda **_: self.bind(container)
+        return container
+
+
+_API_WIRING = _ApiWiring()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def api_wired_once() -> Generator[None]:
+    """Every app of the run, however a test builds it, takes its container
+    from ``_API_WIRING``."""
+    with patch("app.startup.create_container", _API_WIRING.create_container):
+        yield
 
 
 class RunDatabases:
@@ -430,8 +446,6 @@ def app(
         update={"database_url": run_databases.clone("main")}
     )
     application = _create_test_app(settings, test_app_settings)
-    # create_app() wired app.api to it.
-    application._test_wiring_probe = _api_wiring_probe()  # type: ignore[attr-defined]
 
     try:
         yield application
@@ -443,19 +457,16 @@ def app(
 def session_app_isolation(app: Flask) -> Generator[None]:
     """Hand every test the session app as the previous test found it.
 
-    - **Wiring.** Wiring is per module, not per app: creating an app wires
-      app.api to its container, and that container then serves the requests
-      of every app in the process. A test that builds a second app
-      (``oidc_app``, ``committed_app``, or ``create_app()`` called directly)
-      takes the wiring; the next test gets it back. Re-wiring costs about
-      15 ms, so it happens only when the wiring moved.
+    - **Wiring.** A test that builds a second app (``oidc_app``,
+      ``committed_app``, or ``create_app()`` called directly) has app.api
+      bound to that app's container; the next test gets it back.
     - **Provider overrides.** An override a test leaves on the container
       (``app.container.some_service.override(mock)``) is undone at teardown.
 
     What services keep in memory is not restored: a test cleans up what it
     starts.
     """
-    _ensure_wired(app)
+    _API_WIRING.bind(app.container)
     overrides = [
         (provider, provider.overridden) for provider in app.container.traverse()
     ]
