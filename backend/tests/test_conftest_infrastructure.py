@@ -6,6 +6,7 @@ Template-owned. What one test leaves to the next is shown by two tests of a
 pytester run inside this one, which runs them on this run's app and databases.
 """
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Generator
@@ -210,7 +211,13 @@ def run_two(
 
     def run(tests: str) -> None:
         pytester.makepyfile(test_two=tests)
-        result = pytester.inline_run("-p", "no:cacheprovider", plugins=[outer_run])
+        # An app built in there logs to that run's stderr, closed once it ends.
+        root_logger = logging.getLogger()
+        handlers = list(root_logger.handlers)
+        try:
+            result = pytester.inline_run("-p", "no:cacheprovider", plugins=[outer_run])
+        finally:
+            root_logger.handlers[:] = handlers
         result.assertoutcome(passed=2)
 
     return run
