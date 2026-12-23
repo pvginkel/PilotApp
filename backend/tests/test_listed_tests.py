@@ -7,9 +7,7 @@ tests in `tests/`, whose conftest registers the list and the detect-flakes mode
 as this suite's does, and tests of a package with a pytest table of its own."""
 
 import os
-import re
 import sys
-from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -17,34 +15,10 @@ import pytest
 
 from tests import conftest
 from tests.support.failed_tests import FAILED_TESTS_VARIABLE
+from tests.support.nested_runs import listed_in, outcomes_of, plant
 from tests.support.rerun_tests import REPEATS, RERUN_TESTS_VARIABLE
 
 pytest_plugins = ["pytester"]
-
-_BACKEND_DIR = Path(__file__).resolve().parent.parent
-
-_PYPROJECT = """
-[tool.pytest.ini_options]
-testpaths = ["tests", "packages/invented/tests"]
-addopts = "-v"
-"""
-
-_PACKAGE_PYPROJECT = """
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-"""
-
-_CONFTEST = """
-from tests.support.detect_flakes import DetectFlakes
-from tests.support.failed_tests import FailedTests, take_failed_tests_file
-
-
-def pytest_configure(config):
-    failed_tests_file = take_failed_tests_file()
-    if failed_tests_file is not None:
-        config.pluginmanager.register(FailedTests(failed_tests_file), "failed_tests")
-    config.pluginmanager.register(DetectFlakes(), "detect_flakes")
-"""
 
 _REDS = """
 from pathlib import Path
@@ -171,19 +145,15 @@ _PROCESSES = pytest.mark.parametrize(
 
 @pytest.fixture
 def tree(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The invented tree, whose conftest imports from this backend's tests."""
-    monkeypatch.setenv("PYTHONPATH", str(_BACKEND_DIR))
-    for name, text in {
-        "pyproject.toml": _PYPROJECT,
-        "tests/conftest.py": _CONFTEST,
-        "tests/test_reds.py": _REDS,
-        "tests/test_greens.py": _GREENS,
-        "packages/invented/pyproject.toml": _PACKAGE_PYPROJECT,
-        "packages/invented/tests/test_package.py": _PACKAGE,
-    }.items():
-        file = pytester.path / name
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(text)
+    plant(
+        pytester.path,
+        monkeypatch,
+        {
+            "tests/test_reds.py": _REDS,
+            "tests/test_greens.py": _GREENS,
+            "packages/invented/tests/test_package.py": _PACKAGE,
+        },
+    )
     return pytester.path
 
 
@@ -193,12 +163,6 @@ def failed_tests(tree: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     file = tree / "failed-tests.txt"
     monkeypatch.setenv(FAILED_TESTS_VARIABLE, str(file))
     return file
-
-
-def _lines(file: Path) -> list[str]:
-    text = file.read_text()
-    assert text == "" or text.endswith("\n")
-    return text.split("\n")[:-1]
 
 
 class TestFailedTests:
@@ -211,7 +175,7 @@ class TestFailedTests:
         result = pytester.runpytest_subprocess(*processes)
 
         assert result.ret == pytest.ExitCode.TESTS_FAILED
-        first, *listed = _lines(failed_tests)
+        first, *listed = listed_in(failed_tests)
         assert first == _PLAYWRIGHTS
         assert sorted(listed) == sorted(_ALL_REDS)
         # The flaky one is listed as one that passed only on a rerun.
@@ -225,7 +189,7 @@ class TestFailedTests:
 
         result.assert_outcomes(passed=2)
         assert result.ret == pytest.ExitCode.OK
-        assert _lines(failed_tests) == []
+        assert listed_in(failed_tests) == []
 
     @pytest.mark.parametrize(
         ("args", "breaks", "ended"),
@@ -310,15 +274,6 @@ class TestRerunTests:
 
         return run
 
-    @staticmethod
-    def outcomes(result: pytest.RunResult) -> Counter[tuple[str, str]]:
-        """How often each test had each outcome, from the run's output."""
-        lines = (
-            re.match(r"((?:tests|packages)/.+) (PASSED|FAILED|ERROR|RERUN) ", line)
-            for line in result.outlines
-        )
-        return Counter((line[1], line[2]) for line in lines if line)
-
     def test_runs_the_listed_tests_alone_five_times_each_and_reruns_none(
         self,
         rerun: Callable[[Iterable[str]], pytest.RunResult],
@@ -329,7 +284,7 @@ class TestRerunTests:
         result = rerun([*_REDS_BUT_ONE, variables_gone])
 
         assert result.ret == pytest.ExitCode.TESTS_FAILED
-        assert self.outcomes(result) == {
+        assert outcomes_of(result) == {
             **{(name, "FAILED"): REPEATS for name in _FAIL},
             (_FLAKY, "FAILED"): 1,
             (_FLAKY, "PASSED"): REPEATS - 1,
@@ -339,7 +294,7 @@ class TestRerunTests:
             (_ERRORS_AT_ITS_END, "ERROR"): REPEATS,
             (variables_gone, "PASSED"): REPEATS,
         }
-        assert sorted(_lines(failed_tests)) == sorted(_REDS_BUT_ONE)
+        assert sorted(listed_in(failed_tests)) == sorted(_REDS_BUT_ONE)
 
     def test_a_packages_test_alone_keeps_the_name_the_whole_suite_gives_it(
         self,
@@ -349,8 +304,8 @@ class TestRerunTests:
         result = rerun([_PACKAGES])
 
         assert result.ret == pytest.ExitCode.TESTS_FAILED
-        assert self.outcomes(result) == {(_PACKAGES, "FAILED"): REPEATS}
-        assert _lines(failed_tests) == [_PACKAGES]
+        assert outcomes_of(result) == {(_PACKAGES, "FAILED"): REPEATS}
+        assert listed_in(failed_tests) == [_PACKAGES]
 
     def test_skips_what_the_tree_does_not_have_and_names_it(
         self,
@@ -366,8 +321,8 @@ class TestRerunTests:
         result = rerun([gone[0], _PASSES, *gone[1:], _PLAYWRIGHTS])
 
         assert result.ret == pytest.ExitCode.OK
-        assert self.outcomes(result) == {(_PASSES, "PASSED"): REPEATS}
-        assert _lines(failed_tests) == []
+        assert outcomes_of(result) == {(_PASSES, "PASSED"): REPEATS}
+        assert listed_in(failed_tests) == []
         assert [line for line in result.outlines if line.startswith("SKIPPED")] == [
             f"SKIPPED {name} - not in this tree" for name in gone
         ]
@@ -391,5 +346,5 @@ class TestRerunTests:
         result = rerun([name])
 
         assert result.ret == pytest.ExitCode.OK
-        assert self.outcomes(result) == {}
-        assert _lines(failed_tests) == []
+        assert outcomes_of(result) == {}
+        assert listed_in(failed_tests) == []
