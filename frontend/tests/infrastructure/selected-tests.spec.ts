@@ -241,6 +241,7 @@ test.describe('A selection', () => {
   function specsOfTheSuite(changed: string[]): string[] {
     const { status, output } = playwright(FRONTEND, ['--list'], variables(changed, []));
     expect(status, output).toBe(0);
+    expect(output).toContain("of Playwright's tests selected: ");
     return [...output.matchAll(/^ {2}\[chromium\] › (\S+?):\d+:\d+ › /gm)].map(([, spec]) => spec);
   }
 
