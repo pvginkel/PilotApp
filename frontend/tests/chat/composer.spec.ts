@@ -417,17 +417,21 @@ test.describe('The Chat tab’s composer', () => {
     await timeline.open(project);
     await chat.expectWords('Which stove?');
 
-    // A send on its way, the server's answer two seconds off: out of the field, in the browser still.
+    // A send on its way, its answer half a minute off: out of the field, in the browser still.
     const opened = await chats.opening(project);
-    const restore = await slowNetwork(page, 2_000);
+    const restore = await slowNetwork(page, 30_000);
     await chat.send.click();
     await expect(chat.standInTexts).toHaveText(['Which stove?']);
     await chat.expectWords('');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?' });
-    await restore();
-    await page.reload();
-    await chat.expectWords('Which stove?');
+    // The server takes it, and the page is left before the answer comes. Not a `reload` once the network is
+    // restored: restoring it hands a held answer to the page that is still open, which then drops the words.
     const session = await opened();
+    const address = page.url();
+    await page.goto('about:blank');
+    await restore();
+    await page.goto(address);
+    await chat.expectWords('Which stove?');
     await expect(chat.messageTexts).toHaveText(['Which stove?']);
     await controller.finish(chats.store, session, 'success', 'The gas one.');
 
