@@ -190,11 +190,12 @@ listing had none but the old one.
 **A read that fails in the gap is the strategy's, and no finding. Any other failed read is one.** The
 check tells them apart:
 
-- The gap opens when the old pod's termination starts, by the pod's own data: its deletion's time
-  less its grace. The containers serve for 15 s more, but the Service drops the pod within them, so
-  a read may fail from the start on. The API server's clock is not this environment's, so the check
-  opens the gap 2 s before that time, though never before the last listing that had the old pod with
-  no termination. A read counts by when it began.
+- The gap opens when the old pod stops serving, 15 s after its termination started, which the pod's
+  own data gives: its deletion's time less its grace. The API server's clock is not this
+  environment's, so the check opens the gap 2 s before that time, though never before the last
+  listing that had the old pod with no termination, and at that listing where none caught the
+  termination. A read counts by when it began, so one that failed while the old pod still served is
+  a finding.
 - It closes for each URL by itself, at its first good read after the old pod is gone. The front door
   may need a moment after the new pod is ready, and one URL may be back before the other: a read
   that fails until then is the gap's, and one that fails after its URL came back is a finding.

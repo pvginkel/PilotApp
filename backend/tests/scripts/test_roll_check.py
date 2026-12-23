@@ -12,7 +12,7 @@ import sys
 import threading
 from collections import Counter
 from collections.abc import Callable, Generator, Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
@@ -309,6 +309,16 @@ def test_a_read_that_fails_once_its_url_is_back_is_a_failure(
     assert check() == 1
 
 
+def test_a_read_that_fails_while_the_old_pod_ends_and_still_serves_is_a_failure(
+    stage: Stage, check: Callable[..., int]
+) -> None:
+    deletion = datetime.now(UTC) + timedelta(seconds=70)
+    leaving = LEAVING.replace("2026-12-23T11:51:19Z", f"{deletion:%Y-%m-%dT%H:%M:%SZ}")
+    stage.play(Step(SERVING), Step(leaving, DOWN), Step(""), Step(READY))
+
+    assert check() == 1
+
+
 @reads
 def test_a_gap_over_the_limit_has_its_own_exit(
     stage: Stage,
@@ -382,12 +392,12 @@ def test_a_roll_in_which_no_read_failed_was_no_time_down(
 @pytest.mark.parametrize(
     ("deletion", "opened"),
     [
-        pytest.param("2026-12-23T11:51:18Z", "11:50:06", id="by the pod's own data"),
-        pytest.param("2026-12-23T11:51:12Z", "11:50:01", id="not before a listing"),
+        pytest.param("2026-12-23T11:51:18Z", "11:50:21", id="by the pod's own data"),
+        pytest.param("2026-12-23T11:50:57Z", "11:50:01", id="not before a listing"),
         pytest.param(None, "11:50:01", id="the termination not listed"),
     ],
 )
-def test_the_gap_opens_two_seconds_before_the_termination_starts(
+def test_the_gap_opens_two_seconds_before_the_old_pod_stops_serving(
     script: ModuleType, deletion: str | None, opened: str
 ) -> None:
     def at(clock: str) -> datetime:

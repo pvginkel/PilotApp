@@ -38,12 +38,12 @@ roll a push causes, and holds the push until it is measuring:
    when to when, and the pod the roll produced, also in tmp/roll/new.
 
 The gap, in which a failed read is the strategy's and no failure:
-    It opens when the old pod's termination starts, by the pod's own data (its
-    deletion's time less its grace). Its containers serve for 15 s more, but the
-    Service drops the pod within them, so a read may fail from the start on. The
-    API server's clock is not this machine's: the gap opens 2 s before that
-    time, though never before the last listing that showed the old pod with no
-    termination. A read counts by when it began.
+    It opens when the old pod stops serving, 15 s after its termination started,
+    which the pod's own data gives (its deletion's time less its grace). The API
+    server's clock is not this machine's: the gap opens 2 s before that time,
+    though never before the last listing that showed the old pod with no
+    termination, and at that listing where none caught the termination. A read
+    counts by when it began.
     It closes for each URL by itself, at its first good read after the old pod
     was gone, which only the new pod can have given. The front door may need a
     moment after the new pod is ready, and one URL may be back before the other:
@@ -125,6 +125,10 @@ WINDOW = 4800
 120 s Argo CD may take to see the pin commit and its ten-minute roll deadline,
 which holds the old pod's termination and the new pod's start, with SETTLE after
 it (docs/slice-test-deployed.md)."""
+
+SERVES = timedelta(seconds=15)
+"""How long the old pod serves once its termination has started: the wait each
+container's preStop begins with (PilotDeploy's chart)."""
 
 CLOCKS = timedelta(seconds=2)
 """How far the API server's clock may be from this machine's."""
@@ -430,7 +434,7 @@ class Roll:
         elif self.opened is None:
             self.opened = self.standing
             if old is not None and old.terminating is not None:
-                self.opened = max(self.standing, old.terminating - CLOCKS)
+                self.opened = max(self.standing, old.terminating + SERVES - CLOCKS)
         if old is None and self.gone is None:
             self.gone = ended
         self.new = [pod.name for pod in pods if pod.name != self.old]
