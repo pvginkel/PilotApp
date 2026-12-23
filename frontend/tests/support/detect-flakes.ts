@@ -3,8 +3,10 @@
  * run's output names each test that passed only on a rerun apart from the tests that failed every
  * attempt, and the run stays red. A session's run is one where the test suite lock's file is
  * (test-suite-lock.ts): inside KubeCoder, beside the spec repo, so never CI's, and a run on one
- * worker, which takes no lock, included. CI's run keeps the template's settings: run-suite passes
- * --retries=2, and a test that passes on a retry passes.
+ * worker, which takes no lock, included. The one run of a session's that is not in the mode is the
+ * run of a list of tests alone (listed-tests.ts), which runs each five times and retries none. CI's
+ * run keeps the template's settings: run-suite passes --retries=2, and a test that passes on a retry
+ * passes.
  *
  * Playwright names a flaky test under a heading of its own, apart from the failed, and
  * `failOnFlakyTests` keeps the run red. Past the cap, a failing test is not rerun: this module's
@@ -19,6 +21,7 @@ import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReporterDescription } from '@playwright/test';
 import type { FullConfig, Reporter, Suite, TestCase, TestResult } from '@playwright/test/reporter';
+import { rerunsListedTests } from './listed-tests';
 import { testSuiteLockFile } from './test-suite-lock';
 
 /** How many times a failing test is rerun. */
@@ -38,8 +41,11 @@ interface DetectFlakes {
   reporters: ReporterDescription[];
 }
 
-/** The mode's settings: on in a session's run, else the template's. */
-export function detectFlakes(on: boolean = testSuiteLockFile() !== null, cap: number = RERUN_CAP): DetectFlakes {
+/** The mode's settings: on in a session's run, one of listed tests aside, else the template's. */
+export function detectFlakes(
+  on: boolean = testSuiteLockFile() !== null && !rerunsListedTests(),
+  cap: number = RERUN_CAP
+): DetectFlakes {
   if (!on) {
     return { retries: 0, failOnFlakyTests: false, reporters: [] };
   }
