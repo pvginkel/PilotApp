@@ -712,7 +712,8 @@ keeps the environment it was placed in by name.
 `cli load-test-data --yes-i-am-sure` recreates the dev database from the revisions and loads an
 invented record into it, `TestDataService.load_all()` in
 `backend/app/services/test_data_service.py`; it refuses to run on `STAGE=prd`, production's stage.
-Playwright's global setup builds its seed database with the same command, and each worker clones it.
+Playwright's global setup builds its seed database with the same command and analyses it
+(`ANALYZE`), and each worker clones it, PostgreSQL's statistics included.
 The documents, the record's writes and the plan go through the engine's own operations, so the seed
 is a record the engine could have produced, and its times are those of the run:
 

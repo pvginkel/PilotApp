@@ -29,10 +29,10 @@ projects:
       - cexec modern-app uv run python scripts/init-dev-database.py
       - cexec modern-app uv run cli upgrade-db
     # Eight processes, each on databases of its own
-    # (tests/conftest_infrastructure.py): about 1 min where serial took 5. Here,
-    # not in addopts, so that a targeted `uv run pytest tests/...` stays one
-    # process. TEST_SUITE_LOCK_WAIT: it waits for the test suite lock, where a
-    # run that did not ask stops at once (tests/support/suite_lock.py).
+    # (tests/conftest_infrastructure.py). Here, not in addopts, so that a
+    # targeted `uv run pytest tests/...` stays one process.
+    # TEST_SUITE_LOCK_WAIT: it waits for the test suite lock, where a run that
+    # did not ask stops at once (tests/support/suite_lock.py).
     test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app uv run pytest -n 8
     # The same three checks backend/scripts/check.py runs, and the formatter's
     # check.

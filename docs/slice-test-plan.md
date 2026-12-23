@@ -156,6 +156,27 @@ On taking the lock, each run says how long it waited, in the same words in both 
 `kc project test` prints nothing while it waits, nor when a timeout kills it; the newest
 `/tmp/kc/project/test-*.log` has the waiting lines from the start.
 
+A backend test process sets itself up once (D373; `backend/tests/conftest_infrastructure.py`): it
+builds a template database with the revisions and `post_migration_hook`, makes its other databases
+as clones of it, and wires `app.api` once. An app that a test builds binds the functions wired then
+to its own container, and the next test has the session's app back. Which database a test is on is
+its fixture's to say:
+
+- **`session`**, the default: the process's main database, in a transaction that is rolled back.
+- **`committed_app`**, for a test whose commits another connection has to see: the one database the
+  process keeps for such tests (`backend/tests/worker_database.py`), which each of them finds as a
+  fresh clone of the template. After the test the database takes no new connection, those it has are
+  ended, and it gets a new name, so that a thread the test left running reaches no later test's
+  database. Then it is emptied and the template's rows are put back.
+- **`cloned_app`**, for a test that reads a statement's plan: a clone no other test has written to,
+  dropped afterwards. Beside other workers that costs a second or more, since a drop asks PostgreSQL
+  for a checkpoint, so a test that only needs real commits is on `committed_app`.
+
+`backend/tests/test_conftest_infrastructure.py` compares an emptied database with a fresh clone,
+over every table and sequence, so a revision that adds one the emptying misses is red there. The
+processes of a run share the sidecar's 50 connections: a test that connects anew in a loop, on many
+threads, turns other processes' tests red with `too many clients`.
+
 A backend test errors at its teardown where a thread checked out a second connection of a pool
 while it held one, the two checkouts' stacks parting in the app's code
 (`backend/app/utils/pool_guard.py`). As many such threads at once as the pool holds wait on each

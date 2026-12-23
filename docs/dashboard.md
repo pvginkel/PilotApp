@@ -631,8 +631,9 @@ database holds Pilot's three system views and the five quick filters, the price 
 the fixed rule's quota weeks, which the revisions and `post_migration_hook` write into the suite's
 template. The load is pinned
 on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A test of a statement's
-plan reads it on a clone of the run's template, as the rows earlier tests rolled back on a worker's
-database weigh in the planner's estimates. The refusals' texts are pinned in
+plan reads it on `cloned_app`, a clone of the template that no other test has written to
+([`slice-test-plan.md`](slice-test-plan.md#1-the-suites)), as what earlier tests wrote weighs in the
+planner's estimates, though it was rolled back or emptied. The refusals' texts are pinned in
 `tests/dashboard/test_refusal.py` and the file of states, and the tally's figures
 ([`collection.md`](collection.md#testing-it)) in `tests/dashboard/test_tally.py`. A read's stop is
 proved on the suite's PostgreSQL, a statement held running behind a table's lock
