@@ -439,6 +439,7 @@ def _by_row(row: ByRow) -> dict[str, Any]:
         "focus": row.focus,
         "marked": row.marked,
         "next": row.next,
+        "conversation": row.conversation,
     }
 
 

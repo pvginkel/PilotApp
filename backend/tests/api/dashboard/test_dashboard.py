@@ -174,11 +174,22 @@ class TestGetRows:
             "marks": None,
             "marked": False,
             "next": "psession",
+            "conversation": None,
         }
         assert (body["rows"][1]["key"], body["rows"][1]["next"]) == (None, "sitting")
         assert body["total_rows"] == 2
         assert body["sort"] == {"direction": "desc", "column": "cost.sum"}
         assert [measure["stand_in"] for measure in body["measures"]] == [None, None]
+
+    def test_a_calls_row_says_the_conversation_a_click_on_it_reads(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        body = client.get(ROWS, query_string={"state": "t=all&by=call"}).get_json()
+
+        assert {row["key"]: row["conversation"] for row in body["rows"]} == {
+            **{call.id: str(call.transcript_id) for call in worked.calls},
+            None: None,
+        }
 
     def test_a_marked_chip_marks_rows_and_their_parts(
         self, client: FlaskClient, worked: Record

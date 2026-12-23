@@ -251,6 +251,10 @@ def _of_threads(row: Row, threads: ColumnElement[Any]) -> ColumnElement[bool]:
     return row["transcript_id"] == any_(threads)
 
 
+def _of_calls(row: Row, calls: ColumnElement[Any]) -> ColumnElement[bool]:
+    return row["call_id"] == any_(calls)
+
+
 def _of_units(row: Row, units: ColumnElement[Any]) -> ColumnElement[bool]:
     return row["work_unit_id"] == any_(units)
 

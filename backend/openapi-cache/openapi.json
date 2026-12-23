@@ -1066,7 +1066,7 @@
             "type": "array"
           },
           "shows": {
-            "description": "The dimensions shown with each call",
+            "description": "The dimensions shown with each call, but their conversation",
             "items": {
               "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.RowsDimensionSchema"
             },
@@ -1288,7 +1288,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its name; null where the key is its own",
+            "description": "Its name; null where the key is its own, as an event's is",
             "title": "Label"
           },
           "last": {
@@ -1330,7 +1330,7 @@
             "title": "Session"
           },
           "shown": {
-            "description": "Each dimension the grain shows, on an item that is one row",
+            "description": "Each dimension of `shows`, on an item that is one row",
             "items": {
               "$ref": "#/components/schemas/CallsResponseSchema.ac264a0.ShownSchema"
             },
@@ -1350,7 +1350,7 @@
             "title": "Turn Seq"
           },
           "values": {
-            "description": "Each of the grain's figures, taken together over its rows",
+            "description": "Each of the grain's figures, taken together over its rows; a call's events are all it holds, whatever the view's scope keeps",
             "items": {
               "anyOf": [
                 {
@@ -2466,7 +2466,7 @@
             "type": "string"
           },
           "shows": {
-            "description": "The dimensions shown with an item that is one row of a fact",
+            "description": "The dimensions shown with an item that is one row of a fact, a part among them where the items listed lie in several of its values",
             "items": {
               "type": "string"
             },
@@ -12281,7 +12281,7 @@
             "description": "The row the items are of; null for every row"
           },
           "shows": {
-            "description": "The dimensions shown with an item that is one row",
+            "description": "The dimensions shown with an item that is one row: its grain's, a call's conversation where the calls listed lie in several",
             "items": {
               "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.RowsDimensionSchema"
             },
@@ -12484,7 +12484,7 @@
             "type": "string"
           },
           "shows": {
-            "description": "The dimensions shown with an item that is one row of a fact",
+            "description": "The dimensions shown with an item that is one row of a fact, a part among them where the items listed lie in several of its values",
             "items": {
               "type": "string"
             },
@@ -12666,7 +12666,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its name; null where the key is its own",
+            "description": "Its name; null where the key is its own, as an event's is",
             "title": "Label"
           },
           "last": {
@@ -12696,7 +12696,7 @@
             "title": "Session"
           },
           "shown": {
-            "description": "Each dimension the grain shows, on an item that is one row",
+            "description": "Each dimension of `shows`, on an item that is one row",
             "items": {
               "$ref": "#/components/schemas/ItemsResponseSchema.ac264a0.ShownSchema"
             },
@@ -12716,7 +12716,7 @@
             "title": "Turn Seq"
           },
           "values": {
-            "description": "Each of the grain's figures, taken together over its rows",
+            "description": "Each of the grain's figures, taken together over its rows; a call's events are all it holds, whatever the view's scope keeps",
             "items": {
               "anyOf": [
                 {
@@ -14544,6 +14544,19 @@
             "description": "The instant its value is at, where the By's values have one: a Pilot session's or a Pilot turn's start, a conversation's first Call, a Call's end; null for another By and on the row of none",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -14740,6 +14753,7 @@
           "focus",
           "marked",
           "next",
+          "conversation",
           "starts_at",
           "ends_at",
           "runs",
@@ -25314,6 +25328,19 @@
             "description": "The instant its value is at, where the By's values have one: a Pilot session's or a Pilot turn's start, a conversation's first Call, a Call's end; null for another By and on the row of none",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "focus": {
             "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
@@ -25459,7 +25486,8 @@
           "at",
           "focus",
           "marked",
-          "next"
+          "next",
+          "conversation"
         ],
         "title": "ByRowSchema",
         "type": "object"
@@ -26563,6 +26591,19 @@
             "description": "The instant its value is at, where the By's values have one: a Pilot session's or a Pilot turn's start, a conversation's first Call, a Call's end; null for another By and on the row of none",
             "title": "At"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "focus": {
             "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
@@ -26708,7 +26749,8 @@
           "at",
           "focus",
           "marked",
-          "next"
+          "next",
+          "conversation"
         ],
         "title": "ByRowSchema",
         "type": "object"
@@ -27300,6 +27342,19 @@
             "description": "Its largest value of the color by `colored_by`, as its place among the color's values, from 0, that of the values folded for one of them; null where it has none of them, and with no `colored_by`",
             "title": "Color"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Call's row: its conversation, which a click on it reads; null for another By and on the row of the Turns standing in for their Calls",
+            "title": "Conversation"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -27472,6 +27527,7 @@
           "focus",
           "marked",
           "next",
+          "conversation",
           "color",
           "axis",
           "starts_at",

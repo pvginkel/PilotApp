@@ -42,11 +42,14 @@ it.
 - Times are instants with the engine's zone beside them, never text, which
   the page writes: the window's spans, a key of the By or of the color that
   is a time, and a row's time where its By's values have one.
+- A Call's row says its conversation (`Dimension.thread`), so that a click on
+  it opens the reader there.
 """
 
 from __future__ import annotations
 
 import re
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -157,7 +160,9 @@ class ByRow(Line):
     """A row of the By: `at` the instant its value is at, where the By's
     values have one (`Dimension.at`), none on the row of none; `open` the
     path of its thing's page in the app, where its value is a thing that has
-    one; `next` the By a click on it moves to, none where it moves to none."""
+    one; `next` the By a click on it moves to, none where it moves to none;
+    `conversation` the one its value lies in, where the By's values lie in
+    one (`Dimension.thread`), none on the row of none."""
 
     key: Value = None
     label: str | None = None
@@ -166,6 +171,7 @@ class ByRow(Line):
     marked: bool = False
     open: str | None = None
     next: str | None = None
+    conversation: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -195,6 +201,7 @@ class _Taken:
     kinds: dict[int, dict[str, Any]] = field(default_factory=dict)
     name: str | None = None
     at: datetime | None = None
+    thread: uuid.UUID | None = None
     axis: Any = None
     focus: bool = False
     marked: dict[int, Any] = field(default_factory=dict)
@@ -422,6 +429,7 @@ class Shaper:
                     marked=marked,
                     open=self.page(key),
                     next=opens.row(self.plan.by, key, state.levels),
+                    conversation=taken.thread,
                 )
             )
         axes = {key: one.axis for key, one in self.rows.items()}
@@ -493,6 +501,8 @@ class Shaper:
             taken.name = _most(taken.name, mapping["b_name"])
         if "b_at" in mapping:
             taken.at = _least(taken.at, mapping["b_at"])
+        if "b_thread" in mapping:
+            taken.thread = mapping["b_thread"]
         if "axis" in mapping:
             taken.axis = _least(taken.axis, mapping["axis"])
         if "focus" in mapping:

@@ -297,6 +297,35 @@ class TestNamesAndTimes:
             None,
         )
 
+    @pytest.mark.parametrize("asked", ["m=cost.median", "m=cost.sum&col=model"])
+    def test_a_calls_row_says_its_conversation(
+        self, service: RowsService, worked: Record, asked: str
+    ) -> None:
+        calls = _rows(service, f"t=all&by=call&{asked}").rows
+
+        # The chat's Turn stands in for its Calls: no conversation to read.
+        assert {row.key: row.conversation for row in calls} == {
+            **{call.id: call.transcript_id for call in worked.calls},
+            None: None,
+        }
+
+    def test_a_calls_row_of_its_events_says_its_conversation(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        calls = _rows(service, "t=all&by=call&m=events.count").rows
+
+        assert {row.key: row.conversation for row in calls} == {
+            call.id: worked.thread.id for call in worked.calls[:3]
+        }
+
+    def test_a_row_of_another_by_says_no_conversation(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        found = _by_key(_rows(service, "t=all&by=conversation"))
+
+        assert worked.thread.id in found
+        assert {row.conversation for row in found.values()} == {None}
+
     def test_a_conversation_has_one_name_whatever_rows_the_view_keeps(
         self, service: RowsService, session: DbSession, worked: Record
     ) -> None:

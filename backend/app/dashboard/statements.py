@@ -43,12 +43,14 @@ from sqlalchemy import (
     exists,
     false,
     func,
+    literal,
     not_,
     or_,
     select,
     true,
     tuple_,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.dashboard.assembly import EVENT_KIND
 from app.dashboard.catalogue import COUNT, Catalogue, Dimension, Figure, Marker, Start
@@ -545,8 +547,20 @@ def thread(
         [builder.row["transcript_id"] == conversation],
         most,
         scoped=False,
-        order=[builder.row["position"], builder.row["call_id"]],
+        order=("position", "call_id"),
     )
+
+
+def names(
+    catalogue: Catalogue, dimension: Dimension, keys: Sequence[Value]
+) -> Select[Any]:
+    """Each of `keys`, values of `dimension`, as `key` with its `name` by its
+    key (`Dimension.naming`), read once a value."""
+    row = catalogue.row(catalogue.fact(catalogue.offered(dimension.key)[0]))
+    array = literal(list(keys), ARRAY(dimension.path(row).type))
+    return with_names(
+        select(func.unnest(array).label("key")), {"name": (dimension, "key")}
+    ).execution_options(max_statement_length=LENGTH)
 
 
 def thread_events(found: Plan, catalogue: Catalogue, conversation: uuid.UUID) -> Read:

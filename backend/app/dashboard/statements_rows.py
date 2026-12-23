@@ -206,6 +206,8 @@ class RowsLayer:
             columns.append(by.name(self.row).label("b_name"))
         if by.at is not None:
             columns.append(by.at(self.row).label("b_at"))
+        if by.thread is not None:
+            columns.append(by.thread(self.row).label("b_thread"))
         order = ordered(self.catalogue, by)
         if order is not None and order.axis is not None:
             columns.append(order.axis(self.row).label("axis"))
@@ -253,6 +255,8 @@ class RowsLayer:
             outer.append(func.max(inner.c.b_name).label("b_name"))
         if "b_at" in inner.c:
             outer.append(func.min(inner.c.b_at).label("b_at"))
+        if "b_thread" in inner.c:
+            outer.append(func.any_value(inner.c.b_thread).label("b_thread"))
         if "axis" in inner.c:
             outer.append(func.min(inner.c.axis).label("axis"))
         if "focus" in inner.c:

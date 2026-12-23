@@ -1336,11 +1336,18 @@
           "joins": [
             "by_session",
             "by_thread",
-            "project"
+            "project",
+            "compaction",
+            "turn",
+            "author"
           ],
           "calls": {
             "fact": "call",
-            "joins": []
+            "joins": [
+              "compaction",
+              "turn",
+              "author"
+            ]
           }
         }
       }
@@ -2449,7 +2456,11 @@
           "selected": null,
           "opened": "event,cache_miss%3A42",
           "fact": "call",
-          "joins": []
+          "joins": [
+            "compaction",
+            "turn",
+            "author"
+          ]
         }
       }
     },
@@ -2500,6 +2511,7 @@
           "fact": "call",
           "joins": [
             "turn",
+            "unit",
             "by_session",
             "by_thread",
             "project"

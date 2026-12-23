@@ -12,7 +12,7 @@ from app.dashboard.catalogue import COUNT
 from app.dashboard.facts import FACTS
 from app.dashboard.measures import AGGREGATES, FIGURES, RANGES, RATIOS, TOKEN_KINDS
 from app.models import Project, User
-from tests.support.dashboard import Record, catalogue, read, record
+from tests.support.dashboard import Record, catalogue, labelled, read, record
 
 
 @pytest.fixture
@@ -101,6 +101,29 @@ class TestFigures:
         assert _figure(session, "rewinds") == [0, 1, 0, 0, 0, 0]
         assert _figure(session, "past_ttl") == [0, 1, 0, 0, 0, 0]
         assert _figure(session, "compactions") == [0, 0, 0, 1, 0, 0]
+
+    def test_the_cost_of_work_done_again_of_any_rework_kind(
+        self, session: DbSession, held: Record
+    ) -> None:
+        assert _figure(session, "rework_cost") == [None] * 6
+
+        # The course the work item's Launch carried out was cooked again: its
+        # three Calls and its sub-agent's one.
+        kitchen = labelled(session, held)
+
+        assert _figure(session, "rework_cost") == [
+            Decimal("0.50"),
+            Decimal("0.25"),
+            Decimal("0.10"),
+            Decimal("1.00"),
+            None,
+            None,
+        ]
+
+        kitchen.course.rework_kind_code = None
+        session.flush()
+
+        assert _figure(session, "rework_cost") == [None] * 6
 
     def test_waited_is_the_records_and_took_from_sending_to_completion(
         self, session: DbSession, held: Record

@@ -211,6 +211,7 @@ class TestGetCatalogue:
             "misses",
             "miss_cost",
             "ctx",
+            "rework_cost",
         ]
 
     def test_a_components_version_is_a_kind_of_marker(
@@ -286,16 +287,30 @@ class TestGetCatalogue:
             "key": "conversation",
             "one": "conversation",
             "many": "conversations",
-            "figures": ["calls", "cost", "tokens", "misses", "miss_cost", "ctx"],
+            "figures": [
+                "calls",
+                "cost",
+                "tokens",
+                "misses",
+                "miss_cost",
+                "ctx",
+                "rework_cost",
+            ],
             "shows": [],
         }
+        assert grains["call"]["figures"][-2:] == ["miss_cost", "events"]
         assert grains["call"]["shows"] == [
+            "conversation",
             "model",
             "effort",
+            "call_class",
+            "avoidable_kind",
             "miss",
             "miss_cause",
             "rewind",
             "compaction",
+            "compact_trigger",
+            "person",
             "estimate",
         ]
         assert grains["event"]["shows"] == ["event_kind", "event_error"]

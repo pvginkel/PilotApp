@@ -59,17 +59,22 @@ class ItemSchema(BaseModel):
             "for its Calls"
         )
     )
-    label: str | None = Field(description="Its name; null where the key is its own")
+    label: str | None = Field(
+        description="Its name; null where the key is its own, as an event's is"
+    )
     first: datetime | None = Field(description="Its first row's moment")
     last: datetime | None = Field(description="Its last row's moment")
     values: list[float | None] = Field(
-        description="Each of the grain's figures, taken together over its rows"
+        description=(
+            "Each of the grain's figures, taken together over its rows; a call's "
+            "events are all it holds, whatever the view's scope keeps"
+        )
     )
     kinds: list[list[float] | None] = Field(
         description="Each figure's split by its token kinds, null for one without"
     )
     shown: list[ShownSchema] = Field(
-        description="Each dimension the grain shows, on an item that is one row"
+        description="Each dimension of `shows`, on an item that is one row"
     )
     focus: bool = Field(description="Whether it is the view's focus")
     conversation: uuid.UUID | None = Field(
@@ -122,7 +127,10 @@ class ItemsResponseSchema(BaseModel):
     )
     figures: list[ItemColumnSchema] = Field(description="What each item carries")
     shows: list[RowsDimensionSchema] = Field(
-        description="The dimensions shown with an item that is one row"
+        description=(
+            "The dimensions shown with an item that is one row: its grain's, a "
+            "call's conversation where the calls listed lie in several"
+        )
     )
     items: list[ItemSchema] = Field(description="The earliest first")
     total: int = Field(description="The items, those answered and the rest")
@@ -164,7 +172,7 @@ class CallsResponseSchema(BaseModel):
     conversation: uuid.UUID
     figures: list[ItemColumnSchema] = Field(description="What each call carries")
     shows: list[RowsDimensionSchema] = Field(
-        description="The dimensions shown with each call"
+        description="The dimensions shown with each call, but their conversation"
     )
     calls: list[CallSchema] = Field(description="In their file's order")
     total: int = Field(description="The calls, those answered and the rest")

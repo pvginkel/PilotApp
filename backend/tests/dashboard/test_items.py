@@ -8,25 +8,30 @@ scope holds it.
 The record is `tests.support.dashboard.record`'s: on 12 November 2026 the
 work item's thread calls at 09:31, 09:32 and 09:33 and its sub-agent at
 09:32:30, the project's chat stands in at 11:33, and a thread on no project
-calls the next day at 09:30.
+calls the next day at 09:30. Its labels are `tests.support.dashboard.labelled`'s,
+the work item's Launch having carried out a course cooked again.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard import items as items_module
+from app.dashboard import statements
+from app.dashboard.catalogue import Catalogue, Dimension
 from app.dashboard.items import Calls, Detail, Items, ItemsService, items_grain
 from app.dashboard.planner import plan
-from app.dashboard.state import Item, Simple, State
+from app.dashboard.state import Item, Simple, State, Value
 from app.exceptions import RecordNotFoundException, StateRefusedException
 from app.models import Project, User
 from app.services.container import ServiceContainer
-from tests.support.dashboard import Record, catalogue, record
+from tests.support.dashboard import Record, catalogue, labelled, record
 from tests.support.transcripts import OPUS, STARTED
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -61,6 +66,12 @@ def _at(minutes: float) -> datetime:
     return STARTED + timedelta(minutes=minutes)
 
 
+def _shown(found: Items, key: str) -> list[tuple[Value, str | None]]:
+    """The value of the dimension `key` shown with each item, and its label."""
+    at = [dimension.key for dimension in found.shows].index(key)
+    return [(item.shown[at].key, item.shown[at].label) for item in found.items]
+
+
 def _event_id(session: DbSession) -> int:
     found = session.scalar(select(models.Event.id))
     assert found is not None
@@ -81,6 +92,7 @@ class TestItems:
             "misses",
             "miss_cost",
             "ctx",
+            "rework_cost",
         ]
         assert found.figures[2].kinds == (
             "input",
@@ -96,12 +108,37 @@ class TestItems:
             (worked.loose.id, STARTED + timedelta(days=1), STARTED + timedelta(days=1)),
         ]
         thread = found.items[0]
-        assert thread.values == (3.0, 1.75, 3.0 * TOKENS, 1.0, 1.0, float(CONTEXT))
+        assert thread.values == (
+            3.0,
+            1.75,
+            3.0 * TOKENS,
+            1.0,
+            1.0,
+            float(CONTEXT),
+            None,
+        )
         assert thread.kinds[2] == (3 * 1_204.0, 3 * 3_310.0, 3 * 48_112.0, 3 * 2_870.0)
         assert thread.kinds[0] is None
         assert found.items[2].label == "(No transcript)"
         assert found.total == 4
         assert found.shows == ()
+
+    def test_a_grains_item_carries_the_cost_of_its_work_done_again(
+        self, service: ItemsService, session: DbSession, worked: Record
+    ) -> None:
+        labelled(session, worked)
+
+        conversations = _items(service, "t=all&ig=conversation")
+        projects = _items(service, "t=all&ig=project")
+
+        assert [(item.key, item.values[-1]) for item in conversations.items] == [
+            (worked.thread.id, 1.75),
+            (worked.sub_agent.id, 0.1),
+            (None, None),
+            (worked.loose.id, None),
+        ]
+        (project, _) = projects.items
+        assert (project.values[1], project.values[-1]) == (2.6, 1.85)
 
     def test_the_row_selected_holds_its_items(
         self, service: ItemsService, worked: Record
@@ -152,14 +189,21 @@ class TestItems:
             "ctx",
             "waited",
             "took",
+            "miss_cost",
+            "events",
         ]
         assert [dimension.key for dimension in found.shows] == [
+            "conversation",
             "model",
             "effort",
+            "call_class",
+            "avoidable_kind",
             "miss",
             "miss_cause",
             "rewind",
             "compaction",
+            "compact_trigger",
+            "person",
             "estimate",
         ]
         first, second, third, explored, by_hand = worked.calls
@@ -172,7 +216,7 @@ class TestItems:
             by_hand.id,
         ]
         listed = found.items[0]
-        assert (listed.first, listed.last, listed.label) == (_at(1), _at(1), None)
+        assert (listed.first, listed.last, listed.label) == (_at(1), _at(1), "Call 1")
         assert (listed.conversation, listed.session, listed.turn_seq, listed.call) == (
             worked.thread.id,
             worked.work.id,
@@ -180,15 +224,21 @@ class TestItems:
             first.id,
         )
         assert [(shown.key, shown.label) for shown in listed.shown] == [
+            (worked.thread.id, "Work"),
             (OPUS, OPUS),
             ("high", None),
+            (None, "(Not classed)"),
+            (None, "(Not avoidable)"),
             (0, "No miss"),
             (None, "(No cause)"),
             (0, "No rewind"),
             (0, "No compaction"),
+            (None, "(No compaction)"),
+            (None, "(Pilot's own turn)"),
             (0, "Measured"),
         ]
         stand_in = found.items[4]
+        assert stand_in.label == "(Estimate: no transcript)"
         assert (stand_in.session, stand_in.turn_seq, stand_in.call) == (
             worked.chat.id,
             1,
@@ -196,6 +246,117 @@ class TestItems:
         )
         assert stand_in.shown[-1].key == 1
         assert found.total == 6
+
+    def test_a_calls_labels_its_compactions_trigger_and_its_person(
+        self,
+        service: ItemsService,
+        session: DbSession,
+        person: User,
+        worked: Record,
+    ) -> None:
+        labelled(session, worked)
+
+        found = _items(service, "t=all&ig=call")
+
+        assert _shown(found, "call_class") == [
+            ("chop", "Chop"),
+            ("spill", "Spill"),
+            *[(None, "(Not classed)")] * 4,
+        ]
+        assert _shown(found, "avoidable_kind") == [
+            (None, "(Not avoidable)"),
+            ("spilt", "Spilt"),
+            *[(None, "(Not avoidable)")] * 4,
+        ]
+        # The third Call follows the compaction, the fifth is the chat's.
+        assert _shown(found, "compact_trigger") == [
+            *[(None, "(No compaction)")] * 3,
+            ("auto", "auto"),
+            *[(None, "(No compaction)")] * 2,
+        ]
+        assert _shown(found, "person") == [
+            *[(None, "(Pilot's own turn)")] * 4,
+            (person.id, person.name),
+            (None, "(Pilot's own turn)"),
+        ]
+
+    def test_calls_of_several_conversations_name_each_ones_once(
+        self,
+        service: ItemsService,
+        worked: Record,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        asked: list[list[Value]] = []
+        names = statements.names
+
+        def counted(
+            catalogue: Catalogue, dimension: Dimension, keys: Sequence[Value]
+        ) -> Select[Any]:
+            asked.append(list(keys))
+            return names(catalogue, dimension, keys)
+
+        monkeypatch.setattr(statements, "names", counted)
+
+        found = _items(service, "t=all&ig=call")
+
+        assert _shown(found, "conversation") == [
+            (worked.thread.id, "Work"),
+            (worked.thread.id, "Work"),
+            (worked.sub_agent.id, "Explore"),
+            (worked.thread.id, "Work"),
+            (None, "(No transcript)"),
+            (worked.loose.id, "Main thread"),
+        ]
+        assert asked == [[worked.thread.id, worked.sub_agent.id, worked.loose.id]]
+
+    def test_calls_of_one_conversation_leave_it_out(
+        self, service: ItemsService, worked: Record
+    ) -> None:
+        found = _items(service, f"t=all&it=conversation,{worked.thread.id}")
+
+        assert [item.label for item in found.items] == ["Call 1", "Call 2", "Call 3"]
+        assert [dimension.key for dimension in found.shows][:2] == ["model", "effort"]
+        assert [len(item.shown) for item in found.items] == [len(found.shows)] * 3
+        assert found.items[0].shown[0].key == OPUS
+
+    def test_a_calls_miss_costs_and_its_events_are_counted(
+        self, service: ItemsService, worked: Record
+    ) -> None:
+        found = _items(service, "t=all&ig=call")
+
+        # A Call no event is held on has none; what the stand-in's Calls held
+        # is not known.
+        assert [(item.label, item.values[5:]) for item in found.items] == [
+            ("Call 1", (None, 2.0)),
+            ("Call 2", (None, 5.0)),
+            ("Call 1", (None, 0.0)),
+            ("Call 3", (1.0, 3.0)),
+            ("(Estimate: no transcript)", (None, None)),
+            ("Call 1", (None, 0.0)),
+        ]
+
+    def test_a_calls_events_are_all_it_holds_whatever_the_view_keeps(
+        self, service: ItemsService, session: DbSession, worked: Record
+    ) -> None:
+        """An event's kind keeps the calls of the conversations that hold
+        one, and an event may come after the view's time ends."""
+        by_hand = worked.calls[4]
+        session.add(
+            models.Event(
+                call_id=by_hand.id,
+                kind_code="api_error",
+                at=by_hand.completed_at + timedelta(days=1),
+            )
+        )
+        session.flush()
+
+        denied = _items(service, "t=all&ig=call&c=event_kind:denied")
+        that_day = _items(service, "t=c,2026-11-13,2026-11-13&ig=call")
+
+        assert [item.values[-1] for item in denied.items] == [2.0, 5.0, 3.0]
+        assert [(item.key, item.values[-1]) for item in that_day.items] == [
+            (by_hand.id, 1.0)
+        ]
 
     def test_took_runs_from_sending_to_completion_and_waited_is_the_records(
         self, service: ItemsService, worked: Record
@@ -205,8 +366,8 @@ class TestItems:
         first, second = worked.calls[:2]
 
         # waited, took
-        assert by_call[second.id].values[3:] == (30.0, 30.0)
-        assert by_call[first.id].values[3:] == (None, None)
+        assert by_call[second.id].values[3:5] == (30.0, 30.0)
+        assert by_call[first.id].values[3:5] == (None, None)
 
     def test_an_event_is_an_item_by_its_key_with_its_detail(
         self, service: ItemsService, session: DbSession, worked: Record
@@ -399,7 +560,21 @@ class TestCalls:
             "ctx",
             "waited",
             "took",
+            "miss_cost",
+            "events",
         ]
+
+    def test_each_named_with_the_count_of_the_events_it_lists(
+        self, service: ItemsService, worked: Record
+    ) -> None:
+        # No call lies in the view's time, and every one says its events.
+        found = _calls(service, "t=c,2026-11-13,2026-11-13", worked.thread.id)
+
+        assert [call.label for call in found.calls] == ["Call 1", "Call 2", "Call 3"]
+        assert [call.values[-1] for call in found.calls] == [
+            len(call.events) for call in found.calls
+        ]
+        assert "conversation" not in [dimension.key for dimension in found.shows]
 
     def test_whether_the_views_window_and_scope_hold_each(
         self, service: ItemsService, worked: Record
@@ -436,7 +611,7 @@ class TestCalls:
     def test_took_and_waited(self, service: ItemsService, worked: Record) -> None:
         found = _calls(service, "t=all", worked.thread.id)
 
-        assert [call.values[3:] for call in found.calls] == [
+        assert [call.values[3:5] for call in found.calls] == [
             (None, None),
             (30.0, 30.0),
             (None, None),

@@ -167,7 +167,10 @@ class GrainSchema(BaseModel):
     many: str = Field(description="The noun of several", examples=["conversations"])
     figures: list[str] = Field(description="The figures an item of it carries")
     shows: list[str] = Field(
-        description="The dimensions shown with an item that is one row of a fact"
+        description=(
+            "The dimensions shown with an item that is one row of a fact, a part "
+            "among them where the items listed lie in several of its values"
+        )
     )
 
 
@@ -602,6 +605,12 @@ class ByRowSchema(LineSchema):
             "series' point over time, where a click moves the By to none"
         ),
         examples=["psession"],
+    )
+    conversation: uuid.UUID | None = Field(
+        description=(
+            "A Call's row: its conversation, which a click on it reads; null for "
+            "another By and on the row of the Turns standing in for their Calls"
+        )
     )
 
 

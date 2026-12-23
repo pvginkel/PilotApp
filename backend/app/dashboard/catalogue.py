@@ -240,6 +240,9 @@ class Dimension:
     at: Path | None = None
     """A part's alone: the instant one of its values is at, the same on
     every row of it, which its row of the By carries beside its name."""
+    thread: Path | None = None
+    """A part's alone: the conversation one of its values lies in, the same
+    on every row of it, which its row of the By carries as it does `at`."""
     start: Start | None = None
     """A part's or an order's: where each of its values starts by itself, by
     which a series finds its values before its range, latest first; none
@@ -293,8 +296,9 @@ class Aggregate:
 @dataclass(frozen=True)
 class Grain:
     """What a measure's items are: a part, or a fact's own row. `figures`
-    are those an item of it carries and `shows` the dimensions shown with an
-    item that is one row of a fact."""
+    are those an item of it carries, whichever facts they are of, and `shows`
+    the dimensions shown with an item that is one row of a fact, a part among
+    them where the items listed lie in several of its values."""
 
     key: str
     one: str
@@ -420,7 +424,13 @@ class Catalogue:
     def _reads(self, fact: Fact, dimension: Dimension) -> bool:
         row = self.row(fact)
         try:
-            for path in (dimension.path, dimension.name, dimension.axis, dimension.at):
+            for path in (
+                dimension.path,
+                dimension.name,
+                dimension.axis,
+                dimension.at,
+                dimension.thread,
+            ):
                 if path is not None:
                     path(row)
         except Unreachable:

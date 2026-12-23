@@ -78,6 +78,7 @@ class TestGetSeries:
             "marks": None,
             "marked": False,
             "next": None,
+            "conversation": None,
             "color": None,
             "axis": None,
             "starts_at": "2026-11-11T23:00:00Z",

@@ -73,6 +73,7 @@ from app.dashboard.dimensions_record import (
     _UNITS,
     SOURCES,
     WORK_TYPES,
+    _of_calls,
     _of_sessions,
     _of_threads,
     _of_turns,
@@ -86,10 +87,34 @@ from app.dashboard.facts import BY_SESSION, subtree, unit_join, version_join
 from app.models import Component, UnitOutcome, WorkUnitKind
 from app.models.reference import TurnCause
 
-_CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took")
+_CALL_FIGURES = ("cost", "tokens", "ctx", "waited", "took", "miss_cost", "events")
 """What an item that is one Call carries."""
 
-_ITEM_FIGURES = ("calls", "cost", "tokens", "misses", "miss_cost", "ctx")
+_CALL_SHOWS = (
+    "conversation",
+    "model",
+    "effort",
+    "call_class",
+    "avoidable_kind",
+    "miss",
+    "miss_cause",
+    "rewind",
+    "compaction",
+    "compact_trigger",
+    "person",
+    "estimate",
+)
+"""What is shown with an item that is one Call."""
+
+_ITEM_FIGURES = (
+    "calls",
+    "cost",
+    "tokens",
+    "misses",
+    "miss_cost",
+    "ctx",
+    "rework_cost",
+)
 """What an item of a part that holds Calls carries."""
 
 _TURN_FIGURES = (*_ITEM_FIGURES, "turn_time", "reported_cost", "failed_turns")
@@ -219,19 +244,13 @@ def own_dimensions(zone: str, hops: int) -> tuple[Dimension, ...]:
             path=lambda row: row["call_id"],
             name=lambda row: _words("Call ", row["position"]),
             at=lambda row: row["completed_at"],
+            thread=lambda row: row["transcript_id"],
+            narrows=_of_calls,
             null="(Estimate: no transcript)",
             one="call",
             many="calls",
             figures=_CALL_FIGURES,
-            shows=(
-                "model",
-                "effort",
-                "miss",
-                "miss_cause",
-                "rewind",
-                "compaction",
-                "estimate",
-            ),
+            shows=_CALL_SHOWS,
         ),
         Dimension(
             key="work_unit",

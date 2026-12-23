@@ -58,11 +58,12 @@ class TestGetItems:
             "label": "Work",
             "first": "2026-11-12T09:31:00Z",
             "last": "2026-11-12T09:33:00Z",
-            "values": [3.0, 1.75, 166_488.0, 1.0, 1.0, 52_626.0],
+            "values": [3.0, 1.75, 166_488.0, 1.0, 1.0, 52_626.0, None],
             "kinds": [
                 None,
                 None,
                 [3_612.0, 9_930.0, 144_336.0, 8_610.0],
+                None,
                 None,
                 None,
                 None,
@@ -82,18 +83,26 @@ class TestGetItems:
         calls = client.get(ITEMS, query_string={"state": "t=all&ig=call"}).get_json()
         events = client.get(ITEMS, query_string={"state": "t=all&ig=event"}).get_json()
 
-        assert [dimension["key"] for dimension in calls["shows"]][:2] == [
+        assert [dimension["key"] for dimension in calls["shows"]][:3] == [
+            "conversation",
             "model",
             "effort",
         ]
+        assert calls["figures"][-1]["key"] == "events"
         first = calls["items"][0]
+        assert (first["label"], first["values"][-1], first["kinds"][-1]) == (
+            "Call 1",
+            2.0,
+            None,
+        )
         assert (first["key"], first["call"], first["session"], first["turn_seq"]) == (
             worked.calls[0].id,
             worked.calls[0].id,
             str(worked.work.id),
             1,
         )
-        assert first["shown"][:2] == [
+        assert first["shown"][:3] == [
+            {"key": str(worked.thread.id), "label": "Work"},
             {"key": OPUS, "label": OPUS},
             {"key": "high", "label": None},
         ]
@@ -155,8 +164,9 @@ class TestGetConversationCalls:
         assert [call["position"] for call in body["calls"]] == [1, 2, 3]
         assert [call["in_scope"] for call in body["calls"]] == [False, False, True]
         second = body["calls"][1]
-        # waited, took
-        assert second["values"][3:] == [30.0, 30.0]
+        # waited, took, the miss's cost, the events
+        assert second["label"] == "Call 2"
+        assert second["values"][3:] == [30.0, 30.0, None, 5.0]
         assert second["kinds"][1] == [1_204.0, 3_310.0, 48_112.0, 2_870.0]
         assert [event["kind"] for event in second["events"]] == [
             "denied",
