@@ -3,7 +3,7 @@
     "States of a dashboard view as written, each with what the server reads in it (F154.2, F159).",
     "An entry that reads has its normal form, the state after #dash/ in the address the server answers, its look-only parts as that form writes them, and its notes where it has any, one per part dropped.",
     "It has the query it means too, the planner's: its time, a range by its key as written, else its spans as instants in UTC, each end exclusive; its By, color and focus; its scope, each drill level, each chip on a dimension's values and each condition on each item as a chip writes it, a quick filter that is on as its chip; each measure with its fact and the part its items are, or why it is refused and what stands in for it, a ratio with its two; its statements, a grouped scan per fact, a statement per fact and grain over a part's items and, where a chip marks, a statement of the marked rows per fact, each with its groupings, the joins it reads and each dimension or item condition it reads through another fact's conversations; its marks, the marked chips with no mark; each threshold on the By's rows with what it keeps or marks and its measure; and whether the outlier rows' chip keeps or marks.",
-    "A state in order or over time has its series in its query too: the dimension it asks, the band's length, each panel's drawing and what its band rolls over, the statements of its rows by that dimension, those of its dots, its markers' kinds, each with the fact it reads, none on a time whose values come round again, and its events strip's statement, or why the events lack that dimension.",
+    "A state in order or over time has its series in its query too: the dimension it asks, the band's length, each panel's drawing and what its band rolls over, the statements of its rows by that dimension, the measure its points are colored by, with its statement where no measure's scan reads it, those of its dots, its markers' kinds, each with the fact it reads, none on a time whose values come round again, and its events strip's statement, or why the events lack that dimension.",
     "A state in lanes has its lanes in its query too: the fact a lane's rows are, the gap from which one is a wait, the dimension its runs are colored by, and the read of each lane's span, of its runs, of its waits and of its events, each with the fact it reads.",
     "A state that names the row selected, the items' grain or an opened item has its items in its query too: their grain, the row selected and the item opened as written, and the read of their rows, an opened event's Call aside, which the record gives; and where the opened item is a conversation, the read of its calls.",
     "An entry with a fault has the refusal's exact text, a line an item.",
@@ -1619,6 +1619,9 @@
               "joins": []
             }
           ],
+          "colored_by": {
+            "measure": "events.count"
+          },
           "dots": [
             {
               "measure": "cost.median.conversation",
@@ -1629,6 +1632,208 @@
               "items": "conversation"
             }
           ],
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
+          "events": {
+            "fact": "event",
+            "joins": []
+          }
+        }
+      }
+    },
+    {
+      "about": "Over time by the quota week, a ratio's points colored by the source, its values by the cost the ratio's scan reads",
+      "state": "p=time,qweek&m=r:overhead&col=source",
+      "normal": "t=qw&by=project&p=time,qweek&m=r:overhead&col=source",
+      "look": [],
+      "query": {
+        "time": "qw",
+        "by": "project",
+        "color": "source",
+        "scope": [],
+        "measures": [
+          {
+            "measure": "r:overhead",
+            "over": [
+              {
+                "measure": "cost.sum(source=chat|pilot)",
+                "fact": "call"
+              },
+              {
+                "measure": "cost.sum(source=work)",
+                "fact": "call"
+              }
+            ]
+          }
+        ],
+        "statements": [
+          {
+            "fact": "call",
+            "grouping": [
+              [
+                "project",
+                "source"
+              ]
+            ],
+            "joins": [
+              "by_session",
+              "by_thread",
+              "project"
+            ]
+          }
+        ],
+        "series": {
+          "by": "qweek",
+          "roll": [
+            10,
+            15
+          ],
+          "panels": [
+            {
+              "measure": "r:overhead",
+              "kind": "point",
+              "band": null
+            }
+          ],
+          "statements": [
+            {
+              "fact": "call",
+              "grouping": [
+                [
+                  "qweek",
+                  "source"
+                ]
+              ],
+              "joins": [
+                "quota_week",
+                "by_session"
+              ]
+            }
+          ],
+          "colored_by": {
+            "measure": "cost.sum"
+          },
+          "markers": {
+            "kinds": [
+              "model"
+            ],
+            "fact": "call",
+            "joins": [
+              "unit",
+              "thread"
+            ]
+          },
+          "events": {
+            "fact": "event",
+            "joins": [
+              "quota_week"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "Over time by the day, a figure of the Turns colored by the model, which a scan of the Calls of its own reads",
+      "state": "p=time,day&m=turn_time.median&col=model",
+      "normal": "t=qw&by=project&p=time,day&m=turn_time.median&col=model",
+      "look": [],
+      "query": {
+        "time": "qw",
+        "by": "project",
+        "color": "model",
+        "scope": [],
+        "measures": [
+          {
+            "measure": "turn_time.median",
+            "fact": "turn"
+          }
+        ],
+        "statements": [
+          {
+            "fact": "turn",
+            "grouping": [
+              [
+                "project"
+              ]
+            ],
+            "joins": [
+              "by_session",
+              "by_thread",
+              "project"
+            ]
+          },
+          {
+            "fact": "turn",
+            "grouping": [
+              [
+                "project"
+              ],
+              []
+            ],
+            "joins": [
+              "by_session",
+              "by_thread",
+              "project"
+            ]
+          }
+        ],
+        "series": {
+          "by": "day",
+          "roll": [
+            10,
+            15
+          ],
+          "panels": [
+            {
+              "measure": "turn_time.median",
+              "kind": "point",
+              "band": null
+            }
+          ],
+          "statements": [
+            {
+              "fact": "turn",
+              "grouping": [
+                [
+                  "day"
+                ]
+              ],
+              "joins": []
+            },
+            {
+              "fact": "turn",
+              "grouping": [
+                [
+                  "day"
+                ],
+                []
+              ],
+              "joins": []
+            }
+          ],
+          "colored_by": {
+            "measure": "cost.sum",
+            "statements": [
+              {
+                "fact": "call",
+                "grouping": [
+                  [
+                    "day",
+                    "model"
+                  ]
+                ],
+                "joins": []
+              }
+            ]
+          },
           "markers": {
             "kinds": [
               "model"

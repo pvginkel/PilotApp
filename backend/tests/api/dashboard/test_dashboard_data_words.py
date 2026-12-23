@@ -198,7 +198,7 @@ class TestGetViewInWords:
             "day:2026-11-12",
             "2026-11-12T00:00:00+01:00",
             "2026-11-13T00:00:00+01:00",
-            None,
+            "#dash/t=c,2026-11-12,2026-11-12&by=project&p=time,hod&m=cost.sum&col=none",
         )
         assert body["measures"][0]["band"] is None
 

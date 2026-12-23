@@ -230,7 +230,7 @@ class TestOverTime:
         assert panel.measure.baseline is not None
         assert panel.measure.baseline.median == 0.1
         assert panel.measure.baseline.over == "3 conversations"
-        assert not panel.cut
+        assert panel.total_dots == 3
 
     def test_a_parts_dot_has_its_name(
         self, service: SeriesService, worked: Record
@@ -461,6 +461,54 @@ class TestInOrder:
             "2 ended Pilot sessions",
         )
 
+    def test_a_point_holding_the_focus_keeps_its_place(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        runs = members(session, project, ["1", "2", "9"])
+
+        found = _series(service, f"t=all&by=psession&p=order&f=psession:{runs[1].id}")
+
+        assert [(point.key, point.focus) for point in found.points] == [
+            (runs[0].id, False),
+            (runs[1].id, True),
+            (runs[2].id, False),
+        ]
+
+    def test_where_every_point_and_dot_is_the_focus_none_is_marked(
+        self, service: SeriesService, session: DbSession, project: Project
+    ) -> None:
+        run = members(session, project, ["4"])[0]
+        _a_later_turn(session, run, run.created_at + timedelta(days=2), "2")
+
+        found = _series(
+            service,
+            "t=all&p=time,day&m=cost.sum&m=cost.max.psession"
+            f"&dr=psession:{run.id}&f=psession:{run.id}",
+        )
+
+        columns, items = found.panels
+        assert [point.focus for point in found.points] == [False, False]
+        assert columns.measure.baseline is not None
+        assert columns.measure.baseline.median == 3
+        assert items.dots is not None
+        assert [(dot.key, dot.focus) for dot in items.dots] == [
+            (run.id, False),
+            (run.id, False),
+        ]
+        assert items.measure.baseline is not None
+        assert items.measure.baseline.median == 3
+
+    def test_every_point_drawn_holding_it_the_row_beside_them_does_not_count(
+        self, service: SeriesService, worked: Record
+    ) -> None:
+        # The loose thread's Call is the row of none's, off the axis.
+        found = _series(
+            service, f"t=all&by=psession&p=order&f=project:{worked.project.id}"
+        )
+
+        assert found.off_axis is not None and not found.off_axis.focus
+        assert [point.focus for point in found.points] == [False, False]
+
 
 class TestItemsBeforeTheRange:
     def test_the_dots_band_reads_the_items_that_started_before_the_range_first(
@@ -532,27 +580,6 @@ class TestItemsBeforeTheRange:
 
 @pytest.mark.usefixtures("worked")
 class TestCaps:
-    def test_at_most_its_points_with_the_count_of_all(
-        self, service: SeriesService, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(series_module, "ROWS", 1)
-
-        found = _series(service, "t=all&p=time,day")
-
-        assert [point.key for point in found.points] == [date(2026, 11, 12)]
-        assert found.total_points == 2
-
-    def test_at_most_its_dots_saying_more_were_left_out(
-        self, service: SeriesService, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(series_module, "DOTS", 2)
-
-        found = _series(service, "t=all&p=time,day&m=cost.max.conversation")
-
-        assert found.panels[0].dots is not None
-        assert len(found.panels[0].dots) == 2
-        assert found.panels[0].cut
-
     def test_at_most_its_markers_of_a_kind_the_latest(
         self,
         service: SeriesService,

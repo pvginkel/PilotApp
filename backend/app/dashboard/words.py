@@ -7,7 +7,9 @@ tool's answer holds to.
   baseline the median the panel draws, over its points or its dots, with
   the band's latest value where it draws one, and the markers in range; the
   lanes' rows are its lanes in the order they began, each with its span,
-  the color the one their runs are drawn in.
+  the color the one their runs are drawn in. A series past its limit tells
+  the points it draws, the latest, each by its rank among all of them, and a
+  note says how many it leaves out.
 
 - Times are in the catalogue's zone with their offset, never instants in
   UTC; a duration is a number of seconds, as the figures in seconds are.
@@ -139,7 +141,7 @@ class WordsService:
             drawn = drawn_lanes(self.lanes_service.answer(view, now))
         else:
             drawn = drawn_rows(self.rows_service.answer(view, now, every=True))
-        told = asked(drawn.rows, view.catalogue, things, rows)
+        told = asked(drawn, view.catalogue, things, rows)
         conversations = (
             self.conversations(view.catalogue, [row.key for _, row in told.rows])
             if _of_calls(state)

@@ -565,7 +565,8 @@ def happened(found: Plan, catalogue: Catalogue) -> Read:
 
 def bucketed(found: Plan, catalogue: Catalogue, planned: Planned, most: int) -> Read:
     """The items of the measure's grain in each of the By's values the plan
-    reads, at most `most`."""
+    reads, the latest first, at most `most`, each with the count of all as
+    `total`."""
     return _Builder(found, catalogue, planned.fact).bucketed(planned, most)
 
 

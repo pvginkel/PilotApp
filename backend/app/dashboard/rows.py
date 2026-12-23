@@ -10,8 +10,11 @@ it.
   denominator is none or zero; a numerator with no item is 0 where it is a
   sum or a count and the denominator has items.
 - The rows are in the sort the state names, else by the first measure, the
-  largest first; a row with none in the column last. At most `ROWS` are
-  answered, with the count of all.
+  largest first; a row with none in the column last. The rows that hold the
+  focus stand before the others. At most `ROWS` are answered, with the count
+  of all.
+- Where every row holds the focus, as in a view drilled into the thing it is
+  opened on, none is marked as holding it (`things.told_apart`).
 - The color's values are those any measure that stacks holds on the All
   row, by the first one's amount there, the largest first, then by the
   next's, past `COLORS` folded into one; the token kinds in their order.
@@ -79,6 +82,7 @@ from app.dashboard.things import (
     part_of,
     peers,
     standings,
+    told_apart,
 )
 
 ROWS = 2_000
@@ -374,9 +378,10 @@ class Shaper:
     def shaped(
         self, opens: Opens, sort: Sort | None = None, every: bool = False
     ) -> Rows:
-        """The rows answered, `opens` what each opens: in `sort`, else the
-        state's, else by the first measure, the largest first; the first
-        `ROWS` of them, or with `every` all."""
+        """The rows answered, `opens` what each opens: in `sort`, else those
+        that hold the focus first, in the state's sort, else by the first
+        measure, the largest first; the first `ROWS` of them, or with `every`
+        all."""
         whole = self.summed()
         state = self.address.state
         by = self.catalogue.dimension(self.plan.by)
@@ -386,12 +391,20 @@ class Shaper:
             else False
             for planned in self.plan.measures
         ]
-        color = self.color(stacked, whole)
+        color = self.color(
+            [
+                self.simples.index(planned)
+                for planned, stacks_ in zip(self.plan.measures, stacked, strict=True)
+                if stacks_ and isinstance(planned, Planned)
+            ],
+            whole,
+        )
         marking = (
             bool(self.plan.marks)
             or self.plan.outliers == "mark"
             or any(threshold.marked for threshold in self.plan.thresholds)
         )
+        apart = told_apart([taken.focus for taken in self.rows.values()])
         rows = []
         for key, taken in self.rows.items():
             marked = marking and self.marked(taken)
@@ -405,19 +418,19 @@ class Shaper:
                     key=key,
                     label=value_label(by, key, taken.name),
                     at=None if key is None else taken.at,
-                    focus=taken.focus,
+                    focus=apart and taken.focus,
                     marked=marked,
                     open=self.page(key),
                     next=opens.row(self.plan.by, key, state.levels),
                 )
             )
-        sort = sort or state.sort or Sort("desc", measure_key(state.measures[0]))
-        rows = _sorted(
-            rows,
-            sort,
-            state.measures,
-            {key: one.axis for key, one in self.rows.items()},
-        )
+        axes = {key: one.axis for key, one in self.rows.items()}
+        if sort is None:
+            sort = state.sort or Sort("desc", measure_key(state.measures[0]))
+            rows = _sorted(rows, sort, state.measures, axes)
+            rows.sort(key=lambda row: not row.focus)
+        else:
+            rows = _sorted(rows, sort, state.measures, axes)
         among = peers(part_of(self.catalogue, by), self.plan.focus, self.standings)
         measures = tuple(
             self.measure(
@@ -518,15 +531,12 @@ class Shaper:
 
     # ------------------------------------------------------------ the color
 
-    def color(self, stacked: Sequence[bool], whole: _Taken) -> Color | None:
+    def color(self, stacking: Sequence[int], whole: _Taken) -> Color | None:
+        """The color with the values the measures `stacking` hold on the All
+        row `whole`, each measure its index among the plan's."""
         key = self.plan.color
         if key is None:
             return None
-        stacking = [
-            self.simples.index(planned)
-            for planned, stacks_ in zip(self.plan.measures, stacked, strict=True)
-            if stacks_ and isinstance(planned, Planned)
-        ]
         if key == TOKEN_KIND:
             kinds = self._kinds()
             totals = whole.kinds.get(stacking[0], {}) if stacking else {}

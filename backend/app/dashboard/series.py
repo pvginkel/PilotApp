@@ -7,19 +7,25 @@ them, with what a series draws besides.
 - The **points** are the dimension's values in the order of the axis: an
   order's members by their place, the earliest first; a time's by its key.
   The row of none is no point and is answered beside them. At most `ROWS`
-  points are answered, the earliest, with the count of all.
+  points are answered, the latest, with the count of all.
 - A **panel** is a measure as the series draws it: a sum or a count a column
   per point, stacked by the color; a measure over the items of a part other
-  than the points' own the items' dots in each point, at most `DOTS`; any
-  other, a ratio among them, one dot at each point.
+  than the points' own the items' dots in each point, the latest `DOTS` of
+  them in the points answered, with the count of all; any other, a ratio
+  among them, one dot at each point.
 - The **band** is the rolling median with its quartiles over the previous
   `Roll.read` values with one, drawn from the value with `Roll.before`
   values before it on: in order over the points, or the dots where the
   panel draws them; over time on a line over the dots alone; on a time whose
-  values come round again, none. It reads first as many values before the
-  range as it needs: the members whose place is before the window, or the
-  items that started before it, each with its figure over all its rows,
-  under the scope.
+  values come round again, none. It is the whole series': before the first
+  point or dot answered it reads those left out, and only where they are too
+  few those before the range, the members whose place is before the window,
+  or the items that started before it, each with its figure over all its
+  rows, under the scope. The medians, the outliers and the markers are those
+  of what is answered.
+- A point's **color** is its largest value of the color (`point_colors`),
+  read where a panel draws at the points, a column among them, which the
+  page draws as a dot with its columns off.
 - The **outliers** are a panel's points, or its dots, by the screen's one
   rule (`outliers`), judged among the items of one role (F154.4): those
   whose rows share a role among the others of it, the rest together, and
@@ -32,7 +38,8 @@ them, with what a series draws besides.
   its first Call's moment: those within the span of the axis, the latest
   `MARKERS` of each kind; none on a time whose values come round again.
 - A panel's **median**, its dashed line, is its points' or its dots' baseline
-  on the peers' rule (`things`), as the rows' is.
+  on the peers' rule (`things`), as the rows' is. Where every point answered,
+  or every dot of a panel, holds the focus, none is marked as holding it.
 - Times are instants, which the page writes: a member's place, a week's or
   a day's span, a dot's and a marker's moment.
 """
@@ -48,6 +55,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.dashboard import point_colors
 from app.dashboard import statements as statement
 from app.dashboard.address import Address, AddressService, View
 from app.dashboard.bounds import Bounds
@@ -80,7 +88,7 @@ from app.dashboard.state import Roll, Sort, Value, measure_key
 from app.dashboard.statements import read_described
 from app.dashboard.statements_charts import Read
 from app.dashboard.strip import strip_read
-from app.dashboard.things import Peers, part_of, peers, standings
+from app.dashboard.things import Peers, part_of, peers, standings, told_apart
 
 DOTS = 4_000
 """The dots a panel draws at most."""
@@ -121,9 +129,10 @@ class Dot:
 class Panel:
     """A measure as the series draws it: `outliers` the places of its
     outlying points, or dots; `band` the band at each, none where it draws
-    none; `before` the values before the range it read first; `dots` its
-    items in each point, where it draws them, and `cut` whether more were
-    left out."""
+    none; `before` the values it read ahead of the first of them, those left
+    out and those before the range; `dots` its items in each point, where it
+    draws them, and `total_dots` how many there are, those left out among
+    them."""
 
     measure: Measure
     kind: Kind
@@ -131,14 +140,16 @@ class Panel:
     band: tuple[Band | None, ...] | None
     before: int
     dots: tuple[Dot, ...] | None = None
-    cut: bool = False
+    total_dots: int | None = None
 
 
 @dataclass(frozen=True)
 class Point(ByRow):
     """A point: a row of the dimension asked, with its place on an order or
-    its span of time."""
+    its span of time, and `color` the place of its largest value of the color
+    among the color's values, none where it has none there."""
 
+    color: int | None = None
     axis: datetime | None = None
     starts_at: datetime | None = None
     ends_at: datetime | None = None
@@ -178,7 +189,8 @@ class Shift:
 
 @dataclass(frozen=True)
 class Series:
-    """A view's series."""
+    """A view's series: `colored_by` the measure its points' colors are by,
+    none where no panel draws a dot at its points or they take no color."""
 
     address: Address
     zone: str
@@ -188,6 +200,7 @@ class Series:
     roll: Roll
     panels: tuple[Panel, ...]
     color: Color | None
+    colored_by: point_colors.ColoredBy | None
     all: Line
     points: tuple[Point, ...]
     total_points: int
@@ -210,6 +223,15 @@ def on_a_line(by: Dimension) -> bool:
     """Whether time falls on the axis: an order's, or a time's whose value
     is a span of it."""
     return by.group == "order" or by.unit is not None
+
+
+def colored(found: Plan, catalogue: Catalogue) -> Planned | None:
+    """The measure a series' points are colored by (`point_colors`), none
+    where every panel draws its items' dots, which take no color."""
+    by = catalogue.dimension(found.by)
+    if all(kind(measured, by) == "items" for measured in found.measures):
+        return None
+    return point_colors.judge(found, catalogue)
 
 
 def rolling(
@@ -291,26 +313,44 @@ class _Drawer:
         self.view = view
         self.catalogue = view.catalogue
         self.state = view.address.state
-        self.plan = found
+        self.colored = colored(found, view.catalogue)
+        self.plan = (
+            found if self.colored is None else point_colors.reading(found, self.colored)
+        )
         self.by = self.catalogue.dimension(found.by)
         self.ends = {week.starts_at: week.ends_at for week in view.weeks}
+        self.kept: tuple[Value, ...] | None = None
+        """The points a threshold or the outlier rows' chip keeps, none where
+        they keep every one."""
 
     def drawn(self, presented: Literal["order", "time"]) -> Series:
         shaper, read = answered(self.db, self.plan, self.catalogue, self.view.address)
+        if len(shaper.rows) < len(read):
+            self.kept = tuple(key for key in shaper.rows if key is not None)
         opens = rows_opening(
             self.db, self.catalogue, self.plan, self.state.levels, shaper.rows
         )
         rows = shaper.shaped(opens, Sort("asc", "axis"), every=True)
         on = [row for row in rows.rows if row.key is not None]
-        points = tuple(self.point(row, shaper) for row in on[:ROWS])
+        left_out, latest = on[:-ROWS], on[-ROWS:]
+        color, places = rows.color, dict[Value, int]()
+        if self.colored is not None:
+            color, places = point_colors.placed(
+                self.db, shaper, rows, self.colored, self.view.address
+            )
+        apart = told_apart([row.focus for row in latest])
+        points = tuple(
+            self.point(row, shaper, apart and row.focus, places.get(row.key))
+            for row in latest
+        )
         among = peers(
             part_of(self.catalogue, self.by), self.state.focus, shaper.standings
         )
         start = start_of(self.plan.window) if on_a_line(self.by) else None
-        members = self.members_before(start, read) if start is not None else {}
+        ahead = self.points_ahead(start, read, left_out)
         roles = self.roles(points)
         panels = tuple(
-            self.panel(index, measured, rows, points, start, members, roles, among)
+            self.panel(index, measured, rows, points, start, ahead, roles, among)
             for index, measured in enumerate(self.plan.measures)
         )
         return Series(
@@ -321,7 +361,10 @@ class _Drawer:
             by=self.by,
             roll=self.state.roll,
             panels=panels,
-            color=rows.color,
+            color=color,
+            colored_by=None
+            if self.colored is None
+            else point_colors.basis(self.colored, self.catalogue),
             all=rows.all,
             points=points,
             total_points=len(on),
@@ -331,7 +374,9 @@ class _Drawer:
 
     # ------------------------------------------------------------ the points
 
-    def point(self, row: ByRow, shaper: Shaper) -> Point:
+    def point(
+        self, row: ByRow, shaper: Shaper, focus: bool, color: int | None
+    ) -> Point:
         axis: datetime | None = None
         starts_at: datetime | None = None
         ends_at: datetime | None = None
@@ -351,10 +396,11 @@ class _Drawer:
             key=row.key,
             label=row.label,
             at=row.at,
-            focus=row.focus,
+            focus=focus,
             marked=row.marked,
             open=row.open,
             next=row.next,
+            color=color,
             axis=axis,
             starts_at=starts_at,
             ends_at=ends_at,
@@ -373,7 +419,7 @@ class _Drawer:
         rows: Rows,
         points: Sequence[Point],
         start: datetime | None,
-        members: Mapping[int, list[float]],
+        ahead: Mapping[int, list[float]],
         roles: Sequence[str | None],
         among: Peers,
     ) -> Panel:
@@ -382,7 +428,7 @@ class _Drawer:
         if drawn == "items" and isinstance(measured, Planned) and measured.answers:
             return self.items(measure, measured, points, start)
         values = [point.values[index] for point in points]
-        before = members.get(index, [])
+        before = ahead.get(index, [])
         return Panel(
             measure=replace(
                 measure,
@@ -409,12 +455,52 @@ class _Drawer:
         points: Sequence[Point],
         start: datetime | None,
     ) -> Panel:
-        dots, cut = self.dots(planned, points)
-        values = [dot.value for dot in dots]
-        before = self.items_before(planned, start, dots) if start is not None else []
+        """The panel of the items' dots: of the latest `DOTS` of the series,
+        those in a point answered. They are read with as many ahead of them as
+        the band reads, which rolls over those no dot is drawn for."""
         assert planned.grain is not None
         grain = self.catalogue.dimension(planned.grain)
+        rolls = on_a_line(self.by)
+        found = self.latest(planned, DOTS + (self.reach() if rolls else 0), points)
+        values = [_number(row.v) for row in found]
+        place = {point.key: at for at, point in enumerate(points)}
+        shown = [
+            at
+            for at in range(max(0, len(found) - DOTS), len(found))
+            if found[at].b in place
+        ]
+        first = shown[0] if shown else 0
+        before: list[float] = []
+        if rolls and shown and start is not None and first < self.reach():
+            before = self.items_before(planned, start, [row.item for row in found])
+        bands = rolling(values, self.state.roll, before)
         focus = self.state.focus
+        held = [
+            focus is not None
+            and focus.dimension == grain.key
+            and found[at].item == focus.key
+            for at in shown
+        ]
+        apart = told_apart(held)
+        opens = opening(
+            self.db,
+            self.catalogue,
+            self.plan.window,
+            [(grain.key, key) for key in {found[at].item for at in shown}],
+        )
+        dots = tuple(
+            Dot(
+                point=place[found[at].b],
+                key=found[at].item,
+                label=found[at]._mapping.get("name"),
+                value=values[at],
+                at=found[at].at,
+                focus=apart and holds,
+                role=found[at]._mapping.get("role"),
+                next=opens.below(grain.key, found[at].item),
+            )
+            for at, holds in zip(shown, held, strict=True)
+        )
         among = peers(
             grain,
             focus,
@@ -439,49 +525,30 @@ class _Drawer:
                 ),
             ),
             kind="items",
-            outliers=_outlying(values, [dot.role for dot in dots]),
-            band=rolling(values, self.state.roll, before)
-            if on_a_line(self.by)
-            else None,
-            before=len(before),
+            outliers=_outlying([dot.value for dot in dots], [dot.role for dot in dots]),
+            band=tuple(bands[at] for at in shown) if rolls else None,
+            before=min(len(before) + first, self.reach()) if rolls else 0,
             dots=dots,
-            cut=cut,
+            total_dots=found[0].total if found else 0,
         )
 
-    def dots(
-        self, planned: Planned, points: Sequence[Point]
-    ) -> tuple[tuple[Dot, ...], bool]:
+    def latest(
+        self, planned: Planned, most: int, points: Sequence[Point]
+    ) -> Sequence[Any]:
+        """The latest `most` of the measure's items in the series' points, the
+        points left out among them, the earliest first, `total` on each the
+        count of all."""
         if not points:
-            return (), False
-        place = {point.key: at for at, point in enumerate(points)}
-        narrowed = replace(self.plan, rows=tuple(place), marks=())
+            return []
         found = self.ran(
-            statement.bucketed(narrowed, self.catalogue, planned, DOTS + 1)
-        )
-        focus = self.state.focus
-        assert planned.grain is not None
-        opens = opening(
-            self.db,
-            self.catalogue,
-            self.plan.window,
-            [(planned.grain, key) for key in {row.item for row in found[:DOTS]}],
-        )
-        dots = tuple(
-            Dot(
-                point=place[row.b],
-                key=row.item,
-                label=row._mapping.get("name"),
-                value=_number(row.v),
-                at=row.at,
-                focus=focus is not None
-                and focus.dimension == planned.grain
-                and row.item == focus.key,
-                role=row._mapping.get("role"),
-                next=opens.below(planned.grain, row.item),
+            statement.bucketed(
+                replace(self.plan, rows=self.kept, marks=()),
+                self.catalogue,
+                planned,
+                most,
             )
-            for row in found[:DOTS]
         )
-        return dots, len(found) > DOTS
+        return found[::-1]
 
     def roles(self, points: Sequence[Point]) -> list[str | None]:
         """The role each point's rows share, read on the first fact a
@@ -509,10 +576,12 @@ class _Drawer:
         return [shared.get(point.key) for point in points]
 
     def items_before(
-        self, planned: Planned, start: datetime, dots: Sequence[Dot]
+        self, planned: Planned, start: datetime, inside: Sequence[Value]
     ) -> list[float]:
+        """The measure's values on the items before the range, `inside` those
+        in it, the earliest first, at most the band's reach."""
         assert planned.grain is not None
-        excluded = tuple(dict.fromkeys(dot.key for dot in dots))
+        excluded = tuple(dict.fromkeys(inside))
         found = self.before(
             self.catalogue.dimension(planned.grain),
             planned.fact,
@@ -531,23 +600,46 @@ class _Drawer:
         )
         return [_number(row.v) for row in reversed(found)]
 
-    def members_before(
-        self, start: datetime, read: Sequence[Value]
+    def points_ahead(
+        self,
+        start: datetime | None,
+        read: Sequence[Value],
+        left_out: Sequence[ByRow],
     ) -> dict[int, list[float]]:
-        """Each panel's values of the members before the range, in their
-        order on the axis, by the panel's place; none where no panel draws
-        its band over the points."""
+        """By the place of each panel that draws its band over the points, the
+        values ahead of the first point answered, in their order on the axis,
+        at most the band's reach: those of the points left out and, where they
+        are too few, of the members before the range."""
         if self.by.group != "order":
             return {}
-        rolled = [
-            index
+        most = self.reach()
+        ahead = {
+            index: [
+                value for row in left_out if (value := row.values[index]) is not None
+            ]
             for index, measured in enumerate(self.plan.measures)
             if kind(measured, self.by) != "items"
-        ]
+        }
+        short = [index for index, values in ahead.items() if len(values) < most]
+        before = (
+            self.members_before(start, read, short)
+            if start is not None and short
+            else {}
+        )
+        return {
+            index: [*before.get(index, []), *values][-most:]
+            for index, values in ahead.items()
+        }
+
+    def members_before(
+        self, start: datetime, read: Sequence[Value], rolled: Sequence[int]
+    ) -> dict[int, list[float]]:
+        """The values of the measures `rolled` of the members before the
+        range, in their order on the axis, by the measure's place."""
         fact = next(
             (planned.fact for planned in self.plan.simples if planned.answers), None
         )
-        if not rolled or fact is None:
+        if fact is None:
             return {}
         excluded = tuple(key for key in read if key is not None)
         keys = tuple(
@@ -572,7 +664,13 @@ class _Drawer:
         if not keys:
             return {}
         warm = replace(
-            self.plan, window=None, rows=keys, marks=(), thresholds=(), outliers=None
+            self.plan,
+            window=None,
+            rows=keys,
+            marks=(),
+            thresholds=(),
+            outliers=None,
+            colored=None,
         )
         shaper = Shaper(self.catalogue, warm, self.view.address)
         shaper.take(ran(self.db, statement.statements(warm, self.catalogue)))
@@ -705,15 +803,19 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
     """A view in order or over time as the file of states holds its series:
     the dimension asked, the band's length, each panel's drawing and what
     its band rolls over, the statements of its rows as `statements.described`
-    gives them, the statements of its dots, its markers' kinds with the
-    statement that reads them all, and its events strip's; none for a view
-    with no series."""
+    gives them, the measure its points are colored by, with its statement
+    where it has one of its own, the statements of its dots, its markers'
+    kinds with the statement that reads them all, and its events strip's; none
+    for a view with no series."""
     state = view.address.state
     if state.presentation not in ("order", "time"):
         return None
-    found = series_plan(state, view.catalogue, view.weeks, now)
     catalogue = view.catalogue
+    found = series_plan(state, catalogue, view.weeks, now)
     by = catalogue.dimension(found.by)
+    judged = colored(found, catalogue)
+    if judged is not None:
+        found = point_colors.reading(found, judged)
     panels = []
     dots = []
     for measured in found.measures:
@@ -724,7 +826,7 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
                 {
                     "measure": measure_key(measured.measure),
                     **read_described(
-                        statement.bucketed(found, catalogue, measured, DOTS + 1)
+                        statement.bucketed(found, catalogue, measured, DOTS)
                     ),
                     "items": measured.grain,
                 }
@@ -741,6 +843,11 @@ def described(view: View, now: datetime) -> dict[str, Any] | None:
         "panels": panels,
         "statements": statement.described(found, catalogue),
     }
+    if judged is not None:
+        entry["colored_by"] = {"measure": measure_key(judged.measure)}
+        if judged not in found.simples:
+            own = point_colors.alone(found, judged, ())
+            entry["colored_by"]["statements"] = statement.described(own, catalogue)
     if dots:
         entry["dots"] = dots
     kinds = marked(catalogue)

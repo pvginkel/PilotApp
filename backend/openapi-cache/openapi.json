@@ -2204,7 +2204,7 @@
                 "type": "null"
               }
             ],
-            "description": "The dimension a click on its row moves the By to",
+            "description": "The dimension a click on its row moves the By to; a time's whose value is a span of it, the finer grain a click on its point over time steps down to",
             "title": "Next"
           },
           "next_held": {
@@ -14239,7 +14239,7 @@
             "type": "string"
           },
           "values": {
-            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
+            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks, but in a series whose points are colored",
             "items": {
               "$ref": "#/components/schemas/LanesResponseSchema.7edbcdf.ColorValueSchema"
             },
@@ -14311,7 +14311,7 @@
                 "type": "null"
               }
             ],
-            "description": "The first stacked measure's amount on the All row",
+            "description": "The first stacked measure's amount on the All row; in a series where none stacks, that of its `colored_by`",
             "title": "Total"
           }
         },
@@ -14566,7 +14566,7 @@
             "type": "array"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -14929,7 +14929,7 @@
                 "type": "null"
               }
             ],
-            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
+            "description": "The peers' median of its rows' values: never a row marked as holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "over": {
@@ -25242,7 +25242,7 @@
             "type": "array"
           },
           "rows": {
-            "description": "The By's rows, in the sort: those a threshold or the outlier rows' chip keeps, where one does",
+            "description": "The By's rows, those a threshold or the outlier rows' chip keeps, where one does: the rows holding the focus first, then in the sort",
             "items": {
               "$ref": "#/components/schemas/RowsResponseSchema.b67cf98.ByRowSchema"
             },
@@ -25315,7 +25315,7 @@
             "title": "At"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -25477,7 +25477,7 @@
             "type": "string"
           },
           "values": {
-            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
+            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks, but in a series whose points are colored",
             "items": {
               "$ref": "#/components/schemas/RowsResponseSchema.b67cf98.ColorValueSchema"
             },
@@ -25549,7 +25549,7 @@
                 "type": "null"
               }
             ],
-            "description": "The first stacked measure's amount on the All row",
+            "description": "The first stacked measure's amount on the All row; in a series where none stacks, that of its `colored_by`",
             "title": "Total"
           }
         },
@@ -25742,7 +25742,7 @@
                 "type": "null"
               }
             ],
-            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
+            "description": "The peers' median of its rows' values: never a row marked as holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "over": {
@@ -26391,7 +26391,19 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The color: the values the measures that stack split by, or where none stacks those of its points, with their amounts of `colored_by`"
+          },
+          "colored_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ColoredBySchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The measure each point's `color` is its largest value by: the cost, or for a color the calls lack the count of the events; null with no color or the token kinds, and where every measure draws dots"
           },
           "look": {
             "description": "Its look-only parts as the address writes them",
@@ -26443,7 +26455,7 @@
             "description": "The row with none, which is no point"
           },
           "points": {
-            "description": "The dimension's values in the order of the axis, the earliest first, those a threshold or the outlier rows' chip keeps",
+            "description": "The dimension's values in the order of the axis, the earliest first, those a threshold or the outlier rows' chip keeps, the latest 2,000 of them",
             "items": {
               "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.PointSchema"
             },
@@ -26501,6 +26513,7 @@
           "roll",
           "measures",
           "color",
+          "colored_by",
           "all",
           "points",
           "total_points",
@@ -26551,7 +26564,7 @@
             "title": "At"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -26713,7 +26726,7 @@
             "type": "string"
           },
           "values": {
-            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks",
+            "description": "Its values, by the first stacked measure's amount, the largest first, or the token kinds in their order; empty where no measure stacks, but in a series whose points are colored",
             "items": {
               "$ref": "#/components/schemas/SeriesResponseSchema.7edbcdf.ColorValueSchema"
             },
@@ -26785,7 +26798,7 @@
                 "type": "null"
               }
             ],
-            "description": "The first stacked measure's amount on the All row",
+            "description": "The first stacked measure's amount on the All row; in a series where none stacks, that of its `colored_by`",
             "title": "Total"
           }
         },
@@ -26796,6 +26809,46 @@
           "others"
         ],
         "title": "ColorValueSchema",
+        "type": "object"
+      },
+      "SeriesResponseSchema.7edbcdf.ColoredBySchema": {
+        "description": "The measure a series' points are colored by.",
+        "properties": {
+          "format": {
+            "description": "Its format",
+            "enum": [
+              "usd",
+              "tokens",
+              "count",
+              "seconds",
+              "share"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "key": {
+            "description": "The measure as the view's normal form writes it",
+            "examples": [
+              "cost.sum"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its figure's label",
+            "examples": [
+              "Cost"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "format"
+        ],
+        "title": "ColoredBySchema",
         "type": "object"
       },
       "SeriesResponseSchema.7edbcdf.ConfigurationSchema": {
@@ -26841,7 +26894,7 @@
             "type": "string"
           },
           "focus": {
-            "description": "Whether it is the view's focus",
+            "description": "Whether it is the view's focus; false on every dot of a panel whose every dot is",
             "title": "Focus",
             "type": "boolean"
           },
@@ -27006,7 +27059,7 @@
         "type": "object"
       },
       "SeriesResponseSchema.7edbcdf.PanelSchema": {
-        "description": "A measure as a series draws it, in the view's order; its `median` the\npoints', or the dots', those holding the focus left out.",
+        "description": "A measure as a series draws it, in the view's order; its `median` and\nits `outliers` those of the points, or the dots, answered, its `band` the\nwhole series', those left out among it.",
         "properties": {
           "aggregate": {
             "anyOf": [
@@ -27043,14 +27096,9 @@
             "title": "Band"
           },
           "before": {
-            "description": "The values before the range the band read before the first",
+            "description": "The values the band read ahead of the first point, or dot, answered: those of the ones left out, and where they are too few those before the range",
             "title": "Before",
             "type": "integer"
-          },
-          "cut": {
-            "description": "Whether dots past those answered were left out",
-            "title": "Cut",
-            "type": "boolean"
           },
           "dots": {
             "anyOf": [
@@ -27064,7 +27112,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its items in each point, in the points' order, then by their first moments; null where it draws no dots",
+            "description": "Its items in each point, in the points' order, then by their first moments, the latest 4,000; null where it draws no dots",
             "title": "Dots"
           },
           "format": {
@@ -27123,7 +27171,7 @@
                 "type": "null"
               }
             ],
-            "description": "The peers' median of its rows' values: never a row holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
+            "description": "The peers' median of its rows' values: never a row marked as holding the focus, a thing still running or the row of none, and of the focus's role where it is a row of the By; null where no peer has a value",
             "title": "Median"
           },
           "outliers": {
@@ -27176,6 +27224,18 @@
               }
             ],
             "description": "The measure answered in its place, where it is refused"
+          },
+          "total_dots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its dots in every point of the series, those answered and those left out; null where it draws no dots",
+            "title": "Total Dots"
           }
         },
         "required": [
@@ -27194,7 +27254,7 @@
           "band",
           "before",
           "dots",
-          "cut"
+          "total_dots"
         ],
         "title": "PanelSchema",
         "type": "object"
@@ -27228,6 +27288,18 @@
             "description": "In order, the member's place on its axis",
             "title": "Axis"
           },
+          "color": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its largest value of the color by `colored_by`, as its place among the color's values, from 0, that of the values folded for one of them; null where it has none of them, and with no `colored_by`",
+            "title": "Color"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -27242,7 +27314,7 @@
             "title": "Ends At"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -27400,6 +27472,7 @@
           "focus",
           "marked",
           "next",
+          "color",
           "axis",
           "starts_at",
           "ends_at"
@@ -34686,7 +34759,7 @@
                 "type": "null"
               }
             ],
-            "description": "The measure its amounts are of; null where no measure splits by it",
+            "description": "The measure its amounts are of: the first that splits by it, or in a series where none does the one its points are colored by; null where neither is",
             "title": "Measure"
           },
           "more": {
@@ -34736,7 +34809,7 @@
                 "type": "null"
               }
             ],
-            "description": "The amount of the measure the color splits on the All row",
+            "description": "The amount of the color's `measure` on the All row",
             "title": "Total"
           }
         },
@@ -34947,7 +35020,7 @@
                 "type": "null"
               }
             ],
-            "description": "The view a click on the row gives, an address as `address` is, its time range fixed as that one's; a Call's row opens the reader on its conversation; null where the row drills into nothing",
+            "description": "The view a click on the row gives, an address as `address` is, its time range fixed as that one's; a Call's row opens the reader on its conversation; a point over time sets the time to its week or its day and steps the grain down, or keeps its weekday or its hour, in rows; null where the row drills into nothing",
             "title": "Drill"
           },
           "ends_at": {
@@ -34964,7 +35037,7 @@
             "title": "Ends At"
           },
           "focus": {
-            "description": "Whether it holds the view's focus",
+            "description": "Whether it holds the view's focus; false on every row where every row does",
             "title": "Focus",
             "type": "boolean"
           },
@@ -40685,7 +40758,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Answer a view's series, in order or over time, from the record at the query: its points along the axis, each measure's value on each, with the split by the color, as a panel draws it — its dots, its outliers and its rolling band, the outliers judged among the items of one role — and the markers where a value of a marker's dimension was first seen or a role's configuration changed; its time as instants, with the zone its days are in.",
+        "summary": "Answer a view's series, in order or over time, from the record at the query: its points along the axis, the latest of them past the answer's limit, each measure's value on each, with the split by the color, as a panel draws it — its dots, its outliers and its rolling band, the outliers judged among the items of one role — each point's largest value of the color, and the markers where a value of a marker's dimension was first seen or a role's configuration changed; its time as instants, with the zone its days are in.",
         "tags": [],
         "x-required-role": "editor"
       }

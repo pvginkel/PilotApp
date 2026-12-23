@@ -11,8 +11,13 @@ the mockup's `drillPatch` and `openCall`, `design/mockup/dashboard/main.js`).
   on it, the By moving to what the row opens.
 - A Call's row opens the dashboard's reader on its conversation, the Call
   selected in it; one with no conversation, the drawer on its calls.
-- A drill from a series lands on rows, its sort at its default and the
-  drawer's row, its item and the call selected in it let go.
+- A drill from a series in order lands on rows.
+- A point over time is a span of time, which opens no By: a quota week's or a
+  day's sets the view's time to itself and steps the grain down (the grain's
+  `next`); one whose value comes round again, a weekday's or an hour's, is a
+  chip that keeps it, in place of a plain one on it, and lands on rows.
+- But for a Call's row, a click puts the sort at its default and lets go the
+  drawer's row, its item, the call selected in it and the chart's window.
 
 What each row of a view opens is one read of the record (`opening`), of the
 values among them that may hold a value of their part's `next_held` in the
@@ -23,6 +28,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -32,7 +38,17 @@ from app.dashboard.facts import CALL
 from app.dashboard.opens import Opens, Placed
 from app.dashboard.planner import Plan, Window, asked
 from app.dashboard.reading import READER
-from app.dashboard.state import Item, Level, Pin, Selected, State, Value
+from app.dashboard.state import (
+    Between,
+    Chip,
+    Item,
+    Level,
+    Pin,
+    Selected,
+    State,
+    Value,
+    Weeks,
+)
 
 
 def asks(catalogue: Catalogue, placed: Iterable[Placed]) -> dict[str, list[Value]]:
@@ -91,13 +107,10 @@ def drilled(
     if opens is None:
         return None
     by = catalogue.dimension(state.by)
-    shown = (
+    let_go = _let_go(
         replace(state, presentation="rows", axis=None)
         if state.presentation in ("order", "time")
         else state
-    )
-    let_go = replace(
-        shown, sort=None, selected=None, item=None, item_grain=None, call=None
     )
     if by.group == "part":
         held = next(
@@ -106,21 +119,55 @@ def drilled(
         )
         level = Level(by.key, value, asked(state, catalogue))
         return replace(let_go, levels=(*state.levels[:held], level), by=opens)
-    chips = tuple(
+    return replace(let_go, chips=_keeping(state, by.key, value), by=opens)
+
+
+def timed(state: State, catalogue: Catalogue, value: Value) -> State:
+    """The view a click on the point of `value` gives in a series over time."""
+    grain = catalogue.dimension(asked(state, catalogue))
+    let_go = _let_go(state)
+    if grain.unit is None:
+        return replace(
+            let_go,
+            chips=_keeping(state, grain.key, value),
+            presentation="rows",
+            axis=None,
+        )
+    if grain.unit == "quota_week":
+        assert isinstance(value, datetime)
+        return replace(let_go, time=Weeks((value,)), axis=grain.next)
+    assert isinstance(value, date)
+    return replace(let_go, time=Between(value, value), axis=grain.next)
+
+
+def _let_go(state: State) -> State:
+    """`state` with what a click on a row drops: the sort, the row the drawer
+    lists, its item, the call selected in it and the chart's window."""
+    return replace(
+        state,
+        sort=None,
+        selected=None,
+        item=None,
+        item_grain=None,
+        call=None,
+        zoom=None,
+    )
+
+
+def _keeping(state: State, dimension: str, value: Value) -> tuple[Chip, ...]:
+    """The chips with one that keeps `value` of `dimension`, in place of a
+    plain one on it."""
+    others = (
         chip
         for chip in state.chips
         if not (
             isinstance(chip, Pin)
-            and chip.dimension == by.key
+            and chip.dimension == dimension
             and not chip.negated
             and not chip.marked
         )
     )
-    return replace(
-        let_go,
-        chips=(*chips, Pin(by.key, (value,))),
-        by=opens,
-    )
+    return (*others, Pin(dimension, (value,)))
 
 
 def read_in(state: State, call: Value, conversation: Value) -> State:

@@ -158,8 +158,8 @@ class FiguresLayer(NowLayer):
             )
         )
         among = self.peers(catalogue, every, part, key)
-        every_read = _read(every, among)
-        project_read = None if own_project is None else _read(own_project, among)
+        every_read = _read(every, among, key)
+        project_read = None if own_project is None else _read(own_project, among, key)
         state = every_view.address.state
         found: list[FigureWords] = []
         for index, measure in enumerate(state.measures):
@@ -357,20 +357,19 @@ def _measures(catalogue: Catalogue, part: Dimension) -> tuple[list[str], list[st
     ]
 
 
-def _read(found: Rows, among: Peers) -> _Read:
-    """The thing's values on its row of `found`, each measure's baseline and
-    the peers' values."""
-    focus = next((row for row in found.rows if row.focus), None)
-    held = [row for row in found.rows if among.holds(row.key, row.focus)]
+def _read(found: Rows, among: Peers, thing: Value) -> _Read:
+    """The values of `thing` on its row of `found`, its peers' values and each
+    measure's baseline over them."""
+    own = next((row for row in found.rows if row.key == thing), None)
+    held = [row for row in found.rows if among.holds(row.key, row.key == thing)]
+    values = tuple(
+        tuple(value for row in held if (value := row.values[index]) is not None)
+        for index in range(len(found.measures))
+    )
     return _Read(
-        values=tuple(focus.values)
-        if focus is not None
-        else (None,) * len(found.measures),
-        baselines=tuple(measure.baseline for measure in found.measures),
-        peers=tuple(
-            tuple(value for row in held if (value := row.values[index]) is not None)
-            for index in range(len(found.measures))
-        ),
+        values=tuple(own.values) if own is not None else (None,) * len(found.measures),
+        baselines=tuple(among.baseline(peers) for peers in values),
+        peers=values,
         keys=tuple(row.key for row in held),
     )
 

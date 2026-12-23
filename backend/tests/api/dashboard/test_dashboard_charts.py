@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.dashboard import series as series_module
 from app.dashboard.bounds import Bounds
 from app.services.container import ServiceContainer
 from tests.api.dashboard.support import SETUP_ROOM, _busy
@@ -77,6 +78,7 @@ class TestGetSeries:
             "marks": None,
             "marked": False,
             "next": None,
+            "color": None,
             "axis": None,
             "starts_at": "2026-11-11T23:00:00Z",
             "ends_at": "2026-11-12T23:00:00Z",
@@ -90,11 +92,16 @@ class TestGetSeries:
             None,
             None,
         )
-        assert (items["kind"], items["outliers"], items["before"], items["cut"]) == (
+        assert (
+            items["kind"],
+            items["outliers"],
+            items["before"],
+            items["total_dots"],
+        ) == (
             "items",
             [],
             0,
-            False,
+            3,
         )
         assert items["band"] == [None, None, None]
         assert items["dots"][0] == {
@@ -107,6 +114,51 @@ class TestGetSeries:
             "next": "call",
         }
         assert body["markers"] == []
+
+    def test_a_points_color_is_a_place_among_the_colors_values(
+        self, client: FlaskClient, worked: Record
+    ) -> None:
+        body = client.get(
+            SERIES,
+            query_string={"state": "t=all&p=time,day&m=cost.median&col=model"},
+        ).get_json()
+
+        assert body["colored_by"] == {
+            "key": "cost.sum",
+            "label": "Cost",
+            "format": "usd",
+        }
+        assert body["color"] == {
+            "key": "model",
+            "label": "Model",
+            "values": [
+                {"key": OPUS, "label": OPUS, "total": 1.9, "others": 0},
+                {
+                    "key": None,
+                    "label": "(Estimate: no model)",
+                    "total": 0.75,
+                    "others": 0,
+                },
+            ],
+        }
+        assert [point["color"] for point in body["points"]] == [0, 0]
+
+    def test_past_its_limits_it_says_how_many_there_are(
+        self, client: FlaskClient, worked: Record, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(series_module, "ROWS", 1)
+        monkeypatch.setattr(series_module, "DOTS", 1)
+
+        body = client.get(
+            SERIES,
+            query_string={"state": "t=all&p=time,day&m=cost.max.conversation"},
+        ).get_json()
+
+        assert [point["key"] for point in body["points"]] == ["2026-11-13"]
+        assert body["total_points"] == 2
+        (measure,) = body["measures"]
+        assert [dot["key"] for dot in measure["dots"]] == [str(worked.loose.id)]
+        assert (measure["total_dots"], measure["before"]) == (3, 2)
 
     def test_a_band_and_a_marker_carry_their_numbers_and_times(
         self, client: FlaskClient, session: DbSession, worked: Record

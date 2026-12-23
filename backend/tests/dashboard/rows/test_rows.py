@@ -455,6 +455,37 @@ class TestAnswer:
             0.75, 0.75, 0.75, 1, "1 ended Pilot session"
         )
 
+    def test_a_row_holding_the_focus_stands_first_whatever_the_sort(
+        self, service: RowsService, worked: Record, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(rows_module, "ROWS", 2)
+        focus = f"&f=psession:{worked.chat.id}"
+
+        by_cost = _rows(service, f"t=all&by=psession{focus}")
+        by_label = _rows(service, f"t=all&by=psession&o=desc,label{focus}")
+
+        for found in (by_cost, by_label):
+            assert [(row.key, row.focus) for row in found.rows] == [
+                (worked.chat.id, True),
+                (worked.work.id, False),
+            ]
+        assert by_label.sort == Sort("desc", "label")
+
+    def test_where_every_row_holds_the_focus_none_is_marked_and_the_median_is_theirs(
+        self, service: RowsService, worked: Record
+    ) -> None:
+        drilled = (
+            f"t=all&by=model&m=cost.sum&m=calls.count&dr=psession:{worked.work.id}"
+        )
+
+        focused = _rows(service, f"{drilled}&f=psession:{worked.work.id}")
+        without = _rows(service, drilled)
+
+        assert [row.focus for row in focused.rows] == [False] * len(focused.rows)
+        assert focused.rows == without.rows
+        assert focused.measures == without.measures
+        assert focused.measures[0].baseline is not None
+
 
 @pytest.mark.usefixtures("worked")
 class TestPeers:

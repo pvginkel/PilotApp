@@ -5,8 +5,9 @@ A series reads more, each a statement of one fact (`Read`):
 
 - **a bucket's items**, for a measure drawn as its items' dots: by the By
   and the item, each item's figure there, its first moment, its name and
-  the role its rows share, where they share one, in the order of the By's
-  values on their axis, then of the items' first moments;
+  the role its rows share, where they share one, the latest first, by the
+  By's values on their axis, then by the items' first moments; at most a
+  number of them, each with the count of all;
 - **the points' roles**: by the By, the role its rows share, where they
   share one;
 - **the members before the range**, in order: the last of the By's values
@@ -164,11 +165,13 @@ class ChartsLayer(RowsLayer):
         )
 
         def order(of: Columns) -> tuple[ColumnElement[Any], ...]:
-            return of.place, of.b, of.at, of.item
+            return of.place.desc(), of.b.desc(), of.at.desc(), of.item.desc()
 
         return self.read(
             with_names(
-                select(*items.c).order_by(*order(items.c)).limit(most),
+                select(*items.c, func.count().over().label("total"))
+                .order_by(*order(items.c))
+                .limit(most),
                 {"name": (part, "item")},
                 order,
             )

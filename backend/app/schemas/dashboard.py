@@ -77,7 +77,11 @@ class DimensionSchema(BaseModel):
         description="A part's alone: the noun of several", examples=["projects"]
     )
     next: str | None = Field(
-        description="The dimension a click on its row moves the By to"
+        description=(
+            "The dimension a click on its row moves the By to; a time's whose "
+            "value is a span of it, the finer grain a click on its point over "
+            "time steps down to"
+        )
     )
     next_null: str | None = Field(
         description="The dimension a click on the row with none moves the By to"
@@ -500,10 +504,10 @@ class RowsMeasureSchema(BaseModel):
     )
     median: float | None = Field(
         description=(
-            "The peers' median of its rows' values: never a row holding the "
-            "focus, a thing still running or the row of none, and of the "
-            "focus's role where it is a row of the By; null where no peer has "
-            "a value"
+            "The peers' median of its rows' values: never a row marked as "
+            "holding the focus, a thing still running or the row of none, and "
+            "of the focus's role where it is a row of the By; null where no "
+            "peer has a value"
         )
     )
     over: str | None = Field(
@@ -520,7 +524,10 @@ class ColorValueSchema(BaseModel):
     )
     label: str | None = Field(description="Its label; null where the key is its own")
     total: float | None = Field(
-        description="The first stacked measure's amount on the All row"
+        description=(
+            "The first stacked measure's amount on the All row; in a series where "
+            "none stacks, that of its `colored_by`"
+        )
     )
     others: int = Field(
         description="The count of values folded into it; 0 for a value of its own"
@@ -536,7 +543,7 @@ class ColorSchema(BaseModel):
         description=(
             "Its values, by the first stacked measure's amount, the largest "
             "first, or the token kinds in their order; empty where no measure "
-            "stacks"
+            "stacks, but in a series whose points are colored"
         )
     )
 
@@ -577,7 +584,11 @@ class ByRowSchema(LineSchema):
             "Call, a Call's end; null for another By and on the row of none"
         )
     )
-    focus: bool = Field(description="Whether it holds the view's focus")
+    focus: bool = Field(
+        description=(
+            "Whether it holds the view's focus; false on every row where every row does"
+        )
+    )
     marked: bool = Field(
         description=(
             "Whether every mark holds on it: each marked threshold, the "
@@ -626,8 +637,8 @@ class RowsResponseSchema(BaseModel):
     all: LineSchema
     rows: list[ByRowSchema] = Field(
         description=(
-            "The By's rows, in the sort: those a threshold or the outlier "
-            "rows' chip keeps, where one does"
+            "The By's rows, those a threshold or the outlier rows' chip keeps, "
+            "where one does: the rows holding the focus first, then in the sort"
         )
     )
     total_rows: int = Field(description="The By's rows, those answered and the rest")

@@ -140,8 +140,8 @@ class ProblemsLayer(TimelineLayer):
             every=True,
         )
         among = self.peers(catalogue, found, part, key)
-        held = [row for row in found.rows if among.holds(row.key, row.focus)]
-        own = next((row.values for row in found.rows if row.focus), None)
+        held = [row for row in found.rows if among.holds(row.key, row.key == key)]
+        own = next((row.values for row in found.rows if row.key == key), None)
 
         def counted(measure: str) -> tuple[float, float | None]:
             """The thing's figure of `measure`, none counted as 0, and the

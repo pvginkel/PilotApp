@@ -93,7 +93,7 @@ PROJECTS_VIEW = {
                         "total": {
                             "anyOf": [{"type": "number"}, {"type": "null"}],
                             "description": (
-                                "Its amount of the measure the color splits, over every row"
+                                "Its amount of the color's `measure`, over every row"
                             ),
                             "title": "Total",
                         },
@@ -120,8 +120,9 @@ PROJECTS_VIEW = {
                         "measure": {
                             "anyOf": [{"type": "string"}, {"type": "null"}],
                             "description": (
-                                "The measure its amounts are of; none where no measure splits by"
-                                " it"
+                                "The measure its amounts are of: the first that splits by it, or"
+                                " in a series where none does the one its points are colored by;"
+                                " none where neither is"
                             ),
                             "title": "Measure",
                         },
@@ -269,7 +270,10 @@ PROJECTS_VIEW = {
                             "type": "integer",
                         },
                         "focus": {
-                            "description": "Whether it holds the view's focus",
+                            "description": (
+                                "Whether it holds the view's focus; false on every row where"
+                                " every row does"
+                            ),
                             "title": "Focus",
                             "type": "boolean",
                         },
@@ -301,8 +305,10 @@ PROJECTS_VIEW = {
                             "anyOf": [{"type": "string"}, {"type": "null"}],
                             "description": (
                                 "The view a click on the row gives, an address as `address` is: a"
-                                " call's row opens the dashboard's reader on its conversation;"
-                                " none where the row leads nowhere"
+                                " call's row opens the dashboard's reader on its conversation,"
+                                " and a point over time reads its week or its day by the finer"
+                                " grain, or its weekday or its hour in rows; none where the row"
+                                " leads nowhere"
                             ),
                             "title": "Drill",
                         },

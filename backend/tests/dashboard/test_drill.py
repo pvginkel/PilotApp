@@ -6,14 +6,14 @@ a unit of it in the view's time.
 The record is `tests.support.dashboard.record`'s."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.dashboard.address import AddressService
-from app.dashboard.drill import drilled, opening, read_in, rows_opening
+from app.dashboard.drill import drilled, opening, read_in, rows_opening, timed
 from app.dashboard.planner import Plan, Window, plan, series_plan
 from app.dashboard.state import PREFIX, State, Value, write
 from app.models import Call, Launch, Project, User
@@ -137,6 +137,69 @@ class TestAPartsRow:
         assert _drilled(addresses, "t=all&p=table", worked.project.id) == (
             f"#dash/t=all&by=psession&p=table&m=cost.sum&dr=project:"
             f"{worked.project.id}@project&col=none"
+        )
+
+
+@pytest.mark.usefixtures("worked")
+class TestAPointOverTime:
+    def _timed(self, addresses: AddressService, written: str, value: Value) -> str:
+        view = addresses.view(written)
+        return _read_back(addresses, timed(view.address.state, view.catalogue, value))
+
+    @pytest.mark.parametrize(
+        ("grain", "value", "time", "finer"),
+        [
+            (
+                "qweek",
+                datetime(2026, 11, 12, 10, tzinfo=UTC),
+                "wk,2026-11-12T10%3A00%3A00Z",
+                "day",
+            ),
+            ("day", date(2026, 11, 12), "c,2026-11-12,2026-11-12", "hod"),
+        ],
+    )
+    def test_a_weeks_or_a_days_is_the_time_and_the_grain_steps_down(
+        self,
+        addresses: AddressService,
+        worked: Record,
+        grain: str,
+        value: Value,
+        time: str,
+        finer: str,
+    ) -> None:
+        project = worked.project.id
+        kept = f"dr=project:{project}@project&c=model:{SONNET}"
+
+        assert self._timed(
+            addresses, f"t=all&by=model&p=time,{grain}&{kept}", value
+        ) == (f"#dash/t={time}&by=model&p=time,{finer}&m=cost.sum&{kept}&col=none")
+
+    @pytest.mark.parametrize(("grain", "value"), [("weekday", 4), ("hod", 10)])
+    def test_a_weekdays_or_an_hours_is_a_chip_in_rows(
+        self, addresses: AddressService, grain: str, value: int
+    ) -> None:
+        assert self._timed(
+            addresses,
+            f"t=all&by=model&p=time,{grain}&c={grain}:1&c=~{grain}:2",
+            value,
+        ) == (
+            f"#dash/t=all&by=model&m=cost.sum&c=~{grain}:2&c={grain}:{value}&col=none"
+        )
+
+    @pytest.mark.parametrize(
+        ("grain", "value"), [("day", date(2026, 11, 12)), ("hod", 10)]
+    )
+    def test_it_lets_the_sort_the_selection_and_the_window_go(
+        self, addresses: AddressService, worked: Record, grain: str, value: Value
+    ) -> None:
+        gone = (
+            f"o=asc,label&sel=~&ig=conversation&it=conversation,{worked.thread.id}"
+            f"&call={worked.calls[0].id}&z=1,2"
+        )
+        shown = f"t=all&p=time,{grain}&rel=1&d=items"
+
+        assert self._timed(addresses, f"{shown}&{gone}", value) == self._timed(
+            addresses, shown, value
         )
 
 

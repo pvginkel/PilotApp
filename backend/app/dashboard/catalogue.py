@@ -204,8 +204,10 @@ class Dimension:
     A part has the nouns of one and of many, as a grain is named; `next` is
     the By a click on its row moves to and `next_null` the one from the row
     with none; `next_held` the one in place of `next` for a value that holds
-    one of it in the view's time (`opens`). An order dimension is a part
-    along an axis: `base` the part, `axis` each member's place.
+    one of it in the view's time (`opens`). A time whose value is a span of it
+    has as its `next` the finer grain a click on its point over time steps
+    down to. An order dimension is a part along an axis: `base` the part,
+    `axis` each member's place.
     """
 
     key: str

@@ -490,7 +490,11 @@ class ViewRow(BaseModel):
         )
     )
     rank: int = Field(description="Its place in the view's order, from 1")
-    focus: bool = Field(description="Whether it holds the view's focus")
+    focus: bool = Field(
+        description=(
+            "Whether it holds the view's focus; false on every row where every row does"
+        )
+    )
     marked: bool = Field(description="Whether every mark of the view holds on it")
     values: list[float | None] = Field(
         description="Each measure's value; none where it has no item here"
@@ -504,8 +508,9 @@ class ViewRow(BaseModel):
     drill: str | None = Field(
         description=(
             "The view a click on the row gives, an address as `address` is: a"
-            " call's row opens the dashboard's reader on its conversation; none"
-            " where the row leads nowhere"
+            " call's row opens the dashboard's reader on its conversation, and a"
+            " point over time reads its week or its day by the finer grain, or"
+            " its weekday or its hour in rows; none where the row leads nowhere"
         )
     )
     open: str | None = Field(description=_OPEN)
@@ -540,7 +545,7 @@ class ColorValue(BaseModel):
     token: str = Field(description="As `<dimension>:<key>`")
     label: str = Field(description="Its label")
     total: float | None = Field(
-        description="Its amount of the measure the color splits, over every row"
+        description="Its amount of the color's `measure`, over every row"
     )
 
 
@@ -550,7 +555,11 @@ class ViewColor(BaseModel):
     key: str = Field(description="A dimension's key, or `token_kind`")
     label: str = Field(description="Its label")
     measure: str | None = Field(
-        description="The measure its amounts are of; none where no measure splits by it"
+        description=(
+            "The measure its amounts are of: the first that splits by it, or in a"
+            " series where none does the one its points are colored by; none where"
+            " neither is"
+        )
     )
     values: list[ColorValue] = Field(
         description="Its five largest values, the largest first"

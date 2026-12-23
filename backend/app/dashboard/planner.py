@@ -176,9 +176,10 @@ Judged = Literal["keep", "mark"]
 class Plan:
     """What a view's statements read: its time as the state names it and as
     a window, the By, the color, the focus, the scope, each measure, the
-    marks, the thresholds on the By's rows and the outlier rows' chip, and
+    marks, the thresholds on the By's rows and the outlier rows' chip;
     `rows`, the By's values its statements are narrowed to, none where they
-    are not."""
+    are not; and `colored`, the measure a series' points take their color by,
+    where the scan of a measure's fact reads it."""
 
     time: Time
     window: Window
@@ -191,16 +192,18 @@ class Plan:
     thresholds: tuple[Threshold, ...] = ()
     outliers: Judged | None = None
     rows: tuple[Value, ...] | None = None
+    colored: Planned | None = None
 
     @property
     def simples(self) -> tuple[Planned, ...]:
         """Every measure of a figure the plan reads, a ratio's sides among
         them, once each: the view's in the order the state names them, then
-        the thresholds'."""
+        the thresholds', then the one its points are colored by."""
         found: dict[Simple, Planned] = {}
         for measured in (
             *self.measures,
             *(threshold.measured for threshold in self.thresholds),
+            *([self.colored] if self.colored is not None else []),
         ):
             for side in sides(measured):
                 found.setdefault(side.measure, side)

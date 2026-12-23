@@ -559,6 +559,7 @@ def own_dimensions(zone: str, hops: int) -> tuple[Dimension, ...]:
             group="time",
             line=f"The day in {zone}",
             path=lambda row: cast(local(row), Date),
+            next="hod",
             unit="day",
         ),
         Dimension(

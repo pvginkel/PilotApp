@@ -5,7 +5,7 @@ on a median over few peers."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from app.dashboard.address import View
 from app.dashboard.catalogue import Catalogue, Dimension
-from app.dashboard.drill import drilled, read_in
+from app.dashboard.drill import drilled, read_in, timed
 from app.dashboard.facts import CALL
 from app.dashboard.lanes import Lane, Lanes
 from app.dashboard.planner import Window, fixed
@@ -171,12 +171,16 @@ class Drawn:
     """What a view draws, whatever its presentation: its rows as the rows
     answer them, a series' points or its lanes among them; the band's latest
     value on each measure; the markers in range, none where it draws none;
-    and the measure its color's totals are of."""
+    the measure its color's totals are of; how many of its rows stand before
+    the first it draws, a series' points left out; and a note for each thing
+    a series left out."""
 
     rows: Rows
     bands: tuple[Band | None, ...]
     markers: tuple[Sighting | Shift, ...] | None
     colored: str | None
+    left_out: int = 0
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -197,15 +201,18 @@ class Asked:
     notes: tuple[str, ...]
 
 
-def asked(found: Rows, catalogue: Catalogue, things: Sequence[str], rows: int) -> Asked:
-    """The rows of `found` an answer tells: the leading `rows` of them and
-    those `things` name, each `<dimension>:<key>`."""
-    named, notes = _named(found, part_of(catalogue, found.by), things)
+def asked(
+    drawn: Drawn, catalogue: Catalogue, things: Sequence[str], rows: int
+) -> Asked:
+    """The rows `drawn` an answer tells: the leading `rows` of them and those
+    `things` name, each `<dimension>:<key>`."""
+    named, notes = _named(drawn, part_of(catalogue, drawn.rows.by), things)
+    leading = drawn.left_out + rows
     return Asked(
         rows=tuple(
             (rank, row)
-            for rank, row in enumerate(found.rows, start=1)
-            if rank <= rows or rank in named
+            for rank, row in _ranked(drawn)
+            if rank <= leading or rank in named
         ),
         named=frozenset(named),
         notes=tuple(notes),
@@ -227,6 +234,25 @@ def drawn_rows(found: Rows) -> Drawn:
 def drawn_series(found: Series) -> Drawn:
     """What a series draws, its points as its rows in the axis's order, each
     measure as its panel answers it, the median the panel draws."""
+    left_out = found.total_points - len(found.points)
+    notes: list[str] = []
+    if left_out:
+        notes.append(
+            f"p={found.presentation}: the view draws the latest "
+            f"{len(found.points):,} of its {found.total_points:,} points, and its "
+            "medians are over those."
+        )
+    for panel in found.panels:
+        if panel.dots is not None and len(panel.dots) < (panel.total_dots or 0):
+            notes.append(
+                f"m={panel.measure.key}: the view draws the latest "
+                f"{len(panel.dots):,} of its {panel.total_dots:,} dots, and its "
+                "median is over those."
+            )
+    stacked = next(
+        (panel.measure.key for panel in found.panels if panel.measure.stacks), None
+    )
+    colored_by = None if found.colored_by is None else found.colored_by.key
     return Drawn(
         rows=Rows(
             address=found.address,
@@ -247,9 +273,9 @@ def drawn_series(found: Series) -> Drawn:
             for panel in found.panels
         ),
         markers=_shown_markers(found),
-        colored=next(
-            (panel.measure.key for panel in found.panels if panel.measure.stacks), None
-        ),
+        colored=stacked or colored_by,
+        left_out=left_out,
+        notes=tuple(notes),
     )
 
 
@@ -342,7 +368,7 @@ def in_words(
             _marker(catalogue, marker, zone)
             for marker in sorted(drawn.markers, key=lambda marker: marker.at)
         ),
-        notes=(*view.address.notes, *told.notes),
+        notes=(*view.address.notes, *drawn.notes, *told.notes),
     )
 
 
@@ -374,12 +400,15 @@ def _drill(
     state: State, catalogue: Catalogue, row: ByRow, conversation: Conversation | None
 ) -> str | None:
     """The address of the view a click on `row` gives, a Call's in
-    `conversation`; none over time, whose rows are spans of it."""
-    opened = (
-        read_in(state, row.key, None if conversation is None else conversation.key)
-        if _of_calls(state)
-        else drilled(state, catalogue, row.key, row.next)
-    )
+    `conversation`."""
+    if state.presentation == "time":
+        opened: State | None = timed(state, catalogue, row.key)
+    elif _of_calls(state):
+        opened = read_in(
+            state, row.key, None if conversation is None else conversation.key
+        )
+    else:
+        opened = drilled(state, catalogue, row.key, row.next)
     return None if opened is None else PREFIX + write(opened)
 
 
@@ -423,14 +452,20 @@ def _figure(value: float | None) -> float | None:
     return None if value is None else figure(value)
 
 
+def _ranked(drawn: Drawn) -> Iterable[tuple[int, ByRow]]:
+    """Each row drawn with its rank in the view's order, those left out ahead
+    of the first counted."""
+    return enumerate(drawn.rows.rows, start=drawn.left_out + 1)
+
+
 def _named(
-    found: Rows, part: Dimension, things: Sequence[str]
+    drawn: Drawn, part: Dimension, things: Sequence[str]
 ) -> tuple[set[int], list[str]]:
     """The ranks of the rows `things` name, a key written percent-encoded
     or not, and a note for each one that names none."""
-    ranks = {
-        dec(write_value(row.key)): rank for rank, row in enumerate(found.rows, start=1)
-    }
+    found = drawn.rows
+    ranks = {dec(write_value(row.key)): rank for rank, row in _ranked(drawn)}
+    among = f" among the latest {len(found.rows):,} it draws" if drawn.left_out else ""
     asked: set[int] = set()
     notes: list[str] = []
     for thing in things:
@@ -443,7 +478,7 @@ def _named(
             continue
         rank = ranks.get(key) or ranks.get(_decoded(key))
         if rank is None:
-            notes.append(f"things={thing}: no row of the view holds it.")
+            notes.append(f"things={thing}: no row of the view holds it{among}.")
         else:
             asked.add(rank)
     return asked, notes
@@ -583,6 +618,8 @@ def _order(catalogue: Catalogue, state: State, found: Rows) -> str:
         at = [measure_key(measure) for measure in state.measures].index(sort.column)
         column = named(catalogue, state.measures[at])
     first = "the largest first" if sort.direction == "desc" else "the smallest first"
+    if any(row.focus for row in found.rows):
+        return f"The focus first, then by {column}, {first}"
     return f"By {column}, {first}"
 
 

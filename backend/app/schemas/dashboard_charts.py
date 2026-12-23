@@ -12,6 +12,7 @@ from app.schemas.dashboard import (
     ByRowSchema,
     ColorSchema,
     EventDetailSchema,
+    Format,
     Key,
     LineSchema,
     RowsDimensionSchema,
@@ -46,7 +47,12 @@ class DotSchema(BaseModel):
     label: str | None = Field(description="Its name; null where the key is its own")
     value: float = Field(description="Its figure in the point")
     at: datetime = Field(description="Its first moment in the point")
-    focus: bool = Field(description="Whether it is the view's focus")
+    focus: bool = Field(
+        description=(
+            "Whether it is the view's focus; false on every dot of a panel whose "
+            "every dot is"
+        )
+    )
     next: str | None = Field(
         description="The By a click on it moves to, a row's `next`; null on a Call",
         examples=["pturn"],
@@ -54,8 +60,9 @@ class DotSchema(BaseModel):
 
 
 class PanelSchema(RowsMeasureSchema):
-    """A measure as a series draws it, in the view's order; its `median` the
-    points', or the dots', those holding the focus left out."""
+    """A measure as a series draws it, in the view's order; its `median` and
+    its `outliers` those of the points, or the dots, answered, its `band` the
+    whole series', those left out among it."""
 
     kind: Literal["column", "point", "items"] = Field(
         description=(
@@ -74,20 +81,36 @@ class PanelSchema(RowsMeasureSchema):
         )
     )
     before: int = Field(
-        description="The values before the range the band read before the first"
+        description=(
+            "The values the band read ahead of the first point, or dot, answered: "
+            "those of the ones left out, and where they are too few those before "
+            "the range"
+        )
     )
     dots: list[DotSchema] | None = Field(
         description=(
             "Its items in each point, in the points' order, then by their first "
-            "moments; null where it draws no dots"
+            "moments, the latest 4,000; null where it draws no dots"
         )
     )
-    cut: bool = Field(description="Whether dots past those answered were left out")
+    total_dots: int | None = Field(
+        description=(
+            "Its dots in every point of the series, those answered and those "
+            "left out; null where it draws no dots"
+        )
+    )
 
 
 class PointSchema(ByRowSchema):
     """A point of a series, a row of the dimension it asks."""
 
+    color: int | None = Field(
+        description=(
+            "Its largest value of the color by `colored_by`, as its place among "
+            "the color's values, from 0, that of the values folded for one of "
+            "them; null where it has none of them, and with no `colored_by`"
+        )
+    )
     axis: datetime | None = Field(
         description="In order, the member's place on its axis"
     )
@@ -134,6 +157,17 @@ class ShiftSchema(BaseModel):
     )
 
 
+class ColoredBySchema(BaseModel):
+    """The measure a series' points are colored by."""
+
+    key: str = Field(
+        description="The measure as the view's normal form writes it",
+        examples=["cost.sum"],
+    )
+    label: str = Field(description="Its figure's label", examples=["Cost"])
+    format: Format = Field(description="Its format")
+
+
 class SeriesResponseSchema(BaseModel):
     """A view's series."""
 
@@ -157,12 +191,25 @@ class SeriesResponseSchema(BaseModel):
     )
     roll: RollSchema
     measures: list[PanelSchema]
-    color: ColorSchema | None
+    color: ColorSchema | None = Field(
+        description=(
+            "The color: the values the measures that stack split by, or where "
+            "none stacks those of its points, with their amounts of `colored_by`"
+        )
+    )
+    colored_by: ColoredBySchema | None = Field(
+        description=(
+            "The measure each point's `color` is its largest value by: the cost, "
+            "or for a color the calls lack the count of the events; null with no "
+            "color or the token kinds, and where every measure draws dots"
+        )
+    )
     all: LineSchema
     points: list[PointSchema] = Field(
         description=(
             "The dimension's values in the order of the axis, the earliest "
-            "first, those a threshold or the outlier rows' chip keeps"
+            "first, those a threshold or the outlier rows' chip keeps, the "
+            "latest 2,000 of them"
         )
     )
     total_points: int = Field(description="The points, those answered and the rest")

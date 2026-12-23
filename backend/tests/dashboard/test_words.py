@@ -168,7 +168,19 @@ class TestTheView:
         found = _words(service, f"f=project:{worked.project.id}")
 
         assert found.scope[0] == (f"Opened on the project project:{worked.project.id}")
-        assert found.rows[0].focus
+        assert [row.focus for row in found.rows] == [False] * len(found.rows)
+
+    def test_the_focus_stands_first_and_the_order_says_so(
+        self, service: WordsService, worked: Record
+    ) -> None:
+        found = _words(service, f"t=all&by=psession&f=psession:{worked.chat.id}")
+
+        assert [(row.token, row.rank, row.focus) for row in found.rows] == [
+            (f"psession:{worked.chat.id}", 1, True),
+            (f"psession:{worked.work.id}", 2, False),
+            ("psession:~", 3, False),
+        ]
+        assert found.order == "The focus first, then by Cost (sum), the largest first"
 
     def test_a_state_with_a_fault_is_refused(self, service: WordsService) -> None:
         with pytest.raises(StateRefusedException):
@@ -469,7 +481,7 @@ class TestASeries:
             "&col=none"
         )
 
-    def test_over_time_its_points_are_spans_with_no_drill_and_its_markers(
+    def test_over_time_its_points_are_spans_each_drilled_into_with_its_markers(
         self, service: WordsService, session: DbSession, worked: Record
     ) -> None:
         later = _a_later_version(session, worked)
@@ -487,13 +499,15 @@ class TestASeries:
                 "day:2026-11-12",
                 datetime(2026, 11, 12, tzinfo=ZONE),
                 datetime(2026, 11, 13, tzinfo=ZONE),
-                None,
+                "#dash/t=c,2026-11-12,2026-11-12&by=project&p=time,hod&m=cost.sum"
+                "&col=none",
             ),
             (
                 "day:2026-11-13",
                 datetime(2026, 11, 13, tzinfo=ZONE),
                 datetime(2026, 11, 14, tzinfo=ZONE),
-                None,
+                "#dash/t=c,2026-11-13,2026-11-13&by=project&p=time,hod&m=cost.sum"
+                "&col=none",
             ),
         ]
         assert found.measures[0].band is None
@@ -881,11 +895,11 @@ class TestColor:
             ),
         )
 
-        colored = replace(found, color=color)
+        drawn = drawn_rows(replace(found, color=color))
         told = in_words(
             view,
-            drawn_rows(colored),
-            asked(colored, view.catalogue, (), 0),
+            drawn,
+            asked(drawn, view.catalogue, (), 0),
             None,
             NOW,
             {},
