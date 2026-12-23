@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The roll check: watch pilot-dev from before a push until its old pod is gone.
+"""The roll check: watch pilot-dev from before a push until its new pod serves.
 
 Usage:
     scripts/roll-check.py [--timeout SECONDS] -- <push command...>
@@ -8,10 +8,9 @@ For example, in the background:
     timeout 5100 scripts/roll-check.py -- git push origin main
 
 pilot-dev rolls under the strategy Recreate: the old pod is gone before the new
-one starts, so reads fail from when the old pod stops serving until the new one is
-ready, past this check's end. The check counts those too, and
-docs/slice-test-deployed.md § The roll check says which failed read is a finding.
-The check rides the roll a push causes, and holds the push until it is measuring:
+one starts, so every roll has a gap in which the site answers nothing. The check
+says how long it was, and fails on a read that failed outside it. It rides the
+roll a push causes, and holds the push until it is measuring:
 
 1. It lists pilot-dev's pods, up to three tries of 10 s each, and stops unless
    the listing names exactly one pod, the old one, in tmp/roll/old.
@@ -20,9 +19,11 @@ The check rides the roll a push causes, and holds the push until it is measuring
    answer's UTC time, status and URL appended to tmp/roll/probes.
 3. Once both URLs have answered, it runs the push command, its output passed
    through. A push that fails ends the check.
-4. It lists the pods every 5 s, appended to tmp/roll/pods with the time, until
-   the old pod is gone, its termination included, or until --timeout (4800 s)
-   after the push.
+4. It lists the pods every 5 s, appended to tmp/roll/pods with the time: name,
+   phase, each container's readiness, the pod's own, and its deletion's time and
+   grace. It goes on until the site has been back for 15 s, or for ten minutes
+   from the gap's start where it does not come back, and never longer than
+   --timeout (4800 s) after the push.
 5. Beside that, where the push moved this checkout's origin/main, a
    `track_build.py` of its own follows the PilotApp/Build-Main build of the
    commit, its progress in tmp/roll/build, and the check ends as soon as that
@@ -30,24 +31,50 @@ The check rides the roll a push causes, and holds the push until it is measuring
    line in the console Jenkins gives of it, as a build that skips its work ends
    (scripts/skip-build.py). A build another one superseded is followed into that
    one, which carries the commit. With no build to follow, a PilotDeploy push's
-   among them, only step 4 ends the check.
-6. It prints how often each URL gave each status, the failed reads' first and
-   last times, and the pod the roll produced, also in tmp/roll/new.
+   among them, only step 4 ends the check, and so it does once the old pod's
+   termination has started: a roll under way is watched to its end.
+6. It prints how often each URL gave each status, the first and last times of
+   the reads that failed outside the gap, how long the site was down and from
+   when to when, and the pod the roll produced, also in tmp/roll/new.
 
-Exit status:
-    0  the old pod is gone and every read answered as expected
-    1  a read failed: a status other than the URL's own (000 is no answer)
-    2  the old pod outlived the check, every read as expected
-    3  both: a read failed and the old pod outlived the check
+The gap, in which a failed read is the strategy's and no failure:
+    It opens when the old pod's termination starts, by the pod's own data (its
+    deletion's time less its grace). Its containers serve for 15 s more, but the
+    Service drops the pod within them, so a read may fail from the start on. The
+    API server's clock is not this machine's: the gap opens 2 s before that
+    time, though never before the last listing that showed the old pod with no
+    termination. A read counts by when it began.
+    It closes for each URL by itself, at its first good read after the old pod
+    was gone, which only the new pod can have given. The front door may need a
+    moment after the new pod is ready, and one URL may be back before the other:
+    those failed reads are the gap's. One that fails after its URL came back is
+    a failure.
+    The site is back once both URLs are and a listing showed the new pod ready.
+    It was down from when the first failed read in the gap began until both URLs
+    were back.
+    With no termination there is no gap, and every failed read is a failure.
+
+Exit status, where a failed read is one outside the gap with another status than
+its URL's own (000 is no answer):
+    0  the new pod is ready, the site was down for two minutes at most, and no
+       read failed
+    1  as 0, but a read failed
+    2  the old pod outlived the check: no roll came, or its termination did not
+       end
+    3  as 2, and a read failed
     4  no check: the pod listing failed, or named no pod or two (a roll under
        way); the push was not run
     5  the push command failed; nothing was measured
-    6  the build the push started ended other than green, so nothing rolled;
-       every read as expected
-    7  both: a read failed and the build ended other than green
+    6  the build the push started ended other than green, so nothing rolled
+    7  as 6, and a read failed
     8  the build the push started ended green and wrote no pin, so nothing
-       rolled; every read as expected
-    9  both: a read failed and the build wrote no pin
+       rolled
+    9  as 8, and a read failed
+    10 the site came back, but was down for over two minutes
+    11 as 10, and a read failed
+    12 the old pod is gone and the roll did not end: no new pod got ready, or one
+       did and a URL still does not answer as expected
+    13 as 12, and a read failed
 """
 
 from __future__ import annotations
@@ -64,9 +91,10 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TextIO
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tmp" / "roll"
@@ -80,16 +108,37 @@ PROBES = {
 LIST_PODS = [
     "cexec", "iac", "kubectl", "-n", "pilot-dev", "get", "pods",
     "-l", "app.kubernetes.io/name=pilot", "--no-headers", "--request-timeout=10s",
+    "-o", "custom-columns=NAME:.metadata.name,PHASE:.status.phase,"
+    "CONTAINERS:.status.containerStatuses[*].ready,"
+    'READY:.status.conditions[?(@.type=="Ready")].status,'
+    "DELETION:.metadata.deletionTimestamp,GRACE:.metadata.deletionGracePeriodSeconds",
 ]  # fmt: skip
+"""One line a pod, `<none>` for a column it has no value for."""
+
 FIRST_LISTING_TRIES = 3
 PROBE_INTERVAL = 0.5
 PROBE_TIMEOUT = 5
 LIST_INTERVAL = 5
 WINDOW = 4800
-"""How long after the push the old pod may stand: the build's whole wait, the
+"""How long after the push the check goes on at most: the build's whole wait, the
 120 s it may take to appear, the build at the Jenkinsfile's 60-minute cap, the
 120 s Argo CD may take to see the pin commit and its ten-minute roll deadline,
-with the old pod's 70 s termination after it (docs/slice-test-deployed.md)."""
+which holds the old pod's termination and the new pod's start, with SETTLE after
+it (docs/slice-test-deployed.md)."""
+
+CLOCKS = timedelta(seconds=2)
+"""How far the API server's clock may be from this machine's."""
+
+GAP_LIMIT = 120
+"""How many seconds the site may be down in a roll."""
+
+BACK_WITHIN = 600
+"""How many seconds after the gap opened the check still waits for a site that is
+not back: what track_build.py gives Argo CD for the whole roll, so its diagnosis
+of a roll that failed is there by then."""
+
+SETTLE = 15
+"""How many seconds the site is still read once it is back."""
 
 TRACK_BUILD = [
     "track_build.py", "PilotApp/Build-Main", "--appear-timeout", "120",
@@ -118,8 +167,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 
 
-def _now() -> str:
-    return datetime.now(UTC).strftime("%H:%M:%S.%f")[:-3]
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _clock(moment: datetime) -> str:
+    return moment.strftime("%H:%M:%S.%f")[:-3]
 
 
 def _status(url: str) -> str:
@@ -133,11 +186,53 @@ def _status(url: str) -> str:
         return "000"
 
 
+@dataclass(frozen=True)
+class Read:
+    """One read: when it began, when its answer came, and what it was."""
+
+    began: datetime
+    at: datetime
+    status: str
+    url: str
+
+    @property
+    def good(self) -> bool:
+        return self.status == str(PROBES[self.url])
+
+
+@dataclass
+class Reads:
+    """The reads against a roll's gap: the failed ones outside it, the failed
+    ones in it, and when each URL came back."""
+
+    outside: list[Read] = field(default_factory=list)
+    inside: list[Read] = field(default_factory=list)
+    returns: dict[str, datetime] = field(default_factory=dict)
+
+    @property
+    def back(self) -> datetime | None:
+        """When both URLs were back, or None while one is not."""
+        return max(self.returns.values()) if len(self.returns) == len(PROBES) else None
+
+    @property
+    def fell(self) -> datetime | None:
+        """When the first failed read in the gap began, or None with none there.
+        A read of a site that is down can take seconds to fail."""
+        return min((read.began for read in self.inside), default=None)
+
+    @property
+    def down(self) -> float:
+        """How many seconds the site was down, once it is back."""
+        if self.back is None or self.fell is None:
+            return 0
+        return (self.back - self.fell).total_seconds()
+
+
 class Probes:
     """Two readers, one per URL, appending every answer to tmp/roll/probes."""
 
     def __init__(self) -> None:
-        self.answers: list[tuple[str, str, str]] = []
+        self.answers: list[Read] = []
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.file = (OUT / "probes").open("a", buffering=1)
@@ -152,16 +247,17 @@ class Probes:
 
     def _read(self, url: str) -> None:
         while not self.stop.is_set():
+            began = _now()
             status = _status(url)
-            at = _now()
             with self.lock:
-                self.answers.append((at, status, url))
-                self.file.write(f"{at} {status} {url}\n")
+                read = Read(began, _now(), status, url)
+                self.answers.append(read)
+                self.file.write(f"{_clock(read.at)} {status} {url}\n")
             self.stop.wait(PROBE_INTERVAL)
 
     def measuring(self) -> bool:
         with self.lock:
-            return {url for _, _, url in self.answers} == set(PROBES)
+            return {read.url for read in self.answers} == set(PROBES)
 
     def end(self) -> None:
         self.stop.set()
@@ -169,28 +265,59 @@ class Probes:
             thread.join(PROBE_TIMEOUT + 1)
         self.file.close()
 
-    def failed(self) -> list[tuple[str, str, str]]:
+    def against(self, opened: datetime | None, gone: datetime | None) -> Reads:
+        """The reads so far, against a gap that opened then and an old pod gone
+        since then, each None for what has not happened."""
+        reads = Reads()
         with self.lock:
-            return [a for a in self.answers if a[1] != str(PROBES[a[2]])]
+            answers = list(self.answers)
+        for read in answers:
+            if read.good:
+                if gone is not None and read.began >= gone:
+                    reads.returns.setdefault(read.url, read.at)
+            elif opened is None or read.began < opened or read.url in reads.returns:
+                reads.outside.append(read)
+            else:
+                reads.inside.append(read)
+        return reads
 
     def tally(self) -> list[str]:
         with self.lock:
-            counts = Counter((url, status) for _, status, url in self.answers)
+            counts = Counter((read.url, read.status) for read in self.answers)
         return [
             f"{count:7d} {url} {status}"
             for (url, status), count in sorted(counts.items())
         ]
 
 
-def _pods() -> list[str] | None:
-    """The pods' lines, or None when the listing failed."""
+@dataclass(frozen=True)
+class Pod:
+    """One pod of a listing: its line, its name, whether it is ready, and when its
+    termination started."""
+
+    line: str
+    name: str
+    ready: bool
+    terminating: datetime | None
+
+
+def _pod(line: str) -> Pod:
+    name, _, _, ready, deletion, grace = line.split()
+    terminating = None
+    if deletion != "<none>":
+        terminating = datetime.fromisoformat(deletion) - timedelta(seconds=int(grace))
+    return Pod(line, name, ready == "True" and terminating is None, terminating)
+
+
+def _pods() -> list[Pod] | None:
+    """The pods, or None when the listing failed."""
     result = subprocess.run(LIST_PODS, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         return None
-    return [line for line in result.stdout.splitlines() if line.strip()]
+    return [_pod(line) for line in result.stdout.splitlines() if line.strip()]
 
 
-def _first_listing() -> list[str] | None:
+def _first_listing() -> list[Pod] | None:
     for attempt in range(1, FIRST_LISTING_TRIES + 1):
         pods = _pods()
         if pods is not None:
@@ -221,17 +348,17 @@ def _track(sha: str) -> subprocess.Popen[str] | None:
             return None
 
 
-def _old_pod(pods: list[str] | None) -> str | None:
+def _old_pod(pods: list[Pod] | None) -> str | None:
     """The one pod the first listing names, or None, with the reason printed."""
     if pods is None or len(pods) != 1:
         if pods is None:
             print("roll-check: no check: the pod listing failed three times")
         else:
             print(f"roll-check: no check: {len(pods)} pods, not one")
-            print("\n".join(pods))
+            print("\n".join(pod.line for pod in pods))
         print("roll-check: the push was not run")
         return None
-    old = pods[0].split()[0]
+    old = pods[0].name
     (OUT / "old").write_text(f"{old}\n")
     print(f"roll-check: the old pod is {old}")
     return old
@@ -279,64 +406,128 @@ def _no_roll(tracker: subprocess.Popen[str]) -> NoRoll | None:
 
 @dataclass
 class Roll:
-    """What the watch saw: the last listing of the pods, whether the old pod is
-    gone from it, and a build that ended and rolls nothing."""
+    """What the listings showed of the old pod's end and the new one's start, and
+    a build that ended and rolls nothing."""
 
-    pods: list[str]
-    gone: bool = False
+    old: str
+    standing: datetime
+    """The last time the old pod is known to have had no termination."""
+    opened: datetime | None = None
+    """When the gap opened."""
+    gone: datetime | None = None
+    """When a listing first missed the old pod."""
+    ready: bool = False
+    """Whether a listing showed a new pod ready."""
+    new: list[str] = field(default_factory=list)
+    """The other pods of the last listing."""
     no_roll: NoRoll | None = None
+
+    def listed(self, pods: list[Pod], began: datetime, ended: datetime) -> None:
+        """Takes in one listing, asked for and answered at these times."""
+        old = next((pod for pod in pods if pod.name == self.old), None)
+        if old is not None and old.terminating is None:
+            self.standing = began
+        elif self.opened is None:
+            self.opened = self.standing
+            if old is not None and old.terminating is not None:
+                self.opened = max(self.standing, old.terminating - CLOCKS)
+        if old is None and self.gone is None:
+            self.gone = ended
+        self.new = [pod.name for pod in pods if pod.name != self.old]
+        self.ready = self.ready or any(p.ready for p in pods if p.name != self.old)
+
+    def over(self, reads: Reads) -> bool:
+        """Whether an opened gap needs no more watching: the site is back and has
+        settled, or it is not back and had its time."""
+        if self.opened is None:
+            return False
+        if self.ready and reads.back is not None:
+            return _now() >= reads.back + timedelta(seconds=SETTLE)
+        return _now() >= self.opened + timedelta(seconds=BACK_WITHIN)
+
+
+def _list(roll: Roll, log: TextIO) -> None:
+    began = _now()
+    pods = _pods()
+    ended = _now()
+    if pods is not None:
+        log.writelines(f"{ended:%H:%M:%S} {pod.line}\n" for pod in pods)
+        roll.listed(pods, began, ended)
 
 
 def _watch(
-    pods: list[str], old: str, tracker: subprocess.Popen[str] | None, timeout: int
-) -> Roll:
-    """Lists the pods until the old one is gone, the build has ended and rolls
+    roll: Roll, probes: Probes, tracker: subprocess.Popen[str] | None, timeout: int
+) -> None:
+    """Lists the pods until the roll is over, the build has ended and rolls
     nothing or the window has passed."""
     deadline = time.monotonic() + timeout
-    roll = Roll(pods)
     with (OUT / "pods").open("a", buffering=1) as log:
         while time.monotonic() < deadline:
-            listed = _pods()
-            if listed is not None:
-                roll.pods = listed
-                at = datetime.now(UTC).strftime("%H:%M:%S")
-                log.writelines(f"{at} {line}\n" for line in listed)
-                if not any(line.split()[0] == old for line in listed):
-                    roll.gone = True
-                    break
-            if tracker is not None and tracker.poll() is not None:
+            _list(roll, log)
+            if roll.over(probes.against(roll.opened, roll.gone)):
+                return
+            if (
+                roll.opened is None
+                and tracker is not None
+                and tracker.poll() is not None
+            ):
                 roll.no_roll = _no_roll(tracker)
                 if roll.no_roll is not None:
-                    break
+                    return
                 tracker = None
             time.sleep(LIST_INTERVAL)
-    return roll
 
 
-def _report(old: str, roll: Roll, probes: Probes, timeout: int) -> int:
-    """Prints what the reads and the roll came to; the check's exit status."""
-    new = [line.split()[0] for line in roll.pods if line.split()[0] != old]
-    (OUT / "new").write_text("".join(f"{name}\n" for name in new))
-    print("roll-check: the reads, by URL and status:")
-    print("\n".join(probes.tally()))
-    failed = probes.failed()
-    if failed:
+def _report_gap(reads: Reads) -> None:
+    if reads.fell is None:
+        print("roll-check: no read failed in the roll's gap")
+    elif reads.back is None:
+        print(f"roll-check: the site is down since {_clock(reads.fell)}")
+    else:
+        over = f", over the limit of {GAP_LIMIT} s" if reads.down > GAP_LIMIT else ""
         print(
-            f"roll-check: {len(failed)} reads failed,"
-            f" the first at {failed[0][0]}, the last at {failed[-1][0]}"
-            " (tmp/roll/probes and tmp/roll/pods have each)"
+            f"roll-check: the site was down for {reads.down:.1f} s,"
+            f" from {_clock(reads.fell)} to {_clock(reads.back)}{over}"
         )
-    if roll.gone:
-        print(f"roll-check: the old pod {old} is gone; the new pod: {' '.join(new)}")
-        status = 0
-    elif roll.no_roll is not None:
+
+
+def _report_roll(roll: Roll, reads: Reads, timeout: int) -> int:
+    """Prints what the roll came to; the check's exit status, the reads that
+    failed outside the gap aside."""
+    if roll.no_roll is not None:
         print(roll.no_roll.summary)
         print(f"roll-check: the build ended {roll.no_roll.ended}: no roll to wait for")
-        status = roll.no_roll.status
-    else:
-        print(f"roll-check: the old pod {old} outlived the check ({timeout} s)")
-        status = 2
-    return status | (1 if failed else 0)
+        return roll.no_roll.status
+    if roll.opened is None:
+        print(f"roll-check: the old pod {roll.old} outlived the check ({timeout} s)")
+        return 2
+    _report_gap(reads)
+    if roll.gone is None:
+        print(f"roll-check: the old pod {roll.old} is terminating, and not gone")
+        return 2
+    new = " ".join(roll.new) or "none"
+    print(f"roll-check: the old pod {roll.old} is gone; the new pod: {new}")
+    if not roll.ready or reads.back is None:
+        lack = "the site did not come back" if roll.ready else "no new pod got ready"
+        print(f"roll-check: the roll did not end: {lack}")
+        return 12
+    return 10 if reads.down > GAP_LIMIT else 0
+
+
+def _report(roll: Roll, probes: Probes, timeout: int) -> int:
+    """Prints what the reads and the roll came to; the check's exit status."""
+    (OUT / "new").write_text("".join(f"{name}\n" for name in roll.new))
+    print("roll-check: the reads, by URL and status:")
+    print("\n".join(probes.tally()))
+    reads = probes.against(roll.opened, roll.gone)
+    if reads.outside:
+        print(
+            f"roll-check: {len(reads.outside)} reads failed outside a roll's gap,"
+            f" the first at {_clock(reads.outside[0].at)},"
+            f" the last at {_clock(reads.outside[-1].at)}"
+            " (tmp/roll/probes and tmp/roll/pods have each)"
+        )
+    return _report_roll(roll, reads, timeout) | (1 if reads.outside else 0)
 
 
 def main() -> int:
@@ -354,18 +545,20 @@ def main() -> int:
     for stale in OUT.iterdir():
         stale.unlink()
 
-    pods = _first_listing()
-    old = _old_pod(pods)
-    if pods is None or old is None:
+    began = _now()
+    old = _old_pod(_first_listing())
+    if old is None:
         return 4
 
+    roll = Roll(old, standing=began)
     probes = Probes()
     probes.start()
     tracker = None
     try:
         while not probes.measuring():
             time.sleep(0.1)
-        print(f"roll-check: measuring since {_now()}; pushing: {' '.join(push)}")
+        since = _clock(_now())
+        print(f"roll-check: measuring since {since}; pushing: {' '.join(push)}")
         before = _origin_main()
         if subprocess.run(push, check=False).returncode != 0:
             print("roll-check: the push failed; nothing was measured")
@@ -373,12 +566,12 @@ def main() -> int:
         pushed = _origin_main()
         if pushed != before:
             tracker = _track(pushed)
-        roll = _watch(pods, old, tracker, args.timeout)
+        _watch(roll, probes, tracker, args.timeout)
     finally:
         if tracker is not None:
             tracker.kill()
         probes.end()
-    return _report(old, roll, probes, args.timeout)
+    return _report(roll, probes, args.timeout)
 
 
 if __name__ == "__main__":
