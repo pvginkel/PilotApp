@@ -181,7 +181,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 ## Key documentation
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys.
-- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified.
+- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified, what a phase's gate runs and how a test is named.
 - [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): its push, the rollout on `pilot-dev` and the checks there.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.

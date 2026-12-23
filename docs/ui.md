@@ -811,19 +811,23 @@ sync's `/api/sync/files/*.json` among them. Both are in the template-owned `ngin
 ## Testing it
 
 A whole run of the frontend suite is on one production build in test mode (D278). The frontend test
-verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check `pnpm
-build` adds, and `run-suite`, CI's entry point, with `VITE_TEST_MODE=true pnpm build`, its check
-included; then each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole suite,
-or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`. Under that
-setting each worker's frontend is `vite preview` on `dist/` (`frontend/scripts/testing-server.sh`),
-which refuses a `dist/` without the Playwright bridges that `VITE_TEST_MODE` puts into the bundle;
-the image's own build stays plain. The verb is one statement, so that a failed build runs no test on
-the `dist/` an earlier build left. A direct `pnpm playwright test`, as on one spec, stays on the
-Vite dev server and builds nothing. The build is the lighter load: at four workers a run peaks at
-4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev servers. What the dev server alone shows, a direct
-run alone sees: React's StrictMode is inert in the build, so its development warnings never reach a
-spec's console check, and `tests/infrastructure/dev-server.spec.ts` skips on the preview. A test
-that needs the build, the SharedWorker's, carries the `@preview` tag and skips on the dev server.
+verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check
+`pnpm build` adds, and `run-suite`, CI's entry point, with `VITE_TEST_MODE=true pnpm build`, its
+check included; then each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole
+suite, or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`.
+Under that setting each worker's frontend is `vite preview` on `dist/`
+(`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
+`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The verb is one
+statement, so that a failed build runs no test on the `dist/` an earlier build left. A phase's gate
+has it run a selection of the suite on the same build, at one worker: the specs the phase changed,
+the tests it named and the core, the tests tagged `@core`, one a spec at most and at least one in
+every folder of screens ([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)).
+A direct `pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing.
+The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev
+servers. What the dev server alone shows, a direct run alone sees: React's StrictMode is inert in
+the build, so its development warnings never reach a spec's console check, and
+`tests/infrastructure/dev-server.spec.ts` skips on the preview. A test that needs the build, the
+SharedWorker's, carries the `@preview` tag and skips on the dev server.
 
 The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
