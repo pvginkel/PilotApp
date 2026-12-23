@@ -184,7 +184,9 @@ job refuses.
 
 A sync that changes the pod replaces it, under the strategy `Recreate` on both stages: the old pod is
 gone before the new one starts, so Pilot is down from when the old pod stops serving until the new
-one has run its migrations and is ready, about a minute.
+one has run its migrations and is ready, about a minute. Where a migration fails, the stage stays
+down until a commit that mends it has rolled. So it does after a rollback past a release that added
+a migration, since the older image's `migrate` stops on a revision it does not know.
 
 The old pod's containers go on serving for 15 s once its termination starts, while the Service
 drops it from its endpoints. Then the backend's preStop calls `/health/drain`, waiting 40 s at
