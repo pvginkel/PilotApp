@@ -12,12 +12,12 @@ and by name, since most of the tests import what most of the app does. So a red
 it does not find shows in the whole suite, which the run loop runs once a slice.
 
 The run is on one process, so it takes no test suite lock, and is else a run like
-any other: the fixed set has tests in tests/, so it is in the detect-flakes mode
-and lists its reds, both by tests/conftest.py. A path or a name the tree does not
-have is no error, since the same two files go to a run on the commit before the
-phase. The output names it, and each other changed path of the backend that
-selected nothing, and says last how many tests each part gave. With nothing
-selected, the run passes.
+any other. The fixed set has tests in tests/, so the run has the suite's settings
+and names, and by tests/conftest.py it is in the detect-flakes mode and lists its
+reds. A path or a name the tree does not have is no error, since the same two
+files go to a run on the commit before the phase. The output names it, and each
+other changed path of the backend that selected nothing, and says last how many
+tests each part gave. With nothing selected, the run passes.
 """
 
 import ast
@@ -349,9 +349,7 @@ def main() -> int:
             add_failed_tests(failed_tests_file, [])
         return 0
 
-    # `-c`: the suite's own settings and root, and so its names, where every file
-    # is one of a package in packages/, which has a pytest table of its own.
-    ended = pytest.main(["-c", "pyproject.toml", *files], plugins=[selection])
+    ended = pytest.main(files, plugins=[selection])
     return 0 if ended == pytest.ExitCode.NO_TESTS_COLLECTED else int(ended)
 
 
