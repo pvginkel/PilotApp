@@ -35,9 +35,12 @@ projects:
     # did not ask stops at once (tests/support/suite_lock.py).
     # With DEV_RERUN_TESTS set, which the run loop's driver does to measure a
     # red gate, it runs the tests of that list alone, on one process and so
-    # without the lock (tests/support/rerun_tests.py). With DEV_FAILED_TESTS
-    # set, either run lists its reds there (tests/support/failed_tests.py).
-    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; else uv run pytest -n 8; fi'
+    # without the lock (tests/support/rerun_tests.py). With DEV_CHANGED_FILES
+    # set, which it does at a phase's gate, it runs a selection of the suite, on
+    # one process too (tests/support/select_tests.py). With DEV_FAILED_TESTS
+    # set, each of the three lists its reds there
+    # (tests/support/failed_tests.py).
+    test: TEST_SUITE_LOCK_WAIT=1 cexec modern-app sh -c 'if [ -n "$DEV_RERUN_TESTS" ]; then uv run python -m tests.support.rerun_tests; elif [ -n "$DEV_CHANGED_FILES" ]; then uv run python -m tests.support.select_tests; else uv run pytest -n 8; fi'
     # The same three checks backend/scripts/check.py runs, and the formatter's
     # check.
     lint:

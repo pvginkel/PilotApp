@@ -34,6 +34,11 @@ RERUN_TESTS_VARIABLE = "DEV_RERUN_TESTS"
 REPEATS = 5
 
 
+def lines_of(file: Path) -> list[str]:
+    """The lines of one of the driver's files, a name or a path each."""
+    return [line for line in file.read_text().split("\n") if line]
+
+
 def is_playwrights(name: str) -> bool:
     """Whether ``name`` is a test of the Playwright suite,
     ``tests/shell/ask.spec.ts › <describe> › <title>``."""
@@ -80,8 +85,9 @@ def main() -> int:
     list_file = Path(os.environ.pop(RERUN_TESTS_VARIABLE))
     failed_tests_file = take_failed_tests_file()
 
-    names = [name for name in list_file.read_text().split("\n") if name]
-    listed = ListedTests(name for name in names if not is_playwrights(name))
+    listed = ListedTests(
+        name for name in lines_of(list_file) if not is_playwrights(name)
+    )
     files = listed.files()
     if not files:
         # A pytest given no file would run the whole suite.
