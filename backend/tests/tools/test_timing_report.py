@@ -311,6 +311,15 @@ def test_a_timing_that_timed_no_views_rows_prints_no_walk_and_no_pane(
     assert "At once" not in printed
 
 
+def test_a_views_rows_timed_without_the_counts_have_no_walk() -> None:
+    timings = [
+        _timed(calls, ("rows", "all", 464.0), ("values_call", "all", 1_503.0))
+        for calls in (740_000, 740_000, 3_000_000, 3_000_000)
+    ]
+
+    assert walk(timings)[2:] == []
+
+
 def test_one_walk_reads_a_refused_part_and_its_sum_as_refused() -> None:
     timings = [
         _timed(
