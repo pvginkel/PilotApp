@@ -605,13 +605,14 @@ class TestValues:
         assert by_label.total == 1
         assert [value.key for value in by_key.values] == [worked.project.id]
 
+    @pytest.mark.parametrize("time", ["t=all", "t=c,2026-11-01,"])
     def test_a_conversation_is_found_by_the_name_of_its_work(
-        self, service: CountsService, session: DbSession, worked: Record
+        self, service: CountsService, session: DbSession, worked: Record, time: str
     ) -> None:
         labelled(session, worked)
 
-        every = service.values("t=all", "conversation", None, NOW)
-        found = service.values("t=all", "conversation", "soup · din", NOW)
+        every = service.values(time, "conversation", None, NOW)
+        found = service.values(time, "conversation", "soup · din", NOW)
 
         assert [(value.key, value.label) for value in every.values] == [
             (worked.thread.id, "Soup · Dinner"),

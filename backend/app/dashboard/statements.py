@@ -439,20 +439,23 @@ class _Builder(ItemsLayer):
         if search is None:
             values = statement.subquery("v")
         else:
-            # Searched by their names, every value is named; else only the
-            # values answered are.
+            # Searched by their names, every value is named, over all time in
+            # one read of all there are and over a window each by a read of
+            # its own; else only the values answered are.
             searched = statement.subquery("s")
             source: FromClause = searched
             words: ColumnElement[str] = cast(searched.c.k, Text)
             if "name" in searched.c:
                 words = func.concat(searched.c.name, " ", words)
-            elif dimension.named is not None:
+            elif dimension.named is not None and self.plan.window is None:
                 # Read once and hashed: the planner takes the values for some
                 # two hundred, and would read a relation of its own again for
                 # each.
                 named = dimension.named.cte("named").prefix_with("MATERIALIZED")
                 source = searched.outerjoin(named, named.c.key == searched.c.k)
                 words = func.concat(named.c.name, " ", words)
+            elif dimension.naming is not None:
+                words = func.concat(dimension.naming(searched.c.k), " ", words)
             values = (
                 select(*searched.c)
                 .select_from(source)
