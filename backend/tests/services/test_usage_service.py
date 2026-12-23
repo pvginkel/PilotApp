@@ -339,7 +339,7 @@ class TestUsageService:
     def test_two_processes_receiving_one_reading_record_it_once(
         self, committed_app: Flask
     ) -> None:
-        # Two backends overlap in a roll, each with its own fleet stream.
+        # Two backends at once, each with its own fleet stream.
         container = committed_app.container
         receivers = [UsageService(container=container) for _ in range(2)]
         holder: Session = container.session_maker()()

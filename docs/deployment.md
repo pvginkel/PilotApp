@@ -322,8 +322,8 @@ objects into each stage's namespace:
   backend's way to the readings, `http://pilot-collector:3503` in the stage's own namespace, and
   carries none of the front door's annotations, so nothing outside the cluster reaches it. The
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
-  the outgoing backend pod during a roll is answered `401` and ends untold; the next follows an
-  interval later.
+  Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
+  interval later ([`collector.md`](collector.md#the-walk)).
 - **Service `pilot`**, port 80 to the UI, its annotation `nginx.webathome.org/server-name` the
   stage's host. Production's `nginx.webathome.org/is-public: "true"` has the estate's front door
   serve it as a public site, over HTTPS with a Let's Encrypt certificate. Dev's `is-public: "false"`

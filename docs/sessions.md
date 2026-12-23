@@ -849,7 +849,7 @@ project's uses pass for whoever the gate admits, and each answers `404` for an u
   Turn of the server's own was sent; the session log reads it here ([`work.md`](work.md)).
 - `POST /api/sessions/<id>/stream` `{request_id, view}` opens a view of the Session's live frames on
   the caller's connection: `204`; `409` `NOT_CONNECTED` when this process holds no connection under
-  `request_id`, the browser's stream being on another pod or just dropped, to retry; `403` for
+  `request_id`, the browser's stream just dropped and its next not open yet, to retry; `403` for
   another user's connection.
 - `DELETE /api/sessions/<id>/stream`, the same body, closes the view, `204`, and the connection
   leaves the Session's channel once it holds no view of it; `403` for another user's connection, and

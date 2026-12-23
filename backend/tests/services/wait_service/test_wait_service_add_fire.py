@@ -554,7 +554,7 @@ class TestWaitServiceFireDue:
 
 
 class TestWaitServiceFireDueInTwoProcesses:
-    """During a roll two processes run the timer at once (design 2 §8.1)."""
+    """Two processes may run the timer at once (`docs/jobs.md`)."""
 
     def test_a_wait_another_process_is_firing_is_skipped(
         self, committed_app: Flask

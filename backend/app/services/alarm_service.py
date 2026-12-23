@@ -32,8 +32,8 @@ Every push carries what may stand on the person's devices, read after the
 conditions it names were (DB 314, 642), and writes a line to the log once the
 push services have answered it (F94.4).
 
-A person's pushes take turns under an advisory lock, so that two processes
-during a roll alert them once: the read, the push and the write in the turn's
+A person's pushes take turns under an advisory lock, so that two processes at
+once alert them once: the read, the push and the write in the turn's
 one transaction (`advisory_turn`), so that it never waits on the pool for
 another connection, the read let go before the push (`let_go`), so that
 across it no row or table is locked.

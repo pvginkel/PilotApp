@@ -134,8 +134,8 @@ class QuotaWeekService:
         """Bring the weeks to the reset the latest Usage Reading's seven-day
         Window Share names; a reading with none leaves them as they are."""
         with scoped_session(self._container) as db:
-            # Two processes overlapping in a roll may each follow a reading:
-            # the lock has the later one read the weeks the earlier one wrote.
+            # Two processes at once may each follow a reading: the lock has
+            # the later one read the weeks the earlier one wrote.
             db.execute(text("LOCK TABLE quota_weeks IN EXCLUSIVE MODE"))
             usage = latest(db)
             figure = None if usage is None else usage.windows.get(UsageWindow.SEVEN_DAY)

@@ -168,8 +168,8 @@ class PlanService:
 
     def _highest_task_number(self, project: Project) -> int:
         """The highest task number of the project's tasks, removed ones
-        counted, 0 while none has one (DB 693). A row the previous release
-        wrote while a deploy's two pods overlapped carries no `task_number`,
+        counted, 0 while none has one (DB 693). A row that a release from
+        before the number wrote after its migration carries no `task_number`,
         and its number is read from its `task_id`."""
         read = case(
             (

@@ -13,8 +13,8 @@ window is logged and left out. Why a reading is stale is the log's alone. Each
 reading recorded is told to the listeners, the halts' watcher, once its commit
 is done.
 
-Two processes overlapping in a roll each receive every reading: the table's
-lock, held from the comparison to the commit, lets one of them record it.
+Two processes at once each receive every reading: the table's lock, held from
+the comparison to the commit, lets one of them record it.
 """
 
 import logging

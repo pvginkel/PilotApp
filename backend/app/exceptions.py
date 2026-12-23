@@ -257,7 +257,7 @@ class ReadStoppedException(InvalidOperationException):
 
 class StreamNotConnectedException(InvalidOperationException):
     """This process holds no SSE connection under the request id: the browser's
-    stream is on another pod, or has just dropped (409 not-connected)."""
+    stream has just dropped, its next not open yet (409 not-connected)."""
 
     def __init__(self, operation: str) -> None:
         super().__init__(

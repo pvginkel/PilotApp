@@ -71,8 +71,8 @@ is asked (`lift_requested_at`):
 A lift asked goes to 4 from wherever the sequence stands. The job's reconcile
 at STARTUP and the timer `store-update`, on every tick, run the loop while an
 update is unlifted and not waiting for the sync, so a roll, a crash or an
-outage costs a restart of the sequence and never a phase: a second process
-meets the columns the first wrote, and a reset cut before `acted_at` is made
+outage costs a restart of the sequence and never a phase: the next process
+meets the columns the last one wrote, and a reset cut before `acted_at` is made
 again. The command that makes an update and asks its lift tells no one: the
 timer asks the gate again and tells the conditions when the unlifted update
 is not the one this process last told of, made or lifted elsewhere, at the

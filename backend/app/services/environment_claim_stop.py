@@ -17,7 +17,7 @@ since nothing tells whose bring-up runs there; otherwise it ends with no stop.
 Then the rule arms every environment the claim's stop may stop that has no
 `stop_due_at`, which a restart between a Session's end and its arm leaves. Each
 environment's action is a transaction of its own, under the row's lock: a row
-another process's round holds is skipped.
+another transaction holds is skipped.
 """
 
 import logging

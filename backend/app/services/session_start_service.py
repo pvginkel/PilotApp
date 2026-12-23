@@ -83,8 +83,9 @@ row: no controller call is made while one is locked.
 At STARTUP the job's reconcile runs the start loop of every Session still
 `starting`, which resumes where its rows left it, and opens the gate for the
 held ones (§8.2). Each write the run makes is conditional on the rows it read,
-under the Session's lock, so a second process running the same start during a
-roll's overlap (§8.1) changes nothing the first has written.
+under the Session's lock, so it writes nothing over a Stop made meanwhile, and
+a second process running the same start (§8.1) changes nothing the first has
+written.
 
 A work item's Stop ends its Session where it is (F67.1): a turn in flight is
 interrupted after the commit, and a start held or under way ends, nothing of it

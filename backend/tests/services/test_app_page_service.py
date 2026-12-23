@@ -595,8 +595,8 @@ class TestListeners:
 
 
 class TestTwoProcesses:
-    """During a roll two backends run at once (`docs/jobs.md`), and a person's
-    pages beat and leave on several devices."""
+    """Two backends may run at once (`docs/jobs.md`), and a person's pages beat
+    and leave on several devices."""
 
     def test_two_sweeps_at_once_take_the_person_offline_once(
         self, committed_app: Flask, supervise: Supervise

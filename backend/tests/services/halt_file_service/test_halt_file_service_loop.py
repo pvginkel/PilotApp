@@ -1,5 +1,5 @@
 """The halt file owed from the rows through an outage and a restart; written again where it is
-wanted at every tick, a deploy roll's lost write among them, and a call the controller keeps
+wanted at every tick, a write lost after its mark among them, and a call the controller keeps
 refusing made again until it lands (slice 046 V01, V03). The loops' tests run them on a database
 of their own, as the supervisor does."""
 
@@ -286,8 +286,8 @@ class TestHaltFileServiceLoop:
         supervise: Supervise,
         loop_log: LogWaiter,
     ) -> None:
-        # A deploy roll: the new pod beside the old one, which still serves
-        # (slice 028 P6's review r2, F3).
+        # A pod deleted outside a roll, the new one beside it while it still
+        # serves (`docs/jobs.md`; slice 028 P6's review r2, F3).
         container = committed_app.container
         project_id, _ = _committed_rows(committed_app, fake_controller)
         ticks = metric_value(TIMER_RUNS_TOTAL, timer=TIMER, outcome="ok")

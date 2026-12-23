@@ -34,8 +34,8 @@ that a change no after-commit reconcile reached is found then.
 
 A member's pushes in one project go out at most once in `spacing_seconds`,
 two by default (F94.4; DB 226), from their last pushes, taken or not, as their
-memberships' `notification_sent_at` record it, so that it holds across the two
-processes of a roll. Pushes due inside it are compared again at its end, the
+memberships' `notification_sent_at` record it, so that it holds whichever
+process pushed last. Pushes due inside it are compared again at its end, the
 run waiting with no turn and no database connection held: the items that
 came to wait inside the window go out at its end, a push each, and one that
 stopped waiting inside it pushes nothing. A run told to stop pushes nothing
