@@ -42,7 +42,7 @@ function call(page: Page, method: string, path: string, body?: unknown): Promise
 }
 
 test.describe("An environment's editor", () => {
-  test('opens at /code/<environment id>, its page and its WebSocket', async ({ editors, page }) => {
+  test('opens at /code/<environment id>, its page and its WebSocket', { tag: '@core' }, async ({ editors, page }) => {
     const { id, path } = await editors.running();
 
     const response = await page.goto(path);
