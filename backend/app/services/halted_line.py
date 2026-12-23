@@ -13,6 +13,7 @@ inside a sentence does not.
 import re
 import uuid
 from collections.abc import Iterable
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -30,6 +31,15 @@ _LIMIT = re.compile(r"\bthe account['’]s usage limit\b", re.IGNORECASE)
 """The workflow's words for a usage limit that cut the work off, in the line
 its loop prints: "<where> — the account's usage limit, resets <time>"."""
 
+_RESET = re.compile(
+    _LIMIT.pattern + r",\s+resets\s+"
+    r"(\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d))",
+    re.IGNORECASE,
+)
+"""The reset the loop's line gives after those words, an ISO time with its
+offset, whatever follows on it; "no reset time read" stands in its place where
+the loop read none."""
+
 
 def halted_lines(message: str | None) -> tuple[str, ...]:
     """The lines of a turn's last `message` that open on `halted:`, in order;
@@ -43,6 +53,28 @@ def names_limit(lines: Iterable[str]) -> bool:
     """Whether one of the `halted:` `lines` names a usage limit, in the
     workflow's words, as what cut the work off."""
     return any(_LIMIT.search(line) is not None for line in lines)
+
+
+def named_reset(lines: Iterable[str]) -> datetime | None:
+    """The reset of the usage limit that the `halted:` `lines` name, the last
+    to come where they give more than one; None where they give none, or none
+    that can be read."""
+    resets = [
+        reset
+        for line in lines
+        for found in _RESET.finditer(line)
+        if (reset := _time(found[1])) is not None
+    ]
+    return max(resets, default=None)
+
+
+def _time(text: str) -> datetime | None:
+    """The moment the ISO time `text`, written by a worker, gives; None where
+    it is none."""
+    try:
+        return datetime.fromisoformat(text).astimezone(UTC)
+    except (ValueError, OverflowError):
+        return None
 
 
 def ended_on(db: Session, session_id: uuid.UUID) -> tuple[str, ...]:

@@ -1,8 +1,9 @@
 """The `halted:` line a work item's turn ends on where its run stopped halfway
-(F135.3, F141.3; D379, D380): which lines of a last message open on it, and
-which of them name a usage limit."""
+(F135.3, F141.3; D379 to D381): which lines of a last message open on it,
+which of them name a usage limit, and the reset they give."""
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
@@ -11,7 +12,12 @@ from app import models
 from app.models import Project
 from app.models.reference import RecordKind
 from app.services.container import ServiceContainer
-from app.services.halted_line import ended_on, halted_lines, names_limit
+from app.services.halted_line import (
+    ended_on,
+    halted_lines,
+    named_reset,
+    names_limit,
+)
 from app.services.session_record_service import SessionRecordService
 from tests.support.uses import turn_end
 
@@ -91,6 +97,61 @@ class TestNamesLimit:
         self, lines: tuple[str, ...], named: bool
     ) -> None:
         assert names_limit(lines) is named
+
+
+class TestNamedReset:
+    @pytest.mark.parametrize(
+        "time",
+        [
+            "2026-12-24T11:00+01:00",
+            "2026-12-24T11:00:00+01:00",
+            "2026-12-24T11:00:00.000+01:00",
+            "2026-12-24T10:00Z",
+            "2026-12-24T04:30-05:30",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "after",
+        [
+            ": You've hit your weekly limit",
+            "; the topic branch is `topic/badges`.",
+            ". Nothing is deployed.",
+            "**",
+            "",
+        ],
+    )
+    def test_it_is_the_time_the_line_gives_whatever_follows_on_it(
+        self, time: str, after: str
+    ) -> None:
+        line = f"halted: P3 — the account's usage limit, resets {time}{after}"
+
+        assert named_reset([line]) == datetime(2026, 12, 24, 10, tzinfo=UTC)
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "halted: P3 — the account's usage limit, no reset time read: the limit",
+            "halted: P3 — the account's usage limit, resets 11am: the limit",
+            "halted: P3 — the account's usage limit, resets 2026-12-24T11:00: no offset",
+            "halted: P3 — the account's usage limit, resets 2026-12-32T11:00Z: no day",
+            "halted: P3 — the account's usage limit, resets 0001-01-01T00:00+01:00: no",
+            "halted: P3, which resets 2026-12-24T11:00+01:00",
+        ],
+    )
+    def test_a_line_that_gives_none_or_none_that_can_be_read_names_none(
+        self, line: str
+    ) -> None:
+        assert named_reset([line]) is None
+
+    def test_of_more_than_one_it_is_the_last_to_come(self) -> None:
+        lines = [
+            LIMIT,
+            LIMIT.replace("12-24T11", "12-25T09"),
+            LIMIT.replace("12-24T11", "12-24T12"),
+        ]
+
+        assert named_reset(lines) == datetime(2026, 12, 25, 8, tzinfo=UTC)
+        assert named_reset([]) is None
 
 
 class TestEndedOn:

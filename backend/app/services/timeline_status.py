@@ -36,10 +36,12 @@ from app.schemas.timeline_parts import UserSchema
 from app.schemas.timeline_work import (
     CurrentLineSchema,
     EstimateSchema,
+    LimitWaitSchema,
     RetriedSchema,
     StopCause,
     WorkSchema,
 )
+from app.services.nudge_clock import clock_wait
 from app.services.people_service import initials
 from app.services.project_uses import project_id_of
 from app.services.relay_service import ENVIRONMENT_STOPPED
@@ -240,8 +242,10 @@ def work_status(
     update stopped that update, derived from its stop (DB 280). One whose
     turn ended on a `halted:` line, its nudge owed, has for its held
     reason what holds that nudge now, read as the gate reads a start's halt,
-    pause and the store's update; one Finish closed owes none, its nudge
-    never sent to a done item. One whose start has no environment yet has
+    pause and the store's update, and with none of them holding it, the reset
+    or the next try it waits for by the clock where a usage limit cut its run
+    off (`clock_wait`; D381); one Finish closed owes none, its nudge never
+    sent to a done item. One whose start has no environment yet has
     none (DB 107). A job's is Pilot's own (F59.1), the setup's and its
     Retries' the setup (F49); a retried one's names the job its Retry
     placed, created at the press. Its progress is its list of
@@ -367,6 +371,7 @@ def work_status(
         ],
     )
     held: dict[uuid.UUID, Held] = {}
+    limits: dict[uuid.UUID, LimitWaitSchema] = {}
     for session, _, _, work, paused, *_ in rows:
         if session.id in halted_ends:
             reason = held_reason(
@@ -380,6 +385,9 @@ def work_status(
                 queued=False,
                 conversing=False,
             )
+            wait = clock_wait(db, session, halts) if reason is None else None
+            if wait is not None and wait.limit is not None:
+                limits[session.id] = LimitWaitSchema(kind=wait.limit, at=wait.at)
         elif session.state_code is SessionState.HELD:
             reason = held_reason(
                 gate=uses.of(session).gate(db, session),
@@ -432,6 +440,7 @@ def work_status(
                 if session.state_code is SessionState.IDLE
                 else session.nudge_owed_at is not None
             ),
+            limit_wait=limits.get(session.id),
             retried=(
                 None
                 if work.retried_by_id is None

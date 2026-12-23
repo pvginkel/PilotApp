@@ -6,18 +6,17 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Select, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
 from app.engine.record_work_items import done_refusal
 from app.exceptions import InvalidOperationException
-from app.models import Item, Project, ProjectTransition, Turn, Work
+from app.models import Item, Project, Turn, Work
 from app.models import Session as AgentSession
 from app.models.reference import (
     ProjectState,
     SessionState,
-    TransitionKind,
     TurnCause,
     WorkTrigger,
 )
@@ -25,6 +24,7 @@ from app.services.halt_file_service import halt_file_in
 from app.services.halted_line import ended_on, names_limit
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold
+from app.services.nudge_clock import clock_wait, paused_during
 from app.services.project_uses import project_id_of, standing
 from app.services.quota_wall import Verdict, quota_back, verdict
 from app.services.relay_service import CONTINUE
@@ -82,9 +82,10 @@ class ResumeLayer(StopsLayer):
     def send_nudges(self) -> None:
         """A nudge may go now: what held one may have lifted — a usage halt,
         at a reading or an overrule, a project's pause, the halt file in its
-        environment — or a turn just ended on a `halted:` line with nothing
-        holding (D379). The nudges owed are sent on a loop of their own
-        (F135.3, F141.3). A call while that loop runs has it run once more."""
+        environment, its wait by the clock — or a turn just ended on a
+        `halted:` line with nothing holding (D379). The nudges owed are sent
+        on a loop of their own (F135.3, F141.3). A call while that loop runs
+        has it run once more."""
         self._supervisor.start_loop(START_JOB, self.nudge, key=NUDGE_KEY, again=True)
 
     def nudge(self, handle: LoopHandle) -> None:
@@ -103,11 +104,7 @@ class ResumeLayer(StopsLayer):
             with scoped_session(self._container) as db:
                 self._settle_missed(db, session_id)
         with scoped_session(self._container) as db:
-            owed = db.scalars(
-                self._nudgeable(db).order_by(
-                    AgentSession.nudge_owed_at, AgentSession.id
-                )
-            ).all()
+            owed = self._nudgeable(db)
         for session_id in owed:
             if handle.stopping:
                 return
@@ -116,12 +113,11 @@ class ResumeLayer(StopsLayer):
 
     def run_nudge_timer(self, db: Session) -> None:
         """The nudges' tick (design 2 §8.2): their loop run while a nudge owed
-        is held by nothing, one a reading's or a resume's ask missed, a
-        project brought back or a stopped turn's end among them, or while a
-        wall a reading decided missed is still owed one."""
-        if db.scalar(select(self._nudgeable(db).exists())) or _at_the_wall(
-            db, Verdict.MISSED
-        ):
+        is held by nothing, one whose time has come by the clock
+        (`clock_wait`), one a reading's or a resume's ask missed, a project
+        brought back or a stopped turn's end among them, or while a wall a
+        reading decided missed is still owed one."""
+        if self._nudgeable(db) or _at_the_wall(db, Verdict.MISSED):
             self.send_nudges()
 
     def resume(self, db: Session, session_id: uuid.UUID) -> AgentSession:
@@ -184,18 +180,20 @@ class ResumeLayer(StopsLayer):
         )
         return session
 
-    def _nudgeable(self, db: Session) -> Select[uuid.UUID]:
-        """The Sessions whose nudge is owed and that nothing holds now: their
-        work item open, their project neither finished, archived nor paused,
-        a setup let through the pause as the gate lets its start (F49), a
-        work item's with no usage halt holding, one whose turn ended on a
-        `halted:` line with the halt file gone from its environment
-        (`halt_file_in`; D379), a job's with no Store Update unlifted
-        (F144.2), and one at the quota wall with the wall confirmed by a
-        reading and quota again (DB 232, 266, 282; `quota_wall`)."""
+    def _nudgeable(self, db: Session) -> list[uuid.UUID]:
+        """The Sessions whose nudge is owed and that nothing holds now, in the
+        order they were owed it: their work item open, their project neither
+        finished, archived nor paused, a setup let through the pause as the
+        gate lets its start (F49), a work item's with no usage halt holding,
+        one whose turn ended on a `halted:` line with the halt file gone from
+        its environment (`halt_file_in`; D379) and its time come by the clock,
+        where it waits by it (`clock_wait`; D381), a job's with no Store
+        Update unlifted (F144.2), and one at the quota wall with the wall
+        confirmed by a reading and quota again (DB 232, 266, 282;
+        `quota_wall`)."""
         walled = _at_the_wall(db, Verdict.CONFIRMED) if quota_back(db) else []
         query = (
-            select(AgentSession.id)
+            select(AgentSession)
             .join(Project, Project.id == AgentSession.project_id)
             .join(Item, Item.id == AgentSession.id)
             .join(Work, Work.id == AgentSession.id)
@@ -217,12 +215,18 @@ class ResumeLayer(StopsLayer):
                     ~halt_file_in(AgentSession.environment_id),
                 ),
             )
+            .order_by(AgentSession.nudge_owed_at, AgentSession.id)
         )
         if self._halts.halted(db) is not None:
             query = query.where(AgentSession.kind_code != WORK_KIND)
         if unlifted(db) is not None:
             query = query.where(AgentSession.kind_code == WORK_KIND)
-        return query
+        return [
+            session.id
+            for session in db.scalars(query)
+            if session.state_code != SessionState.IDLE
+            or clock_wait(db, session, self._halts) is None
+        ]
 
     def _nudge_one(self, db: Session, session_id: uuid.UUID) -> None:
         """The Session's nudge sent, under its project's row and then its
@@ -244,7 +248,10 @@ class ResumeLayer(StopsLayer):
             )
             or (
                 session.state_code == SessionState.IDLE
-                and db.scalar(select(halt_file_in(session.environment_id)))
+                and (
+                    db.scalar(select(halt_file_in(session.environment_id)))
+                    or clock_wait(db, session, self._halts) is not None
+                )
             )
             or _latest_turn(db, session_id).ended_at is None
         ):
@@ -278,9 +285,9 @@ class ResumeLayer(StopsLayer):
         # `_nudge_one` nudges no Session whose turn is still in flight.
         assert turn.ended_at is not None
         project_id = project_id_of(session)
-        if _paused_during(db, project_id, turn.ended_at, turn.ended_at):
+        if paused_during(db, project_id, turn.ended_at, turn.ended_at):
             return NUDGE_AFTER_A_PAUSE
-        if _paused_during(
+        if paused_during(
             db, project_id, turn.started_at, turn.ended_at
         ) and not self._halts.held_during(db, turn.started_at, turn.ended_at):
             return NUDGE_AFTER_A_PAUSE
@@ -395,27 +402,6 @@ def _went_out(db: Session, session_id: uuid.UUID) -> bool:
     """Whether a Turn of the Session has gone out: its controller session ran
     it, the relay recording its stream."""
     return stream_position(db, session_id) is not None
-
-
-def _paused_during(
-    db: Session, project_id: uuid.UUID, start: datetime, end: datetime
-) -> bool:
-    """Whether the project was paused at any moment from `start` through
-    `end`, as its Project Transitions stood then."""
-    switches = (
-        select(ProjectTransition.kind_code)
-        .where(
-            ProjectTransition.project_id == project_id,
-            ProjectTransition.kind_code.in_(
-                (TransitionKind.PAUSED, TransitionKind.RESUMED)
-            ),
-        )
-        .order_by(ProjectTransition.at.desc(), ProjectTransition.id.desc())
-    )
-    before = db.scalar(switches.where(ProjectTransition.at <= start).limit(1))
-    return before is TransitionKind.PAUSED or TransitionKind.PAUSED in db.scalars(
-        switches.where(ProjectTransition.at > start, ProjectTransition.at <= end)
-    )
 
 
 def _at_the_wall(db: Session, says: Verdict) -> list[uuid.UUID]:

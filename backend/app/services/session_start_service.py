@@ -108,17 +108,18 @@ in an environment by name runs there from its birth (F86.9; DB 344): its
 start, a fresh Resume's included, takes, makes, names and resets no
 environment, and starts the one named when it is stopped.
 
-A nudge (F135.3, F141.3; DB 232) carries a work item on as a Resume does,
-its Turn the nudge's words: owed to one the hard stop stopped, and to one
-whose turn ended on a `halted:` line (`WorkItemUse`; D379, D380), it goes once
+A nudge (F135.3, F141.3; DB 232) carries a work item on as a Resume does, its
+Turn the nudge's words: owed to one the hard stop stopped, and to one whose
+turn ended on a `halted:` line (`WorkItemUse`; D379, D380), it goes once
 nothing holds it — every usage halt lifted, the project neither paused,
-finished nor archived, the item open, and after a `halted:` line the halt
-file gone from its environment — on a loop of its own, `start:nudges`. A
-halt's turn (`UsageWatcher`), a project's resume, the end of a turn on that
-line and the halt file's delete (`HaltFileService`) ask for that loop; so do
-the job's reconcile, and the nudges' timer on every tick while one owed is
-held by nothing. A person's Resume clears the nudge owed: one continuation,
-never two.
+finished nor archived, the item open, and after a `halted:` line the halt file
+gone from its environment and, where the line names a usage limit no halt
+covers, its time come by the clock (`nudge_clock`; D381) — on a loop of its
+own, `start:nudges`. A halt's turn (`UsageWatcher`), a project's resume, the
+end of a turn on that line and the halt file's delete (`HaltFileService`) ask
+for that loop; so do the job's reconcile, and the nudges' timer on every tick
+while one owed is held by nothing. A person's Resume clears the nudge owed: one
+continuation, never two.
 
 The nudge is owed too to a work item or a job whose turn died at the quota
 wall (`quota_wall`), `failed` from its turn's end: it goes once a reading

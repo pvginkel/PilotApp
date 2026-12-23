@@ -64,9 +64,10 @@ from tests.support.supervisor import Supervise, wait_until
 pytestmark = pytest.mark.usefixtures("store")
 
 AT_A_LIMIT = (
-    "halted: before the third badge — the account's usage limit, no reset time"
-    " read: You've hit your weekly limit"
+    "halted: before the third badge — the account's usage limit, resets"
+    " 2026-10-24T09:00+00:00: You've hit your weekly limit"
 )
+"""One whose reset had passed as the turn ended: the clock holds no nudge."""
 
 
 def _ended(

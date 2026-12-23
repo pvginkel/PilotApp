@@ -18,19 +18,20 @@ Its turn that ends neither interrupted nor in error makes it done (decision
 44), unless a line of its last message opens on `halted:` (`halted_line`):
 the run stopped halfway, for the halt file or a usage limit. Whatever holds
 then, a usage halt, its project's pause or nothing, that line alone decides
-(D379, D380). Such a run stays open, `idle`, its nudge owed; the nudge
-carries it on once nothing holds it, at once where nothing does
-(`SessionStartService.send_nudges`), and it is done at its first normal turn
-end without the line (F135.3, F141.3; DB 232). Its done run has its documents
-read, the job after its turn following them (`TurnEndReadService`), and a
-clarification run its reply recorded, which one that halted has not given
-yet. A turn ended in error fails it (F125), its nudge owed
-from its end where its stream shows the quota wall; and the turn its
-environment's restart left it, ended with no text and no tool call in its
-records, fails it too, its documents unread until its Resume's run ends. A
-run closed for good under its stopped turn has its documents read once that
-turn ends (DB 349). Resumed after its controller session was created anew,
-it is carried on by the restart's line and its brief again.
+(D379, D380). Such a run stays open, `idle`, its nudge owed; the nudge carries
+it on once nothing holds it, at once where nothing does
+(`SessionStartService.send_nudges`), or by the clock where a usage limit no
+halt covers cut it off (`nudge_clock`; D381), and it is done at its first
+normal turn end without the line (F135.3, F141.3; DB 232). Its done run has its
+documents read, the job after its turn following them (`TurnEndReadService`),
+and a clarification run its reply recorded, which one that halted has not given
+yet. A turn ended in error fails it (F125), its nudge owed from its end where
+its stream shows the quota wall; and the turn its environment's restart left
+it, ended with no text and no tool call in its records, fails it too, its
+documents unread until its Resume's run ends. A run closed for good under its
+stopped turn has its documents read once that turn ends (DB 349). Resumed after
+its controller session was created anew, it is carried on by the restart's line
+and its brief again.
 """
 
 import logging

@@ -10585,6 +10585,39 @@
         "title": "JobSchema",
         "type": "object"
       },
+      "ItemDocumentSchema.1fdd8ae.LimitWait": {
+        "description": "What the nudge of a run that a usage limit cut off waits for by the\nclock, no usage halt of Pilot's covering the limit (D381). Read at\ndisplay, never stored.",
+        "enum": [
+          "reset",
+          "retry"
+        ],
+        "title": "LimitWait",
+        "type": "string"
+      },
+      "ItemDocumentSchema.1fdd8ae.LimitWaitSchema": {
+        "description": "What an idle work item's nudge waits for by the clock.",
+        "properties": {
+          "at": {
+            "description": "The reset's time, or the next try's",
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemDocumentSchema.1fdd8ae.LimitWait",
+            "description": "Which time `at` is: `reset`, the usage limit's reset as the run named it; `retry`, the next try of a run that knows no reset to wait for"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "LimitWaitSchema",
+        "type": "object"
+      },
       "ItemDocumentSchema.1fdd8ae.LineAgentSchema": {
         "description": "The sub-agent a current line waits on, from its `Task` call.",
         "properties": {
@@ -11646,6 +11679,17 @@
             "description": "The running work items that leave it no slot, which its line counts, \"Waiting for a slot · N running\": those across every project, or its project's own, whichever maximum closed the gate; null unless `held_reason` is `slot` (F143.4)",
             "title": "Held Running"
           },
+          "limit_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemDocumentSchema.1fdd8ae.LimitWaitSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its owed nudge waits for by the clock: its turn ended on a `halted:` line that names a usage limit no halt of Pilot's covered; null while a usage halt or its project's pause holds the nudge, which `held_reason` says, once the time has come, and wherever the clock holds no nudge for a limit (D381)"
+          },
           "note": {
             "anyOf": [
               {
@@ -11662,7 +11706,7 @@
             "title": "Note"
           },
           "nudge_owed": {
-            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) (F135.3, F135.6, F141.3)",
+            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) or what it waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)",
             "title": "Nudge Owed",
             "type": "boolean"
           },
@@ -11770,6 +11814,7 @@
           "stopped_by",
           "stopped_cause",
           "nudge_owed",
+          "limit_wait",
           "retried",
           "progress",
           "debriefed",
@@ -31568,6 +31613,39 @@
         "title": "JobSchema",
         "type": "object"
       },
+      "TimelineSchema.1fdd8ae.LimitWait": {
+        "description": "What the nudge of a run that a usage limit cut off waits for by the\nclock, no usage halt of Pilot's covering the limit (D381). Read at\ndisplay, never stored.",
+        "enum": [
+          "reset",
+          "retry"
+        ],
+        "title": "LimitWait",
+        "type": "string"
+      },
+      "TimelineSchema.1fdd8ae.LimitWaitSchema": {
+        "description": "What an idle work item's nudge waits for by the clock.",
+        "properties": {
+          "at": {
+            "description": "The reset's time, or the next try's",
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.LimitWait",
+            "description": "Which time `at` is: `reset`, the usage limit's reset as the run named it; `retry`, the next try of a run that knows no reset to wait for"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "LimitWaitSchema",
+        "type": "object"
+      },
       "TimelineSchema.1fdd8ae.LineAgentSchema": {
         "description": "The sub-agent a current line waits on, from its `Task` call.",
         "properties": {
@@ -33161,6 +33239,17 @@
             "description": "The running work items that leave it no slot, which its line counts, \"Waiting for a slot · N running\": those across every project, or its project's own, whichever maximum closed the gate; null unless `held_reason` is `slot` (F143.4)",
             "title": "Held Running"
           },
+          "limit_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineSchema.1fdd8ae.LimitWaitSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its owed nudge waits for by the clock: its turn ended on a `halted:` line that names a usage limit no halt of Pilot's covered; null while a usage halt or its project's pause holds the nudge, which `held_reason` says, once the time has come, and wherever the clock holds no nudge for a limit (D381)"
+          },
           "note": {
             "anyOf": [
               {
@@ -33177,7 +33266,7 @@
             "title": "Note"
           },
           "nudge_owed": {
-            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) (F135.3, F135.6, F141.3)",
+            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) or what it waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)",
             "title": "Nudge Owed",
             "type": "boolean"
           },
@@ -33285,6 +33374,7 @@
           "stopped_by",
           "stopped_cause",
           "nudge_owed",
+          "limit_wait",
           "retried",
           "progress",
           "debriefed",
@@ -35518,6 +35608,17 @@
             "description": "The running work items that leave it no slot, which its line counts, \"Waiting for a slot · N running\": those across every project, or its project's own, whichever maximum closed the gate; null unless `held_reason` is `slot` (F143.4)",
             "title": "Held Running"
           },
+          "limit_wait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkSchema.5a403c1.LimitWaitSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its owed nudge waits for by the clock: its turn ended on a `halted:` line that names a usage limit no halt of Pilot's covered; null while a usage halt or its project's pause holds the nudge, which `held_reason` says, once the time has come, and wherever the clock holds no nudge for a limit (D381)"
+          },
           "note": {
             "anyOf": [
               {
@@ -35534,7 +35635,7 @@
             "title": "Note"
           },
           "nudge_owed": {
-            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) (F135.3, F135.6, F141.3)",
+            "description": "Whether its nudge is owed, which carries it on once nothing holds it, and it waits on nobody: a usage halt's hard stop stopped it, `stopped`, or its turn ended on a `halted:` line, `idle` and not done, its line saying what holds it (`held_reason`) or what it waits for by the clock (`limit_wait`) (F135.3, F135.6, F141.3)",
             "title": "Nudge Owed",
             "type": "boolean"
           },
@@ -35642,6 +35743,7 @@
           "stopped_by",
           "stopped_cause",
           "nudge_owed",
+          "limit_wait",
           "retried",
           "progress",
           "debriefed",
@@ -35863,6 +35965,39 @@
         ],
         "title": "HeldReason",
         "type": "string"
+      },
+      "WorkSchema.5a403c1.LimitWait": {
+        "description": "What the nudge of a run that a usage limit cut off waits for by the\nclock, no usage halt of Pilot's covering the limit (D381). Read at\ndisplay, never stored.",
+        "enum": [
+          "reset",
+          "retry"
+        ],
+        "title": "LimitWait",
+        "type": "string"
+      },
+      "WorkSchema.5a403c1.LimitWaitSchema": {
+        "description": "What an idle work item's nudge waits for by the clock.",
+        "properties": {
+          "at": {
+            "description": "The reset's time, or the next try's",
+            "examples": [
+              "2026-12-24T10:00:00Z"
+            ],
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkSchema.5a403c1.LimitWait",
+            "description": "Which time `at` is: `reset`, the usage limit's reset as the run named it; `retry`, the next try of a run that knows no reset to wait for"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "LimitWaitSchema",
+        "type": "object"
       },
       "WorkSchema.5a403c1.LineAgentSchema": {
         "description": "The sub-agent a current line waits on, from its `Task` call.",

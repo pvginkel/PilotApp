@@ -39,7 +39,7 @@ running, as Stop stops one, by Pilot, its nudge owed (DB 269).
 The watcher decides them again at each recorded reading, which the usage
 service hands it once its commit is done, at each overrule made or taken back,
 and at each tick of the scheduler, whose timer finds a stale window's minute
-passed: the one clock in the design. Each decision first writes, in one
+passed: the one clock the halts go by. Each decision first writes, in one
 transaction, what the latest reading makes of the overrule that holds, then of
 the one that waits (`UsageHalts.decide`). At a halt's turn the gate is asked
 again, the halt files are swept, the nudges owed are sent where nothing holds
