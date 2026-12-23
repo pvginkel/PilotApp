@@ -98,13 +98,16 @@ def _overrule(
     target: float | None = 0.98,
     made_at: datetime = RECEIVED_AT + timedelta(minutes=5),
     ended_at: datetime | None = None,
+    ahead: bool = False,
 ) -> QuotaOverrule:
     """A Quota Overrule `person` made at `made_at`, by default an allowance
-    holding, five minutes after the first reading's receipt."""
+    holding, five minutes after the first reading's receipt; with `ahead`, one
+    made ahead of its halt, which has not taken hold."""
     made = QuotaOverrule(
         kind_code=kind,
         made_by_user_id=person.id,
         made_at=made_at,
+        took_hold_at=None if ahead else made_at,
         target=target,
         ended_at=ended_at,
     )

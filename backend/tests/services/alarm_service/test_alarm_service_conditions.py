@@ -3,6 +3,8 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from app.database import scoped_session
 from app.models import StoreUpdate
 from app.schemas.conditions import ConditionCode
@@ -16,6 +18,7 @@ from app.services.web_push import WEB_PUSH_SENDS_TOTAL, PushOutcome, WebPushServ
 from tests.services.alarm_service.support import (
     _alarm,
     _now,
+    _person,
     _pushes,
     _reconcile,
     _seen,
@@ -23,6 +26,7 @@ from tests.services.alarm_service.support import (
     _service,
     _started,
 )
+from tests.services.usage_halts.support import _overrule, _record
 from tests.support.fake_push_service import ServedFakePushService
 from tests.support.locks import (
     holding_connections,
@@ -338,3 +342,40 @@ class TestAlarmServiceNoKey:
         register_job.assert_not_called()
         register_timer.assert_not_called()
         hear_conditions.assert_not_called()
+
+
+class TestAnOverruleMadeAhead:
+    """The week's halt an overrule made ahead stands in for alarms nobody; one
+    at a reading past its target does, as today (F135.11; DB 712)."""
+
+    @pytest.mark.parametrize(
+        ("week", "alarms"),
+        [(0.92, False), (0.95, True)],
+        ids=["it-takes-hold", "at-its-target"],
+    )
+    def test_the_weeks_halt_alarms_only_where_it_holds(
+        self,
+        container: ServiceContainer,
+        fake_push_service: ServedFakePushService,
+        web_push_service: WebPushService,
+        browsers: dict[str, FakeSubscription],
+        supervise: Supervise,
+        week: float,
+        alarms: bool,
+    ) -> None:
+        built = _service(container, supervise, web_push_service)
+        made_at = _now()
+        with scoped_session(container) as db:
+            _record(db, week=0.37, received_at=made_at - timedelta(minutes=10))
+            _overrule(db, _person(db, "ada"), target=0.95, made_at=made_at, ahead=True)
+            _record(db, week=week, received_at=_now())
+
+        # Asked before the decision on the reading, and after it.
+        built.service.reconcile(LoopHandle("test"))
+        with scoped_session(container) as db:
+            assert container.usage_halts().decide(db) is True
+        built.service.reconcile(LoopHandle("test"))
+
+        assert _pushes(fake_push_service, browsers["ada"]) == (
+            [_alarm(container, ConditionCode.WEEK_HALT)] if alarms else []
+        )

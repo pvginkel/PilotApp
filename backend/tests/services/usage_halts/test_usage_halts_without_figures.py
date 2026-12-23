@@ -107,7 +107,7 @@ class TestWhileAnOverruleHolds:
         _overrule(session, person, target=0.97)
         _without_figures(session, 10, stale=unread)
 
-        assert HALTS.end_spent(session) is None
+        assert HALTS.decide(session) is False
         assert HALTS.holding(session) == ()
 
     def test_one_made_after_a_drop_is_not_ended_by_it(
@@ -118,7 +118,7 @@ class TestWhileAnOverruleHolds:
         _overrule(session, person, target=0.97)
         _without_figures(session, 10, stale=unread)
 
-        assert HALTS.end_spent(session) is None
+        assert HALTS.decide(session) is False
 
     def test_a_drop_from_the_figures_before_it_ends_the_overrule(
         self, session: Session, person: User, unread: bool
@@ -128,7 +128,8 @@ class TestWhileAnOverruleHolds:
         _without_figures(session, 10, stale=unread)
         _record(session, week=0.91, received_at=RECEIVED_AT + 20 * MINUTE)
 
-        assert HALTS.end_spent(session) is made
+        assert HALTS.decide(session) is True
+        assert made.ended_at is not None
 
     def test_a_stale_week_before_it_ends_the_overrule_at_its_minute(
         self, session: Session, clock: type[_Clock], person: User, unread: bool
@@ -138,7 +139,8 @@ class TestWhileAnOverruleHolds:
         _without_figures(session, 10, stale=unread)
         clock.at = WEEK_RESETS_AT + MINUTE
 
-        assert HALTS.end_spent(session) is made
+        assert HALTS.decide(session) is True
+        assert made.ended_at is not None
 
 
 class TestAfterAnOverrulesEnd:
@@ -283,7 +285,7 @@ class TestReads:
             verdict(session, RECEIVED_AT)
         _overrule(session, person, made_at=RECEIVED_AT + 15 * MINUTE)
         with sent(session) as holding:
-            assert HALTS.end_spent(session) is not None
+            assert HALTS.decide(session) is True
 
         texts = before.texts + holding.texts
         assert any("FROM usage_readings" in text for text in texts)

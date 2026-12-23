@@ -22021,9 +22021,25 @@
       "QuotaOverruleRequestSchema.72d99af": {
         "description": "The overrule the signed-in person makes.",
         "properties": {
+          "ahead_of": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Made ahead, a pre-approval: the halt it is for, by the week's share that halt would come at, the first limit or, while an allowance holds, its target. It must be the next halt; an allowance's target is this share plus the allowance, at most the second limit. Left out for the halt that holds now",
+            "examples": [
+              0.9
+            ],
+            "title": "Ahead Of"
+          },
           "kind": {
             "$ref": "#/components/schemas/QuotaOverruleRequestSchema.72d99af.OverruleKind",
-            "description": "Which overrule: `allowance`, a new target, the week's share plus the allowance and at most the second limit, offered under the second limit; `run_out`, the target the wall, offered at or over it and under the wall, where none is offered. It must be the one the week's halt offers (`offer`)"
+            "description": "Which overrule: `allowance`, a new target, the week's share plus the allowance and at most the second limit, offered under the second limit; `run_out`, the target the wall, offered at or over it and under the wall, where none is offered. It must be the one the week's halt offers (`offer`), or, made ahead, one the next halt would take: run-out at any, the allowance under the second limit"
           }
         },
         "required": [
@@ -45412,7 +45428,7 @@
     },
     "/api/quota-overrules": {
       "post": {
-        "description": "The allowance's target is the latest reading's week share plus the allowance, at most the second limit; run-out's is the wall. The overrule holds until a reading reaches its target or shows the share lower than the one before, or a stale reading's week is a minute past its reset; meanwhile the week's halt holds no work item, and every person's connections hear the conditions once it is made.\n\nReturns:     201: The overrule, as made     400: The kind is not an overrule's     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle, an overrule holds already,         the week's halt does not hold, or it offers the other kind",
+        "description": "The allowance's target is the latest reading's week share plus the allowance, at most the second limit; run-out's is the wall. The overrule holds until a reading reaches its target or shows the share lower than the one before, or a stale reading's week is a minute past its reset; meanwhile the week's halt holds no work item, and every person's connections hear the conditions once it is made.\n\nMade ahead, its target counts from the share its halt would come at, in place of the latest reading's. It waits, in the place of the one that waits, if one does, until the reading that would bring its halt, where it takes hold and the halt does not; until then it ends as one that holds does, or is taken back.\n\nReturns:     201: The overrule, as made     400: The kind is not an overrule's     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle, an overrule holds already,         the week's halt does not hold, or it offers the other kind; or,         made ahead, the week's halt holds, the quota is being run out, no         reading shows the week's share as it stands, the next halt is         another, or it takes run-out alone",
         "operationId": "post__api_quota-overrules",
         "parameters": [],
         "requestBody": {
@@ -45482,7 +45498,88 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Overrule the week's usage halt, as the signed-in person, now.",
+        "summary": "Overrule the week's usage halt, as the signed-in person, now or, with `ahead_of`, ahead of the next one, a pre-approval.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/quota-overrules/{overrule_id}/take-back": {
+      "post": {
+        "description": "Returns:     204: The overrule is taken back     401: No one is signed in     403: The caller lacks the editor role     404: No overrule has the id     409: The caller has not chosen a handle, or the overrule waits no         longer: it took hold, or it ended",
+        "operationId": "post__api_quota-overrules_{overrule_id}_take-back",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "overrule_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Take back an overrule made ahead of its halt, whoever made it, as the signed-in person, while it waits: it ends unused, and the next halt holds unless another is made.",
         "tags": [],
         "x-required-role": "editor"
       }
