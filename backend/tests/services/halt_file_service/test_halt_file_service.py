@@ -4,7 +4,7 @@ halt whose setting is the cooperative stop or under its project's pause, and
 deleted once none runs there under either; never for a job or a chat, so
 never into the store; shared by two projects and by a halt and a pause; owed
 from the rows through an outage and a restart; written again where it is
-wanted at every tick, a deploy roll's lost write among them, and a call the
+wanted at every tick, a write lost after its mark among them, and a call the
 controller keeps refusing made again until it lands (slice 046 V01, V03).
 
 An environment's run is called on the test's session as its loop calls it;

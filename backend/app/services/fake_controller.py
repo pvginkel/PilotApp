@@ -12,7 +12,8 @@ session keeps the worker's rules: its create refused for a folder not on that
 tree or a pod without the sandbox profile, and a turn failing at its spawn
 once a folder of its box is gone. It lists each environment's declared repositories, its
 primary first and then the extras a test gives it. It serves the subscription's usage reading as a
-test sets it, on its route and as the fleet stream's `usage` frame. Its node's cap is a count of the
+test sets it, the usage endpoint's answer with it, on its route and as the fleet stream's `usage`
+frame, one at each poll a test has it make. Its node's cap is a count of the
 environments holding a slot, which a stop frees and a create takes before any exemption is
 read; a node with no limit configured refuses every bring-up, an exempt one's too. It
 restarts an environment onto a new pod, and serves its image drift, its last use
@@ -219,6 +220,7 @@ class FakeController(SessionRoutesLayer):
         self._creates_settle_to: EnvironmentStatus | None = "running"
         self._last_pod_started_at = datetime.min.replace(tzinfo=UTC)
         self._usage = dict(_NO_READING_YET)
+        self._last_answered_at = datetime.min.replace(tzinfo=UTC)
         # The endpoint's, which a restart of the controller leaves as they are.
         self._window_resets: dict[str, str] = {}
         self.calls: list[str] = []
@@ -306,6 +308,7 @@ class FakeController(SessionRoutesLayer):
             "drop-streams": self.drop_streams,
             "usage": self.usage,
             "usage-stale": self.usage_stale,
+            "usage-unreadable": self.usage_unreadable,
             "controller-restarted": self.controller_restarted,
             "reset": self.reset,
         }

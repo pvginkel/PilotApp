@@ -5,7 +5,7 @@
 import { test, expect } from '../support/fixtures';
 
 test.describe('Keys', () => {
-  test('? opens the keys list, with Pilot’s own keys, and closes it again', async ({ page, people, shell }) => {
+  test('? opens the keys list, with Pilot’s own keys, and closes it again', { tag: '@core' }, async ({ page, people, shell }) => {
     await people.signIn();
     await shell.open();
 

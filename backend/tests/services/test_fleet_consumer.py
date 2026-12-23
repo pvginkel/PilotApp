@@ -668,7 +668,7 @@ class TestFleetConsumer:
         assert metric_value(FLEET_STREAM_CONNECTED) == 0
 
 
-type Recorded = tuple[datetime, bool, dict[UsageWindow, float]]
+type Recorded = tuple[datetime | None, bool, dict[UsageWindow, float]]
 
 
 def _readings(container: ServiceContainer) -> list[Recorded]:
@@ -685,6 +685,12 @@ def _readings(container: ServiceContainer) -> list[Recorded]:
             )
             for reading in readings
         ]
+
+
+def _answers(container: ServiceContainer) -> list[dict[str, Any] | None]:
+    """The answer of each Usage Reading recorded, oldest first."""
+    with scoped_session(container) as db:
+        return list(db.scalars(select(UsageReading.answer).order_by(UsageReading.id)))
 
 
 def _recorded(container: ServiceContainer, count: int) -> list[Recorded]:
@@ -715,7 +721,7 @@ class TestUsageReadings:
         assert "GET /usage" not in fake_controller.calls
         assert metric_value(READING_AGE) == 0
 
-    def test_each_change_is_recorded_and_its_age_read(
+    def test_every_poll_is_recorded_and_its_age_read(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
@@ -728,15 +734,16 @@ class TestUsageReadings:
 
         fake_controller.usage(seven_day=0.9, taken_at=TAKEN_AT)
         _recorded(container, 1)
-        # A poll that moves only `takenAt` pushes nothing.
         fake_controller.usage(seven_day=0.9, taken_at=TAKEN_AT + timedelta(minutes=10))
-        fake_controller.usage_stale("token-expired")
         _recorded(container, 2)
+        fake_controller.usage_stale("token-expired")
+        _recorded(container, 3)
         stale_age = metric_value(READING_AGE)
         fake_controller.usage(seven_day=0.85, taken_at=TAKEN_AT + timedelta(minutes=20))
 
-        assert _recorded(container, 3) == [
+        assert _recorded(container, 4) == [
             (TAKEN_AT, False, {week: 0.9}),
+            (TAKEN_AT + timedelta(minutes=10), False, {week: 0.9}),
             (TAKEN_AT + timedelta(minutes=10), True, {week: 0.9}),
             (TAKEN_AT + timedelta(minutes=20), False, {week: 0.85}),
         ]
@@ -765,18 +772,45 @@ class TestUsageReadings:
 
         fleet_log.wait_for(r"Fleet stream connected.*", count=2)
         fleet_log.wait_for(
-            r"Usage reading without figures \(no-reading-yet\): "
+            r"Usage reading without figures or an answer \(no-reading-yet\): "
             r"the latest recorded stands"
         )
-        # Its first answer, the figures recorded already, is not recorded.
+        # An answer it cannot read is kept, and leaves the figures' age alone.
+        fake_controller.usage_unreadable({"error": "Heron is resting"})
+        _recorded(container, 2)
+        assert metric_value(READING_AGE) == 0
         fake_controller.usage(seven_day=0.9, taken_at=TAKEN_AT + timedelta(hours=1))
-        fleet_log.wait_for(r"Usage reading taken at .*: unchanged since .*")
-        fake_controller.usage(seven_day=0.95, taken_at=TAKEN_AT + timedelta(hours=2))
 
-        assert _recorded(container, 2) == [
+        assert _recorded(container, 3) == [
             (TAKEN_AT, False, {week: 0.9}),
-            (TAKEN_AT + timedelta(hours=2), False, {week: 0.95}),
+            (None, True, {}),
+            (TAKEN_AT + timedelta(hours=1), False, {week: 0.9}),
         ]
+        assert _answers(container) == [None, {"error": "Heron is resting"}, None]
+
+    def test_an_answer_jsonb_refuses_is_kept_once_and_the_stream_stays_up(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        consume: Consume,
+        fleet_log: LogWaiter,
+    ) -> None:
+        container = committed_app.container
+        consume()
+
+        for polls in range(3):
+            fake_controller.usage_unreadable({"li\x00mits": "He\x00ron"})
+            _recorded(container, 1)
+            fleet_log.wait_for(
+                r"Usage reading before any figures, with an answer: "
+                r"unchanged since the latest recorded",
+                count=polls,
+            )
+
+        assert _answers(container) == [{"li\ufffdmits": "He\ufffdron"}]
+        assert fleet_log.matching(r"Loop fleet raised.*") == []
+        assert len(fleet_log.matching(r"Fleet stream connected.*")) == 1
 
     def test_a_reconnects_seed_is_compared_with_the_last_recorded(
         self,
@@ -809,9 +843,12 @@ class TestUsageReadings:
         ]
 
     @pytest.mark.parametrize(
-        ("last_share", "recorded_shares"),
-        [(0.5, [0.5, 0.6]), (0.4, [0.4, 0.5, 0.6])],
-        ids=["the-same-figures", "other-figures"],
+        ("seeded_at", "recorded_shares"),
+        [
+            (TAKEN_AT, [0.5, 0.6]),
+            (TAKEN_AT + timedelta(minutes=10), [0.5, 0.5, 0.6]),
+        ],
+        ids=["the-last-recorded", "a-poll-missed"],
     )
     def test_after_a_restart_the_seed_is_compared_with_the_last_recorded(
         self,
@@ -820,10 +857,10 @@ class TestUsageReadings:
         fake_controller: ServedFakeController,
         consume: Consume,
         fleet_log: LogWaiter,
-        last_share: float,
+        seeded_at: datetime,
         recorded_shares: list[float],
     ) -> None:
-        # The process before this one recorded the week at `last_share`.
+        # The process before this one recorded the poll taken at TAKEN_AT.
         container = committed_app.container
         with scoped_session(container) as db:
             reading = UsageReading(taken_at=TAKEN_AT, received_at=TAKEN_AT, stale=False)
@@ -833,14 +870,14 @@ class TestUsageReadings:
                 WindowShare(
                     reading_id=reading.id,
                     window_code=UsageWindow.SEVEN_DAY,
-                    share=last_share,
+                    share=0.5,
                     resets_at=WEEK_RESETS_AT,
                 )
             )
         fake_controller.usage(
             seven_day=0.5,
             seven_day_resets_at=WEEK_RESETS_AT,
-            taken_at=TAKEN_AT + timedelta(hours=1),
+            taken_at=seeded_at,
         )
 
         consume()
@@ -874,7 +911,7 @@ class TestUsageReadings:
             other_windows={"seven_day_opus": 0.4},
             taken_at=TAKEN_AT + timedelta(minutes=20),
         )
-        fleet_log.wait_for(r"Usage reading without figures \(None\): .*")
+        fleet_log.wait_for(r"Usage reading without figures or an answer \(None\): .*")
 
         assert recorded == [
             (TAKEN_AT, False, {week: 0.5}),

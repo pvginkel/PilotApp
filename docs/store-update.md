@@ -26,8 +26,20 @@ The three services are in `backend/app/services/`. The record is the table `stor
 ## The command
 
 ```bash
-kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store
+# Before the promotion: the pod its roll replaces
+cexec iac kubectl --context prd -n pilot-prd get pod -l app.kubernetes.io/name=pilot -o name
+# After it: that pod gone, then the new one ready
+cexec iac kubectl --context prd -n pilot-prd wait --for=delete pod/<old pod> --timeout=30m
+cexec iac kubectl --context prd -n pilot-prd rollout status deployment/pilot --timeout=10m
+# The update
+cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store
 ```
+
+The first three lines are owed only after a roll, a promotion's or a push's: an `exec` sent before
+the roll reaches the pod, or while the old pod terminates, lands in the old one. The read-only
+kubeconfig does for them, but it cannot `exec`: the update takes `~/.kube/config-prd-write`, which
+only an environment with the capability `kubePrdWrite` has: an Ansible environment does, and
+PilotApp's do not.
 
 The command runs inside the stage's backend container, `-n pilot-dev` on the dev stage. It makes an
 update, a `create` while the record names no store and a `reset` otherwise, and waits until the
@@ -41,7 +53,12 @@ second:
 - the act's line: `The store reset and running again at <time>.`; `The store <id> created and
   running at <time>; <replaced id>, which it replaces, stopped.`, or `…; it replaces none.` where
   the setting named no store; `The store restarted onto current images at <time>.`;
-- `The store's tree written down again at <time>.`
+- `The store's tree written down again at <time>, on PilotProjects <commit>.`: the tree is Pilot's
+  record, written down in the store, and `<commit>`, whole, is where the store's checkout of
+  PilotProjects stands. The command reads it once, as it prints the line, from the checkout's
+  reflog through the controller ([`controller.md`](controller.md#the-client)). The line ends at
+  `<time>.` where the commit cannot be read, which never fails the command and holds it for less
+  than a minute, and for a restart, which clones nothing;
 - `Lift asked at <time>: the server skips what remains, retries what the update stopped and lifts
   the hold.`, once a lift is asked;
 - what the lift did with the jobs the update stopped: `Retried 2 jobs; 1 left to a person's Retry:
@@ -152,14 +169,14 @@ while the column is unwritten and no lift is asked:
      ([`sync.md`](sync.md)), since the new pod's sidecar keeps its shadow and may have posted its
      first manifest before that commit (`The store's update <id>: restarted the store <env id>`).
 
-   The step takes a turn across processes, an advisory lock (`advisory_turn`, key `279`, `0`). In
-   a roll's overlap, a second process waits for the first's act and then finds `acted_at`
-   written, rather than stopping the store the first is bringing up or creating a second. Some
-   failures are the controller's own answer: a refusal, a name the fleet holds, a settle other
-   than `running`, any other. Each is written to the row's `error` and raised, so the
-   supervisor's backoff makes the next attempt, which clears it. A call the controller does not
-   answer writes no `error`. With no store to reset or restart, the row's `error` ends "Pilot has
-   no store environment", retried in the same way.
+   The step takes a turn across processes, an advisory lock (`advisory_turn`, key `279`, `0`). A
+   second process ([`jobs.md`](jobs.md#shutdown-and-two-processes)) waits for the first's act and
+   then finds `acted_at` written, rather than stopping the store the first is bringing up or
+   creating a second. Some failures are the controller's own answer: a refusal, a name the fleet
+   holds, a settle other than `running`, any other. Each is written to the row's `error` and raised,
+   so the supervisor's backoff makes the next attempt, which clears it. A call the controller does
+   not answer writes no `error`. With no store to reset or restart, the row's `error` ends "Pilot
+   has no store environment", retried in the same way.
 3. **`reconciled_at`.** This is the sync's column, written at a manifest the store's sidecar posts
    while neither `reconciled_at` nor a lift is ([`sync.md`](sync.md)): for a reset or a create, a
    manifest with an empty shadow, a fresh sidecar's, once `stopped_at` is set; for a restart, any

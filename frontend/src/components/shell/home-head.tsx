@@ -1,7 +1,8 @@
 /**
  * On a phone, the home's head (F98.6, F111): the top bar's block of colour, a project head's
- * height, Pilot's icon on its white tile and its name, white on the primary, and the avatar, which
- * opens the profile menu (F126); over the handle step too (F137). And the arrow to the home (F2.8),
+ * height, Pilot's icon on its white tile and its name, white on the primary, the usage ring
+ * (F196.1), and the avatar, which opens the profile menu (F126); over the handle step too, without
+ * the ring (F137). And the arrow to the home (F2.8),
  * a head's first part on every other screen, or alone at the top-left, where a head's stands, on a
  * screen with no head; the amber dot on its icon's corner while any project's tile has its badge
  * tinted (F98.7).
@@ -9,8 +10,9 @@
 
 import { ArrowLeft } from 'lucide-react';
 import { ProfileMenu } from '@/components/shell/profile-menu';
+import { UsageRing } from '@/components/shell/usage-ring';
 import { useListTinted } from '@/hooks/use-projects';
-import type { Self } from '@/hooks/use-self';
+import { isPerson, type Self } from '@/hooks/use-self';
 
 export function HomeHead({ self }: { self: Self }) {
   return (
@@ -20,6 +22,7 @@ export function HomeHead({ self }: { self: Self }) {
         Pilot
       </div>
       <span className="grow" />
+      {isPerson(self) && <UsageRing />}
       <ProfileMenu self={self} />
     </div>
   );

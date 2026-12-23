@@ -133,9 +133,8 @@ the message (`BriefService`'s `pilot_chat`), its blocks a blank line apart: `/ch
 PilotProjects' chat skill; `Pilot's brief · a chat with Pilot · <UTC stamp>`, naming no project,
 and on the line under it `The stage's address: https://<stage>/projects/`, where a project's link
 would stand, before which a link puts its project's folder ([`permalinks.md`](permalinks.md));
-the line that it reads only, ``You read only — no `pilot-store`, nothing under `/work` you can
-write. Answer from the tree, the records and the fleet tools; what you would change, say so and
-name where it is done, the project's chat or the person.``; then the message, its sender's line
+the line that it changes no project, ``You change nothing of a project's — you have no
+`pilot-store`, and nothing under `/work` is yours to write.``; then the message, its sender's line
 always before the words, since the chat has no conversation to resume. It carries no project's
 state, no handbook and no switch. A run that resumes the conversation is sent no brief.
 

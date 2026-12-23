@@ -222,9 +222,9 @@ the last of theirs that showed it deleted or moved off it; and `WentOffline(user
 page deleted. Coming online is told nothing. No service subscribes a listener or registers a hook
 today, and `online_until` has no caller: they stand for a later reader. Every write of a person's
 pages holds their User row, reads their pages under it, deletes those ninety seconds old and
-compares the pages it read with those it leaves, so that a roll's two processes, a beat racing
-another page's away, or two sweeps take turns there: a person goes offline once, and only when no
-page of theirs is left. The sweep skips a person another transaction holds.
+compares the pages it read with those it leaves, so that a beat, another page's away and a sweep
+at once take turns there: a person goes offline once, and only when no page of theirs is left. The
+sweep skips a person another transaction holds.
 
 ## An item's notification
 
@@ -296,27 +296,27 @@ person with a membership of the project open or with sightings. It runs:
 **The spacing.** A member's pushes in one project go out at most once in two seconds
 (`NOTIFICATION_SPACING_SECONDS`), from their last pushes tried there, taken or not, the latest
 `notification_sent_at` of their memberships of the project, a closed one's included, so that the
-window holds across a roll's two processes. The pushes write it on the open membership. Pushes due
+window holds whichever process pushed last. The pushes write it on the open membership. Pushes due
 inside the window roll back what their compare wrote, the sightings it deleted among them, and are
 compared again at its end, reading them as they were, the run waiting with no turn and no database
 connection held: the items that came to wait inside the window go out at its end, a push each, and
 one that stopped waiting inside it pushes nothing. A run told to stop inside the window pushes
 nothing more, and logs each member it held as left to their next reconcile. The window is measured,
-and `notification_sent_at` stamped, on the service's `clock`, the UTC wall clock unless a test
-gives one, so that a test holds a window open by the clock it sets, not by how long the test took.
+and `notification_sent_at` stamped, on the service's `clock`, the UTC wall clock unless a test gives
+one, so that a test holds a window open by the clock it sets, not by how long the test took.
 
 **A member's turn.** A member's compare and pushes in one project take turns under a two-key
 advisory lock, `(224, <a 32-bit key drawn from the person's and the project's ids>)`
-(`advisory_turn`, `backend/app/services/advisory_turn.py`), so that two processes, a roll's two
-pods included, push them once. A turn is one transaction, on a database session of its own, and the
-lock is that transaction's (`pg_advisory_xact_lock`): the stages reach PostgreSQL through a pooler
-in transaction mode, which hands each transaction whichever server connection is free, so a lock
-held past its transaction would hold nothing there. The compare, the read of what may stand, the
-pushes' own read and delete, and the write of what the pushes came to run in it, so that a turn
-holds one connection and never waits on the pool for a second. Before the push services' calls,
-what the compare and the reads did is rolled back to a savepoint (`let_go`), the write doing again
-what the compare deleted: across the calls the transaction holds its lock alone, no row or table
-locked, and no request or commit waits on them.
+(`advisory_turn`, `backend/app/services/advisory_turn.py`), so that two processes
+([`jobs.md`](jobs.md#shutdown-and-two-processes)) push them once. A turn is one transaction, on a
+database session of its own, and the lock is that transaction's (`pg_advisory_xact_lock`): the
+stages reach PostgreSQL through a pooler in transaction mode, which hands each transaction whichever
+server connection is free, so a lock held past its transaction would hold nothing there. The
+compare, the read of what may stand, the pushes' own read and delete, and the write of what the
+pushes came to run in it, so that a turn holds one connection and never waits on the pool for a
+second. Before the push services' calls, what the compare and the reads did is rolled back to a
+savepoint (`let_go`), the write doing again what the compare deleted: across the calls the
+transaction holds its lock alone, no row or table locked, and no request or commit waits on them.
 
 ## The alarms
 

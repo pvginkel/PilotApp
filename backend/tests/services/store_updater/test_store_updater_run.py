@@ -4,8 +4,8 @@ to 281, 647 and 648): the stops by Pilot, the act — the store's reset, the
 create of `pilot-store` where the record names no store, with the switch of
 the store's work to it, or the server's restart of the store, which stops
 nothing — the wait for its sidecar's reconcile, the retries of the jobs it
-stopped and the lift, each phase written once and in order, through a roll, a
-cut and an outage.
+stopped and the lift, each phase written once and in order, through two
+processes at once, a cut and an outage.
 
 `TestRun`, `TestLift`, `TestTimer` and `TestReconciled` call the loop's run,
 the tick and the sync's note on the test's session, as their callers do.

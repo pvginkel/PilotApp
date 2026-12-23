@@ -43,7 +43,7 @@ test.describe("A device's notifications", () => {
       await shell.open('/profile');
     });
 
-    test('shows a push under its tag, alerting, with Pilot’s logo, keeping when its list was read', async ({ page, device }) => {
+    test('shows a push under its tag, alerting, with Pilot’s logo, keeping when its list was read', { tag: '@core' }, async ({ page, device }) => {
       const push = pushUnder(page, randomUUID());
 
       await device.deliver(push);

@@ -9,6 +9,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { useDismiss } from '@/hooks/use-dismiss';
+import type { EscapeLayer } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { cssPx } from '@/lib/zoom';
 
@@ -19,6 +20,8 @@ interface PopoverProps {
   anchorClassName?: string;
   className: string;
   testId: string;
+  /** Where it stands in Esc's order; a popover of a head's, the plan's rank. */
+  layer?: EscapeLayer;
   trigger: (state: { open: boolean; toggle: () => void }) => ReactNode;
   /** Called with the popover's scrolling body once it has opened and has its height. */
   onOpened?: (popover: HTMLElement) => void;
@@ -32,13 +35,12 @@ interface PopoverProps {
 const GAP = 6;
 const EDGE = 12;
 
-/** The head's popovers stand in Esc's order where the plan does. */
-export function Popover({ label, anchorClassName, className, testId, trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
+export function Popover({ label, anchorClassName, className, testId, layer = 'plan', trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
   const [own, setOwn] = useState(false);
   const open = kept ?? own;
   const setOpen = onOpenChange ?? setOwn;
   const close = useCallback(() => setOpen(false), [setOpen]);
-  const anchor = useDismiss('plan', open, close);
+  const anchor = useDismiss(layer, open, close);
   const pop = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const opened = useRef(onOpened);

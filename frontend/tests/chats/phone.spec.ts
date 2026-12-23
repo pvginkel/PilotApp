@@ -39,7 +39,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 test.use({ viewport: PHONE, hasTouch: true });
 
 test.describe("The home's tab line", () => {
-  test("stands at the home's foot and at Chat's list's, Projects and Chat each its icon over its name, the one showing on its pill; out of view under a view", async ({
+  test("stands at the home's foot and at Chat's list's, Projects and Chat each its icon over its name, the one showing on its pill; out of view under a view", { tag: '@core' }, async ({
     people,
     shell,
     chatScreen,

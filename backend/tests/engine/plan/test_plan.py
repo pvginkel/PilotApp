@@ -270,8 +270,8 @@ class TestPlanServiceRender:
     def test_a_task_row_with_no_number_counts_by_its_id(
         self, session: DbSession, container: ServiceContainer, project: Project
     ) -> None:
-        # Rows the release before the number wrote while a deploy's two pods
-        # overlapped: neither carries a `task_number`, the removed one counts.
+        # Rows a release from before the number wrote after its migration:
+        # neither carries a `task_number`, the removed one counts.
         _save(container, project, {"tasks": [_step("t2")]})
         session.add_all(
             [

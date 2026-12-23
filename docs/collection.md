@@ -648,17 +648,17 @@ which no suite reaches: `labeller.command(*options)`, the verb appended. It spea
 contract 1, the verbs `info`, `vocabularies`, `stamps`, `label`, whole and appended, and `classes`,
 with the contract's refusals, exit codes and error lines, and writes nothing but the file `--calls`
 names. Its options are `--version` (default `VERSION`, `1.0.0`), `--speaks`, the contract it speaks,
-`--pause`, the seconds it takes before each transcript's line of a `label` answer, and `--calls`, a
-file it appends a line to as a call begins, its process's id, the verb and the time, and another as
-it ends, so that a suite sees when its calls ran. Its lists, units, file classes and rules are the
-scenario's, each a few lines over what a file, the run records and what Pilot handed say, with no
-word of the workflow: its Segment Kinds `prep`, `cook` and `simmer`, its six File Classes `recipe`,
-`tasting`, `note` and `menu`, counted, and `printout` and `logbook`, not. Its run records are
-`records.json` in the folder the request's `home.data` names, else
-`<home.plugins>/data/scenario-labeller`, a home without the file holding none: the kinds and their
-nesting, the units, the unit each conversation ran, the units' Test Runs and Suites, the groups and
-the conversations each adopts, and a repository's own file rules ahead of its starting list.
-`Builder.vocabularies()` is the declaration a collector sends
+`--pause`, the seconds it takes before each transcript's line of a `label` answer, `--unpaused`, how
+many lines it gives first without that pause, and `--calls`, a file it appends a line to as a call
+begins, its process's id, the verb and the time, and another as it ends, so that a suite sees when
+its calls ran. Its lists, units, file classes and rules are the scenario's, each a few lines over
+what a file, the run records and what Pilot handed say, with no word of the workflow: its Segment
+Kinds `prep`, `cook` and `simmer`, its six File Classes `recipe`, `tasting`, `note` and `menu`,
+counted, and `printout` and `logbook`, not. Its run records are `records.json` in the folder the
+request's `home.data` names, else `<home.plugins>/data/scenario-labeller`, a home without the file
+holding none: the kinds and their nesting, the units, the unit each conversation ran, the units'
+Test Runs and Suites, the groups and the conversations each adopts, and a repository's own file
+rules ahead of its starting list. `Builder.vocabularies()` is the declaration a collector sends
 ([above](#the-labellers-vocabularies)).
 
 **Its load.** `POST /api/testing/scenarios` `{scenario, projects}`, one of the record's testing

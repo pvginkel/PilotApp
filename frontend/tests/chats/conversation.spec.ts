@@ -121,7 +121,7 @@ test.describe("A conversation of Chat's", () => {
     await expect(chatScreen.lineEnv).toHaveCount(0);
   });
 
-  test("an environment chat's messages: the start's line in the cue, the reply streaming and closing on Claude's mark and its time, “Waiting for Claude” before a later reply; “· Stopped”, and “· Failed” with its reason", async ({
+  test("an environment chat's messages: the start's line in the cue, the reply streaming and closing on Claude's mark and its time, “Waiting for Claude” before a later reply; “· Stopped”, and “· Failed” with its reason", { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,

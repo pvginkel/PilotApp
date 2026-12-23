@@ -134,7 +134,7 @@ class EnvironmentRoom:
         """The Session `use` creates an environment for, where it creates one,
         known to every pick of this process while the create is made: two
         starts that create at once keep no free one from each other's room.
-        Another process's pick, in a roll's overlap, keeps one for it."""
+        Another process's pick keeps one for it."""
         if use.creating_for is None:
             yield
             return

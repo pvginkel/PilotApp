@@ -91,7 +91,7 @@ test.describe('The view’s time', () => {
     await expect(dashboard.timeWords).toHaveText('7 Jan – 13 Jan');
   });
 
-  test('opens on the catalogue’s ranges, then its quota weeks newest first, the zone and when the running week started at its foot; a pick of one is a new entry, the view read again', async ({
+  test('opens on the catalogue’s ranges, then its quota weeks newest first, the zone and when the running week started at its foot; a pick of one is a new entry, the view read again', { tag: '@core' }, async ({
     page,
     backendUrl,
     people,

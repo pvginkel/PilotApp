@@ -45,8 +45,10 @@ from app.utils.statement_cap import StatementCap
 
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
+from tests.conftest_infrastructure import pytest_configure as check_infrastructure
 from tests.support.detect_flakes import DetectFlakes
 from tests.support.environments import store_environment
+from tests.support.failed_tests import FailedTests, take_failed_tests_file
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_controller import (
     ServedFakeController,
@@ -59,6 +61,7 @@ from tests.support.fake_push_service import (
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN, FakeSidecar
 from tests.support.publications import COLLECTOR_TOKEN
+from tests.support.select_tests import selected_tests_of
 from tests.support.suite_lock import HeldLock, hold_suite_lock, suite_lock_file
 from tests.support.supervisor import Supervise
 from tests.support.uses import ProbeUse, plug_in
@@ -72,17 +75,32 @@ _STATEMENT_CAP = StatementCap()
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """The detect-flakes mode (tests/support/detect_flakes.py) in every run a
-    session makes, on the controller and on each worker: where the test suite
-    lock is taken, so never in CI, a run on one process included."""
+    """The template's check that PostgreSQL answers, first: this hook takes the
+    place of conftest_infrastructure.py's of the same name. Then the list of the
+    tests that went red (tests/support/failed_tests.py), where the run is asked
+    for one: on the controller, which takes the variable out of the environment
+    before it starts a worker. And the detect-flakes mode
+    (tests/support/detect_flakes.py) in every run a session makes, on the
+    controller and on each worker: where the test suite lock is taken, so never
+    in CI, a run on one process included. A run of listed tests alone blocks it
+    (tests/support/rerun_tests.py). And on each worker of a gate's selection,
+    what keeps its tests (tests/support/select_tests.py)."""
+    check_infrastructure(config)
+    failed_tests_file = take_failed_tests_file()
+    if failed_tests_file is not None:
+        config.pluginmanager.register(FailedTests(failed_tests_file), "failed_tests")
     if suite_lock_file() is not None:
         config.pluginmanager.register(DetectFlakes(), "detect_flakes")
+    selected_tests = selected_tests_of(config)
+    if selected_tests is not None:
+        config.pluginmanager.register(selected_tests, "selected_tests")
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    """A run on xdist's workers, as ``kc project test`` runs the suite, takes
-    the test suite lock (tests/support/suite_lock.py) and holds it until the
-    run ends. A run on one process takes none."""
+    """A run on xdist's workers, as ``kc project test`` runs the suite and a
+    gate's selection of it, takes the test suite lock
+    (tests/support/suite_lock.py) and holds it until the run ends. A run on one
+    process takes none."""
     config = session.config
     # xdist's own test of a distributed run, whose workers carry `workerinput`.
     # It starts them in its own pytest_sessionstart, which runs last.

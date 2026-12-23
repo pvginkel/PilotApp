@@ -125,7 +125,7 @@ test.describe('The Chat tab’s composer', () => {
     expect(Math.abs(grown.clear - 16)).toBeLessThanOrEqual(1);
   });
 
-  test('sends with Ctrl+Enter and with Send, Enter breaking the line; the first message starts the chat in the tab, standing in it from its Send under its day, its words out of the field; Send waits while the field is empty and while the message is on its way; the field grows to five lines; the focus stays in it', async ({
+  test('sends with Ctrl+Enter and with Send, Enter breaking the line; the first message starts the chat in the tab, standing in it from its Send under its day, its words out of the field; Send waits while the field is empty and while the message is on its way; the field grows to five lines; the focus stays in it', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -417,17 +417,21 @@ test.describe('The Chat tab’s composer', () => {
     await timeline.open(project);
     await chat.expectWords('Which stove?');
 
-    // A send on its way, the server's answer two seconds off: out of the field, in the browser still.
+    // A send on its way, its answer half a minute off: out of the field, in the browser still.
     const opened = await chats.opening(project);
-    const restore = await slowNetwork(page, 2_000);
+    const restore = await slowNetwork(page, 30_000);
     await chat.send.click();
     await expect(chat.standInTexts).toHaveText(['Which stove?']);
     await chat.expectWords('');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?' });
-    await restore();
-    await page.reload();
-    await chat.expectWords('Which stove?');
+    // The server takes it, and the page is left before the answer comes. Not a `reload` once the network is
+    // restored: restoring it hands a held answer to the page that is still open, which then drops the words.
     const session = await opened();
+    const address = page.url();
+    await page.goto('about:blank');
+    await restore();
+    await page.goto(address);
+    await chat.expectWords('Which stove?');
     await expect(chat.messageTexts).toHaveText(['Which stove?']);
     await controller.finish(chats.store, session, 'success', 'The gas one.');
 

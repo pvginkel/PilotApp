@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { config } from 'dotenv';
 import { detectFlakes } from './tests/support/detect-flakes';
+import { listedTests } from './tests/support/listed-tests';
+import { selectedTests } from './tests/support/selected-tests';
 
 const testEnvPath = path.resolve(process.cwd(), '.env.test');
 if (fs.existsSync(testEnvPath)) {
@@ -14,6 +16,15 @@ if (fs.existsSync(testEnvPath)) {
 // test is not rerun. CI's run keeps the template's settings, run-suite passing --retries=2.
 const flakes = detectFlakes();
 
+// The tests that went red, listed where DEV_FAILED_TESTS names a file, and run again alone where
+// DEV_RERUN_TESTS names such a list: five times each and outside the detect-flakes mode, none
+// retried (tests/support/listed-tests.ts). With neither set, the settings are Playwright's own.
+const listed = listedTests();
+
+// A selection of the suite, where a phase's gate names what it changed in DEV_CHANGED_FILES
+// (tests/support/selected-tests.ts).
+const selected = selectedTests();
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -24,10 +35,13 @@ export default defineConfig({
   // (tests/support/test-suite-lock.ts). A whole run gives its own count: the test verb's
   // --workers=4, and CI's PLAYWRIGHT_WORKERS, which run-suite passes on.
   workers: 1,
+  repeatEach: listed.repeatEach,
   // Exclude @slow tests by default unless INCLUDE_SLOW_TESTS=true
-  grep: process.env.INCLUDE_SLOW_TESTS ? undefined : /^(?!.*@slow)/,
+  grep: listed.grep ?? selected.grep ?? (process.env.INCLUDE_SLOW_TESTS ? undefined : /^(?!.*@slow)/),
   reporter: [
     ...flakes.reporters,
+    ...listed.reporters,
+    ...selected.reporters,
     ['list'],
     ['html', {
       outputFolder: 'playwright-report',

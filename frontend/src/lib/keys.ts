@@ -10,10 +10,11 @@ import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'rea
 import { useScreenInView } from '@/hooks/use-screens';
 
 // Each layer's rank, bottom to top: Esc closes the highest ranked open, and within a rank the one
-// opened last. Other's consoles lie under everything; a reference's popover lies over the plan
-// (reference.tsx); a menu shares its rank with the one question of an act that asks first (ask.tsx).
-const RANKS = { console: 0, overlay: 1, plan: 2, reference: 3, menu: 4, dialog: 5, keys: 6 } as const;
-type EscapeLayer = keyof typeof RANKS;
+// opened last. Other's consoles lie under everything, the usage ring's popover over them alone
+// (usage-ring.tsx); a reference's popover lies over the plan (reference.tsx); a menu shares its rank
+// with the one question of an act that asks first (ask.tsx).
+const RANKS = { console: 0, usage: 1, overlay: 2, plan: 3, reference: 4, menu: 5, dialog: 6, keys: 7 } as const;
+export type EscapeLayer = keyof typeof RANKS;
 
 // A dialog's layers: a dialog is drawn in the page's body (dialog.tsx's portal), outside its
 // screen's box, so it stays in sight while its screen is out of it.

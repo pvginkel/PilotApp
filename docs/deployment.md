@@ -182,16 +182,25 @@ job refuses.
 
 ## The roll
 
-A sync that changes the pod starts the new pod beside the old one (`RollingUpdate`, `maxSurge: 1`,
-`maxUnavailable: 0`), which is retired once the new one is ready.
+A sync that changes the pod replaces it, under the strategy `Recreate` on both stages: the old pod is
+gone before the new one starts, so Pilot is down from when the old pod stops serving until the new
+one has run its migrations and is ready, about a minute. Where a migration fails, the stage stays
+down until a commit that mends it has rolled. So it does after a rollback past a release that added
+a migration, since the older image's `migrate` stops on a revision it does not know.
 
 The old pod's containers go on serving for 15 s once its termination starts, while the Service
 drops it from its endpoints. Then the backend's preStop calls `/health/drain`, waiting 40 s at
 most, and the drain stops the server's jobs within `GRACEFUL_SHUTDOWN_TIMEOUT`, which the chart
-sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod, and the
-two pods' overlap is safe, each job's writes being conditional on rows it reads under their lock
-([`jobs.md`](jobs.md)).
-`terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone within 70 s.
+sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod
+([`jobs.md`](jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
+within 70 s.
+
+**The pod's node** is srvk8s1 alone, on both stages: the pod requires the label
+`homelab.local/performance: medium`, which only that node carries (PilotDeploy's README, *The pod's
+node*). While srvk8s1 is drained or down, so is Pilot. It is also the node CI's pods prefer, and a
+new pod needs room there for its memory requests, which Kyverno sets as the pod is created: about
+1.7 GiB on production and a third of a GiB on dev. Where builds have taken the memory the old pod
+freed, the new pod stays `Pending`, and Pilot down, until enough of it is free.
 
 ## What runs
 
@@ -247,10 +256,10 @@ objects into each stage's namespace:
   collector it has none and refuses every read of a conversation. It keeps the readings it is
   served in `DASHBOARD_READINGS_DIR`, `/var/cache/pilot/readings`, the mount of the pod's volume
   `readings`, an `emptyDir` on the node's disk with a `sizeLimit` of 1Gi, the backend's alone and
-  rendered on every stage: a new pod starts with none, and the two pods of a roll each keep their
-  own. The cache's bound, `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the
-  limit stands at least twice it, since the kubelet evicts the whole pod past the limit and counts
-  the files being written beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
+  rendered on every stage: a new pod starts with none. The cache's bound,
+  `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the limit stands at least
+  twice it, since the kubelet evicts the whole pod past the limit and counts the files being written
+  beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
   No other container gets any of them. The walk's interval and the settling time are the
   backend's defaults on both stages, and so are the dashboard's engine's settings.
   Production's backend takes YouTrack's webhook token, which its tracker-events endpoint compares
@@ -322,8 +331,8 @@ objects into each stage's namespace:
   backend's way to the readings, `http://pilot-collector:3503` in the stage's own namespace, and
   carries none of the front door's annotations, so nothing outside the cluster reaches it. The
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
-  the outgoing backend pod during a roll is answered `401` and ends untold; the next follows an
-  interval later.
+  Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
+  interval later ([`collector.md`](collector.md#the-walk)).
 - **Service `pilot`**, port 80 to the UI, its annotation `nginx.webathome.org/server-name` the
   stage's host. Production's `nginx.webathome.org/is-public: "true"` has the estate's front door
   serve it as a public site, over HTTPS with a Let's Encrypt certificate. Dev's `is-public: "false"`
@@ -382,8 +391,9 @@ hooks among them, reach a store's checkout through the store's update, which hol
 work, stops the store's jobs, chats and conversations, and resets the store, or creates it where the
 record names none. The reset clones the repo again and empties the sidecar's data, its shadow with
 it; a restart, the store's refresh's among them, does not pull it. The update is the
-backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m
-app.cli update-store`, `-n pilot-dev` on dev, and the testing route
+backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n
+pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store`, `-n pilot-dev` on dev,
+after a roll only once [the new pod is ready](store-update.md#the-command), and the testing route
 `POST /api/testing/store-update` on dev ([`store-update.md`](store-update.md)). A reset through
 the controller's API, under the running stage, would take the store from under its sessions. The brain's
 scripts run in the catalog's `python` tool container, which PilotProjects' `.kubecoder/config.yaml`
@@ -488,13 +498,15 @@ production's. Who gets in is in [`sign-in.md`](sign-in.md). Each stage's service
 `pilot-projects` calls the API as, has a client of its own in the realm, confidential, with service
 accounts its one flow and its service account holding the stage client's `editor`:
 `pilot-app-service` on production, `pilot-app-dev-service` on dev. Its row is made once the client
-exists, by the backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend
--- python -m app.cli create-service-user --handle <handle> --name <name> --subject <subject>`, `-n
-pilot-dev` on dev, where the testing route `POST /api/testing/service-users` makes it too: its
-subject is the `sub` the backend logs at the client's first call, which until then reads and is
-refused every write ([`sign-in.md`](sign-in.md#the-service-user)). A slice's Acceptance signs in on
-dev as a test account that holds dev's `editor` role alone; its credentials are catalog secrets, in
-no commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
+exists, by the backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context
+prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli create-service-user --handle
+<handle> --name <name> --subject <subject>`, `-n pilot-dev` on dev, after a roll only once
+[the new pod is ready](store-update.md#the-command). On dev the testing route
+`POST /api/testing/service-users` makes it too. Its subject is the `sub` the backend logs at the
+client's first call, which until then reads and is refused every write
+([`sign-in.md`](sign-in.md#the-service-user)). A slice's Acceptance signs in on dev as a test account
+that holds dev's `editor` role alone; its credentials are catalog secrets, in no commit
+([`slice-test-deployed.md`](slice-test-deployed.md)).
 
 ## The architecture model
 

@@ -7,9 +7,10 @@ run, placed once this one has ended. The window counts from each firing's
 `fired_at`, so a restart reads the same rows; the tick is its granularity, so
 a run is placed between the window and one tick later.
 
-During a roll two processes run the batcher at once; each places a run only
-under its Project's row, held exclusively, and the Wait's, and reads there
-that none is in flight (`WaitService.hold_batch`): one run per batch.
+A run is placed only under its Project's row, held exclusively, and the
+Wait's, the batch read again there (`WaitService.hold_batch`): a wait closed
+since the tick's first read gets none, and two processes at once place one run
+per batch.
 """
 
 import logging

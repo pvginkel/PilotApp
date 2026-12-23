@@ -85,7 +85,7 @@ const styleOf = (locator: Locator, property: string) =>
   locator.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), property);
 
 test.describe('The one question', () => {
-  test('opens under its button, centred on it and 9px off it, its pointer at the button’s middle; the button keeps its hover’s look while it asks; a resize moves it with the button', async ({
+  test('opens under its button, centred on it and 9px off it, its pointer at the button’s middle; the button keeps its hover’s look while it asks; a resize moves it with the button', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

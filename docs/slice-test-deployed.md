@@ -13,8 +13,8 @@ deploy's](slice-delivery.md#a-stages-first-deploy) run after its step 5: until P
 Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot
 read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write.
 
-Once [the roll check](slice-delivery.md#the-roll-check) has ended the old pod is gone, so the label
-names one pod, the one the push produced (`tmp/roll/new`):
+Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended, the
+old pod is gone and the new one ready, so the label names one pod, the one the push produced:
 
 ```bash
 POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o name | cut -d/ -f2)
@@ -67,8 +67,9 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    on srvk8s4, the node labelled `homelab.local/storage: zpool5`, at the tag dev's values pin. Its
    log says the readings are served on port 3503, then one line per walk that published, set aside
    or left anything; a walk that ended early, or a transcript set aside, is a finding to read
-   ([`collector.md`](collector.md#the-walk)). A refusal by admission shows as `FailedCreate` in its
-   ReplicaSet's events, with no pod, and a folder the node lacks as the pod's `FailedMount`:
+   ([`collector.md`](collector.md#the-walk)), but for a walk refused its connection while the roll
+   had no pod. A refusal by admission shows as `FailedCreate` in its ReplicaSet's events, with no
+   pod, and a folder the node lacks as the pod's `FailedMount`:
 
    ```bash
    cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-collector -o wide

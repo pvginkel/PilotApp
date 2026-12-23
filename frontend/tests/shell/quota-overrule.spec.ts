@@ -37,7 +37,7 @@ async function openAnother(page: Page, path: string): Promise<ShellPage> {
 }
 
 test.describe('The week’s overrule', () => {
-  test('opens from the halt’s badge, never from a click beside it; the allowance, the job’s mark under the mouse, lets the held work go on to its target, where the halt holds again', async ({
+  test('opens from the halt’s badge, never from a click beside it; the allowance, the job’s mark under the mouse, lets the held work go on to its target, where the halt holds again', { tag: '@core' }, async ({
     page,
     people,
     projects,

@@ -91,7 +91,7 @@ test.describe('A tab’s status icon', () => {
     expect(statusOf(finished)).toBeNull();
   });
 
-  test('a click asks first, its act Pause in the primary with the pause glyph and no mark, the icon holding that glyph on its hover’s tint; the act pauses, the question dropped and the focus back on the icon; a click asks Resume, the play glyph there; the tab is not opened', async ({
+  test('a click asks first, its act Pause in the primary with the pause glyph and no mark, the icon holding that glyph on its hover’s tint; the act pauses, the question dropped and the focus back on the icon; a click asks Resume, the play glyph there; the tab is not opened', { tag: '@core' }, async ({
     page,
     people,
     projects,

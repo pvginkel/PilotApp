@@ -161,7 +161,7 @@ test.describe("The popup's row buttons", () => {
     await expect.poll(() => width(popup.acts(id))).toBeCloseTo((32 + 2 + 32) * PHONE_ZOOM, 1);
   });
 
-  test('Start on one of yours on the hidden list starts it and takes the view back to the default list; a managed one stays hidden', async ({
+  test('Start on one of yours on the hidden list starts it and takes the view back to the default list; a managed one stays hidden', { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,

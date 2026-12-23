@@ -54,12 +54,12 @@ An accepted stream opens with the named event `ready`, its data the heartbeat's 
 `{"heartbeat": <seconds>}`, and only then is the page connected; it sends the named event
 `heartbeat` after each `SSE_HEARTBEAT_INTERVAL` seconds it was idle, 5 by default
 (`backend/app/api/sse.py`, `backend/app/config.py`). A stream that hears no frame for two cadences
-has died without saying so, and is closed and opened again; a `ready` that names no cadence, an
-older backend's during a roll, leaves the stream untimed. A stream that fails is closed and opened
-again by the app's backoff, from 1 s doubling to at most 5 s, for as long as it takes, and at once
-when the browser comes back online, never by the browser's own reconnect, which a `502` or `503`
-ends for good. While it is down, the page lies under the dropped connection's tint
-([`ui.md`](ui.md)), so a connection that died silently tints at most 13 s after its last frame.
+has died without saying so, and is closed and opened again; a `ready` that names no cadence leaves
+the stream untimed. A stream that fails is closed and opened again by the app's backoff, from 1 s
+doubling to at most 5 s, for as long as it takes, and at once when the browser comes back online,
+never by the browser's own reconnect, which a `502` or `503` ends for good. While it is down, the
+page lies under the dropped connection's tint ([`ui.md`](ui.md)), so a connection that died silently
+tints at most 13 s after its last frame.
 
 ## The person on the record
 

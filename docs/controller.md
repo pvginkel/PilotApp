@@ -151,14 +151,14 @@ turns no outage on.
 ## The outage
 
 `ControllerOutage` (`backend/app/services/controller_outage.py`) is whether the controller answers,
-as this process last met it: the process's own state, never a row, off in a fresh process, so each
-pod of a roll holds its own. It turns **on** at a call the client raises `ControllerUnreachable`
-for, any call, and while the fleet stream is down, its open failing or its drop (below). It turns
-**off** at the fleet stream's reconnect, and at the probe's answer while the fleet stream is up. A
-5xx that carries the controller's own problem+json, `502 worker-unreachable` among them, is the
-controller answering about one environment or one call, and turns nothing on (D035): a relay meeting
-one runs again with backoff, and a start meeting one fails ([`sessions.md`](sessions.md)). The
-controller's own `/readyz` `503` is JSON, not problem+json, so the probe reads it as unreachable.
+as this process last met it: the process's own state, never a row, off in a fresh process. It turns
+**on** at a call the client raises `ControllerUnreachable` for, any call, and while the fleet stream
+is down, its open failing or its drop (below). It turns **off** at the fleet stream's reconnect, and
+at the probe's answer while the fleet stream is up. A 5xx that carries the controller's own
+problem+json, `502 worker-unreachable` among them, is the controller answering about one environment
+or one call, and turns nothing on (D035): a relay meeting one runs again with backoff, and a start
+meeting one fails ([`sessions.md`](sessions.md)). The controller's own `/readyz` `503` is JSON, not
+problem+json, so the probe reads it as unreachable.
 
 **The probe** is the timer `controller-probe`: while the outage holds, `probe()` each tick, whose
 `200` turns it off unless the fleet stream is down; one that fails logs at debug and keeps it on.
@@ -424,7 +424,7 @@ or `error`.
 **The claim's stop**, `ClaimStop` (`environment_claim_stop.py`), goes over the overdue rows in order
 of their deadlines. One a held start will take ([below](#kept-up-for-a-held-start)) is left, still
 overdue, for the first round nothing waits for it, read before any lock, since a start's take passes
-over a locked row. Any other is taken `FOR UPDATE SKIP LOCKED`, so a row another process's round
+over a locked row. Any other is taken `FOR UPDATE SKIP LOCKED`, so a row another transaction
 holds is skipped, and checked again: still overdue, the claim's stop's (`claim_stoppable`), and
 awaited by no held start. On an environment Pilot did not create, a claim with no pod yet is kept
 while a Session `held` there waits to go on, whatever holds it, since nothing tells whose bring-up
@@ -606,7 +606,7 @@ The environment's deadline stands while a start waits, and can pass meanwhile: t
 at the first round nothing waits for it, as once the held start is stopped or withdrawn. A start
 that is creating an environment, its take having found none, has no free one kept for it, from its
 own create's room or another's: the room knows it for the length of the create, in the process's
-memory, so in a roll's overlap the other process's room keeps one for it.
+memory, so another process's room keeps one for it.
 
 The idle stop, and the room a person's start makes, pass over an environment with a Session `held`
 there whatever holds it, a pause or a halt included.

@@ -441,9 +441,11 @@ class BriefService(JobsLayer):
     def pilot_chat(self, message: str, at: datetime) -> str:
         """The first Turn of a Pilot chat's run that starts its conversation,
         sent at `at` (F181.3; DB 677): `/chat`, its kind line, the stage's
-        address, the line that it reads only, then the person's `message`,
-        which it ends with. A resume sends none (F181.4)."""
-        return self.no_project(CHAT_SKILL, PILOT_CHAT_KIND, at, [READS_ONLY], [message])
+        address, the line that it changes nothing of a project's, then the
+        person's `message`, which it ends with. A resume sends none (F181.4)."""
+        return self.no_project(
+            CHAT_SKILL, PILOT_CHAT_KIND, at, [CHANGES_NO_PROJECT], [message]
+        )
 
     def quoted(self, item_id: uuid.UUID | None, block_id: int | None) -> list[str]:
         """The item a project chat's message quotes, a Turn's quote by
@@ -509,14 +511,12 @@ PILOT_CHAT_KIND = "a chat with Pilot"
 """The kind of a Pilot chat's brief, which the store's map reads its frame
 from (F181.3)."""
 
-READS_ONLY = (
-    "You read only — no `pilot-store`, nothing under `/work` you can write."
-    " Answer from the tree, the records and the fleet tools; what you would"
-    " change, say so and name where it is done, the project's chat or the"
-    " person."
+CHANGES_NO_PROJECT = (
+    "You change nothing of a project's — you have no `pilot-store`, and nothing"
+    " under `/work` is yours to write."
 )
-"""The line that a Pilot chat reads only (F181.2), as the chat skill's frame
-reads it."""
+"""The line that a Pilot chat changes no project (F181.2), as the chat skill's
+frame quotes it."""
 
 
 CONVERSATION_KIND_LINE = "a conversation with a session in"

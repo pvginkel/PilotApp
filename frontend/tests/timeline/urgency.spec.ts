@@ -34,7 +34,7 @@ async function partsOf(banner: Locator) {
 }
 
 test.describe('An urgent item', () => {
-  test('is tinted where it was placed, one banner pinned to the top for the first one open, “+n” on it for the others', async ({
+  test('is tinted where it was placed, one banner pinned to the top for the first one open, “+n” on it for the others', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

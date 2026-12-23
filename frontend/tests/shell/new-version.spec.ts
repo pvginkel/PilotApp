@@ -41,7 +41,7 @@ function held(page: Page, hold: Hold): Promise<UiStateTestEvent> {
 }
 
 test.describe('A new version', () => {
-  test('reloads the page by itself, with no banner', async ({ page, backendUrl, people, shell, deploymentSse }) => {
+  test('reloads the page by itself, with no banner', { tag: '@core' }, async ({ page, backendUrl, people, shell, deploymentSse }) => {
     await people.signIn();
     await shell.open();
     const newer = await deployed(page, backendUrl, deploymentSse);

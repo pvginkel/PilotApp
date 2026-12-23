@@ -3,9 +3,10 @@ timed wait whose due time has passed fires `due`, once (F27.2, DB 198), its
 first tick after a restart firing what came due while no process ran. The
 firing's run is the batcher's.
 
-During a roll two processes run the timer at once; each fires a wait only
-under its Wait's row, read there with no `due` firing, and skips a row the
-other holds (`WaitService.fire_due`).
+A wait is fired only under its Wait's row, read there open and with no `due`
+firing, so that two processes at once fire it once; a row a person's request,
+the wait's close or another process holds is skipped until the next tick
+(`WaitService.fire_due`).
 """
 
 import logging

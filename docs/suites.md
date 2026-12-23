@@ -1,8 +1,8 @@
 # The suites
 
-The build, the tests and the lint of every component: the gate, whose run it is in a slice, how a
-session runs a suite itself, what a red one says, the lock the two large suites share, and what the
-backend's tests set up and check at their end.
+The build, the tests and the lint of every component: the gate, whose run it is in a slice, which
+tests a gate selects, how a test is named, how a session runs a suite itself, what a red one says,
+the lock the two large suites share, and what the backend's tests set up and check at their end.
 
 ## The gate
 
@@ -21,18 +21,127 @@ registry repo a slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture).
 
 **In a slice's run the gate is the driver's** (D281). The run loop's driver runs it, and no session
 runs a green row again to confirm it. It runs after each phase, on that phase's work; in full once,
-before the slice review reads the code; and before the push, over what was written since that full
-run ([`slice-delivery.md`](slice-delivery.md#before-the-push)). The build of the push,
-`PilotApp/Build-Main`, is the second full run. A session that reads a count reads it off the log of
-the driver's run, which the row it is given names, so that a suite that collected nothing is not
-taken for a green one. A test log ends on its suite's count: the backend's and the collector's `N
-passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's a line per package,
-`ok`, or `?` for `cmd/pilot-sync`, which has no tests. No gate is known red, so a red is the work's
-own until a run on an earlier commit shows it older. A row that says `nothing ran` found nothing to
-run and counts nothing.
+the full test run, before the slice review reads the code; and after that over what was written
+since, by the wrap-up and before the push
+([`slice-delivery.md`](slice-delivery.md#before-the-push)). Every run but the full one is on [a
+selection of the tests](#the-tests-a-gate-selects), whose green is never taken for a full run's. The
+build of the push, `PilotApp/Build-Main`, is the second full run. A session that reads a count reads
+it off the log of the driver's run, which the row it is given names, so that a suite that collected
+nothing is not taken for a green one. A test log ends on its suite's count: the backend's and the
+collector's `N passed in …`, Playwright's `N skipped` and `N passed (…)`, and the sidecar's a line
+per package, `ok`, or `?` for `cmd/pilot-sync`, which has no tests. No gate is known red, so a red
+is the work's own until a run on an earlier commit shows it older. A row that says `nothing ran`
+found nothing to run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`,
-Playwright at `--workers 1`, its config's own count. It takes no lock and starts at once.
+Playwright at `--workers 1`, its config's own count. It takes no lock and starts at once. A run
+expected to take more than about 5 minutes is no targeted check ([the lock](#the-test-suite-lock)).
+
+## The tests a gate selects
+
+**A phase's gate runs a selection of the backend's and Playwright's tests, and the whole suites run
+once a slice in the environment**, at the full test run on the merged tree (D376): `[phase_gate]
+selection` in `.aiworkflowrc` turns it on. However small it is, a selection runs on its whole
+suite's workers, the backend's on eight processes and Playwright's at four workers, and so takes the
+test suite lock and waits for it as a whole run does (D384). A red that no selection held shows
+first at that run, after every phase has merged. The operator took that price, and reopens the
+choice where more than one slice in three has such a red, which `.aiworkflowrc` says how to count.
+
+The driver sets two variables on the `kc project test` of a phase's gate, each the path of a file:
+`DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
+named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
+selection in place of the suite. The collector's and the sidecar's run whole.
+
+**The gates after the full test run select too** (`[doc_gate] selection`): the wrap-up's, the one
+before the push and the fixes pass's, by the same two variables. `DEV_CHANGED_FILES` then holds what
+changed since that suite's last full green, and `DEV_NAMED_TESTS` is empty. No whole run follows them
+here, so what they miss shows first in the push's build, and a red build deploys nothing. A plain
+`kc project test`, [a full run by hand](#a-full-run-by-hand) and CI's build run the whole suites.
+
+**The backend's selection** (`backend/tests/support/select_tests.py`) is:
+
+- the changed test files and the named tests;
+- the tests of each changed module, found by name: the folders of `backend/tests/` follow the
+  packages of `backend/app/`, and there a test file is a module's where one's name begins with the
+  other's, and all of a folder's are where the module's name begins with the folder's. So
+  `app/services/job_service.py` has `tests/services/job/`. A module that no test is named after has
+  the test files that import it, where they are ten at most. One that more import selects nothing by
+  itself;
+- all of the package's tests for a file of `backend/packages/<package>/`, `tests/collector/` for one
+  of `collector/`, and `tests/migrations/` for one of `backend/alembic/`;
+- for a changed file of another kind, the tests whose source names it, and those of a module that
+  does; for a folder's `conftest.py`, the folder's tests. `backend/tests/conftest.py` selects
+  nothing;
+- a fixed set, `FIXED_SET` there: the tests of the models, the schemas, the migrations, the
+  utilities, the block DSL and the repository's scripts, the files at the root of `backend/tests/`,
+  and two that read the app's source. A new file at that root is in it, and one that is slow goes
+  into `NOT_IN_FIXED_SET`.
+
+**Playwright's selection** (`frontend/tests/support/selected-tests.ts`), on the verb's test-mode
+build, is the changed specs, the specs whose source names a changed file, those that import a value
+from a changed module of `frontend/src/`, the named tests, and the core, the tests tagged `@core`.
+Such an import is a rule's own spec, as five of the dashboard's are; one of a type alone does not
+count. Any other changed module, a page object, a fixture or a setting selects nothing, since most
+of the suite runs through each: what tests a change of a screen's code at the gate is the core and
+the specs the phase changed or named. The core is one test a spec, its main path, in about two in
+three of the screens' specs, and none that is slow or flakes. A new folder of specs needs one:
+`tests/infrastructure/selected-tests.spec.ts` is red while a folder but `infrastructure` has none,
+and where a spec has two.
+
+A selection ends with what each part gave, a test that two parts give counted in both, and names
+above it the changed test files and the named tests that the tree does not have, which are no error,
+and in the backend each other changed file of `backend/` that selected nothing:
+
+```
+NOT FOUND tests/services/test_gone.py::test_one - a named test, not in this tree
+NO TESTS backend/app/schemas/people.py - a changed file that selects none by itself
+🎯 2391 of the backend's tests selected: changed test files 56, changed modules 158, other changed files 146, named tests 7, fixed set 2176.
+```
+
+## A test's name
+
+A test has one name wherever tests are listed or named, the one its suite prints less what moves from
+run to run:
+
+- **The backend's** is pytest's node id from `backend/`:
+  `tests/services/test_price_service.py::TestPriceAsFamily::test_only_the_models_named_are_given_one`,
+  its parameters in brackets behind it, or `packages/pilot-dsl/tests/test_reader.py::…` for a
+  package's.
+- **Playwright's** is the spec's path from `frontend/`, every describe and the title, joined by ` › `:
+  `tests/shell/beat.spec.ts › A page's beat › beats nothing at the handle step`. It has no project,
+  line, column or tag.
+
+**A name for a gate**, one a code-writer gives in its verdict's `tests`, may stop at the file, at a
+class or a describe, or at a test without its parameters, and stands for every test under it. A
+folder is no name, nor is a title without its path. Playwright's may also be a line that a run
+prints for the test, an attempt's, its failure's heading or the summary's, or the one that
+`playwright test --list` prints. A name that finds nothing is a `NOT FOUND` in the gate's log and
+turns nothing red, so a wrong one is easily missed.
+
+## The tests that went red, run again alone
+
+Two more variables of the driver's, read by the same two verbs, let it measure a red gate on the
+tests that failed, on the tree that was red and on the commit before it, in place of two more full
+runs:
+
+- **`DEV_FAILED_TESTS=<file>`**: a run that completes, a whole one or a selection, adds the name of
+  each test that went red to the file, one that passed only on a rerun too. Where none did, it
+  leaves the file there and adds nothing. A run that broke, by a test file that does not load, a
+  failure of Playwright's global setup or a stop, writes nothing, since what it could list is less
+  than what is red.
+- **`DEV_RERUN_TESTS=<file>`**: the run executes the tests this file lists and no other, each five
+  times on one process, and reruns none (D375), so that no red is hidden: a test that fails in any
+  of the five keeps the run red and is listed. A name here is a test's whole name. One that the tree
+  does not have is skipped and named, `SKIPPED <name> - not in this tree`, and a run with nothing
+  left to execute passes.
+
+A session tells a flaky test from a broken one the same way. The path is absolute, since each verb
+runs in its component's folder:
+
+```bash
+mkdir -p tmp && echo 'tests/services/test_price_service.py::TestPriceAsFamily::test_only_the_models_named_are_given_one' > tmp/red-tests
+DEV_RERUN_TESTS="$PWD/tmp/red-tests" kc project test --project backend   # --project frontend for a spec's, which builds first
+```
 
 ## A full run by hand
 
@@ -58,46 +167,56 @@ cexec go sh -c 'cd sidecar && go test -race ./...'; echo "exit $?"
 
 ## Flaky tests
 
-Both suites run in the detect-flakes mode in every run a session makes, a targeted one included
-(F122.7): a failing test is rerun twice, and a test that passed only on a rerun keeps the run red,
-so a flake is no green. The mode is on wherever the test suite lock's file is
-([below](#the-test-suite-lock)), a run that takes no lock included, so never in CI, whose Playwright
-run retries twice and passes on a flake and whose backend run reruns nothing. Past the cap of 10
-failed tests a run, a failing test is not rerun (`frontend/tests/support/detect-flakes.ts`,
-`backend/tests/support/detect_flakes.py`). A backend run of a probe test, of a test made red on
-purpose, or one sorting reds already known passes `-p no:rerunfailures`, so each red runs once. For
-one line per failure it adds `-o addopts="" -rfE --tb=line --show-capture=no`, and on a run of the
-whole suite `-n 8`, with `TEST_SUITE_LOCK_WAIT=1` before its `cexec`. Each suite's output names the
-flaky tests apart from the failed:
+Both suites run in the detect-flakes mode in every run made here, a targeted one and a gate's
+selection included (F122.7): a failing test is rerun twice, and a test that passed only on a rerun
+keeps the run red, so a flake is no green. The exception is [the run of a list of tests
+alone](#the-tests-that-went-red-run-again-alone), which reruns none. The mode is on wherever the
+test suite lock's file is ([below](#the-test-suite-lock)), a run that takes no lock included, so
+never in CI, whose Playwright run retries twice and passes on a flake and whose backend run reruns
+nothing. Past the cap of 10 failed tests a run, a failing test is not rerun
+(`frontend/tests/support/detect-flakes.ts`, `backend/tests/support/detect_flakes.py`). A backend run
+of a probe test, of a test made red on purpose, or one sorting reds already known passes `-p
+no:rerunfailures`, so each red runs once. For one line per failure it adds `-o addopts="" -rfE
+--tb=line --show-capture=no`, and on a run of the whole suite `-n 8`, with `TEST_SUITE_LOCK_WAIT=1`
+before its `cexec`. Each suite's output names the flaky tests apart from the failed:
 
 - **Playwright's summary** lists the tests that passed only on a rerun under `N flaky` and those
   that failed every attempt under `N failed`. After it, `🔁 The run is red: …` says that a test
   flaked, and `🔁 The cap of 10 failed tests a run was reached: …` names the tests past the cap,
   which failed once and were not rerun.
-- **The backend's summary** has a `detect-flakes` section: `FLAKY <test> - passed only on a
-  rerun`, `FAILED <test> - failed every attempt` and `NOT RERUN <test> - failed once, past the
-  cap`, then the same two lines. Its last line counts the reruns, `N rerun`, and counts a flaky
-  test as passed: the exit code, 1, is what says the run is red.
+- **The backend's summary** has a `detect-flakes` section: each failed attempt of a flaky test, its
+  traceback and what was captured, as pytest prints a failure and with `| ` before each line, then
+  `FLAKY <test> - passed only on a rerun`, `FAILED <test> - failed every attempt` and `NOT RERUN
+  <test> - failed once, past the cap`, then the same two lines. Its last line counts the reruns,
+  `N rerun`, and counts a flaky test as passed: the exit code, 1, is what says the run is red.
 
 ## The test suite lock
 
-A Playwright run on more than one worker, as `kc project test` runs it, takes the test suite lock
-first: one run at a time across the project's environments, which share one node
+**A run expected to take more than about 5 minutes goes behind the test suite lock** (D384), whatever
+it runs: the lock is there to manage the load on the node, which a long run on one process adds to as
+well. So a targeted check, on one process, is a short one, and a longer run is given its suite's
+workers, on which it takes the lock: `-n 8` for the backend, `--workers=4` for Playwright.
+
+A Playwright run on more than one worker, as `kc project test` runs the whole suite, takes the test
+suite lock first: one run at a time across the project's environments, which share one node
 (`frontend/tests/support/test-suite-lock.ts`); a run at `--workers 1`, the config's own count and
 so a plain run of a targeted spec, takes none and starts at once (D321). A backend run on xdist's
 workers, `-n 1` among them, takes the same lock before its workers start and holds it until it ends
 (`backend/tests/support/suite_lock.py`, D152); a run on one process, a targeted `uv run pytest`,
-takes none. So `kc project test` takes the lock twice, once per suite, and so do the direct runs of
-[a full run by hand](#a-full-run-by-hand).
+takes none. So a `kc project test` takes the lock twice, once per suite, whether it runs the whole
+suites or a gate's selection of them, and so do the direct runs of
+[a full run by hand](#a-full-run-by-hand). One that runs a list of tests alone takes none, since it
+is on one process.
 
 **A run that finds the lock held stops at once** (D365), having run nothing, and exits with 75: that
 is no failure of the slice. Its one line, in the same words in both suites, says which run holds the
 lock and for how long it has, that a targeted check on one process takes no lock, and how a full gate
 waits:
 `⛔ The test suite lock is held by the run in <environment>, for 6 min (pid 101 on <host>). …`.
-A session that wants a few tests runs those on one process, and never waits.
+A session that wants a few tests, some 5 minutes of them at most, runs those on one process, and
+never waits.
 
-**A full gate asks to wait**, with `TEST_SUITE_LOCK_WAIT=1` before the `cexec` of its command, which
+**A gate asks to wait**, with `TEST_SUITE_LOCK_WAIT=1` before the `cexec` of its command, which
 hands the variable on to the container. The `test` verbs of `.kubecoder/project.yaml` set it, so
 `kc project test` waits, and the direct runs above do. The wait has no bound of its own, so a gate
 can take its suite's time and another's: size the command's timeout for both, up to the Bash tool's

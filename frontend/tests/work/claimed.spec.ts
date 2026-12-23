@@ -187,7 +187,7 @@ async function waiting(fixtures: Fixtures, heading = TOKEN, rollOut = false, not
 }
 
 test.describe('A claimed action', () => {
-  test('is its section’s held line inline, “Doing it” going to the work item that does it, the claim’s note under it and its segment in progress, its controls taking nothing once opened and Send answers waiting on it; with the other block answered the document is Pilot’s line, “Doing it” going to that work item, and opened it reads only under the strip, its blocks drawn whole, which links that work item, with Stop and take over', async ({
+  test('is its section’s held line inline, “Doing it” going to the work item that does it, the claim’s note under it and its segment in progress, its controls taking nothing once opened and Send answers waiting on it; with the other block answered the document is Pilot’s line, “Doing it” going to that work item, and opened it reads only under the strip, its blocks drawn whole, which links that work item, with Stop and take over', { tag: '@core' }, async ({
     people,
     projects,
     controller,

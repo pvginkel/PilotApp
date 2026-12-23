@@ -52,7 +52,7 @@ test.describe('Save view and Reset', () => {
     await expect(dashboard.reset).toBeEnabled();
   });
 
-  test('Save view asks a name, for everyone, and the tab takes it, the state kept whole, its drawer, Relative and zoom with it; Reset is there to press only where the tab differs from what it opened with, its press a new entry', async ({
+  test('Save view asks a name, for everyone, and the tab takes it, the state kept whole, its drawer, Relative and zoom with it; Reset is there to press only where the tab differs from what it opened with, its press a new entry', { tag: '@core' }, async ({
     page,
     people,
     projects,

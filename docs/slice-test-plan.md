@@ -74,9 +74,11 @@ hold it: the full test run the slice review started on, the gate before the push
 build. A criterion a test settles is ruled on that test and on the run that held it, with the count
 read off the run's log ([`suites.md`](suites.md#the-gate)). The full run's logs are in the slice
 folder's `sweeps/r<N>/`, one a row, `<Repo>_<component>_<verb>.log`, or, for a row the driver took
-from a phase's gate on the same tree, the gate's log the row names (`phases/<P>/gate_r<N>.log`). A
-red that the driver accepted as older than the slice has its entry in the close-out report and
-settles no criterion. A test this session wants to see for itself runs alone, on one process.
+from a phase's gate on the same tree, the gate's log the row names (`phases/<P>/gate_r<N>.log`),
+which in this repo is a build's or a lint's, since a phase's gate runs [a selection of the
+tests](suites.md#the-tests-a-gate-selects). A red that the driver accepted as older than the slice
+has its entry in the close-out report and settles no criterion. A test this session wants to see for
+itself runs alone, on one process.
 
 ## 2. The local live check
 
@@ -544,13 +546,21 @@ entry that names the store's update ([`store-update.md`](store-update.md)) on pr
 agent runs on the operator's standing word (D135, 2026-11-04):
 
 ```bash
-kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store
+# Before the promotion: the pod its roll replaces
+cexec iac kubectl --context prd -n pilot-prd get pod -l app.kubernetes.io/name=pilot -o name
+# After it: that pod gone, then the new one ready
+cexec iac kubectl --context prd -n pilot-prd wait --for=delete pod/<old pod> --timeout=30m
+cexec iac kubectl --context prd -n pilot-prd rollout status deployment/pilot --timeout=10m
+# The update
+cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store
 ```
 
-It holds the store's work, stops, resets and starts production's store onto PilotProjects' `main`,
-which carries what the slice pushed, retries the jobs it stopped and lifts the hold, printing each
-phase until the lift; while production's record names no store, it is the switch instead, which
-creates production's `pilot-store` ([`store-update.md`](store-update.md#the-switch)). The entry says
+The first three lines are owed only where a promotion comes first, the pod's name read before it
+([`store-update.md`](store-update.md#the-command)). The update holds the store's work, stops, resets
+and starts production's store onto PilotProjects' `main`, which carries what the slice pushed,
+retries the jobs it stopped and lifts the hold, printing each phase until the lift; while
+production's record names no store, it is the switch instead, which creates production's
+`pilot-store` ([`store-update.md`](store-update.md#the-switch)). The entry says
 how: no PilotApp environment can `exec` into `pilot-prd`, and
 PilotApp takes no `kubePrdWrite`, so the agent hands the command to a session in an Ansible
 environment, which has production's write, and reads its output back. Where the promotion's action is due too, it comes

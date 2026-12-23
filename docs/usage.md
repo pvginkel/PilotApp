@@ -42,9 +42,9 @@ older than the latest recorded and its figures or `stale` differ from that one's
 seed is not recorded again. A reading with no figures leaves the latest as it is, and so does one
 whose every window is one Pilot does not know. The comparison and
 the insert run under `LOCK TABLE usage_readings IN EXCLUSIVE MODE`, which stamps `received_at` too,
-so two backends overlapping in a roll record a reading once. The latest recorded, by `id`, is the
-one the halts read; why a reading is stale is the log's alone. Each reading recorded is told to the
-watcher once its commit is done.
+so two processes that receive one reading ([`jobs.md`](jobs.md#shutdown-and-two-processes)) record
+it once. The latest recorded, by `id`, is the one the halts read; why a reading is stale is the
+log's alone. Each reading recorded is told to the watcher once its commit is done.
 
 Each reading received logs one line: `Usage reading <n> recorded, taken at <time>: <figures>`, with
 `; stale (<reason>)` for a stale one, `… unchanged since the latest recorded`, `… older than the
@@ -169,10 +169,9 @@ A pause or a resume, a halt's turn, and a work item's run's start or end, which 
 every environment owed. The timer `halt-file`, on every tick, and the job's reconcile at STARTUP
 start the loop of every environment owed or whose column is set, so the file is written again
 wherever it is wanted at every tick: a write lost after its mark, by a process that ended in its
-loop's backoff or by a deploy roll's old pod marking after the new pod's STARTUP, lands at the
-next tick of whichever process runs. A re-write's loop, its start and its end, and its write are
-logged at DEBUG, quiet; the first write to land after a mark, every delete and every refusal stay at
-INFO. The tick also finds a work item the gate let through just
+loop's backoff, lands at the next tick of whichever process runs. A re-write's loop, its start and
+its end, and its write are logged at DEBUG, quiet; the first write to land after a mark, every
+delete and every refusal stay at INFO. The tick also finds a work item the gate let through just
 before a halt or a pause.
 
 **The hard stop.** While a halt whose setting is the hard stop holds, every decision of the watcher
@@ -295,10 +294,10 @@ reading names, and its end alone ever moves. The dashboard counts a Call in the 
 `completed_at` ([`dashboard.md`](dashboard.md)).
 
 `QuotaWeekService` hears each reading `UsageService` records and brings the weeks to the reset its
-seven-day share names (`follow`), under `LOCK TABLE quota_weeks IN EXCLUSIVE MODE`, so two backends
-in a roll write a week once. A reading names one reset a second or two apart from poll to poll, so
-two resets under a minute apart are one, and a week keeps the end first named. The reset closes a
-window that opened seven days before it:
+seven-day share names (`follow`), under `LOCK TABLE quota_weeks IN EXCLUSIVE MODE`, so two processes
+that follow one reset write its week once. A reading names one reset a second or two apart from poll
+to poll, so two resets under a minute apart are one, and a week keeps the end first named. The reset
+closes a window that opened seven days before it:
 
 - a reset the running week ends at, or one not after its start, changes nothing;
 - a window that opened no later than the running week is the running week under another end, and

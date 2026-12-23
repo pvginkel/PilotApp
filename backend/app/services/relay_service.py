@@ -68,7 +68,6 @@ flight.
 
 import json
 import logging
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -124,6 +123,7 @@ from app.services.session_use import SessionUse, TurnEnd
 from app.services.supervisor import LoopHandle
 from app.services.token_counts import count_tokens
 from app.utils.after_commit import after_commit
+from app.utils.jsonb import REFUSED
 
 logger = logging.getLogger(__name__)
 
@@ -156,9 +156,6 @@ _STOPS: dict[str, tuple[StopCause, str]] = {
 of its reason."""
 
 _TURN_FAILED = "The turn ended in an error"
-
-# What jsonb refuses in a string: a NUL, and a surrogate no pair completes.
-_REFUSED = re.compile(r"[\x00\ud800-\udfff]")
 
 RELAYS_RUNNING = Gauge(
     "pilot_relays_running", "Turns in flight this process is relaying"
@@ -776,7 +773,7 @@ def _payload(line: str) -> Any:
 def _storable(value: Any) -> bool:
     """Whether jsonb takes every string of a parsed line, its keys included."""
     if isinstance(value, str):
-        return _REFUSED.search(value) is None
+        return REFUSED.search(value) is None
     if isinstance(value, dict):
         return all(_storable(key) and _storable(item) for key, item in value.items())
     if isinstance(value, list):

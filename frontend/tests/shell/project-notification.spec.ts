@@ -37,7 +37,7 @@ function pushOf(name: string, link: string, itemId: string, body: string) {
 }
 
 test.describe("A member's notifications", () => {
-  test('an ask that comes to wait reaches their browser while they are in Pilot', async ({ people, projects, shell, profile, browserPush }) => {
+  test('an ask that comes to wait reaches their browser while they are in Pilot', { tag: '@core' }, async ({ people, projects, shell, profile, browserPush }) => {
     await browserPush.install();
     const me = await people.signIn();
     const name = makeUnique('Lake');

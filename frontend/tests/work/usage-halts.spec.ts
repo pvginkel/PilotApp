@@ -57,7 +57,7 @@ async function startIn(projects: Projects, project: string, state: string): Prom
 }
 
 test.describe('The usage halts', () => {
-  test('the week’s holds a work item’s start, its line and its log saying so, shows on the gold bar, and lifts at a reading under the limit', async ({
+  test('the week’s holds a work item’s start, its line and its log saying so, shows on the gold bar, and lifts at a reading under the limit', { tag: '@core' }, async ({
     people,
     projects,
     controller,

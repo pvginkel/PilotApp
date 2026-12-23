@@ -214,7 +214,7 @@ test.describe('Finish', () => {
     await expect(projectHead.dialog('finish').lines).toHaveText([PILOT_LINE]);
   });
 
-  test('confirmed, finishes the project with auto pilot off, its open items closed and its archive question put; it moves under Finished, no toast', async ({
+  test('confirmed, finishes the project with auto pilot off, its open items closed and its archive question put; it moves under Finished, no toast', { tag: '@core' }, async ({
     page,
     people,
     projects,

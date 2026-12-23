@@ -23,10 +23,10 @@ person offline.
 
 What was told is what the person's rows are. Every write of their pages holds
 their User row, reads their pages under it, and compares them with what it
-leaves, so that two processes during a roll, a beat racing another page's
-away, or two sweeps, take turns there: a person goes offline once, and only
-when no page of theirs is left. The sweep skips a person another transaction
-holds; its next round, or that transaction, expires their pages.
+leaves, so that a beat, another page's away and a sweep at once take turns
+there: a person goes offline once, and only when no page of theirs is left. The
+sweep skips a person another transaction holds; its next round, or that
+transaction, expires their pages.
 """
 
 import logging

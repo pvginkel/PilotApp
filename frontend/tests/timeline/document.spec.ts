@@ -113,7 +113,7 @@ test.describe('A short document', () => {
     await expect(item.writing).toHaveCount(0);
   });
 
-  test('takes each answer in place and keeps it open to change until sent; its segment fills, and the document reads Unsent', async ({
+  test('takes each answer in place and keeps it open to change until sent; its segment fills, and the document reads Unsent', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

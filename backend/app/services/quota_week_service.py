@@ -6,7 +6,7 @@ the next, the end exclusive. The weeks leave no gap and none overlap: each
 starts where the one before it ends. The latest is the running week, and its
 end is the reset its reading names.
 
-Each Usage Reading recorded is followed (`follow`): its seven-day Window
+Each Usage Reading recorded with figures is followed (`follow`): its seven-day Window
 Share names a reset, and where the running week does not end at it, the weeks
 are brought to it. A reading names one reset a second or two apart from poll
 to poll, so two resets under a minute apart are one (`SAME`).
@@ -121,7 +121,7 @@ class QuotaWeekService:
     def __init__(
         self, container: "ServiceContainer", usage_service: UsageService
     ) -> None:
-        """Hear every reading the usage service records.
+        """Hear every reading with figures the usage service records.
 
         Args:
             container: Gives each following its database session
@@ -134,8 +134,8 @@ class QuotaWeekService:
         """Bring the weeks to the reset the latest Usage Reading's seven-day
         Window Share names; a reading with none leaves them as they are."""
         with scoped_session(self._container) as db:
-            # Two processes overlapping in a roll may each follow a reading:
-            # the lock has the later one read the weeks the earlier one wrote.
+            # Two processes at once may each follow a reading: the lock has
+            # the later one read the weeks the earlier one wrote.
             db.execute(text("LOCK TABLE quota_weeks IN EXCLUSIVE MODE"))
             usage = latest(db)
             figure = None if usage is None else usage.windows.get(UsageWindow.SEVEN_DAY)

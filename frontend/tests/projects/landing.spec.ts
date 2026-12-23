@@ -160,7 +160,7 @@ test.describe('A link of Pilot’s', () => {
     }
   });
 
-  test('replaces the browser’s entry: Back from the item leaves for where its link was reached from', async ({ page, people, projects, timeline }) => {
+  test('replaces the browser’s entry: Back from the item leaves for where its link was reached from', { tag: '@core' }, async ({ page, people, projects, timeline }) => {
     const me = await people.signIn();
     const before = await projects.makeWithSession({ name: makeUnique('Before'), members: [me.handle!] });
     const id = await projects.makeWithSession({ name: makeUnique('Shelter'), members: [me.handle!] });

@@ -40,7 +40,7 @@ const rowsAnswered = (page: Page) =>
   page.waitForResponse((response: Response) => new URL(response.url()).pathname === '/api/dashboard/rows' && response.ok());
 
 test.describe('The dashboard’s banner', () => {
-  test('shows a refusal’s reason under the toolbar, the previous answer staying drawn; Retry asks again, and the banner closes', async ({
+  test('shows a refusal’s reason under the toolbar, the previous answer staying drawn; Retry asks again, and the banner closes', { tag: '@core' }, async ({
     page,
     people,
     projects,

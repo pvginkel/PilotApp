@@ -39,7 +39,7 @@ async function aProject(people: People, projects: Projects) {
 }
 
 test.describe('The dashboard’s history', () => {
-  test('Back and Forward move a tab’s state alone and stay in their tab, its name and what Reset goes back to staying', async ({
+  test('Back and Forward move a tab’s state alone and stay in their tab, its name and what Reset goes back to staying', { tag: '@core' }, async ({
     page,
     people,
     projects,

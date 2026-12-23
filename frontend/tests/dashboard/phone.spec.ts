@@ -27,7 +27,7 @@ const text = (id: string, words: string) =>
 test.describe('On a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
-  test('a dashboard address shows the app at its path, its hash taken off in place, with no screens’ tabs and no dashboard, its module never read', async ({
+  test('a dashboard address shows the app at its path, its hash taken off in place, with no screens’ tabs and no dashboard, its module never read', { tag: '@core' }, async ({
     page,
     people,
     projects,

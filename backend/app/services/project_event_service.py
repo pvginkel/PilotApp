@@ -12,8 +12,8 @@ person does, and a client outside the browser follows them on the stream
 under its token, so the event names every service user's subject too; the
 other events every person hears stay theirs.
 
-Only the process that holds a connection delivers to it: an event sent from
-another pod reaches nobody there (design 2 §8.1).
+Only the process that holds a connection delivers to it: an event another
+process sends reaches nobody there (design 2 §8.1).
 """
 
 from typing import TYPE_CHECKING, Any

@@ -77,7 +77,7 @@ test.describe('The phone’s home', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('a row opens its project’s Timeline over the home, never the tab it was left on; Back and the head’s arrow show the home, never the project before', async ({
+  test('a row opens its project’s Timeline over the home, never the tab it was left on; Back and the head’s arrow show the home, never the project before', { tag: '@core' }, async ({
     page,
     people,
     projects,

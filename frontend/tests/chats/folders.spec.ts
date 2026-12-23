@@ -52,7 +52,7 @@ const box = async (locator: Locator) => (await locator.boundingBox())!;
 const opacity = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).opacity);
 
 test.describe('The folder screen', () => {
-  test("a running environment's pick reads its folders by the cwd rule and starts nothing; a press picks one, which starts it", async ({
+  test("a running environment's pick reads its folders by the cwd rule and starts nothing; a press picks one, which starts it", { tag: '@core' }, async ({
     people,
     controller,
     chatScreen,

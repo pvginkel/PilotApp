@@ -184,7 +184,7 @@ async function expectUnder(reference: Locator, pop: Locator) {
 }
 
 test.describe('A link of Pilot’s own', () => {
-  test('in an item’s text and title is the thing’s icon and name, cut at 80, its own words kept with the icon, another project’s too; what is gone a broken link by its name, nothing by its words; any other link in a new tab; a press lands', async ({
+  test('in an item’s text and title is the thing’s icon and name, cut at 80, its own words kept with the icon, another project’s too; what is gone a broken link by its name, nothing by its words; any other link in a new tab; a press lands', { tag: '@core' }, async ({
     page,
     people,
     projects,

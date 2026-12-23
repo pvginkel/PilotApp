@@ -103,7 +103,7 @@ async function turnEnded(projects: Projects, work: string): Promise<void> {
 }
 
 test.describe('The progress button', () => {
-  test('shows once the run publishes its steps, the plan’s donut and the first active step, “, …” when more are, else as the plan’s button reads, moved through the live event alone, and goes once the list is emptied', async ({
+  test('shows once the run publishes its steps, the plan’s donut and the first active step, “, …” when more are, else as the plan’s button reads, moved through the live event alone, and goes once the list is emptied', { tag: '@core' }, async ({
     page,
     people,
     projects,
