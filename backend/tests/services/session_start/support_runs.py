@@ -337,12 +337,13 @@ def _walled_job(
     environment: Environment,
     *,
     week: float,
+    five_hour: float = 0.1,
     trigger: WorkTrigger = WorkTrigger.SETUP,
 ) -> models.Session:
     """A job of `trigger` in the store whose turn died at the quota wall, a
-    reading at `week` the one at its end: `failed` on its conversation, its
-    nudge owed from its turn's end."""
-    _usage(db, week=week, five_hour=0.1)
+    reading at `week` and `five_hour` the one at its end: `failed` on its
+    conversation, its nudge owed from its turn's end."""
+    _usage(db, week=week, five_hour=five_hour)
     job = _chat(db, project, environment, SessionState.FAILED)
     job.kind_code = "job"
     job.conversation_id = "conv-job"

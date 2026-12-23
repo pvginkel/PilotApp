@@ -114,7 +114,7 @@ test.describe('Discuss', () => {
     await controller.finish(chats.store, session, 'success', 'The dome.');
   });
 
-  test('on a document’s block, a done line, a confirmation card and a work item puts in each one’s link, a second Discuss’s chip before the first, a block’s under its item’s', async ({
+  test('on a document’s block, a done line, a confirmation card and a work item puts in each one’s link, a second Discuss’s chip before the first, a block’s under its item’s', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

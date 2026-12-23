@@ -58,6 +58,7 @@ _NO_READING_YET: dict[str, Any] = {
     "stale": True,
     "staleReason": "no-reading-yet",
     "windows": [],
+    "answer": None,
 }
 """The usage reading of a controller whose first poll has not answered."""
 
@@ -637,15 +638,17 @@ class VerbsLayer(StateLayer):
         seven_day_resets_at: AwareDatetime | None = None,
         taken_at: AwareDatetime | None = None,
         other_windows: dict[str, float] | None = None,
+        answer: dict[str, Any] | None = None,
     ) -> None:
-        """The poll got an answer, taken at `taken_at`, now by default: the
-        reading fresh, with each window given a share, a window given none
-        left out, and after them each of `other_windows`, a code Pilot may not
-        know, with its share. A window resets at the time given, else at the
-        one the last answer served it with, a restart of the controller's
-        between, else its length past `taken_at`. A `usage` frame goes out
-        unless only `takenAt` moved."""
-        taken = (taken_at or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0)
+        """The poll got an answer, taken at `taken_at`, by default now, or a
+        second past the last answer where that is no later: the reading fresh,
+        with each window given a share, a window given none left out, and after
+        them each of `other_windows`, a code Pilot may not know, with its
+        share. A window resets at the time given, else at the one the last
+        answer served it with, a restart of the controller's between, else its
+        length past `taken_at`. The reading carries `answer`, the endpoint's
+        whole, or none. A `usage` frame goes out, also where only `takenAt`
+        moved."""
         given: dict[str, tuple[float | None, datetime | None]] = {
             "five_hour": (five_hour, five_hour_resets_at),
             "seven_day": (seven_day, seven_day_resets_at),
@@ -654,6 +657,7 @@ class VerbsLayer(StateLayer):
             (code, (share, None)) for code, share in (other_windows or {}).items()
         )
         with self._changed:
+            taken = self._answered_at(taken_at)
             windows: list[dict[str, Any]] = []
             for window, (share, resets_at) in given.items():
                 if share is None:
@@ -672,15 +676,34 @@ class VerbsLayer(StateLayer):
                     "stale": False,
                     "staleReason": None,
                     "windows": windows,
+                    "answer": answer,
                 }
             )
 
     @validate_call
     def usage_stale(self, reason: StaleCause = "token-expired") -> None:
         """The latest poll got no answer, for `reason`: the reading stale, its
-        `takenAt` and windows the last answer's, none before the first."""
+        `takenAt`, its windows and its `answer` the last ones, none before the
+        first. A `usage` frame goes out, also at a poll that fails as the one
+        before it did."""
         with self._changed:
             self._set_usage({**self._usage, "stale": True, "staleReason": reason})
+
+    @validate_call
+    def usage_unreadable(self, answer: dict[str, Any]) -> None:
+        """The poll got `answer`, which the controller cannot read the windows
+        from: the reading stale with `endpoint-error`, that answer in it beside
+        the `takenAt` and the windows of the last one it could read, none
+        before the first."""
+        with self._changed:
+            self._set_usage(
+                {
+                    **self._usage,
+                    "stale": True,
+                    "staleReason": "endpoint-error",
+                    "answer": answer,
+                }
+            )
 
     def controller_restarted(self) -> None:
         """The controller restarted: every stream ends, and its usage reading

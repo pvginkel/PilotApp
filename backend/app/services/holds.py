@@ -10,9 +10,11 @@ project's pause or a Store Update. One Hold of a Session is open at a time: a
 reason that changes ends the Hold and starts the next at the same moment, and
 so does a held start taking a rest's place. Each is written in the transaction
 that moves its Session, reads the gate for it or reads what keeps it at rest,
-under the Session's lock, by whichever process does. Nothing reads a Hold to
-decide anything: the gate and the nudge decide from what they read themselves,
-and a screen reads the gate's reason at display (decision 53).
+under the Session's lock, by whichever process does. The gate and the nudge
+decide from what they read themselves, never from a Hold, and a screen reads
+the gate's reason at display (decision 53). A held start's open Hold decides
+one thing: whether the start's environment is kept up for it
+(`KEEPS_NOTHING_UP`; `environment_free`; F171.1).
 """
 
 from datetime import datetime
@@ -41,22 +43,31 @@ KINDS = {
 }
 """The Hold Kind of each of the gate's reasons, one to one."""
 
+KEEPS_NOTHING_UP = frozenset(
+    {HoldKind.WEEK_HALT, HoldKind.FIVE_HOUR_HALT, HoldKind.PAUSE}
+)
+"""The kinds under which a held start keeps no environment up: a usage halt or
+a pause can last for days, and a full node needs the place for work that can
+run. Under any other a start's environment waits for it (F171.1)."""
+
 
 def turn_hold(
     db: Session, session: AgentSession, held: Held | None, at: datetime
-) -> None:
+) -> HoldKind | None:
     """Under the Session's lock: its Holds as the gate has it at `at`, kept
     waiting for `held`, None where the gate keeps it no longer. Its open Hold
     of that reason's kind stands; one of another kind ends, and the next
     starts at the same moment (DB 362); with none open, one starts; and with
-    no reason the open one ends."""
+    no reason the open one ends. Returns the kind that stood before; None
+    with none open."""
     kind = None if held is None else KINDS[held.reason]
     standing = db.scalars(
         select(Hold).where(Hold.session_id == session.id, Hold.ended_at.is_(None))
     ).one_or_none()
+    before = None if standing is None else standing.kind_code
     if standing is not None:
         if standing.kind_code is kind:
-            return
+            return before
         # `at` may be read before the Session's lock was taken, or by another
         # process's clock than the one the Hold started by.
         at = max(at, standing.started_at)
@@ -66,6 +77,7 @@ def turn_hold(
     if kind is not None:
         db.add(Hold(session_id=session.id, kind_code=kind, started_at=at))
         db.flush()
+    return before
 
 
 def at_rest(

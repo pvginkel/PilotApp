@@ -42,6 +42,7 @@ from tests.services.chat_service.support import (
     STORE_REPO,
     WORDS,
     _badge,
+    _before_the_chat,
     _callbacks,
     _chat_rows,
     _closed,
@@ -541,6 +542,7 @@ class TestSendToTheOpenChat:
         item: Item,
     ) -> None:
         """The item it quotes rides before its words, as it stands now."""
+        _before_the_chat(session, item)
         _idle_chat(services, chats, session, fake, opened, person)
         words = f'<quoted_item id="{item.id}">Badge</quoted_item id="{item.id}"> Blue.'
 
@@ -568,6 +570,7 @@ class TestSendToTheOpenChat:
         """The item whose block it quotes rides before its words, the block
         named, as it stands now (V02)."""
         decision, block = _stock(session, container, opened, project_session)
+        _before_the_chat(session, decision)
         _idle_chat(services, chats, session, fake, opened, person)
         words = f"{_quoting('block', f'{decision.id}/D1')} Leek."
 
@@ -593,6 +596,7 @@ class TestSendToTheOpenChat:
         project_session: models.Session,
     ) -> None:
         decision, block = _stock(session, container, opened, project_session)
+        _before_the_chat(session, decision)
         _idle_chat(services, chats, session, fake, opened, person)
         words = f"{SOUP}/items/{decision.seq}-which-stock/blocks/D1-which-stock Leek."
 

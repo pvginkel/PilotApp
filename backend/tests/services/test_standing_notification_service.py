@@ -814,6 +814,7 @@ class TestMayStand:
                 kind_code=OverruleKind.RUN_OUT,
                 made_by_user_id=person.id,
                 made_at=received_at + timedelta(minutes=5),
+                took_hold_at=received_at + timedelta(minutes=5),
                 target=None,
             )
         )

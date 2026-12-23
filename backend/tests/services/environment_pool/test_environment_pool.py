@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.database import scoped_session
 from app.models import Project, User
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, SessionState
+from app.models.reference import EnvironmentUse, HoldKind, SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
 from app.services.controller_shapes import (
@@ -39,9 +39,11 @@ from tests.services.environment_pool.support import (
 from tests.support.environments import (
     DELETE_AFTER,
     ENV,
+    LETS_GO,
     NO_CLAIM,
     REPO,
     STOP_AFTER,
+    WAITS,
     agent_session,
     chat_run,
     claim_of,
@@ -49,6 +51,7 @@ from tests.support.environments import (
     environment_row,
     idle_pool_environment,
     invented_project,
+    new_work,
     pool_environment,
     registered_document,
     reported_environment,
@@ -66,7 +69,7 @@ class TestCreate:
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
     ) -> None:
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
 
         assert (created.status, created.name, created.repo, created.managed_by) == (
             "provisioning",
@@ -85,7 +88,7 @@ class TestCreate:
         fake_controller.add_environment("operators-env", name="camp")
         fake_controller.add_environment("second-env", name="Camp-2")
 
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
 
         assert created.name == "camp-3"
         assert fake_controller.calls == ["POST /environments"] * 3
@@ -97,7 +100,7 @@ class TestCreate:
     ) -> None:
         fake_controller.add_environment("operators-env", name="camp")
 
-        created = pool.create(REPO, None)
+        created = pool.create(REPO, None, uuid.uuid4())
 
         assert created.name is None
 
@@ -124,7 +127,7 @@ class TestCreate:
             fake_controller.not_whitelisted("example")
 
         with pytest.raises(ControllerProblem) as raised:
-            pool.create(repo, "camp")
+            pool.create(repo, "camp", uuid.uuid4())
 
         assert raised.value.problem_type is problem_type
         assert fake_controller.calls == ["POST /environments"]
@@ -140,7 +143,7 @@ class TestCreate:
         idle_pool_environment(session, fake_controller, "env-b", repo="example/Other")
         fake_controller.capped()
 
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
 
         assert created.name == "camp"
         assert fake_controller.environment("env-b").status == "stopped"
@@ -154,7 +157,7 @@ class TestRecordCreated:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
         before = datetime.now(UTC)
 
         pool.record_created(session, created, REPO)
@@ -182,7 +185,7 @@ class TestRecordCreated:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
 
         pool.record_created(session, created, REPO)
         session.rollback()
@@ -197,7 +200,7 @@ class TestStopUntaken:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
         pool.record_created(session, created, REPO)
 
         pool.stop_untaken(created.env_id)
@@ -217,7 +220,7 @@ class TestStopUntaken:
     ) -> None:
         # Review r1, F1: its claim has no pod, and no start waits there.
         service, pool = _services(container, supervise, stop_after=timedelta(0))
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
         pool.record_created(session, created, REPO)
         session.commit()
         fake_controller.outage()
@@ -239,7 +242,7 @@ class TestStopUntaken:
         session: Session,
         project: Project,
     ) -> None:
-        created = pool.create(REPO, "camp")
+        created = pool.create(REPO, "camp", uuid.uuid4())
         pool.record_created(session, created, REPO)
         agent_session(session, project, SessionState.STARTING, created.env_id)
 
@@ -249,6 +252,54 @@ class TestStopUntaken:
         assert fake_controller.calls == ["POST /environments"]
         row = environment_row(session, created.env_id)
         assert row is not None and row.server_started_at is not None
+
+    @pytest.mark.parametrize("kind", WAITS)
+    def test_one_a_new_work_item_waits_for_is_left_up_for_its_take(
+        self,
+        container: ServiceContainer,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        supervise: Supervise,
+        session: Session,
+        project: Project,
+        kind: HoldKind,
+    ) -> None:
+        created = pool.create(REPO, "camp", uuid.uuid4())
+        pool.record_created(session, created, REPO)
+        new_work(session, container, project, kind)
+
+        pool.stop_untaken(created.env_id)
+
+        assert fake_controller.calls == ["POST /environments"]
+        row = environment_row(session, created.env_id)
+        assert row is not None and row.server_started_at is not None
+        # Its claim stands for the shutdown timer, which arms it.
+        claim_stop(container, container.environment_service(), supervise).run(session)
+        row = environment_row(session, created.env_id)
+        assert row is not None and row.stop_due_at is not None
+        # Once it runs, the work item's start takes it.
+        row.last_state = "running"
+        session.flush()
+        assert _taken(pool, session) == created.env_id
+
+    @pytest.mark.parametrize("kind", LETS_GO)
+    def test_one_a_work_item_held_by_a_pause_or_a_halt_would_take_is_stopped(
+        self,
+        container: ServiceContainer,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        session: Session,
+        project: Project,
+        kind: HoldKind,
+    ) -> None:
+        created = pool.create(REPO, "camp", uuid.uuid4())
+        pool.record_created(session, created, REPO)
+        new_work(session, container, project, kind)
+
+        pool.stop_untaken(created.env_id)
+
+        assert fake_controller.environment(created.env_id).status == "stopped"
+        assert claim_of(environment_row(session, created.env_id)) == NO_CLAIM
 
 
 class TestTake:
@@ -296,6 +347,26 @@ class TestTake:
         pool_environment(session, "env-oldest", delete_due=now)
 
         assert _taken(pool, session) == "env-recent"
+
+    def test_one_that_runs_is_taken_before_one_freed_later_that_does_not(
+        self, pool: EnvironmentPool, session: Session
+    ) -> None:
+        # Its start reuses its place on the node (F171.1).
+        now = datetime.now(UTC)
+        for env_id, state, days in (
+            ("env-just-stopped", "stopped", 6),
+            ("env-running", "running", 2),
+            ("env-running-longer-free", "running", 1),
+        ):
+            pool_environment(
+                session,
+                env_id,
+                state=state,
+                claimed=state == "running",
+                delete_due=now + timedelta(days=days),
+            )
+
+        assert _taken(pool, session) == "env-running"
 
     def test_one_freed_since_the_last_tick_is_the_most_recently_freed(
         self, pool: EnvironmentPool, session: Session

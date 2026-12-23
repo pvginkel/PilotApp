@@ -9,6 +9,24 @@ design_philosophy = "docs/change-discipline.md"
 # rollout of pilot-dev and the checks against it, signed in as the test account.
 strategy = "docs/slice-test-plan.md"
 
+[phase_gate]
+# A phase's gate runs a selection of the two suites that take the test suite
+# lock, the backend's and Playwright's
+# (backend/tests/support/select_tests.py, frontend/tests/support/selected-tests.ts),
+# each on its whole suite's workers and so behind the lock too, and the full
+# suites run once a slice, at the sweep on the merged tree. So a red that a
+# selection missed shows first at the sweep. The run keeps the sweep's reds in
+# its state.json, as `selection_reds`, and such a red is an entry with a gate in
+# `gates` and a `rerun` that is not green. The operator reopens the choice where
+# more than one slice in three has one.
+selection = true
+
+[doc_gate]
+# The doc gate selects by the same statements, from what changed since each
+# suite's last full green. No sweep follows it, so what it misses shows first in
+# CI, where a red build deploys nothing.
+selection = true
+
 [doc_phase]
 plan = "docs/slice-doc-plan.md"
 
@@ -24,6 +42,16 @@ enabled = true
 # dev-holder note the driver writes beside it.
 [devlock]
 lease = "slices/.devlock.lock"
+# The driver takes a moved origin into the code repos, and runs the suites on the
+# result, before the test phase takes the lease and again while it waits for it.
+take_origin = true
+
+# The check is red on two heads, and on a revision id that two files carry, of
+# which alembic only warns: revisions are numbered by hand, so two slices that
+# each add the next one clash there.
+[migrations]
+paths = ["backend/alembic/versions/*.py"]
+check = """cexec modern-app sh -c 'cd backend && test "$(uv run python -W error::UserWarning -m alembic heads | wc -l)" -eq 1'"""
 
 # The OpenAPI cache is generated (scripts/regenerate-openapi.py), and the
 # frontend's is a symlink to the backend's: the dashboard's labeller counts
@@ -44,12 +72,3 @@ spec_paths = [
     "design/ui-conventions.md", "design/ui-conventions/**/*.md",
 ]
 qlty = true
-# Frozen migrations repeat each other on purpose (0028's downgrade recreates
-# 0017's table), and the plugin keeps qlty off them only through a
-# [migrations] table, which this project does not declare.
-allow = [
-    { identical = [
-        "backend/alembic/versions/0017_standing_notifications_and_alarms.py",
-        "backend/alembic/versions/0028_notifications_for_what_waits.py",
-    ] },
-]

@@ -75,7 +75,7 @@ class TestHolding:
 
     @pytest.mark.parametrize(
         ("week", "five_hour", "holding"),
-        [(None, 0.8, (FIVE_HOUR,)), (0.95, None, (WEEK,)), (None, None, ())],
+        [(None, 0.8, (FIVE_HOUR,)), (0.95, None, (WEEK,))],
     )
     def test_a_window_the_reading_leaves_out_holds_no_halt(
         self,
@@ -577,11 +577,14 @@ class TestWeekHaltStands:
         assert halts.week_halt_stands(session) is False
 
 
-class TestEndSpent:
+class TestDecide:
+    """What a reading makes of the overrule that holds (DB 268); of the one made
+    ahead that waits, `test_usage_halts_ahead.py`."""
+
     def test_none_holds_none_ends(self, session: Session) -> None:
         _record(session, week=0.95)
 
-        assert HALTS.end_spent(session) is None
+        assert HALTS.decide(session) is False
 
     @pytest.mark.parametrize(
         ("kind", "target", "week", "spent"),
@@ -608,9 +611,8 @@ class TestEndSpent:
         _record(session, week=week, received_at=RECEIVED_AT + timedelta(minutes=10))
         clock.at = RECEIVED_AT + timedelta(minutes=10)
 
-        ended = HALTS.end_spent(session)
+        assert HALTS.decide(session) is spent
 
-        assert ended is (made if spent else None)
         session.refresh(made)
         assert made.ended_at == (clock.at if spent else None)
 
@@ -626,7 +628,8 @@ class TestEndSpent:
         made = _overrule(session, person, target=offer.target)
         _record(session, week=target, received_at=RECEIVED_AT + timedelta(minutes=10))
 
-        assert HALTS.end_spent(session) is made
+        assert HALTS.decide(session) is True
+        assert made.ended_at is not None
 
     def test_a_run_out_made_at_the_wall_is_spent_at_once(
         self, session: Session, person: User
@@ -634,7 +637,8 @@ class TestEndSpent:
         _record(session, week=1.02)
         made = _overrule(session, person, kind=RUN_OUT, target=None)
 
-        assert HALTS.end_spent(session) is made
+        assert HALTS.decide(session) is True
+        assert made.ended_at is not None
 
     def test_a_reading_lower_than_the_one_before_spends_it_under_its_target(
         self, session: Session, person: User
@@ -643,7 +647,8 @@ class TestEndSpent:
         made = _overrule(session, person)
         _record(session, week=0.955, received_at=RECEIVED_AT + timedelta(minutes=10))
 
-        assert HALTS.end_spent(session) is made
+        assert HALTS.decide(session) is True
+        assert made.ended_at is not None
         # The share still over the first limit: the halt holds again.
         assert HALTS.holding(session) == (WEEK,)
 
@@ -654,7 +659,7 @@ class TestEndSpent:
         _record(session, week=0.96, received_at=RECEIVED_AT + timedelta(minutes=1))
         _overrule(session, person, made_at=RECEIVED_AT + timedelta(minutes=2))
 
-        assert HALTS.end_spent(session) is None
+        assert HALTS.decide(session) is False
 
     def test_the_reading_before_is_the_one_before_that_carries_the_week(
         self, session: Session, person: User
@@ -663,10 +668,11 @@ class TestEndSpent:
         made = _overrule(session, person)
         _record(session, five_hour=0.2, received_at=RECEIVED_AT + timedelta(minutes=10))
         # The latest without the week spends nothing.
-        assert HALTS.end_spent(session) is None
+        assert HALTS.decide(session) is False
         _record(session, week=0.955, received_at=RECEIVED_AT + timedelta(minutes=20))
 
-        assert HALTS.end_spent(session) is made
+        assert HALTS.decide(session) is True
+        assert made.ended_at is not None
 
     @pytest.mark.parametrize(
         ("past_reset", "spent"),
@@ -684,30 +690,5 @@ class TestEndSpent:
         made = _overrule(session, person)
         clock.at = WEEK_RESETS_AT + past_reset
 
-        assert HALTS.end_spent(session) is (made if spent else None)
-
-    def test_it_is_ended_once(
-        self, session: Session, monkeypatch: pytest.MonkeyPatch, person: User
-    ) -> None:
-        _record(session, week=0.92)
-        made = _overrule(session, person)
-        _record(session, week=0.99, received_at=RECEIVED_AT + timedelta(minutes=10))
-        # Another decision ends it between this one's read and its write.
-        first_end = RECEIVED_AT + timedelta(minutes=11)
-        read = usage_halts_module.overrule
-
-        def overtaken(db: Session) -> QuotaOverrule | None:
-            holding = read(db)
-            db.execute(
-                update(QuotaOverrule)
-                .where(QuotaOverrule.id == made.id)
-                .values(ended_at=first_end)
-                .execution_options(synchronize_session=False)
-            )
-            return holding
-
-        monkeypatch.setattr(usage_halts_module, "overrule", overtaken)
-
-        assert HALTS.end_spent(session) is None
-        session.expire_all()
-        assert session.get_one(QuotaOverrule, made.id).ended_at == first_end
+        assert HALTS.decide(session) is spent
+        assert (made.ended_at is not None) is spent

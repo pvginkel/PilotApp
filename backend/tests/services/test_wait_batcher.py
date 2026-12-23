@@ -581,7 +581,7 @@ def _waiting_on_a_lock(container: ServiceContainer) -> bool:
 
 
 class TestTwoBackends:
-    """During a roll two processes run the batcher at once (design 2 §8.1)."""
+    """Two processes may run the batcher at once (`docs/jobs.md`)."""
 
     def test_two_backends_place_one_run_per_batch(
         self,

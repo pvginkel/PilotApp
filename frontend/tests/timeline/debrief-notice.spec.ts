@@ -298,7 +298,7 @@ test.describe('The debrief’s notice', () => {
     await expect(item.notable.locator('li')).toHaveCount(2);
   });
 
-  test('is placed once the pass after the run’s turn has ended, never at the run’s done: the page shows it then, with no reload, the lines the pass wrote in it', async ({
+  test('is placed once the pass after the run’s turn has ended, never at the run’s done: the page shows it then, with no reload, the lines the pass wrote in it', { tag: '@core' }, async ({
     people,
     projects,
     controller,

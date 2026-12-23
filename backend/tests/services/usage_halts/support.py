@@ -60,13 +60,16 @@ def _record(
     received_at: datetime = RECEIVED_AT,
     week_resets_at: datetime = WEEK_RESETS_AT,
     five_hour_resets_at: datetime = FIVE_HOUR_RESETS_AT,
+    answer: dict[str, Any] | None = None,
 ) -> UsageReading:
     """A Usage Reading recorded at `received_at`, taken a minute before, with a
-    Window Share for each window given a share."""
+    Window Share for each window given a share, and the usage endpoint's
+    `answer`; with neither window, one recorded for its answer alone."""
     reading = UsageReading(
         taken_at=received_at - timedelta(minutes=1),
         received_at=received_at,
         stale=stale,
+        answer=answer,
     )
     db.add(reading)
     db.flush()
@@ -95,13 +98,16 @@ def _overrule(
     target: float | None = 0.98,
     made_at: datetime = RECEIVED_AT + timedelta(minutes=5),
     ended_at: datetime | None = None,
+    ahead: bool = False,
 ) -> QuotaOverrule:
     """A Quota Overrule `person` made at `made_at`, by default an allowance
-    holding, five minutes after the first reading's receipt."""
+    holding, five minutes after the first reading's receipt; with `ahead`, one
+    made ahead of its halt, which has not taken hold."""
     made = QuotaOverrule(
         kind_code=kind,
         made_by_user_id=person.id,
         made_at=made_at,
+        took_hold_at=None if ahead else made_at,
         target=target,
         ended_at=ended_at,
     )

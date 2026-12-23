@@ -30,7 +30,7 @@ test.describe("The notifications' offer", () => {
     expect(await browserPush.prompts()).toBe(0);
   });
 
-  test('Turn on asks the permission from its tap and writes the subscription; it never shows again', async ({ page, people, shell, profile, browserPush }) => {
+  test('Turn on asks the permission from its tap and writes the subscription; it never shows again', { tag: '@core' }, async ({ page, people, shell, profile, browserPush }) => {
     await browserPush.install();
     await people.signIn();
     await shell.open();

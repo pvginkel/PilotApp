@@ -8,7 +8,7 @@ type Act = 'join' | 'leave' | 'finish' | 'reopen' | 'take-over' | 'archive' | 'b
 type Ask = Exclude<Act, 'join' | 'leave'>;
 
 /**
- * A project's head (F2), auto pilot's switch, its dialog and its warning triangle (F4), the plan popover its
+ * A project's head (F2), auto pilot's switch, on a phone the menu's first row (F4.5), its dialog and its warning triangle (F4), the plan popover its
  * step button opens (F3), the plan's notes (F2.7), the members and the count they fold to in a
  * tight head (F2.5), the badge of the time its running work still takes (F156.8), the unattended flag's icon (F151.1), and the project's menu and the dialogs it opens (F2.4). On a phone the head is
  * one line, its donut alone standing for the step button (F2.8, F3.7).
@@ -24,8 +24,13 @@ export class ProjectHeadPage {
   readonly draft: Locator;
   readonly archived: Locator;
   readonly finished: Locator;
+  /** The head's switch, off a phone. */
   readonly autopilot: Locator;
+  /** The switch as the menu's row, on a phone (F4.5). */
+  readonly autopilotRow: Locator;
   readonly autopilotWarning: Locator;
+  /** The triangle's words, which a tap on it shows on a phone (F4.3). */
+  readonly autopilotWarningPopover: Locator;
   /** The unattended flag's icon (F151.1). */
   readonly unattended: Locator;
   /** The switch's question as it turns on while confirmations it would take are open (F4.2). */
@@ -46,6 +51,7 @@ export class ProjectHeadPage {
   readonly notes: Locator;
   readonly menuButton: Locator;
   readonly menu: Locator;
+  /** Every row of the menu, auto pilot's among them. */
   readonly menuItems: Locator;
 
   constructor(private readonly page: Page) {
@@ -59,7 +65,9 @@ export class ProjectHeadPage {
     this.archived = page.getByTestId('project.archived');
     this.finished = page.getByTestId('project.finished');
     this.autopilot = page.getByTestId('project.autopilot');
+    this.autopilotRow = page.getByTestId('project.menu.autopilot');
     this.autopilotWarning = page.getByTestId('project.autopilot.warning');
+    this.autopilotWarningPopover = page.getByTestId('project.autopilot.warning.popover');
     this.unattended = page.getByTestId('project.unattended');
     this.autopilotDialog = {
       root: page.getByTestId('project.autopilot-dialog'),
@@ -84,7 +92,7 @@ export class ProjectHeadPage {
     this.notes = page.getByTestId('project.notes');
     this.menuButton = page.getByTestId('project.menu.button');
     this.menu = page.getByTestId('project.menu');
-    this.menuItems = this.menu.getByRole('menuitem');
+    this.menuItems = this.menu.locator('[role="menuitem"], [role="menuitemcheckbox"]');
   }
 
   /** Opens a project at its own address, once its head is read. */
@@ -99,7 +107,7 @@ export class ProjectHeadPage {
     return this.root.locator('button, a.btn').evaluateAll((controls) => controls.map((control) => control.getAttribute('data-testid')));
   }
 
-  /** The plan popover's step titled `title`, with its link icon and Discuss, its notes icon and the notes it lists. */
+  /** The plan popover's step titled `title`, with its link icon and Discuss, the sticky note, a button as its whole row is, and the notes a press shows. */
   planStep(title: string): { root: Locator; link: Locator; discuss: Locator; notesButton: Locator; notes: Locator } {
     const root = this.planSteps.filter({ has: this.page.getByTestId('project.plan.step.title').getByText(title, { exact: true }) });
     return {

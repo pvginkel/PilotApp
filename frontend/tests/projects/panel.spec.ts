@@ -23,7 +23,7 @@ import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique, waitForUiState } from '../support/helpers';
 import { slowNetwork } from '../support/network';
-import { documentAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
+import { documentAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { isOnTop } from '../support/page-objects/panel-page';
 import { addressOf, attachmentAddress } from '../support/page-objects/timeline-page';
 import type { People } from '../support/people';
@@ -160,7 +160,7 @@ test.describe('The side panel on a wide window', () => {
     expect(panelHead.height).toBeCloseTo(head.height, 0);
   });
 
-  test('a row opens in its tab at its address, to the panel’s left; its tab’s cross and Close all close the tabs, Esc neither a tab nor the panel', async ({
+  test('a row opens in its tab at its address, to the panel’s left; its tab’s cross and Close all close the tabs, Esc neither a tab nor the panel', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -175,7 +175,7 @@ test.describe('The side panel on a wide window', () => {
 
     await panel.projectDocument.root.click();
     await expect(page).toHaveURL(projectDocumentAddress(p.id));
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
     const [sheet, side] = await Promise.all([overlay.root.boundingBox(), panel.root.boundingBox()]);
     expect(sheet!.x + sheet!.width).toBeCloseTo(side!.x, 0);
     expect(await isOnTop(panel.root)).toBe(true);
@@ -189,7 +189,7 @@ test.describe('The side panel on a wide window', () => {
     await expect(overlay.title).toHaveText('The map');
     await expect(overlay.attachment.text).toHaveText('North.');
     await docTabs.attachment(p.map).close.click();
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
     await expect(panel.root).toBeVisible();
 
     await panel.document(p.tent).root.click();

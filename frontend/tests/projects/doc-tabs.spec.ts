@@ -24,7 +24,7 @@ import type { Page } from '@playwright/test';
 import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
+import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { addressOf, attachmentAddress } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
@@ -434,18 +434,18 @@ test.describe('Documents in tabs', () => {
     await panel.handbook.root.click();
     await expect(page).toHaveURL(handbookAddress(id));
     await expect(docTabs.tab('handbook').title).toHaveText('How we camp');
-    await expect(overlay.role).toHaveText('Handbook');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.handbook);
 
     await expect(panel.journal.title).toHaveText('How the runs go');
     await panel.journal.root.click();
     await expect(page).toHaveURL(journalAddress(id));
     await expect(docTabs.tab('journal').title).toHaveText('How the runs go');
-    await expect(overlay.role).toHaveText('Journal');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.journal);
 
     await panel.projectDocument.root.click();
     await expect(page).toHaveURL(projectDocumentAddress(id));
     expect(await docTabs.keys()).toEqual(['handbook', 'journal', 'project-document']);
-    await expect(overlay.role).toHaveText('Project document');
+    await expect(overlay.icon).toHaveClass(PROJECT_DOCUMENT_ICONS.project);
   });
 
   test('the line scrolls where the tabs do not fit, the tab showing scrolled into it', async ({ people, projects, timeline, docTabs, panel }) => {

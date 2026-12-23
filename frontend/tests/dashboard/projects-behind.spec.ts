@@ -41,7 +41,7 @@ function projectReads(page: Page, project: string): () => string[] {
 const unfocus = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 test.describe('The Projects screen behind the dashboard', () => {
-  test('has nothing Esc closes while the dashboard shows, where the shell’s own keys still act; Esc closes it again once Projects shows', async ({
+  test('has nothing Esc closes while the dashboard shows, where the shell’s own keys still act; Esc closes it again once Projects shows', { tag: '@core' }, async ({
     page,
     people,
     projects,

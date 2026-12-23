@@ -502,7 +502,10 @@ class TestRun:
 
         _run(starts, run)
 
+        # Read once for whether it still takes a turn, once for whether it has
+        # had the brief.
         assert fake.calls[before:] == [
+            f"GET /environments/{env_id}/sessions/{name}",
             f"GET /environments/{env_id}/sessions/{name}",
             f"POST /environments/{env_id}/sessions/headless/{name}/messages",
         ]

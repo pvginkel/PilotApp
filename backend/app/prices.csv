@@ -31,6 +31,11 @@ claude-fable-5,cache_write_5m,,12.5,2025-01-01
 claude-fable-5,cache_write_1h,,20,2025-01-01
 claude-fable-5,cache_read,,1,2025-01-01
 claude-fable-5,output,,50,2025-01-01
+claude-opus-5-6,input,,4,2025-01-01
+claude-opus-5-6,cache_write_5m,,5,2025-01-01
+claude-opus-5-6,cache_write_1h,,8,2025-01-01
+claude-opus-5-6,cache_read,,0.2,2025-01-01
+claude-opus-5-6,output,,20,2025-01-01
 claude-opus-5-5,input,,4,2025-01-01
 claude-opus-5-5,cache_write_5m,,5,2025-01-01
 claude-opus-5-5,cache_write_1h,,8,2025-01-01
@@ -61,6 +66,11 @@ claude-opus-4-5,cache_write_5m,,6.25,2025-01-01
 claude-opus-4-5,cache_write_1h,,10,2025-01-01
 claude-opus-4-5,cache_read,,0.5,2025-01-01
 claude-opus-4-5,output,,25,2025-01-01
+claude-sonnet-5-6,input,,2,2025-01-01
+claude-sonnet-5-6,cache_write_5m,,2.5,2025-01-01
+claude-sonnet-5-6,cache_write_1h,,4,2025-01-01
+claude-sonnet-5-6,cache_read,,0.1,2025-01-01
+claude-sonnet-5-6,output,,10,2025-01-01
 claude-sonnet-5-5,input,,2,2025-01-01
 claude-sonnet-5-5,cache_write_5m,,2.5,2025-01-01
 claude-sonnet-5-5,cache_write_1h,,4,2025-01-01

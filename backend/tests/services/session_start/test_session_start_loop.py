@@ -406,8 +406,8 @@ class TestStartLoop:
         other: list[str] = []
 
         def another_process_creates_first() -> None:
-            # A roll's overlap (§8.1): its create and its row committed
-            # before this run's create is answered.
+            # Its create and its row committed before this run's create is
+            # answered (§8.1).
             other.append(_created_elsewhere(container, pool, run_id))
 
         committed_fake.during_provision = another_process_creates_first

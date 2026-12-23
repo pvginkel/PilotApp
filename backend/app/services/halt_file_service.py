@@ -29,9 +29,8 @@ the file is written again where it is wanted at every tick. A re-write's loop, i
 end, and its write are logged at DEBUG; the first write to land after a mark, every delete and
 every refusal stay at INFO (P-354). A write that
 failed after its mark lands at the next tick of whichever process runs, the
-write of a process that ended in its loop's backoff, or of a deploy roll's
-old pod, marked after the new pod's STARTUP, among them. They also find a
-work item whose start the gate let through before a halt or a pause it now
+write of a process that ended in its loop's backoff among them. They also find
+a work item whose start the gate let through before a halt or a pause it now
 runs under.
 """
 

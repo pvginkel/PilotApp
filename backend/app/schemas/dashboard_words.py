@@ -252,8 +252,9 @@ class ViewWordsResponseSchema(BaseModel):
     )
     markers: list[MarkerWordsSchema] | None = Field(
         description=(
-            "A series' markers within the span of its axis, the earliest first; "
-            "null where the view draws none"
+            "A series' markers within the span of its axis, of the kinds the "
+            "state's `mk` names, every kind where it has none, the earliest "
+            "first; null where the view draws none, as with `mk=none`"
         )
     )
     notes: list[str] = Field(

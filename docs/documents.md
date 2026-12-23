@@ -86,7 +86,9 @@ debrief ([`work.md`](work.md)). Its head holds the titles and, once what it
 shows is read, its buttons: Pilot's job on it and its Undo where it has them, then the link icon
 and Discuss, the pair, always shown, copying its link and quoting it
 ([`permalinks.md`](permalinks.md#the-link-icon-and-every-copy), [`chats.md`](chats.md)). The head stands at its top however tall it is, its buttons level with
-the title's first line, the title at weight 600. Under it stand the strip where what it shows has
+the title's first line, the title at weight 600. A document's head and the project's own documents'
+is three lines ([below](#a-document)); every other head is its title on one line and a line under
+it. Under the head stand the strip where what it shows has
 one (below), the body and the foot. Its body keeps its scroll while what it shows is read again.
 Where a read fails, its body reads "The document did not load." A document's address, a card's
 block's, the handbook's, the journal's and the project document's read what they open before the router swaps
@@ -154,16 +156,26 @@ the head, the tab and the tabs under it take none.
 
 At a document's address (`DocumentOverlay`, read by `useItemDocument`):
 
-- **The head**: the title, and under it the project's name, the step in the page's face at the
-  head's small size (D198), at most two lines, ellipsized, its whole title its tooltip (D183), the segment bar, *Done* or *Unsent*, and *Edited
-  <time>*, a pencil in place of its word at 600px and below
-  ([`timeline.md`](timeline.md)); then Pilot's job on the item, the read's `job`, in the form the
-  timeline draws it ([`work.md`](work.md)), the item's Undo while `done.undo` holds, and a copy
-  button, "Copy the document’s text", which copies the read's `text` and stands where it is not
-  null (`CopyButton`, [`ui.md`](ui.md)), before the link icon and Discuss. On a phone a job queued, running, failed or stopped takes a row under the head's top line.
-  Its last line, across its width under the segment bar, is Pilot's alert for what the document's
-  Send starts, while the document is the person's, closed on a phone each time the document opens
-  ([`timeline.md`](timeline.md#pilots-note-on-an-ask)); on a phone under the job's row.
+- **The head** is three lines (`.doc-head`), a line with nothing on it left out:
+  1. the title, at most two lines, ellipsized, its whole words its tooltip, and the head's buttons
+     level with its first line, on a phone with the arrow back's middle: Pilot's job on the item,
+     the read's `job`, in the form the timeline draws it ([`work.md`](work.md)), the item's Undo
+     while `done.undo` holds, and a copy button, "Copy the document’s text", which copies the read's
+     `text` and stands where it is not null (`CopyButton`, [`ui.md`](ui.md)), before the link icon
+     and Discuss;
+  2. the plan step, in the page's face at the small size, muted (D198), at most two lines,
+     ellipsized, its whole title its tooltip (D183);
+  3. the segment bar, then the status, *Done* or *Unsent*, and *Edited <time>*, a pencil in place of
+     its word at 600px and below ([`timeline.md`](timeline.md)). The status stays whole, and wraps
+     under a bar that leaves it no room; a bar alone still too wide shrinks its segments to fit.
+
+  The second and third lines run under the buttons, from the title's left edge to the head's right.
+  Off a phone the job stands on the first line, the title giving way to it down to its least width
+  before the job's own words are cut; on a phone a job queued, running, failed or stopped takes a
+  row of its own under the three lines. The head's last line, across its width, on a phone under the
+  job's row, is Pilot's alert for what the document's Send starts, while the document is the
+  person's, closed on a phone each time the document opens
+  ([`timeline.md`](timeline.md#pilots-note-on-an-ask)).
 - **The body**: the summary as its lead, Pilot's note on the document as a whole under it
   ([`timeline.md`](timeline.md#pilots-note-on-an-ask)), the attachments, then Pilot's questions to the writer
   (below), then the text as an inline document draws it, every block answered in place, every
@@ -271,10 +283,10 @@ An attachment its item does not carry reads "The document did not load."
 The Documents tab's first row opens the project document, its second the handbook and its third
 the journal (below), each as a tab of its own, on a phone a view (`HandbookOverlay`,
 `JournalOverlay`, `ProjectDocumentOverlay`, read by `useHandbook`, `useJournal` and
-`useProjectDraft`). Each is read only, with no foot. Its head is the icon, the journal's lucide's
-`BookText`, and the text's title, else "Handbook", "Journal" or "Project document", over
-"<project> · Handbook", "<project> · Journal" or "<project> · Project document", and the link
-icon and Discuss, putting its link, `…/handbook`, `…/journal` or `…/project` ([`chats.md`](chats.md)); its body is its prose as Markdown and its asks, in their order, or
+`useProjectDraft`). Each is read only, with no foot. Its head is the title line of a document's head
+alone (D392): the icon its tab has, the journal's lucide's `BookText`, which tells the three apart,
+and the text's title, else "Handbook", "Journal" or "Project document", with the link icon and
+Discuss, putting its link, `…/handbook`, `…/journal` or `…/project` ([`chats.md`](chats.md)); its body is its prose as Markdown and its asks, in their order, or
 *Empty* while it has nothing past its title, then Pilot's dots while a turn saves it. A fenced ask
 in any of them has no item to answer it, so it reads only (D072), drawn as the timeline draws a settled
 ask (`DocumentBlock`, `components/timeline/block.tsx`). An answered ask is closed, with its answer,
@@ -333,11 +345,12 @@ and a draft alike, or moved 16px by an arrow key while the divider has the focus
 panel, in pixels, 420 until dragged, and one for every draft's, as a share of the window, half until
 dragged, so that it stays half on another screen; dragging one leaves the other (`panelWidths`,
 D148). Whatever is kept, the panel stands at least 320px wide and leaves at least 440px to its left,
-for the timeline's column, a draft's chat or the tab showing; a width held in for want of room stays
-kept as it was. The divider sets `--panel` on the project's page (`.project`), which the panel's
+for the timeline's column, a draft's chat or the tab showing, wherever the page holds both; on a
+page under 760px wide, as the narrow width's is from 744px, it stands at its 320px and leaves the
+rest, its widest never under its least. A width held in for want of room stays kept as it was. The divider sets `--panel` on the project's page (`.project`), which the panel's
 width reads.
 
-**A phone**, 900px and below, has no panel beside the timeline: its Chat, Documents and Draft
+**A phone** ([`ui.md`](ui.md#the-shell)) has no panel beside the timeline: its Chat, Documents and Draft
 tabs are among the tabs at the bottom, each between the head and the tabs, drawn without the panel's head
 (`PhonePanel`), and neither the tab kept per project nor the width is read or written there
 ([`projects.md`](projects.md)).
@@ -363,7 +376,8 @@ environment in the draft reads as plain words.
 ### The Documents tab
 
 `documents-tab.tsx`, from the project's timeline and its project document, read as one
-(`usePanelDocuments`):
+(`usePanelDocuments`), under the find field at its top, "Find a document" (`panel.documents.find`,
+[`ui.md`](ui.md#the-shared-pieces)):
 
 - **The project document** first: its title, the text's, else, and until it is read, "Project
   document", over "Project document".
@@ -385,10 +399,21 @@ two headings stand with nothing under them, and while either's latest read faile
 did not load." stands in their place, under the journal's row. The tab's count is the
 attachments and the documents, the project document left out, and stands only once both are read.
 
+**The find field** filters every row as it is typed, case-blind, on its title and the line under
+it, the stamp left out: the project document, the handbook and the journal on their title and
+their kind; a batch of one on its title and its item's; a file of a batch on its title and its file
+name, or on its folder's row, whose title and item find the whole batch, a batch found by some of
+its files keeping its folder's row with those files alone under it; a document on its title and its
+state. While it has text a list with no match goes, its heading with it, and where nothing in the
+tab matches, "No document matches “<text>”" (`panel.documents.none`); Esc clears it. The lists
+drawn again as they are read leave the field as it stands, its focus and its caret kept.
+
 A draft's Documents tab lists the attachments alone, what Pilot attached so far in its definition
 chat, hung on nothing (`unhung_attachments`, [`timeline.md`](timeline.md)), a row's line its stamp:
 its project document is its Draft tab, and it has no timeline. With none: "None yet. Pilot attaches
-here what you point it at in the chat: a card, a handover, a design."
+here what you point it at in the chat: a card, a handover, a design." A draft's tab has the find
+field too, and so has a new project's before its draft exists, so that the tab's top stays put
+across the first message.
 
 ## Addresses
 
@@ -435,8 +460,8 @@ The reads are pinned in `TestItemDocument`, `TestProjectDocument` and `TestPilot
 (`tests/api/items/test_items_answers.py`) and `TestGetProjectDocuments` (`tests/api/projects/test_projects_documents.py`); the store
 and the stream in `tests/engine/test_attachments.py`, `tests/services/test_attachment_service.py`
 and `tests/api/test_attachments.py`; a draft's answers in `tests/services/test_draft_service.py`.
-The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `attachments.spec.ts` and
-`project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
+The browser suites are `frontend/tests/timeline/overlay.spec.ts`, `document-head.spec.ts` (a
+document's head at both widths), `attachments.spec.ts` and `project-documents.spec.ts`, and `tests/projects/doc-tabs.spec.ts` (the tab line, its addresses and
 what the browser keeps of it), `panel.spec.ts` (its width among the rest), `draft-panel.spec.ts`
 and, for the views on a phone, `phone-views.spec.ts`; a document's tab that waits for its document
 in `tests/shell/screen-switch.spec.ts`.
@@ -458,7 +483,8 @@ question, `overlay.cancel-ask`, read through `askOf`), pinned in `tests/work/reg
 `docTabs` fixture
 (`doc-tabs-page.ts`) the tab line (`first`, `document(id)`, `attachment(id)`, `tab(key)`, `closeAll`,
 `keys()`), a spec closing a document's tab by `docTabs.document(id).close`; the `panel` fixture
-(`panel-page.ts`) reads the panel, its Documents tab with the handbook's and the journal's rows
+(`panel-page.ts`) reads the panel, its Documents tab with its find field and its line (`find`,
+`none`, pinned in `tests/projects/documents-find.spec.ts`) and the handbook's and the journal's rows
 (`handbook`, `journal`), a draft's
 Draft tab (`draft`, `draftBlock(id)`) and the divider (`divider`, `drag(by, along?)`, `width()`),
 and the `chat` fixture its Chat tab ([`chats.md`](chats.md)). On the default 1280px viewport the

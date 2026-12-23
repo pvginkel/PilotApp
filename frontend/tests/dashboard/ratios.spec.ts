@@ -46,7 +46,7 @@ const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/dashboard/custom-ratios');
 
 test.describe('A custom ratio', () => {
-  test('is made by New ratio… in + Measure, of two figures and the format picked, for everyone, and joins the view’s columns, the entry in place; a threshold on it is on the By’s rows', async ({
+  test('is made by New ratio… in + Measure, of two figures and the format picked, for everyone, and joins the view’s columns, the entry in place; a threshold on it is on the By’s rows', { tag: '@core' }, async ({
     page,
     people,
     projects,

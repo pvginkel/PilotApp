@@ -44,11 +44,13 @@ Resume. On a phone the label stays beside the donut. The donut and the label's c
 the button's middle, as the head's step button's do, a top margin on its donut under
 `.progress-anchor` setting the button's baseline.
 
-**Its popover**, "Progress", lists the steps in order, a done one ticked and every active one
-highlighted, under the heading "Progress · N of M done", with no notes; a step's why stands under
-its label, on a line of its own close under it, a size down and muted, in the text's weight under
-a step in progress too, and wraps where it is long, a long path in it breaking anywhere, nothing cutting it. Only the popover shows the
-why: the button, its tooltip and the tile's line never do. It opens with its first
+**Its popover**, "Progress", lists the steps in order, a done one ticked and every active one in
+the plan popover's look of a step in progress, its mark half-filled and its label in the text's
+colour ([`ui.md`](ui.md#the-shared-pieces)), under the heading "Progress · N of M done", with no
+notes. It is 320px wide, less where a phone's card holds no more, each step 4px above and below: the
+plan popover's wider size is that popover's alone (D391). A step's why stands under its label, on a
+line of its own close under it, a size down and muted, and wraps where it is long, a long path in it
+breaking anywhere, nothing cutting it. Only the popover shows the why: the button, its tooltip and the tile's line never do. It opens with its first
 active step, or with none its first not started, at the middle of the list's box, as the plan
 popover does ([`ui.md`](ui.md)). It follows the list live, opens from the button's left edge,
 within the card's margins on a phone, and opens above the button where it does not fit below in
@@ -61,7 +63,7 @@ A running work item shows how long it still takes, so that when the work ends sh
 asking, and on hover or press the figures behind it. The server estimates it from the list as it
 stands and the Step Timings of its steps' kinds, which a run's finished steps and the seed leave
 ([`mcp.md`](mcp.md)), at every read, and stores none (`work_estimates`,
-`backend/app/services/step_estimate.py`). It reads no step's label, matches a step's code only to
+`backend/app/services/step_estimate.py`). It reads a step's label only to name its row of the figures, matches a step's code only to
 its own on the run's other work items' lists, and orders no kinds: a kind is the run's, read as
 given.
 
@@ -157,9 +159,9 @@ normal, and this is slow". The server computes them with the estimate, at every 
 none (`StepFigures` and `RunFigures`, `step_estimate.py`); the page computes nothing of them, and
 no tool of Pilot's MCP server hands them back.
 
-- **A running step's row**, by its kind as published, several running steps a row each in the
-  list's order (`step_figures`, `{kind, so_far_minutes, normal_minutes, slow_minutes,
-  longest_minutes, timings}`): so far its time run, as the time left counts it; normal the median
+- **A running step's row**, several running steps a row each in the list's order
+  (`step_figures`, `{kind, label, so_far_minutes, normal_minutes, slow_minutes, longest_minutes,
+  timings}`, `label` the step's words on the tile, as the progress button lists it): so far its time run, as the time left counts it; normal the median
   of the timings it is read against, its 60 as they stood when it began; slow their 90th
   percentile, within their range; and their longest, past which the step has outrun its kind and
   the badge turns red, `timings` how many it read, fewer than 60 while those they are drawn from
@@ -186,8 +188,9 @@ hour and to the nearest five minutes from one, not by the badge's rounding; the 
 
 **Opened** (`EtaBadge`, [`ui.md`](ui.md)), the badge's pop has on the alert its sentence first;
 else, in a project's head, the work item's title ([`projects.md`](projects.md)), and on the work
-item nothing; then the table, the run's row last as *The run*; then, muted, a line under it per
-running step's row, "Red past 52 min: no code-writer step of the last 60 ran longer."
+item nothing; then the table, naming no kind: the running step's row *This step*, or where the
+server gives several, each by its label, and the run's row last as *The run*; then, muted, a line
+under it per running step's row, "Red past 52 min: none of the last 60 such steps ran longer."
 (`estimateRedLine()`). A badge with no row and no alert opens nothing; an alert with no row opens
 its sentence alone.
 

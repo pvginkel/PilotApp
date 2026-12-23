@@ -3,6 +3,7 @@
 import json
 import threading
 import time
+import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -41,6 +42,7 @@ from tests.support.fake_controller import (
     ServedFakeController,
     raw_turn,
 )
+from tests.support.usage_answers import usage_answer
 
 
 class TestControllerClient:
@@ -538,6 +540,7 @@ class TestControllerClient:
             five_hour_resets_at=datetime(2026, 10, 26, 21, tzinfo=UTC),
             seven_day_resets_at=datetime(2026, 10, 29, 10, tzinfo=UTC),
             taken_at=datetime(2026, 10, 26, 19, 51, 20, tzinfo=UTC),
+            answer=usage_answer(102),
         )
 
         with controller_client.open_fleet_stream() as stream:
@@ -561,12 +564,13 @@ class TestControllerClient:
                         resets_at=datetime(2026, 10, 29, 10, tzinfo=UTC),
                     ),
                 ],
+                answer=usage_answer(102),
             )
         )
         assert sessions == SessionsFrame(ENV, ())
         assert "GET /usage" not in fake_controller.calls
 
-    def test_the_fleet_stream_carries_each_change_of_the_usage_reading(
+    def test_the_fleet_stream_carries_the_usage_reading_of_each_poll(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with controller_client.open_fleet_stream() as stream:
@@ -576,6 +580,8 @@ class TestControllerClient:
             fresh = next(frames)
             fake_controller.usage_stale("rate-limited")
             stale = next(frames)
+            fake_controller.usage_stale("rate-limited")
+            again = next(frames)
 
         assert seed == UsageFrame(
             ControllerUsageReading(
@@ -590,6 +596,51 @@ class TestControllerClient:
         )
         assert stale.reading.taken_at == fresh.reading.taken_at
         assert stale.reading.windows == fresh.reading.windows
+        assert again == stale
+
+    def test_a_usage_frame_without_the_answer_reads_as_none_came(
+        self, health_service: HealthService
+    ) -> None:
+        """A controller from before it sent one."""
+        body = [
+            b'event: usage\ndata: {"takenAt":null,"stale":true,'
+            b'"staleReason":"no-reading-yet","windows":[]}\n\n'
+        ]
+        with _scripted("200 OK", [("Content-Type", "text/event-stream")], body) as url:
+            client = ControllerClient(url, "t", health_service, ControllerOutage())
+            with client.open_fleet_stream() as stream:
+                usage = next(iter(stream))
+
+        assert isinstance(usage, UsageFrame)
+        assert usage.reading.answer is None
+
+    @pytest.mark.parametrize(
+        "other",
+        [{}, {"stale": False, "answer": ["Heron 12.75"]}],
+        ids=["a field missing", "the answer no object"],
+    )
+    def test_the_error_of_a_usage_frame_that_does_not_parse_shows_nothing_of_it(
+        self, health_service: HealthService, other: dict[str, object]
+    ) -> None:
+        """The answer holds what the subscription spends, and the fleet
+        consumer's loop logs the error."""
+        reading: dict[str, object] = {
+            "takenAt": "2026-10-26T19:00:00Z",
+            "staleReason": None,
+            "windows": [],
+            "answer": {"spent": "Heron 12.75"},
+            **other,
+        }
+        body = [b"event: usage\ndata: " + json.dumps(reading).encode() + b"\n\n"]
+        with _scripted("200 OK", [("Content-Type", "text/event-stream")], body) as url:
+            client = ControllerClient(url, "t", health_service, ControllerOutage())
+            with client.open_fleet_stream() as stream:
+                with pytest.raises(ExternalServiceException) as caught:
+                    next(iter(stream))
+
+        logged = "".join(traceback.format_exception(caught.value))
+        assert "the controller's answer does not parse" in logged
+        assert "12.75" not in logged
 
     def test_a_usage_frame_reads_a_stale_reason_and_a_window_pilot_does_not_know(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient

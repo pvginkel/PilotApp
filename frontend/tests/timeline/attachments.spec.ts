@@ -3,7 +3,8 @@
  * carries one — a one-ask item, a notice, the opening, an inline document, a confirmation's card,
  * a document's card — and in an opened document's body; a done line's indicator, a document icon
  * for the one and a documents icon opening a menu of several (F13.6). Each opens as a tab of its
- * own (F28.5), "Attachment of “<item>”" under its title, the document it hangs on a link there;
+ * own (F28.5), "Attachment of “<item>”" under its title, one line however long, the document it
+ * hangs on a link there;
  * by its type a Markdown file read only, its fenced asks plain code,
  * an image inline, an SVG as an image that runs no script, plain text in a monospace block, and
  * anything else its title and size with Download, streamed.
@@ -89,7 +90,7 @@ test.describe('Attachments', () => {
     await expect(timeline.item(bare).attachments).toHaveCount(0);
   });
 
-  test('open from the timeline in a tab of their own, “Attachment of” an item that is no document with no link; a Markdown file read only, its front matter left out, its fenced ask plain code; closing returns to the project', async ({
+  test('open from the timeline in a tab of their own, “Attachment of” an item that is no document with no link; a Markdown file read only, its front matter left out, its fenced ask plain code; closing returns to the project', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -296,6 +297,41 @@ test.describe('Attachments', () => {
     await expect(overlay.documentLink).toHaveCount(0);
   });
 });
+
+for (const { where, phone } of [
+  { where: 'An attachment’s head in its tab', phone: false },
+  { where: 'An attachment’s head on a phone, in its view', phone: true },
+]) {
+  test.describe(where, () => {
+    test.use(phone ? { viewport: { width: 390, height: 844 } } : {});
+
+    test('is its title on one line, a long one cut with an ellipsis, over what it hangs on: never a document’s, whose title takes two', async ({
+      page,
+      people,
+      projects,
+      overlay,
+    }) => {
+      const title = `Survey notes ${WORDS(25)}`;
+      const me = await people.signIn();
+      const id = await projects.makeWithSession({ name: makeUnique('Attached'), members: [me.handle!] });
+      const trip = await projects.place(id, { kind: 'document', title: 'The trip', text: LONG });
+      const [long] = await projects.attach(trip, [file(title)]);
+      await page.goto(documentAttachmentAddress(id, trip, long));
+
+      await expect(overlay.title).toHaveText(title);
+      await expect(overlay.title).toHaveAttribute('title', title);
+      await expect(overlay.title).toHaveCSS('text-overflow', 'ellipsis');
+      const [lines, cut] = await overlay.title.evaluate((shown) => [
+        Math.round(shown.clientHeight / parseFloat(getComputedStyle(shown).lineHeight)),
+        shown.scrollWidth > shown.clientWidth,
+      ]);
+      expect([lines, cut]).toEqual([1, true]);
+      await expect(overlay.sub).toHaveText('Attachment of “The trip”');
+      const [first, second] = [(await overlay.title.boundingBox())!, (await overlay.sub.boundingBox())!];
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+    });
+  });
+}
 
 test.describe('Attachments on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });

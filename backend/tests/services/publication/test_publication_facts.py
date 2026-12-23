@@ -342,8 +342,8 @@ class TestPublished:
             select(Model.code, Model.priced_as_code)
             .where(Model.code.in_(["claude-opus-9", OPUS]))
             .order_by(Model.code)
-        ).all() == [(OPUS, None), ("claude-opus-9", "claude-opus-5-5")]
-        # At claude-opus-5-5's rates: $4 and $20 a million.
+        ).all() == [(OPUS, None), ("claude-opus-9", "claude-opus-5-6")]
+        # At claude-opus-5-6's rates: $4 and $20 a million.
         assert session.scalars(select(Call.cost)).all() == [Decimal("6")]
 
     def test_a_model_asked_for_and_first_met_is_priced_as_its_familys_newest(
@@ -353,7 +353,7 @@ class TestPublished:
 
         assert session.scalars(
             select(Model.priced_as_code).where(Model.code == SONNET)
-        ).all() == ["claude-sonnet-5-5"]
+        ).all() == ["claude-sonnet-5-6"]
 
     def test_a_call_of_a_model_no_price_covers_has_no_cost(
         self, session: DbSession, publications: PublicationService

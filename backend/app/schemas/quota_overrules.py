@@ -1,5 +1,5 @@
-"""Schemas for a person's overrule of the week's usage halt (F135.2; DB Quota
-Overrule)."""
+"""Schemas for a person's overrule of the week's usage halt, made while it holds
+or ahead of it (F135.2, F135.11; DB Quota Overrule)."""
 
 from datetime import datetime
 
@@ -17,8 +17,21 @@ class QuotaOverruleRequestSchema(BaseModel):
             "the allowance and at most the second limit, offered under the "
             "second limit; `run_out`, the target the wall, offered at or over "
             "it and under the wall, where none is offered. It must be the one "
-            "the week's halt offers (`offer`)"
+            "the week's halt offers (`offer`), or, made ahead, one the next "
+            "halt would take: run-out at any, the allowance under the second "
+            "limit"
         )
+    )
+    ahead_of: float | None = Field(
+        default=None,
+        description=(
+            "Made ahead, a pre-approval: the halt it is for, by the week's share "
+            "that halt would come at, the first limit or, while an allowance "
+            "holds, its target. It must be the next halt; an allowance's target "
+            "is this share plus the allowance, at most the second limit. Left "
+            "out for the halt that holds now"
+        ),
+        examples=[0.9],
     )
 
 

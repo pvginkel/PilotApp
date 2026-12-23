@@ -289,7 +289,7 @@ timeline's place ([`chats.md`](chats.md)).
   project's box stands at the timeline's foot, after the last item and before the Finished divider
   (`ReadyBox`, `components/shared/ready-box.tsx`): a border, as wide as what it holds and centred,
   round Resume, a small primary button with Lucide's play, and the muted line "The project is set up
-  and ready to start."; above 900px the button left of the line, at 900px and below above it. It is
+  and ready to start."; off a phone the button left of the line, on a phone above it. It is
   stuck 12px above the timeline's foot, lifted by a shadow over what scrolls under it, and stands at
   the timeline's end once scrolled there, on a phone as off it. Resume makes the `resumed`
   transition, by the person, as the status icon's does, and the read after it names no setup, so
@@ -300,7 +300,8 @@ timeline's place ([`chats.md`](chats.md)).
   words verbatim and whole, and its attachments under them. It has no head, never folds and is
   never done.
 - **An open item** (`item.tsx`) is its head, its title (`title`, else `file_name`), its text and
-  its attachments; a document and a review draw as [below](#documents-and-reviews). The head
+  its attachments. The title (`.item-title`) is one line on every kind and on a phone, never
+  wrapping, cut with an ellipsis, the whole title its tooltip, a conversation's box's too; a document and a review draw as [below](#documents-and-reviews). The head
   (`item-head.tsx`) is the kind's icon and label (`kinds.ts`; a confirmation's is "Confirm", a
   document's "Document · N" with its most common block's icon, a debrief's notice's the Debrief's
   notebook and "Notice"), the time, the full stamp as its
@@ -355,7 +356,7 @@ timeline's place ([`chats.md`](chats.md)).
   "Researching" or "Waiting on your answer". It goes to `work`'s address, "Go to the work item:
   <title>" its tooltip, or while `pre_ruling` to the pass's session log, "Open the session log of
   Pilot’s job: <title>"; while `work` is null its words stand still, "Pilot is working on this: it
-  comes to you once Pilot is done". At 900px and below it takes a row of its own under the title.
+  comes to you once Pilot is done". On a phone it takes a row of its own under the title.
   The line takes no answer and is not open: it is neither tinted urgent nor a concept, "N open
   above" leaves it out, and no urgent banner stands for it until Pilot's work ends. No job's button stands beside what Pilot
   does: the pass's job shows in the opened document's head ([`documents.md`](documents.md)).
@@ -410,8 +411,8 @@ timeline's place ([`chats.md`](chats.md)).
 - **The auto pilot mark** (`autopilot-mark.tsx`) stands on an open confirmation the switch would
   answer while the project's auto pilot is off: its reason does not ask under auto pilot
   (`because.asks_under_autopilot` false), it is unanswered and its item open (`may-take.ts`). It is
-  Pilot's mark with a filled bolt cut out at its foot, bare, in the time's grey, at a kind icon's
-  size, its hover "Auto pilot will handle this for you": after the time in a confirmation card's
+  Pilot's mark with a filled bolt cut out at its foot (`AutopilotIcon`, [`ui.md`](ui.md)), bare, in
+  the time's grey, at a kind icon's size, its hover "Auto pilot will handle this for you": after the time in a confirmation card's
   head, and beside the kind in a confirmation block's head, inline and opened. A document's
   card carries it as a chip last among its counts, "N auto pilot may take", hovering "Auto pilot
   will handle these for you" (or "this" for one). It goes once the block is answered or auto pilot
@@ -440,7 +441,10 @@ timeline's place ([`chats.md`](chats.md)).
   and a work item stopped or failed, until it is retried and not while its nudge is owed. An item of any kind, a done line or a wait included,
   counts too while the job it shows is failed or stopped with its Retry offered (`offersRetry`),
   as the badge counts it. Work that runs, starts, is held or is idle, and a done line or a wait with
-  no Retry on it never count. Its click scrolls the nearest of them to the top. The chip counts
+  no Retry on it never count. Its click scrolls the nearest of them to the top. While the project's
+  badge is a ring, the only item it counts folded ([`projects.md`](projects.md#the-project-list)),
+  the chip is a plain button in the muted colour (`useBadgeRing()`, `data-muted`), whatever it
+  counts besides. The chip counts
   what anyone could act on; the project's badge, its status and the notifications count what waits
   on the person ([`projects.md`](projects.md), [`notifications.md`](notifications.md)).
 
@@ -467,8 +471,8 @@ answer moves the count, so a document stays as it stands while it is answered.
   ([`documents.md`](documents.md)); none of the text shows on the card. Reviewed (`POST reviewed`)
   makes the review a done line.
 - **A registered document with no text** after a failed read is a review's card titled by its
-  file's name, with no "N min read", a warning chip beside the name, *Did not load*, and its
-  Reviewed, which closes it ([`round-trip.md`](round-trip.md)). Awaiting its read, it is Pilot's
+  file's name, with no "N min read", a warning chip beside the name, *Did not load*, which stays in
+  the title's line, a long name cut before it, and its Reviewed, which closes it ([`round-trip.md`](round-trip.md)). Awaiting its read, it is Pilot's
   line (above). Its text, once read, gives it its title and its blocks live, on a review's card as
   any other.
 - **The segment bar**: a segment per block, filled once the block is answered, a claim only once
@@ -497,7 +501,8 @@ answer "Agree: <proposal>" and a confirmation's "Yes: <proposal>", whose Confirm
 answering each block with its recommendation. An action's Done keeps its name, and a one-ask item,
 its answer being its done, has neither.
 
-***Edited <time>*** (D032), Pilot's mark and the clock in a document's head, says that Pilot changed
+***Edited <time>*** (D032), Pilot's mark and the clock in a document's head, on the timeline and,
+beside its status, opened ([`documents.md`](documents.md#a-document)), says that Pilot changed
 the document in a turn after the first text it was shown with (`edited_at`). No read is recorded:
 the label means changed since first shown, not since you read it.
 
@@ -816,7 +821,7 @@ notification's tap among them, its entry lies on the home's, so that Back shows 
 ([`projects.md`](projects.md)). A block's address waits for the read of its
 item: where the block's document is a card it opens the document at the block, a view over the
 Timeline, as at every width, and otherwise the Timeline goes to the block. There an open item's
-option rows are at least 48px high, a thumb's height (`.feed .option`, at 900px and below), and
+option rows are at least 48px high, a thumb's height (`.feed .option`, on a phone), and
 Other's console keeps above the keyboard (above).
 
 **On a narrow window.** At 600px and below a block's head wraps, and Answered shows its icon
@@ -837,7 +842,7 @@ The engine's side is pinned in `backend/tests/engine/`, the read in
 writes and the event in `tests/api/items/`, `tests/services/item_service/` and
 `tests/services/test_project_event_service.py`. The browser suites are `frontend/tests/timeline/`,
 with `tests/projects/badge.spec.ts`; `document.spec.ts`, `card.spec.ts` and `settled.spec.ts` pin
-the documents, `fold.spec.ts` the fold, `decision.spec.ts`'s "A one-ask item’s Send" a choice and
+the documents, `fold.spec.ts` the fold, `item-title.spec.ts` every kind's title on one line, `decision.spec.ts`'s "A one-ask item’s Send" a choice and
 its Send, `busy-press.spec.ts` a busy button and `starts-work.spec.ts` the mark of a button that
 starts work ([`ui.md`](ui.md)), `confirmation.spec.ts` a confirmation's marks,
 `tests/work/claimed.spec.ts` and `tests/chat/cancel-ask.spec.ts` the cancelled mark, `phone-items.spec.ts` an item's address, a done line and every kind's head on a phone, `addresses.spec.ts` where a jump lands, and

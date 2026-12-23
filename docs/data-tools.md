@@ -107,9 +107,10 @@ view read and the answer choosing what it tells. A state with faults is the engi
 - `color`: its dimension, the measure its amounts are of, its five largest values, each a token, a
   label and an amount, and `more`, how many it holds besides; the lanes' the one their runs are
   drawn in, its amounts the runs' cost.
-- `markers`: a series' markers in range, the earliest first, each `kind`, its label, `at`, and
-  `label`, "2.1.317 → 2.1.318" or "<role>: <model effort> → <model effort>"; none where the view
-  draws none.
+- `markers`: a series' markers in range, of the kinds the state's `mk` names and of every kind where
+  it has none, the earliest first, each `kind`, its label, `at`, and `label`, "2.1.317 → 2.1.318"
+  or "<role>: <model effort> → <model effort>"; none where the view draws none, as with `mk=none`,
+  whose rows then have the bytes the markers took.
 - `notes`, each opening on its part as written: the parts dropped, as every answer's; a thing asked
   for that no row holds or that is of another part than the By's; a chip's or a measure filter's
   value that keeps no row in the view's time and scope, with the nearest that would

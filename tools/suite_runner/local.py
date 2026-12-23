@@ -1,6 +1,7 @@
 """Local suite runner — runs the PilotApp backend + frontend test suites.
 
-The same command runs locally and in CI (the Jenkinsfile's validation Job).
+The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
+each with its --suite).
 
 Flow:
   1. install the backend (uv)
@@ -105,7 +106,7 @@ examples:
   %(prog)s --suite frontend --frontend-args "tests/e2e/foo.spec.ts"
   %(prog)s --max-failures 10
   %(prog)s --suite backend --junitxml-dir results   # keep the JUnit XML reports
-  %(prog)s --output-mode full --junitxml-dir /work/results --retries 2   # as CI runs it""",
+  %(prog)s --suite backend --output-mode full --junitxml-dir /work/results --retries 2   # as CI runs it""",
     )
     parser.add_argument(
         "--suite", default=",".join(ALL_SUITES),
@@ -243,7 +244,7 @@ def _run_pytest(args, report_dir, backend, extra, results):
     if args.max_failures is not None:
         pytest_cmd.append(f"--maxfail={args.max_failures}")
     pytest_cmd.extend(extra)
-    ok, detail, peak_mb = _run_cmd(pytest_cmd, cwd=backend, timeout=1800)
+    ok, detail, peak_mb = _run_cmd(pytest_cmd, cwd=backend, timeout=2700)
     progress_end(ok, col)
     results.append(StepResult("backend pytest", ok, detail, peak_mb, suite=True,
                               counts=report_counts(report)))

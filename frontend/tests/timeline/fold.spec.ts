@@ -41,7 +41,7 @@ const settled = (page: Page, form: 'timeline.fold' | 'timeline.unfold') =>
   waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === form && event.phase === 'success');
 
 test.describe('An open item’s fold', () => {
-  test('the kind in its head folds it to its head and about three lines, the last fading out, live on another page; folded, its controls take nothing and a press anywhere on it unfolds it', async ({
+  test('the kind in its head folds it to its head and about three lines, the last fading out, live on another page; folded, its controls take nothing and a press anywhere on it unfolds it', { tag: '@core' }, async ({
     context,
     people,
     projects,

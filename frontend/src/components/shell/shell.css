@@ -1,6 +1,6 @@
-/* The frame every screen sits in: the top bar, the gold bar, the side column and the centre, the
-   drawer, the phone's home, the profile menu and the keys list (PilotAppSpecs design/mockup/style.css,
-   "Header", "Layout", "The gold bar" and "The phone"). */
+/* The frame every screen sits in: the top bar, the gold bar, the usage ring, the side column and the
+   centre, the drawer, the phone's home, the profile menu and the keys list (PilotAppSpecs
+   design/mockup/style.css, "Header", "Layout", "The gold bar", "The usage" and "The phone"). */
 
 /* How far the drawer has come in, 0 to 1: a number that transitions, so that the drawer and the
    page's darkening behind it move as one. */
@@ -95,6 +95,7 @@
   .gold-pop .gold-line { padding: 10px 14px; border-bottom: 0; }
   .topbar :focus-visible, .home-head :focus-visible { outline-color: #fff; }
   .gold-pop :focus-visible { outline-color: hsl(var(--gold-foreground)); }
+  .usage-pop :focus-visible, .menu-pop :focus-visible { outline-color: hsl(var(--ring)); }
   .avatar-btn { padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; }
   /* Before a person takes a palette slot, their avatar is the header's own. */
   :is(.topbar, .home-head) .avatar:not([data-colour]) { background: rgb(0 0 0 / 0.25); color: #fff; }
@@ -114,6 +115,64 @@
   }
   .home-head .logo { width: 28px; height: 28px; }
   .home-head .grow { flex: 1; }
+
+  /* ---- The usage ring (usage-ring.tsx; the mockup's .usage), 10px before the avatar on the top
+     bar and in the home's head alike, white on their blue, the same in both themes. It never
+     shrinks: the badges give way first (top-bar.tsx) ------------------------------------------- */
+
+  .usage-wrap { flex: none; display: flex; }
+  .topbar .usage-wrap { margin-right: -6px; }
+  .usage-btn { display: grid; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+  .usage { --shade: #fff; width: 30.7px; height: 30.7px; overflow: visible; }
+  /* From 75% a soft amber, from 90% a soft red. */
+  .usage.warn { --shade: hsl(36 95% 66%); }
+  .usage.over { --shade: hsl(359 92% 67%); }
+  .usage circle { fill: none; stroke-width: 5.55; }
+  .usage .track { stroke: rgb(255 255 255 / 0.28); }
+  .usage .arc { stroke: var(--shade); }
+  /* The filled part's outline, its edges and its ends: a pixel of its colour, darker, in the
+     drawing's own units at the ring's size. */
+  .usage .edge { fill: none; stroke: color-mix(in srgb, var(--shade), #000 25%); stroke-width: 1.172; }
+  /* Where the work next stops, cut out of the ring in the bar's blue. */
+  .usage .notch { stroke: hsl(var(--primary)); stroke-width: 1.75; }
+  /* Its popover, the app's: the plan's limits, each its line over its bar, then the week by
+     product. A name too long for its line wraps, its reset and its share kept whole. */
+  .popover.usage-pop { top: calc(100% + 10px); z-index: 30; width: 360px; font-size: var(--text-sm); }
+  .usage-pop > .popover-body { padding: 0; }
+  .usage-pop section { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; }
+  .usage-pop section + section { border-top: 1px solid hsl(var(--border)); }
+  .usage-pop h3 { margin: 0; padding: 0; }
+  .usage-pop .none { margin: 0; color: hsl(var(--muted-foreground)); }
+  .usage-pop .name { min-width: 0; overflow-wrap: anywhere; }
+  .usage-pop .pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  .usage-limit { display: flex; flex-direction: column; gap: 6px; }
+  .usage-line { display: flex; align-items: baseline; gap: 10px; }
+  .usage-line .name { flex: 1; }
+  .usage-line .resets { white-space: nowrap; }
+  .usage-line .resets, .usage-product .pct { color: hsl(var(--muted-foreground)); }
+  /* One grid for the products, so that their bars start together after the longest name. */
+  .usage-products { display: grid; grid-template-columns: fit-content(60%) 1fr auto; align-items: center; gap: 12px 14px; }
+  .usage-product { display: contents; }
+  /* A limit's bar takes the ring's amber and red, deeper on the page's colour; a product's stays
+     the primary. */
+  .usage-bar { --bar: hsl(var(--primary)); display: block; height: 6px; border-radius: 999px; background: hsl(var(--muted)); overflow: hidden; }
+  .usage-bar.warn { --bar: hsl(32 90% 52%); }
+  .usage-bar.over { --bar: hsl(4 72% 58%); }
+  .usage-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--bar); }
+  .usage-product .usage-bar { height: 4px; }
+  /* What may be pre-approved for the week's next halt (usage-ahead.tsx): two buttons of one width,
+     under each other where the check would not fit beside them. Running the quota out alone keeps
+     its place, the other's left empty. The check hangs off the label's start, so that a press moves
+     nothing. */
+  .usage-ahead { display: flex; flex-wrap: wrap; gap: 8px; }
+  .usage-ahead .btn, .usage-ahead:has(> .btn:only-child)::before { flex: 1 1 140px; }
+  .usage-ahead:has(> .btn:only-child)::before { content: ''; height: 28px; }
+  .usage-ahead-label { position: relative; }
+  .usage-ahead-label .icon { position: absolute; top: calc(50% - 0.5em); right: calc(100% + 5px); }
+  /* On a phone it spans the page under the head, 8px in from each side. */
+  .home-head { position: relative; }
+  .home-head .usage-wrap { position: static; }
+  .home-head .popover.usage-pop { top: calc(100% + 6px); right: 8px; left: 8px; width: auto; max-width: 420px; margin-left: auto; }
 
   /* ---- The phone's arrow to the home, a head's first part, where a view's arrow back stands; on
      a screen with no head, alone at the top-left, where a head's stands; and the drawer's toggle,

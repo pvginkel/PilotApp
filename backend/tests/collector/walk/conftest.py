@@ -9,12 +9,12 @@ from flask import Flask
 from pilot_collector.pilot import Pilot
 from pilot_collector.walk import Walker
 from pilot_scenario import SCENARIO, Builder
-from werkzeug.serving import make_server
 
 from app.models import User
 from app.models.reference import UserKind
 from tests.collector.walk.support import UNTIL, _record, _settings
 from tests.support.publications import COLLECTOR_TOKEN
+from tests.support.serving import Serving
 
 
 @pytest.fixture
@@ -32,15 +32,11 @@ def pilot_url(committed_app: Flask) -> Generator[str]:
             )
         )
         record.commit()
-    server = make_server("127.0.0.1", 0, committed_app, threaded=True)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    serving = Serving(committed_app)
     try:
-        yield f"http://127.0.0.1:{server.server_port}"
+        yield serving.url
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+        serving.close()
 
 
 @pytest.fixture

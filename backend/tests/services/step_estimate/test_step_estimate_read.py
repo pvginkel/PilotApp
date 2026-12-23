@@ -126,13 +126,13 @@ class TestWorkEstimatesPlans:
     size the planner weighs a repo's read of a kind's last timings on the
     repo's index and on the kind's alike, and breaks the tie on their files'
     sizes and the table's, which the rows a test before rolled back on the
-    worker's database leave grown."""
+    run's main database leave grown."""
 
     @pytest.fixture
-    def session(self, committed_app: Flask) -> Generator[DbSession]:
+    def session(self, cloned_app: Flask) -> Generator[DbSession]:
         """The test's session, on a clone of the run's template, rolled back
         at teardown."""
-        with committed_app.app_context():
+        with cloned_app.app_context():
             engine = db.engine
         with DbSession(engine, expire_on_commit=False) as fresh:
             yield fresh
@@ -218,8 +218,8 @@ class TestWorkEstimatesAcrossAWrite:
 
     @pytest.fixture
     def session(self, engine: Engine, writer: Connection) -> Generator[DbSession]:
-        """The test's session, on a clone of the run's template; what it
-        commits stays until the clone is dropped."""
+        """The test's session, on the committed app's database; what it
+        commits stays until the test ends."""
         with DbSession(engine, expire_on_commit=False) as fresh:
             yield fresh
 

@@ -270,6 +270,7 @@ class TestResume:
         session: DbSession,
         project: Project,
         person: User,
+        controller_outage: ControllerOutage,
     ) -> None:
         # V19, D1: its claim cleared at its Resume, its reset never made.
         starts, environments, _, _ = _services(
@@ -277,8 +278,7 @@ class TestResume:
         )
         failed = _failed_before_its_first_line(starts, fake, session, project)
         env_id = _env(session, failed.id)
-        project.paused = True
-        session.flush()
+        controller_outage.call_unanswered()
         run = starts.resume(session, failed.id)
         clear_after_commit_callbacks()
         assert run.state_code == SessionState.HELD

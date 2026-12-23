@@ -88,7 +88,7 @@ test.describe('New project', () => {
     expect((await projects.list()).filter((tab) => tab.member)).toEqual([]);
   });
 
-  test('makes the draft with its first message and shows it at its address in the entry’s place: “New project” and “Draft” in the person’s list, the message in its definition chat, Pilot answering, the focus in its field; the message stands in the chat from its Send, its words out of the field and kept in the browser until the draft is made, and shows through the switch until the draft’s chat has streamed it', async ({
+  test('makes the draft with its first message and shows it at its address in the entry’s place: “New project” and “Draft” in the person’s list, the message in its definition chat, Pilot answering, the focus in its field; the message stands in the chat from its Send, its words out of the field and kept in the browser until the draft is made, and shows through the switch until the draft’s chat has streamed it', { tag: '@core' }, async ({
     page,
     people,
     projects,

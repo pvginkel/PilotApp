@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -32,11 +32,11 @@ from app.dashboard.words_view import (
     in_words,
 )
 from app.exceptions import StateRefusedException
-from app.models import Project, QuotaWeek, User, Walk
+from app.models import Launch, LaunchComponent, Project, QuotaWeek, User, Walk
 from app.services.container import ServiceContainer
 from tests.dashboard.test_series import _a_later_version, members
 from tests.support.dashboard import Record, record
-from tests.support.transcripts import OPUS, STARTED
+from tests.support.transcripts import OPUS, STARTED, component_version
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
 ZONE = ZoneInfo("Europe/Amsterdam")
@@ -54,6 +54,30 @@ def ended(session: DbSession, worked: Record) -> Record:
     worked.chat.ended_at = worked.work.ended_at = STARTED + timedelta(days=2)
     session.flush()
     return worked
+
+
+@pytest.fixture
+def two_kinds(session: DbSession, worked: Record) -> datetime:
+    """A later version of Claude Code and of a plugin, first seen as one
+    Call's: its time, on the axis over time and, the record's two Pilot
+    sessions made on either side of it, in order."""
+    worked.work.created_at = STARTED
+    worked.chat.created_at = STARTED + timedelta(days=2)
+    later = _a_later_version(session, worked)
+    launches = session.scalars(
+        select(Launch.id).where(Launch.session_id == worked.work.id).order_by(Launch.id)
+    )
+    for launch_id, version in zip(launches, ("1.0.0", "1.1.0"), strict=True):
+        used = component_version(session, "plugin:pantry", version)
+        session.add(
+            LaunchComponent(
+                launch_id=launch_id,
+                component_version_id=used.id,
+                component_code=used.component_code,
+            )
+        )
+    session.flush()
+    return later
 
 
 @pytest.fixture
@@ -477,6 +501,40 @@ class TestASeries:
             MarkerWords("claude-code version", later, "2.1.317 → 2.1.318"),
         )
         assert found.markers[0].at.utcoffset() == timedelta(hours=1)
+
+    @pytest.mark.parametrize("drawn", ["by=psession&p=order", "p=time,day"])
+    def test_with_no_mk_it_tells_every_marker(
+        self, service: WordsService, two_kinds: datetime, drawn: str
+    ) -> None:
+        assert _words(service, f"t=all&{drawn}").markers == (
+            MarkerWords("claude-code version", two_kinds, "2.1.317 → 2.1.318"),
+            MarkerWords("plugin:pantry version", two_kinds, "1.0.0 → 1.1.0"),
+        )
+
+    @pytest.mark.parametrize("drawn", ["by=psession&p=order", "p=time,day"])
+    def test_with_mk_none_it_tells_no_markers(
+        self, service: WordsService, two_kinds: datetime, drawn: str
+    ) -> None:
+        every = _words(service, f"t=all&{drawn}")
+
+        found = _words(service, f"t=all&{drawn}&mk=none")
+
+        assert found.markers is None
+        assert [(row.token, row.values) for row in found.rows] == [
+            (row.token, row.values) for row in every.rows
+        ]
+
+    @pytest.mark.parametrize("drawn", ["by=psession&p=order", "p=time,day"])
+    def test_with_kinds_in_mk_it_tells_the_markers_of_those_alone(
+        self, service: WordsService, two_kinds: datetime, drawn: str
+    ) -> None:
+        only = _words(service, f"t=all&{drawn}&mk=plugin_pantry_version")
+        absent = _words(service, f"t=all&{drawn}&mk=model")
+
+        assert only.markers == (
+            MarkerWords("plugin:pantry version", two_kinds, "1.0.0 → 1.1.0"),
+        )
+        assert absent.markers == ()
 
     def test_a_view_in_rows_draws_no_markers(
         self, service: WordsService, worked: Record

@@ -204,21 +204,21 @@ test.describe("Writing in a chat of Chat's", () => {
     await page.reload();
     await expect(view.send).toBeVisible();
 
-    // While Pilot updates its store the server refuses the message, two seconds after the Send.
+    // While Pilot updates its store the server refuses the message. The refusal is held back until the spec lifts the latency, once the page has been read and typed in while the message is on its way.
     await storeUpdate.make();
     await view.field.fill('And the lighter?');
-    const restore = await slowNetwork(page, 2_000);
+    const restore = await slowNetwork(page, 600_000);
     await view.send.click();
     await expect(view.standInTexts).toHaveText(['And the lighter?']);
     await view.expectWords('');
     expect(await kept()).toEqual({ [`chats/${one.chat.id}`]: 'And the lighter?' });
     await view.field.pressSequentially('And the fuel?');
+    await restore();
     await toastHelper.expectErrorToast('Cannot send a message to Pilot because Pilot is updating');
     await expect(view.standIns).toHaveCount(0);
     await expect(view.messageTexts).toHaveText([one.chat.title, 'And the matches?']);
     await view.expectWords('And the lighter?\nAnd the fuel?');
     expect(await kept()).toEqual({ [`chats/${one.chat.id}`]: 'And the lighter?\nAnd the fuel?' });
-    await restore();
   });
 });
 

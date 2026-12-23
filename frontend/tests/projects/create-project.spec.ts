@@ -506,7 +506,7 @@ test.describe('Create project', () => {
 test.describe('Create project on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('stands at the chat’s end in its box, centred, the button above its line, and none in the head; pressed, the timeline opens', async ({
+  test('stands at the chat’s end in its box, centred, the button above its line, and none in the head; pressed, the timeline opens', { tag: '@core' }, async ({
     page,
     people,
     projects,

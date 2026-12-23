@@ -1,4 +1,4 @@
-"""Quota Overrule: what a row must hold (DB 179, 267)."""
+"""Quota Overrule: what a row must hold (DB 179, 267, 711)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -17,11 +17,14 @@ def _overrule(
     target: float | None,
     *,
     ended_at: datetime | None = None,
+    ahead: bool = False,
 ) -> QuotaOverrule:
+    """One made at MADE_AT, holding from then or, with `ahead`, waiting."""
     return QuotaOverrule(
         kind_code=kind,
         made_by_user_id=person.id,
         made_at=MADE_AT,
+        took_hold_at=None if ahead else MADE_AT,
         target=target,
         ended_at=ended_at,
     )
@@ -82,3 +85,29 @@ class TestQuotaOverrule:
         session.add(_overrule(person, OverruleKind.RUN_OUT, None))
 
         session.flush()
+
+    def test_one_waits_beside_the_one_that_holds(
+        self, session: DbSession, person: User
+    ) -> None:
+        session.add(_overrule(person, OverruleKind.ALLOWANCE, 0.95))
+        session.add(_overrule(person, OverruleKind.ALLOWANCE, 0.98, ahead=True))
+
+        session.flush()
+
+    def test_at_most_one_waits(self, session: DbSession, person: User) -> None:
+        # One that ended unused waits no longer.
+        session.add(
+            _overrule(
+                person,
+                OverruleKind.ALLOWANCE,
+                0.95,
+                ended_at=MADE_AT + timedelta(minutes=5),
+                ahead=True,
+            )
+        )
+        session.add(_overrule(person, OverruleKind.ALLOWANCE, 0.95, ahead=True))
+        session.flush()
+
+        session.add(_overrule(person, OverruleKind.RUN_OUT, None, ahead=True))
+
+        assert violated_constraint(session) == "uq_quota_overrules_waiting"

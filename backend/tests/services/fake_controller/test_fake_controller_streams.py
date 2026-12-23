@@ -11,12 +11,14 @@ from werkzeug.test import Client
 
 from app.services.fake_controller import FakeController
 from tests.services.fake_controller.support import BEARER, _create
+from tests.support.usage_answers import usage_answer
 
 NO_READING_YET = {
     "takenAt": None,
     "stale": True,
     "staleReason": "no-reading-yet",
     "windows": [],
+    "answer": None,
 }
 
 
@@ -226,14 +228,35 @@ class TestFakeController:
             five_hour_resets_at=datetime(2026, 10, 26, 21, tzinfo=UTC),
             seven_day_resets_at=datetime(2026, 10, 29, 10, tzinfo=UTC),
             taken_at=datetime(2026, 10, 26, 19, 51, 20, 500, tzinfo=UTC),
+            answer={"seven_day": None, "limits": [{"percent": 12.5}]},
         )
 
         assert http.get("/usage", headers=BEARER).data == (
             b'{"takenAt":"2026-10-26T19:51:20Z","stale":false,"staleReason":null,'
             b'"windows":[{"window":"five_hour","share":0.08,'
             b'"resetsAt":"2026-10-26T21:00:00Z"},{"window":"seven_day",'
-            b'"share":0.77,"resetsAt":"2026-10-29T10:00:00Z"}]}'
+            b'"share":0.77,"resetsAt":"2026-10-29T10:00:00Z"}],'
+            b'"answer":{"seven_day":null,"limits":[{"percent":12.5}]}}'
         )
+
+    def test_polls_within_a_second_are_answered_a_second_apart(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        """Two polls' answers are never taken at one time, also where the
+        controller restarted or the fake was reset between them."""
+
+        def taken_at() -> datetime:
+            fake.usage(seven_day=0.5)
+            reading = http.get("/usage", headers=BEARER).get_json()
+            return datetime.fromisoformat(reading["takenAt"])
+
+        first, second = taken_at(), taken_at()
+        fake.controller_restarted()
+        third = taken_at()
+        fake.reset()
+        fourth = taken_at()
+
+        assert first < second < third < fourth
 
     def test_a_window_given_no_share_is_left_out(
         self, fake: FakeController, http: Client
@@ -296,8 +319,13 @@ class TestFakeController:
     def test_a_stale_reading_keeps_the_last_answers_figures(
         self, fake: FakeController, http: Client
     ) -> None:
-        fake.usage(seven_day=0.5, taken_at=datetime(2026, 10, 26, 19, tzinfo=UTC))
+        fake.usage(
+            seven_day=0.5,
+            taken_at=datetime(2026, 10, 26, 19, tzinfo=UTC),
+            answer=usage_answer(50),
+        )
         answered = http.get("/usage", headers=BEARER).get_json()
+        assert answered["answer"] == usage_answer(50)
 
         fake.usage_stale("token-rejected")
 
@@ -305,6 +333,58 @@ class TestFakeController:
             **answered,
             "stale": True,
             "staleReason": "token-rejected",
+        }
+
+    def test_an_answer_it_cannot_read_leaves_the_last_figures_beside_it(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.usage(
+            seven_day=0.5,
+            taken_at=datetime(2026, 10, 26, 19, tzinfo=UTC),
+            answer=usage_answer(50),
+        )
+        answered = http.get("/usage", headers=BEARER).get_json()
+
+        fake.usage_unreadable({"error": "Heron is resting"})
+        unread = http.get("/usage", headers=BEARER).get_json()
+        fake.usage_stale("rate-limited")
+
+        assert unread == {
+            **answered,
+            "stale": True,
+            "staleReason": "endpoint-error",
+            "answer": {"error": "Heron is resting"},
+        }
+        # The last answer again, whether it could be read or not.
+        assert http.get("/usage", headers=BEARER).get_json() == {
+            **unread,
+            "staleReason": "rate-limited",
+        }
+
+    def test_an_answer_it_cannot_read_before_the_first_comes_with_no_figures(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        fake.usage_unreadable({"error": "Heron is resting"})
+
+        assert http.get("/usage", headers=BEARER).get_json() == {
+            **NO_READING_YET,
+            "staleReason": "endpoint-error",
+            "answer": {"error": "Heron is resting"},
+        }
+
+    def test_an_answer_with_neither_window_is_a_fresh_reading_of_none(
+        self, fake: FakeController, http: Client
+    ) -> None:
+        answer = {"five_hour": None, "seven_day": None}
+
+        fake.usage(taken_at=datetime(2026, 10, 26, 19, tzinfo=UTC), answer=answer)
+
+        assert http.get("/usage", headers=BEARER).get_json() == {
+            "takenAt": "2026-10-26T19:00:00Z",
+            "stale": False,
+            "staleReason": None,
+            "windows": [],
+            "answer": answer,
         }
 
     def test_a_poll_failing_before_the_first_answer_has_no_figures(
@@ -381,9 +461,7 @@ class TestFakeController:
         assert seeded[1] == b"event: usage\ndata: " + reading + b"\n\n"
         assert seeded[2].startswith(b"event: sessions\n")
 
-    def test_a_change_but_taken_ats_is_pushed(
-        self, fake: FakeController, http: Client
-    ) -> None:
+    def test_every_poll_is_pushed(self, fake: FakeController, http: Client) -> None:
         taken = datetime(2026, 10, 26, 19, tzinfo=UTC)
         response = http.get("/stream", headers=BEARER, buffered=False)
         frames = iter(response.response)
@@ -396,13 +474,22 @@ class TestFakeController:
         unchanged = next(frames)
         fake.usage_stale()
         stale = next(frames)
+        fake.usage_stale()
+        failing_on = next(frames)
+        fake.usage_unreadable({"error": "Heron is resting"})
+        unread = next(frames)
         fake.usage(seven_day=0.5, taken_at=taken + timedelta(minutes=20))
         fresh_again = next(frames)
         fake.close()
         response.close()
 
         assert _usage(fresh)["windows"][0]["share"] == 0.5
-        assert unchanged == b": keepalive\n\n"
+        assert _usage(unchanged) == {
+            **_usage(fresh),
+            "takenAt": "2026-10-26T19:10:00Z",
+        }
+        assert failing_on == stale
+        assert _usage(unread)["answer"] == {"error": "Heron is resting"}
         assert (_usage(stale)["stale"], _usage(stale)["takenAt"]) == (
             True,
             "2026-10-26T19:10:00Z",

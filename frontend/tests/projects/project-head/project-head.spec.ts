@@ -1,7 +1,7 @@
 /**
  * A project's head (F2): the name, the ticket and the repo, linked; its controls, with no Discuss,
- * Documents or handbook button (F2.3); the step button and the plan popover (F2.2, F3); the plan's
- * notes and a step's (F2.7, F3.6); the members (F2.5); the auto pilot switch, the Finished chip in
+ * Documents or handbook button (F2.3); the step button and the plan popover (F2.2, F3), whose steps'
+ * notes are plan-steps.spec.ts's; the plan's notes (F2.7); the members (F2.5); the auto pilot switch, the Finished chip in
  * its place (F2.6, F4.1); a draft's head, its menu its one control (F46.2; its panel in
  * draft-panel.spec.ts), and an archived project's head (D012); the unattended flag's icon just
  * before the step button, a draft's before its members (F151.1); everything it opens closed on
@@ -19,7 +19,7 @@ import { test, expect } from '../../support/fixtures';
 import { makeUnique, waitTestEvent } from '../../support/helpers';
 import { PageFetches } from '../../support/network';
 import { projectAddress, type Projects } from '../../support/projects';
-import { heardClicks, scrolled, underMiddle } from '../../support/steps';
+import { expectInProgress, heardClicks, scrolled, stepLook, underMiddle } from '../../support/steps';
 import { note, UNATTENDED, step, draftChipAgainstShared, boxOf } from './support';
 
 type Spec = Partial<Parameters<Projects['make']>[0]>;
@@ -109,7 +109,7 @@ test.describe('The head', () => {
 });
 
 test.describe('The step button', () => {
-  test('reads the first step in progress, “, …” when more are, else “Not started”, “N of M done” or “All steps done”', async ({
+  test('reads the first step in progress, “, …” when more are, else “Not started”, “N of M done” or “All steps done”', { tag: '@core' }, async ({
     people,
     projects,
     projectHead,
@@ -157,7 +157,7 @@ test.describe('The step button', () => {
 });
 
 test.describe('The plan popover', () => {
-  test('lists the steps in order, done ones ticked, every step in progress highlighted', async ({ people, projects, projectHead }) => {
+  test('lists the steps in order, done ones ticked, every step in progress its mark half-filled and its title in the text’s colour, not bold, on no tint', async ({ page, people, projects, projectHead }) => {
     const me = await people.signIn();
     const id = await projects.make({
       name: makeUnique('Plan'),
@@ -175,26 +175,13 @@ test.describe('The plan popover', () => {
     await expect(projectHead.planStep('Step b').root.locator('.mark')).toHaveAccessibleName('In progress');
     await expect(projectHead.planStep('Step a').root.locator('.mark svg')).toHaveCount(1);
     await expect(projectHead.planSteps.locator('.mark svg')).toHaveCount(1);
-    // A step not started is marked in the others' colour, unfilled.
-    const mark = (title: string) =>
-      projectHead
-        .planStep(title)
-        .root.locator('.mark')
-        .evaluate((element) => {
-          const { borderTopColor, backgroundColor } = getComputedStyle(element);
-          return { border: borderTopColor, fill: backgroundColor };
-        });
-    const [done, now, pending] = [await mark('Step a'), await mark('Step b'), await mark('Step c')];
-    expect(pending.border).toBe(done.border);
-    expect(now.border).toBe(done.border);
-    expect(done.fill).toBe(done.border);
-    expect(pending.fill).toBe('rgba(0, 0, 0, 0)');
-
-    const background = (title: string) => projectHead.planStep(title).root.evaluate((element) => getComputedStyle(element).backgroundColor);
-    const highlighted = await background('Step b');
-    expect(highlighted).not.toBe(await background('Step c'));
-    expect(await background('Step d')).toBe(highlighted);
-    expect(await background('Step a')).toBe(await background('Step c'));
+    for (const title of ['Step b', 'Step d']) await expectInProgress(page, projectHead.planStep(title).root);
+    // The others are muted on no tint, a step not started marked in their colour, unfilled.
+    const [done, pending] = [await stepLook(projectHead.planStep('Step a').root), await stepLook(projectHead.planStep('Step c').root)];
+    const primary = await cssColour(page, 'hsl(var(--primary))');
+    const muted = { colour: await cssColour(page, 'hsl(var(--muted-foreground))'), weight: '400', background: 'rgba(0, 0, 0, 0)', border: primary, half: null };
+    expect(done).toEqual({ ...muted, fill: primary });
+    expect(pending).toEqual({ ...muted, fill: 'rgba(0, 0, 0, 0)' });
   });
 
   test('a step’s title links: a span in the step button, its ticket id plain text there, and a link in the popover', async ({
@@ -356,31 +343,6 @@ test.describe('The plan popover', () => {
     await expect(projectHead.plan).toBeVisible();
     await projectHead.step.click();
     await expect(projectHead.plan).toHaveCount(0);
-  });
-
-  test('beside a step with open notes, the sticky-note icon lists them on hover, never a count', async ({ people, projects, projectHead }) => {
-    const me = await people.signIn();
-    const id = await projects.make({
-      name: makeUnique('Notes'),
-      members: [me.handle!],
-      tasks: [step('a', 'in_progress', [note('first'), note('second')]), step('b', 'pending')],
-      notes: [note('plan')],
-    });
-    await projectHead.open(id);
-    await projectHead.step.click();
-
-    const noted = projectHead.planStep('Step a');
-    await expect(noted.notesButton).toHaveText('');
-    await expect(projectHead.planStep('Step b').notesButton).toHaveCount(0);
-    await expect(noted.notes).toHaveCount(0);
-
-    await noted.notesButton.hover();
-    await expect(noted.notes.getByTestId('project.plan.step.notes.note.summary')).toHaveText(['Summary first', 'Summary second']);
-    await expect(noted.notes.getByTestId('project.plan.step.notes.note.content')).toHaveText(['Content first', 'Content second']);
-    await projectHead.planHeading.hover();
-    await expect(noted.notes).toHaveCount(0);
-    // The plan's own notes are the head's, not the popover's.
-    await expect(projectHead.plan).not.toContainText('Summary plan');
   });
 
   test('scrolls inside the window', async ({ page, people, projects, projectHead }) => {

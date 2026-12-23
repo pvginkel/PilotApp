@@ -2,8 +2,9 @@
  * A work item's progress (F145.2, F145.3, F145.4): the steps its run publishes, through
  * `set_progress` while its turn runs, shown in the row under its line as the progress button, the
  * plan's donut and the first active step's label, ", …" when more are active, else read as the
- * plan's step button reads; its popover lists the steps in order, done ones ticked, active ones
- * highlighted, how many are done in its heading, no notes, a step's why on a line of its own close
+ * plan's step button reads; its popover, 320 px wide with its steps 4 px apart, lists the steps in
+ * order, done ones ticked, active ones as the plan's step in progress (F3.8), how many are done in
+ * its heading, no notes, a step's why on a line of its own close
  * under its label, a size down and muted, and nowhere else on the tile, and closes on an outside
  * click or Esc. A change moves the button and an open popover through the live event, with no read of the
  * timeline's own; an emptied list takes the button away. It shows on every open item that
@@ -21,7 +22,7 @@ import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
-import { scrolled, underMiddle } from '../support/steps';
+import { expectInProgress, scrolled, stepLook, underMiddle } from '../support/steps';
 
 type State = 'pending' | 'active' | 'done';
 
@@ -103,7 +104,7 @@ async function turnEnded(projects: Projects, work: string): Promise<void> {
 }
 
 test.describe('The progress button', () => {
-  test('shows once the run publishes its steps, the plan’s donut and the first active step, “, …” when more are, else as the plan’s button reads, moved through the live event alone, and goes once the list is emptied', async ({
+  test('shows once the run publishes its steps, the plan’s donut and the first active step, “, …” when more are, else as the plan’s button reads, moved through the live event alone, and goes once the list is emptied', { tag: '@core' }, async ({
     page,
     people,
     projects,
@@ -275,7 +276,7 @@ test.describe('The progress button', () => {
 });
 
 test.describe('Its popover', () => {
-  test('lists the steps in order, done ones ticked, active ones highlighted, how many are done in its heading, no notes; moves while open; closes on Esc and on an outside click', async ({
+  test('lists the steps in order, done ones ticked, active ones their mark half-filled and their title in the text’s colour, not bold, on no tint, how many are done in its heading, no notes; 320 px wide, its steps 4 px apart; moves while open; closes on Esc and on an outside click', async ({
     page,
     people,
     projects,
@@ -302,15 +303,15 @@ test.describe('Its popover', () => {
     await expect(item.steps.items.nth(1).locator('.mark')).toHaveAccessibleName('In progress');
     await expect(item.steps.items.nth(2).locator('.mark')).toHaveAccessibleName('Not started');
     await expect(item.steps.root.getByTestId('timeline.work.steps.step.notes-button')).toHaveCount(0);
-    const background = (index: number) => item.steps.items.nth(index).evaluate((element) => getComputedStyle(element).backgroundColor);
-    const highlighted = await background(1);
-    expect(highlighted).not.toBe(await background(2));
-    expect(await background(3)).toBe(highlighted);
-    expect(await background(0)).toBe(await background(2));
+    for (const index of [1, 3]) await expectInProgress(page, item.steps.items.nth(index));
     // Every step's check is ringed in the primary colour, the done one's fill, one not started among them.
-    const mark = (index: number) => item.steps.items.nth(index).locator('.mark');
-    const primary = await mark(0).evaluate((element) => getComputedStyle(element).backgroundColor);
-    for (const index of [0, 1, 2]) expect(await mark(index).evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(primary);
+    const [done, pending] = [await stepLook(item.steps.items.nth(0)), await stepLook(item.steps.items.nth(2))];
+    expect(pending).toEqual({ ...done, fill: 'rgba(0, 0, 0, 0)' });
+    expect(done.border).toBe(done.fill);
+    expect(done.half).toBeNull();
+    // Its own size, not the plan popover's (F3.8).
+    expect((await item.steps.root.boundingBox())!.width).toBe(320);
+    for (const side of ['padding-top', 'padding-bottom']) await expect(item.steps.items.nth(1)).toHaveCSS(side, '4px');
 
     // A step added where the work grew, a round a step of its own.
     await projects.setProgress(work, [step('a', 'done'), step('b', 'done'), step('d', 'active'), step('b-2')]);
@@ -365,7 +366,7 @@ test.describe('Its popover', () => {
     // A size down: the heading's, under the label's.
     expect(look.size).toBeLessThan(look.labelSize);
     expect(look.size).toBe(await item.steps.heading.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)));
-    // Muted, as a step not started is, in the text's weight under the step in progress's bold label.
+    // Muted, as a step not started is, under the step in progress's label in the text's colour.
     expect(look.colour).toBe(await item.steps.items.nth(3).evaluate((element) => getComputedStyle(element).color));
     expect(look.colour).not.toBe(await item.steps.items.nth(2).evaluate((element) => getComputedStyle(element).color));
     expect(look.weight).toBe('400');

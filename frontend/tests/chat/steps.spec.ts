@@ -50,7 +50,7 @@ const headOf = (run: Locator) => run.getByRole('button').first();
 const away = (page: Page) => page.mouse.move(0, 0);
 
 test.describe('A reply’s step lines', () => {
-  test('are one colour, a failed call red throughout and a run’s failures a red count alone; code in the mono face, a description without the verb, an agent’s before its type', async ({
+  test('are one colour, a failed call red throughout and a run’s failures a red count alone; code in the mono face, a description without the verb, an agent’s before its type', { tag: '@core' }, async ({
     page,
     people,
     projects,

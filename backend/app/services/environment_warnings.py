@@ -5,7 +5,7 @@ whether it is the store Pilot's brain runs in.
 
 A work item is running there while its turn is running, starting or held to
 resume there; one is waiting there while it is bound there between its turns,
-waiting on you (F143.2), by the pool's rule of what binds an environment. A
+waiting on you (F143.2), by the rule of what binds an environment of the pool. A
 chat answering there is no work item, and adds nothing. The store is the one
 the record names, or the setting's while it names none: the hand-made store a
 `create` replaced is an ordinary environment, with no warning.
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, aliased
 from app.models import Item
 from app.models import Session as AgentSession
 from app.schemas.environments import EnvironmentWarningsSchema
-from app.services.environment_pool import (
+from app.services.environment_free import (
     open_document_there,
     resumable_there,
     under_way_there,

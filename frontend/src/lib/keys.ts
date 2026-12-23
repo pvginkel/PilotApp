@@ -10,10 +10,11 @@ import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'rea
 import { useScreenInView } from '@/hooks/use-screens';
 
 // Each layer's rank, bottom to top: Esc closes the highest ranked open, and within a rank the one
-// opened last. Other's consoles lie under everything; a reference's popover lies over the plan
-// (reference.tsx); a menu shares its rank with the one question of an act that asks first (ask.tsx).
-const RANKS = { console: 0, overlay: 1, plan: 2, reference: 3, menu: 4, dialog: 5, keys: 6 } as const;
-type EscapeLayer = keyof typeof RANKS;
+// opened last. Other's consoles lie under everything, the usage ring's popover over them alone
+// (usage-ring.tsx); a reference's popover lies over the plan (reference.tsx); a menu shares its rank
+// with the one question of an act that asks first (ask.tsx).
+const RANKS = { console: 0, usage: 1, overlay: 2, plan: 3, reference: 4, menu: 5, dialog: 6, keys: 7 } as const;
+export type EscapeLayer = keyof typeof RANKS;
 
 // A dialog's layers: a dialog is drawn in the page's body (dialog.tsx's portal), outside its
 // screen's box, so it stays in sight while its screen is out of it.
@@ -68,8 +69,15 @@ export const escapeClears =
     clear();
   };
 
+// The inputs that take no text: the keys on one are the shell's, as on a button (the profile
+// menu's Size slider among them).
+const TAKES_NO_TEXT: ReadonlySet<string> = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image', 'hidden']);
+
 function inTextField(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea') !== null);
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const field = target.closest('input, textarea');
+  return field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && !TAKES_NO_TEXT.has(field.type));
 }
 
 /** Listens for the shell's keys while the shell is mounted; `?` calls `onKeysList`. */

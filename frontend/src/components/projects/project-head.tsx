@@ -22,20 +22,15 @@
  */
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Archive, Bot, Flag, TriangleAlert } from 'lucide-react';
-import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
+import { Archive, Bot, Flag } from 'lucide-react';
+import { Autopilot } from '@/components/projects/autopilot';
 import { NotesButton } from '@/components/projects/plan-notes';
 import { StepButton } from '@/components/projects/plan-popover';
 import { ProjectMenu } from '@/components/projects/project-menu';
 import { Avatar } from '@/components/shared/avatar';
 import { EtaBadge } from '@/components/shared/eta-badge';
 import { LinkedText } from '@/components/shared/linked-text';
-import { useAutopilotFlip } from '@/hooks/use-autopilot-flip';
-import { usePress } from '@/hooks/use-press';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
-import { STOPPABLE } from '@/hooks/use-work-acts';
-import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
-import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { cssPx } from '@/lib/zoom';
 
 interface ProjectHeadProps {
@@ -85,7 +80,7 @@ export function ProjectHead({ project, ref }: ProjectHeadProps) {
           </span>
         )}
         <div className="grow" />
-        {!draft && <Autopilot project={project} />}
+        {project.state === 'finished' ? <FinishedChip /> : !draft && <Autopilot project={project} />}
       </div>
       <div className="head-row">
         <Unattended project={project} />
@@ -122,98 +117,12 @@ export function Unattended({ project }: { project: Project }) {
   );
 }
 
-const AUTOPILOT_FORM = 'project.autopilot';
-
-/**
- * Each flip is a transition on the record, by the person, when they flip it (F4.1). Turning it on
- * while confirmations it would have taken are open asks first in its dialog, whose answer turns it
- * on (F4.2). On a phone the switch has no label, its name its accessible one, and the Finished chip
- * shows its icon alone.
- */
-export function Autopilot({ project, phone = false }: { project: Project; phone?: boolean }) {
-  const flip = useAutopilotFlip(project.id);
-  const press = usePress();
-  const [asking, setAsking] = useState(false);
-  // The dialog asks only while auto pilot is off on an open, unarchived project: turned on,
-  // finished or archived by another session, the server refuses each of its answers.
-  if (asking && (project.autopilot || project.state === 'finished' || project.archived)) setAsking(false);
-  if (project.state === 'finished') {
-    return (
-      <span className="chip finished-chip" title={phone ? 'Finished' : undefined} data-testid="project.finished">
-        <Flag className="icon" aria-hidden="true" />
-        <span className="chip-label">Finished</span>
-      </span>
-    );
-  }
-  // Each flip is a press that writes, one at a time across the app (use-press.ts).
-  const send = (kind: 'autopilot_on' | 'autopilot_off', answerConfirmations = false) => {
-    press.run(() => {
-      const fields = { kind, answer_confirmations: answerConfirmations };
-      trackFormSubmit(AUTOPILOT_FORM, fields);
-      return flip.mutateAsync(answerConfirmations ? fields : { kind }).then(
-        () => {
-          trackFormSuccess(AUTOPILOT_FORM, fields);
-          setAsking(false);
-        },
-        () => trackFormError(AUTOPILOT_FORM, fields),
-      );
-    }, String(answerConfirmations));
-  };
-  const pending = press.held !== null || flip.isPending;
-  // Which of the dialog's answers is on its way: Yes, answering the confirmations, or No.
-  const answering = press.held !== null ? press.held === 'true' : flip.isPending ? flip.variables.answer_confirmations === true : null;
-  const toggle = () => {
-    if (pending) return;
-    if (project.autopilot) send('autopilot_off');
-    else if (project.autopilot_may_take > 0) setAsking(true);
-    else send('autopilot_on');
-  };
+/** The Finished chip, in auto pilot's place (F2.6), on a phone its icon alone, its word the tooltip's and a screen reader's. */
+export function FinishedChip({ phone = false }: { phone?: boolean }) {
   return (
-    <>
-      <button
-        type="button"
-        className="switch"
-        role="switch"
-        aria-checked={project.autopilot}
-        aria-disabled={pending || undefined}
-        disabled={project.archived}
-        title="Auto pilot hands the project to Pilot; it still asks on the held column"
-        aria-label={phone ? 'Auto pilot' : undefined}
-        onClick={toggle}
-        data-testid="project.autopilot"
-      >
-        <span className="track">
-          <span className="knob" />
-        </span>
-        {!phone && 'Auto pilot'}
-      </button>
-      <BriefedOtherwise project={project} />
-      {asking && (
-        <AutopilotDialog
-          count={project.autopilot_may_take}
-          answering={answering}
-          onAnswer={(answerConfirmations) => send('autopilot_on', answerConfirmations)}
-        />
-      )}
-    </>
-  );
-}
-
-const BRIEFED_OTHERWISE = 'The change applies to work started from now on: a running session keeps the grants it was briefed with';
-
-/**
- * The warning triangle beside the switch while a work item runs, starts or waits at the gate that
- * its start briefed under the switch's other setting (F4.3), as the timeline reads it.
- */
-function BriefedOtherwise({ project }: { project: Project }) {
-  const { data } = useGetProjectsTimelineByProjectId({ path: { project_id: project.id } });
-  const otherwise = (data?.items ?? []).some(
-    ({ work }) => work !== null && STOPPABLE.includes(work.state) && work.autopilot !== project.autopilot,
-  );
-  if (!otherwise) return null;
-  return (
-    <span className="switch-warning" role="img" aria-label={BRIEFED_OTHERWISE} title={BRIEFED_OTHERWISE} data-testid="project.autopilot.warning">
-      <TriangleAlert className="icon" aria-hidden="true" />
+    <span className="chip finished-chip" title={phone ? 'Finished' : undefined} data-testid="project.finished">
+      <Flag className="icon" aria-hidden="true" />
+      <span className="chip-label">Finished</span>
     </span>
   );
 }

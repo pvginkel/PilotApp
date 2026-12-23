@@ -147,6 +147,21 @@ class ChatWriter:
         self.turn = self._turn(person, words)
         return self.records.append(self.run.id, RecordKind.SEND, turn_id=self.turn.id)
 
+    def reached(
+        self, person: User, words: str, at: datetime, message: str | None = None
+    ) -> Turn:
+        """`person`'s message sent at `at` that reached the brain, its turn
+        ended: `message` as it was sent, `words` alone by default, and the
+        conversation its first line names the Session's."""
+        self.message(person, words).at = at
+        assert self.turn is not None
+        turn, conversation = self.turn, f"conversation-{self.run.id}"
+        turn.started_at, turn.message = at, message or words
+        self.line({"type": "system", "subtype": "init", "session_id": conversation})
+        self.run.conversation_id = conversation
+        self.result("Done.")
+        return turn
+
     def server_turn(self, message: str) -> None:
         """A Turn of the server's, no author and no `send`."""
         self.turn = self._turn(None, message)

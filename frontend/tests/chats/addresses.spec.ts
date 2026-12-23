@@ -141,7 +141,7 @@ test.describe("Chat's addresses", () => {
     expect(await toastHelper.getAllToastTexts()).toEqual([]);
   });
 
-  test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers at the bare address; a reload keeps the address', async ({
+  test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers at the bare address; a reload keeps the address', { tag: '@core' }, async ({
     page,
     people,
     projects,

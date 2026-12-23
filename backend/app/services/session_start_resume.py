@@ -6,7 +6,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Select, literal, or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import scoped_session
@@ -24,7 +24,7 @@ from app.models.reference import (
 from app.services.handing import hand_over, sides
 from app.services.holds import turn_hold
 from app.services.project_uses import project_id_of, standing
-from app.services.quota_wall import confirmed, decided, quota_back
+from app.services.quota_wall import Verdict, quota_back, verdict
 from app.services.relay_service import CONTINUE
 from app.services.session_record_service import stream_position
 from app.services.session_start_held import (
@@ -92,9 +92,7 @@ class ResumeLayer(StopsLayer):
         longer owed (DB 232); each in a transaction of its own, read again
         under its locks."""
         with scoped_session(self._container) as db:
-            missed = db.scalars(
-                _missed().order_by(AgentSession.nudge_owed_at, AgentSession.id)
-            ).all()
+            missed = _at_the_wall(db, Verdict.MISSED)
         for session_id in missed:
             if handle.stopping:
                 return
@@ -117,8 +115,8 @@ class ResumeLayer(StopsLayer):
         is held by nothing, one a reading's or a resume's ask missed, a
         project brought back or a stopped turn's end among them, or while a
         wall a reading decided missed is still owed one."""
-        if db.scalar(select(self._nudgeable(db).exists())) or db.scalar(
-            select(_missed().exists())
+        if db.scalar(select(self._nudgeable(db).exists())) or _at_the_wall(
+            db, Verdict.MISSED
         ):
             self.send_nudges()
 
@@ -189,6 +187,7 @@ class ResumeLayer(StopsLayer):
         work item's with no usage halt holding, a job's with no Store Update
         unlifted (F144.2), and one at the quota wall with the wall confirmed
         by a reading and quota again (DB 232, 266, 282; `quota_wall`)."""
+        walled = _at_the_wall(db, Verdict.CONFIRMED) if quota_back(db) else []
         query = (
             select(AgentSession.id)
             .join(Project, Project.id == AgentSession.project_id)
@@ -205,7 +204,7 @@ class ResumeLayer(StopsLayer):
                 ),
                 or_(
                     AgentSession.state_code != SessionState.FAILED,
-                    confirmed(AgentSession.nudge_owed_at),
+                    AgentSession.id.in_(walled),
                 ),
             )
         )
@@ -213,8 +212,6 @@ class ResumeLayer(StopsLayer):
             query = query.where(AgentSession.kind_code != WORK_KIND)
         if unlifted(db) is not None:
             query = query.where(AgentSession.kind_code == WORK_KIND)
-        if not quota_back(db):
-            query = query.where(AgentSession.state_code != SessionState.FAILED)
         return query
 
     def _nudge_one(self, db: Session, session_id: uuid.UUID) -> None:
@@ -297,7 +294,7 @@ class ResumeLayer(StopsLayer):
             self._begin(db, session)
         else:
             session.state_code = SessionState.HELD
-            turn_hold(db, session, held, now)
+            self._turn_held(db, session, held, now)
             after_commit(_HeldWritten(self))
         self._moved(db, session, state=True)
         return held
@@ -306,22 +303,13 @@ class ResumeLayer(StopsLayer):
         """A Resume with no conversation to continue, a fresh start (review
         B1): in a headless session of its own, never one an earlier start
         left there, in its environment taken back, its reset still to make
-        (`EnvironmentPool.retake`); one gone or deleting it lets go, and
-        its start takes a free one or creates one. A work item placed in its
-        environment by name keeps it as it is, neither taken back nor let go
-        (DB 344)."""
+        (`_retake`). A work item placed in its environment by name keeps it as
+        it is, neither taken back nor let go (DB 344)."""
         session.controller_session = None
-        if (
-            session.environment_id is not None
-            and not _placed_by_name(db, self._uses().of(session), session)
-            and not self._pool.retake(db, session.environment_id)
+        if session.environment_id is not None and not _placed_by_name(
+            db, self._uses().of(session), session
         ):
-            logger.info(
-                "Session %s lets environment %s go: it is leaving",
-                session.id,
-                session.environment_id,
-            )
-            session.environment_id = None
+            self._retake(db, session, session.environment_id)
         self._run_moved(db, session)
 
     def _settle_missed(self, db: Session, session_id: uuid.UUID) -> None:
@@ -338,8 +326,10 @@ class ResumeLayer(StopsLayer):
         # clarification run's placements are Items' births.
         project = standing(db, project_id_of(unlocked), births=True)
         session = self._records(db).lock_session(session_id)
-        if not db.scalar(
-            select(_missed().where(AgentSession.id == session_id).exists())
+        if (
+            session.nudge_owed_at is None
+            or session.state_code != SessionState.FAILED
+            or verdict(db, session.nudge_owed_at) is not Verdict.MISSED
         ):
             return
         at = datetime.now(UTC)
@@ -388,22 +378,29 @@ def _nudge_words(db: Session, session: AgentSession) -> str:
     return NUDGE_AFTER_A_PAUSE if last is TransitionKind.PAUSED else NUDGE
 
 
-def _missed() -> Select[uuid.UUID]:
-    """The Sessions at the quota wall that a reading decided missed:
-    `failed` with their nudge owed, a reading received after the one at their
-    turn's end, and neither confirming the wall (`quota_wall`)."""
-    return select(AgentSession.id).where(
-        AgentSession.state_code == SessionState.FAILED,
-        AgentSession.nudge_owed_at.is_not(None),
-        decided(AgentSession.nudge_owed_at),
-        ~confirmed(AgentSession.nudge_owed_at),
-    )
+def _at_the_wall(db: Session, says: Verdict) -> list[uuid.UUID]:
+    """The Sessions at the quota wall, `failed` with their nudge owed, of
+    whose wall the readings say `says` (`quota_wall`), in the order they were
+    owed it."""
+    walled = db.execute(
+        select(AgentSession.id, AgentSession.nudge_owed_at)
+        .where(
+            AgentSession.state_code == SessionState.FAILED,
+            AgentSession.nudge_owed_at.is_not(None),
+        )
+        .order_by(AgentSession.nudge_owed_at, AgentSession.id)
+    ).all()
+    return [
+        session_id
+        for session_id, owed_at in walled
+        if owed_at is not None and verdict(db, owed_at) is says
+    ]
 
 
 def _wall_lifted(db: Session, at: datetime) -> bool:
     """Whether the quota wall a turn ended at `at` holds its nudge no more:
     a reading confirmed it, and there is quota again."""
-    return quota_back(db) and bool(db.scalar(select(confirmed(literal(at)))))
+    return quota_back(db) and verdict(db, at) is Verdict.CONFIRMED
 
 
 def _closed(project: Project) -> str | None:

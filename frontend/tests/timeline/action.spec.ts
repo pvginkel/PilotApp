@@ -18,7 +18,7 @@ const PILOTS = (answer: string) =>
 const UNSENT_KEY = 'pilot.unsent';
 
 test.describe('An action without options', () => {
-  test('is a paste-back field and Done, no Other; Done saves what was pasted back, as typed, as its note', async ({
+  test('is a paste-back field and Done, no Other; Done saves what was pasted back, as typed, as its note', { tag: '@core' }, async ({
     people,
     projects,
     timeline,

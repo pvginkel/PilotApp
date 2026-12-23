@@ -82,7 +82,7 @@ function expectPlaced(page: Page, menu: Box, under: Pick<Box, 'top' | 'bottom'>,
 }
 
 test.describe("The popup's row menu", () => {
-  test("a row's menu by state, KubeCoder's CONTEXT_MENU, behind its ⋯", async ({ people, controller, chatScreen, page }) => {
+  test("a row's menu by state, KubeCoder's CONTEXT_MENU, behind its ⋯", { tag: '@core' }, async ({ people, controller, chatScreen, page }) => {
     await people.signIn();
     const at = envId();
     const menus: [Status, string[]][] = [

@@ -83,7 +83,7 @@ test.describe('A decision', () => {
     }
   });
 
-  test('saves the option chosen as given on its Send, the row filling and the others fading while it saves, Other among them, then reads as its done line', async ({
+  test('saves the option chosen as given on its Send, the row filling and the others fading while it saves, Other among them, then reads as its done line', { tag: '@core' }, async ({
     page,
     people,
     projects,

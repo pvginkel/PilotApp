@@ -80,7 +80,7 @@ test.describe('The handle step', () => {
     await signOut;
   });
 
-  test('Enter chooses the handle, and the app opens on the address asked for', async ({ page, people, shell, handleStep, profile }) => {
+  test('Enter chooses the handle, and the app opens on the address asked for', { tag: '@core' }, async ({ page, people, shell, handleStep, profile }) => {
     await people.firstSignIn({ name: 'Ada Lovelace' });
     await shell.open('/profile');
     await expect(handleStep.root).toBeVisible();

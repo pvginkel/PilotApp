@@ -5,7 +5,8 @@ Pilot has two stages, each an Argo CD Application on the prd cluster, registered
 with the stage's `config/<stage>/`:
 
 - **dev**, `pilot-dev`, at `https://pilot-dev.home`, internal. Every green build of PilotApp's
-  `main` deploys it, with no hand step. Its sessions and environments are `kubecoder-dev`'s, a
+  `main` deploys it, with no hand step, but one of docs or environment configuration alone, which
+  [builds nothing](#a-push-of-docs-alone). Its sessions and environments are `kubecoder-dev`'s, a
   KubeCoder with a fleet of its own, never the operator's.
 - **prd**, `pilot-prd`, production, at `https://pilot.ginbov.nl`. It moves only when a commit is
   promoted: the Jenkins job `PilotApp/Promote-PRD`, started by hand by the operator or, on their
@@ -36,24 +37,8 @@ number):
 
 A push to PilotApp's `main` starts two Jenkins jobs, each triggered by GitHub's push hook:
 
-- **`PilotApp/Build-Main`** runs the `Jenkinsfile`: the backend and frontend suites through the
-  pipeline library's `modernApp.test`, the frontend's once on a test-mode build under `vite preview`
-  ([`ui.md`](ui.md#testing-it)), then `Test sidecar`, `go vet` and `go test -race` of
-  `sidecar/` in a `golang` container on the image this environment's `go` tool runs, and `Test
-  collector`, the collector's tests in the pod's `modern-app-toolchain` container, the validation
-  Job's image ([`collector.md`](collector.md#testing-it)). A red collector test fails that stage
-  and shows in its console alone: it is no JUnit suite of the build. Then the images
-  `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
-  `registry:5000/pilot-sync` (the store's sync sidecar) and `registry:5000/pilot-collector` (the
-  collector, built from the repository's root, [`collector.md`](collector.md#its-image)), each
-  tagged `dev-<n>` and `dev-latest`, `<n>` the build number. Last, one commit to PilotDeploy's
-  `main` pins the backend, the UI and the collector for both stages, as `images.pilot`,
-  `images.pilotUI` and `images.collector`: `:dev-<n>` in `config/dev/values.yaml` and `:prd-<n>` in
-  `config/prd/values.yaml`, tags that exist only once a promotion has made them (below). The pin
-  step edits those lines in place and never creates a key, so the six keys stay in their files. A new build aborts one still running. Its `Checkout` stage writes the commit to
-  `frontend/git-rev`, which the suites' tree, which holds no `.git`, and the UI's image read, so
-  that the profile menu names the commit the page is built from ([`ui.md`](ui.md)); production's
-  images being retagged from dev's, its menu names the commit of the build it promoted.
+- **`PilotApp/Build-Main`** runs the `Jenkinsfile`: it tests the app, builds its images and pins
+  them for both stages ([below](#the-build)).
 - **`AaC/PilotApp`** runs `Jenkinsfile.architecture` (below).
 
 The build job and the promotion job (below) sit together in the Jenkins folder `PilotApp`, named
@@ -64,7 +49,82 @@ renders, so a pin commit rolls dev's pod (below). A PilotDeploy commit to `main`
 chart or the values deploys to dev the same way, and reaches production only when a promotion
 carries it.
 
-**An open page on a new version.** A page hears of a new deployment over its live stream
+### The build
+
+`PilotApp/Build-Main` runs the app's tests and its image builds side by side, and lets nothing reach
+dev until all of it is green. Its stages, in order:
+
+1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their
+   copies. It writes the commit to `frontend/git-rev`, which the suites' tree, which holds no
+   `.git`, and the UI's image read, so that the profile menu names the commit the page is built from
+   ([`ui.md`](ui.md)); production's images being retagged from dev's, its menu names the commit of
+   the build it promoted. It copies `backend/openapi-cache` over the link `frontend/openapi-cache`,
+   which would dangle in the UI image's build context. And it judges whether the build has anything
+   to do ([below](#a-push-of-docs-alone)).
+2. **`Test and build images`** starts five stages at once. A red one stops no other, so a build's
+   page names every failure:
+   - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
+     ([`ui.md`](ui.md#testing-it)), at four workers;
+   - `Test backend`, the backend's suite, on three processes;
+   - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
+     this environment's `go` tool runs;
+   - `Test collector`, the collector's tests in the pod's `modern-app-toolchain` container, on the
+     image the two suites run on ([`collector.md`](collector.md#testing-it)). A red one shows in its
+     stage's console alone: it is no JUnit suite of the build;
+   - `Build images`, one after another in the pod's one kaniko container, so that a red one skips
+     those after it: `registry:5000/pilot` (the backend), `registry:5000/pilot-ui` (the UI),
+     `registry:5000/pilot-sync` (the store's sync sidecar) and `registry:5000/pilot-collector` (the
+     collector, built from the repository's root, [`collector.md`](collector.md#its-image)), each
+     pushed as `dev-<n>`, `<n>` the build number.
+3. **`Move dev-latest tags`** moves each of the four images' `dev-latest` to its `dev-<n>`.
+4. **`Write image pins`** pins the backend, the UI and the collector for both stages, in one commit
+   to PilotDeploy's `main`, as `images.pilot`, `images.pilotUI` and `images.collector`: `:dev-<n>` in
+   `config/dev/values.yaml` and `:prd-<n>` in `config/prd/values.yaml`, tags that exist only once a
+   promotion has made them ([below](#how-a-change-gets-to-production)). The step edits those lines
+   in place and never creates a key, so the six keys stay in their files.
+
+A build with a red test or image reaches neither of the last two: its `dev-<n>` images stay behind
+in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sync` among them, stay
+at the last green build's. One that fails as it writes its pins has moved `dev-latest` already. A new
+build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
+
+**Each suite runs in a pod of its own**, a Kubernetes Job with its own PostgreSQL, through the
+pipeline library's `modernApp.testSuites`. The other three stages run in the build's one agent pod,
+which prefers srvk8s1, the node for Jenkins' pods (D366).
+
+- **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores its four
+  workers keep busy, and requests one CPU, which holds its share against the agent pod's work.
+- **The backend's**, `pilot-backend-validation-<n>`, goes to srvk8s2 or srvk8s3, so that it takes no
+  CPU from Playwright. Where neither has room it runs beside Playwright on srvk8s1 and does not wait
+  (D367). Its pod is limited to 2.4 cores, which leaves production's pods a share of a small node's
+  three, and requests `100m`, since those pods request none and a larger request would outweigh
+  them. `run-suite` stops pytest after 45 minutes, so that a busy node makes a build slow and not red
+  (D372).
+
+Neither pod tolerates srvk8s4's taint, and neither states a memory request, which the cluster sets.
+The build's description has a part for each suite, in the order they ended, `exit=0; frontend … |
+exit=0; backend …`; its test report counts both, and its archive has each one's logs, in
+`pilot-frontend-validation/` and `pilot-backend-validation/`.
+
+#### A push of docs alone
+
+A push that leaves nothing to build skips the build's work (D370). `Checkout` compares the tree with
+the last green build's commit (`scripts/skip-build.py`): where only docs or environment configuration
+differ, every stage after it is skipped, and the build ends green having tested nothing, built no
+image, moved no `dev-latest` and written no pin. Its description opens with `Skipped:` and names that
+green build.
+
+- **The last green build is the measure, not the push alone**, so a push of docs after a red or an
+  aborted build runs everything that build still owed.
+- **Only a push skips.** A build that a person or the version poller starts runs everything, and so
+  does a push after such a build that did not end green.
+
+Which paths count, and how such a push is followed, is in
+[`slice-test-deployed.md`](slice-test-deployed.md#following-a-build).
+
+### An open page on a new version
+
+A page hears of a new deployment over its live stream
 (`use-version-sse.ts`, the template's) and does what `NEW_VERSION` in
 `frontend/src/lib/config/new-version.ts` says: `banner`, the template's banner offering a reload,
 or `reload`, Pilot's. Under `reload` the page reloads itself, with no banner, at the first look
@@ -116,21 +176,31 @@ half made.
 rollback parameter and never moves `prd` backwards. The revert of a pin commit pins the build
 before it again, which the promotion retags unless an earlier one already has, moving `prd-latest`
 back to that build's sidecar, and rolls dev back first, as every commit on `main` does. The next
-green PilotApp build pins its own images over the revert. A revert cannot take production back past
-its first promotion: the commit before it pins bare build numbers, which the job refuses.
+PilotApp build to write its pins puts its own images over the revert. A revert cannot take
+production back past its first promotion: the commit before it pins bare build numbers, which the
+job refuses.
 
 ## The roll
 
-A sync that changes the pod starts the new pod beside the old one (`RollingUpdate`, `maxSurge: 1`,
-`maxUnavailable: 0`), which is retired once the new one is ready.
+A sync that changes the pod replaces it, under the strategy `Recreate` on both stages: the old pod is
+gone before the new one starts, so Pilot is down from when the old pod stops serving until the new
+one has run its migrations and is ready, about a minute. Where a migration fails, the stage stays
+down until a commit that mends it has rolled. So it does after a rollback past a release that added
+a migration, since the older image's `migrate` stops on a revision it does not know.
 
 The old pod's containers go on serving for 15 s once its termination starts, while the Service
 drops it from its endpoints. Then the backend's preStop calls `/health/drain`, waiting 40 s at
 most, and the drain stops the server's jobs within `GRACEFUL_SHUTDOWN_TIMEOUT`, which the chart
-sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod, and the
-two pods' overlap is safe, each job's writes being conditional on rows it reads under their lock
-([`jobs.md`](jobs.md)).
-`terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone within 70 s.
+sets to 20 s. Nothing drains to completion: every job resumes from its rows on the new pod
+([`jobs.md`](jobs.md)). `terminationGracePeriodSeconds` is 70 (15 + 40 + 15), so the old pod is gone
+within 70 s.
+
+**The pod's node** is srvk8s1 alone, on both stages: the pod requires the label
+`homelab.local/performance: medium`, which only that node carries (PilotDeploy's README, *The pod's
+node*). While srvk8s1 is drained or down, so is Pilot. It is also the node CI's pods prefer, and a
+new pod needs room there for its memory requests, which Kyverno sets as the pod is created: about
+1.7 GiB on production and a third of a GiB on dev. Where builds have taken the memory the old pod
+freed, the new pod stays `Pending`, and Pilot down, until enough of it is free.
 
 ## What runs
 
@@ -186,10 +256,10 @@ objects into each stage's namespace:
   collector it has none and refuses every read of a conversation. It keeps the readings it is
   served in `DASHBOARD_READINGS_DIR`, `/var/cache/pilot/readings`, the mount of the pod's volume
   `readings`, an `emptyDir` on the node's disk with a `sizeLimit` of 1Gi, the backend's alone and
-  rendered on every stage: a new pod starts with none, and the two pods of a roll each keep their
-  own. The cache's bound, `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the
-  limit stands at least twice it, since the kubelet evicts the whole pod past the limit and counts
-  the files being written beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
+  rendered on every stage: a new pod starts with none. The cache's bound,
+  `DASHBOARD_READINGS_MAX_BYTES`, is the backend's 256 MiB default, and the limit stands at least
+  twice it, since the kubelet evicts the whole pod past the limit and counts the files being written
+  beside the kept ones ([`dashboard.md`](dashboard.md#a-conversations-reading)).
   No other container gets any of them. The walk's interval and the settling time are the
   backend's defaults on both stages, and so are the dashboard's engine's settings.
   Production's backend takes YouTrack's webhook token, which its tracker-events endpoint compares
@@ -261,8 +331,8 @@ objects into each stage's namespace:
   backend's way to the readings, `http://pilot-collector:3503` in the stage's own namespace, and
   carries none of the front door's annotations, so nothing outside the cluster reaches it. The
   probes are TCP probes of that port, since every path there asks for the bearer. A walk that meets
-  the outgoing backend pod during a roll is answered `401` and ends untold; the next follows an
-  interval later.
+  Pilot down in a roll gets no answer and ends there, its end untold; the next starts over an
+  interval later ([`collector.md`](collector.md#the-walk)).
 - **Service `pilot`**, port 80 to the UI, its annotation `nginx.webathome.org/server-name` the
   stage's host. Production's `nginx.webathome.org/is-public: "true"` has the estate's front door
   serve it as a public site, over HTTPS with a Let's Encrypt certificate. Dev's `is-public: "false"`
@@ -300,12 +370,12 @@ which needs the store's pod composed with KubeCoder's sandbox profile: one start
 had the profile answers a boxed create `409 capability-unavailable` until it is restarted
 ([`controller.md`](controller.md)).
 
-**The image floats per stage and is pinned nowhere** (D029). Each build tags it `dev-<n>` and
-`dev-latest`, and a promotion tags it `prd-<n>` with the pinned images and then moves
-`prd-latest` to it (above). The catalog entry names `registry:5000/pilot-sync:dev-latest` in
+**The image floats per stage and is pinned nowhere** (D029). A build pushes it as `dev-<n>` and
+moves `dev-latest` to it once all of it is green, and a promotion tags it `prd-<n>` with the pinned
+images and then moves `prd-latest` to it (above). The catalog entry names `registry:5000/pilot-sync:dev-latest` in
 KubeCoderDeploy's `config/dev/values.yaml` and `:prd-latest` in its `config/prd/values.yaml`, with
 no pull policy: `registry:5000` is one of KubeCoder's digest registries, so each start of the store
-composes the sidecar at the digest its tag names then. A new build reaches the dev store at its next
+composes the sidecar at the digest its tag names then. A green build reaches the dev store at its next
 start, and a promotion reaches production's at its next, unless the store's refresh restarts the
 store first: at its hourly read of the store's image drift, an image of its pod stale, the
 sidecar's among them, and the store's work at rest
@@ -321,8 +391,9 @@ hooks among them, reach a store's checkout through the store's update, which hol
 work, stops the store's jobs, chats and conversations, and resets the store, or creates it where the
 record names none. The reset clones the repo again and empties the sidecar's data, its shadow with
 it; a restart, the store's refresh's among them, does not pull it. The update is the
-backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend -- python -m
-app.cli update-store`, `-n pilot-dev` on dev, and the testing route
+backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context prd -n
+pilot-prd exec deploy/pilot -c backend -- python -m app.cli update-store`, `-n pilot-dev` on dev,
+after a roll only once [the new pod is ready](store-update.md#the-command), and the testing route
 `POST /api/testing/store-update` on dev ([`store-update.md`](store-update.md)). A reset through
 the controller's API, under the running stage, would take the store from under its sessions. The brain's
 scripts run in the catalog's `python` tool container, which PilotProjects' `.kubecoder/config.yaml`
@@ -427,13 +498,15 @@ production's. Who gets in is in [`sign-in.md`](sign-in.md). Each stage's service
 `pilot-projects` calls the API as, has a client of its own in the realm, confidential, with service
 accounts its one flow and its service account holding the stage client's `editor`:
 `pilot-app-service` on production, `pilot-app-dev-service` on dev. Its row is made once the client
-exists, by the backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend
--- python -m app.cli create-service-user --handle <handle> --name <name> --subject <subject>`,
-`-n pilot-dev` on dev, where the testing route `POST /api/testing/service-users` makes it too: its
-subject is the `sub` the backend logs at the client's first call, which until then reads and is
-refused every write ([`sign-in.md`](sign-in.md#the-service-user)). The test phase signs in on dev as a
-test account that holds dev's `editor` role alone; its credentials are catalog secrets, in no
-commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
+exists, by the backend's command, `cexec iac kubectl --kubeconfig ~/.kube/config-prd-write --context
+prd -n pilot-prd exec deploy/pilot -c backend -- python -m app.cli create-service-user --handle
+<handle> --name <name> --subject <subject>`, `-n pilot-dev` on dev, after a roll only once
+[the new pod is ready](store-update.md#the-command). On dev the testing route
+`POST /api/testing/service-users` makes it too. Its subject is the `sub` the backend logs at the
+client's first call, which until then reads and is refused every write
+([`sign-in.md`](sign-in.md#the-service-user)). The test phase signs in on dev as a test account that
+holds dev's `editor` role alone; its credentials are catalog secrets, in no commit
+([`slice-test-deployed.md`](slice-test-deployed.md)).
 
 ## The architecture model
 

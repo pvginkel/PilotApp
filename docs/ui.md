@@ -23,11 +23,19 @@ are the template's (`CLAUDE.md` § Template ownership). The app's own:
 ## The shell
 
 `src/routes/_shell.tsx` is a layout route that draws one of two frames, by `usePhone()`
-(`src/hooks/use-phone.ts`, the media query `(max-width: 900px)`, every phone rule's width). Off a
+(`src/hooks/use-phone.ts`). A phone is told by its screen: a window under 744px, or a screen under
+600px either way, `(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)`, so
+that a phone on its side stays one and a desktop window takes the phone's layout only below 744px.
+That query is every phone rule's, the stylesheets' `@media` blocks, the `phone:` variant of a
+utility (`app-theme.css`) and the browser bar's `theme-color`s (below), and off a phone is its
+negation, `@media not (…)` or `off-phone:`, never a width of its own; `isPhone()` reads it outside a
+component, and `onPhoneChange()` hears a window cross it. The breakpoints of the template's own
+primitives are not the phone's. Off a
 phone, `DeskFrame` (`components/shell/desk-frame.tsx`): the offer of the browser's notifications
 while it shows, the top bar, then, in `.app`'s grid, the
 side column (`nav.tabs`, the project list) and the centre (`main.centre`) beside it, where the child
-route shows; at the narrow width, 901px to 1199px (`useNarrow()`, `src/hooks/use-narrow.ts`), the
+route shows; at the narrow width, a window from 744px and below 1200px on a screen that is no
+phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the
 side column is the drawer over the centre instead (below), the rest as on a wide window. On a phone, `PhoneFrame` (`phone-frame.tsx`): no top bar and no drawer, the offer
 while it shows, the gold bar across the page's top, and under it the centre, which holds the home at
 the bare address or a screen opened from it (below). A screen whose phone
@@ -65,7 +73,7 @@ both in the screens' box, the centre `.away` and inert under it.
   toggle first (below), while the Projects screen shows; the logo and the name; the screens' tabs,
   Projects, Chat and Dashboard (`screen-nav.tsx`), each an icon alone, white, 22px in a tab 40px wide
   (D347): the project glyph (`ProjectGlyph`, `project-glyph.tsx`, the Projects screen's mark, not
-  `ProjectIcon`), message-square-text and chart-column, the name each tab's tooltip and accessible
+  `ProjectIcon`; with `plus`, New project's, a plus in its frame's lower right corner), message-square-text and chart-column, the name each tab's tooltip and accessible
   name, the open one's too. A white line under its icon marks the one showing, and the faint line a
   hovered one; Chat's dot stands on its icon's corner, white ringed in the bar's blue
   ([`chat-screen.md`](chat-screen.md#the-tab-and-its-dot)). Projects goes to the path at hand without
@@ -74,10 +82,11 @@ both in the screens' box, the centre `.away` and inert under it.
   state; a press with a key held or the middle button is the browser's own. Then the gold bar's
   badges; where the bar is too short for the tabs and every badge, measured with the words, each
   badge shows its icon alone, its words in its tooltip and popover and to a screen reader
-  (`useBadgesFirst`, `.gold-badges.icons`): the tabs and the brand never shrink. No tab and no badge
-  at the handle step; and the person's avatar, which opens the profile
-  menu (`profile-menu.tsx`). The menu holds the person's name, Theme (System, Light, Dark), Profile
-  once the handle is chosen, and Sign out, which for a person deletes this browser's push
+  (`useBadgesFirst`, `.gold-badges.icons`): the tabs, the brand and the usage ring never shrink. At
+  the bar's right the usage ring (below) and the person's avatar, which opens the profile
+  menu (`profile-menu.tsx`). No tab, no badge and no ring at the handle step. The menu holds the
+  person's name, Theme (System, Light, Dark), Size,
+  the UI's size ([below](#the-uis-size)), Profile once the handle is chosen, and Sign out, which for a person deletes this browser's push
   subscription first ([`notifications.md`](notifications.md)); at its foot the short hash of the
   commit the page is built from, in extra-small muted type (`shell.profile.version`). The app's
   Vite plugin `buildCommit()` (`frontend/vite-build-commit.ts`) embeds it as
@@ -146,12 +155,51 @@ both in the screens' box, the centre `.away` and inert under it.
   carries the same body to every person's connections.
   `useConditions()` (`src/hooks/use-conditions.ts`), read once in `_shell.tsx` for both the badges
   and the lines, reads it, writes each event over the read, and reads it again at every rise of the
-  stream's `isConnected`. The overrule posts `POST /api/quota-overrules` `{kind: offer}`
-  ([`usage.md`](usage.md)).
+  stream's `isConnected` (`useToldRead()`, `src/hooks/use-told-read.ts`). The overrule posts
+  `POST /api/quota-overrules` `{kind: offer}` ([`usage.md`](usage.md)).
+- **The usage ring** (`components/shell/usage-ring.tsx`, `shell.usage`) is the week's share of the
+  subscription's quota ([`usage.md`](usage.md#the-weeks-usage)), right before the avatar: off a
+  phone in the top bar, on every screen, and on a phone in the home's head alone. It is drawn for a
+  person alone, so not over the handle step. It is a readout and never an alert: the halt is the
+  gold bar's. It is white on the bar's blue in both themes, a soft amber from 75% and a soft red
+  from 90%, by the share as it is and not as it rounds, its filled part outlined in its own colour,
+  darker, with a notch in the bar's blue where the work next stops, none once running the quota out
+  is given. It has no figure and no tooltip; its accessible name says the share, "The week's usage:
+  62% of the quota", or "The week's usage: no figure to show" while there is none and the ring is
+  empty.
+
+  A press opens its popover (`Popover`, `.usage-pop`), on the plain popover surface, 360px wide, and
+  on a phone across the page under the head, 8px in from each side and 420px at most. An open one
+  follows the usage as it moves. It holds:
+  - "The plan's limits", with ", as of 14:20" after it while the reading is stale: a line per limit,
+    its name, its reset and its share over its bar, the bar in the ring's amber and red. The names
+    are "Week, all models", "Week, <model>", "Five hours" and, for one the app has no words for, the
+    usage endpoint's own, or "Another limit" where it gives none (`usageLimitName()`,
+    `src/lib/utils/status-labels.ts`). A reset is to the nearest minute, "resets Thu 10:00" for a
+    week from today on, and dated beyond that and once it has passed (`resetFormat()`). Before any
+    figures it says "No figures to show yet".
+  - "The week by product", where the endpoint lists some: a row each, its bar between the name and
+    the share, always the primary.
+  - "When the week reaches 90%" (`usage-ahead.tsx`), the share of the week's next halt, where
+    something may be pre-approved for it ([`usage.md`](usage.md#ahead-of-its-halt)): two buttons,
+    the allowance's and running the quota out, in the gold bar's words for them, "Go on to 95%" and
+    "Run it out". The one given is drawn as given, `.btn-soft` with a check, and a press on it takes
+    it back; a press on the other gives that one in its place. At the second limit "Run it out"
+    stands alone, in its own half and place. The check, and the spinner of a press that waits, hang
+    off the label, so that a press moves nothing. The press waits until the week's usage is read
+    again, after a refusal too, so that the section then shows what is so (`useUsageAhead()`,
+    `src/hooks/use-usage-ahead.ts`); one that lands shows no toast, and a refusal is the query
+    client's.
+
+  `useUsage()` (`src/hooks/use-usage.ts`) reads `GET /api/usage`. `useUsageTold()`, called in
+  `_shell.tsx`, writes each `usage_changed` over the read, whichever screen shows, and reads it
+  again at every rise of the stream's `isConnected`, so that a phone's ring stands at the new figure
+  from the moment the home is back.
 - **The drawer**, at the narrow width alone: the side column over the centre, under the top bar,
   at the lists' width, `--tabs` ([`chat-screen.md`](chat-screen.md#the-list)), on the project list's
-  tint (`--side`) with no rule at its right edge. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
-  `shell.drawer-toggle`), the top bar's first part, in the bar's white, opens and closes it. Its
+  tint (`--side`) with no rule at its right edge and no divider. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
+  `shell.drawer-toggle`), the top bar's first part, in the bar's white, opens and closes it, and
+  carries the amber dot (below). Its
   scrim closes it, and so does any change of address, so that coming back finds it closed. Behind it, the
   scrim darkens the page, `--scrim`, 30% black in the light theme and 80% in the dark, its opacity
   the share of its way the drawer has come: the slide and the darkening follow one number,
@@ -161,7 +209,8 @@ both in the screens' box, the centre `.away` and inert under it.
 - **The home**, on a phone, in the drawer's place (`PhoneHome`, `components/projects/phone-home.tsx`),
   at the bare address: under the gold bar its head (`HomeHead`, `components/shell/home-head.tsx`),
   the top bar's block of colour at a project head's height, Pilot's icon on its white tile and its
-  name, white on the primary, and the avatar with the profile menu; under it the project list as
+  name, white on the primary, the usage ring (above), and the avatar with the profile menu; under it
+  the project list as
   the side column has it, on the page's colour ([`projects.md`](projects.md)), and at its foot the
   home's tab line, Projects and Chat ([`chat-screen.md`](chat-screen.md#on-a-phone)). Every other screen a
   phone shows lies over the home's entry in the browser's history (`hooks/use-phone-home.ts`), and
@@ -169,6 +218,14 @@ both in the screens' box, the centre `.away` and inert under it.
   part of a screen's head; on a screen with no head, the profile page, it stands alone at the
   top-left (`.home-bar`), where a head's stands, as a view's arrow back does
   ([`documents.md`](documents.md)).
+- **The amber dot** on the way back to the list: on the arrow to the home and on the drawer's
+  button, at its icon's corner (`.list-dot`, `shell.home-button.dot` and `shell.drawer-toggle.dot`),
+  while any unarchived project's badge is tinted ([`projects.md`](projects.md#the-project-list)), in
+  the badge's urgent colour, ringed in the top bar's blue there. It reads the list's own query,
+  `GET /api/projects` (`useListTinted()`, `src/hooks/use-projects.ts`), from any screen; a badge
+  that is a ring is not tinted, and brings none. It is drawn, not announced: the buttons keep their
+  names. A view's arrow back, as the list's Finished and Archived views on a phone have, is no
+  arrow to the home and carries none.
 - **A dropped connection** (`ConnectionTint`, `components/shell/connection-tint.tsx`, drawn in
   `_shell.tsx` after both frames). While the browser's connection to Pilot's server is down or
   slow, the whole page, the top bar and the gold bar included, lies under the scrim, fading in as
@@ -188,23 +245,28 @@ both in the screens' box, the centre `.away` and inert under it.
   may be stale.
 - **The browser's bar** takes the bottom tabs' tint (`--side`) on a phone (D194), one colour with a
   project's head and its tabs, from the page as it is served: the page head names three
-  `theme-color`s by `media`, a phone's in the dark scheme, a phone's (`max-width: 900px`) and,
+  `theme-color`s by `media`, a phone's in the dark scheme, a phone's (the phone's query, above) and,
   with no `media`, the top bar's blue, `#568ed2`, and the browser takes the first that holds, so
   that off a phone the bar is the top bar's blue. The two phone colours are `--side` as each scheme
   computes it, `#111824` and `#f9fafb`. A theme chosen over the OS's gives both phone metas that
   theme's tint, set as the app starts and at the choice (`applyTheme()`, `src/lib/theme.ts`), which
   sets their `content` and never their `media`. On a phone a screen with no project's head, as the
   profile, stands on the page's colour under the tinted bar.
-- **The phone's screen.** The app is as tall as the screen the browser shows: `h-dvh` on
-  `__root.tsx`'s root and on the auth gate's screens, never `h-screen`, `100vh`, which a phone's
+- **The phone's screen.** The app is as tall as the screen the browser shows: `h-window` on
+  `__root.tsx`'s root and on the auth gate's screens, `100dvh` over the page's zoom
+  ([below](#the-uis-size)), never `h-screen`, `100vh`, which a phone's
   Chrome measures with its URL bar hidden. The app scrolls inside itself, so the bar never hides,
   and `100vh` cut off its foot by the bar's height. The keyboard shrinks the app with it: the
   viewport's `interactive-widget=resizes-content` (`index.html`) has a phone's Chrome, from version
   108, resize the page to the room above the keyboard where it would pan it, so that the project's
   head and the chat's composer stay in view and the messages area between them gets shorter. Whether
-  Firefox on Android honours it is not known.
-- **Empty states** are `EmptyState`: "No projects yet" when there is no project, "None yet" for an
-  empty list of archived projects.
+  Firefox on Android honours it is not known. While the keyboard is up the tab line at the page's
+  foot gives way, the page taking its room (`TabLine`, below): up is the window standing more than
+  150px under the tallest it has stood at its width, with a text field focused as it dropped or
+  since (`useKeyboardUp()`, `src/hooks/use-keyboard.ts`), and it stays up until the window grows
+  back, so that a tap that takes the focus off the field lands on the page as it stood. Each width
+  keeps its own tallest, so a phone turned is no keyboard.
+- **Empty states** are `EmptyState`: "No projects yet" when there is no project.
 
 ## Tokens and the theme
 
@@ -221,8 +283,9 @@ background and text.
 
 **The type scale** is the mockup's six sizes, in Tailwind's names, so that every `text-*` class,
 the template's included, takes them: `--text-xs` to `--text-2xl` in `app-theme.css`'s `@theme`,
-and a font size in the app's CSS is `var(--text-<step>)`. On a phone, at 900px and below, they are
-13, 14.5, 16, 17.5, 19 and 22px; above it a pixel down, 12, 13.5, 15, 16, 17.5 and 20px. The body
+and a font size in the app's CSS is `var(--text-<step>)`. They are one scale on every screen, 12,
+13.5, 15, 16, 17.5 and 20px, which a phone takes a step up through the page's zoom, 107% until the
+person picks a size ([below](#the-uis-size)), its body reading 16px. The body
 is base, its line 1.6. Which text takes which step is the mockup's, the chat's included, a step
 above the chat mockup's own sizes on a phone (D177):
 
@@ -232,14 +295,14 @@ above the chat mockup's own sizes on a phone (D177):
   label, a small button, a done line's answer and its time, a step's line, the working cue, a quote.
 - **xs**: a timestamp elsewhere, a card id, a divider, a chip, Recommended, *In the chat*, a quiet
   line's icon, time and button.
-- **lg**: an item's title, a project's name in the list, an opened document's title, an empty state's and
-  a dialog's title, a prose h3.
-- **xl**: the project head's title, the profile's, a prose h2.
+- **lg**: an item's title, a project's name in the list and its head's title, an opened document's
+  title, an empty state's and a dialog's title, a prose h3.
+- **xl**: the profile's title, a prose h2.
 - **2xl**: Pilot's name in the top bar and the phone home's head, a prose h1, and so a draft's title in
   its Draft tab.
 
-Text sized to its shape keeps a size of its own: an avatar's letters, a count (11.5px in a tab or a
-group, 12px in the project list); so does mono, `code` at 0.86em, `.mono` at
+Text sized to its shape keeps a size of its own: an avatar's letters, a count (11.5px in a tab, a
+group or Finished's row, and in a tile's badge three quarters of the name's size); so does mono, `code` at 0.86em, `.mono` at
 0.92em, `pre` at 13px and `kbd` at 11px. Tailwind's line heights, ratios, follow the step; a chat
 class that replaced a `text-[Npx]`, which set no line, keeps the body's with it, as `text-sm/[1.6]`.
 
@@ -267,6 +330,39 @@ measures the bar's text at 4.5:1 or better and its hue gold in each theme, and
 **The dividers and the fields' edges** are `--border` and `--input`: in the dark theme 26 % and
 36 % lightness, so that an unfocused field stands apart from a divider, and in the light theme
 both 91 % (`tests/shell/theme.spec.ts`). A focused field's ring is the primary.
+
+## The UI's size
+
+The UI's size (`src/lib/zoom.ts`) is a zoom on the page: CSS `zoom` on `<html>`, and `--zoom`
+beside it with the same value, so that every length follows it, text, icons, borders and heights
+alike. It has five steps a thirtieth apart, 29/30 to 33/30 (`SIZES`), half a pixel each on the 15px
+body: 97, 100, 103, 107 and 110%. Until the person picks one a browser stands at the second, 100%,
+off a phone, and at the fourth, 107%, on one, and a window that crosses the phone's query takes the
+other default; a step picked holds on both. The pick is the browser's, `size` in its state, the
+step from 0 ([below](#what-the-browser-remembers)). `startSize()` sets it as the shell's module
+loads, beside `startTheme()`, before the first render; `useSize()` gives the step the page stands at
+and the pick of one, which zooms the page at once and fires no `resize`.
+
+**Its slider** is Size in the profile menu, under Theme (`SizeSlider`, `profile-menu.tsx`,
+`shell.profile.size`): a range between a small A and a large one, its thumb at the page's step, its
+track filled in the primary up to the thumb's middle, named "Size" with the step's percentage as
+its value's text. A tap on it and the arrow keys zoom the page at once; a drag moves the thumb alone
+and zooms the page once let go, on the range's `change`, so that the page does not scale under the
+pointer.
+
+**Two units.** Under the zoom a viewport unit is zoomed as any length is, so a length of one
+divides by `var(--zoom)`, `calc(100vw / var(--zoom) - 16px)`, and the app's frame is `h-window`
+(`app-theme.css`, `calc(100dvh / var(--zoom))`). And the page measures in two units:
+`getBoundingClientRect`, a pointer's `clientX` and `clientY`, `innerWidth` and `innerHeight`, and
+the root's `clientWidth` and `clientHeight` are the window's pixels, zoomed; a CSS length,
+`scrollTop`, `scrollHeight`, any other element's `client*` and `offset*`, and a ResizeObserver's
+sizes are the page's own. A measure of the window's written back as a length or a scroll position
+goes through `cssPx()`, to a thousandth of a pixel, or is compared at `pageZoom()`; among them the
+drag lines, the side panel's room, the one question's, the row menu's and the popovers' places, the
+ETA figures' edges, the dashboard's panels and drop lines, the head's and the top bar's fits, the
+scrolls aimed at a box, and the wheel a drawn bar forwards. The lists' widest, half the window, is
+read in the page's pixels at the step the page stands at (`useListMost()`,
+`src/hooks/use-list-width.ts`).
 
 ## Motion
 
@@ -296,10 +392,11 @@ top, a stretch of the primary running along its track.
 In `src/components/shared/`:
 
 - `Avatar({who, size?})`: a person `{name, initials, slot}`, or `'pilot'`; `size` is `sm` or `xs`.
-- `PILOT_MARK` (`pilot-mark.ts`): the paths of Pilot's mark, which Pilot's avatar draws and the
-  timeline's auto pilot mark cuts its bolt out of ([`timeline.md`](timeline.md)); `PilotIcon`
-  (`pilot-icon.tsx`) draws it as an icon, a job's mark and the picker's Pilot row
-  ([`environments.md`](environments.md)).
+- `PILOT_MARK` (`pilot-mark.ts`): the paths of Pilot's mark, which Pilot's avatar draws;
+  `PilotIcon` (`pilot-icon.tsx`) draws it as an icon, a job's mark and the picker's Pilot row
+  ([`environments.md`](environments.md)), and `AutopilotIcon` (`autopilot-icon.tsx`) as auto pilot's,
+  a filled bolt cut out at its foot: the timeline's auto pilot mark ([`timeline.md`](timeline.md))
+  and its row in a phone's project menu ([`projects.md`](projects.md#the-projects-menu)).
 - `Menu` and `MenuItem`, and `Popover`: each closes on a press outside it and on Esc
   (`src/hooks/use-dismiss.ts`). The press that closes it does nothing else (D202): the click that ends it
   is taken before anything hears it, a button, a link or a tab under it alike, so that a press on
@@ -314,27 +411,36 @@ In `src/components/shared/`:
   it closes gives it back, where the focus is lost then, to what had it as it opened, so that Esc,
   or an item that opens a dialog, hands it back to the menu's button. The Environments popup's row
   menu is a `MenuPop` of its own, which a press outside closes and lets go on
-  ([`environments.md`](environments.md)). A `Popover`,
-  which stands in Esc's order at the plan's rank, closes
+  ([`environments.md`](environments.md)). Choosing a `MenuItem` closes the menu; a `MenuSwitch`, a
+  row that turns something, of role `menuitemcheckbox` with its switch at the row's end, leaves it
+  open unless its press calls `close`. A `Popover`,
+  which stands in Esc's order at the plan's rank unless its `layer` names another, as the usage
+  ring's does ([below](#the-keys)), closes
   on its button too, and its content may be a function of `close`, for an action in it that closes
   it. It drops from its button and runs to 12px short of the edge of what it is seen in, the nearest
   pane that scrolls it, else the window, scrolling past that; where, as it opens, it does not fit
   below and has more room above, it opens above its button. Where it would run past the window's
   right edge, as one dropped from a button at a line's end on a phone does, it moves left to 12px
-  short of it, never past the window's left edge. `onOpened` is called with it once it has its
+  short of it, never past the window's left edge, and one that would start left of the window, as
+  the plan's does under a narrow head, stands 12px inside it. `onOpened` is called with it once it has its
   height.
 - `StepsButton({steps, name, anchorClassName, testId, popoverTestId})` (`steps-button.tsx`): a list
   of steps behind a button, the plan's step button and a work item's progress button alike
-  ([`projects.md`](projects.md), [`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each step `{id, title, mark, notes?, why?}`, its
+  ([`projects.md`](projects.md), [`progress-and-debrief.md`](progress-and-debrief.md#its-progress)), each step `{id, title, mark, notes?, why?, link?}`, its
   mark `done`, `now` or `pending` (`planStepMark()` and `progressStepMark()`,
   `src/lib/utils/status-labels.ts`). The button is the donut of the steps done, in progress and the
   rest, counts and not places, and the step reading (`stepReading()`), its name giving way down to
   about three letters in a tight row, ", …" kept, its ticket ids plain text; its popover, named
   `name`, lists the steps in
-  order under `<name> · N of M done`, a step's open notes beside it where it has some, its why under
-  its title where it has one, on a line of its own, a size down and muted, each step's
-  ring in the primary colour, filled by its mark, a step not started's empty; the button shows no
-  why. Opened (D201), the
+  order under `<name> · N of M done`, a step's why under its title where it has one, on a line of
+  its own, a size down and muted, each step's ring in the primary colour, filled by its mark, a step
+  not started's empty; the button shows no why. A step in progress is drawn alike in both popovers
+  and on the phone's Plan tab, by one rule (`.plan-step.now`, `shared.css`): its ring half-filled,
+  its title in the text's colour, not bold, on no tint. The popover's width and its steps' spacing
+  are its anchor's to say: the plan's 400px and 5px above and below a step, a run's progress 320px
+  and 4px (D391). `notes`, which the plan's steps alone have, is a step's open notes with whether
+  they show and the press that turns it: the step's whole row is then their button
+  ([`projects.md`](projects.md#the-head)). Opened (D201), the
   list scrolls its first step `now`, or with none its first `pending`, to the middle of the box it
   scrolls in (`showCurrentStep()`), once, after the popover has its height; the browser's own clamp
   keeps a step near an end of the list at that end, and a list with neither stays at its top. The
@@ -355,7 +461,8 @@ In `src/components/shared/`:
   (`estimateAlertSentence()`), an outrun badge by its sentence alone. A badge at rest with no row
   is words alone, named "25 min left" to a screen reader, with no hover and no press. The figures
   are the alert's sentence, or with none `title` in semibold; then the table, *So far*, *Normal*
-  and *Slow* in muted heads over a row per running step, named by its kind, and *The run*, its times
+  and *Slow* in muted heads over the running step's row, *This step*, or where several running steps
+  have a row, each named by its label, and *The run*, its times
   right-aligned and whole, a row's name wrapping where the page is too narrow; then each step's
   line, muted (`estimateRedLine()`). The pop is as wide as its table, which the sentence, the title
   and the lines wrap within, up to the page's width less 16px, or 300px with no table; off a phone
@@ -404,12 +511,15 @@ In `src/components/shared/`:
 - `Time({at, format?})`: a time in the browser's time zone, with the full stamp as its tooltip: by
   `format`, the day and the month ("19 Oct", the default), `clock`, the hour and the minute
   ("14:05"), `dated`, the day, the month and the clock ("29 Oct, 14:05"), `weekday` ("Thu"),
-  `weekdated`, the weekday, the day, the month and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
+  `weekclock`, the weekday and the clock ("Thu 10:00"), `weekdated`, the weekday, the day, the month
+  and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
   date and the time ("22 Oct 2026, 14:05"). The formats are `formatTime(at, format)`'s
   (`src/lib/utils/time-format.ts`), for a string such as a `title`, and `clockFormat(at, today)`
   picks `clock` for a time on the viewer's `today` and `dated` for an earlier day's;
-  `dividerFormat` picks `clock` or `weekdated` so, and `rowFormat`, a chat row's, `clock` today,
-  `weekday` within six days and `day` beyond. The record and
+  `dividerFormat` picks `clock` or `weekdated` so, `rowFormat`, a chat row's, `clock` today,
+  `weekday` within six days and `day` beyond, and `resetFormat`, a usage limit's reset's,
+  `weekclock` from today to six days on, and `dated` beyond and for one that has passed. The record
+  and
   the API hold times in UTC.
 - `EnvironmentChip({name, testId})` (`environment-chip.tsx`): the env chip, a work item's on the
   timeline and its session log's head, and a conversation's on its box and its transcript's head
@@ -418,7 +528,8 @@ In `src/components/shared/`:
   named after the environment, whose tap opens a `Popover` under it with the full name, dropped from
   the icon's left edge, wrapped short of the screen's and moved left where it would still run past
   it, as after the session log head's title (`shared.css`). Its popover and its icon
-  take `testId` with `.popover` and `.icon`.
+  take `testId` with `.popover` and `.icon`. A work item's head on the timeline draws none at 600px
+  and below ([`work.md`](work.md)).
 - `LinkedText`: below.
 - `Markdown({text, className?, deltas?, documentLink?, chat?, typed?})`: GFM (react-markdown with remark-gfm)
   inside `.prose`, only a double `~` striking text out, a single one drawn as written
@@ -445,8 +556,8 @@ In `src/components/shared/`:
   With `deltas`, a streamed text's, its new text fades in (`.delta-fresh`); the chat's view code
   draws its text through it ([`work.md`](work.md)). A code block (`CodeBlock`, a `pre` inside
   `div.code-block`) has a copy button at its top right, "Copy the code", which copies its source
-  without the newline that ends it: above 900px with a mouse it shows under the mouse or with the
-  keyboard's focus, at 900px and below always, the code keeping 36px clear of it. It is every prose
+  without the newline that ends it: off a phone with a mouse it shows under the mouse or with the
+  keyboard's focus, on a phone always, the code keeping 36px clear of it. It is every prose
   surface's, a document's, an action's, a chat's reply, the project document, the handbook and the
   journal,
   and not a tool call's detail or a text attachment's. A prose heading is bold and sized by the
@@ -475,14 +586,26 @@ In `src/components/shared/`:
   a pill, a tab's dot and its count on the icon's corner; a use gives its tabs, each a key, a name,
   an icon, a dot and a count, the one showing and what a press does: a project's tabs
   ([`projects.md`](projects.md)) and the home's ([`chat-screen.md`](chat-screen.md#on-a-phone)).
+  While a phone's keyboard is up the line is not drawn, the page taking its room
+  ([above](#the-shell)).
 - **A drag line** (`.drag-line` in `shared.css`, `useDragLine`, `src/hooks/use-drag-line.ts`): the
   divider over the edge of what it sizes, a `separator`, which, dragged or moved 16px a press by
   the arrow keys while it has the focus, sets that width between its bounds; its use gives the
   width kept, the bounds, which side of the line stands what it sizes and how a width is kept, and
   draws the line with its own name and test id. A width outside the bounds is held in to them as it
   is drawn and stays kept as it was, and a press that moved nothing keeps nothing. The side panel's
-  divider ([`documents.md`](documents.md)) and the lists' ([`chat-screen.md`](chat-screen.md#the-list))
-  are its uses.
+  divider ([`documents.md`](documents.md)) and the lists' are its uses: `ListDivider`
+  (`list-divider.tsx`), one piece drawn at the project list's right edge and at Chat's list's
+  ([`projects.md`](projects.md#the-project-list), [`chat-screen.md`](chat-screen.md#the-list)).
+- `FindField({value, onChange, placeholder, label?, onKeyDown?, testId, ref?})` (`find-field.tsx`):
+  the find field, one line, the search icon inside its left edge, its look `.find` in `shared.css`,
+  named by its placeholder unless `label` names it. Every list that filters as it is typed draws it:
+  Chat's list ([`chat-screen.md`](chat-screen.md#the-list)), the environment picker and the
+  Environments popup's Create ([`environments.md`](environments.md)), the project list's head and
+  its Finished and Archived views ([`projects.md`](projects.md#the-project-list)), and the side
+  panel's Documents tab ([`documents.md`](documents.md#the-documents-tab)). Each use keeps its own
+  filtering and its own keys; a field whose Esc clears it takes `escapeClears(text, clear)`
+  ([below](#the-keys)).
 - `BusyIcon({busy, starts?, children?})` (`busy-icon.tsx`), `StartsWork` (`job-glyph.tsx`),
   `ReadyBox({stuck?, className?, testId, children})` (`ready-box.tsx`, Create project's box, the
   ready box, [`timeline.md`](timeline.md), and a chat's gone environment's bar) and
@@ -495,10 +618,12 @@ nothing, wherever it is on the page, and `run` answers null. The button pressed 
 press, its hook's pending reading `press.held`, which renders on the click. Once its write has
 waited a third of a second, its icon inside `BusyIcon` gives way to the spinner, Lucide's loader
 turning, until the button's own wait ends, so that a quick write never shows one; a button with no
-icon has the spinner alone at its start (`<BusyIcon busy={…} />`), a document's option row at its
-end, the row chosen and the others faded. Every button that writes takes it, a question's act in
-its question, the button that asks keeping its own icon ([below](#the-one-question)), but the
-overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and Leave, which take the one press and no spinner;
+icon has the spinner alone at its start (`<BusyIcon busy={…} />`), a pre-approval's in its check's
+place, a document's option row at its end, the row chosen and the others faded. Every button that
+writes takes it, a question's act in its question, the button that asks keeping its own icon
+([below](#the-one-question)), but the gold
+bar's overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and
+Leave, which take the one press and no spinner;
 the chat's Send and the profile's switches take neither. With the network down the query client
 pauses a write, and its press holds until the connection is back. A button that starts Pilot's work
 says so under the mouse: its icon gives way to Pilot's mark without the avatar's circle, Lucide's
@@ -510,8 +635,9 @@ disabled button shows its icon. Marked by the server's reading, `close_starts_wo
 item's Send, an action's Done, a document's *Send answers* and its dialog's Confirm, and a review's
 Reviewed ([`timeline.md`](timeline.md)). Marked always: Resume on a work item, the act of the
 question of Retry, on a work item and on a job, and of Create project, a wait's request, the auto
-pilot dialog's Yes, the week's overrule, with Lucide's play, and the ready box's Resume. Never
-marked: Undo, Stop, Close, Stop and take over, the run's Cancel and its *End that work*, Discuss,
+pilot dialog's Yes, the gold bar's overrule, with Lucide's play, and the ready box's Resume. Never
+marked: the usage ring's pre-approvals, which let nothing go when pressed, Undo, Stop, Close, Stop
+and take over, the run's Cancel and its *End that work*, Discuss,
 the chat's Send, Read, an option, Yes or No, Archive or Keep, the status icon's pause and resume,
 the project's menu, and the buttons of Retry and Create project that only ask.
 
@@ -521,27 +647,33 @@ library (D215), its sibling in a
 positioned box that holds both, in a column a `.scroll-frame`, over its right edge, taking none of
 its width, so nothing reflows as it shows: the timeline, the overlay's body (a document's tab, a
 phone's view and the session log), the side panel's tabs and the chat's transcript, the desktop's
-side column, the phone's home and its Archived view, the phone's plan page, the handle step and the
+side column, the phone's home and its Finished and Archived views, the phone's plan page, the handle step and the
 profile page, and every popover, which scrolls in its body (`.popover-body`). It is drawn while the
 content overflows the pane, and shows under the mouse (a touch screen's lasting hover excepted),
 with the keyboard's focus in its pane, while its thumb is dragged and for 800 ms after any scroll,
 over the pins and the ready box and under a tab. Its thumb, 32px at least, widens from 6 to 10px
-under the mouse. The thumb drags under the pointer or a finger, a press on the track pages towards
+under the mouse. The thumb drags under the mouse or a pen, a press on the track pages towards
 it by seven eighths of the view, and the wheel over the bar is sent on to the pane as the pane's own
 `wheel`. A press on the bar sends the pane `BAR_PRESS` (`src/lib/scroll-bar.ts`), which lets go of
 the chat's and the session log's end, and of the place the chat's *Load previous* or *In the chat*
-keeps, as a press in the pane does. A code block, a tool call's detail, a menu and a text field keep
+keeps, as a press in the pane does. To a finger it only shows where the pane stands: after a touch,
+and from the start where the primary pointer is coarse, every bar is out of the hit test
+(`data-touch`, from `onTouch()`, `src/lib/scroll-bar.ts`, which hears each pointer before a bar
+does), so that a finger on its strip, its thumb included, pans the pane, and a back swipe from the
+window's edge neither pages nor drags; a move of the mouse or a pen gives it back, and a touch that
+still lands on a bar is ignored. A code block, a tool call's detail, a menu and a text field keep
 the browser's bar, and `src/index.css`'s thin bar stands for them.
 
 `shared.css` has the mockup's buttons (`.btn` with `.btn-sm`, `.btn-icon`, `.btn-primary`,
 `.btn-danger`, `.btn-soft`, `.btn-ghost`), the text field (`.field` in a `.field-row` with its
-button beside it, level with its bottom edge), `.chip`, `.popover`, the steps behind a button
+button beside it, level with its bottom edge), the find field (`.find`), `.chip`, `.popover`, the steps behind a button
 (`.plan-ring`, `.plan-pop`, `.plan-step`), `.menu-pop`, `.dialog`,
 `.empty-state`, `.mention`, `.prose` (its lists with their bullets and numbers, a task list's
 checkboxes), `.link`, a button drawn as a link, as `Clamp`'s Show more and a confirmation's
 Details are, which never underlines (D196): only a link that goes somewhere, an `<a>`, underlines under
 the mouse (`a:hover` in `app-theme.css`); `.switch`, a button of role `switch` whose knob moves right while
-it is `aria-checked`, the head's auto pilot switch and the profile's three switches; `.icon-cap`, an
+it is `aria-checked`, the head's auto pilot switch and the profile's three switches, a menu's row
+that is a switch (`.menu-switch`) taking its track and knob; `.icon-cap`, an
 icon on its text's capitals in a flex row; `.starts-work`; `.scroll-view`, `.scroll-frame` and
 `.scrollbar`; `.delta-fresh`; `.unread`, the chat's unread dot ([`chats.md`](chats.md)); and `@keyframes pulse`.
 
@@ -597,7 +729,8 @@ pins the question on the desktop and the phone.
 ## The keys
 
 `src/lib/keys.ts`. Esc closes the top-most open thing, one per press. The layers' ranks, bottom to
-top, are `console`; `overlay`, the session log's popover off a phone and a view on one, the
+top, are `console`; `usage`, the usage ring's popover, over Other's consoles alone; `overlay`, the
+session log's popover off a phone and a view on one, the
 environment picker's modal and the Environments popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); `plan`;
 `reference`, a reference's popover, which an Esc hides while its link keeps the focus
 ([`permalinks.md`](permalinks.md#a-reference)); `menu`; `dialog`; and `keys`; the one question
@@ -608,12 +741,15 @@ stays registered and is passed over until its screen shows, but for a dialog and
 which stand over whichever screen shows. `?` opens
 the keys list, which names Ctrl+Enter, Esc and `?`. Neither key acts in a text field or with a
 modifier held; Esc in a console's own field closes the console, and Ctrl+Enter sends a text field
-that has one Send (`TextField`).
+that has one Send (`TextField`). A find field whose Esc clears it hears the key first
+(`escapeClears(text, clear)`): while it has text, Esc clears it and goes no further; an empty
+field's Esc is a text field's, so that the view it stands in stays open.
 
 ## What the browser remembers
 
-`src/lib/browser-state.ts`, one localStorage entry, `pilot`: the theme, the current project (which
-the bare address opens off a phone), the chevrons of *Other projects* and *Finished*, the chat last
+`src/lib/browser-state.ts`, one localStorage entry, `pilot`: the theme, the UI's size, `size`, the
+step picked from 0 or none ([above](#the-uis-size)), the current project (which
+the bare address opens off a phone), the chevron of *Other projects*, the chat last
 open in Chat, `lastChat`, which `#chat/` opens off a phone, and the lists' one width, `listWidth`,
 in pixels ([`chat-screen.md`](chat-screen.md#what-the-browser-keeps)), and, off a phone
 ([`documents.md`](documents.md)): each project's side panel's tab, `panels`, `{tab}` by the project's
@@ -733,19 +869,24 @@ sync's `/api/sync/files/*.json` among them. Both are in the template-owned `ngin
 ## Testing it
 
 A whole run of the frontend suite is on one production build in test mode (D278). The frontend test
-verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check `pnpm
-build` adds, and `run-suite`, CI's entry point, with `VITE_TEST_MODE=true pnpm build`, its check
-included; then each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole suite,
-or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`. Under that
-setting each worker's frontend is `vite preview` on `dist/` (`frontend/scripts/testing-server.sh`),
-which refuses a `dist/` without the Playwright bridges that `VITE_TEST_MODE` puts into the bundle;
-the image's own build stays plain. The verb is one statement, so that a failed build runs no test on
-the `dist/` an earlier build left. A direct `pnpm playwright test`, as on one spec, stays on the
-Vite dev server and builds nothing. The build is the lighter load: at four workers a run peaks at
-4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev servers. What the dev server alone shows, a direct
-run alone sees: React's StrictMode is inert in the build, so its development warnings never reach a
-spec's console check, and `tests/infrastructure/dev-server.spec.ts` skips on the preview. A test
-that needs the build, the SharedWorker's, carries the `@preview` tag and skips on the dev server.
+verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check
+`pnpm build` adds, and `run-suite`, CI's entry point, with `VITE_TEST_MODE=true pnpm build`, its
+check included; then each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole
+suite, or for `run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`.
+Under that setting each worker's frontend is `vite preview` on `dist/`
+(`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
+`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The verb is one
+statement, so that a failed build runs no test on the `dist/` an earlier build left. A phase's gate
+has it run a selection of the suite on the same build, at as many workers: the specs the phase
+changed, the tests it named and the core, the tests tagged `@core`, one a spec at most and at least
+one in every folder of screens
+([`slice-test-plan.md`](slice-test-plan.md#the-tests-a-phases-gate-runs)).
+A direct `pnpm playwright test`, as on one spec, stays on the Vite dev server and builds nothing.
+The build is the lighter load: at four workers a run peaks at 4.0 to 4.3 GiB on it, at 6.0 to 6.3 on the dev
+servers. What the dev server alone shows, a direct run alone sees: React's StrictMode is inert in
+the build, so its development warnings never reach a spec's console check, and
+`tests/infrastructure/dev-server.spec.ts` skips on the preview. A test that needs the build, the
+SharedWorker's, carries the `@preview` tag and skips on the dev server.
 
 The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
@@ -775,8 +916,13 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
   and fades instant and its smooth scrolls jumps, the drawer opening at once; a flash still runs its
   1.6 s. A spec that measures the slide or a fade asks for `reducedMotion: 'no-preference'` first,
   as `tests/shell/motion.spec.ts` does, each of its tests under both settings.
-- `controller` drives the worker's fake controller, and `conditions` reads what the gold bar reads
-  ([`work.md`](work.md)); `haltSettings` sets what the usage halts do ([`usage.md`](usage.md)).
+- `usage` is the usage ring and its popover: `ring`, `drawing`, `filled()`, how much of it is filled
+  as it is drawn, and `notchAt()`, where its notch stands, both in per cent; `limit(index)` and
+  `product(index)` a line's parts, `barFill(bar)` how far its bar is filled; and the pre-approvals'
+  section, its heading and its buttons.
+- `controller` drives the worker's fake controller, and `conditions` reads what the gold bar and the
+  usage ring read ([`work.md`](work.md)); `haltSettings` sets what the usage halts do
+  ([`usage.md`](usage.md#testing-it)).
 - `outage`: `drop()` has every attempt to open the page's stream answer `503`, and `silence()` has
   the streams that are open send nothing too, their heartbeat included, as a connection that died
   without saying so, through `POST /api/testing/sse/outage` (`?silent=true`), which
@@ -784,6 +930,17 @@ The frontend suite's fixtures (`frontend/tests/support/fixtures.ts`):
   SharedWorker cases under the `@preview` tag, which run on the build alone. A spec that
   holds a request for more than 8 s tints the page, and a press under the tint lands on it; one
   that holds a read of the dashboard as long leaves it untinted.
+- **A phone in a spec** is its window: headless Chromium's device media features read the screen
+  Playwright emulates, which the runner sets to the window, `page.setViewportSize` included, so a
+  window under 600px high reads as a phone's, a phone on its side with no option of its own.
+  `setDesktopViewport(page, size)` (`tests/support/screen.ts`) sets a window on a desktop's screen,
+  1920 by 1080, for a desktop step under 600px high; it sizes the window on its own screen first, so
+  a frame between may draw the phone's layout, and a page that a phone's layout would take down is
+  sized before it is opened. A phone spec stands at 107%, the phone's default size: a figure read
+  from a box, a pointer or the root's client size is the page's length times `PHONE_ZOOM`, and a
+  position a scroll puts is asserted within 1px. A spec puts its pages at a step by keeping `size` in
+  `localStorage`'s `pilot` before they load, `tests/shell/size.spec.ts` pinning the steps, the slider
+  and the phone's default, and `size-measures.spec.ts` the measures written back under the zoom.
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
   `tests/shell/scrollbar.spec.ts` pinning it; a popover's scroll is read in its body,
   `<testId>.body`. `tests/timeline/busy-press.spec.ts` pins a busy button and

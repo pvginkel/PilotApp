@@ -121,9 +121,13 @@ so no subscription, Sign out signs out at once.
 ## The service worker
 
 `frontend/public/sw.js` shows each push under its `tag`, replacing what stands there,
-`showNotification(title, {body, tag, renotify: true, icon: '/icon-192.png', data: {url,
-read_at}})`: every push alerts, a second one under a tag replacing the first and alerting again,
-with Pilot's logo as its icon. Before it shows a push that carries `standing`, it closes every
+`showNotification(title, {body, tag, renotify: true, icon: '/icon-192.png', badge: '/badge.png',
+data: {url, read_at}})`: every push alerts, a second one under a tag replacing the first and alerting
+again, with Pilot's logo as its icon and the tower's silhouette as its badge, what Android shows in
+the status bar, drawing its alpha alone in the bar's colour. The badge is `tower-badge-96.png` in
+`frontend/assets/icon/`, 96px square and white on a transparent ground, rendered from
+`tower-badge.svg` beside it as that folder's `README.txt` says, and `frontend/vite-icons.ts` serves
+it under its root name, as it does the icons. Before it shows a push that carries `standing`, it closes every
 notification on the device that the list does not name and that was pushed before the list was
 read ([below](#what-may-stand-on-a-device)); a push with no list closes nothing. It takes the
 pushes one after another, each waiting for the one before it, failed or not.
@@ -139,7 +143,8 @@ What may stand on a person's devices is the server's read (`StandingNotification
 - each item that waits on the person ([below](#an-items-notification)) in their open memberships of
   unarchived projects, by project and in the order placed;
 - `week_halt`, the week's halt's, unless a Quota Overrule was made after the latest week's halt
-  began ([`usage.md`](usage.md)), whoever made it, whether that halt still holds or has ended by
+  began ([`usage.md`](usage.md)), whoever made it, at the halt or ahead of the next one, whether
+  that halt still holds or has ended by
   itself: an overrule closes its notification, and the halt's end never does, a later halt's push
   replacing it under the same tag;
 - `outage`, always: only a swipe closes the outage's.
@@ -149,12 +154,12 @@ Nothing else may stand, a `tag` from before the notifications went one per item,
 the first read, which holds every commit made by then.
 
 Whether the week's halt's may stand is `UsageHalts.week_halt_stands`
-(`backend/app/services/usage_halts.py`). An overrule is made only while the week's halt holds and
-none holds already, so the latest overrule decides: with none, it may stand; with the latest
-holding, it may not; with the latest ended, it may again once the week's halt held at the
-overrule's end or after it, at the reading latest then or one received later. The readings never
-change, so each process keeps what it read of those since the latest overrule's end, and a later
-read reads only the readings received since.
+(`backend/app/services/usage_halts.py`). No halt of the week's begins while an overrule is open: one
+that holds lifts it, and one made ahead takes hold in its place or ends. So with no overrule it may
+stand; with one open, whether it holds or waits, it may not; and with every one ended, it may again
+once the week's halt held at the last end or after it, at the reading latest then or one received
+later. The readings never change, so each process keeps what it read of those since that end, and a
+later read reads only the readings received since.
 
 **`GET /api/people/self/standing-notifications`** answers `{"tags", "read_at"}`; a caller with no
 handle is `409`.
@@ -222,9 +227,9 @@ the last of theirs that showed it deleted or moved off it; and `WentOffline(user
 page deleted. Coming online is told nothing. No service subscribes a listener or registers a hook
 today, and `online_until` has no caller: they stand for a later reader. Every write of a person's
 pages holds their User row, reads their pages under it, deletes those ninety seconds old and
-compares the pages it read with those it leaves, so that a roll's two processes, a beat racing
-another page's away, or two sweeps take turns there: a person goes offline once, and only when no
-page of theirs is left. The sweep skips a person another transaction holds.
+compares the pages it read with those it leaves, so that a beat, another page's away and a sweep
+at once take turns there: a person goes offline once, and only when no page of theirs is left. The
+sweep skips a person another transaction holds.
 
 ## An item's notification
 
@@ -296,27 +301,27 @@ person with a membership of the project open or with sightings. It runs:
 **The spacing.** A member's pushes in one project go out at most once in two seconds
 (`NOTIFICATION_SPACING_SECONDS`), from their last pushes tried there, taken or not, the latest
 `notification_sent_at` of their memberships of the project, a closed one's included, so that the
-window holds across a roll's two processes. The pushes write it on the open membership. Pushes due
+window holds whichever process pushed last. The pushes write it on the open membership. Pushes due
 inside the window roll back what their compare wrote, the sightings it deleted among them, and are
 compared again at its end, reading them as they were, the run waiting with no turn and no database
 connection held: the items that came to wait inside the window go out at its end, a push each, and
 one that stopped waiting inside it pushes nothing. A run told to stop inside the window pushes
 nothing more, and logs each member it held as left to their next reconcile. The window is measured,
-and `notification_sent_at` stamped, on the service's `clock`, the UTC wall clock unless a test
-gives one, so that a test holds a window open by the clock it sets, not by how long the test took.
+and `notification_sent_at` stamped, on the service's `clock`, the UTC wall clock unless a test gives
+one, so that a test holds a window open by the clock it sets, not by how long the test took.
 
 **A member's turn.** A member's compare and pushes in one project take turns under a two-key
 advisory lock, `(224, <a 32-bit key drawn from the person's and the project's ids>)`
-(`advisory_turn`, `backend/app/services/advisory_turn.py`), so that two processes, a roll's two
-pods included, push them once. A turn is one transaction, on a database session of its own, and the
-lock is that transaction's (`pg_advisory_xact_lock`): the stages reach PostgreSQL through a pooler
-in transaction mode, which hands each transaction whichever server connection is free, so a lock
-held past its transaction would hold nothing there. The compare, the read of what may stand, the
-pushes' own read and delete, and the write of what the pushes came to run in it, so that a turn
-holds one connection and never waits on the pool for a second. Before the push services' calls,
-what the compare and the reads did is rolled back to a savepoint (`let_go`), the write doing again
-what the compare deleted: across the calls the transaction holds its lock alone, no row or table
-locked, and no request or commit waits on them.
+(`advisory_turn`, `backend/app/services/advisory_turn.py`), so that two processes
+([`jobs.md`](jobs.md#shutdown-and-two-processes)) push them once. A turn is one transaction, on a
+database session of its own, and the lock is that transaction's (`pg_advisory_xact_lock`): the
+stages reach PostgreSQL through a pooler in transaction mode, which hands each transaction whichever
+server connection is free, so a lock held past its transaction would hold nothing there. The
+compare, the read of what may stand, the pushes' own read and delete, and the write of what the
+pushes came to run in it, so that a turn holds one connection and never waits on the pool for a
+second. Before the push services' calls, what the compare and the reads did is rolled back to a
+savepoint (`let_go`), the write doing again what the compare deleted: across the calls the
+transaction holds its lock alone, no row or table locked, and no request or commit waits on them.
 
 ## The alarms
 

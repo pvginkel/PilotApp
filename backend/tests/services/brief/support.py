@@ -37,6 +37,7 @@ from app.models.reference import (
 from app.services.container import ServiceContainer
 from app.services.session_record_service import SessionRecordService
 from app.services.wait_service import ReportedTransition
+from tests.support.chats import ChatWriter, close_chat, open_chat
 
 AT = datetime(2026, 10, 26, 9, 30, 15, tzinfo=UTC)
 
@@ -97,7 +98,9 @@ HOMELESS = (
 )
 
 
-CHANGED = "What changed in the record since it closed, oldest first:"
+CHANGED = (
+    "What changed in the record since the chat message before this one, oldest first:"
+)
 
 
 QUOTED = "The item the message quotes, as it stands now:"
@@ -202,6 +205,22 @@ def _closed_chat(db: DbSession, project: Project, closed_at: datetime) -> None:
         )
     )
     db.flush()
+
+
+def _talked(
+    db: DbSession,
+    container: ServiceContainer,
+    project: Project,
+    person: User,
+    at: datetime,
+    closed_at: datetime,
+    kind: ChatKind = ChatKind.PROJECT,
+) -> None:
+    """A chat of the project with one message, `person`'s, sent at `at`, which
+    reached the brain, closed at `closed_at`."""
+    run = open_chat(db, project, kind=kind, opened_at=at)
+    ChatWriter(db, _records(db, container), run).reached(person, "How far?", at)
+    close_chat(db, run, closed_at, CloseCause.TIMEOUT)
 
 
 def _dated(db: DbSession, project: Project, moment: datetime) -> None:

@@ -1,4 +1,4 @@
-"""The relay over a restart: a new supervisor over the rows a restart left (§8.2), a work item its environment's restart cut (§9.6; F71), and two supervisors on one database, as a roll's overlap runs them (§8.1). The loop's tests run it on a database of its own, from the send's commit, as the supervisor does."""
+"""The relay over a restart: a new supervisor over the rows a restart left (§8.2), a work item its environment's restart cut (§9.6; F71), and two supervisors on one database, as two processes at once run them (§8.1). The loop's tests run it on a database of its own, from the send's commit, as the supervisor does."""
 
 import json
 import time
@@ -449,7 +449,7 @@ class TestEnvironmentRestartUnderAWorkItem:
 
 
 class TestTwoProcesses:
-    """Two supervisors on one database, as a roll's overlap runs them (§8.1;
+    """Two supervisors on one database, as two processes at once run them (§8.1;
     V14)."""
 
     def test_two_relays_of_one_turn_record_every_line_once(

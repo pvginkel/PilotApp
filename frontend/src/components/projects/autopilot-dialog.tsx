@@ -7,23 +7,21 @@
  * Yes starts Pilot's work, its icon the job's mark under the mouse (F59.3).
  */
 
-import { useRef } from 'react';
+import { useRef, type RefObject } from 'react';
 import { Check } from 'lucide-react';
 import { BusyIcon } from '@/components/shared/busy-icon';
 import { Dialog } from '@/components/shared/dialog';
+import type { AutopilotQuestion } from '@/hooks/use-autopilot-flip';
 
 const TEST_ID = 'project.autopilot-dialog';
 
 interface AutopilotDialogProps {
-  /** The open confirmations the switch would answer: the head's `autopilot_may_take`. */
-  count: number;
-  /** The answer on its way, whether it answers the confirmations: nothing closes the dialog but its answer; null while none is. */
-  answering: boolean | null;
-  /** Turns auto pilot on, answering the confirmations or not. */
-  onAnswer: (answerConfirmations: boolean) => void;
+  question: AutopilotQuestion;
+  /** What takes the focus back as it closes (Dialog's `returnFocus`). */
+  returnFocus?: RefObject<HTMLElement | null>;
 }
 
-export function AutopilotDialog({ count, answering, onAnswer }: AutopilotDialogProps) {
+export function AutopilotDialog({ question: { count, answering, onAnswer }, returnFocus }: AutopilotDialogProps) {
   const noButton = useRef<HTMLButtonElement>(null);
   const pending = answering !== null;
   const answer = (answerConfirmations: boolean) => {
@@ -41,6 +39,7 @@ export function AutopilotDialog({ count, answering, onAnswer }: AutopilotDialogP
       title="Answer what auto pilot would take?"
       onClose={() => answer(false)}
       initialFocus={noButton}
+      returnFocus={returnFocus}
       className="confirm"
       testId={TEST_ID}
     >

@@ -6,11 +6,13 @@
  * pausing, the play glyph showing there, each in the primary with its glyph and no mark of Pilot's
  * work (F59.3); while it asks, the icon holds that glyph on its hover's tint. The act is a press
  * that writes, one at a time across the app (use-press.ts), its spinner in the question until the
- * list is read again, the question dropped then, the focus back on the icon. An archived project's
- * icon shows its status alone, since the record refuses its pause and its resume (D012).
+ * list is read again, the question dropped then, the focus back on the icon. On any touch screen a
+ * tap acts only where its own point lies inside the icon: Chromium hands the icon a tap from a few
+ * pixels beside it too, and that one opens the project, as a tap on the tile does. An archived
+ * project's icon shows its status alone, since the record refuses its pause and its resume (D012).
  */
 
-import type { KeyboardEvent, SyntheticEvent } from 'react';
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { Pause, Play, type LucideIcon } from 'lucide-react';
 import { AskPop } from '@/components/shared/ask';
 import { useAsk } from '@/hooks/use-ask';
@@ -35,6 +37,8 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
   const press = usePress();
   const ask = useAsk<HTMLSpanElement>();
   const { anchor, drop } = ask;
+  // Whether the last press the icon was handed had its own point beside it.
+  const beside = useRef(false);
   const status = project.status;
   if (status === null) return null;
   const { label, icon } = projectStatusIcon(status);
@@ -59,6 +63,15 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
     event.preventDefault();
     event.stopPropagation();
     ask.trigger.onClick();
+  };
+  // The click of a tap handed over from beside the icon has its point moved inside it; the press
+  // before it keeps the tap's own.
+  const onPointerDown = (event: PointerEvent) => {
+    beside.current = !holds(event.currentTarget, event);
+  };
+  const onClick = (event: MouseEvent<HTMLElement, globalThis.PointerEvent>) => {
+    if (event.nativeEvent.pointerType === 'touch' && beside.current) return;
+    open(event);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') open(event);
@@ -88,7 +101,8 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
         aria-busy={asked !== null}
         title={what}
         {...ask.trigger}
-        onClick={open}
+        onPointerDown={onPointerDown}
+        onClick={onClick}
         onKeyDown={onKeyDown}
         data-testid="projects.tab.status-icon"
         data-status={status}
@@ -108,6 +122,12 @@ export function StatusIcon({ project, archived }: StatusIconProps) {
       />
     </>
   );
+}
+
+/** Whether the pointer's point lies in the element's box, both in the window's pixels. */
+function holds(element: Element, { clientX, clientY }: PointerEvent): boolean {
+  const box = element.getBoundingClientRect();
+  return clientX >= box.left && clientX < box.right && clientY >= box.top && clientY < box.bottom;
 }
 
 /** One glyph of the icon: the one at rest, or the one under the pointer and the focus, and while it asks. */

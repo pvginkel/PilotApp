@@ -25,7 +25,7 @@ test.describe('The theme', () => {
     await expect(html).toHaveAttribute('data-theme', 'light');
   });
 
-  test('Light holds where the OS is dark, over the template’s tokens too, and is remembered', async ({ page, people, shell }) => {
+  test('Light holds where the OS is dark, over the template’s tokens too, and is remembered', { tag: '@core' }, async ({ page, people, shell }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await people.signIn();
     await shell.open();

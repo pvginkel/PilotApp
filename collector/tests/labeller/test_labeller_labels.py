@@ -430,13 +430,16 @@ class TestTheLabels:
     def test_a_batch_cut_at_its_time_keeps_the_lines_before_the_cut(
         self, home: Path
     ) -> None:
-        """The stub pauses before each transcript's line."""
-        slow = _stub(home, "--pause", "0.6", COLLECTOR_LABELLER_SECONDS=1.0)
+        """The stub gives its first transcript's line at once and pauses before
+        the next past the time a call may take."""
+        slow = _stub(
+            home, "--unpaused", "1", "--pause", "30", COLLECTOR_LABELLER_SECONDS=10.0
+        )
 
         labels = slow.label(_read(home), _inventory())
 
         assert len(labels.lines) == 1
-        assert labels.cut == "its `label` gave no answer within 1 s"
+        assert labels.cut == "its `label` gave no answer within 10 s"
 
     @pytest.mark.parametrize(
         ("exits", "cut"),

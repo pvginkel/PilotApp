@@ -96,9 +96,10 @@ a restart fires what came due while no process ran. The timer needs no controlle
 therefore fires at the first tick after its due time, `SCHEDULER_TICK_SECONDS` apart
 ([`jobs.md`](jobs.md)).
 
-During a roll two processes run the timer at once. Each fires a wait only under the Wait's row,
-which it skips while the other holds it, and checks again under the row that the wait has not fired
-`due`. The unique index `uq_wait_firings_due` stands behind both.
+The timer fires a wait only under the Wait's row: one whose row a person's request or the wait's
+close holds is skipped until the next tick. It checks again under the row that the wait is open and
+has not fired `due`, so that two processes ([`jobs.md`](jobs.md#shutdown-and-two-processes)) fire it
+once. The unique index `uq_wait_firings_due` stands behind the check.
 
 ### A person's request
 
@@ -142,11 +143,12 @@ A run is in flight while any of these holds:
 - its nudge is owed, as for a run the usage limits or the pause halted, or one at the quota wall
   ([`usage.md`](usage.md)).
 
-During a roll each process places a run only under the Project's row, held exclusively, and then the
-Wait's, and reads the batch again there. The second process waits for the first to commit, then
-finds its run in flight, so a batch gets one run. A run starts through the gate as every job does:
-held while its project is paused, and one at a time behind the project's other jobs
-([`sessions.md`](sessions.md)).
+A run is placed only under the Project's row, held exclusively, and then the Wait's, and the batch
+is read again there: a wait closed, or a project finished or archived, since the tick's first read
+gets no run. Of two processes that read one batch ([`jobs.md`](jobs.md#shutdown-and-two-processes)),
+the second waits for the first to commit, then finds its run in flight, so a batch gets one run. A
+run starts through the gate as every job does: held while its project is paused, and one at a time
+behind the project's other jobs ([`sessions.md`](sessions.md)).
 
 ### Its brief
 
@@ -261,10 +263,11 @@ Five of the record's testing routes, open on every stage but `prd` (D027,
 The backend's tests are `tests/services/wait_service/`, `test_wait_timer.py`,
 `test_wait_batcher.py` (on the fake controller: the burst, the window, a firing while the run is
 queued and during it, the resume and its follow-up, past the TTL, a refused resume, a wait closed
-while its run is queued, two backends), `test_tracker_event_service.py`, `brief/test_brief_jobs.py`'s
-and `job/test_job_service_wait_fired.py`'s `TestWaitFired`, and `tests/models/test_wait.py`. The routes are tested
-in `tests/api/test_tracker_events.py`, the OIDC gate included, `tests/api/items/test_items_live.py`'s
-`TestRequest` and `tests/api/testing_record/test_testing_record_pilot_waits.py`. The deliveries are invented, in
+while its run is queued, two processes at once), `test_tracker_event_service.py`,
+`brief/test_brief_jobs.py`'s and `job/test_job_service_wait_fired.py`'s `TestWaitFired`, and
+`tests/models/test_wait.py`. The routes are tested in `tests/api/test_tracker_events.py`, the OIDC
+gate included, `tests/api/items/test_items_live.py`'s `TestRequest` and
+`tests/api/testing_record/test_testing_record_pilot_waits.py`. The deliveries are invented, in
 `tests/support/youtrack.py`.
 
 The browser suite's backends wait a day before the batcher places a run

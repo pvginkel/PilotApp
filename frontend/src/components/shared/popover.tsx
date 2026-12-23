@@ -2,13 +2,14 @@
  * A popover that drops from its button (the mockup's `.plan-pop`): it closes on a press outside
  * it, on Esc, on its button, and on an action in it that calls `close`; it scrolls inside what
  * holds it, the window or the pane that scrolls it, opening above its button where it does not fit
- * below and has more room there, and moves left where it would run past the window's right edge.
+ * below and has more room there, and moves in where it would run past the window's right or left edge.
  * Given `open`, it is its caller's to open, as a landing in the plan opens the plan's (F185.6).
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollBar } from '@/components/shared/scroll-bar';
 import { useDismiss } from '@/hooks/use-dismiss';
+import type { EscapeLayer } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { cssPx } from '@/lib/zoom';
 
@@ -19,6 +20,8 @@ interface PopoverProps {
   anchorClassName?: string;
   className: string;
   testId: string;
+  /** Where it stands in Esc's order; a popover of a head's, the plan's rank. */
+  layer?: EscapeLayer;
   trigger: (state: { open: boolean; toggle: () => void }) => ReactNode;
   /** Called with the popover's scrolling body once it has opened and has its height. */
   onOpened?: (popover: HTMLElement) => void;
@@ -32,13 +35,12 @@ interface PopoverProps {
 const GAP = 6;
 const EDGE = 12;
 
-/** The head's popovers stand in Esc's order where the plan does. */
-export function Popover({ label, anchorClassName, className, testId, trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
+export function Popover({ label, anchorClassName, className, testId, layer = 'plan', trigger, onOpened, open: kept, onOpenChange, children }: PopoverProps) {
   const [own, setOwn] = useState(false);
   const open = kept ?? own;
   const setOpen = onOpenChange ?? setOwn;
   const close = useCallback(() => setOpen(false), [setOpen]);
-  const anchor = useDismiss('plan', open, close);
+  const anchor = useDismiss(layer, open, close);
   const pop = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const opened = useRef(onOpened);
@@ -60,10 +62,12 @@ export function Popover({ label, anchorClassName, className, testId, trigger, on
     }
     own.style.maxHeight = `${up ? above : below}px`;
     // It keeps 12px short of the window's right edge, as one whose button stands at a line's end
-    // would not, never moving past its left.
-    const { left, right } = own.getBoundingClientRect();
-    const past = Math.min(cssPx(right - window.innerWidth) + EDGE, cssPx(left) - EDGE);
-    if (past > 0) own.style.transform = `translateX(-${past}px)`;
+    // would not, never moving past its left; one wider than what its button has to its left, which
+    // would run past the left edge, stands 12px inside it.
+    const box = own.getBoundingClientRect();
+    const left = cssPx(box.left);
+    const past = left < 0 ? left - EDGE : Math.min(cssPx(box.right - window.innerWidth) + EDGE, left - EDGE);
+    if (left < 0 || past > 0) own.style.transform = `translateX(${-past}px)`;
     opened.current?.(body.current!);
   }, [open]);
 

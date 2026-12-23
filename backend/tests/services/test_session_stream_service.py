@@ -306,7 +306,7 @@ class TestWake:
     ) -> None:
         connection = connect("req-1")
         streams.subscribe(project_session.id, "req-1", "chat", SUBJECT)
-        # Another pod's writer: committed, and no wake here.
+        # Another process's writer: committed, and no wake here.
         records: SessionRecordService = container.session_record_service()
         records.append(project_session.id, RecordKind.SERVER, payload={"n": 1})
         records.append(project_session.id, RecordKind.SERVER, payload={"n": 2})

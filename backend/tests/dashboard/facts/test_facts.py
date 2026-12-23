@@ -203,13 +203,13 @@ class TestCall:
 class _OnItsOwnDatabase:
     """A statement's plan, on a database of its own: the planner's pick of a
     join reads the tables' sizes, which the rows a test before rolled back on
-    the worker's database leave grown."""
+    the run's main database leave grown."""
 
     @pytest.fixture
-    def session(self, committed_app: Flask) -> Generator[DbSession]:
+    def session(self, cloned_app: Flask) -> Generator[DbSession]:
         """The test's session, on a clone of the run's template, rolled back
         at teardown."""
-        with committed_app.app_context():
+        with cloned_app.app_context():
             engine = db.engine
         with DbSession(engine, expire_on_commit=False) as fresh:
             yield fresh

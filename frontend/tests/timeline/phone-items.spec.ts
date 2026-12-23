@@ -113,7 +113,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(shell.home).toBeVisible();
   });
 
-  test('answered on the Timeline tab as anywhere on the timeline, the item is its done line, whose tap opens its document as a view over the Timeline at the item', async ({
+  test('answered on the Timeline tab as anywhere on the timeline, the item is its done line, whose tap opens its document as a view over the Timeline at the item', { tag: '@core' }, async ({
     page,
     people,
     projects,

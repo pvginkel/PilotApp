@@ -13,13 +13,14 @@ bring-up, and `started_pod_at`, the `pod.startedAt` that bring-up settled on
 `server_created_at` and `repo` set (DB 239, 644); the pool's rules are the
 pool's module (`EnvironmentPool`), the store's the store's
 (`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is armed
-only while the claim's stop may stop the environment: Pilot started it, it is
-not the store, it is not exempt, and no Session is `running` or `starting`
-there. The claim's stop, at that deadline, is the upkeep sweep's (`ClaimStop`);
-on one not Pilot's own, a pod gone, another's or unknown ends the claim with no
-stop, at the sweep or at a settled start of the claim's use; the claim's three
-columns, its deadline among them, end together. The fleet consumer writes none
-of them (§13.1).
+only on an environment Pilot started, whatever KubeCoder's exemption of it
+from the node's cap says, that is not the store, and while no Session is
+`running` or `starting` there. The claim's stop, at that deadline, is the
+upkeep sweep's (`ClaimStop`), and waits while a held start will take the
+environment (`environment_free.awaited`; F171.1). On one not Pilot's own, a pod
+gone, another's or unknown ends the claim with no stop, at the sweep or at a
+settled start of the claim's use; the claim's three columns, its deadline among
+them, end together. The fleet consumer writes none of them (§13.1).
 
 The core's create, start, reset and settle serve a use its caller brings
 (`StartUse`): the core brings the environment up, makes room at the node's
@@ -37,6 +38,7 @@ through the acts' own call (`EnvironmentActs`; F143.1 as changed, F177.7).
 """
 
 import logging
+import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
@@ -122,6 +124,11 @@ class StartUse(ABC):
     (`EnvironmentRoom`), and the words of its failure. A wait that ran out, a
     refusal other than the cap's and a create's refusal are the controller's
     failure, raised as they came whatever the use."""
+
+    creating_for: uuid.UUID | None = None
+    """The Session a create of the use makes an environment for, its take
+    having found none; None for any other bring-up. No free environment is
+    kept for it from the room its create asks for (`EnvironmentRoom`)."""
 
     @abstractmethod
     def scheduled(self, env_id: str) -> None:
@@ -209,8 +216,6 @@ class EnvironmentService:
         """
         report = self._client().get_environment(env_id)
         reported = reported_columns(report, datetime.now(UTC))
-        # An exempt environment is never armed (DB Environment `stop_due_at`).
-        unarmed = {"stop_due_at": None} if report.exempt else {}
         # Two statements, so that a row a report has reached is locked by
         # neither: `ON CONFLICT DO UPDATE` locks the row it meets whatever its
         # `WHERE` says, and callers ask before the Project's lock.
@@ -223,7 +228,7 @@ class EnvironmentService:
         db.scalars(
             update(Environment)
             .where(Environment.id == env_id, Environment.last_seen_at.is_(None))
-            .values(reported | unarmed)
+            .values(reported)
             .returning(Environment),
             execution_options={"populate_existing": True},
         ).all()
@@ -429,6 +434,14 @@ class EnvironmentService:
         """
         self.arm_locked(db, lock_environment(db, env_id))
 
+    def arm_unarmed(self, db: Session, env_id: str) -> None:
+        """Arm the environment as `arm_shutdown_timer` does where it has no
+        deadline. One it has stands: a start that waited there moved none, so
+        that one passed meanwhile is due once nothing waits there."""
+        row = lock_environment(db, env_id)
+        if row.stop_due_at is None:
+            self.arm_locked(db, row)
+
     def clear_shutdown_timer(self, db: Session, env_id: str) -> None:
         """Clear `stop_due_at`, in the transaction that makes a Session there
         `running` or `starting`."""
@@ -446,12 +459,13 @@ class EnvironmentService:
         )
 
     def claim_stoppable(self, db: Session, row: Environment) -> bool:
-        """Whether the claim's stop may stop the environment now: Pilot
-        started it, it is not the store nor the one a `create` replaced
-        (`EnvironmentStore`), which the claim's stop never stops whatever its
-        claim or `exempt` read, it is not exempt, and no Session is `running`
-        or `starting` there."""
-        if row.server_started_at is None or row.exempt:
+        """Whether the environment is the claim's stop's: Pilot started it,
+        whatever its `exempt` reads (F88.1), it is not the store nor the one a
+        `create` replaced (`EnvironmentStore`), which the claim's stop never
+        stops whatever its claim, and no Session is `running` or `starting`
+        there. Its deadline is armed while it is; a stop asks too whether a
+        held start will take it (`environment_free.awaited`)."""
+        if row.server_started_at is None:
             return False
         store: EnvironmentStore = self._container.environment_store()
         if store.is_a_store(db, row.id):
@@ -490,13 +504,19 @@ class ClaimedStart(StartUse):
     passes over nothing but what every room does; its failure is the start's
     (F125)."""
 
-    def __init__(self, environment_service: EnvironmentService) -> None:
+    def __init__(
+        self,
+        environment_service: EnvironmentService,
+        creating_for: uuid.UUID | None = None,
+    ) -> None:
         """Keep the core, which keeps the claim.
 
         Args:
             environment_service: Takes and checks the claim
+            creating_for: The Session its create makes an environment for
         """
         self._environments = environment_service
+        self.creating_for = creating_for
 
     def scheduled(self, env_id: str) -> None:
         self._environments.take_claim(env_id)

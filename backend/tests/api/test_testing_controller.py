@@ -1,12 +1,10 @@
 """The fake controller mounted under /api/testing/controller (design 2 §12)."""
 
-import threading
 from collections.abc import Generator
 
 import pytest
 from dependency_injector import providers
 from flask import Flask
-from werkzeug.serving import make_server
 
 from app.app_config import AppSettings
 from app.config import Settings, Stage
@@ -23,6 +21,7 @@ from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.health_service import HealthService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
+from tests.support.serving import Serving
 
 PREFIX = "/api/testing/controller"
 TOKEN = "mounted-token"
@@ -39,16 +38,12 @@ def mounted(app: Flask) -> FakeController:
 @pytest.fixture
 def backend_url(app: Flask, mounted: FakeController) -> Generator[str]:
     """The session's app served over HTTP, as Playwright's backend is."""
-    server = make_server("127.0.0.1", 0, app, threaded=True)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    serving = Serving(app)
     try:
-        yield f"http://127.0.0.1:{server.server_port}"
+        yield serving.url
     finally:
         mounted.close()
-        server.shutdown()
-        server.server_close()
-        thread.join()
+        serving.close()
 
 
 class TestTestingControllerApi:
@@ -79,6 +74,7 @@ class TestTestingControllerApi:
                 "seven_day": 0.93,
                 "seven_day_resets_at": "2026-10-29T10:00:00Z",
                 "taken_at": "2026-10-26T19:51:20Z",
+                "answer": {"seven_day": None},
             },
         )
         reading = client.get(
@@ -97,6 +93,7 @@ class TestTestingControllerApi:
                     "resetsAt": "2026-10-29T10:00:00Z",
                 }
             ],
+            "answer": {"seven_day": None},
         }
 
     def test_the_client_drives_a_turn_through_the_mount(
