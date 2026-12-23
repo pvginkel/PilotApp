@@ -120,7 +120,7 @@ green build.
   does a push after such a build that did not end green.
 
 Which paths count, and how such a push is followed, is in
-[`slice-test-deployed.md`](slice-test-deployed.md#following-a-build).
+[`slice-delivery.md`](slice-delivery.md#following-a-build).
 
 ### An open page on a new version
 
@@ -424,9 +424,9 @@ in `config/prd/terraform.tfvars` alone.
 
 ## Secrets
 
-PilotApp and PilotDeploy are public repositories, so no secret is committed to either. Each stage
-reads its own OpenBao leaves, under `eso/prd/pilot/<stage>/`, and the one leaf both read, the
-projects surface's token, through the `openbao-prd` store.
+PilotApp is a public repository and PilotDeploy a private one, and no secret is committed to either.
+Each stage reads its own OpenBao leaves, under `eso/prd/pilot/<stage>/`, and the one leaf both read,
+the projects surface's token, through the `openbao-prd` store.
 
 - **The Keycloak client's id and secret** are the operator's to write, to the stage's `oidc` leaf
   (`client_id`, `client_secret`). The ExternalSecret `pilot-oidc` brings them into the namespace.
@@ -481,20 +481,20 @@ in each `config/<stage>/values.yaml`; one nothing outside the pod depends on is 
 
 ## Sign-in
 
-Keycloak at `https://auth.ginbov.nl`, realm `homelab`. Production's client is `pilot-app`; dev has
-a client of its own in the same realm, which registers `https://pilot-dev.home/*` as a redirect URI
+Keycloak at `https://auth.ginbov.nl`, realm `homelab`. Production's client is `pilot-app`; dev has a
+client of its own in the same realm, which registers `https://pilot-dev.home/*` as a redirect URI
 and `https://pilot-dev.home` as a web origin, and whose `editor` role is granted apart from
 production's. Who gets in is in [`sign-in.md`](sign-in.md). Each stage's service user, the party
 `pilot-projects` calls the API as, has a client of its own in the realm, confidential, with service
 accounts its one flow and its service account holding the stage client's `editor`:
 `pilot-app-service` on production, `pilot-app-dev-service` on dev. Its row is made once the client
 exists, by the backend's command, `kubectl --context prd -n pilot-prd exec deploy/pilot -c backend
--- python -m app.cli create-service-user --handle <handle> --name <name> --subject <subject>`,
-`-n pilot-dev` on dev, where the testing route `POST /api/testing/service-users` makes it too: its
+-- python -m app.cli create-service-user --handle <handle> --name <name> --subject <subject>`, `-n
+pilot-dev` on dev, where the testing route `POST /api/testing/service-users` makes it too: its
 subject is the `sub` the backend logs at the client's first call, which until then reads and is
-refused every write ([`sign-in.md`](sign-in.md#the-service-user)). The test phase signs in on dev as a
-test account that holds dev's `editor` role alone; its credentials are catalog secrets, in no
-commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
+refused every write ([`sign-in.md`](sign-in.md#the-service-user)). A slice's Acceptance signs in on
+dev as a test account that holds dev's `editor` role alone; its credentials are catalog secrets, in
+no commit ([`slice-test-deployed.md`](slice-test-deployed.md)).
 
 ## The architecture model
 
@@ -528,6 +528,6 @@ beside it.
 
 ## Checking it
 
-[`slice-test-deployed.md`](slice-test-deployed.md): the order of the pushes, following a build into
-`pilot-dev`, and the checks against the running app there. Nothing checks production after a
-promotion.
+[`slice-delivery.md`](slice-delivery.md): the order of the pushes, and following a build into
+`pilot-dev`. [`slice-test-deployed.md`](slice-test-deployed.md): the checks against the running app
+there. Nothing checks production after a promotion.

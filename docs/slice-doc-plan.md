@@ -4,6 +4,14 @@ Which documentation surfaces a shipped slice brings up to date, and the rules fo
 doc `.aiworkflowrc` names as `doc_phase.plan`: the run loop's doc phase is "read this and execute
 it", working from the whole slice's merged diff.
 
+**The docs are written before the push.** This phase comes after the slice review and the wrap-up,
+whose commits are in its diff, and before the slice is delivered: the driver pushes what it writes
+together with the code, in the slice's one push ([`slice-delivery.md`](slice-delivery.md)), and
+Acceptance checks the deployed stage after that. So the merged tree is what this phase describes. It
+has no build, no rollout and no criterion's verdict to go by, and waits for none. A finding of
+Acceptance's that becomes a phase brings this phase back, for that phase's diff alone, and what the
+finding proved wrong in the docs is corrected then.
+
 Work the diff, not a checklist. A surface below is owed an update only when the slice's changes
 actually reached it.
 
@@ -18,9 +26,10 @@ sidecar protocol, the server's jobs, the deployment), and a topic doc never poin
 design record for how something works. This repo is public and the spec repo is not, so a doc here
 has to stand on its own.
 
-The change discipline, this plan and the slice testing strategy live here too. A slice that changes
-what they describe (a service that is now runnable, a live check that is now written, a deployment
-that now exists) updates them.
+The change discipline, this plan, the suites, the delivery and the slice testing strategy live here
+too. A slice that changes what they describe (a service that is now runnable, a live check that is
+now written, a deployment that now exists) updates them. Acceptance works from them right after this
+phase, so a check the slice's own acceptance needs is on the page by then.
 
 ### 2. The decisions and the design record
 
@@ -93,17 +102,18 @@ time range, which `describe_data` hands back at the call.
 `../PilotAppSpecs/design/feature-ledger.md` is where the delivery of every feature in `features/`
 stands: a row per feature and sub-feature, the slices of `implementation-plan.md` §3 that build it,
 its status. **Every slice owes this surface**, whatever else it changed. From the diff and the
-slice's acceptance criteria, for each row that names the slice: shipped in full and this was its
-last slice, `delivered <date>`; shipped, with other slices still to come, `partial`. A feature the
-slice planned but did not ship is never left `planned` under a closed slice and never ticked: take
-it out of the slice's Features cell in §3 (`(not …)`), set the row `unplanned`, and say in its note
-which slice left it out and that the close-out report names it, so the close-out session can place
-or drop it. Where a slice leaves out one aspect of a feature whose every slice has then shipped, the
-row stays `partial` and its Feature cell carries `(unplaced: <the aspect>)` right after the id, the
-close-out report naming the aspect; a sub-feature a card outside PilotApp's slices delivers is
-marked `(placed: <card>)`, and its parent may stay `partial` (the marks' rules are on the ledger's
-page). `python3 ../PilotAppSpecs/design/tools/check_ledger.py` lists what is owed and what
-disagrees; it is a gate below.
+slice's acceptance criteria, which have no verdict yet, for each row that names the slice: shipped
+in full and this was its last slice, `delivered <date>`, the day of this phase; shipped, with other
+slices still to come, `partial`. A feature the slice planned but did not ship is never left
+`planned` under a closed slice and never ticked: take it out of the slice's Features cell in §3
+(`(not …)`), set the row `unplanned`, and say in its note which slice left it out and that the
+close-out report names it, so the close-out session can place or drop it. Where a slice leaves out
+one aspect of a feature whose every slice has then shipped, the row stays `partial` and its Feature
+cell carries `(unplaced: <the aspect>)` right after the id, the close-out report naming the aspect;
+a sub-feature a card outside PilotApp's slices delivers is marked `(placed: <card>)`, and its parent
+may stay `partial` (the marks' rules are on the ledger's page). `python3
+../PilotAppSpecs/design/tools/check_ledger.py` lists what is owed and what disagrees; it is a gate
+below.
 
 ## What "up to date" means here
 
@@ -122,7 +132,10 @@ what it named.
 merged tree does not go in.
 
 **Nothing private goes in.** No excerpt of a real project, chat, transcript or decision document,
-and no secret: examples are invented.
+and no secret: examples are invented
+([`change-discipline.md`](change-discipline.md#public-code-private-specs)). The slice review is over
+when this phase writes, and the scan before the push knows the patterns of credentials alone, so
+nobody else reads these commits for it before they are public.
 
 **No slice keeps a status line**, in `README.md`, `CLAUDE.md` or the design record: what a slice
 built is stated in the topic doc that describes it, and a list of what is in, appended to at each
@@ -131,7 +144,7 @@ slice, is a live snapshot on a standing page, which `CLAUDE.md`'s rule on correc
 ## Gates
 
 ```bash
-kc project build      # unchanged and green: the doc phase must not have moved code
+kc project build      # green, as before: the doc phase must not have moved code
 python3 ../PilotAppSpecs/design/tools/check_ledger.py --shipping NNN   # 0 errors: the feature ledger agrees with the record
 ```
 
@@ -140,9 +153,9 @@ run moves it when the slice completes, after this phase. `--shipping NNN`, with 
 counts the running slice as shipped, so that the rows this phase ticks are not errors and a real
 mistake is not lost among them; this phase runs it that way.
 
-Check that relative links resolve. Then commit. If the design record or the slice's own folder in
-`../PilotAppSpecs` needs anything, commit there separately: it is a separate git repo, and a working
-tree shared by parallel sessions, so stage files by name.
+Check that relative links resolve. Then commit, and push nothing. If the design record or the
+slice's own folder in `../PilotAppSpecs` needs anything, commit there separately: it is a separate
+git repo, and a working tree shared by parallel sessions, so stage files by name.
 
 ## When there is little to do
 

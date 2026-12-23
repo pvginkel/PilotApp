@@ -116,7 +116,8 @@ and commits what they change in it. Nothing needs to run here after a change.
 **Commit straight to `main`, small and often**, in this repo and the spec repo alike.
 
 **This repo is public; the spec repo is private.** No secret or token, and no excerpt of a real
-project, chat or decision document, goes into a commit here. Test fixtures are invented.
+project, chat or decision document, goes into a commit here. Test fixtures are invented. The slice
+review reads the diff under this rule ([`docs/change-discipline.md`](docs/change-discipline.md#public-code-private-specs)).
 
 **The frontend has no formatter, and Prettier is never run there.** It has no Prettier config:
 `pnpm check` (eslint, tsc and knip), run through `kc project lint`, judges its style, and code is
@@ -128,7 +129,7 @@ formatted by hand in the style of the code beside it. Neither `prettier --write`
 config's own count. It takes no test suite lock and starts at once. A run on more workers takes the
 lock, and where another run holds it, exits with 75 having run nothing, unless
 `TEST_SUITE_LOCK_WAIT=1` stands before its `cexec`, which only a full gate has
-([`docs/slice-test-plan.md`](docs/slice-test-plan.md) §1).
+([`docs/suites.md`](docs/suites.md#the-test-suite-lock)).
 
 **A change to the plan starts as a proposal**, for as long as version 1 is built. The plan is the
 design record in `../PilotAppSpecs/design/`, the implementation plan included, and it is not
@@ -181,8 +182,10 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 ## Key documentation
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys.
-- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a slice is verified.
-- [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): its push, the rollout on `pilot-dev` and the checks there.
+- [`docs/suites.md`](docs/suites.md): the gate and the suites: a run by hand, the lock, flaky tests, the backend tests' databases.
+- [`docs/slice-delivery.md`](docs/slice-delivery.md): how a slice is pushed, its build and its rollout on `pilot-dev`.
+- [`docs/slice-test-plan.md`](docs/slice-test-plan.md): how a delivered slice is accepted.
+- [`docs/slice-test-deployed.md`](docs/slice-test-deployed.md): the checks on `pilot-dev`.
 - [`docs/slice-doc-plan.md`](docs/slice-doc-plan.md): which doc surfaces a shipped slice updates.
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`docs/sign-in.md`](docs/sign-in.md): who can use Pilot and how they sign in.

@@ -15,7 +15,7 @@ core's reset, create and restart [`controller.md`](controller.md)'s, and the man
 
 | Piece | Does |
 |---|---|
-| `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](slice-test-plan.md)): makes an update or asks its lift, and prints each phase |
+| `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](slice-test-plan.md#the-operator-gate)): makes an update or asks its lift, and prints each phase |
 | `StoreUpdateService` (`store_update_service.py`) | makes an update and asks its lift, writing the row and nothing else; makes the server's restart; `unlifted(db)`, the hold |
 | `StoreUpdater` (`store_updater.py`) | the job and the timer `store-update`, which run the update's sequence from its row |
 | `StoreRefresh` (`environment_store_refresh.py`) | the upkeep sweep's rule `store-refresh`, which makes a restart when the store's images drift |

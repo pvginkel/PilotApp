@@ -406,7 +406,7 @@ Every read of the engine runs inside `Bounds.read` (`bounds.py`, the container's
   naming the wait.
 
 The engine's statements run longer than the suite's statement cap and declare their own bound
-([`slice-test-plan.md`](slice-test-plan.md)).
+([`suites.md`](suites.md#what-a-tests-teardown-checks)).
 
 | Setting | Default | |
 |---|---|---|
@@ -632,7 +632,7 @@ the fixed rule's quota weeks, which the revisions and `post_migration_hook` writ
 template. The load is pinned
 on an invented file of the workflow's, `tests/fixtures/workflow_views.json`. A test of a statement's
 plan reads it on `cloned_app`, a clone of the template that no other test has written to
-([`slice-test-plan.md`](slice-test-plan.md#1-the-suites)), as what earlier tests wrote weighs in the
+([`suites.md`](suites.md#the-backends-databases)), as what earlier tests wrote weighs in the
 planner's estimates, though it was rolled back or emptied. The refusals' texts are pinned in
 `tests/dashboard/test_refusal.py` and the file of states, and the tally's figures
 ([`collection.md`](collection.md#testing-it)) in `tests/dashboard/test_tally.py`. A read's stop is

@@ -1,293 +1,31 @@
-# Slice testing: the push and the deployed checks
+# Slice testing: the deployed checks
 
-Steps 3 and 4 of the slice testing strategy, [`slice-test-plan.md`](slice-test-plan.md), the doc
-the test phase reads and executes: its §3 and §4 send it here, and once §4 is done it goes on to
-its §5.
-
-## 3. Push, and confirm the rollout
-
-Pushing is this phase's job. The driver ff-merges locally and never pushes a code phase, then checks
-before the doc phase that every repo in `state.json`'s `bases` reached `origin`. Push each one,
-honouring any repo named in `plan.md`'s `## Push holds`, in an order that holds:
-
-1. **Read what a public repo's push carries first.** PilotApp and PilotDeploy are public:
-   `git log -p origin/main..main` in each, before its push. No secret, token or literal key
-   (no client secret, no generated value, no fallback for one), neither of the test account's
-   credentials, and no excerpt of a real project, chat or decision document. One found comes out of
-   the history before the push; it is never pushed. The credentials are counted, never shown:
-
-   ```bash
-   for r in . ../PilotDeploy; do git -C $r log -p origin/main..main | grep -cF -e "$PILOT_DEV_TEST_USERNAME" -e "$PILOT_DEV_TEST_PASSWORD"; done   # 0 each
-   ```
-
-2. **PilotDeploy first when it adds a pin key the PilotApp build writes.** The build's last stage,
-   `cicd.writeVersionPins`, edits `images.pilot`, `images.pilotUI` and `images.collector` in PilotDeploy's
-   `config/dev/values.yaml` and `config/prd/values.yaml` in place, in one commit, and fails on a
-   file or key that `origin/main` does not already hold. Every green build that did not
-   [skip its work](#following-a-build) pins, so the rule is about a key the PilotDeploy change adds,
-   not about pinning as such. Otherwise push the chart first when the new image needs what the chart
-   adds, the image first when the chart needs the new image, and either when neither does.
-3. **Rebase, never force.** A green PilotApp build commits its pins to PilotDeploy's `main`, so
-   before a PilotDeploy push, `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy rebase
-   origin/main`. A rejected push means a pin commit landed first: fetch and rebase again. The same
-   holds for ArgoCDDeploy and Architecture, which the whole estate pushes to: rebase onto
-   `origin/main`, run their gate again from their root, then push. PilotDeploy's `prd` is the
-   promotion job's: nothing here pushes it, but for its creation ([a stage's first
-   deploy](#a-stages-first-deploy), step 2).
-
-   PilotApp's own `main` can have diverged from `origin/main` too: another slice pushed while this
-   one ran (`git fetch -q && git status -sb` reads `ahead <n>, behind <m>`). Then `dev:rebase-agent`
-   rebases `main` onto `origin/main`, renumbers the slice's alembic revisions after origin's head
-   (`backend/alembic/versions/`: the file's number, its `revision`, its `Revises:` and
-   `down_revision`, the first of them revising origin's head), and runs the gate as
-   [§1](slice-test-plan.md#1-the-suites) runs it after a rebase, before the push. A revision clash is then no push
-   blocker.
-4. **A registry entry only once what it names exists.** A producer's entry in Architecture's
-   `pipeline-producers.yaml` once its `AaC/<Repo>` job has a green build: a registered producer
-   with no artifact fails `AaC/Architecture`'s collector. A stage of Pilot's in ArgoCDDeploy's
-   `releases/values.yaml` once the PilotDeploy branch it follows is on `origin` and its values pin
-   images the registry holds (`:0`, the seed, names none): the Application syncs as soon as it
-   exists, and one whose branch is not on `origin` cannot resolve its revision. ArgoCDDeploy and
-   Architecture are the estate's, and a push there needs the operator's ruling in the plan.
-5. **The plan's `## Ordering constraints`**, where they say more.
-
-Before the first push, record production's pod and its images, which step 4.1 reads again:
-
-```bash
-mkdir -p tmp/prd && cexec iac kubectl -n pilot-prd get pods -l app.kubernetes.io/name=pilot \
-  -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image}{"\n"}{end}' | tee tmp/prd/before
-```
-
-### Following a build
-
-Each push starts its repo's jobs, and each is followed to its end:
-
-| Push to | Starts |
-|---------|--------|
-| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's and the collector's tests, four images pushed as `dev-<n>`, their `dev-latest` moved and the pin commit of three for both stages made once all of it is green) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
-| PilotDeploy's `main`, the build's pin commits included | `AaC/PilotDeployDev` (`Jenkinsfile.architecture-dev`: generates and publishes the `pilot-dev-deploy` model, the dev stage's), and `pilot-dev` rolls it |
-| PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
-| Architecture | `AaC/Architecture` |
-| ArgoCDDeploy | `AaC/ArgoCDDeploy` |
-
-**A PilotApp push of docs alone builds nothing.** Where only docs or environment configuration
-changed since the last green build (`docs/`, the root's Markdown, `.kubecoder/`, `.vscode/`, the
-workspace file and `.aiworkflowrc`: `scripts/skip-build.py`), `PilotApp/Build-Main` runs no test,
-builds no image, moves no `dev-latest`, writes no pin and ends green. Its description opens with
-`Skipped:` and names that green build. Nothing rolls, so `pilot-dev` stays as it was and no deployed
-check (§4) is owed. The build judges everything since the last green one, not the push alone, so
-such a push after a red or a superseded build runs everything, and so does a build a person starts;
-its console says why. Either way the push is followed as any other, under the roll check.
-
-`PilotApp/Promote-PRD` has no trigger, and nothing here starts it.
-
-`AaC/Architecture` also runs after every green `AaC/PilotApp`, `AaC/PilotDeploy` and
-`AaC/PilotDeployDev` build (an upstream trigger, after a 90 s quiet period). `track_build.py` does not wait for it: it follows an
-`AaC/*` build to that build's own result alone.
-
-```bash
-timeout 4800 track_build.py PilotApp/Build-Main --hash "$(git rev-parse HEAD)" --appear-timeout 120 --diagnose
-timeout 900 track_build.py AaC/PilotApp --hash "$(git rev-parse HEAD)" --appear-timeout 120 --diagnose
-```
-
-It needs `JENKINS_TOKEN`, which this environment projects, and the deploy repo's clone
-(`../PilotDeploy`), which it fetches to follow the pin commit. Once `PilotApp/Build-Main`'s build is
-green it reads the pin line from the console (`pvginkel/PilotDeploy <sha> pins
-config/dev/values.yaml, config/prd/values.yaml.`) and waits until every Application that follows
-the commit has rolled it: one whose source tracks PilotDeploy's `main` and whose values files name a
-pinned file, which is `pilot-dev` alone, since `pilot-prd` tracks `prd`. A build that skipped its work
-prints no pin line, and the wait ends with it, an exit `0`. The `timeout`, 80
-minutes, sits above everything the wait can take: the 120 s the build may take to appear, the build
-itself, the 120 s Argo CD may take to see the pin commit and the ten-minute roll deadline after
-that, 74 minutes in all, so that a slow build or roll ends in `track_build.py`'s own exit (`1`,
-`6`) with its diagnosis rather than in `timeout`'s `124` with none. The build is counted at the
-`Jenkinsfile`'s own cap, `timeout(time: 60, unit: 'MINUTES')`, past which Jenkins aborts it, an
-exit `1`, rather than at what builds take, which follows the load on their nodes: the Playwright
-suite's every test runs about twice as long when its Job's node is busy. A change to that cap
-changes this `timeout` and the roll check's window (below) with it. The pin
-commit starts `AaC/PilotDeployDev` alone, which `track_build.py` does not follow:
-`AaC/PilotDeploy` builds `prd`. While Argo CD has no
-`pilot-dev` (before its first deploy below), pass `--no-follow-argocd`: the pins have nothing to
-roll them yet. Its exit status says where it stopped:
-
-| Exit | Meaning | What to do |
-|------|---------|------------|
-| `0` | Every build is green and `pilot-dev` rolled the pin commit (or nothing was followed into Argo CD). | Wait for the roll check to end, then go on to the deployed checks, which a build that skipped its work does not owe. The Application is `Healthy` once the old pod's termination has started, not once the pod is gone. |
-| `1` | A build failed; nothing was followed into Argo CD. | `--diagnose` printed the console tail; the full log's path is in the summary. A finding. |
-| `3` | An operational problem: Jenkins or Kubernetes auth, a build that never appeared, a failed fetch; with `--deploy`, a repo and branch no Application follows. | Fix the cause and run it again; the build is not re-run. |
-| `4` | The builds are green, but there is no clone of the deploy repo they pushed to. | The summary gives the `git clone` line. This environment declares PilotDeploy, so this is an environment fault, not a slice finding. |
-| `5` | The roll failed: the sync failed, an error condition, or the Application settled `Degraded` or `Missing`. | A finding; the diagnosis written beside the logs names the failing resources and holds the PreSync hook's log. |
-| `6` | The Application had not rolled the commit ten minutes after Argo CD saw it. | A finding; the diagnosis is on disk as for `5`. |
-| `7` | Argo CD will not roll the commit on its own: it never saw it (a lost webhook), or the sync is not automated. | A finding, except where a step below expects it. This kubeconfig cannot sync or refresh an Application, and waiting longer does not help. |
-
-A push to PilotDeploy's `main` that no build made is followed into Argo CD by its commit, once it is
-on `origin/main`; `pilot-dev` is the Application that rolls it:
-
-```bash
-timeout 900 track_build.py --deploy PilotDeploy main "$(git -C ../PilotDeploy rev-parse HEAD)"
-```
-
-### The roll check
-
-**Every roll of a running pod is watched from before its push until the old pod is gone.**
-`pilot-dev` rolls by starting the new pod beside the old one (`RollingUpdate`, `maxSurge: 1`,
-`maxUnavailable: 0`), and retires the old pod only once the new one is ready. Each of the old pod's
-containers goes on serving for 15 s after its termination starts, then the backend drains: its
-`preStop` calls `/health/drain` and waits for it 40 s at most, and the drain stops the backend's
-long-lived jobs (the fleet stream, the relays, the timers) within `GRACEFUL_SHUTDOWN_TIMEOUT`,
-20 s. Nothing drains to completion: a relay cut mid-turn is resumed by the new pod. The termination
-grace is 70 s (15 + 40 + 15), so the old pod is gone within 70 s. This environment reads the prd
-cluster, where both stages run, but cannot roll anything there (its kubeconfig is read-only outside
-`development`), so the check rides the roll a push causes: a PilotApp push, whose build pins new
-images unless it skips its work, and a push to PilotDeploy's `main` that changes dev's pod template
-(`chart/templates/deployment.yaml`, or a value of `config/dev/values.yaml` it reads). A PilotDeploy
-push that leaves dev's pod template alone rolls nothing and has no roll check. The check is one
-command, `scripts/roll-check.py`, and it makes the push itself, once it is measuring: run it in the
-background with the push after `--`, and follow the build beside it as above.
-
-```bash
-timeout 5100 scripts/roll-check.py -- git push origin main          # or: -- git -C ../PilotDeploy push origin main
-```
-
-It lists `pilot-dev`'s pods first, up to three tries of 10 s each, and writes the one pod that runs
-before the push to `tmp/roll/old`. It stops at once, the push not run, unless the listing names
-exactly one pod: none means the listing failed, or `pilot-dev` is not deployed yet (a first deploy
-has no roll check); two, a roll already under way, so wait for it to end and run it again. It then
-probes the site every half second, with reads that write nothing, and runs the push only once both
-URLs have answered, so the roll is measured from its start; a push that fails ends the check. It
-lists the pods every 5 s, and ends on its own once the pod in `tmp/roll/old` is gone, its
-termination included, or 80 minutes after the push (`--timeout`): the build's wait above, 74
-minutes at its longest, with the 70 s of the old pod's termination after it. The `timeout` around
-it sits five minutes above that, for the listing before the push and the summary after it, so that
-a roll that outlives the window ends in the check's own exit `2` and its tally rather than in
-`timeout`'s `124`. It ends early, too, as soon as the build its push started has ended and rolls
-nothing: other than green, or green with no pin line in its console, as one that skipped its work
-ends. Where the push moved this checkout's `origin/main`, the check follows that commit's
-`PilotApp/Build-Main` build with a `track_build.py` of its own, whose progress is in
-`tmp/roll/build` and whose copy of a failed build's console is beside it, and a build that a newer
-one superseded is followed into that one. A push no such build follows, a PilotDeploy push or one
-whose build never appears, is watched for its roll alone. It is no replacement for the
-`track_build.py` above, which diagnoses the build and follows the pin commit into Argo CD; the two
-run side by side. It prints how often each URL gave each status. `/` answers `200` (the UI's
-nginx) and `/api/auth/self` answers `401` (the backend, through that nginx, refusing a request with
-no session); any other status is a finding: a `502` or `504` is nothing answering behind a proxy, a
-`503` traffic that reached a pod while it was not ready, a draining one included, and a `000` no
-answer at all. `tmp/roll/probes` has each answer's
-time (UTC), and `tmp/roll/pods` the pods' states every 5 s to set beside it. The pod the roll
-produced is named in `tmp/roll/new`. Its exit status says how the roll went:
-
-| Exit | Meaning |
-|------|---------|
-| `0` | The old pod is gone and every read answered as expected. |
-| `1` | A read failed: a finding; the summary gives the first and last failed read's time. |
-| `2` | The old pod outlived the check: the roll did not finish within 80 minutes, a finding too. |
-| `3` | Both `1` and `2`. |
-| `4` | No check, and no push: the listing failed three times, or named no pod or two. |
-| `5` | The push failed, and nothing was measured. Fix the push and run it again. |
-| `6` | The build the push started ended other than green, failed or aborted, so nothing rolled. The finding is the build's, `track_build.py`'s exit `1`; the push that fixes it gets a check of its own. |
-| `7` | Both `1` and `6`. |
-| `8` | The build the push started ended green and wrote no pin, so nothing rolled. Where its description opens with `Skipped:` it had nothing to build, which is no finding, and no deployed check is owed; any other is a finding. |
-| `9` | Both `1` and `8`. |
-
-One roll at a time: a push waits until the check of the one before it has ended.
-
-### A stage's first deploy
-
-While Argo CD has no Application for a stage (`cexec iac kubectl -n argocd-prd get application
-pilot-<stage>` answers `NotFound`), the slice that adds it takes it live, and the order is fixed.
-Steps 1 to 4 of the order above decide it; this is how each push is followed. The commands name
-`pilot-dev`, whose first deploy also put production on the `prd` branch (step 2).
-
-1. **PilotDeploy's `main`**, with the stage's `config/<stage>/`: its `values.yaml` holds every key
-   the build pins, pinned to images the registry holds (a build's tag, never the `:0` seed), so
-   that the stage syncs before PilotApp's push; its `terraform.tfvars` sets `manage_webhook =
-   false`, the repository's one webhook being production's. Follow the push into the Applications
-   that track `main` already with `track_build.py --deploy` (above); with none, it refuses with
-   exit `3`, and there is nothing to follow.
-2. **PilotDeploy's `prd`, while `origin` has none** (`git -C ../PilotDeploy ls-remote --heads origin
-   prd` prints nothing). It is made once, by hand, at the commit step 1 pushed, whose
-   `config/prd/values.yaml` pins no `:prd-<n>` tag: the promotion job admits that tip unrecorded
-   and refuses every other one no release records ([`deployment.md`](deployment.md)). Production's
-   render there is the one `pilot-prd` runs, so moving it onto `prd` (step 3) rolls nothing. The
-   push starts `AaC/PilotDeploy`'s first build from `prd`:
-
-   ```bash
-   git -C ../PilotDeploy show HEAD:config/prd/values.yaml | grep -cE '^[^#]*:prd-[0-9]'   # 0
-   git -C ../PilotDeploy push origin "$(git -C ../PilotDeploy rev-parse HEAD):refs/heads/prd"
-   timeout 900 track_build.py AaC/PilotDeploy --hash "$(git -C ../PilotDeploy rev-parse HEAD)" --appear-timeout 120 --diagnose
-   ```
-
-   From then on only the promotion moves `prd`.
-3. **ArgoCDDeploy**, the stage's entry. Follow `AaC/ArgoCDDeploy` by the pushed commit, and the
-   registry's sync:
-
-   ```bash
-   timeout 900 track_build.py --deploy ArgoCDDeploy main "$(git -C /work/scratch/ArgoCDDeploy rev-parse HEAD)"
-   ```
-
-   The Application `releases` rolls the commit, and that creates `pilot-<stage>`. `argocd-prd`, Argo
-   CD's own Application, follows the same repo and branch and is synced by hand on purpose, so the
-   run ends `7` with `argocd-prd` the one Application reported as having no automated sync policy,
-   or `0` if it had compared the commit already. Either is the expected end when the summary lists
-   `releases` as rolled; anything else is a finding. An Application the commit moved onto another
-   branch, `pilot-prd` onto `prd`, is `Synced` there at the commit it ran before, its pod the one
-   recorded before the first push:
-
-   ```bash
-   cexec iac kubectl -n argocd-prd get application pilot-prd \
-     -o jsonpath='{.spec.source.targetRevision} {.status.sync.revision} {.status.sync.status} {.status.health.status}{"\n"}'
-   ```
-
-4. **The first sync**, which has no pod before it and so no roll check. `pilot-dev` syncs on its
-   own: Argo applies the chart's Namespace `pilot-dev` first, before it creates the hook Job; then
-   the PreSync hook (Job `tf-presync-pilot-dev` in `argocd-hooks`) applies PilotDeploy's Terraform
-   with `config/dev/`, which makes the stage's role and database, `pilot_dev_db`, on `postgres-pas`
-   and writes the Secret `pilot-db` into `pilot-dev`; then the secret generators and the
-   ExternalSecrets; then the Deployment, whose init container `migrate` applies the migrations
-   before the backend starts. Follow it:
-
-   ```bash
-   timeout 300 sh -c 'until cexec iac kubectl -n argocd-prd get application pilot-dev -o name; do sleep 5; done'
-   git -C ../PilotDeploy fetch -q
-   timeout 900 track_build.py --deploy PilotDeploy main "$(git -C ../PilotDeploy rev-parse origin/main)"
-   ```
-
-   Exit `0` is `pilot-dev` `Synced` at that commit and no longer `Progressing`. Read the hook's
-   apply at once, while its pod is still there to read:
-
-   ```bash
-   cexec iac kubectl -n argocd-hooks logs job/tf-presync-pilot-dev | grep -E 'Creation complete|Apply complete'
-   ```
-
-   On the first sync `module.db`'s role, database and Secret are among the resources it created; a
-   later sync applies `0 added`. The site's name and certificate follow the sync (step 4.5).
-5. **PilotApp**, last, now that the stage runs, so that its build's pin commit rolls `pilot-dev`
-   under the roll check, as every later one does. Follow `PilotApp/Build-Main` and
-   `AaC/PilotApp` to green as above; then `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy
-   show origin/main:config/dev/values.yaml` pins the three images to `:dev-<n>` and `config/prd/values.yaml`
-   to `:prd-<n>`, `<n>` the build's number. Bring the local PilotDeploy up to it
-   (`git -C ../PilotDeploy rebase origin/main`).
+Step 4 of the slice testing strategy, [`slice-test-plan.md`](slice-test-plan.md), the doc Acceptance
+reads and executes: its §4 sends the session here, and once the checks are done it goes on to its
+§5. How the slice got onto `pilot-dev` is [`slice-delivery.md`](slice-delivery.md)'s.
 
 ## 4. The deployed checks
 
 After every push that deployed to `pilot-dev` (a roll, a PilotDeploy sync, a first deploy), all of
-them. A first deploy's run after its step 5: until PilotApp's build pins `dev-<n>`, the stage runs
-the seed pins and the registry holds no `dev-*` tag for step 2 to find. Steps 1 to 5 and 8 only
-read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot read Secrets, exec,
-port-forward or proxy; step 6 signs in, and step 7 may write.
+them; a push whose build skipped its work owes none. [A first
+deploy's](slice-delivery.md#a-stages-first-deploy) run after its step 5: until PilotApp's build pins
+`dev-<n>`, the stage runs the seed pins and the registry holds no `dev-*` tag for step 2 to find.
+Steps 1 to 5 and 8 only read, through the read-only kubeconfig (`cexec iac kubectl`), which cannot
+read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write.
 
-Once any roll check has ended the old pod is gone, so the label names one pod, the one the push
-produced (`tmp/roll/new`):
+Once [the roll check](slice-delivery.md#the-roll-check) has ended the old pod is gone, so the label
+names one pod, the one the push produced (`tmp/roll/new`):
 
 ```bash
 POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o name | cut -d/ -f2)
 ```
 
 1. **The Applications.** `pilot-dev`'s revision is the head of PilotDeploy's `origin/main`, which
-   carries the pins of build `<n>` (step 2), `Synced` and `Healthy`; the namespace is the chart's, as
-   Argo CD tracks it (`pilot-dev:/Namespace:pilot-dev/pilot-dev`), not Terraform's. `pilot-prd` is
-   where the pushes found it: on `prd`, `Synced` at `origin/prd`'s tip, its pod and images the ones
-   recorded before the first push:
+   carries the pins of build `<n>` (step 2), `Synced` and `Healthy`; the namespace is the chart's,
+   as Argo CD tracks it (`pilot-dev:/Namespace:pilot-dev/pilot-dev`), not Terraform's. `pilot-prd`
+   is where the push found it: on `prd`, `Synced` at `origin/prd`'s tip, its pod and images the ones
+   the driver's check recorded before the push, in the file the dispatch names, `<recorded>` below,
+   with this same listing:
 
    ```bash
    git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy log -1 --format='%H %s' origin/main
@@ -298,7 +36,7 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    cexec iac kubectl -n argocd-prd get application pilot-prd \
      -o jsonpath='{.spec.source.targetRevision} {.status.sync.revision} {.status.sync.status} {.status.health.status}{"\n"}'
    cexec iac kubectl -n pilot-prd get pods -l app.kubernetes.io/name=pilot \
-     -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image}{"\n"}{end}' | diff tmp/prd/before - && echo "pilot-prd unchanged"
+     -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image}{"\n"}{end}' | diff <recorded> - && echo "pilot-prd unchanged"
    ```
 
 2. **The pod and its images.** One pod, `3/3 Running`; `migrate` terminated `Completed`; `backend`,
@@ -455,12 +193,12 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    writes to `tmp/dev-session/`, readable by this user alone: `cookies.txt` for curl and
    `state.json` for Playwright (step 7).
 
-7. **The slice's own checks on dev**: every acceptance criterion in `verification.json` that only
-   the deployment can show, exercised against `https://pilot-dev.home` as the test account, through
-   the API or the UI. A check may write; what it writes is invented, as on the dev stack. A check
-   makes its record through the record's testing endpoints, which answer on dev to the signed-in
-   test account ([`projects.md`](projects.md)): a project with its opening, its items of each kind,
-   an agent's save of one. A check of the dashboard on known figures loads the tally
+7. **The slice's own checks on dev**: every acceptance criterion in `verification.json` that neither
+   the suites nor the dev stack settled, exercised against `https://pilot-dev.home` as the test
+   account, through the API or the UI. A check may write; what it writes is invented, as on the dev
+   stack. A check makes its record through the record's testing endpoints, which answer on dev to
+   the signed-in test account ([`projects.md`](projects.md)): a project with its opening, its items
+   of each kind, an agent's save of one. A check of the dashboard on known figures loads the tally
    ([`collection.md`](collection.md#testing-it)) on two testing projects of its own, the people its
    Turns are by, `ada` and `ben`, put on the record first with `POST /api/testing/people` where dev
    lacks one, and reads one view through `GET /api/dashboard/rows` and on the page opened after the
@@ -468,10 +206,11 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    are known on its own projects alone. A data tool's answer on them is read through dev's projects
    surface, one JSON-RPC `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under
    `Authorization: Bearer $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as a script calls
-   a tool ([`mcp.md`](mcp.md#handed-to-every-session)), its thing's token from `find_work` or a
-   row of `read_view` ([`data-tools.md`](data-tools.md)). One that needs a project as a person makes it starts a draft from the
-   plus with its first message, `POST /api/projects` `{words}`, and drives it to Create project
-   through the definition chat on the real brain. Through the API, curl sends the session and keeps the cookies a refresh replaces:
+   a tool ([`mcp.md`](mcp.md#handed-to-every-session)), its thing's token from `find_work` or a row
+   of `read_view` ([`data-tools.md`](data-tools.md)). One that needs a project as a person makes it
+   starts a draft from the plus with its first message, `POST /api/projects` `{words}`, and drives
+   it to Create project through the definition chat on the real brain. Through the API, curl sends
+   the session and keeps the cookies a refresh replaces:
 
    ```bash
    S=tmp/dev-session/cookies.txt
@@ -505,7 +244,7 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    The UI shows the signed-in person, so a check reads what it checks, never a page's text whole.
    A failed call's error carries Playwright's call log, the request's `cookie` header in it, so a
    script prints the first line of an error's message alone, never the error whole.
-   When the phase ends, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
+   When the checks are over, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
 
    **The dev stage's store**, `pilot-store`, `pvginkel-pilotprojects-160b95` on `kubecoder-dev`
    ([`deployment.md`](deployment.md#the-store-environments)), is the slices' own, as `pilot-dev`
@@ -552,8 +291,8 @@ POD=$(cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot -o
    ```
 
 8. **The builds.** Each of `PilotApp/Build-Main` and `AaC/PilotApp` has a green latest build, and
-   `AaC/PilotDeploy` too where the phase pushed `prd` (a first deploy's step 2). `PilotApp/Promote-PRD`
-   has no build the phase started: its last build, if it has one, is older than the phase:
+   `AaC/PilotDeploy` too where a first deploy pushed `prd` (its step 2). `PilotApp/Promote-PRD` has
+   no build the run started: its last build, if it has one, is older than the push:
 
    ```bash
    for j in job/PilotApp/job/Build-Main job/AaC/job/PilotApp job/AaC/job/PilotDeploy; do

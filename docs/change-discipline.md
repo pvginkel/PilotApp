@@ -123,7 +123,7 @@ controller, a fake sidecar and a fake push service, a conversation's reading aga
 collector, the block
 DSL as a pure library, and the UI through the Playwright suite against the backend it boots per
 worker. It is green from any environment with no credentials. Checks that need the real fleet belong
-to the test phase ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
+to the slice's Acceptance ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
 ## Public code, private specs
 
@@ -132,3 +132,25 @@ chat, transcript or decision document, goes into a commit here: the mockup repla
 and its data stays in the spec repo. Test fixtures and examples are invented, and no transcript's
 file is committed: a test's transcript is generated as the suite runs
 ([`collection.md`](collection.md#testing-it)).
+
+PilotApp is not alone in it. PilotProjects, AIWorkflow and Architecture are public too (`gh repo view
+pvginkel/<repo> --json visibility` answers for any other), and the rule holds in each. No secret goes
+into a private repository either, PilotDeploy among them.
+
+**The slice review reads the whole diff under this rule**, in every public repository the slice
+touched: code, tests, fixtures, comments, docs, and the messages of the commits (`git log <range>`),
+which the diff files do not carry. No session reads the slice for it again: the run loop's driver
+makes the push, behind a scan that knows the patterns of credentials and cannot know an excerpt
+([`slice-delivery.md`](slice-delivery.md#before-the-push)). A breach is:
+
+- a secret, a token or a literal key: a client secret, a generated value, or a fallback for one in
+  the code;
+- either of the test account's credentials;
+- an excerpt of a real project, chat, transcript or decision document: a real item's title or text,
+  a person's words, a real project's figures given as an example. Where a text may be real, look it
+  up in the spec repo and in the slice's folder before ruling on it.
+
+**A breach makes the review `critical`**, never `issues` and never an advisory finding. A later
+commit takes the text out of the tree and leaves it in the history the push publishes, so no fix
+phase settles it: the commits that carry it have to change before anything is pushed, which is the
+operator's to decide. The finding names the file and the commit, and quotes no secret.
