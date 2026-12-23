@@ -6,7 +6,7 @@ client, session, OIDC) that the template owns. App-specific fixtures
 
 The suite runs on PostgreSQL. At session start it builds one template database
 for the run with the Alembic revisions, in production's locale, and every
-database a test runs on is a clone of it. Tests come in two tiers:
+database a test runs on is a clone of it. Tests come in three tiers:
 
 - **Rollback, the default.** The session-scoped ``app`` runs on the run's main
   database. Each test's ``session`` lives in a transaction that is rolled back
@@ -17,6 +17,8 @@ database a test runs on is a clone of it. Tests come in two tiers:
 - **A database of its own.** ``committed_app`` is an app on a fresh clone,
   for tests whose commits must be seen by another connection: other threads,
   row locks, code that opens its own sessions.
+- **A clone of its own.** ``cloned_app`` is an app on a database no test has
+  written to, for the few tests that read a statement's plan.
 
 The server is ``TEST_DATABASE_ADMIN_URL``, by default the environment's
 ``postgres`` sidecar. The suite uses its maintenance database and the
@@ -27,6 +29,7 @@ import itertools
 import os
 import uuid
 from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -546,6 +549,20 @@ def container(app: Flask, session: Session) -> Generator[ServiceContainer]:
         container.session_maker.reset_last_overriding()
 
 
+@contextmanager
+def _app_on(
+    url: str, settings: Settings, app_settings: AppSettings
+) -> Generator[Flask]:
+    """An app on a database of the run's, for the block."""
+    application = _create_test_app(
+        settings.model_copy(update={"database_url": url}), app_settings
+    )
+    try:
+        yield application
+    finally:
+        _dispose_app(application)
+
+
 @pytest.fixture
 def committed_app(
     run_databases: RunDatabases,
@@ -568,6 +585,26 @@ def committed_app(
         yield application
     finally:
         _dispose_app(application)
+        run_databases.drop(url)
+
+
+@pytest.fixture
+def cloned_app(
+    run_databases: RunDatabases,
+    test_settings: Settings,
+    test_app_settings: AppSettings,
+) -> Generator[Flask]:
+    """``committed_app`` on a database that no test has written to.
+
+    For a test that reads a statement's plan, which the sizes and the
+    statistics of the tables sway. The clone and its drop cost a second or
+    more beside other workers, so any other test is on ``committed_app``.
+    """
+    url = run_databases.clone()
+    try:
+        with _app_on(url, test_settings, test_app_settings) as application:
+            yield application
+    finally:
         run_databases.drop(url)
 
 
