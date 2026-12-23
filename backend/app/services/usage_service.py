@@ -74,7 +74,8 @@ class Usage:
 
     taken_at: datetime
     stale: bool
-    """The poll's latest call got no answer: the figures are its last answer's."""
+    """The latest poll got no answer the controller could read: the figures are
+    the last such answer's."""
     windows: Mapping[UsageWindow, WindowFigure]
 
 
