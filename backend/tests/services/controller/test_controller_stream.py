@@ -615,16 +615,12 @@ class TestControllerClient:
         assert usage.reading.answer is None
 
     @pytest.mark.parametrize(
-        "changed",
-        [
-            {"stale": "often"},
-            {"windows": [{"window": "seven_day"}]},
-            {"answer": "12.75"},
-        ],
-        ids=["a field of its own", "a window", "the answer"],
+        "other",
+        [{}, {"stale": False, "answer": ["Heron 12.75"]}],
+        ids=["a field missing", "the answer no object"],
     )
     def test_the_error_of_a_usage_frame_that_does_not_parse_shows_nothing_of_it(
-        self, health_service: HealthService, changed: dict[str, object]
+        self, health_service: HealthService, other: dict[str, object]
     ) -> None:
         """The answer holds what the subscription spends, and the fleet
         consumer's loop logs the error."""
@@ -633,7 +629,7 @@ class TestControllerClient:
             "staleReason": None,
             "windows": [],
             "answer": {"spent": "Heron 12.75"},
-            **changed,
+            **other,
         }
         body = [b"event: usage\ndata: " + json.dumps(reading).encode() + b"\n\n"]
         with _scripted("200 OK", [("Content-Type", "text/event-stream")], body) as url:
