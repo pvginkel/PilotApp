@@ -172,14 +172,17 @@ registry repo the slice changed in `/work/scratch/` (ArgoCDDeploy, Architecture)
 the whole suites run once a slice**, at the driver's run on the merged tree (D376):
 `[phase_gate] selection` in `.aiworkflowrc` turns it on. A red that no selection held shows first at
 that run, after every phase has merged. The operator took that price, and reopens the choice where
-more than one slice in three has such a red, which `.aiworkflowrc` says how to count. A plain
-`kc project test`, the doc phase's gate, the direct runs after a rebase and CI's build all run the
-whole suites.
+more than one slice in three has such a red, which `.aiworkflowrc` says how to count.
 
 The driver sets two variables on the `kc project test` of a phase's gate, each the path of a file:
 `DEV_CHANGED_FILES`, the paths the phase changed, and `DEV_NAMED_TESTS`, the tests its code-writers
 named in their verdicts, one a line. The backend's and the frontend's `test` verbs then run their
 selection in place of the suite. The collector's and the sidecar's run whole.
+
+**The doc phase's gate runs a selection too** (`[doc_gate] selection`), by the same two variables:
+`DEV_CHANGED_FILES` then holds what changed since that suite's last full green, and
+`DEV_NAMED_TESTS` is empty. No whole run follows it here, so what it misses shows first in CI's
+build. A plain `kc project test`, the direct runs after a rebase and CI's build run the whole suites.
 
 **The backend's selection** (`backend/tests/support/select_tests.py`) is:
 

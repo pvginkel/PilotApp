@@ -36,12 +36,16 @@ honouring any repo named in `plan.md`'s `## Push holds`, in an order that holds:
    deploy](#a-stages-first-deploy), step 2).
 
    PilotApp's own `main` can have diverged from `origin/main` too: another slice pushed while this
-   one ran (`git fetch -q && git status -sb` reads `ahead <n>, behind <m>`). Then `dev:rebase-agent`
-   rebases `main` onto `origin/main`, renumbers the slice's alembic revisions after origin's head
-   (`backend/alembic/versions/`: the file's number, its `revision`, its `Revises:` and
+   one ran (`git fetch -q && git status -sb` reads `ahead <n>, behind <m>`). The driver takes such an
+   origin before it takes the lease and runs the suites on the result (`devlock.take_origin` in
+   `.aiworkflowrc`), and the dispatch says so per repo, with the commit it took. A rebase, and the
+   gate after it, are owed here only where origin has moved since that commit, or where the dispatch
+   says that the driver left origin, as it does where both sides add a migration. Then this phase
+   rebases `main` onto `origin/main` itself, renumbers the slice's alembic revisions after origin's
+   head (`backend/alembic/versions/`: the file's number, its `revision`, its `Revises:` and
    `down_revision`, the first of them revising origin's head), and runs the gate as
-   [§1](slice-test-plan.md#1-the-suites) runs it after a rebase, before the push. A revision clash is then no push
-   blocker.
+   [§1](slice-test-plan.md#1-the-suites) runs it after a rebase, before the push. A revision clash is
+   then no push blocker.
 4. **A registry entry only once what it names exists.** A producer's entry in Architecture's
    `pipeline-producers.yaml` once its `AaC/<Repo>` job has a green build: a registered producer
    with no artifact fails `AaC/Architecture`'s collector. A stage of Pilot's in ArgoCDDeploy's
