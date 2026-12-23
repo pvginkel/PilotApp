@@ -5,6 +5,7 @@
 
 import { execSync } from 'child_process';
 import fs from 'fs';
+import { cssColour } from '../support/contrast';
 import { test, expect } from '../support/fixtures';
 
 test.describe('The top bar', () => {
@@ -95,6 +96,22 @@ test.describe('The profile menu', () => {
     await expect(shell.profileMenu).toBeVisible();
     await shell.user.click();
     await expect(shell.profileMenu).toBeHidden();
+  });
+
+  test('shows the keyboard’s focus on a row in the app’s focus colour, not the bar’s white', async ({ page, people, shell }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await people.signIn();
+    await shell.open();
+
+    await shell.user.focus();
+    await page.keyboard.press('Enter');
+    await expect(shell.profileItem).toBeFocused();
+    const ring = await cssColour(page, 'hsl(var(--ring))');
+    await expect(shell.profileItem).toHaveCSS('outline-style', 'solid');
+    await expect(shell.profileItem).toHaveCSS('outline-color', ring);
+    await page.keyboard.press('ArrowDown');
+    await expect(shell.signOut).toBeFocused();
+    await expect(shell.signOut).toHaveCSS('outline-color', ring);
   });
 
   test('stays open while the theme is chosen in it', async ({ people, shell }) => {
