@@ -5,7 +5,7 @@
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
  * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `haltSettings` sets what the
  * backend's usage halts do to the work items, `outage` takes the page's stream down, `shell` is the frame every
- * screen sits in, `handleStep` and `profile` the person's own pages, `projectList` the side column's
+ * screen sits in, `usage` its usage ring and the ring's popover, `handleStep` and `profile` the person's own pages, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
  * tab or its view, or the session log over the timeline,
  * `sessionLog` a work item's session log in it, `debrief` a done work item's debrief there, `docTabs` the desktop's tab line under the head, `panel`
@@ -62,6 +62,7 @@ import { ProjectListPage } from './page-objects/project-list-page';
 import { SessionLogPage } from './page-objects/session-log-page';
 import { ShellPage } from './page-objects/shell-page';
 import { TimelinePage } from './page-objects/timeline-page';
+import { UsagePage } from './page-objects/usage-page';
 import { People } from './people';
 import { Projects } from './projects';
 import { SavedViews } from './saved-views';
@@ -79,6 +80,7 @@ interface DomainFixtures {
   haltSettings: HaltSettings;
   outage: Outage;
   shell: ShellPage;
+  usage: UsagePage;
   handleStep: HandleStepPage;
   profile: ProfilePage;
   chatScreen: ChatScreenPage;
@@ -189,6 +191,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   ],
   shell: async ({ page }, use) => {
     await use(new ShellPage(page));
+  },
+  usage: async ({ page }, use) => {
+    await use(new UsagePage(page));
   },
   handleStep: async ({ page }, use) => {
     await use(new HandleStepPage(page));

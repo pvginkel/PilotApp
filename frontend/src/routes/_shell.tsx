@@ -34,6 +34,7 @@ import { usePhone } from '@/hooks/use-phone';
 import { useProjectEvents } from '@/hooks/use-project-events';
 import { useScreens } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, useSelf } from '@/hooks/use-self';
+import { useUsageTold } from '@/hooks/use-usage';
 import { useShellKeys } from '@/lib/keys';
 import { screenShown } from '@/lib/screen-reads';
 import { registerServiceWorker } from '@/lib/service-worker';
@@ -74,6 +75,7 @@ function Shell() {
   const [keysList, setKeysList] = useState(false);
   useShellKeys(() => setKeysList(!keysList));
   useProjectEvents();
+  useUsageTold();
   const conditions = useConditions();
   // Chat is drawn for a person alone, under what the frame gives its screens.
   const chat = screens.drawn.chat && person !== null && (
