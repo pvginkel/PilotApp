@@ -173,13 +173,20 @@ class TestWhatABuildBeforeStillOwes:
             " #325, the last green build.",
         )
 
+    @pytest.mark.parametrize(
+        "causes",
+        [
+            pytest.param([PERSON], id="a person or the poller"),
+            pytest.param([PUSH, PERSON], id="a push and a person"),
+        ],
+    )
     def test_docs_after_a_started_build_that_did_not_end_green_run_everything(
-        self, checkout: Checkout
+        self, checkout: Checkout, causes: list[str]
     ) -> None:
         checkout.push("docs/timeline.md")
         builds = [
             _build(327, None),
-            _build(326, "NOT_BUILT", PERSON),
+            _build(326, "NOT_BUILT", *causes),
             _build(GREEN, "SUCCESS"),
         ]
 
