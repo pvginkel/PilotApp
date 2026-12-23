@@ -64,7 +64,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 
 | Push to | Starts |
 |---------|--------|
-| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's and the collector's tests, four images tagged `dev-<n>` and `dev-latest`, the pin commit of three for both stages) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
+| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites, the sidecar's and the collector's tests, four images pushed as `dev-<n>`, their `dev-latest` moved and the pin commit of three for both stages made once all of it is green) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
 | PilotDeploy's `main`, the build's pin commits included | `AaC/PilotDeployDev` (`Jenkinsfile.architecture-dev`: generates and publishes the `pilot-dev-deploy` model, the dev stage's), and `pilot-dev` rolls it |
 | PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
 | Architecture | `AaC/Architecture` |

@@ -14,7 +14,7 @@ Pilot, and a dashboard reads what the fleet's Claude Code work cost from its tra
 The app is a Flask backend with Pilot's MCP server beside it, a React + Vite frontend,
 `pilot-sync`, the store environment's sync sidecar, and the collector, which reads the fleet's
 Claude Code transcripts. It is built on the ModernAppTemplate stack (Flask on PostgreSQL,
-React + Vite, Playwright), which CI builds and Argo CD deploys: every green build to the dev stage
-at `https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the operator promotes
-it ([`docs/deployment.md`](docs/deployment.md)). The topic docs under [`docs/`](docs/) describe each
-part as built.
+React + Vite, Playwright), which CI builds and Argo CD deploys: every green build, but one of docs
+or environment configuration alone, to the dev stage at `https://pilot-dev.home`, and production at
+`https://pilot.ginbov.nl` when the operator promotes it ([`docs/deployment.md`](docs/deployment.md)).
+The topic docs under [`docs/`](docs/) describe each part as built.

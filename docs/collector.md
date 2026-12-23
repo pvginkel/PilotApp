@@ -698,7 +698,7 @@ context to what the file copies. The image holds the environment alone, at `/app
 which the clones are made, fetched and read with. Its build fails where that user cannot load the
 process. `PilotApp/Build-Main` runs the collector's tests in its stage `Test collector` and builds
 the image in `Build pilot-collector image`
-([`deployment.md`](deployment.md#how-a-change-gets-to-dev)).
+([`deployment.md`](deployment.md#the-build)).
 
 ## Testing it
 

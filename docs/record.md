@@ -691,7 +691,7 @@ keeps the environment it was placed in by name.
 
 ## Changing the schema
 
-- **A change is a new revision.** Every green build of `main` deploys, and the `migrate` init
+- **A change is a new revision.** A green build of `main` deploys it, and the `migrate` init
   container applies the revisions ([`deployment.md`](deployment.md)), so a revision on `main` is
   never edited.
 - **The suite holds the models to the revisions.** Every test database is built by the revisions;

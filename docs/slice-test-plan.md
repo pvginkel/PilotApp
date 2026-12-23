@@ -8,12 +8,14 @@ names it. Read it top to bottom and do what it says.
 
 **Pilot has two stages, and a push deploys to dev** ([`deployment.md`](deployment.md)). A push to
 `main` runs the Jenkins job `PilotApp/Build-Main` (the suites, the sidecar's and the collector's
-tests, the `pilot`, `pilot-ui`, `pilot-sync` and `pilot-collector` images, tagged `dev-<n>`), which
-pins `pilot`, `pilot-ui` and `pilot-collector` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the Application `pilot-dev`: the
-pod behind `https://pilot-dev.home`, internal, whose sessions and environments are
-`kubecoder-dev`'s. Production, `pilot-prd` behind `https://pilot.ginbov.nl`, which the operator and
-their wife use, follows PilotDeploy's `prd` branch, which only `PilotApp/Promote-PRD` moves, and only
-the operator starts it. So this phase proves the slice **locally first** (the suites, then the dev
+tests, the `pilot`, `pilot-ui`, `pilot-sync` and `pilot-collector` images, pushed as `dev-<n>`),
+which, once all of it is green, pins `pilot`, `pilot-ui` and `pilot-collector` for both stages in
+`pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the Application `pilot-dev`: the pod behind
+`https://pilot-dev.home`, internal, whose sessions and environments are `kubecoder-dev`'s. A push of
+docs or environment configuration alone builds and rolls nothing
+([Following a build](slice-test-deployed.md#following-a-build)). Production, `pilot-prd` behind
+`https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd` branch,
+which only `PilotApp/Promote-PRD` moves, and only the operator starts it. So this phase proves the slice **locally first** (the suites, then the dev
 stack running here), pushes only what that proved, confirms the rollout on `pilot-dev`, and then
 checks `pilot-dev` for what only a deployment can show.
 

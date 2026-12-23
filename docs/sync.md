@@ -344,8 +344,8 @@ races its ingest. It exits 0 done and 2 refused, with nothing written
 `sidecar/Dockerfile` builds `pilot-sync` static (`CGO_ENABLED=0`) on the Go toolchain image the
 tests run on, into `scratch` with the CA bundle and `/pilot-sync` as its entrypoint. It sets no
 user: the pod's security context gives it the environment's uid, so what it writes the agent can
-edit. `kaniko --no-push --context sidecar` builds it here; every green build of `main` pushes it
-([`deployment.md`](deployment.md)).
+edit. `kaniko --no-push --context sidecar` builds it here, and `PilotApp/Build-Main` pushes it
+([`deployment.md`](deployment.md#the-build)).
 
 ## In the store
 
