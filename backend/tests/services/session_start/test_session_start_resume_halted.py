@@ -331,7 +331,11 @@ class TestItsWords:
             (("halt", "lift", "pause", "resume"), NUDGE),
             (("pause", "resume", "halt"), NUDGE),
         ],
-        ids=" ".join,
+        ids=lambda each: (
+            (" ".join(each) or "nothing")
+            if isinstance(each, tuple)
+            else {NUDGE: "quota", NUDGE_AFTER_A_PAUSE: "pause"}[each]
+        ),
     )
     def test_they_are_read_from_what_held_during_the_turn(
         self,
