@@ -95,7 +95,7 @@
   .gold-pop .gold-line { padding: 10px 14px; border-bottom: 0; }
   .topbar :focus-visible, .home-head :focus-visible { outline-color: #fff; }
   .gold-pop :focus-visible { outline-color: hsl(var(--gold-foreground)); }
-  .usage-pop :focus-visible { outline-color: hsl(var(--ring)); }
+  .usage-pop :focus-visible, .menu-pop :focus-visible { outline-color: hsl(var(--ring)); }
   .avatar-btn { padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; }
   /* Before a person takes a palette slot, their avatar is the header's own. */
   :is(.topbar, .home-head) .avatar:not([data-colour]) { background: rgb(0 0 0 / 0.25); color: #fff; }

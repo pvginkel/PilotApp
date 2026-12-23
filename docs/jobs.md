@@ -127,8 +127,9 @@ alarms, take turns under an advisory lock of their own, held by the one transact
 that two processes push them once; a person's pages are written under their User row's lock, the
 expiry skipping one another transaction holds, so that they go offline once
 ([`notifications.md`](notifications.md)). A usage reading is recorded under a lock of its table, so
-once, and an overrule's end is written once, by whichever decision gets there first
-([`usage.md`](usage.md)). The watchdog restarts only this process's relays.
+once, and an overrule's taking hold and its end are each written once, under a lock of theirs, by
+whichever decision or press gets there first ([`usage.md`](usage.md)). The watchdog restarts only
+this process's relays.
 
 ## Settings and metrics
 

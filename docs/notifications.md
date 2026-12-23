@@ -139,7 +139,8 @@ What may stand on a person's devices is the server's read (`StandingNotification
 - each item that waits on the person ([below](#an-items-notification)) in their open memberships of
   unarchived projects, by project and in the order placed;
 - `week_halt`, the week's halt's, unless a Quota Overrule was made after the latest week's halt
-  began ([`usage.md`](usage.md)), whoever made it, whether that halt still holds or has ended by
+  began ([`usage.md`](usage.md)), whoever made it, at the halt or ahead of the next one, whether
+  that halt still holds or has ended by
   itself: an overrule closes its notification, and the halt's end never does, a later halt's push
   replacing it under the same tag;
 - `outage`, always: only a swipe closes the outage's.
@@ -149,12 +150,12 @@ Nothing else may stand, a `tag` from before the notifications went one per item,
 the first read, which holds every commit made by then.
 
 Whether the week's halt's may stand is `UsageHalts.week_halt_stands`
-(`backend/app/services/usage_halts.py`). An overrule is made only while the week's halt holds and
-none holds already, so the latest overrule decides: with none, it may stand; with the latest
-holding, it may not; with the latest ended, it may again once the week's halt held at the
-overrule's end or after it, at the reading latest then or one received later. The readings never
-change, so each process keeps what it read of those since the latest overrule's end, and a later
-read reads only the readings received since.
+(`backend/app/services/usage_halts.py`). No halt of the week's begins while an overrule is open: one
+that holds lifts it, and one made ahead takes hold in its place or ends. So with no overrule it may
+stand; with one open, whether it holds or waits, it may not; and with every one ended, it may again
+once the week's halt held at the last end or after it, at the reading latest then or one received
+later. The readings never change, so each process keeps what it read of those since that end, and a
+later read reads only the readings received since.
 
 **`GET /api/people/self/standing-notifications`** answers `{"tags", "read_at"}`; a caller with no
 handle is `409`.
