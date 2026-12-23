@@ -143,6 +143,9 @@ test.describe('The usage ring', () => {
     await people.signIn();
     await controller.usage({ seven_day: 0.92, five_hour: 0.8 });
     await storeUpdate.make();
+    // The update stops the turns a spec before this one left running, which cannot end under the
+    // outage, and its lift at the spec's end waits for them: the outage begins once it has reset.
+    await storeUpdate.reset();
     await controller.outage(true);
     await shell.open('/profile');
 
