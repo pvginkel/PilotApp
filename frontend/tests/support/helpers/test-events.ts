@@ -1,7 +1,7 @@
 import type { TestEvent, SseTestEvent } from '@/lib/test/test-events';
 import { Page } from '@playwright/test';
 
-const DEFAULT_BUFFER_CAPACITY = 500;
+const DEFAULT_BUFFER_CAPACITY = 1000;
 const PLAYWRIGHT_BINDING_NAME = '__playwright_emitTestEvent';
 
 type EventRecord = {
