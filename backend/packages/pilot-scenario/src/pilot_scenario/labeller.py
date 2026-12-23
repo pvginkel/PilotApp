@@ -18,11 +18,12 @@ Its lists, its units and its file classes are the invented scenario's (F122.2,
 F122.4), with no word of the workflow, and so are its rules: each a few lines
 over what a transcript's file, the run records and what Pilot handed say.
 
-    python3 -B labeller.py [--version V] [--speaks N] [--pause S] [--calls F] <verb>
+    python3 -B labeller.py [--version V] [--speaks N] [--pause S] [--unpaused N] [--calls F] <verb>
 
 `--version` is the labeller's own version it answers under, `--speaks` the
 contract it speaks, `--pause` the seconds it takes before each transcript's
-line of a `label` answer, `--calls` a file it appends a line to as a call
+line of a `label` answer, `--unpaused` the lines it gives first without that
+pause, `--calls` a file it appends a line to as a call
 begins, its process's id, the verb and the time, and another as it ends, its
 id and the time, so that a suite sees when its calls ran.
 
@@ -160,6 +161,7 @@ def _answered(
     request: Mapping[str, Any],
     version: str,
     pause: float,
+    unpaused: int,
     answer: Callable[[Any], None],
 ) -> None:
     home = _home(request)
@@ -223,7 +225,7 @@ def _answered(
     count = 0
     for conversation in conversations:
         for transcript in _main_first(conversation["transcripts"]):
-            time.sleep(pause)
+            time.sleep(pause if count >= unpaused else 0)
             answer(
                 _label_one(projects, transcript, conversation, pilot, records, version)
             )
@@ -247,6 +249,7 @@ def main(
         "--version": VERSION,
         "--speaks": str(CONTRACT),
         "--pause": "0",
+        "--unpaused": "0",
         "--calls": "",
     }
     while len(given) > 1 and given[0] in options:
@@ -306,7 +309,8 @@ def _answer(
             raise Refusal(
                 "contract", f"contract {contract!r} is not spoken here", speaks=[speaks]
             )
-        _answered(verb, request, version, float(options["--pause"]), answer)
+        pause, unpaused = float(options["--pause"]), int(options["--unpaused"])
+        _answered(verb, request, version, pause, unpaused, answer)
     except Refusal as refusal:
         answer(refusal.answer())
         return 2
